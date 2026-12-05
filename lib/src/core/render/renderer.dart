@@ -1,6 +1,7 @@
 // Ported from angular/packages/core/src/render/api.ts (Renderer2) and
 // api_flags.ts. Nodes are opaque `Object`s so the same generated code drives
 // the browser DOM (package:web) and the server DOM (platform/server/dom.dart).
+import '../debug/debug_node.dart' show DebugNodeAdapter;
 
 /// Flags for style operations (Angular's `RendererStyleFlags2`).
 abstract final class RendererStyleFlags {
@@ -67,6 +68,10 @@ abstract class Renderer {
   /// A typed handle to [element], the value of a template reference to a
   /// plain element (`<input #box>` → `box.value`, `box.focus()`).
   ElementHandle elementHandle(Object element);
+
+  /// Node access for the dev-mode debug utilities (`getComponent`,
+  /// DevTools...). Null when the platform does not support them.
+  DebugNodeAdapter? get debugNodeAdapter => null;
 }
 
 /// Platform-neutral view of a DOM event, typed for use in templates as

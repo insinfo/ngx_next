@@ -16,6 +16,10 @@ import '../metadata.dart';
 import '../render/renderer.dart';
 import '../signals/signals.dart' show ReactiveNode, ReactiveViewConsumer, setActiveConsumer;
 import '../../common/util/console.dart' show consoleError;
+import '../debug/class_debug_info.dart' show ClassDebugInfo;
+import '../debug/debug_registry.dart' as debug;
+import '../debug/injector_profiler.dart' as di_profiler;
+import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import 'change_detection_scheduler.dart';
 import 'control_flow.dart' show TemplateRef, ViewContainerRef;
 import 'query.dart' show Query, setQueriesDirty;
@@ -250,12 +254,29 @@ abstract class View implements ViewRef, DestroyRef {
   /// Registers a DOM listener whose handler marks this view dirty (as
   /// Angular's `ɵɵlistener` + `wrapListener`).
   void listen(Object target, String eventName, void Function(DomEvent event) handler) {
-    addCleanup(renderer.listen(target, eventName, wrapListener(handler)));
+    final listener = wrapListener(handler, eventName);
+    if (ngDevModeEnabled) debug.debugRecordListener(this, target, eventName, listener, type: 'dom');
+    addCleanup(renderer.listen(target, eventName, listener));
+  }
+
+  /// Wraps the handler of a directive output bound on [element] (`(changed)`
+  /// on a component). Same as [wrapListener], plus dev-mode bookkeeping for
+  /// `getListeners` and the profiler.
+  @pragma('vm:prefer-inline')
+  @pragma('dart2js:prefer-inline')
+  void Function(E) outputListener<E>(Object element, String outputName, void Function(E event) handler) {
+    final listener = wrapListener<E>(handler, outputName);
+    if (ngDevModeEnabled) debug.debugRecordListener(this, element, outputName, listener, type: 'output');
+    return listener;
   }
 
   /// Wraps an event handler: marks the view (and ancestors) dirty, schedules
   /// change detection and routes errors to the [ErrorHandler].
-  void Function(E) wrapListener<E>(void Function(E event) handler) {
+  ///
+  /// [debugName] (the event/output name) is reported to the dev-mode
+  /// profiler (`ProfilerEvent.outputStart/End`).
+  void Function(E) wrapListener<E>(void Function(E event) handler, [String? debugName]) {
+    if (ngDevModeEnabled) return _debugWrapListener(handler, debugName);
     return (E event) {
       markViewDirty(this, NotificationSource.listener);
       try {
@@ -265,6 +286,35 @@ abstract class View implements ViewRef, DestroyRef {
       }
     };
   }
+
+  void Function(E) _debugWrapListener<E>(void Function(E event) handler, String? debugName) {
+    return (E event) {
+      markViewDirty(this, NotificationSource.listener);
+      final profiling = profilerEnabled;
+      final context = profiling ? debug.debugComponentOfView(this)?.instance : null;
+      if (profiling) profiler(ProfilerEvent.outputStart, context, debugName ?? 'listener');
+      try {
+        handler(event);
+      } catch (e, st) {
+        handleViewError(e, st);
+      } finally {
+        if (profiling) profiler(ProfilerEvent.outputEnd, context, debugName ?? 'listener');
+      }
+    };
+  }
+
+  /// Dev-mode introspection of the view tree (used by `core/debug`).
+  List<ViewContainer> get debugContainers => _containers ?? const [];
+
+  /// Dev-mode introspection: components hosted by elements of this view.
+  List<ComponentRef<Object?>> get debugComponents => _components ?? const [];
+
+  /// Dev-mode introspection: directives with lifecycle/host bindings
+  /// instantiated on elements of this view.
+  List<DirectiveRef<Object?>> get debugDirectives => _directives ?? const [];
+
+  /// Dev-mode introspection: the reactive consumer of the template.
+  ReactiveViewConsumer? get debugReactiveConsumer => _consumer;
 
   void handleViewError(Object e, StackTrace st) {
     final handler = errorHandler;
@@ -292,11 +342,15 @@ abstract class View implements ViewRef, DestroyRef {
     // a parent's update pass (Angular's renderView asserts it is not
     // reactive; createAndRenderEmbeddedLView clears the active consumer).
     final prev = setActiveConsumer(null);
+    final profiling = ngDevModeEnabled && profilerEnabled;
+    final context = profiling ? debug.debugViewContext(this) : null;
     try {
+      if (profiling) profiler(ProfilerEvent.templateCreateStart, context, this);
       createView();
     } finally {
       _flags &= ~ViewFlags.creationMode;
       setActiveConsumer(prev);
+      if (profiling) profiler(ProfilerEvent.templateCreateEnd, context, this);
     }
   }
 
@@ -350,7 +404,11 @@ abstract class View implements ViewRef, DestroyRef {
       // body of refreshView). Hooks and input writes run untracked.
       consumer = _consumer ??= ReactiveViewConsumer(_onConsumerDirty);
       prevConsumer = consumer.enter();
-      updateView();
+      if (ngDevModeEnabled && profilerEnabled) {
+        _profiledUpdateView();
+      } else {
+        updateView();
+      }
 
       // Pre-order hooks (OnChanges/OnInit/DoCheck) of directives and
       // components are invoked by the generated update code in template
@@ -390,6 +448,16 @@ abstract class View implements ViewRef, DestroyRef {
     }
   }
 
+  void _profiledUpdateView() {
+    final context = debug.debugViewContext(this);
+    profiler(ProfilerEvent.templateUpdateStart, context, this);
+    try {
+      updateView();
+    } finally {
+      profiler(ProfilerEvent.templateUpdateEnd, context, this);
+    }
+  }
+
   void _markInit(int bit) => _flags |= bit;
 
   void _runViewEffects() {
@@ -421,7 +489,21 @@ abstract class View implements ViewRef, DestroyRef {
     final components = _components;
     if (components == null) return;
     for (var i = 0; i < components.length; i++) {
-      components[i].hostView.detectChangesInView(mode);
+      if (ngDevModeEnabled && profilerEnabled) {
+        _profiledDetectChangesInComponent(components[i], mode);
+      } else {
+        components[i].hostView.detectChangesInView(mode);
+      }
+    }
+  }
+
+  // Port of the profiler calls of `detectChangesInComponent`.
+  static void _profiledDetectChangesInComponent(ComponentRef<Object?> ref, ChangeDetectionMode mode) {
+    profiler(ProfilerEvent.componentStart);
+    try {
+      ref.hostView.detectChangesInView(mode);
+    } finally {
+      profiler(ProfilerEvent.componentEnd, ref.instance);
     }
   }
 
@@ -646,6 +728,26 @@ void detectChangesInViewWhileDirty(View view, ChangeDetectionMode mode) {
 // Directive & component refs (instances + lifecycle hooks)
 // ---------------------------------------------------------------------------
 
+/// Calls a lifecycle hook between `lifecycleHookStart/End` profiler events
+/// (dev mode with an active profiler only; see hooks.ts `callHookInternal`).
+void _profileHook(Object? instance, String hook, void Function() fn) {
+  profiler(ProfilerEvent.lifecycleHookStart, instance, hook);
+  try {
+    fn();
+  } finally {
+    profiler(ProfilerEvent.lifecycleHookEnd, instance, hook);
+  }
+}
+
+void _profileHostBindings(Object? instance, void Function() fn) {
+  profiler(ProfilerEvent.hostBindingsUpdateStart, instance);
+  try {
+    fn();
+  } finally {
+    profiler(ProfilerEvent.hostBindingsUpdateEnd, instance);
+  }
+}
+
 /// Generated per directive: applies host bindings to the host element.
 /// `create` runs once (static host attributes, listeners); `update` runs on
 /// every refresh of the declaring view.
@@ -695,13 +797,29 @@ class DirectiveRef<D> {
     try {
       if (changes != null && i is OnChanges) {
         _pendingChanges = null;
-        i.ngOnChanges(changes);
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngOnChanges', () => i.ngOnChanges(changes));
+        } else {
+          i.ngOnChanges(changes);
+        }
       }
       if (!_initialized) {
         _initialized = true;
-        if (i is OnInit) i.ngOnInit();
+        if (i is OnInit) {
+          if (ngDevModeEnabled && profilerEnabled) {
+            _profileHook(i, 'ngOnInit', i.ngOnInit);
+          } else {
+            i.ngOnInit();
+          }
+        }
       }
-      if (i is DoCheck) i.ngDoCheck();
+      if (i is DoCheck) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngDoCheck', i.ngDoCheck);
+        } else {
+          i.ngDoCheck();
+        }
+      }
     } finally {
       setActiveConsumer(prev);
     }
@@ -712,8 +830,20 @@ class DirectiveRef<D> {
     if (!(first && i is AfterContentInit) && i is! AfterContentChecked) return;
     final prev = setActiveConsumer(null);
     try {
-      if (first && i is AfterContentInit) i.ngAfterContentInit();
-      if (i is AfterContentChecked) i.ngAfterContentChecked();
+      if (first && i is AfterContentInit) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterContentInit', i.ngAfterContentInit);
+        } else {
+          i.ngAfterContentInit();
+        }
+      }
+      if (i is AfterContentChecked) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterContentChecked', i.ngAfterContentChecked);
+        } else {
+          i.ngAfterContentChecked();
+        }
+      }
     } finally {
       setActiveConsumer(prev);
     }
@@ -724,20 +854,46 @@ class DirectiveRef<D> {
     if (!(first && i is AfterViewInit) && i is! AfterViewChecked) return;
     final prev = setActiveConsumer(null);
     try {
-      if (first && i is AfterViewInit) i.ngAfterViewInit();
-      if (i is AfterViewChecked) i.ngAfterViewChecked();
+      if (first && i is AfterViewInit) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterViewInit', i.ngAfterViewInit);
+        } else {
+          i.ngAfterViewInit();
+        }
+      }
+      if (i is AfterViewChecked) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterViewChecked', i.ngAfterViewChecked);
+        } else {
+          i.ngAfterViewChecked();
+        }
+      }
     } finally {
       setActiveConsumer(prev);
     }
   }
 
-  void updateHostBindings() => hostBindings?.update(instance, hostElement, declarationView);
+  void updateHostBindings() {
+    final hb = hostBindings;
+    if (hb == null) return;
+    if (ngDevModeEnabled && profilerEnabled) {
+      _profileHostBindings(instance, () => hb.update(instance, hostElement, declarationView));
+    } else {
+      hb.update(instance, hostElement, declarationView);
+    }
+  }
 
   void destroy() {
     if (_destroyed) return;
     _destroyed = true;
     final i = instance;
-    if (i is OnDestroy) i.ngOnDestroy();
+    if (i is OnDestroy) {
+      if (ngDevModeEnabled && profilerEnabled) {
+        _profileHook(i, 'ngOnDestroy', i.ngOnDestroy);
+      } else {
+        i.ngOnDestroy();
+      }
+    }
   }
 }
 
@@ -765,6 +921,7 @@ class ComponentDef<C> {
     this.viewProviders,
     this.hostAttrs = const [],
     this.ngxInit,
+    this.debugInfo,
   });
 
   final Type type;
@@ -843,6 +1000,10 @@ class ComponentDef<C> {
 
   /// Static host attributes as name/value pairs.
   final List<String> hostAttrs;
+
+  /// Dev-mode debug metadata (class name, source location, member
+  /// accessors for DevTools). Only read by dev-mode code.
+  final ClassDebugInfo? debugInfo;
 }
 
 /// Compiled definition of a directive (Angular's `ɵdir`).
@@ -859,6 +1020,7 @@ class DirectiveDef<D> {
     this.refreshContentQuery,
     this.exportAs = const [],
     this.providers,
+    this.debugInfo,
   });
 
   final Type type;
@@ -877,6 +1039,9 @@ class DirectiveDef<D> {
   final void Function(int index, D instance, Query<Object?> query)? refreshContentQuery;
   final List<String> exportAs;
   final List<Object> Function()? providers;
+
+  /// Dev-mode debug metadata; see [ComponentDef.debugInfo].
+  final ClassDebugInfo? debugInfo;
 }
 
 /// Compiled definition of a pipe (Angular's `ɵpipe`).
@@ -1004,7 +1169,13 @@ class ComponentRef<C> {
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = def.template(ref);
-    ref.instance = runInInjectionContext(injector, def.factory);
+    if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+      ref.instance = di_profiler.runInInjectorProfilerContext(
+          injector, def.type, () => runInInjectionContext(injector, def.factory));
+    } else {
+      ref.instance = runInInjectionContext(injector, def.factory);
+    }
+    if (ngDevModeEnabled) debug.debugRegisterComponent(ref);
     final hb = def.hostBindings;
     if (hb != null) {
       ref._hostBindings = hb()..create(ref.instance, hostElement, ref.hostView);
@@ -1105,13 +1276,29 @@ class ComponentRef<C> {
     try {
       if (changes != null && i is OnChanges) {
         _pendingChanges = null;
-        i.ngOnChanges(changes);
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngOnChanges', () => i.ngOnChanges(changes));
+        } else {
+          i.ngOnChanges(changes);
+        }
       }
       if (!_initialized) {
         _initialized = true;
-        if (i is OnInit) i.ngOnInit();
+        if (i is OnInit) {
+          if (ngDevModeEnabled && profilerEnabled) {
+            _profileHook(i, 'ngOnInit', i.ngOnInit);
+          } else {
+            i.ngOnInit();
+          }
+        }
       }
-      if (i is DoCheck) i.ngDoCheck();
+      if (i is DoCheck) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngDoCheck', i.ngDoCheck);
+        } else {
+          i.ngDoCheck();
+        }
+      }
     } finally {
       setActiveConsumer(prev);
     }
@@ -1122,8 +1309,20 @@ class ComponentRef<C> {
     if (!(first && i is AfterContentInit) && i is! AfterContentChecked) return;
     final prev = setActiveConsumer(null);
     try {
-      if (first && i is AfterContentInit) i.ngAfterContentInit();
-      if (i is AfterContentChecked) i.ngAfterContentChecked();
+      if (first && i is AfterContentInit) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterContentInit', i.ngAfterContentInit);
+        } else {
+          i.ngAfterContentInit();
+        }
+      }
+      if (i is AfterContentChecked) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterContentChecked', i.ngAfterContentChecked);
+        } else {
+          i.ngAfterContentChecked();
+        }
+      }
     } finally {
       setActiveConsumer(prev);
     }
@@ -1134,14 +1333,34 @@ class ComponentRef<C> {
     if (!(first && i is AfterViewInit) && i is! AfterViewChecked) return;
     final prev = setActiveConsumer(null);
     try {
-      if (first && i is AfterViewInit) i.ngAfterViewInit();
-      if (i is AfterViewChecked) i.ngAfterViewChecked();
+      if (first && i is AfterViewInit) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterViewInit', i.ngAfterViewInit);
+        } else {
+          i.ngAfterViewInit();
+        }
+      }
+      if (i is AfterViewChecked) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterViewChecked', i.ngAfterViewChecked);
+        } else {
+          i.ngAfterViewChecked();
+        }
+      }
     } finally {
       setActiveConsumer(prev);
     }
   }
 
-  void updateHostBindings() => _hostBindings?.update(instance, hostElement, hostView);
+  void updateHostBindings() {
+    final hb = _hostBindings;
+    if (hb == null) return;
+    if (ngDevModeEnabled && profilerEnabled) {
+      _profileHostBindings(instance, () => hb.update(instance, hostElement, hostView));
+    } else {
+      hb.update(instance, hostElement, hostView);
+    }
+  }
 
   void onDestroy(void Function() callback) => hostView.onDestroy(callback);
 
@@ -1156,7 +1375,13 @@ class ComponentRef<C> {
     if (root != null && !root.destroyed) root.destroy();
     hostView.destroyInternal();
     final i = instance;
-    if (i is OnDestroy) i.ngOnDestroy();
+    if (i is OnDestroy) {
+      if (ngDevModeEnabled && profilerEnabled) {
+        _profileHook(i, 'ngOnDestroy', i.ngOnDestroy);
+      } else {
+        i.ngOnDestroy();
+      }
+    }
     injector.destroy();
   }
 }
@@ -1173,6 +1398,7 @@ class NodeInjector extends Injector {
     if (providers.isNotEmpty) {
       _local = EnvironmentInjector(providers, const _StopInjector(), name: 'NodeInjector');
     }
+    if (ngDevModeEnabled) debug.debugRegisterNodeInjector(this);
   }
 
   final Injector parent;
@@ -1208,7 +1434,18 @@ class NodeInjector extends Injector {
     return _viewContainerRef = ViewContainerRef(c, this);
   }
 
-  void registerDirective(Object token, Object? instance) => (_directives ??= {})[token] = instance;
+  void registerDirective(Object token, Object? instance) {
+    (_directives ??= {})[token] = instance;
+    if (ngDevModeEnabled) debug.debugRegisterDirectiveInstance(this, token, instance);
+  }
+
+  /// Dev-mode introspection: the directive instances created on this element
+  /// (the component, if any, is [componentRef]).
+  Iterable<Object?> get debugDirectiveInstances => _directives?.values ?? const [];
+
+  /// Dev-mode introspection: the injector holding the providers declared
+  /// by the component/directives of this element.
+  EnvironmentInjector? get debugLocalInjector => _local;
 
   /// Directive factories not instantiated yet. Directives of an element are
   /// created on first request, so they can inject each other regardless of
@@ -1216,8 +1453,11 @@ class NodeInjector extends Injector {
   Map<Object, Object? Function()>? _factories;
   Set<Object>? _resolving;
 
-  void registerDirectiveFactory(Object token, Object? Function() factory) =>
-      (_factories ??= {})[token] = factory;
+  /// [def] is used by dev-mode debug utilities only (`getDirectiveMetadata`).
+  void registerDirectiveFactory(Object token, Object? Function() factory, [DirectiveDef<Object?>? def]) {
+    (_factories ??= {})[token] = factory;
+    if (ngDevModeEnabled && def != null) debug.debugRegisterDirectiveDef(token, def);
+  }
 
   /// Returns the directive registered for [token], instantiating it in this
   /// injector's context if needed.
@@ -1239,9 +1479,15 @@ class NodeInjector extends Injector {
       throw StateError('NG0200: Circular dependency in DI detected for $token.');
     }
     try {
-      final instance = runInInjectionContext(this, factory);
+      final Object? instance;
+      if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+        instance = di_profiler.runInInjectorProfilerContext(this, token, () => runInInjectionContext(this, factory));
+      } else {
+        instance = runInInjectionContext(this, factory);
+      }
       _factories!.remove(token);
       (_directives ??= {})[token] = instance;
+      if (ngDevModeEnabled) debug.debugRegisterDirectiveInstance(this, token, instance);
       return instance;
     } finally {
       resolving.remove(token);

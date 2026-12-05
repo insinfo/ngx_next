@@ -7,10 +7,16 @@ import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
 
 import '../../core/render/key_events.dart';
+import '../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../core/render/renderer.dart';
+import 'browser_debug_node.dart';
 
 class DomRenderer extends Renderer {
   DomRenderer([web.Document? document]) : document = document ?? web.document;
+
+  /// Node access for the dev-mode debug utilities.
+  @override
+  DebugNodeAdapter get debugNodeAdapter => BrowserDebugNodeAdapter.instance;
 
   @override
   final web.Document document;

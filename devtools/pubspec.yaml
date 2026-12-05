@@ -1,0 +1,18 @@
+name: ngx_devtools
+description: >-
+  Angular DevTools for ngx_next apps: a Chrome (MV3) extension whose panel is
+  itself an ngx_next app. Speaks the Angular DevTools protocol with the
+  in-page backend compiled into ngx_next apps in dev mode.
+version: 0.1.0-dev.1
+publish_to: none
+
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+
+dependencies:
+  ngx_next:
+    path: ..
+  web: ^1.1.0
+
+dev_dependencies:
+  test: ^1.25.0

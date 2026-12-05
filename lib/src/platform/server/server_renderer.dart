@@ -1,7 +1,9 @@
 // Server renderer: implements Renderer on top of the lightweight SSR DOM.
 // Plays the role of Angular's ServerRendererFactory2 (platform-server/src/server_renderer.ts).
+import '../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../core/render/renderer.dart';
 import 'dom.dart';
+import 'server_debug_node.dart';
 
 /// DOM properties that reflect to attributes when rendered on the server.
 const Map<String, String> _propertyToAttribute = {
@@ -37,6 +39,10 @@ const Set<String> _booleanProperties = {
 
 class ServerRenderer extends Renderer {
   ServerRenderer(this.document);
+
+  /// Node access for the dev-mode debug utilities.
+  @override
+  DebugNodeAdapter get debugNodeAdapter => ServerDebugNodeAdapter.instance;
 
   @override
   final SDocument document;
