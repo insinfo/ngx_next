@@ -6,11 +6,13 @@
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
 ///   ngx new <name> [options]        create an app (ngx new --help)
+///   ngx ngsw-config <outputDir> ...  generate ngsw.json (ngx ngsw-config --help)
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/extract_i18n.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
+import 'package:ngx_next/src/cli/ngsw.dart';
 import 'package:ngx_next/src/cli/serve.dart';
 
 const _usage = '''
@@ -23,6 +25,7 @@ Commands:
   extract-i18n  Extract i18n messages (ngx extract-i18n --help).
   serve    Serve the app with live reload, rebuilding on changes.
   new      Create a new app.
+  ngsw-config   Generate ngsw.json for the service worker (ngx ngsw-config --help).
 
 Options:
   --root <dir>   Package root (default: current directory).
@@ -32,6 +35,11 @@ Options:
 Future<void> main(List<String> args) async {
   if (args.isNotEmpty && args.first == 'extract-i18n') {
     final code = await extractI18nMain(args.sublist(1));
+    await Future.wait([stdout.flush(), stderr.flush()]);
+    exit(code);
+  }
+  if (args.isNotEmpty && args.first == 'ngsw-config') {
+    final code = await runNgswConfig(args.sublist(1));
     await Future.wait([stdout.flush(), stderr.flush()]);
     exit(code);
   }
