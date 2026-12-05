@@ -10,6 +10,7 @@
 // emits one typed Dart class per template. Nodes and previous binding values
 // are typed fields, so the Dart AOT/JS/Wasm compilers can inline and unbox
 // them, with no array bounds checks or casts on the hot path.
+import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import '../di/injector.dart';
 import '../metadata.dart';
 import '../render/renderer.dart';
@@ -193,6 +194,11 @@ abstract class View implements ViewRef, DestroyRef {
   /// injector for component views, the injector of the element declaring
   /// the template for embedded views.
   Injector get injector;
+
+  /// Sanitizers of the application this view belongs to, shared by all the
+  /// views of a root component (Angular's `LView[ENVIRONMENT].sanitizer`).
+  /// Generated bindings pass it to `sanitizeHtml` & co.
+  SanitizationEnvironment get sanitization => parentView?.sanitization ?? SanitizationEnvironment.fromInjector(injector);
 
   /// Lazily creates a view container anchored right after [element] (an
   /// element of this view), for `ViewContainerRef` injection on elements
@@ -819,6 +825,9 @@ abstract class ComponentView<C> extends View {
   Injector get injector => ref.injector;
 
   @override
+  SanitizationEnvironment get sanitization => ref.sanitization;
+
+  @override
   ErrorHandler? get errorHandler => ref.errorHandler ?? super.errorHandler;
 
   @override
@@ -905,7 +914,10 @@ class ComponentRef<C> {
       ..attributes = attributes;
     final ref = ComponentRef<C>._(def, renderer, hostElement, parentView, injector, projectableNodes)
       ..errorHandler = errorHandler
-      ..scheduler = scheduler;
+      ..scheduler = scheduler
+      // Resolved once per root component from the parent injector (Angular:
+      // `rootViewInjector.get(Sanitizer)` in ComponentFactory.create).
+      ..sanitization = parentView?.sanitization ?? SanitizationEnvironment.fromInjector(parentInjector);
     injector.componentRef = ref;
     for (var i = 0; i + 1 < def.hostAttrs.length; i += 2) {
       renderer.setAttribute(hostElement, def.hostAttrs[i], def.hostAttrs[i + 1]);
@@ -940,6 +952,7 @@ class ComponentRef<C> {
   List<List<Object>>? projectableNodes;
   ErrorHandler? errorHandler;
   ChangeDetectionScheduler? scheduler;
+  late final SanitizationEnvironment sanitization;
 
   late final C instance;
   late final ComponentView<C> hostView;
@@ -1261,6 +1274,9 @@ abstract class EmbeddedView<P extends View> extends View {
 
   @override
   Injector get injector => declaration.injector;
+
+  @override
+  late final SanitizationEnvironment sanitization = declaration.sanitization;
 
   @override
   ErrorHandler? get errorHandler => declaration.errorHandler;

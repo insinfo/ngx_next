@@ -58,4 +58,5 @@ export 'src/core/view/view.dart'
         PipeDef,
         ErrorHandler,
         ExpressionChangedAfterItHasBeenCheckedError;
+export 'src/core/sanitization/security.dart';
 export 'src/seo/meta.dart';

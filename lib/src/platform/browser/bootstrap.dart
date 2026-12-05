@@ -11,6 +11,7 @@ import '../../core/transfer_state.dart';
 import '../../core/view/view.dart';
 import '../../seo/meta.dart';
 import 'browser_dom_adapter.dart';
+import 'dom_sanitizer_impl.dart' show provideBrowserSanitization;
 import 'dom_renderer.dart';
 
 /// Creates a browser application without bootstrapping a component.
@@ -28,6 +29,8 @@ Future<ApplicationRef> createApplication({List<Object> providers = const []}) {
       FactoryProvider(Title, () => Title(dom)),
       FactoryProvider(Meta, () => Meta(dom, renderer)),
       FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
+      // Before the user's providers, so a custom Sanitizer wins.
+      ...provideBrowserSanitization(),
       ...providers,
     ],
   );

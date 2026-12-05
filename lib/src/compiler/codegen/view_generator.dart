@@ -989,13 +989,13 @@ class _View {
             continue;
           }
           final prop = comp.gen._registry.getMappedPropName(b.name);
-          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), b.sourceSpan);
           final elc = element();
+          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), tagName, b.name, elc);
           binding(code, (v, _) => update.line('r.setProperty($elc, ${dartString(prop)}, $v);'));
         case e.BindingType.Attribute:
           final (ns, local) = b.name.startsWith(':') ? splitNsName(b.name) : (null, b.name);
-          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), b.sourceSpan);
           final elc = element();
+          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), tagName, b.name, elc);
           binding(code, (v, _) => update.line('ngx.setAttributeValue(r, $elc, ${dartString(local)}, $v'
               '${ns == null ? '' : ', ${dartString(ns)}'});'));
         case e.BindingType.Class:
@@ -1026,24 +1026,28 @@ class _View {
     if (styleStyling != null) update.line('$styleStyling.apply();');
   }
 
-  /// Wraps [code] with the sanitizer for [context] (Angular's ɵɵsanitize*).
-  String _sanitize(SecurityContext context, String code, ParseSourceSpan span) {
+  /// Wraps [code] with the sanitizer for [context] (Angular's ɵɵsanitize*,
+  /// chosen as in the template pipeline's `resolve_sanitizers` phase). The
+  /// element is known statically, so no tag/property is passed at runtime.
+  String _sanitize(SecurityContext context, String code, String tagName, String name, String element) {
     switch (context) {
       case SecurityContext.NONE:
         return code;
       case SecurityContext.HTML:
-        return 'ngx.sanitizeHtml($code)';
+        return 'ngx.sanitizeHtml($code, sanitization)';
       case SecurityContext.STYLE:
-        return 'ngx.sanitizeStyle($code)';
+        return 'ngx.sanitizeStyle($code, sanitization)';
       case SecurityContext.SCRIPT:
-        return 'ngx.sanitizeScript($code)';
+        return 'ngx.sanitizeScript($code, sanitization)';
       case SecurityContext.URL:
-        return 'ngx.sanitizeUrl($code)';
+        return 'ngx.sanitizeUrl($code, sanitization)';
       case SecurityContext.RESOURCE_URL:
-        return 'ngx.sanitizeResourceUrl($code)';
+        return 'ngx.sanitizeResourceUrl($code, sanitization)';
       case SecurityContext.ATTRIBUTE_NO_BINDING:
-        comp.errorAt(span, 'Binding to this attribute is not allowed for security reasons', code: 'NG0910');
-        return code;
+        // Angular reports these bindings at runtime (ɵɵvalidateAttribute):
+        // e.g. `<iframe [sandbox]>` neutralizes the iframe and throws NG0910.
+        return 'ngx.validateAttribute($code, sanitization, ${dartString(tagName)}, ${dartString(name)}, '
+            'element: $element, renderer: r, component: ${comp.meta.name})';
     }
   }
 
@@ -1777,10 +1781,12 @@ class _HostBindingsCompiler {
             continue;
           }
           final prop = gen._registry.getMappedPropName(bound.name);
-          final code = _sanitize(bound.securityContext, tr.value(bound.value));
+          final code = _sanitize(parser.calcPossibleSecurityContexts(_hostSelector, bound.name, false), bound.name,
+              tr.value(bound.value));
           bind(code, (v) => 'r.setProperty(hostElement, ${dartString(prop)}, $v);');
         case e.BindingType.Attribute:
-          final code = _sanitize(bound.securityContext, tr.value(bound.value));
+          final code = _sanitize(parser.calcPossibleSecurityContexts(_hostSelector, bound.name, true), bound.name,
+              tr.value(bound.value));
           bind(code, (v) => 'ngx.setAttributeValue(r, hostElement, ${dartString(bound.name)}, $v);');
         case e.BindingType.Class:
           bind(tr.condition(bound.value), (v) =>
@@ -1826,24 +1832,70 @@ class _HostBindingsCompiler {
     return name;
   }
 
-  String _sanitize(SecurityContext context, String code) {
-    switch (context) {
+  /// Selector used to find the possible host elements. Without a selector
+  /// (e.g. a host directive) any element may be the host: an attribute-only
+  /// selector makes every known element a candidate, so the binding gets the
+  /// strictest applicable sanitizer.
+  String get _hostSelector {
+    final selector = meta.selector;
+    return selector == null || selector.trim().isEmpty ? '[_ngx-any-host]' : selector;
+  }
+
+  /// Wraps [code] with the sanitizer for the security contexts [contexts]
+  /// of host property/attribute [name] on any element matching the
+  /// directive's selector (Angular's `resolve_sanitizers` for host bindings).
+  /// The concrete host element is only known at runtime, hence `'#host'`.
+  String _sanitize(List<SecurityContext> contexts, String name, String code) {
+    const host = 'ngx.dynamicHostTagName';
+    final env = 'view.sanitization';
+    final n = dartString(name);
+    if (_hasCompositeUrlSecurityContext(contexts)) {
+      return 'ngx.sanitizeUrlOrResourceUrl($code, $env, $host, $n, element: hostElement)';
+    }
+    switch (_onlySecurityContext(contexts)) {
       case SecurityContext.NONE:
         return code;
       case SecurityContext.HTML:
-        return 'ngx.sanitizeHtml($code)';
+        return 'ngx.sanitizeHtml($code, $env, tagName: $host, propName: $n, element: hostElement)';
       case SecurityContext.STYLE:
-        return 'ngx.sanitizeStyle($code)';
+        return 'ngx.sanitizeStyle($code, $env)';
       case SecurityContext.SCRIPT:
-        return 'ngx.sanitizeScript($code)';
+        return 'ngx.sanitizeScript($code, $env)';
       case SecurityContext.URL:
-        return 'ngx.sanitizeUrl($code)';
+        return 'ngx.sanitizeUrl($code, $env)';
       case SecurityContext.RESOURCE_URL:
-        return 'ngx.sanitizeResourceUrl($code)';
+        return 'ngx.sanitizeResourceUrl($code, $env)';
       case SecurityContext.ATTRIBUTE_NO_BINDING:
-        _error('binding to this attribute is not allowed for security reasons');
-        return code;
+        return 'ngx.validateAttribute($code, $env, $host, $n, element: hostElement, renderer: r, '
+            'component: ${meta.name})';
     }
+  }
+
+  static bool _hasCompositeUrlSecurityContext(List<SecurityContext> contexts) {
+    var url = false, resourceUrl = false, none = false;
+    for (final c in contexts) {
+      switch (c) {
+        case SecurityContext.URL:
+          url = true;
+        case SecurityContext.RESOURCE_URL:
+          resourceUrl = true;
+        case SecurityContext.NONE:
+          none = true;
+        default:
+          return false;
+      }
+    }
+    return ((url || resourceUrl) && none) || (url && resourceUrl);
+  }
+
+  SecurityContext _onlySecurityContext(List<SecurityContext> contexts) {
+    if (contexts.length < 2) return contexts.isEmpty ? SecurityContext.NONE : contexts.first;
+    final nonNone = contexts.where((c) => c != SecurityContext.NONE).toList();
+    if (nonNone.length > 1) {
+      _error('ambiguous security context for host binding (${nonNone.join(', ')})');
+      return nonNone.first;
+    }
+    return nonNone.isEmpty ? SecurityContext.NONE : nonNone.first;
   }
 }
 
