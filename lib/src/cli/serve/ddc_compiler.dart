@@ -1,0 +1,378 @@
+// DDC (dartdevc) development compilation through a resident
+// frontend_server with `--target dartdevc`: the same incremental pipeline
+// as Flutter web's debug mode, without build_runner.
+//
+//  - The SDK module `dart_sdk.js` is compiled once per SDK version with the
+//    dartdevc snapshot (`--compile-sdk`) and cached under
+//    .dart_tool/ngx/serve/ddc_sdk/<key>/.
+//  - frontend_server compiles the app to one AMD module per library (or
+//    library cycle). After a change only invalidated libraries and their
+//    dependents are recompiled; the modules live in memory and are served
+//    from there.
+//  - `/main.dart.js` (the script index.html already loads) becomes a small
+//    bootstrap: it loads require.js from the SDK, then dart_sdk, then the
+//    entry module, and calls main().
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'diagnostics.dart';
+import 'frontend_server.dart';
+import 'mime.dart';
+import 'web_compiler.dart';
+
+// TODO(serve): hot restart/reload without a full page reload. Dart 3.6's DDC
+// only has the AMD/`ddc` module formats; stateful hot reload on the web
+// needs the DDC library-bundle format and the `reload` support that newer
+// SDKs add to frontend_server. Today every change reloads the page (modules
+// are revalidated with ETags, so only changed ones are re-downloaded).
+// TODO(serve): map browser stack traces back to Dart (the SDK ships
+// lib/dev_compiler/web/dart_stack_trace_mapper.js) and serve the SDK
+// sources referenced by dart_sdk.js.map.
+// TODO(serve): share the dart_sdk.js cache across projects (a per-user
+// cache directory) instead of one per package.
+
+/// URL prefix of everything DDC serves (modules, SDK, require.js, sources).
+const String ddcUrlPrefix = '/__ngx/ddc/';
+
+/// Multi-root scheme under which the package root is exposed to the
+/// compiler, so module names are root-relative (`web/main.dart`).
+const String appScheme = 'org-dartlang-app';
+
+class _Module {
+  _Module(this.code, this.map, this.etag);
+  final Uint8List code;
+  final Uint8List? map;
+  final String etag;
+}
+
+class DdcCompiler implements WebCompiler {
+  DdcCompiler({
+    required this.root,
+    required this.entry,
+    required this.webDir,
+    required this.outDir,
+    required this.sdk,
+    required this.packagesFile,
+    String? sdkCacheDir,
+    this.log = _noLog,
+  })  : sdkCacheDir = sdkCacheDir ?? '$outDir/ddc_sdk',
+        _packages = PackageConfig.load(File(packagesFile));
+
+  /// Absolute, symlink-resolved package root.
+  final String root;
+
+  /// Absolute path of the web entrypoint (`<root>/web/main.dart`).
+  final String entry;
+  final String webDir;
+
+  /// Scratch directory (`.dart_tool/ngx/serve`).
+  final String outDir;
+  final DartSdk sdk;
+  final String packagesFile;
+
+  /// Where the compiled `dart_sdk.js` is cached (default `<outDir>/ddc_sdk`).
+  final String sdkCacheDir;
+  final void Function(String) log;
+  final PackageConfig _packages;
+
+  FrontendServerClient? _fs;
+  final Map<String, _Module> _modules = {};
+  final Set<String> _pending = {};
+  bool _accepted = false;
+  int _etagCounter = 0;
+  File? _sdkJs;
+  Future<File>? _sdkFuture;
+  final String _instance = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+  @override
+  String get name => 'ddc';
+
+  String get _entryRel => _rel(entry);
+  String get entryModule => _entryRel;
+  String get entryUri => '$appScheme:///$_entryRel';
+
+  @override
+  String get entryUrlPath => '/${_relTo(entry, webDir)}.js';
+
+  /// Number of modules currently held in memory.
+  int get moduleCount => _modules.length;
+
+  String _rel(String path) => _relTo(path, root);
+  static String _relTo(String path, String dir) {
+    final d = dir.endsWith('/') ? dir : '$dir/';
+    final p = path.startsWith(d) ? path.substring(d.length) : path;
+    return p.replaceAll(r'\', '/');
+  }
+
+  @override
+  Future<WebCompileResult> start() async {
+    final sw = Stopwatch()..start();
+    _sdkFuture ??= DdcSdkCache(sdk, sdkCacheDir, log: log).ensure();
+    final result = await _compileFromScratch(sw);
+    try {
+      _sdkJs = await _sdkFuture!;
+    } on Object catch (e) {
+      _sdkFuture = null;
+      return WebCompileResult(
+        success: false,
+        elapsed: sw.elapsed,
+        diagnostics: [Diagnostic(source: 'ddc', severity: Severity.error, message: 'Could not compile the DDC SDK module: $e')],
+      );
+    }
+    return result;
+  }
+
+  Future<WebCompileResult> _compileFromScratch(Stopwatch sw) async {
+    final dir = Directory('$outDir/ddc')..createSync(recursive: true);
+    _accepted = false;
+    _pending.clear();
+    _fs = await FrontendServerClient.start(
+      aotRuntime: sdk.aotRuntime,
+      snapshot: sdk.snapshot('frontend_server_aot.dart.snapshot'),
+      workingDirectory: root,
+      args: [
+        '--sdk-root=${sdk.internal}/',
+        '--platform=${sdk.internal}/ddc_outline.dill',
+        '--target=dartdevc',
+        '--dartdevc-module-format=amd',
+        '--packages=$packagesFile',
+        '--output-dill=${dir.path}/app.dill',
+        '--incremental',
+        '--filesystem-scheme=$appScheme',
+        '--filesystem-root=$root',
+        '--no-print-incremental-dependencies',
+      ],
+    );
+    final r = await _fs!.compile(entryUri);
+    return _finish(r, sw, full: true);
+  }
+
+  /// URIs under which the compiler may know [path]: file URI, app-scheme URI
+  /// (files under the root) and package URI.
+  List<String> urisFor(String path) {
+    final uris = <String>[Uri.file(path).toString()];
+    final r = root.endsWith('/') ? root : '$root/';
+    if (path.startsWith(r)) uris.add('$appScheme:///${_rel(path)}');
+    final pkg = _packages.packageUriFor(path);
+    if (pkg != null) uris.add(pkg.toString());
+    return uris;
+  }
+
+  @override
+  Future<WebCompileResult> recompile(Set<String> changedFiles) async {
+    final sw = Stopwatch()..start();
+    final fs = _fs;
+    if (fs == null) {
+      // Not started, or the compiler crashed: start over.
+      return start();
+    }
+    for (final f in changedFiles) {
+      if (f.endsWith('.dart')) _pending.addAll(urisFor(f));
+    }
+    if (_pending.isEmpty && _accepted) {
+      return WebCompileResult(success: true, elapsed: sw.elapsed, detail: 'no Dart changes');
+    }
+    final r = await fs.recompile(entryUri, _pending);
+    return _finish(r, sw, full: !_accepted);
+  }
+
+  /// Applies a compile/recompile answer.
+  ///
+  /// - Crash (no output): the process is discarded; the next recompile
+  ///   starts a fresh one.
+  /// - Errors in an incremental compile: the delta is rejected, so the
+  ///   compiler and the served modules stay at the last good state; the
+  ///   invalidated URIs are kept and sent again with the next recompile.
+  /// - Errors in the initial compile: accepted anyway. There is no earlier
+  ///   state to return to (rejecting it leaves frontend_server unable to
+  ///   recompile), and DDC still emits every module, with erroneous code
+  ///   compiled to throws; later recompiles patch it.
+  Future<WebCompileResult> _finish(FrontendServerResult r, Stopwatch sw, {required bool full}) async {
+    final fs = _fs!;
+    final diagnostics = parseCfeDiagnostics(r.output, source: 'ddc', root: root);
+    if (r.crashed) {
+      _fs = null;
+      await fs.quit();
+      diagnostics.add(Diagnostic(source: 'ddc', severity: Severity.error, message: 'The compiler failed.\n${fs.stderrTail}'.trim()));
+      return WebCompileResult(success: false, diagnostics: diagnostics, elapsed: sw.elapsed);
+    }
+    final ok = r.errorCount == 0;
+    if (!ok) {
+      if (diagnostics.every((d) => !d.isError)) {
+        diagnostics.add(Diagnostic(source: 'ddc', severity: Severity.error, message: '${r.errorCount} compile error(s).\n${fs.stderrTail}'.trim()));
+      }
+      if (_accepted) {
+        await fs.reject();
+        return WebCompileResult(success: false, diagnostics: diagnostics, elapsed: sw.elapsed);
+      }
+    }
+    final n = _load(r.outputFile!);
+    await fs.accept();
+    _accepted = true;
+    _pending.clear();
+    return WebCompileResult(
+      success: ok,
+      diagnostics: diagnostics,
+      elapsed: sw.elapsed,
+      detail: '$n module${n == 1 ? '' : 's'}${full ? '' : ' recompiled'}',
+    );
+  }
+
+  /// Loads the JS written next to [dill] (`.json` manifest, `.sources`,
+  /// `.map`) into memory. Returns the number of modules.
+  int _load(String dill) {
+    final manifestFile = File('$dill.json');
+    if (!manifestFile.existsSync()) return 0;
+    final manifest = jsonDecode(manifestFile.readAsStringSync()) as Map<String, Object?>;
+    final code = File('$dill.sources').readAsBytesSync();
+    final mapFile = File('$dill.map');
+    final maps = mapFile.existsSync() ? mapFile.readAsBytesSync() : null;
+    for (final e in manifest.entries) {
+      final info = e.value as Map<String, Object?>;
+      final c = (info['code'] as List).cast<int>();
+      final m = (info['sourcemap'] as List?)?.cast<int>();
+      var name = e.key.startsWith('/') ? e.key.substring(1) : e.key;
+      if (name.endsWith('.lib.js')) name = name.substring(0, name.length - '.lib.js'.length);
+      _modules[name] = _Module(
+        Uint8List.sublistView(code, c[0], c[1]),
+        maps == null || m == null ? null : Uint8List.sublistView(maps, m[0], m[1]),
+        '"ddc-$_instance-${_etagCounter++}"',
+      );
+    }
+    return manifest.length;
+  }
+
+  @override
+  Future<CompiledAsset?> asset(String path) async {
+    if (path == entryUrlPath) {
+      return CompiledAsset.text(bootstrapScript(), contentType: contentTypeFor('x.js'), etag: '"ddc-boot-$_instance"');
+    }
+    if (!path.startsWith(ddcUrlPrefix)) return null;
+    final rel = path.substring(ddcUrlPrefix.length);
+    switch (rel) {
+      case 'require.js':
+        return CompiledAsset.fromFile(File('${sdk.root}/lib/dev_compiler/amd/require.js'));
+      case 'dart_sdk.js':
+      case 'dart_sdk.js.map':
+        final js = _sdkJs ?? await _sdkFuture;
+        if (js == null) return null;
+        return CompiledAsset.fromFile(File(rel == 'dart_sdk.js' ? js.path : '${js.path}.map'));
+    }
+    if (rel.endsWith('.lib.js.map')) {
+      final m = _modules[rel.substring(0, rel.length - '.lib.js.map'.length)];
+      final map = m?.map;
+      if (map == null) return null;
+      return CompiledAsset.bytes(map, contentType: contentTypeFor(rel), etag: m!.etag);
+    }
+    if (rel.endsWith('.js')) {
+      final base = rel.substring(0, rel.length - '.js'.length);
+      final m = _modules[base.endsWith('.lib') ? base.substring(0, base.length - '.lib'.length) : base];
+      if (m != null) return CompiledAsset.bytes(m.code, contentType: contentTypeFor(rel), etag: m.etag);
+      return null;
+    }
+    // Dart sources referenced by the source maps.
+    if (rel.endsWith('.dart')) {
+      String? file;
+      if (rel.startsWith('packages/')) {
+        final slash = rel.indexOf('/', 'packages/'.length);
+        if (slash > 0) file = _packages.resolve(rel.substring('packages/'.length, slash), rel.substring(slash + 1));
+      } else {
+        file = '$root/$rel';
+      }
+      if (file != null && !file.split('/').contains('..')) return CompiledAsset.fromFile(File(file));
+    }
+    return null;
+  }
+
+  /// The script served at [entryUrlPath].
+  String bootstrapScript() {
+    final prefix = jsonEncode(ddcUrlPrefix);
+    final module = jsonEncode(entryModule);
+    final uri = jsonEncode(entryUri);
+    return '''
+// Generated by ngx serve (DDC development bootstrap).
+(function () {
+  'use strict';
+  var base = $prefix, entry = $module, entryUri = $uri;
+  function boot() {
+    requirejs.config({ baseUrl: base, waitSeconds: 0 });
+    requirejs(['dart_sdk'], function (sdk) {
+      sdk.dart.setStartAsyncSynchronously(true);
+      sdk._debugger.registerDevtoolsFormatter();
+      sdk.dart.nativeNonNullAsserts(true);
+      requirejs([entry], function () {
+        var libs = sdk.dart.getModuleLibraries(entry);
+        var lib = libs && libs[entryUri];
+        if (!lib || typeof lib.main !== 'function') throw new Error('ngx serve: no main() in ' + entryUri);
+        lib.main();
+      });
+    });
+  }
+  if (window.requirejs) { boot(); return; }
+  var s = document.createElement('script');
+  s.src = base + 'require.js';
+  s.onload = boot;
+  document.head.appendChild(s);
+})();
+''';
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _fs?.quit();
+    _fs = null;
+    _modules.clear();
+  }
+}
+
+void _noLog(String _) {}
+
+/// Compiles and caches `dart_sdk.js` (the DDC SDK module) per SDK version.
+class DdcSdkCache {
+  DdcSdkCache(this.sdk, this.cacheDir, {this.log = _noLog});
+
+  final DartSdk sdk;
+  final String cacheDir;
+  final void Function(String) log;
+
+  /// Cache key: SDK version and location, module format and flags.
+  String get key => fnv1a64('${sdk.version}|${sdk.root}|amd|sound|asserts|v1');
+
+  Future<File> ensure() async {
+    final dir = Directory('$cacheDir/$key');
+    final js = File('${dir.path}/dart_sdk.js');
+    if (js.existsSync() && File('${dir.path}/dart_sdk.js.map').existsSync()) return js;
+    final sw = Stopwatch()..start();
+    log('Compiling the DDC SDK module (once per SDK version)...');
+    final tmp = Directory('$cacheDir/.tmp-$pid-${DateTime.now().microsecondsSinceEpoch}')..createSync(recursive: true);
+    try {
+      final r = await Process.run(sdk.dart, [
+        sdk.snapshot('dartdevc.dart.snapshot'),
+        '--compile-sdk',
+        '--no-summarize',
+        '--modules=amd',
+        '--libraries-file=${sdk.librariesSpec}',
+        '-o',
+        '${tmp.path}/dart_sdk.js',
+        'dart:core',
+      ]);
+      if (r.exitCode != 0 || !File('${tmp.path}/dart_sdk.js').existsSync()) {
+        throw StateError('dartdevc --compile-sdk failed (${r.exitCode}):\n${r.stdout}${r.stderr}');
+      }
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+      dir.parent.createSync(recursive: true);
+      // Atomic publish: concurrent servers never see a partial SDK.
+      try {
+        tmp.renameSync(dir.path);
+      } on FileSystemException {
+        if (!js.existsSync()) rethrow;
+      }
+      log('DDC SDK module ready in ${sw.elapsedMilliseconds} ms.');
+      return js;
+    } finally {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    }
+  }
+}
