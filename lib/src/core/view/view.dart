@@ -683,6 +683,15 @@ void markAncestorsForTraversal(View view) {
   }
 }
 
+/// Port of `markViewForRefresh`: [view] is refreshed by the next change
+/// detection pass reaching it.
+void markViewForRefresh(View view) {
+  if (view._flags & ViewFlags.refreshView != 0) return;
+  view._flags |= ViewFlags.refreshView;
+  // Port of `viewAttachedToChangeDetector`.
+  if (view._flags & ViewFlags.attached != 0) markAncestorsForTraversal(view);
+}
+
 bool _isRefreshingViews = false;
 
 /// True while views are being refreshed (Angular's `isRefreshingViews`).

@@ -39,6 +39,9 @@ export 'src/core/di/injector.dart'
         inject,
         runInInjectionContext,
         assertInInjectionContext;
+export 'src/core/defer/defer.dart'
+    show DeferBlockState, DeferBlockBehavior, DeferBlockConfig, DEFER_BLOCK_CONFIG, DependencyResolverFn;
+export 'src/core/defer/triggers.dart' show DeferTriggers;
 export 'src/core/metadata.dart';
 export 'src/core/render/dom_adapter.dart' show DomAdapter;
 export 'src/core/render/renderer.dart' show Renderer, RendererStyleFlags, DomEvent, DomEventTarget;

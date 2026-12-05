@@ -447,6 +447,7 @@ class _Component {
   }
 
   void compile(List<t.Node> nodes) {
+    _collectDeferTriggerReferences(nodes);
     rootView = _View(this, '_${meta.name}View', null, _ViewKind.component);
     views.add(rootView);
     rootView._declareViewQueries();
@@ -454,6 +455,25 @@ class _Component {
   }
 
   int _viewCounter = 0;
+
+  /// Names referenced by `@defer` DOM triggers (`on hover(name)` etc.): the
+  /// elements carrying such references keep their native node in a field.
+  final Set<String> deferTriggerReferences = {};
+
+  void _collectDeferTriggerReferences(List<t.Node> nodes) {
+    for (final n in nodes) {
+      if (n is t.DeferredBlock) {
+        for (final triggers in [n.triggers, n.prefetchTriggers]) {
+          for (final name in [triggers.hover?.reference, triggers.interaction?.reference, triggers.viewport?.reference]) {
+            if (name != null) deferTriggerReferences.add(name);
+          }
+        }
+      }
+      for (final children in ViewGenerator._childLists(n)) {
+        _collectDeferTriggerReferences(children);
+      }
+    }
+  }
 
   _View newView(_View parent, String suffix, _ViewKind kind) {
     final v = _View(this, '_${meta.name}${suffix}${_viewCounter++}', parent, kind);
@@ -639,6 +659,20 @@ class _View {
   /// even before their declaration (Angular's reference hoisting).
   final Map<t.Reference, String> _refFields = {};
 
+  /// Elements of this view referenced by `@defer` DOM triggers, by
+  /// reference name (Angular's per-view trigger target scope).
+  final Map<String, t.Element> _triggerTargets = {};
+
+  /// Fields keeping the native node of trigger target elements.
+  final Map<t.Element, String> _triggerFields = {};
+
+  void _emitTriggerField(t.Element n, String native) {
+    final field = _triggerFields[n];
+    if (field == null) return;
+    fields.add('late final Object $field;');
+    create.line('$field = $native;');
+  }
+
   void _hoistReferences(List<t.Node> nodes) {
     for (final n in nodes) {
       List<t.Reference>? refs;
@@ -646,6 +680,12 @@ class _View {
       if (n is t.Element) {
         refs = n.references;
         children = n.children;
+        for (final r in n.references) {
+          if (comp.deferTriggerReferences.contains(r.name) && !_triggerTargets.containsKey(r.name)) {
+            _triggerTargets[r.name] = n;
+            _triggerFields[n] ??= next('_te');
+          }
+        }
       } else if (n is t.Template) {
         refs = n.references;
         // Inline templates (`<div *dir #ref>`) put the reference on the
@@ -699,8 +739,7 @@ class _View {
     } else if (n is t.LetDeclaration) {
       _let(n, inj);
     } else if (n is t.DeferredBlock) {
-      // TODO(defer): @defer with triggers and deferred loading.
-      comp.errorAt(n.sourceSpan, '@defer blocks are not supported by ngx yet', code: 'NGX1000');
+      _deferBlock(n, parent, inj);
     } else if (n is t.Icu) {
       // TODO(i18n): ICU messages.
       comp.errorAt(n.sourceSpan, 'ICU expressions require i18n support, which ngx does not have yet', code: 'NGX1001');
@@ -794,6 +833,7 @@ class _View {
 
     final el = next('e');
     create.line('final $el = r.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
+    _emitTriggerField(n, el);
     _staticAttributes(el, n.attributes);
     final contentAttr = comp.contentAttr;
     if (contentAttr != null) create.line("r.setAttribute($el, '$contentAttr', '');");
@@ -835,6 +875,7 @@ class _View {
     final directives = [for (final m in matched) if (!m.meta.isComponent) m];
     final anchor = next('a');
     create.line("final $anchor = r.createComment('');");
+    _emitTriggerField(n, anchor);
     final host = _instantiate(
       node: n,
       native: anchor,
@@ -1525,6 +1566,174 @@ class _View {
     _branchFactory(factory, branchViews);
     queryEntries.add(_QViews('$c.views', branchViewObjects, register: c));
   }
+
+  // ----- @defer ---------------------------------------------------------------
+
+  /// Port of the `@defer` ingestion (ingest.ts `ingestDeferBlock`) and of the
+  /// trigger target resolution (`resolveDeferTargetNames`), emitting a
+  /// `ngx.DeferBlock` and its trigger instructions.
+  ///
+  /// TODO(defer): code splitting. Directives imported through
+  /// `import ... deferred as` should only be loaded by the block (Angular's
+  /// dependency function); dependencies are eager for now, with the full
+  /// trigger / placeholder / loading semantics.
+  /// TODO(hydration): `hydrate` triggers (incremental hydration).
+  void _deferBlock(t.DeferredBlock n, _Parent parent, String inj) {
+    final anchor = _anchor(parent);
+    final c = next('_c');
+    final factory = next('_df');
+    final details = next('_dd');
+
+    // The root element of the placeholder is the target of DOM triggers
+    // without reference (validated like Angular's type checker).
+    final placeholderBlock = n.placeholder;
+    t.Element? placeholderRoot;
+    final implicitTriggers = [
+      for (final triggers in [n.triggers, n.prefetchTriggers])
+        for (final trigger in [triggers.hover, triggers.interaction, triggers.viewport])
+          if (trigger != null && _deferTriggerReference(trigger) == null) trigger,
+    ];
+    if (implicitTriggers.isNotEmpty) {
+      if (placeholderBlock == null) {
+        for (final trigger in implicitTriggers) {
+          comp.errorAt(trigger.sourceSpan,
+              'Trigger with no target can only be placed on an @defer that has a @placeholder block',
+              code: 'NG8019');
+        }
+      } else {
+        t.Node? root;
+        var single = true;
+        for (final child in placeholderBlock.children) {
+          if (!comp.meta.preserveWhitespaces && child is t.Text && child.value.trim().isEmpty) continue;
+          if (root == null) {
+            root = child;
+          } else {
+            single = false;
+            break;
+          }
+        }
+        if (single && root is t.Element) {
+          placeholderRoot = root;
+        } else {
+          for (final trigger in implicitTriggers) {
+            comp.errorAt(
+                trigger.sourceSpan,
+                'Trigger with no target can only be placed on an @defer that has a '
+                '@placeholder block with exactly one root element node',
+                code: 'NG8020');
+          }
+        }
+      }
+    }
+
+    _View subView(List<t.Node> children, String suffix, {t.Element? trigger}) {
+      final view = comp.newView(this, suffix, _ViewKind.embedded);
+      view._inheritInjector(inj);
+      if (trigger != null) view._triggerFields[trigger] = view.next('_te');
+      view.build(children, _RootParent());
+      return view;
+    }
+
+    final main = subView(n.children, 'Defer');
+    final loading = n.loading == null ? null : subView(n.loading!.children, 'DeferLoading');
+    final placeholder =
+        placeholderBlock == null ? null : subView(placeholderBlock.children, 'DeferPlaceholder', trigger: placeholderRoot);
+    final error = n.error == null ? null : subView(n.error!.children, 'DeferError');
+
+    final args = <String>[
+      if (placeholder != null) 'hasPlaceholder: true',
+      if (loading != null) 'hasLoading: true',
+      if (error != null) 'hasError: true',
+      if (placeholderBlock?.minimumTime != null) 'placeholderMinimumTime: ${placeholderBlock!.minimumTime!.round()}',
+      if (n.loading?.minimumTime != null) 'loadingMinimumTime: ${n.loading!.minimumTime!.round()}',
+      if (n.loading?.afterTime != null) 'loadingAfterTime: ${n.loading!.afterTime!.round()}',
+      if (n.hydrateTriggers.keys.isNotEmpty) 'hasHydrateTriggers: true',
+      'componentName: ${dartString(comp.meta.name)}',
+    ];
+    extraMembers.add('static final $details = ngx.DeferBlockDetails(${args.join(', ')});');
+    String viewOf(_View? v) => v == null ? 'null' : '${v.className}(this)';
+    extraMembers.add('ngx.View? $factory(ngx.DeferBlockState state) => switch (state) {\n'
+        '        ngx.DeferBlockState.placeholder => ${viewOf(placeholder)},\n'
+        '        ngx.DeferBlockState.loading => ${viewOf(loading)},\n'
+        '        ngx.DeferBlockState.complete => ${viewOf(main)},\n'
+        '        ngx.DeferBlockState.error => ${viewOf(error)},\n'
+        '      };');
+    fields.add('late final ngx.DeferBlock $c;');
+    create.line('addContainer($c = ngx.DeferBlock(this, $anchor, $details, $factory));');
+
+    // Instruction order of Angular's ingestion: `on` triggers in the
+    // creation pass (regular, then prefetch, then the default `on idle`),
+    // `when` triggers in the update pass.
+    String target(t.DeferredTrigger trigger) {
+      final reference = _deferTriggerReference(trigger);
+      final named = reference == null ? '' : ', hasReference: true';
+      if (reference == null) {
+        final field = placeholderRoot == null ? null : placeholder!._triggerFields[placeholderRoot];
+        // Invalid placeholder (reported above): the trigger never resolves.
+        if (field == null) return '() => null, hasReference: false';
+        return '() => ($c.placeholderView as ${placeholder!.className}?)?.$field, hasReference: false, inPlaceholder: true';
+      }
+      // The placeholder's root view first, then this view and its parents
+      // (Angular's `resolveDeferTargetNames`).
+      final inPlaceholder = placeholder?._triggerTargets[reference];
+      if (inPlaceholder != null) {
+        final field = placeholder!._triggerFields[inPlaceholder];
+        return '() => ($c.placeholderView as ${placeholder.className}?)?.$field$named, inPlaceholder: true';
+      }
+      var prefix = '';
+      _View? v = this;
+      while (v != null) {
+        final el = v._triggerTargets[reference];
+        if (el != null) return '() => $prefix${v._triggerFields[el]}$named';
+        prefix = '${prefix}declaration.';
+        v = v.parent;
+      }
+      comp.errorAt(
+          trigger.sourceSpan,
+          'Trigger cannot find reference "$reference".\nCheck that an element with #$reference exists in the same '
+          "template and it's accessible from the @defer block.\nDeferred blocks can only access triggers in same "
+          'view, a parent embedded view or the root view of the @placeholder block.',
+          code: 'NG8010');
+      return '() => null$named';
+    }
+
+    void onTriggers(t.DeferredBlockTriggers triggers, bool prefetch) {
+      String m(String name) => prefetch ? 'prefetch${name[0].toUpperCase()}${name.substring(1)}' : name;
+      final idle = triggers.idle;
+      if (idle != null) create.line('$c.${m('onIdle')}(${idle.timeout == null ? '' : idle.timeout!.round()});');
+      if (triggers.immediate != null) create.line('$c.${m('onImmediate')}();');
+      final timer = triggers.timer;
+      if (timer != null) create.line('$c.${m('onTimer')}(${timer.delay.round()});');
+      final hover = triggers.hover;
+      if (hover != null) create.line('$c.${m('onHover')}(${target(hover)});');
+      final interaction = triggers.interaction;
+      if (interaction != null) create.line('$c.${m('onInteraction')}(${target(interaction)});');
+      final viewport = triggers.viewport;
+      if (viewport != null) {
+        final options = viewport.options;
+        final o = options == null ? '' : ', options: ${value(options, inj)}';
+        create.line('$c.${m('onViewport')}(${target(viewport)}$o);');
+      }
+    }
+
+    onTriggers(n.triggers, false);
+    onTriggers(n.prefetchTriggers, true);
+    final when = n.triggers.when;
+    final prefetchWhen = n.prefetchTriggers.when;
+    // Without a regular trigger, the block loads when the browser is idle.
+    if (n.triggers.keys.isEmpty) create.line('$c.onIdle();');
+    if (when != null) update.line('$c.when(${value(when.value, inj)});');
+    if (prefetchWhen != null) update.line('$c.prefetchWhen(${value(prefetchWhen.value, inj)});');
+
+    queryEntries.add(_QViews('$c.views', [main, if (loading != null) loading, if (placeholder != null) placeholder, if (error != null) error], register: c));
+  }
+
+  static String? _deferTriggerReference(t.DeferredTrigger trigger) => switch (trigger) {
+        t.HoverDeferredTrigger(:final reference) => reference,
+        t.InteractionDeferredTrigger(:final reference) => reference,
+        t.ViewportDeferredTrigger(:final reference) => reference,
+        _ => null,
+      };
 
   void _branchFactory(String name, List<String> views) {
     final b = StringBuffer('ngx.View $name(int branch) {\n    switch (branch) {\n');
