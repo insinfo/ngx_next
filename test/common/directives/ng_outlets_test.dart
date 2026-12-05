@@ -113,6 +113,32 @@ final childDef = ComponentDef<_Child>(
   },
 );
 
+class _Other {}
+
+final class _OtherView extends ComponentView<_Other> {
+  _OtherView(super.ref);
+
+  @override
+  void createView() => renderer.appendChild(hostElement, renderer.createText('other'));
+}
+
+final otherDef = ComponentDef<_Other>(type: _Other, selector: 'other-cmp', factory: _Other.new, template: _OtherView.new);
+
+/// Reads a token that only the environment injector provides.
+class _EnvReader {
+  final String? value = inject<String?>(const InjectionToken<String>('env'), optional: true);
+}
+
+final class _EnvReaderView extends ComponentView<_EnvReader> {
+  _EnvReaderView(super.ref);
+
+  @override
+  void createView() {}
+}
+
+final envReaderDef = ComponentDef<_EnvReader>(
+    type: _EnvReader, selector: 'env-reader', factory: _EnvReader.new, template: _EnvReaderView.new);
+
 class _CmpOutletState<T> {
   ComponentDef<T>? def;
   Map<String, Object?>? inputs;
@@ -241,8 +267,35 @@ void main() {
       expect(s.created, 1);
     });
 
-    test('should be able to create the view with a custom injector', () {},
-        skip: 'TODO(core): TemplateRef.createEmbeddedView ignores the injector argument');
+    test('should be able to create the view with a custom injector', () async {
+      const token = InjectionToken<String>('greeting');
+      late DirectiveRef<NgTemplateOutlet<Object?>> dirRef;
+      late TemplateRef<Object?> tpl;
+      final custom = Injector.create(providers: [const ValueProvider(token, 'Hello World')]);
+      final (app, doc, _) = await render((v) {
+        tpl = v.template<Object?>(v.hostElement, (decl, ctx) {
+          return TplView<Object?>(decl, ctx, (t) {
+            t.text(t.injector.get<String>(token), t.element('span', null));
+          });
+        }).templateRef;
+        final div = v.element('div', v.hostElement);
+        final host = v.containerAt(div);
+        dirRef = v.directive<NgTemplateOutlet<Object?>>(host.injector, NgTemplateOutlet<Object?>.new);
+      }, (v) {
+        final d = dirRef.instance;
+        v.bind(0, tpl, (prev) {
+          d.ngTemplateOutlet = tpl;
+          dirRef.recordChange('ngTemplateOutlet', prev, tpl);
+        });
+        v.bind(1, custom, (prev) {
+          d.ngTemplateOutletInjector = custom;
+          dirRef.recordChange('ngTemplateOutletInjector', prev, custom);
+        });
+        dirRef.ngDoCheckHooks();
+      });
+      app.tick();
+      expect(_div(doc), '<span>Hello World</span>');
+    });
   });
 
   group('NgComponentOutlet', () {
@@ -267,9 +320,42 @@ void main() {
       expect(dir.componentInstance, isNull);
     });
 
-    test('should swap content if component changes', () {},
-        skip: 'TODO(core): a ComponentDef<Child> typed as ComponentDef<Object?> cannot be created '
-            '(ComponentRef.create reads contravariant fields of ComponentDef<C>)');
+    test('should swap content if component changes', () async {
+      final s = _CmpOutletState<Object?>()..def = childDef;
+      final (tick, doc, dir) = await _componentOutlet(s);
+      expect(_div(doc), '<child-cmp>null:null</child-cmp>');
+      expect(dir.componentInstance, isA<_Child>());
+      s.def = otherDef;
+      tick();
+      expect(_div(doc), '<other-cmp>other</other-cmp>');
+      expect(dir.componentInstance, isA<_Other>());
+    });
+
+    test('should forward ngComponentOutletEnvironmentInjector', () async {
+      const token = InjectionToken<String>('env');
+      final env = Injector.create(providers: [const ValueProvider(token, 'from env')]);
+      final s = _CmpOutletState<_EnvReader>()..def = envReaderDef;
+      late DirectiveRef<NgComponentOutlet<_EnvReader>> dirRef;
+      final (app, doc, _) = await render((v) {
+        final div = v.element('div', v.hostElement);
+        final host = v.containerAt(div);
+        dirRef = v.directive<NgComponentOutlet<_EnvReader>>(host.injector, NgComponentOutlet<_EnvReader>.new);
+      }, (v) {
+        final d = dirRef.instance;
+        v.bind(0, s.def, (prev) {
+          d.ngComponentOutlet = s.def;
+          dirRef.recordChange('ngComponentOutlet', prev, s.def);
+        });
+        v.bind(1, env, (prev) {
+          d.ngComponentOutletEnvironmentInjector = env;
+          dirRef.recordChange('ngComponentOutletEnvironmentInjector', prev, env);
+        });
+        dirRef.ngDoCheckHooks();
+      });
+      app.tick();
+      expect(dirRef.instance.componentInstance!.value, 'from env');
+      expect(_div(doc), '<env-reader></env-reader>');
+    });
 
     test('should be able to pass and update inputs', () async {
       final inputs = <String, Object?>{'name': 'a', 'count': 1};

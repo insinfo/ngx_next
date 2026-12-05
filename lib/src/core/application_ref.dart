@@ -181,8 +181,7 @@ class ApplicationRef {
   /// selector). Angular's `ApplicationRef.bootstrap`.
   ComponentRef<C> bootstrap<C>(ComponentDef<C> def, {Object? hostElement}) {
     final host = renderer.selectRootElement(hostElement ?? def.selector);
-    final ref = ComponentRef.create<C>(
-      def,
+    final ref = def.create(
       renderer: renderer,
       hostElement: host,
       parentInjector: injector,

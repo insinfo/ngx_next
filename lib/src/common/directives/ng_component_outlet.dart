@@ -3,7 +3,6 @@ import '../../core/di/injector.dart';
 import '../../core/metadata.dart';
 import '../../core/view/control_flow.dart' show ViewContainerRef;
 import '../../core/view/view.dart' show ComponentDef, ComponentRef;
-import '../util/js.dart';
 
 /// Instantiates a single component and inserts its host view into the
 /// current view. `NgComponentOutlet` provides a declarative approach for
@@ -12,15 +11,6 @@ import '../util/js.dart';
 /// `NgComponentOutlet` requires a component definition ([ComponentDef], the
 /// ngx counterpart of a component `Type`); if a falsy value is set the view
 /// will clear and any existing component will be destroyed.
-///
-/// [T] must be exactly the component type of the definitions bound to it
-/// (see the TODO below).
-// TODO(core): `ComponentRef.create<C>` reads the contravariant function
-// fields of `ComponentDef<C>` (`template`, `setInput`), so a
-// `ComponentDef<Child>` passed as `ComponentDef<Object?>` fails with a
-// TypeError. Core needs a method on `ComponentDef` that creates the
-// `ComponentRef` with its own type argument; until then the outlet creates
-// the component with [T].
 @Directive(selector: '[ngComponentOutlet]', exportAs: 'ngComponentOutlet')
 class NgComponentOutlet<T> implements OnChanges, DoCheck, OnDestroy {
   NgComponentOutlet() : _viewContainerRef = inject<ViewContainerRef>(ViewContainerRef);
@@ -36,8 +26,6 @@ class NgComponentOutlet<T> implements OnChanges, DoCheck, OnDestroy {
   @Input()
   Injector? ngComponentOutletInjector;
 
-  // TODO(core): ViewContainerRef.createComponent has no `environmentInjector`
-  // option; this input is accepted but cannot be forwarded yet.
   @Input()
   EnvironmentInjector? ngComponentOutletEnvironmentInjector;
 
@@ -56,12 +44,6 @@ class NgComponentOutlet<T> implements OnChanges, DoCheck, OnDestroy {
   /// of the ngComponentOutletInputs expression. Tracking inputs is necessary
   /// for proper removal of ones that are no longer used.
   final Map<String, bool> _inputsUsed = <String, bool>{};
-
-  // Angular's `ComponentRef.setInput` skips values that are `Object.is` the
-  // previous one; ngx_next's always marks the view dirty, so the check is
-  // done here.
-  // TODO(core): move the previous-value check into ComponentRef.setInput.
-  final Map<String, Object?> _previousInputValues = <String, Object?>{};
 
   /// Gets the instance of the currently-rendered component. Will be null if
   /// no component has been rendered.
@@ -82,15 +64,11 @@ class NgComponentOutlet<T> implements OnChanges, DoCheck, OnDestroy {
     if (_needToReCreateComponentInstance(changes)) {
       _viewContainerRef.clear();
       _inputsUsed.clear();
-      _previousInputValues.clear();
       _componentRef = null;
 
       final def = ngComponentOutlet;
       if (def != null) {
-        // TODO(core): Angular falls back to `ViewContainerRef.parentInjector`
-        // (the injector of the host's parent); ngx_next's ViewContainerRef
-        // only exposes the injector of its host.
-        final injector = ngComponentOutletInjector ?? _viewContainerRef.injector;
+        final injector = ngComponentOutletInjector ?? _viewContainerRef.parentInjector;
 
         if (_needToReCreateNgModuleInstance(changes) && ngComponentOutletNgModule != null) {
           throw UnsupportedError('ngComponentOutletNgModule: NgModules are not supported by ngx_next');
@@ -99,6 +77,7 @@ class NgComponentOutlet<T> implements OnChanges, DoCheck, OnDestroy {
         _componentRef = _viewContainerRef.createComponent<T>(
           def,
           injector: injector,
+          environmentInjector: ngComponentOutletEnvironmentInjector,
           projectableNodes: ngComponentOutletContent,
         );
       }
@@ -132,10 +111,10 @@ class NgComponentOutlet<T> implements OnChanges, DoCheck, OnDestroy {
     List<String>? unused;
     _inputsUsed.forEach((inputName, touched) {
       if (!touched) {
-        _setInput(componentRef, inputName, null);
+        componentRef.setInput(inputName, null);
         (unused ??= <String>[]).add(inputName);
       } else {
-        _setInput(componentRef, inputName, ngComponentOutletInputs![inputName]);
+        componentRef.setInput(inputName, ngComponentOutletInputs![inputName]);
         _inputsUsed[inputName] = false;
       }
     });
@@ -144,12 +123,5 @@ class NgComponentOutlet<T> implements OnChanges, DoCheck, OnDestroy {
         _inputsUsed.remove(name);
       }
     }
-  }
-
-  void _setInput(ComponentRef<Object?> componentRef, String name, Object? value) {
-    final previous = _previousInputValues;
-    if (previous.containsKey(name) && jsObjectIs(previous[name], value)) return;
-    previous[name] = value;
-    componentRef.setInput(name, value);
   }
 }

@@ -3,6 +3,7 @@
 // (ɵɵconditional, ɵɵrepeater, LiveCollectionLContainerImpl, RepeaterContext)
 // and the public TemplateRef / ViewContainerRef APIs
 // (linker/template_ref.ts, linker/view_container_ref.ts).
+import '../di/chained_injector.dart';
 import '../di/injector.dart';
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import 'change_detection_scheduler.dart' show ChangeDetectionScheduler;
@@ -250,6 +251,13 @@ class ViewContainerRef {
 
   int get length => container.length;
 
+  /// Injector of the host's parent element (Angular's
+  /// `ViewContainerRef.parentInjector`).
+  Injector get parentInjector {
+    final i = injector;
+    return i is NodeInjector ? i.parent : i;
+  }
+
   ViewRef? get(int index) => index < container.length ? container.get(index) : null;
 
   EmbeddedViewRef<C> createEmbeddedView<C>(TemplateRef<C> templateRef, C context, {int? index, Injector? injector}) {
@@ -259,14 +267,22 @@ class ViewContainerRef {
   }
 
   /// Creates a component dynamically (Angular's `createComponent`).
+  ///
+  /// The component resolves tokens from [injector] (default: this
+  /// container's injector), then from [environmentInjector] when given.
   ComponentRef<C> createComponent<C>(ComponentDef<C> def,
-      {int? index, Injector? injector, List<List<Object>>? projectableNodes}) {
+      {int? index,
+      Injector? injector,
+      EnvironmentInjector? environmentInjector,
+      List<List<Object>>? projectableNodes}) {
     final renderer = container.renderer;
     final host = renderer.createElement(_tagFromSelector(def.selector));
-    final ref = ComponentRef.create<C>(def,
+    final contextInjector = injector ?? this.injector;
+    final ref = def.create(
         renderer: renderer,
         hostElement: host,
-        parentInjector: injector ?? this.injector,
+        parentInjector:
+            environmentInjector == null ? contextInjector : ChainedInjector(contextInjector, environmentInjector),
         parentView: container.hostView,
         projectableNodes: projectableNodes);
     container.insert(ComponentHostView(ref, container.hostView), index);
