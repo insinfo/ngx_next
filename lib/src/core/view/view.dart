@@ -1,0 +1,1212 @@
+// Compiled-view runtime.
+//
+// Change detection is a port of angular/packages/core/src/render3/instructions/
+// change_detection.ts (detectChangesInView / refreshView, Global vs Targeted
+// modes, RefreshView + HasChildViewsToRefresh flags, markAncestorsForTraversal,
+// rerun loop, checkNoChanges) and of the lifecycle hook ordering in hooks.ts.
+//
+// Storage differs from Ivy on purpose: instead of LView/TView arrays indexed by
+// slot (designed for JS engines and incremental code size), the ngx compiler
+// emits one typed Dart class per template. Nodes and previous binding values
+// are typed fields, so the Dart AOT/JS/Wasm compilers can inline and unbox
+// them, with no array bounds checks or casts on the hot path.
+import '../di/injector.dart';
+import '../metadata.dart';
+import '../render/renderer.dart';
+import '../signals/signals.dart' show ReactiveViewConsumer;
+import 'change_detection_scheduler.dart';
+
+/// Bit flags kept on every view (Angular's `LViewFlags`).
+abstract final class ViewFlags {
+  static const int creationMode = 1 << 0;
+  static const int firstPass = 1 << 1;
+  static const int dirty = 1 << 2;
+  static const int attached = 1 << 3;
+  static const int checkAlways = 1 << 4;
+  static const int refreshView = 1 << 5;
+  static const int hasChildViewsToRefresh = 1 << 6;
+  static const int destroyed = 1 << 7;
+  static const int initPhaseOnInitDone = 1 << 8;
+  static const int initPhaseContentDone = 1 << 9;
+  static const int initPhaseViewDone = 1 << 10;
+}
+
+enum ChangeDetectionMode { global, targeted }
+
+/// Sentinel for binding slots that were never written (Angular's `NO_CHANGE`
+/// counterpart for initial values).
+const Object unset = _Unset();
+
+class _Unset {
+  const _Unset();
+  @override
+  String toString() => '<unset>';
+}
+
+bool _checkNoChangesMode = false;
+
+/// True while the dev-mode `checkNoChanges` pass runs.
+bool get isInCheckNoChangesMode => _checkNoChangesMode;
+
+class ExpressionChangedAfterItHasBeenCheckedError extends Error {
+  ExpressionChangedAfterItHasBeenCheckedError(this.oldValue, this.newValue, [this.location]);
+  final Object? oldValue;
+  final Object? newValue;
+  final String? location;
+  @override
+  String toString() => 'NG0100: ExpressionChangedAfterItHasBeenCheckedError: Expression has changed '
+      "after it was checked. Previous value: '$oldValue'. Current value: '$newValue'."
+      '${location == null ? '' : ' Expression location: $location.'}';
+}
+
+/// Angular's `Object.is`-based binding comparison, with value semantics for
+/// strings and numbers (which are primitives in JS).
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+bool looseIdentical(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is String && b is String) return a == b;
+  if (a is num && b is num) return a == b || (a.isNaN && b.isNaN);
+  return false;
+}
+
+/// Returns true when [newValue] differs from [oldValue] (the generated code
+/// then stores it and updates the DOM). Throws in the dev-mode
+/// checkNoChanges pass.
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+bool bindingUpdated(Object? oldValue, Object? newValue) {
+  if (looseIdentical(oldValue, newValue)) return false;
+  if (ngDevModeEnabled && _checkNoChangesMode) {
+    if (!identical(oldValue, unset)) {
+      throw ExpressionChangedAfterItHasBeenCheckedError(oldValue, newValue);
+    }
+  }
+  return true;
+}
+
+/// Set to false in production builds: `dart compile js -Dngx.prod=true`.
+const bool ngDevModeEnabled = !bool.fromEnvironment('ngx.prod');
+
+/// Angular's `renderStringify`: null → '', otherwise `toString()`.
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+String str(Object? v) => v == null ? '' : (v is String ? v : v.toString());
+
+/// Handler invoked for errors thrown by templates/listeners (Angular's
+/// `ErrorHandler`). Replaced through DI by the application.
+class ErrorHandler {
+  const ErrorHandler();
+  void handleError(Object error, [StackTrace? stackTrace]) {
+    // ignore: avoid_print
+    print('ERROR: $error${stackTrace == null ? '' : '\n$stackTrace'}');
+  }
+}
+
+/// Anything with a destroy hook that a view owns (pipes, directives, listeners).
+typedef Teardown = void Function();
+
+// ---------------------------------------------------------------------------
+// Public view refs (Angular's ChangeDetectorRef / ViewRef / EmbeddedViewRef)
+// ---------------------------------------------------------------------------
+
+abstract class ChangeDetectorRef {
+  void markForCheck();
+  void detach();
+  void reattach();
+  void detectChanges();
+  void checkNoChanges();
+}
+
+abstract class ViewRef extends ChangeDetectorRef {
+  bool get destroyed;
+  void destroy();
+  void onDestroy(void Function() callback);
+}
+
+abstract class EmbeddedViewRef<C> extends ViewRef {
+  C get context;
+  List<Object> get rootNodes;
+}
+
+/// Wrapper around a native element (Angular's `ElementRef`).
+class ElementRef<T extends Object> {
+  const ElementRef(this.nativeElement);
+  final T nativeElement;
+}
+
+// ---------------------------------------------------------------------------
+// View
+// ---------------------------------------------------------------------------
+
+/// Base class of every compiled view.
+abstract class View implements ViewRef, DestroyRef {
+  View(this.renderer, this.parentView, {required bool checkAlways})
+      : _flags = ViewFlags.creationMode |
+            ViewFlags.firstPass |
+            ViewFlags.attached |
+            ViewFlags.dirty |
+            (checkAlways ? ViewFlags.checkAlways : 0);
+
+  final Renderer renderer;
+
+  /// The view this view is attached to: for component views the view that
+  /// hosts the component element, for embedded views the view that owns the
+  /// container. Used to propagate dirtiness to ancestors.
+  View? parentView;
+
+  int _flags;
+  ReactiveViewConsumer? _consumer;
+
+  /// Child containers (anchors of @if/@for/@switch/@defer/ng-template/
+  /// ViewContainerRef), in template order.
+  List<ViewContainer>? _containers;
+
+  /// Components hosted by elements of this view, in template order.
+  List<ComponentRef<Object?>>? _components;
+
+  /// Directives (non-component) instantiated on elements of this view.
+  List<DirectiveRef<Object?>>? _directives;
+
+  /// Listener teardowns, pipe/destroy callbacks.
+  List<Teardown>? _cleanup;
+
+  // TODO(transplanted-views): Angular marks views declared in an OnPush
+  // component but inserted elsewhere for refresh when their declaration view
+  // is checked (`markTransplantedViewsForRefresh`). Port it with
+  // ViewContainerRef support for foreign TemplateRefs.
+
+  // ----- generated hooks -----
+
+  /// Creation pass: builds nodes, listeners, child components and containers.
+  void createView();
+
+  /// Update pass: re-evaluates bindings. Runs inside the view's reactive
+  /// consumer so signal reads are tracked.
+  void updateView() {}
+
+  /// Generated teardown of pipes etc. Listeners are released automatically.
+  void destroyView() {}
+
+  /// Effects registered with this view (Angular's view effects), run before
+  /// the view's template on refresh.
+  List<void Function()>? _viewEffects;
+
+  // ----- registration API used by generated code -----
+
+  void addContainer(ViewContainer c) => (_containers ??= []).add(c);
+  void addComponent(ComponentRef<Object?> c) => (_components ??= []).add(c);
+  void addDirective(DirectiveRef<Object?> d) => (_directives ??= []).add(d);
+  void addCleanup(Teardown t) => (_cleanup ??= []).add(t);
+
+  /// Registers a DOM listener whose handler marks this view dirty (as
+  /// Angular's `ɵɵlistener` + `wrapListener`).
+  void listen(Object target, String eventName, void Function(DomEvent event) handler) {
+    addCleanup(renderer.listen(target, eventName, wrapListener(handler)));
+  }
+
+  /// Wraps an event handler: marks the view (and ancestors) dirty, schedules
+  /// change detection and routes errors to the [ErrorHandler].
+  void Function(E) wrapListener<E>(void Function(E event) handler) {
+    return (E event) {
+      markViewDirty(this, NotificationSource.listener);
+      try {
+        handler(event);
+      } catch (e, st) {
+        handleViewError(e, st);
+      }
+    };
+  }
+
+  void handleViewError(Object e, StackTrace st) {
+    final handler = errorHandler;
+    if (handler == null) Error.throwWithStackTrace(e, st);
+    handler.handleError(e, st);
+  }
+
+  /// The error handler for this view tree.
+  ErrorHandler? get errorHandler => parentView?.errorHandler;
+
+  ChangeDetectionScheduler? get scheduler => parentView?.scheduler;
+
+  // ----- flags -----
+
+  bool get creationMode => _flags & ViewFlags.creationMode != 0;
+  bool get firstPass => _flags & ViewFlags.firstPass != 0;
+  @override
+  bool get destroyed => _flags & ViewFlags.destroyed != 0;
+  bool get attached => _flags & ViewFlags.attached != 0;
+  int get flags => _flags;
+
+  /// Runs the creation pass once.
+  void create() {
+    try {
+      createView();
+    } finally {
+      _flags &= ~ViewFlags.creationMode;
+    }
+  }
+
+  // ----- change detection (port of change_detection.ts) -----
+
+  void _onConsumerDirty() {
+    _flags |= ViewFlags.refreshView;
+    markAncestorsForTraversal(this);
+    scheduler?.notify(NotificationSource.signal);
+  }
+
+  /// Port of `detectChangesInView`.
+  void detectChangesInView(ChangeDetectionMode mode) {
+    final isInCheckNoChangesPass = ngDevModeEnabled && _checkNoChangesMode;
+    final flags = _flags;
+    if (flags & ViewFlags.attached == 0 || flags & ViewFlags.destroyed != 0) return;
+    final consumer = _consumer;
+
+    var shouldRefreshView = mode == ChangeDetectionMode.global && flags & ViewFlags.checkAlways != 0;
+    shouldRefreshView = shouldRefreshView ||
+        (flags & ViewFlags.dirty != 0 && mode == ChangeDetectionMode.global && !isInCheckNoChangesPass);
+    shouldRefreshView = shouldRefreshView || flags & ViewFlags.refreshView != 0;
+    shouldRefreshView = shouldRefreshView || (consumer != null && consumer.dirty && consumer.pollProducersForChange());
+
+    consumer?.dirty = false;
+    _flags &= ~(ViewFlags.hasChildViewsToRefresh | ViewFlags.refreshView);
+
+    if (shouldRefreshView) {
+      refreshView();
+    } else if (flags & ViewFlags.hasChildViewsToRefresh != 0) {
+      if (!isInCheckNoChangesPass) _runViewEffects();
+      _detectChangesInEmbeddedViews(ChangeDetectionMode.targeted);
+      _detectChangesInChildComponents(ChangeDetectionMode.targeted);
+    }
+  }
+
+  /// Port of `refreshView`.
+  void refreshView() {
+    if (destroyed) return;
+    final isInCheckNoChangesPass = ngDevModeEnabled && _checkNoChangesMode;
+    final prevRefreshing = _isRefreshingViews;
+    _isRefreshingViews = true;
+    renderer.begin();
+    try {
+      if (!isInCheckNoChangesPass) _runViewEffects();
+
+      // Template update pass, tracked by the view's reactive consumer.
+      final consumer = _consumer ??= ReactiveViewConsumer(_onConsumerDirty);
+      consumer.run(updateView);
+
+      // Pre-order hooks (OnChanges/OnInit/DoCheck) of directives and
+      // components are invoked by the generated update code in template
+      // order, through DirectiveRef.ngDoCheckHooks().
+      if (!isInCheckNoChangesPass) _markInit(ViewFlags.initPhaseOnInitDone);
+
+      _detectChangesInEmbeddedViews(ChangeDetectionMode.global);
+
+      if (!isInCheckNoChangesPass) {
+        _runContentHooks();
+        _markInit(ViewFlags.initPhaseContentDone);
+      }
+
+      _processHostBindings();
+
+      _detectChangesInChildComponents(ChangeDetectionMode.global);
+
+      if (!isInCheckNoChangesPass) {
+        _runViewHooks();
+        _markInit(ViewFlags.initPhaseViewDone);
+      }
+    } finally {
+      if (!isInCheckNoChangesPass) {
+        _flags &= ~(ViewFlags.dirty | ViewFlags.firstPass);
+      }
+      _isRefreshingViews = prevRefreshing;
+      renderer.end();
+    }
+  }
+
+  void _markInit(int bit) => _flags |= bit;
+
+  void _runViewEffects() {
+    final effects = _viewEffects;
+    if (effects == null) return;
+    for (var i = 0; i < effects.length; i++) {
+      try {
+        effects[i]();
+      } catch (e, st) {
+        handleViewError(e, st);
+      }
+    }
+  }
+
+  void registerViewEffect(void Function() run) => (_viewEffects ??= []).add(run);
+
+  void _detectChangesInEmbeddedViews(ChangeDetectionMode mode) {
+    final containers = _containers;
+    if (containers == null) return;
+    for (var i = 0; i < containers.length; i++) {
+      final views = containers[i].views;
+      for (var j = 0; j < views.length; j++) {
+        views[j].detectChangesInView(mode);
+      }
+    }
+  }
+
+  void _detectChangesInChildComponents(ChangeDetectionMode mode) {
+    final components = _components;
+    if (components == null) return;
+    for (var i = 0; i < components.length; i++) {
+      components[i].hostView.detectChangesInView(mode);
+    }
+  }
+
+  void _runContentHooks() {
+    final first = _flags & ViewFlags.initPhaseContentDone == 0;
+    final dirs = _directives;
+    if (dirs != null) {
+      for (var i = 0; i < dirs.length; i++) {
+        dirs[i].afterContentHooks(first);
+      }
+    }
+    final comps = _components;
+    if (comps != null) {
+      for (var i = 0; i < comps.length; i++) {
+        comps[i].afterContentHooks(first);
+      }
+    }
+  }
+
+  void _runViewHooks() {
+    final first = _flags & ViewFlags.initPhaseViewDone == 0;
+    final dirs = _directives;
+    if (dirs != null) {
+      for (var i = 0; i < dirs.length; i++) {
+        dirs[i].afterViewHooks(first);
+      }
+    }
+    final comps = _components;
+    if (comps != null) {
+      for (var i = 0; i < comps.length; i++) {
+        comps[i].afterViewHooks(first);
+      }
+    }
+  }
+
+  void _processHostBindings() {
+    final dirs = _directives;
+    if (dirs != null) {
+      for (var i = 0; i < dirs.length; i++) {
+        dirs[i].updateHostBindings();
+      }
+    }
+    final comps = _components;
+    if (comps != null) {
+      for (var i = 0; i < comps.length; i++) {
+        comps[i].updateHostBindings();
+      }
+    }
+  }
+
+  // ----- ChangeDetectorRef -----
+
+  @override
+  void markForCheck() => markViewDirty(this, NotificationSource.markForCheck);
+
+  @override
+  void detach() => _flags &= ~ViewFlags.attached;
+
+  @override
+  void reattach() {
+    _flags |= ViewFlags.attached;
+    // A reattached view may have pending work.
+    if (_flags & (ViewFlags.dirty | ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0) {
+      markAncestorsForTraversal(this);
+    }
+  }
+
+  /// Synchronously checks this view and its children (Angular's
+  /// `ChangeDetectorRef.detectChanges`, including the rerun loop and, in
+  /// dev mode, the checkNoChanges pass).
+  @override
+  void detectChanges() {
+    detectChangesInViewWhileDirty(this, ChangeDetectionMode.global);
+    if (ngDevModeEnabled) checkNoChanges();
+  }
+
+  @override
+  void checkNoChanges() {
+    if (!ngDevModeEnabled) return;
+    final prev = _checkNoChangesMode;
+    _checkNoChangesMode = true;
+    try {
+      detectChangesInView(ChangeDetectionMode.global);
+    } finally {
+      _checkNoChangesMode = prev;
+    }
+  }
+
+  // ----- destroy -----
+
+  List<void Function()>? _onDestroyCallbacks;
+
+  @override
+  void Function() onDestroy(void Function() callback) {
+    if (destroyed) {
+      callback();
+      return () {};
+    }
+    (_onDestroyCallbacks ??= []).add(callback);
+    return () => _onDestroyCallbacks?.remove(callback);
+  }
+
+  /// Root DOM nodes of this view, to insert/remove it as a unit.
+  List<Object> get rootNodes;
+
+  @override
+  void destroy() {
+    if (destroyed) return;
+    final container = this.container;
+    if (container != null) {
+      container.removeView(this);
+      return; // removeView calls destroyInternal()
+    }
+    destroyInternal();
+  }
+
+  /// The container this view is attached to, if any.
+  ViewContainer? container;
+
+  void destroyInternal() {
+    if (destroyed) return;
+    _flags |= ViewFlags.destroyed;
+    _flags &= ~ViewFlags.attached;
+    final containers = _containers;
+    if (containers != null) {
+      for (final c in containers) {
+        c.destroyAll();
+      }
+    }
+    final comps = _components;
+    if (comps != null) {
+      for (final c in comps) {
+        c.destroy();
+      }
+    }
+    final dirs = _directives;
+    if (dirs != null) {
+      for (final d in dirs) {
+        d.destroy();
+      }
+    }
+    final cleanup = _cleanup;
+    if (cleanup != null) {
+      for (final t in cleanup) {
+        t();
+      }
+    }
+    try {
+      destroyView();
+    } finally {
+      _consumer?.destroy();
+      _consumer = null;
+      final cbs = _onDestroyCallbacks;
+      _onDestroyCallbacks = null;
+      if (cbs != null) {
+        for (final cb in cbs) {
+          cb();
+        }
+      }
+      _cleanup = null;
+      _containers = null;
+      _components = null;
+      _directives = null;
+    }
+  }
+}
+
+/// Port of `markAncestorsForTraversal`: flags all ancestors so a targeted
+/// change-detection pass can reach [view].
+void markAncestorsForTraversal(View view) {
+  var parent = view.parentView;
+  while (parent != null) {
+    if (parent._flags & ViewFlags.hasChildViewsToRefresh != 0) break;
+    parent._flags |= ViewFlags.hasChildViewsToRefresh;
+    if (parent._flags & ViewFlags.attached == 0) break;
+    parent = parent.parentView;
+  }
+}
+
+bool _isRefreshingViews = false;
+
+/// True while views are being refreshed (Angular's `isRefreshingViews`).
+bool get isRefreshingViews => _isRefreshingViews;
+
+/// Port of `markViewDirty`: marks [view] and its ancestors for check and
+/// notifies the scheduler. Outside of change detection `RefreshView` is set
+/// too, so a synchronous targeted rerun picks the views up.
+void markViewDirty(View view, NotificationSource source) {
+  final dirtyBitsToUse =
+      _isRefreshingViews ? ViewFlags.dirty : ViewFlags.refreshView | ViewFlags.dirty;
+  view.scheduler?.notify(source);
+  View? v = view;
+  while (v != null) {
+    v._flags |= dirtyBitsToUse;
+    v = v.parentView;
+  }
+}
+
+/// Maximum number of reruns of a view while signals keep re-dirtying it
+/// (Angular's `MAXIMUM_REFRESH_RERUNS`).
+const int maximumRefreshReruns = 100;
+
+/// Port of `detectChangesInViewWhileDirty`.
+void detectChangesInViewWhileDirty(View view, ChangeDetectionMode mode) {
+  view.detectChangesInView(mode);
+  var retries = 0;
+  while (view._flags & (ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0 ||
+      (view._consumer?.dirty ?? false)) {
+    if (retries == maximumRefreshReruns) {
+      throw StateError('NG0103: Infinite change detection while trying to refresh views. '
+          'Components may be calling `markForCheck` or writing signals read by their templates '
+          'during change detection.');
+    }
+    retries++;
+    // Even if this view is detached, we still detect changes in targeted mode
+    // because this was the root of the change detection run.
+    view.detectChangesInView(ChangeDetectionMode.targeted);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Directive & component refs (instances + lifecycle hooks)
+// ---------------------------------------------------------------------------
+
+/// Generated per directive: applies host bindings to the host element.
+/// `create` runs once (static host attributes, listeners); `update` runs on
+/// every refresh of the declaring view.
+abstract class HostBindings<D> {
+  void create(D instance, Object hostElement, View view) {}
+  void update(D instance, Object hostElement, View view) {}
+}
+
+/// A directive instance living on an element of a [View].
+class DirectiveRef<D> {
+  DirectiveRef(this.instance, this.hostElement, this.declarationView, [this.hostBindings]) {
+    hostBindings?.create(instance, hostElement, declarationView);
+  }
+
+  final D instance;
+  final Object hostElement;
+  final View declarationView;
+  final HostBindings<D>? hostBindings;
+
+  Map<String, SimpleChange>? _pendingChanges;
+  bool _initialized = false;
+  bool _destroyed = false;
+
+  /// Records an input change for `ngOnChanges`. Called by generated code
+  /// when an input binding changes.
+  void recordChange(String publicName, Object? previous, Object? current) {
+    if (instance is! OnChanges) return;
+    final changes = _pendingChanges ??= {};
+    final existing = changes[publicName];
+    changes[publicName] = SimpleChange(
+      existing != null ? existing.previousValue : (identical(previous, unset) ? null : previous),
+      current,
+      !_initialized,
+    );
+  }
+
+  /// Runs pre-order hooks in Angular's order: ngOnChanges, ngOnInit (first
+  /// pass), ngDoCheck. Called by generated code right after the directive's
+  /// inputs were set in the update pass.
+  void ngDoCheckHooks() {
+    if (ngDevModeEnabled && _checkNoChangesMode) return;
+    final i = instance;
+    final changes = _pendingChanges;
+    if (changes != null && i is OnChanges) {
+      _pendingChanges = null;
+      i.ngOnChanges(changes);
+    }
+    if (!_initialized) {
+      _initialized = true;
+      if (i is OnInit) i.ngOnInit();
+    }
+    if (i is DoCheck) i.ngDoCheck();
+  }
+
+  void afterContentHooks(bool first) {
+    final i = instance;
+    if (first && i is AfterContentInit) i.ngAfterContentInit();
+    if (i is AfterContentChecked) i.ngAfterContentChecked();
+  }
+
+  void afterViewHooks(bool first) {
+    final i = instance;
+    if (first && i is AfterViewInit) i.ngAfterViewInit();
+    if (i is AfterViewChecked) i.ngAfterViewChecked();
+  }
+
+  void updateHostBindings() => hostBindings?.update(instance, hostElement, declarationView);
+
+  void destroy() {
+    if (_destroyed) return;
+    _destroyed = true;
+    final i = instance;
+    if (i is OnDestroy) i.ngOnDestroy();
+  }
+}
+
+/// Compiled definition of a component (Angular's `ɵcmp`), emitted as a
+/// `const` by the ngx compiler.
+class ComponentDef<C> {
+  const ComponentDef({
+    required this.type,
+    required this.selector,
+    required this.factory,
+    required this.template,
+    this.id = '',
+    this.inputs = const {},
+    this.outputs = const {},
+    this.setInput,
+    this.hostBindings,
+    this.ngContentSelectors = const [],
+    this.styles = const [],
+    this.encapsulation = ViewEncapsulation.emulated,
+    this.onPush = false,
+    this.exportAs = const [],
+    this.providers,
+    this.viewProviders,
+    this.hostAttrs = const [],
+    this.ngxInit,
+  });
+
+  final Type type;
+  final String selector;
+
+  /// Registers the injectables reachable from this component's library
+  /// (generated `ngxInit`). Called before the component is first created.
+  final void Function()? ngxInit;
+
+  /// Creates the instance. Runs in the component's injection context, so
+  /// `inject()` works in field initializers and constructors.
+  final C Function() factory;
+
+  /// Creates the component's view.
+  final ComponentView<C> Function(ComponentRef<C> ref) template;
+
+  /// Unique component id (used for style scoping: `_ngcontent-<id>`).
+  final String id;
+
+  /// Public input name → class property name.
+  final Map<String, String> inputs;
+
+  /// Public output name → class property name.
+  final Map<String, String> outputs;
+
+  /// Sets an input by public name (used by `ComponentRef.setInput`, routing
+  /// and dynamic creation; templates set inputs directly with typed code).
+  final void Function(C instance, String name, Object? value)? setInput;
+  final HostBindings<C> Function()? hostBindings;
+  final List<String> ngContentSelectors;
+  final List<String> styles;
+  final ViewEncapsulation encapsulation;
+  final bool onPush;
+  final List<String> exportAs;
+  final List<Object> Function()? providers;
+  final List<Object> Function()? viewProviders;
+
+  /// Static host attributes as name/value pairs.
+  final List<String> hostAttrs;
+}
+
+/// Compiled definition of a directive (Angular's `ɵdir`).
+class DirectiveDef<D> {
+  const DirectiveDef({
+    required this.type,
+    required this.selector,
+    required this.factory,
+    this.inputs = const {},
+    this.outputs = const {},
+    this.setInput,
+    this.hostBindings,
+    this.exportAs = const [],
+    this.providers,
+  });
+
+  final Type type;
+  final String selector;
+  final D Function() factory;
+  final Map<String, String> inputs;
+  final Map<String, String> outputs;
+  final void Function(D instance, String name, Object? value)? setInput;
+  final HostBindings<D> Function()? hostBindings;
+  final List<String> exportAs;
+  final List<Object> Function()? providers;
+}
+
+/// Compiled definition of a pipe (Angular's `ɵpipe`).
+class PipeDef<P> {
+  const PipeDef({required this.type, required this.name, required this.factory, this.pure = true});
+  final Type type;
+  final String name;
+  final P Function() factory;
+  final bool pure;
+}
+
+/// Base class of generated component views.
+abstract class ComponentView<C> extends View {
+  ComponentView(this.ref)
+      : super(ref.renderer, ref.parentView, checkAlways: !ref.def.onPush);
+
+  final ComponentRef<C> ref;
+
+  C get ctx => ref.instance;
+  Object get hostElement => ref.hostElement;
+  Injector get injector => ref.injector;
+
+  @override
+  ErrorHandler? get errorHandler => ref.errorHandler ?? super.errorHandler;
+
+  @override
+  ChangeDetectionScheduler? get scheduler => ref.scheduler ?? super.scheduler;
+
+  @override
+  List<Object> get rootNodes => [hostElement];
+
+  /// Appends the nodes projected into slot [index] to [parent]
+  /// (Angular's `ɵɵprojection`). Returns false if the slot is empty, so
+  /// generated code can render `<ng-content>` fallback content.
+  bool project(Object parent, int index, [Object? before]) {
+    final slots = ref.projectableNodes;
+    if (slots == null || index >= slots.length) return false;
+    final nodes = slots[index];
+    if (nodes.isEmpty) return false;
+    for (final n in nodes) {
+      for (final native in collectNativeNodes(n)) {
+        renderer.insertBefore(parent, native, before);
+      }
+    }
+    return true;
+  }
+}
+
+/// Port of `collectNativeNodes`: expands a projectable item (a native node or
+/// a [ViewContainer]) into native nodes in DOM order.
+Iterable<Object> collectNativeNodes(Object item) sync* {
+  if (item is ViewContainer) {
+    for (final v in item.views) {
+      for (final n in v.rootNodes) {
+        yield* collectNativeNodes(n);
+      }
+    }
+    yield item.anchor;
+  } else {
+    yield item;
+  }
+}
+
+/// Port of Angular's `ComponentRef`.
+class ComponentRef<C> {
+  ComponentRef._(this.def, this.renderer, this.hostElement, this.parentView, this.injector, this.projectableNodes);
+
+  /// Creates a component on [hostElement]. Runs [ComponentDef.factory] in the
+  /// component's node injector.
+  ///
+  /// With [deferView] the component view is not created yet: generated
+  /// parent views instantiate components at element start (so content
+  /// children can inject them) and call [renderView] at element end, once
+  /// the projectable nodes exist (Ivy creates component views after the
+  /// parent's creation pass too).
+  static ComponentRef<C> create<C>(
+    ComponentDef<C> def, {
+    required Renderer renderer,
+    required Object hostElement,
+    required Injector parentInjector,
+    View? parentView,
+    List<List<Object>>? projectableNodes,
+    ErrorHandler? errorHandler,
+    ChangeDetectionScheduler? scheduler,
+    bool deferView = false,
+    Map<String, String>? attributes,
+  }) {
+    def.ngxInit?.call();
+    final providers = def.providers?.call();
+    final viewProviders = def.viewProviders?.call();
+    final injector = NodeInjector(parentInjector, hostElement,
+        providers: [...?providers, ...?viewProviders], renderer: renderer, view: parentView)
+      ..attributes = attributes;
+    final ref = ComponentRef<C>._(def, renderer, hostElement, parentView, injector, projectableNodes)
+      ..errorHandler = errorHandler
+      ..scheduler = scheduler;
+    injector.componentRef = ref;
+    for (var i = 0; i + 1 < def.hostAttrs.length; i += 2) {
+      renderer.setAttribute(hostElement, def.hostAttrs[i], def.hostAttrs[i + 1]);
+    }
+    if (def.encapsulation == ViewEncapsulation.emulated && def.styles.isNotEmpty) {
+      renderer.setAttribute(hostElement, '_nghost-${def.id}', '');
+    }
+    if (def.styles.isNotEmpty) renderer.registerStyles(def.id, def.styles);
+    ref.instance = runInInjectionContext(injector, def.factory);
+    ref.hostView = def.template(ref);
+    final hb = def.hostBindings;
+    if (hb != null) {
+      ref._hostBindings = hb()..create(ref.instance, hostElement, ref.hostView);
+    }
+    if (!deferView) ref.renderView(projectableNodes);
+    return ref;
+  }
+
+  /// Runs the creation pass of the component view.
+  void renderView([List<List<Object>>? projectableNodes]) {
+    if (projectableNodes != null) this.projectableNodes = projectableNodes;
+    runInInjectionContext(injector, hostView.create);
+  }
+
+  final ComponentDef<C> def;
+  final Renderer renderer;
+  final Object hostElement;
+  final View? parentView;
+  final NodeInjector injector;
+  List<List<Object>>? projectableNodes;
+  ErrorHandler? errorHandler;
+  ChangeDetectionScheduler? scheduler;
+
+  late final C instance;
+  late final ComponentView<C> hostView;
+  HostBindings<C>? _hostBindings;
+
+  Map<String, SimpleChange>? _pendingChanges;
+  bool _initialized = false;
+
+  ElementRef<Object> get location => ElementRef(hostElement);
+  ChangeDetectorRef get changeDetectorRef => hostView;
+  Type get componentType => def.type;
+
+  /// Sets an input by its public name and marks the view for check.
+  void setInput(String name, Object? value) {
+    final set = def.setInput;
+    if (set == null || !def.inputs.containsKey(name)) {
+      throw ArgumentError('NG0303: Can\'t set value of the \'$name\' input on the \'${def.type}\' '
+          'component. Make sure that the \'$name\' property is declared as an input.');
+    }
+    set(instance, name, value);
+    markViewDirty(hostView, NotificationSource.setInput);
+  }
+
+  /// Called by generated code after a template input binding of this
+  /// component changed (Angular's `markDirtyIfOnPush`): the parent is being
+  /// refreshed, so only the child view is flagged.
+  @pragma('vm:prefer-inline')
+  void markInputChanged() {
+    hostView._flags |= ViewFlags.dirty;
+  }
+
+  void recordChange(String publicName, Object? previous, Object? current) {
+    if (instance is! OnChanges) return;
+    final changes = _pendingChanges ??= {};
+    final existing = changes[publicName];
+    changes[publicName] = SimpleChange(
+      existing != null ? existing.previousValue : (identical(previous, unset) ? null : previous),
+      current,
+      !_initialized,
+    );
+  }
+
+  /// Pre-order hooks; see [DirectiveRef.ngDoCheckHooks].
+  void ngDoCheckHooks() {
+    if (ngDevModeEnabled && _checkNoChangesMode) return;
+    final i = instance;
+    final changes = _pendingChanges;
+    if (changes != null && i is OnChanges) {
+      _pendingChanges = null;
+      i.ngOnChanges(changes);
+    }
+    if (!_initialized) {
+      _initialized = true;
+      if (i is OnInit) i.ngOnInit();
+    }
+    if (i is DoCheck) i.ngDoCheck();
+  }
+
+  void afterContentHooks(bool first) {
+    final i = instance;
+    if (first && i is AfterContentInit) i.ngAfterContentInit();
+    if (i is AfterContentChecked) i.ngAfterContentChecked();
+  }
+
+  void afterViewHooks(bool first) {
+    final i = instance;
+    if (first && i is AfterViewInit) i.ngAfterViewInit();
+    if (i is AfterViewChecked) i.ngAfterViewChecked();
+  }
+
+  void updateHostBindings() => _hostBindings?.update(instance, hostElement, hostView);
+
+  void onDestroy(void Function() callback) => hostView.onDestroy(callback);
+
+  bool _destroyed = false;
+
+  void destroy() {
+    if (_destroyed) return;
+    _destroyed = true;
+    hostView.destroyInternal();
+    final i = instance;
+    if (i is OnDestroy) i.ngOnDestroy();
+    injector.destroy();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Node injector
+// ---------------------------------------------------------------------------
+
+/// Element-level injector (Angular's `NodeInjector`): resolves framework
+/// tokens of the element, directive instances on it, providers declared by
+/// components/directives, then delegates to its parent.
+class NodeInjector extends Injector {
+  NodeInjector(this.parent, this.element, {List<Object> providers = const [], required this.renderer, this.view}) {
+    if (providers.isNotEmpty) {
+      _local = EnvironmentInjector(providers, const _StopInjector(), name: 'NodeInjector');
+    }
+  }
+
+  final Injector parent;
+  final Object element;
+  final Renderer renderer;
+
+  /// The view declaring the element (provides ChangeDetectorRef/DestroyRef
+  /// for directives; components get their own view).
+  final View? view;
+  EnvironmentInjector? _local;
+  ComponentRef<Object?>? componentRef;
+
+  /// Directive instances on this element, by type (filled by generated code).
+  Map<Object, Object?>? _directives;
+
+  void registerDirective(Object token, Object? instance) => (_directives ??= {})[token] = instance;
+
+  @override
+  Object? getOrNotFound(Object token, Object? notFound,
+      {bool self = false, bool skipSelf = false, bool host = false}) {
+    if (!skipSelf) {
+      final local = _resolveLocal(token, notFound);
+      if (!identical(local, notFound)) return local;
+    }
+    if (self) return notFound;
+    if (host && componentRef != null) return notFound;
+    return parent.getOrNotFound(token, notFound, host: host);
+  }
+
+  Object? _resolveLocal(Object token, Object? notFound) {
+    if (token == ElementRef) return ElementRef<Object>(element);
+    if (token == Renderer) return renderer;
+    final cmp = componentRef;
+    if (cmp != null) {
+      if (token == ChangeDetectorRef || token == ViewRef) return cmp.hostView;
+      if (token == DestroyRef) return cmp.hostView;
+      if (token == cmp.def.type) return cmp.instance;
+    } else {
+      final v = view;
+      if (v != null && (token == ChangeDetectorRef || token == ViewRef || token == DestroyRef)) return v;
+    }
+    final dirs = _directives;
+    if (dirs != null && dirs.containsKey(token)) return dirs[token];
+    final local = _local;
+    if (local != null) {
+      final v = local.getOrNotFound(token, _sentinel, self: true);
+      if (!identical(v, _sentinel)) return v;
+    }
+    return notFound;
+  }
+
+  void destroy() => _local?.destroy();
+
+  /// Static attribute values of the element, for `@Attribute()` injection
+  /// (set by generated code).
+  Map<String, String>? attributes;
+}
+
+/// Port of `ɵɵinjectAttribute`: the value of a static attribute on the host
+/// element of the directive/component being created.
+String? injectAttribute(String name) {
+  final injector = getCurrentInjector();
+  if (injector is NodeInjector) return injector.attributes?[name];
+  return null;
+}
+
+/// Flattens nested provider lists, turning bare `@Injectable` defs into
+/// providers (Angular accepts `providers: [Service]`).
+List<Object> flattenProviders(List<Object?> providers) {
+  final out = <Object>[];
+  void add(Object? p) {
+    if (p == null) return;
+    if (p is List) {
+      p.forEach(add);
+    } else {
+      out.add(p);
+    }
+  }
+
+  add(providers);
+  return out;
+}
+
+const Object _sentinel = Object();
+
+class _StopInjector extends Injector {
+  const _StopInjector();
+  @override
+  Object? getOrNotFound(Object token, Object? notFound,
+          {bool self = false, bool skipSelf = false, bool host = false}) =>
+      notFound;
+}
+
+// ---------------------------------------------------------------------------
+// Embedded views & containers
+// ---------------------------------------------------------------------------
+
+/// Base class of generated embedded views (@if/@for/@switch/@defer bodies,
+/// `<ng-template>`). [P] is the declaring view type, giving typed access to
+/// the component context and to enclosing template variables.
+abstract class EmbeddedView<P extends View> extends View {
+  EmbeddedView(this.declaration)
+      : super(declaration.renderer, declaration, checkAlways: true);
+
+  /// The view that declared the template.
+  final P declaration;
+
+  final List<Object> _rootNodes = [];
+
+  @override
+  List<Object> get rootNodes => _rootNodes;
+
+  /// Adds a root node (called by generated createView for top-level nodes).
+  @pragma('vm:prefer-inline')
+  void root(Object node) => _rootNodes.add(node);
+
+  @override
+  ErrorHandler? get errorHandler => declaration.errorHandler;
+
+  @override
+  ChangeDetectionScheduler? get scheduler => declaration.scheduler;
+}
+
+/// An anchor (comment node) after which views are inserted. Port of the
+/// LContainer + ViewContainerRef behaviour.
+class ViewContainer {
+  ViewContainer(this.hostView, this.anchor);
+
+  /// View that contains the anchor.
+  final View hostView;
+  final Object anchor;
+  final List<View> views = [];
+
+  Renderer get renderer => hostView.renderer;
+
+  int get length => views.length;
+
+  View get(int index) => views[index];
+
+  int indexOf(View view) => views.indexOf(view);
+
+  /// Inserts [view] at [index] (default: end), creating it on first use.
+  View insert(View view, [int? index]) {
+    final i = index == null || index > views.length ? views.length : index;
+    if (view.container != null) {
+      view.container!.detachView(view);
+    }
+    if (view.creationMode) view.create();
+    view.parentView = hostView;
+    view.container = this;
+    views.insert(i, view);
+    _insertNodes(view, i);
+    if (!_isRefreshingViews) {
+      // Inserted outside of change detection (e.g. by ViewContainerRef from a
+      // timer): make sure the next tick reaches and renders it.
+      view._flags |= ViewFlags.refreshView;
+    }
+    // Port of `updateAncestorTraversalFlagsOnAttach`.
+    if (requiresRefreshOrTraversal(view)) markAncestorsForTraversal(view);
+    hostView.scheduler?.notify(NotificationSource.viewAttached);
+    return view;
+  }
+
+  void _insertNodes(View view, int index) {
+    final parent = renderer.parentNode(anchor);
+    if (parent == null) return; // not rendered (e.g. unprojected content)
+    final before = index + 1 < views.length ? _firstNode(views[index + 1]) ?? anchor : anchor;
+    for (final n in view.rootNodes) {
+      for (final native in collectNativeNodes(n)) {
+        renderer.insertBefore(parent, native, before);
+      }
+    }
+  }
+
+  Object? _firstNode(View v) {
+    for (final n in v.rootNodes) {
+      return collectNativeNodes(n).first;
+    }
+    return null;
+  }
+
+  void _removeNodes(View view) {
+    for (final n in view.rootNodes) {
+      for (final native in collectNativeNodes(n)) {
+        renderer.removeChild(renderer.parentNode(native), native);
+      }
+    }
+  }
+
+  void move(View view, int newIndex) {
+    final cur = views.indexOf(view);
+    if (cur < 0 || cur == newIndex) return;
+    views.removeAt(cur);
+    _removeNodes(view);
+    final i = newIndex > views.length ? views.length : newIndex;
+    views.insert(i, view);
+    _insertNodes(view, i);
+  }
+
+  /// Detaches [view] without destroying it.
+  View? detachView(View view) {
+    final i = views.indexOf(view);
+    if (i < 0) return null;
+    return detach(i);
+  }
+
+  View detach(int index) {
+    final view = views.removeAt(index);
+    _removeNodes(view);
+    view.container = null;
+    return view;
+  }
+
+  void removeView(View view) {
+    final i = views.indexOf(view);
+    if (i >= 0) remove(i);
+  }
+
+  void remove([int? index]) {
+    if (views.isEmpty) return;
+    final view = detach(index ?? views.length - 1);
+    view.destroyInternal();
+  }
+
+  void clear() {
+    while (views.isNotEmpty) {
+      remove();
+    }
+  }
+
+  void destroyAll() {
+    for (final v in views) {
+      v.container = null;
+      v.destroyInternal();
+    }
+    views.clear();
+  }
+}
+
+/// Port of `requiresRefreshOrTraversal`.
+bool requiresRefreshOrTraversal(View view) =>
+    view._flags & (ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0 ||
+    (view._consumer?.dirty ?? false);

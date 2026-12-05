@@ -1,0 +1,202 @@
+// Port of angular/packages/platform-server/src/utils.ts (renderApplication,
+// renderInternal, appendServerContextInfo, validateAllowedHosts,
+// isHostAllowed) and transfer_state.ts (serializeTransferStateFactory).
+import 'dart:async';
+
+import '../../core/application_ref.dart';
+import '../../core/di/injector.dart';
+import '../../core/render/dom_adapter.dart';
+import '../../core/render/renderer.dart';
+import '../../core/transfer_state.dart';
+import '../../core/view/view.dart';
+import '../../seo/meta.dart';
+import 'dom.dart';
+import 'html_document.dart';
+import 'server_dom_adapter.dart';
+import 'server_renderer.dart';
+
+/// Callbacks run right before the document is serialized
+/// (Angular's `BEFORE_APP_SERIALIZED`). They may return a Future.
+const InjectionToken<List<Object?>> BEFORE_APP_SERIALIZED = InjectionToken<List<Object?>>('Server.RenderModule.BEFORE_APP_SERIALIZED');
+
+/// Value of the `ng-server-context` attribute (e.g. 'ssr', 'ssg').
+const InjectionToken<String> SERVER_CONTEXT = InjectionToken<String>('SERVER_CONTEXT');
+
+/// The URL being rendered.
+const InjectionToken<String> INITIAL_URL = InjectionToken<String>('INITIAL_URL');
+
+/// Request headers/cookies for the render (optional, set by the server).
+const InjectionToken<Map<String, String>> REQUEST_HEADERS = InjectionToken<Map<String, String>>('REQUEST_HEADERS');
+
+const String _defaultServerContext = 'other';
+
+class HostNotAllowedError extends Error {
+  HostNotAllowedError(this.url);
+  final String url;
+  @override
+  String toString() => 'NG05701: Host $url is not allowed. You can configure `allowedHosts` option.';
+}
+
+/// Renders [root] for [url] into the HTML [document] shell and returns the
+/// serialized page. The application is destroyed afterwards.
+///
+/// The page is serialized once the application is stable: no pending
+/// tasks (HTTP requests, `PendingTasks.run`, scheduled ticks).
+Future<String> renderApplication<C>(
+  ComponentDef<C> root, {
+  required String document,
+  String url = '/',
+  List<Object> providers = const [],
+  List<String>? allowedHosts,
+  String serverContext = 'ssr',
+  Map<String, String> requestHeaders = const {},
+  Duration? stabilityTimeout,
+}) async {
+  validateAllowedHosts(url, allowedHosts);
+  final doc = parseDocument(document);
+  final app = await bootstrapServerApplication(
+    doc,
+    url: url,
+    providers: [
+      ValueProvider(SERVER_CONTEXT, serverContext),
+      ValueProvider(REQUEST_HEADERS, requestHeaders),
+      ...providers,
+    ],
+  );
+  try {
+    app.bootstrap(root);
+    var stable = app.whenStable();
+    if (stabilityTimeout != null) stable = stable.timeout(stabilityTimeout);
+    await stable;
+    return await renderInternal(app, doc);
+  } finally {
+    // Destroy in a macrotask so pending futures settle and errors surface.
+    await Future<void>.delayed(Duration.zero);
+    app.destroy();
+  }
+}
+
+/// Creates a server application on [doc] with the server platform providers.
+Future<ApplicationRef> bootstrapServerApplication(
+  SDocument doc, {
+  String url = '/',
+  List<Object> providers = const [],
+}) {
+  final renderer = ServerRenderer(doc);
+  final dom = ServerDomAdapter(doc, url: Uri.parse(url));
+  return createApplicationRef(
+    renderer: renderer,
+    platformId: 'server',
+    document: doc,
+    providers: [
+      ValueProvider(DomAdapter, dom),
+      ValueProvider(INITIAL_URL, url),
+      FactoryProvider(TransferState, TransferState.new),
+      FactoryProvider(Title, () => Title(dom)),
+      FactoryProvider(Meta, () => Meta(dom, renderer)),
+      FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
+      FactoryProvider(BEFORE_APP_SERIALIZED, () => () => _serializeTransferState(doc, renderer), multi: true),
+      ...providers,
+    ],
+  );
+}
+
+void _serializeTransferState(SDocument doc, Renderer renderer) {
+  final app = inject<ApplicationRef?>(ApplicationRef, optional: true);
+  final ts = app?.injector.get<TransferState?>(TransferState, optional: true);
+  if (ts == null || ts.isEmpty) return;
+  final appId = app!.injector.get<String>(APP_ID);
+  final script = SElement('script')
+    ..setAttribute('id', '$appId-state')
+    ..setAttribute('type', 'application/json')
+    ..appendChild(SText(ts.toJson()));
+  doc.body.appendChild(script);
+}
+
+/// Port of `renderInternal`: annotates, runs BEFORE_APP_SERIALIZED
+/// callbacks and serializes the document.
+Future<String> renderInternal(ApplicationRef app, SDocument doc) async {
+  if (app.destroyed) return '';
+  _appendServerContextInfo(app);
+  final callbacks = app.injector.get<List<Object?>?>(BEFORE_APP_SERIALIZED, optional: true);
+  if (callbacks != null) {
+    final asyncCallbacks = <Future<Object?>>[];
+    for (final cb in callbacks) {
+      try {
+        final r = app.injector.runInContext(() => (cb! as FutureOr<void> Function())());
+        if (r is Future) asyncCallbacks.add(r);
+      } catch (e, st) {
+        if (!app.injector.destroyed) app.errorHandler.handleError(e, st);
+      }
+    }
+    for (final f in asyncCallbacks) {
+      try {
+        await f;
+      } catch (e, st) {
+        if (!app.injector.destroyed) app.errorHandler.handleError(e, st);
+      }
+    }
+  }
+  if (app.destroyed) return '';
+  return doc.serialize();
+}
+
+void _appendServerContextInfo(ApplicationRef app) {
+  final context = sanitizeServerContext(
+      app.injector.get<String?>(SERVER_CONTEXT, optional: true) ?? _defaultServerContext);
+  for (final c in app.components) {
+    app.renderer.setAttribute(c.hostElement, 'ng-server-context', context);
+  }
+}
+
+String sanitizeServerContext(String serverContext) {
+  final context = serverContext.replaceAll(RegExp(r'[^a-zA-Z0-9\-]'), '');
+  return context.isNotEmpty ? context : _defaultServerContext;
+}
+
+/// Port of `validateAllowedHosts`. Relative URLs are always allowed.
+void validateAllowedHosts(String? url, List<String>? allowedHosts) {
+  if (url == null) return;
+  final parsed = Uri.tryParse(url);
+  if (parsed == null || !parsed.hasAuthority || parsed.host.isEmpty) return;
+  String? effectivePort;
+  if (parsed.hasPort) {
+    effectivePort = '${parsed.port}';
+  } else if (parsed.scheme == 'https') {
+    effectivePort = '443';
+  } else if (parsed.scheme == 'http') {
+    effectivePort = '80';
+  }
+  final set = {for (final h in allowedHosts ?? const <String>[]) h.toLowerCase()};
+  if (!isHostAllowed(parsed.host.toLowerCase(), set, effectivePort)) {
+    throw HostNotAllowedError(url);
+  }
+}
+
+/// Port of `isHostAllowed`.
+bool isHostAllowed(String hostname, Set<String> allowedHosts, [String? port]) {
+  if (allowedHosts.isEmpty) return false;
+  if (allowedHosts.contains('*') ||
+      allowedHosts.contains('*:*') ||
+      allowedHosts.contains(hostname) ||
+      allowedHosts.contains('$hostname:*')) {
+    return true;
+  }
+  if (port != null && (allowedHosts.contains('$hostname:$port') || allowedHosts.contains('*:$port'))) {
+    return true;
+  }
+  for (final allowedHost in allowedHosts) {
+    if (!allowedHost.startsWith('*.')) continue;
+    final colonIndex = allowedHost.indexOf(':');
+    String domain;
+    if (colonIndex != -1) {
+      final allowedPort = allowedHost.substring(colonIndex + 1);
+      if (allowedPort != '*' && (port == null || allowedPort != port)) continue;
+      domain = allowedHost.substring(1, colonIndex);
+    } else {
+      domain = allowedHost.substring(1);
+    }
+    if (hostname.endsWith(domain)) return true;
+  }
+  return false;
+}

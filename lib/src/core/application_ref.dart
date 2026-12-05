@@ -1,0 +1,426 @@
+// Port of angular/packages/core/src/application/application_ref.ts
+// (tick / synchronize / synchronizeOnce / dirty flags), application_init.ts,
+// application_tokens.ts and render3/after_render (afterNextRender /
+// afterEveryRender phases).
+import 'dart:async';
+
+import 'di/injector.dart';
+import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
+import 'render/renderer.dart';
+import 'view/change_detection_scheduler.dart';
+import 'view/view.dart';
+
+/// The platform's document (browser `Document` or server `SDocument`).
+const InjectionToken<Object> DOCUMENT = InjectionToken<Object>('DocumentToken');
+
+/// `'browser'` or `'server'`.
+const InjectionToken<String> PLATFORM_ID = InjectionToken<String>('Platform ID');
+
+const InjectionToken<String> APP_ID = InjectionToken<String>('AppId');
+
+/// Functions run (and awaited) before the root component is bootstrapped.
+const InjectionToken<List<Object?>> APP_INITIALIZER = InjectionToken<List<Object?>>('Application Initializer');
+
+/// Called with the root ComponentRef after bootstrap.
+const InjectionToken<List<Object?>> APP_BOOTSTRAP_LISTENER = InjectionToken<List<Object?>>('appBootstrapListener');
+
+bool isPlatformBrowser(String platformId) => platformId == 'browser';
+bool isPlatformServer(String platformId) => platformId == 'server';
+
+/// `provideAppInitializer(() => ...)`: the function runs in the injection
+/// context and may return a Future, which bootstrap awaits.
+Provider provideAppInitializer(FutureOr<void> Function() initializer) =>
+    FactoryProvider(APP_INITIALIZER, () => initializer, multi: true);
+
+/// Dirty flags of the application (Angular's `ApplicationRefDirtyFlags`).
+abstract final class AppDirtyFlags {
+  static const int none = 0;
+  static const int viewTreeGlobal = 1 << 0;
+  static const int viewTreeTraversal = 1 << 1;
+  static const int viewTreeCheck = 1 << 2;
+  static const int viewTreeAny = viewTreeGlobal | viewTreeTraversal | viewTreeCheck;
+  static const int afterRender = 1 << 3;
+  static const int rootEffects = 1 << 4;
+}
+
+/// Phases of afterRender callbacks (Angular's `AfterRenderPhase`).
+enum AfterRenderPhase { earlyRead, write, mixedReadWrite, read }
+
+class AfterRenderRef {
+  AfterRenderRef._(this._manager, this._hook);
+  final AfterRenderManager _manager;
+  final _AfterRenderHook _hook;
+  void destroy() => _manager._hooks.remove(_hook);
+}
+
+class _AfterRenderHook {
+  _AfterRenderHook(this.phase, this.callback, this.once);
+  final AfterRenderPhase phase;
+  final void Function() callback;
+  final bool once;
+}
+
+class AfterRenderManager {
+  final List<_AfterRenderHook> _hooks = [];
+  ErrorHandler errorHandler = const ErrorHandler();
+
+  AfterRenderRef register(AfterRenderPhase phase, void Function() cb, {required bool once}) {
+    final h = _AfterRenderHook(phase, cb, once);
+    _hooks.add(h);
+    return AfterRenderRef._(this, h);
+  }
+
+  bool get hasHooks => _hooks.isNotEmpty;
+
+  void execute() {
+    if (_hooks.isEmpty) return;
+    for (final phase in AfterRenderPhase.values) {
+      for (final h in List<_AfterRenderHook>.of(_hooks)) {
+        if (h.phase != phase) continue;
+        if (h.once) _hooks.remove(h);
+        try {
+          h.callback();
+        } catch (e, st) {
+          errorHandler.handleError(e, st);
+        }
+      }
+    }
+  }
+}
+
+/// Registers a callback run after the next render (Angular's `afterNextRender`).
+/// Never runs on the server.
+AfterRenderRef afterNextRender(void Function() callback,
+    {AfterRenderPhase phase = AfterRenderPhase.mixedReadWrite, Injector? injector}) {
+  final app = (injector ?? _requireInjector('afterNextRender')).get<ApplicationRef>(ApplicationRef);
+  final ref = app._afterRender.register(phase, callback, once: true);
+  app._dirtyFlags |= AppDirtyFlags.afterRender;
+  return ref;
+}
+
+/// Registers a callback run after every render (Angular's `afterEveryRender`).
+AfterRenderRef afterEveryRender(void Function() callback,
+    {AfterRenderPhase phase = AfterRenderPhase.mixedReadWrite, Injector? injector}) {
+  final app = (injector ?? _requireInjector('afterEveryRender')).get<ApplicationRef>(ApplicationRef);
+  return app._afterRender.register(phase, callback, once: false);
+}
+
+Injector _requireInjector(String fn) {
+  final i = getCurrentInjector();
+  if (i == null) {
+    throw StateError('NG0203: $fn() can only be used within an injection context.');
+  }
+  return i;
+}
+
+/// Hook used by the signals layer to flush dirty root effects during ticks.
+typedef RootEffectFlusher = void Function();
+
+/// A reference to a running application (Angular's `ApplicationRef`).
+class ApplicationRef {
+  ApplicationRef._(this.injector, this.renderer, this.pendingTasks, this.errorHandler);
+
+  final EnvironmentInjector injector;
+  final Renderer renderer;
+  final PendingTasks pendingTasks;
+  final ErrorHandler errorHandler;
+  late final ZonelessScheduler scheduler;
+  final AfterRenderManager _afterRender = AfterRenderManager();
+
+  final List<View> _views = [];
+  final List<ComponentRef<Object?>> components = [];
+  final List<Type> componentTypes = [];
+
+  int _dirtyFlags = AppDirtyFlags.none;
+  bool _runningTick = false;
+  bool _destroyed = false;
+
+  /// Flushes root effects; installed by the signals integration.
+  RootEffectFlusher? rootEffectFlusher;
+  bool Function()? hasDirtyRootEffects;
+
+  final StreamController<void> _afterTick = StreamController<void>.broadcast(sync: true);
+  Stream<void> get afterTick => _afterTick.stream;
+
+  bool get destroyed => _destroyed;
+  List<View> get views => List.unmodifiable(_views);
+  int get viewCount => _views.length;
+
+  /// Resolves once there is no pending work (Angular's `whenStable`).
+  Future<void> whenStable() => pendingTasks.whenStable();
+
+  bool get isStable => !pendingTasks.hasPendingTasks;
+
+  void _notify(NotificationSource source) {
+    switch (source) {
+      case NotificationSource.markAncestorsForTraversal:
+      case NotificationSource.deferBlockStateUpdate:
+      case NotificationSource.signal:
+      case NotificationSource.viewEffect:
+      case NotificationSource.customElement:
+        _dirtyFlags |= AppDirtyFlags.viewTreeTraversal;
+      case NotificationSource.debugApplyChanges:
+      case NotificationSource.markForCheck:
+      case NotificationSource.listener:
+      case NotificationSource.setInput:
+        _dirtyFlags |= AppDirtyFlags.viewTreeCheck;
+      case NotificationSource.rootEffect:
+        _dirtyFlags |= AppDirtyFlags.rootEffects;
+      case NotificationSource.pendingTaskRemoved:
+        break;
+      case NotificationSource.viewDetachedFromDom:
+      case NotificationSource.viewAttached:
+      case NotificationSource.renderHook:
+      case NotificationSource.asyncAnimationsLoaded:
+        _dirtyFlags |= AppDirtyFlags.afterRender;
+    }
+  }
+
+  /// Bootstraps [def] into [hostElement] (or the element matching its
+  /// selector). Angular's `ApplicationRef.bootstrap`.
+  ComponentRef<C> bootstrap<C>(ComponentDef<C> def, {Object? hostElement}) {
+    final host = renderer.selectRootElement(hostElement ?? def.selector);
+    final ref = ComponentRef.create<C>(
+      def,
+      renderer: renderer,
+      hostElement: host,
+      parentInjector: injector,
+      errorHandler: errorHandler,
+      scheduler: scheduler,
+    );
+    components.add(ref);
+    componentTypes.add(def.type);
+    attachView(ref.hostView);
+    ref.onDestroy(() {
+      components.remove(ref);
+      componentTypes.remove(def.type);
+      detachView(ref.hostView);
+    });
+    tick();
+    final listeners = injector.get<List<Object?>?>(APP_BOOTSTRAP_LISTENER, optional: true);
+    if (listeners != null) {
+      for (final l in listeners) {
+        (l! as void Function(ComponentRef<Object?>))(ref);
+      }
+    }
+    return ref;
+  }
+
+  void attachView(View view) {
+    _views.add(view);
+    _dirtyFlags |= AppDirtyFlags.viewTreeCheck;
+    scheduler.notify(NotificationSource.viewAttached);
+  }
+
+  void detachView(View view) => _views.remove(view);
+
+  /// Runs change detection over the whole application (Angular's `tick`).
+  void tick() {
+    if (_destroyed) throw StateError('NG0406: This instance of ApplicationRef has already been destroyed.');
+    if (_runningTick) throw StateError('NG0101: ApplicationRef.tick is called recursively');
+    _runningTick = true;
+    try {
+      // Explicit tick() is a global check.
+      _dirtyFlags |= AppDirtyFlags.viewTreeGlobal;
+      _synchronize();
+      if (ngDevModeEnabled) {
+        for (final v in _views) {
+          v.checkNoChanges();
+        }
+      }
+    } catch (e, st) {
+      errorHandler.handleError(e, st);
+    } finally {
+      _runningTick = false;
+      _afterTick.add(null);
+    }
+  }
+
+  /// Tick triggered by the scheduler (targeted unless globally requested).
+  void _scheduledTick(NotificationSource source) {
+    if (_destroyed || _runningTick) return;
+    _runningTick = true;
+    try {
+      _synchronize();
+      if (ngDevModeEnabled) {
+        for (final v in _views) {
+          v.checkNoChanges();
+        }
+      }
+    } catch (e, st) {
+      errorHandler.handleError(e, st);
+    } finally {
+      _runningTick = false;
+      _afterTick.add(null);
+    }
+  }
+
+  static const int _maximumRefreshReruns = 10;
+
+  void _synchronize() {
+    var runs = 0;
+    if (hasDirtyRootEffects?.call() ?? false) _dirtyFlags |= AppDirtyFlags.rootEffects;
+    while (_dirtyFlags != AppDirtyFlags.none && runs++ < _maximumRefreshReruns) {
+      _synchronizeOnce();
+    }
+    if (ngDevModeEnabled && runs >= _maximumRefreshReruns) {
+      throw StateError('NG0103: Infinite change detection while refreshing application views. '
+          'Ensure views are not calling `markForCheck` on every template execution or '
+          'that afterRender hooks always mark views for check.');
+    }
+  }
+
+  void _synchronizeOnce() {
+    if (_dirtyFlags & AppDirtyFlags.rootEffects != 0) {
+      _dirtyFlags &= ~AppDirtyFlags.rootEffects;
+      rootEffectFlusher?.call();
+    }
+    var ranDetectChanges = false;
+    if (_dirtyFlags & AppDirtyFlags.viewTreeAny != 0) {
+      final useGlobalCheck = _dirtyFlags & AppDirtyFlags.viewTreeGlobal != 0;
+      _dirtyFlags &= ~AppDirtyFlags.viewTreeAny;
+      _dirtyFlags |= AppDirtyFlags.afterRender;
+      for (final view in List<View>.of(_views)) {
+        // Listener/markForCheck notifications mark views RefreshView|Dirty,
+        // so targeted mode reaches them (zoneless semantics).
+        if (!useGlobalCheck && !requiresRefreshOrTraversal(view)) continue;
+        detectChangesInViewWhileDirty(
+            view, useGlobalCheck ? ChangeDetectionMode.global : ChangeDetectionMode.targeted);
+        ranDetectChanges = true;
+      }
+      _dirtyFlags &= ~AppDirtyFlags.viewTreeCheck;
+      _syncDirtyFlagsWithViews();
+      if (_dirtyFlags & (AppDirtyFlags.viewTreeAny | AppDirtyFlags.rootEffects) != 0) return;
+    }
+    if (!ranDetectChanges) {
+      renderer
+        ..begin()
+        ..end();
+    }
+    if (_dirtyFlags & AppDirtyFlags.afterRender != 0) {
+      _dirtyFlags &= ~AppDirtyFlags.afterRender;
+      _afterRender.execute();
+    }
+    _syncDirtyFlagsWithViews();
+  }
+
+  void _syncDirtyFlagsWithViews() {
+    for (final v in _views) {
+      if (requiresRefreshOrTraversal(v)) {
+        _dirtyFlags |= AppDirtyFlags.viewTreeTraversal;
+        return;
+      }
+    }
+    _dirtyFlags &= ~AppDirtyFlags.viewTreeAny;
+    if (hasDirtyRootEffects?.call() ?? false) _dirtyFlags |= AppDirtyFlags.rootEffects;
+  }
+
+  final List<void Function()> _onDestroy = [];
+  void onDestroy(void Function() cb) => _onDestroy.add(cb);
+
+  void destroy() {
+    if (_destroyed) return;
+    for (final c in List<ComponentRef<Object?>>.of(components)) {
+      c.destroy();
+    }
+    scheduler.dispose();
+    _destroyed = true;
+    for (final cb in _onDestroy) {
+      cb();
+    }
+    injector.destroy();
+    _afterTick.close();
+  }
+}
+
+/// Creates an application without bootstrapping a component
+/// (Angular's `createApplication`). Platforms call this with their renderer
+/// and platform providers.
+Future<ApplicationRef> createApplicationRef({
+  required Renderer renderer,
+  required String platformId,
+  required Object document,
+  List<Object> providers = const [],
+  void Function(void Function())? frameScheduler,
+}) async {
+  _installEffectResolvers();
+  final tasks = PendingTasks();
+  late ApplicationRef app;
+  late final _AppEffectScheduler effects = _AppEffectScheduler(() => app);
+  final injector = EnvironmentInjector(
+    [
+      ValueProvider(PendingTasks, tasks),
+      ValueProvider(Renderer, renderer),
+      ValueProvider(DOCUMENT, document),
+      ValueProvider(PLATFORM_ID, platformId),
+      const ValueProvider(APP_ID, 'ng'),
+      FactoryProvider(ApplicationRef, () => app),
+      FactoryProvider(ChangeDetectionScheduler, () => app.scheduler),
+      FactoryProvider(EffectScheduler, () => effects),
+      ...providers,
+    ],
+    Injector.nullInjector,
+    name: 'Environment Injector',
+    scopes: const {'root', 'platform'},
+  );
+  final errorHandler = injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
+  app = ApplicationRef._(injector, renderer, tasks, errorHandler);
+  app._afterRender.errorHandler = errorHandler;
+  // `notify` updates the app dirty flags before scheduling a tick.
+  app.scheduler = _NotifyingScheduler(app, frameScheduler);
+  app.rootEffectFlusher = effects.flush;
+  app.hasDirtyRootEffects = () => effects.hasPendingEffects;
+
+  final initializers = injector.get<List<Object?>?>(APP_INITIALIZER, optional: true);
+  if (initializers != null) {
+    final futures = <Future<void>>[];
+    for (final init in initializers) {
+      final r = injector.runInContext(() => (init! as FutureOr<void> Function())());
+      if (r is Future<void>) futures.add(r);
+    }
+    await Future.wait(futures);
+  }
+  return app;
+}
+
+class _NotifyingScheduler extends ZonelessScheduler {
+  _NotifyingScheduler(this._app, void Function(void Function())? frameScheduler)
+      : super(_app._scheduledTick, _app.pendingTasks, frameScheduler: frameScheduler);
+  final ApplicationRef _app;
+
+  @override
+  void notify(NotificationSource source) {
+    _app._notify(source);
+    super.notify(source);
+  }
+}
+
+/// Root-effect scheduler of one application: effects are flushed as part of
+/// `ApplicationRef.tick` (Angular's `ZoneAwareEffectScheduler` without zones).
+class _AppEffectScheduler extends QueueEffectScheduler {
+  _AppEffectScheduler(this._app);
+  final ApplicationRef Function() _app;
+
+  @override
+  void schedule(SchedulableEffect handle) {
+    super.schedule(handle);
+    if (handle.dirty) _app().scheduler.notify(NotificationSource.rootEffect);
+  }
+}
+
+bool _resolversInstalled = false;
+
+/// Makes `effect()` use the scheduler and DestroyRef of the current
+/// injection context.
+void _installEffectResolvers() {
+  if (_resolversInstalled) return;
+  _resolversInstalled = true;
+  effectSchedulerResolver = () =>
+      getCurrentInjector()?.get<EffectScheduler?>(EffectScheduler, optional: true);
+  destroyRegistrarResolver = () {
+    final ref = getCurrentInjector()?.get<DestroyRef?>(DestroyRef, optional: true);
+    if (ref == null) return null;
+    final DestroyRegistrar registrar = ref.onDestroy;
+    return registrar;
+  };
+}

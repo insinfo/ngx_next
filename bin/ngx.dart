@@ -1,0 +1,61 @@
+/// The ngx command line tool.
+///
+///   ngx build [--root <dir>] [-v]   compile templates into *.ngx.dart files
+///   ngx watch [--root <dir>]        rebuild incrementally on changes
+///   ngx clean [--root <dir>]        delete generated *.ngx.dart files
+import 'dart:io';
+
+import 'package:ngx_next/src/cli/build.dart';
+
+const _usage = '''
+Usage: ngx <command> [options]
+
+Commands:
+  build    Compile components, directives, pipes and injectables.
+  watch    Build, then rebuild incrementally when sources change.
+  clean    Remove generated *.ngx.dart files.
+
+Options:
+  --root <dir>   Package root (default: current directory).
+  -v, --verbose  Verbose output.
+''';
+
+Future<void> main(List<String> args) async {
+  if (args.isEmpty || args.contains('-h') || args.contains('--help')) {
+    stdout.write(_usage);
+    return;
+  }
+  final command = args.first;
+  var root = Directory.current;
+  final rootIdx = args.indexOf('--root');
+  if (rootIdx >= 0 && rootIdx + 1 < args.length) root = Directory(args[rootIdx + 1]);
+  root = root.absolute;
+  final verbose = args.contains('-v') || args.contains('--verbose');
+  final options = BuildOptions(root: root, verbose: verbose);
+
+  switch (command) {
+    case 'build':
+      final stats = Builder(options).build();
+      stdout.writeln(stats);
+      exitCode = stats.errors > 0 ? 1 : 0;
+    case 'watch':
+      final builder = Builder(options);
+      stdout.writeln(builder.build());
+      stdout.writeln('ngx: watching for changes...');
+      builder.watch((stats) => stdout.writeln(stats));
+    case 'clean':
+      var n = 0;
+      for (final e in root.listSync(recursive: true, followLinks: false)) {
+        if (e is File && e.path.endsWith('.ngx.dart') && !e.path.contains('/.dart_tool/')) {
+          if (e.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
+            e.deleteSync();
+            n++;
+          }
+        }
+      }
+      stdout.writeln('ngx: removed $n generated files');
+    default:
+      stderr.write('Unknown command "$command".\n\n$_usage');
+      exitCode = 64;
+  }
+}

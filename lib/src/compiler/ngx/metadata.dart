@@ -1,0 +1,694 @@
+// Extraction of directive/component/pipe/injectable metadata from scanned
+// Dart classes. Mirrors ngtsc's annotations/directive, component, pipe and
+// injectable handlers (and ng-analyze's analyzer/directive.rs, component.rs,
+// input_output.rs, host_binding.rs, queries.rs) for Dart sources.
+import '../dart_scanner/dart_scanner.dart';
+import 'program.dart';
+
+/// A diagnostic attached to a source location.
+class NgxDiagnostic {
+  NgxDiagnostic(this.library, this.offset, this.end, this.message, {this.isError = true, this.code});
+
+  final LibraryNode library;
+  final int offset;
+  final int end;
+  final String message;
+  final bool isError;
+  final String? code;
+
+  ({int line, int column}) get location {
+    final src = library.source;
+    var line = 1;
+    var lineStart = 0;
+    final limit = offset < src.length ? offset : src.length;
+    for (var i = 0; i < limit; i++) {
+      if (src.codeUnitAt(i) == 10) {
+        line++;
+        lineStart = i + 1;
+      }
+    }
+    return (line: line, column: limit - lineStart + 1);
+  }
+
+  @override
+  String toString() {
+    final loc = location;
+    return '${library.path}:${loc.line}:${loc.column}: ${isError ? 'error' : 'warning'}'
+        '${code == null ? '' : ' $code'}: $message';
+  }
+}
+
+enum InputKind { field, setter, signal, model }
+
+class InputMeta {
+  InputMeta({
+    required this.classPropertyName,
+    required this.bindingPropertyName,
+    required this.kind,
+    this.required = false,
+    this.type,
+    this.transformSource,
+    this.transformInputType,
+  });
+
+  final String classPropertyName;
+  final String bindingPropertyName;
+  final InputKind kind;
+  final bool required;
+
+  /// Declared Dart type of the field / setter parameter / signal type arg.
+  final String? type;
+
+  /// Source text of a `transform:` function, if any.
+  final String? transformSource;
+
+  /// Write type of an input with transform (`input.withTransform<T, W>`).
+  final String? transformInputType;
+
+  bool get isSignal => kind == InputKind.signal || kind == InputKind.model;
+}
+
+enum OutputKind { emitterRef, model, stream }
+
+class OutputMeta {
+  OutputMeta({required this.classPropertyName, required this.bindingPropertyName, required this.kind, this.eventType});
+  final String classPropertyName;
+  final String bindingPropertyName;
+  final OutputKind kind;
+  final String? eventType;
+}
+
+class HostMeta {
+  final Map<String, String> attributes = {};
+
+  /// `[prop]` / `[attr.x]` / `[class.x]` / `[style.x]` binding → expression.
+  final Map<String, String> properties = {};
+
+  /// `(event)` → handler expression.
+  final Map<String, String> listeners = {};
+}
+
+class QueryMeta {
+  QueryMeta({
+    required this.propertyName,
+    required this.predicate,
+    required this.first,
+    required this.descendants,
+    required this.isSignal,
+    this.read,
+    this.isStatic = false,
+    this.required = false,
+    this.emitDistinctChangesOnly = true,
+  });
+
+  final String propertyName;
+
+  /// Either a list of template reference names or a type (source text).
+  final Object predicate;
+  final bool first;
+  final bool descendants;
+  final bool isSignal;
+  final String? read;
+  final bool isStatic;
+  final bool required;
+  final bool emitDistinctChangesOnly;
+}
+
+/// A dependency of a constructor parameter.
+class DependencyMeta {
+  DependencyMeta({
+    required this.token,
+    required this.name,
+    this.isNamed = false,
+    this.optional = false,
+    this.self = false,
+    this.skipSelf = false,
+    this.host = false,
+    this.attributeName,
+  });
+
+  /// Source text of the token (type name or `@Inject(TOKEN)` expression).
+  final String token;
+  final String name;
+  final bool isNamed;
+  final bool optional;
+  final bool self;
+  final bool skipSelf;
+  final bool host;
+
+  /// For `@Attribute('x')`.
+  final String? attributeName;
+}
+
+abstract class ClassMeta {
+  ClassMeta(this.library, this.classInfo);
+  final LibraryNode library;
+  final DartClassInfo classInfo;
+  String get name => classInfo.name;
+
+  /// Constructor dependencies, or null when the class can't be constructed
+  /// by DI (no unnamed generative constructor).
+  List<DependencyMeta>? deps;
+}
+
+class DirectiveMeta extends ClassMeta {
+  DirectiveMeta(super.library, super.classInfo, {required this.isComponent});
+
+  final bool isComponent;
+  String? selector;
+  List<String> exportAs = const [];
+  final List<InputMeta> inputs = [];
+  final List<OutputMeta> outputs = [];
+  final HostMeta host = HostMeta();
+  final List<QueryMeta> viewQueries = [];
+  final List<QueryMeta> contentQueries = [];
+
+  /// Source text of `providers: [...]` / `hostDirectives: [...]`.
+  String? providersSource;
+  List<ConstExpr> hostDirectives = const [];
+
+  /// Implemented lifecycle interfaces (OnInit, DoCheck...).
+  final Set<String> lifecycle = {};
+
+  InputMeta? inputByBinding(String name) {
+    for (final i in inputs) {
+      if (i.bindingPropertyName == name) return i;
+    }
+    return null;
+  }
+
+  OutputMeta? outputByBinding(String name) {
+    for (final o in outputs) {
+      if (o.bindingPropertyName == name) return o;
+    }
+    return null;
+  }
+}
+
+enum Encapsulation { emulated, none, shadowDom }
+
+class ComponentMeta extends DirectiveMeta {
+  ComponentMeta(LibraryNode library, DartClassInfo classInfo) : super(library, classInfo, isComponent: true);
+
+  String? template;
+
+  /// Offset of the template string literal in the Dart source (for mapping
+  /// template diagnostics back), or null for templateUrl.
+  int? templateOffset;
+  String? templateUrl;
+  final List<String> styles = [];
+  final List<String> styleUrls = [];
+  List<ConstExpr> imports = const [];
+  String? viewProvidersSource;
+  bool onPush = false;
+  Encapsulation encapsulation = Encapsulation.emulated;
+  bool preserveWhitespaces = false;
+}
+
+class PipeMeta extends ClassMeta {
+  PipeMeta(super.library, super.classInfo, this.pipeName, {required this.pure});
+  final String pipeName;
+  final bool pure;
+}
+
+class InjectableMeta extends ClassMeta {
+  InjectableMeta(super.library, super.classInfo, this.providedIn);
+  final String? providedIn;
+}
+
+/// Everything annotated in one library.
+class LibraryMeta {
+  LibraryMeta(this.library);
+  final LibraryNode library;
+  final List<DirectiveMeta> directives = [];
+  final List<PipeMeta> pipes = [];
+  final List<InjectableMeta> injectables = [];
+  final List<NgxDiagnostic> diagnostics = [];
+
+  bool get isEmpty => directives.isEmpty && pipes.isEmpty && injectables.isEmpty;
+}
+
+const Set<String> _lifecycleInterfaces = {
+  'OnInit', 'OnChanges', 'DoCheck', 'AfterContentInit', 'AfterContentChecked', //
+  'AfterViewInit', 'AfterViewChecked', 'OnDestroy',
+};
+
+/// Extracts metadata from [lib]. Annotation names are matched after
+/// resolving them through the library's imports to `package:ngx_next`
+/// (so a user class named `Component` is not mistaken for ours).
+class MetadataExtractor {
+  MetadataExtractor(this.program);
+  final Program program;
+
+  static const String _frameworkPackage = 'ngx_next';
+
+  bool _isFrameworkAnnotation(LibraryNode lib, DartAnnotation a, String name) {
+    if (a.name != name) return false;
+    final decl = program.resolve(lib, a.name, prefix: a.prefix);
+    if (decl == null) return false;
+    final uri = decl.library.uri;
+    return uri.scheme == 'package' && uri.pathSegments.first == _frameworkPackage;
+  }
+
+  DartAnnotation? _find(LibraryNode lib, List<DartAnnotation> annotations, String name) {
+    for (final a in annotations) {
+      if (_isFrameworkAnnotation(lib, a, name)) return a;
+    }
+    return null;
+  }
+
+  LibraryMeta extract(LibraryNode lib) {
+    final meta = LibraryMeta(lib);
+    final infos = <DartClassInfo>[...lib.info.classes];
+    for (final c in infos) {
+      if (c.kind != DartClassKind.classDecl) continue;
+      final cmp = _find(lib, c.annotations, 'Component');
+      final dir = cmp == null ? _find(lib, c.annotations, 'Directive') : null;
+      final pipe = _find(lib, c.annotations, 'Pipe');
+      final inj = _find(lib, c.annotations, 'Injectable');
+      if (cmp != null) {
+        meta.directives.add(_component(lib, c, cmp, meta));
+      } else if (dir != null) {
+        meta.directives.add(_directive(lib, c, dir, meta, DirectiveMeta(lib, c, isComponent: false)));
+      }
+      if (pipe != null) meta.pipes.add(_pipe(lib, c, pipe, meta));
+      if (inj != null) {
+        final providedIn = _namedString(inj.arguments, 'providedIn', defaultValue: 'root', nullable: true);
+        final m = InjectableMeta(lib, c, providedIn);
+        m.deps = _deps(lib, c, meta);
+        meta.injectables.add(m);
+      }
+    }
+    return meta;
+  }
+
+  // ---------------------------------------------------------------------------
+
+  String? _namedString(DartArguments? args, String name, {String? defaultValue, bool nullable = false}) {
+    final e = args?.named[name];
+    if (e == null) return defaultValue;
+    if (e is StringLiteral && !e.isInterpolated) return e.value;
+    if (e is NullLiteral && nullable) return null;
+    return defaultValue;
+  }
+
+  String _src(LibraryNode lib, ConstExpr e) => lib.source.substring(e.offset, e.end);
+
+  List<String> _stringList(LibraryNode lib, ConstExpr? e, LibraryMeta meta, String what) {
+    if (e == null) return const [];
+    if (e is ListLiteral) {
+      final out = <String>[];
+      for (final el in e.elements) {
+        if (el is StringLiteral && !el.isInterpolated) {
+          out.add(el.value);
+        } else {
+          meta.diagnostics.add(NgxDiagnostic(lib, el.offset, el.end, '$what must be a list of string literals'));
+        }
+      }
+      return out;
+    }
+    meta.diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, '$what must be a list literal'));
+    return const [];
+  }
+
+  ComponentMeta _component(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta) {
+    final m = ComponentMeta(lib, c);
+    _directive(lib, c, a, meta, m);
+    final args = a.arguments;
+    final template = args?.named['template'];
+    if (template != null) {
+      if (template is StringLiteral && !template.isInterpolated) {
+        m.template = template.value;
+        m.templateOffset = template.offset;
+      } else {
+        meta.diagnostics.add(NgxDiagnostic(lib, template.offset, template.end,
+            'template must be a string literal without interpolation (use a raw string r\'\'\'...\'\'\' or escape \$)',
+            code: 'NG1010'));
+      }
+    }
+    m.templateUrl = _namedString(args, 'templateUrl');
+    if (m.template == null && m.templateUrl == null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'component is missing a template', code: 'NG2001'));
+    }
+    m.styles.addAll(_stringList(lib, args?.named['styles'], meta, 'styles'));
+    final styleSingle = args?.named['styles'];
+    if (styleSingle is StringLiteral) m.styles.add(styleSingle.value);
+    m.styleUrls.addAll(_stringList(lib, args?.named['styleUrls'], meta, 'styleUrls'));
+    final styleUrl = _namedString(args, 'styleUrl');
+    if (styleUrl != null) m.styleUrls.add(styleUrl);
+    final imports = args?.named['imports'];
+    if (imports is ListLiteral) {
+      m.imports = imports.elements;
+    } else if (imports != null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, imports.offset, imports.end, "'imports' must be a list literal"));
+    }
+    final vp = args?.named['viewProviders'];
+    if (vp != null) m.viewProvidersSource = _src(lib, vp);
+    final cd = args?.named['changeDetection'];
+    if (cd != null) m.onPush = _src(lib, cd).endsWith('onPush');
+    final enc = args?.named['encapsulation'];
+    if (enc != null) {
+      final s = _src(lib, enc);
+      m.encapsulation = s.endsWith('none')
+          ? Encapsulation.none
+          : s.endsWith('shadowDom')
+              ? Encapsulation.shadowDom
+              : Encapsulation.emulated;
+    }
+    final pw = args?.named['preserveWhitespaces'];
+    if (pw is BoolLiteral) m.preserveWhitespaces = pw.value;
+    return m;
+  }
+
+  DirectiveMeta _directive(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta, DirectiveMeta m) {
+    final args = a.arguments;
+    m.selector = _namedString(args, 'selector');
+    if (m.selector == null && !m.isComponent) {
+      meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Directive ${c.name} has no selector, please add it!',
+          code: 'NG2001'));
+    }
+    final exportAs = _namedString(args, 'exportAs');
+    if (exportAs != null) m.exportAs = exportAs.split(',').map((s) => s.trim()).toList();
+    final providers = args?.named['providers'];
+    if (providers != null) m.providersSource = _src(lib, providers);
+    final hd = args?.named['hostDirectives'];
+    if (hd is ListLiteral) m.hostDirectives = hd.elements;
+    for (final i in c.interfaces) {
+      final base = i.split('<').first.split('.').last.trim();
+      if (_lifecycleInterfaces.contains(base)) m.lifecycle.add(base);
+    }
+    if (c.methods.any((mm) => mm.name == 'ngOnDestroy')) m.lifecycle.add('OnDestroy');
+
+    // Decorator-level inputs/outputs: ['name', 'name: alias'].
+    for (final s in _stringList(lib, args?.named['inputs'], meta, 'inputs')) {
+      final (prop, alias) = _splitBinding(s);
+      m.inputs.add(InputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: InputKind.field));
+    }
+    for (final s in _stringList(lib, args?.named['outputs'], meta, 'outputs')) {
+      final (prop, alias) = _splitBinding(s);
+      m.outputs.add(OutputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: OutputKind.emitterRef));
+    }
+    final host = args?.named['host'];
+    if (host is MapLiteral) {
+      for (final e in host.entries) {
+        final k = e.key;
+        final v = e.value;
+        if (k is! StringLiteral || v is! StringLiteral) {
+          meta.diagnostics.add(NgxDiagnostic(lib, e.key.offset, e.value.end, 'host bindings must be string literals'));
+          continue;
+        }
+        _addHost(m.host, k.value, v.value);
+      }
+    }
+
+    _members(lib, c, m, meta);
+    m.deps = _deps(lib, c, meta);
+    return m;
+  }
+
+  static (String, String) _splitBinding(String s) {
+    final i = s.indexOf(':');
+    if (i < 0) return (s.trim(), s.trim());
+    return (s.substring(0, i).trim(), s.substring(i + 1).trim());
+  }
+
+  static void _addHost(HostMeta host, String key, String value) {
+    if (key.startsWith('[') && key.endsWith(']')) {
+      host.properties[key.substring(1, key.length - 1)] = value;
+    } else if (key.startsWith('(') && key.endsWith(')')) {
+      host.listeners[key.substring(1, key.length - 1)] = value;
+    } else {
+      host.attributes[key] = value;
+    }
+  }
+
+  void _members(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta) {
+    for (final f in c.fields) {
+      if (f.isStatic) continue;
+      final callee = f.initializerCallee;
+      final typeArgs = _typeArgs(f.initializerTypeArgs);
+      final initArgs = f.initializerArguments;
+      switch (callee) {
+        case 'input':
+        case 'input.required':
+        case 'input.withTransform':
+        case 'input.requiredWithTransform':
+          final alias = _namedString(initArgs, 'alias') ?? f.name;
+          final transform = initArgs?.named['transform'];
+          m.inputs.add(InputMeta(
+            classPropertyName: f.name,
+            bindingPropertyName: alias,
+            kind: InputKind.signal,
+            required: callee!.contains('required'),
+            type: typeArgs.isNotEmpty ? typeArgs.first : null,
+            transformSource: transform == null ? null : _src(lib, transform),
+            transformInputType: typeArgs.length > 1 ? typeArgs[1] : null,
+          ));
+          continue;
+        case 'model':
+        case 'model.required':
+          final alias = _namedString(initArgs, 'alias') ?? f.name;
+          final t = typeArgs.isNotEmpty ? typeArgs.first : null;
+          m.inputs.add(InputMeta(
+              classPropertyName: f.name,
+              bindingPropertyName: alias,
+              kind: InputKind.model,
+              required: callee == 'model.required',
+              type: t));
+          m.outputs.add(OutputMeta(
+              classPropertyName: f.name, bindingPropertyName: '${alias}Change', kind: OutputKind.model, eventType: t));
+          continue;
+        case 'output':
+          m.outputs.add(OutputMeta(
+              classPropertyName: f.name,
+              bindingPropertyName: _namedString(initArgs, 'alias') ?? f.name,
+              kind: OutputKind.emitterRef,
+              eventType: typeArgs.isNotEmpty ? typeArgs.first : null));
+          continue;
+        case 'outputFromStream':
+          m.outputs.add(OutputMeta(classPropertyName: f.name, bindingPropertyName: f.name, kind: OutputKind.stream));
+          continue;
+        case 'viewChild':
+        case 'viewChild.required':
+        case 'viewChildren':
+        case 'contentChild':
+        case 'contentChild.required':
+        case 'contentChildren':
+          final q = _signalQuery(lib, f.name, callee!, initArgs, meta, f);
+          if (q != null) (callee.startsWith('view') ? m.viewQueries : m.contentQueries).add(q);
+          continue;
+      }
+      _memberAnnotations(lib, m, meta, f.annotations, f.name, f.type, isSetter: false);
+    }
+    for (final method in c.methods) {
+      if (method.isStatic) continue;
+      final isSetter = method.kind == DartMethodKind.setter;
+      final type = isSetter && method.parameters.isNotEmpty ? method.parameters.first.type : method.returnType;
+      _memberAnnotations(lib, m, meta, method.annotations, method.name, type,
+          isSetter: isSetter, method: method);
+    }
+  }
+
+  static List<String> _typeArgs(String? src) {
+    if (src == null) return const [];
+    var s = src.trim();
+    if (s.startsWith('<') && s.endsWith('>')) s = s.substring(1, s.length - 1);
+    final out = <String>[];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < s.length; i++) {
+      final ch = s[i];
+      if (ch == '<' || ch == '(' || ch == '[' || ch == '{') depth++;
+      if (ch == '>' || ch == ')' || ch == ']' || ch == '}') depth--;
+      if (ch == ',' && depth == 0) {
+        out.add(s.substring(start, i).trim());
+        start = i + 1;
+      }
+    }
+    final last = s.substring(start).trim();
+    if (last.isNotEmpty) out.add(last);
+    return out;
+  }
+
+  QueryMeta? _signalQuery(
+      LibraryNode lib, String name, String callee, DartArguments? args, LibraryMeta meta, DartField f) {
+    final pred = args != null && args.positional.isNotEmpty ? args.positional.first : null;
+    if (pred == null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, f.offset, f.end, '$callee requires a locator'));
+      return null;
+    }
+    final Object predicate = pred is StringLiteral ? [pred.value] : _src(lib, pred);
+    final read = args!.named['read'];
+    final desc = args.named['descendants'];
+    final isChildren = callee.endsWith('Children');
+    return QueryMeta(
+      propertyName: name,
+      predicate: predicate,
+      first: !isChildren,
+      descendants: desc is BoolLiteral ? desc.value : (callee.startsWith('view') || !isChildren),
+      isSignal: true,
+      read: read == null ? null : _src(lib, read),
+      required: callee.endsWith('.required'),
+    );
+  }
+
+  void _memberAnnotations(LibraryNode lib, DirectiveMeta m, LibraryMeta meta, List<DartAnnotation> annotations,
+      String name, String? type,
+      {required bool isSetter, DartMethod? method}) {
+    for (final a in annotations) {
+      if (_isFrameworkAnnotation(lib, a, 'Input')) {
+        final pos = a.arguments?.positional ?? const <ConstExpr>[];
+        String alias = name;
+        var required = false;
+        String? transform;
+        if (pos.isNotEmpty && pos.first is StringLiteral) alias = (pos.first as StringLiteral).value;
+        if (pos.length > 1 && pos[1] is BoolLiteral) required = (pos[1] as BoolLiteral).value;
+        if (pos.length > 2) transform = _src(lib, pos[2]);
+        m.inputs.removeWhere((i) => i.classPropertyName == name);
+        m.inputs.add(InputMeta(
+            classPropertyName: name,
+            bindingPropertyName: alias,
+            kind: isSetter ? InputKind.setter : InputKind.field,
+            required: required,
+            type: type,
+            transformSource: transform));
+      } else if (_isFrameworkAnnotation(lib, a, 'Output')) {
+        final pos = a.arguments?.positional ?? const <ConstExpr>[];
+        final alias = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
+        final isStream = type != null && (type.startsWith('Stream') || type.startsWith('EventEmitter'));
+        m.outputs.add(OutputMeta(
+            classPropertyName: name,
+            bindingPropertyName: alias,
+            kind: isStream ? OutputKind.stream : OutputKind.emitterRef,
+            eventType: _typeArgs(type?.contains('<') == true ? type!.substring(type.indexOf('<')) : null)
+                .firstOrNull));
+      } else if (_isFrameworkAnnotation(lib, a, 'HostBinding')) {
+        final pos = a.arguments?.positional ?? const <ConstExpr>[];
+        final target = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
+        m.host.properties[target] = name;
+      } else if (_isFrameworkAnnotation(lib, a, 'HostListener')) {
+        final pos = a.arguments?.positional ?? const <ConstExpr>[];
+        if (pos.isEmpty || pos.first is! StringLiteral) {
+          meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, '@HostListener requires an event name'));
+          continue;
+        }
+        final event = (pos.first as StringLiteral).value;
+        final callArgs = pos.length > 1 ? _stringList(lib, pos[1], meta, '@HostListener args') : const <String>[];
+        m.host.listeners[event] = '$name(${callArgs.join(', ')})';
+      } else {
+        for (final q in const ['ViewChild', 'ViewChildren', 'ContentChild', 'ContentChildren']) {
+          if (!_isFrameworkAnnotation(lib, a, q)) continue;
+          final pos = a.arguments?.positional ?? const <ConstExpr>[];
+          if (pos.isEmpty) continue;
+          final pred = pos.first;
+          final named = a.arguments!.named;
+          final read = named['read'];
+          final st = named['static'];
+          final desc = named['descendants'];
+          final query = QueryMeta(
+            propertyName: name,
+            predicate: pred is StringLiteral ? pred.value.split(',').map((s) => s.trim()).toList() : _src(lib, pred),
+            first: !q.endsWith('Children'),
+            descendants: desc is BoolLiteral ? desc.value : q != 'ContentChildren',
+            isSignal: false,
+            read: read == null ? null : _src(lib, read),
+            isStatic: st is BoolLiteral && st.value,
+          );
+          (q.startsWith('View') ? m.viewQueries : m.contentQueries).add(query);
+        }
+      }
+    }
+  }
+
+  PipeMeta _pipe(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta) {
+    final pos = a.arguments?.positional ?? const <ConstExpr>[];
+    var name = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : null;
+    name ??= _namedString(a.arguments, 'name');
+    if (name == null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Pipe ${c.name} is missing a name', code: 'NG2002'));
+      name = c.name;
+    }
+    final pure = a.arguments?.named['pure'];
+    final m = PipeMeta(lib, c, name, pure: pure is! BoolLiteral || pure.value);
+    if (!c.methods.any((mm) => mm.name == 'transform')) {
+      meta.diagnostics.add(NgxDiagnostic(lib, c.offset, c.nameOffset + c.name.length,
+          'Pipe ${c.name} must declare a transform() method'));
+    }
+    m.deps = _deps(lib, c, meta);
+    return m;
+  }
+
+  /// Constructor DI dependencies (Angular's `getConstructorDependencies`).
+  List<DependencyMeta>? _deps(LibraryNode lib, DartClassInfo c, LibraryMeta meta) {
+    DartConstructor? ctor;
+    for (final k in c.constructors) {
+      if (k.name == null && !k.isFactory) ctor = k;
+    }
+    if (ctor == null) {
+      if (c.constructors.isEmpty) return const [];
+      final unnamedFactory = c.constructors.where((k) => k.name == null);
+      if (unnamedFactory.isNotEmpty) ctor = unnamedFactory.first;
+    }
+    if (ctor == null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, c.offset, c.nameOffset + c.name.length,
+          '${c.name} needs an unnamed constructor to be created by dependency injection', code: 'NG2003'));
+      return null;
+    }
+    final deps = <DependencyMeta>[];
+    for (final p in ctor.parameters) {
+      String? token = p.type;
+      var optional = p.type != null && p.type!.endsWith('?');
+      var self = false, skipSelf = false, host = false;
+      String? attr;
+      for (final a in p.annotations) {
+        if (_isFrameworkAnnotation(lib, a, 'Inject')) {
+          final pos = a.arguments?.positional ?? const <ConstExpr>[];
+          if (pos.isNotEmpty) token = _src(lib, pos.first);
+        } else if (_isFrameworkAnnotation(lib, a, 'Optional')) {
+          optional = true;
+        } else if (_isFrameworkAnnotation(lib, a, 'Self')) {
+          self = true;
+        } else if (_isFrameworkAnnotation(lib, a, 'SkipSelf')) {
+          skipSelf = true;
+        } else if (_isFrameworkAnnotation(lib, a, 'Host')) {
+          host = true;
+        } else if (_isFrameworkAnnotation(lib, a, 'Attribute')) {
+          final pos = a.arguments?.positional ?? const <ConstExpr>[];
+          if (pos.isNotEmpty && pos.first is StringLiteral) attr = (pos.first as StringLiteral).value;
+        }
+      }
+      if (p.isInitializingFormal || p.isSuperFormal) {
+        // `this.x` / `super.x`: the type comes from the field / super param.
+        if (token == null) {
+          for (final f in c.fields) {
+            if (f.name == p.name) token = f.type;
+          }
+        }
+      }
+      if (token == null && attr == null) {
+        if (p.defaultValue != null || (p.isNamed && !p.isRequired)) continue;
+        meta.diagnostics.add(NgxDiagnostic(lib, p.offset, p.end,
+            "No suitable injection token for parameter '${p.name}' of class '${c.name}'. "
+            'Add a type or an @Inject() annotation.',
+            code: 'NG2003'));
+        return null;
+      }
+      if (token != null && token.endsWith('?')) token = token.substring(0, token.length - 1);
+      if (token != null) {
+        final lt = token.indexOf('<');
+        if (lt > 0 && !token.startsWith('InjectionToken')) token = token.substring(0, lt);
+      }
+      deps.add(DependencyMeta(
+        token: token ?? 'String',
+        name: p.name,
+        isNamed: p.isNamed,
+        optional: optional,
+        self: self,
+        skipSelf: skipSelf,
+        host: host,
+        attributeName: attr,
+      ));
+    }
+    return deps;
+  }
+}

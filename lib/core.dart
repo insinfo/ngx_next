@@ -1,0 +1,61 @@
+/// ngx_next core: annotations, dependency injection, signals, change
+/// detection, view APIs, transfer state and SEO services.
+///
+/// Mirrors `@angular/core` (+ Title/Meta from `@angular/platform-browser`).
+library;
+
+export 'src/core/application_ref.dart'
+    show
+        ApplicationRef,
+        DOCUMENT,
+        PLATFORM_ID,
+        APP_ID,
+        APP_INITIALIZER,
+        APP_BOOTSTRAP_LISTENER,
+        provideAppInitializer,
+        isPlatformBrowser,
+        isPlatformServer,
+        afterNextRender,
+        afterEveryRender,
+        AfterRenderPhase,
+        AfterRenderRef;
+export 'src/core/authoring.dart';
+export 'src/core/di/injector.dart'
+    show
+        InjectionToken,
+        Injector,
+        EnvironmentInjector,
+        Provider,
+        ValueProvider,
+        FactoryProvider,
+        ExistingProvider,
+        ClassProvider,
+        EnvironmentProviders,
+        EnvironmentInitializer,
+        NullInjectorError,
+        CyclicDependencyError,
+        DestroyRef,
+        OnDestroy,
+        inject,
+        runInInjectionContext,
+        assertInInjectionContext;
+export 'src/core/metadata.dart';
+export 'src/core/render/dom_adapter.dart' show DomAdapter;
+export 'src/core/render/renderer.dart' show Renderer, RendererStyleFlags, DomEvent, DomEventTarget;
+export 'src/core/signals/signals.dart';
+export 'src/core/transfer_state.dart';
+export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;
+export 'src/core/view/control_flow.dart' show TemplateRef, ViewContainerRef;
+export 'src/core/view/view.dart'
+    show
+        ChangeDetectorRef,
+        ViewRef,
+        EmbeddedViewRef,
+        ElementRef,
+        ComponentRef,
+        ComponentDef,
+        DirectiveDef,
+        PipeDef,
+        ErrorHandler,
+        ExpressionChangedAfterItHasBeenCheckedError;
+export 'src/seo/meta.dart';

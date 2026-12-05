@@ -1,0 +1,429 @@
+// The ngx compiler: turns annotated Dart libraries into generated
+// `*.ngx.dart` libraries (component/directive/pipe definitions, compiled
+// views, DI factories and injectable registrations).
+//
+// Pipeline (mirrors ngtsc's analyze → resolve → compile phases):
+//   1. scan     — dependency-free Dart scanner (no package:analyzer)
+//   2. analyze  — metadata extraction (metadata.dart)
+//   3. resolve  — imports/scopes, directive & pipe resolution (program.dart)
+//   4. compile  — template parsing + view code generation (codegen/)
+//   5. emit     — one generated library per source library
+import '../dart_scanner/dart_scanner.dart';
+import '../codegen/code_writer.dart';
+import 'metadata.dart';
+import 'program.dart';
+
+/// Generates the views of one component. Implemented by
+/// `codegen/view_generator.dart`; injected to keep this layer independent.
+abstract class TemplateCompiler {
+  /// Emits the component's view classes into [out] and returns the name of
+  /// the view class used by the component definition.
+  String compileComponent(ComponentMeta meta, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics);
+}
+
+/// A directive/component/pipe visible from a component's template, with the
+/// Dart expression prefix to reach it from the generated library.
+class ScopeEntry<M extends ClassMeta> {
+  ScopeEntry(this.meta, this.generatedPrefix, this.sourcePrefix);
+  final M meta;
+
+  /// Prefix of the import of the generated library defining its NgDef
+  /// (empty when defined in the same generated library).
+  final String generatedPrefix;
+
+  /// Prefix through which the class itself is reachable ('' when imported
+  /// without prefix or declared in the same library).
+  final String sourcePrefix;
+
+  String get defRef => '$generatedPrefix${meta.name}${meta is PipeMeta ? 'NgPipe' : 'NgDef'}';
+  String get classRef => '$sourcePrefix${meta.name}';
+}
+
+/// Template scope of a component: the directives and pipes it imports.
+class CompilationScope {
+  final List<ScopeEntry<DirectiveMeta>> directives = [];
+  final Map<String, ScopeEntry<PipeMeta>> pipes = {};
+}
+
+class GeneratedFile {
+  GeneratedFile(this.sourcePath, this.path, this.content);
+  final String sourcePath;
+  final String path;
+  final String content;
+}
+
+class CompileResult {
+  final List<GeneratedFile> files = [];
+  final List<NgxDiagnostic> diagnostics = [];
+  bool get hasErrors => diagnostics.any((d) => d.isError);
+}
+
+class NgxCompiler {
+  NgxCompiler(this.program, this.templates);
+
+  final Program program;
+  final TemplateCompiler templates;
+  late final MetadataExtractor _extractor = MetadataExtractor(program);
+  final Map<Uri, LibraryMeta> _metaCache = {};
+
+  /// Metadata of [lib] (cached).
+  LibraryMeta metaOf(LibraryNode lib) =>
+      _metaCache[lib.uri] ??= mightContainAngularAnnotations(lib.source) ? _extractor.extract(lib) : LibraryMeta(lib);
+
+  void invalidate(Uri uri) {
+    _metaCache.clear();
+    program.invalidate(uri);
+  }
+
+  /// Compiles [lib] into its generated library, or returns null when it
+  /// has nothing annotated.
+  GeneratedFile? compileLibrary(LibraryNode lib, CompileResult result) {
+    if (lib.isPart) return null;
+    final meta = metaOf(lib);
+    result.diagnostics.addAll(meta.diagnostics);
+    if (meta.isEmpty) return null;
+    final emitter = _LibraryEmitter(this, lib, meta, result.diagnostics);
+    final content = emitter.emit();
+    final path = generatedPathFor(lib.path);
+    final file = GeneratedFile(lib.path, path, content);
+    result.files.add(file);
+    return file;
+  }
+
+  static String generatedPathFor(String sourcePath) =>
+      '${sourcePath.substring(0, sourcePath.length - '.dart'.length)}.ngx.dart';
+
+  static String generatedUriFor(String sourceUri) =>
+      '${sourceUri.substring(0, sourceUri.length - '.dart'.length)}.ngx.dart';
+}
+
+/// Emits the generated library for one source library.
+class _LibraryEmitter {
+  _LibraryEmitter(this.compiler, this.lib, this.meta, this.diagnostics);
+
+  final NgxCompiler compiler;
+  final LibraryNode lib;
+  final LibraryMeta meta;
+  final List<NgxDiagnostic> diagnostics;
+  Program get program => compiler.program;
+
+  /// Generated libraries imported for definitions: uri → prefix.
+  final Map<String, String> _generatedImports = {};
+
+  String _generatedPrefixFor(LibraryNode declaring) {
+    if (declaring.uri == lib.uri) return '';
+    final uri = NgxCompiler.generatedUriFor(_importUriFor(declaring));
+    final prefix = _generatedImports.putIfAbsent(uri, () => '_ngx${_generatedImports.length}');
+    return '$prefix.';
+  }
+
+  /// A URI usable from the generated library to import [target].
+  String _importUriFor(LibraryNode target) {
+    if (target.uri.scheme == 'package') return target.uri.toString();
+    // Same package, outside lib/: relative path.
+    final from = Uri.file(lib.path);
+    final to = Uri.file(target.path);
+    return _relative(from, to);
+  }
+
+  static String _relative(Uri from, Uri to) {
+    final fromSegs = from.pathSegments.sublist(0, from.pathSegments.length - 1);
+    final toSegs = to.pathSegments;
+    var i = 0;
+    while (i < fromSegs.length && i < toSegs.length - 1 && fromSegs[i] == toSegs[i]) {
+      i++;
+    }
+    final up = List.filled(fromSegs.length - i, '..');
+    return [...up, ...toSegs.sublist(i)].join('/');
+  }
+
+  String emit() {
+    final body = CodeWriter();
+    final initCalls = <String>{};
+
+    // Directives & components.
+    for (final d in meta.directives) {
+      if (d is ComponentMeta) {
+        _emitComponent(d, body);
+      } else {
+        _emitDirective(d, body);
+      }
+      body.blank();
+    }
+    for (final p in meta.pipes) {
+      _emitPipe(p, body);
+      body.blank();
+    }
+    for (final i in meta.injectables) {
+      _emitInjectable(i, body);
+      body.blank();
+    }
+
+    // ngxInit: registers this library's injectables and those of every
+    // generated library reachable through the source's imports.
+    for (final d in lib.info.directives) {
+      if (d.kind != DartDirectiveKind.import && d.kind != DartDirectiveKind.export) continue;
+      final target = program.load(program.resolveDirective(lib, d.uri));
+      if (target == null || target.isPart) continue;
+      if (compiler.metaOf(target).isEmpty) continue;
+      initCalls.add('${_generatedPrefixFor(target)}ngxInit();');
+    }
+    body
+      ..line('bool _ngxInitialized = false;')
+      ..blank()
+      ..line('/// Registers the injectables of this library and its imports.')
+      ..block('void ngxInit()', () {
+        body.line('if (_ngxInitialized) return;');
+        body.line('_ngxInitialized = true;');
+        for (final i in meta.injectables) {
+          if (i.providedIn != null) body.line('ngx.registerInjectable(${i.name}NgInjectable);');
+        }
+        for (final c in initCalls) {
+          body.line(c);
+        }
+      });
+
+    final out = CodeWriter()
+      ..line('// GENERATED CODE - DO NOT MODIFY BY HAND.')
+      ..line('// Generated by the ngx compiler from ${Uri.file(lib.path).pathSegments.last}.')
+      ..line('// ignore_for_file: type=lint, unused_import, unnecessary_non_null_assertion, '
+          'unnecessary_cast, unused_element, unused_field, prefer_const_constructors, '
+          'non_constant_identifier_names, invalid_use_of_internal_member, '
+          'unnecessary_import, duplicate_import, unused_local_variable')
+      ..blank()
+      ..line("import 'package:ngx_next/runtime.dart' as ngx;")
+      ..line("import '${Uri.file(lib.path).pathSegments.last}';");
+    // Copy the source library's imports verbatim so every type and token
+    // written by the user resolves identically in generated code.
+    for (final d in lib.info.directives) {
+      if (d.kind != DartDirectiveKind.import) continue;
+      out.line(lib.source.substring(d.offset, d.end).trim());
+    }
+    final gen = _generatedImports.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+    for (final g in gen) {
+      out.line("import '${g.key}' as ${g.value};");
+    }
+    out
+      ..blank()
+      ..raw(body.toString());
+    return out.toString();
+  }
+
+  // ---------------------------------------------------------------------------
+
+  String _factory(ClassMeta m) {
+    final deps = m.deps;
+    if (deps == null) return '() => throw StateError(${_str('${m.name} cannot be created by DI')})';
+    final positional = <String>[];
+    final named = <String>[];
+    for (final d in deps) {
+      final String expr;
+      if (d.attributeName != null) {
+        expr = 'ngx.injectAttribute(${_str(d.attributeName!)})';
+      } else {
+        final opts = <String>[
+          if (d.optional) 'optional: true',
+          if (d.self) 'self: true',
+          if (d.skipSelf) 'skipSelf: true',
+          if (d.host) 'host: true',
+        ];
+        expr = 'ngx.inject(${d.token}${opts.isEmpty ? '' : ', ${opts.join(', ')}'})';
+      }
+      if (d.isNamed) {
+        named.add('${d.name}: $expr');
+      } else {
+        positional.add(expr);
+      }
+    }
+    return '() => ${m.name}(${[...positional, ...named].join(', ')})';
+  }
+
+  String _str(String s) {
+    final b = StringBuffer("'");
+    for (final c in s.runes) {
+      if (c == 0x27 || c == 0x5C || c == 0x24) b.write(r'\');
+      if (c == 0x0A) {
+        b.write(r'\n');
+        continue;
+      }
+      b.writeCharCode(c);
+    }
+    b.write("'");
+    return b.toString();
+  }
+
+  void _emitInjectable(InjectableMeta m, CodeWriter w) {
+    w.line('const ${m.name}NgInjectable = ngx.InjectableDef<${m.name}>(');
+    w.indent(() {
+      w.line('token: ${m.name},');
+      w.line('factory: _${m.name}\$factory,');
+      w.line('providedIn: ${m.providedIn == null ? 'null' : _str(m.providedIn!)},');
+    });
+    w.line(');');
+    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
+  }
+
+  void _emitPipe(PipeMeta m, CodeWriter w) {
+    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
+    w.line('const ${m.name}NgPipe = ngx.PipeDef<${m.name}>(type: ${m.name}, name: ${_str(m.pipeName)}, '
+        'factory: _${m.name}\$factory, pure: ${m.pure});');
+  }
+
+  void _emitDirective(DirectiveMeta m, CodeWriter w) {
+    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
+    w.line('const ${m.name}NgDef = ngx.DirectiveDef<${m.name}>(');
+    w.indent(() {
+      w.line('type: ${m.name},');
+      w.line('selector: ${_str(m.selector ?? '')},');
+      w.line('factory: _${m.name}\$factory,');
+      _emitIoMaps(m, w);
+      if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
+      if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
+    });
+    w.line(');');
+    _emitSetInput(m, w);
+    if (m.providersSource != null) {
+      w.line('List<Object> _${m.name}\$providers() => ngx.flattenProviders(${m.providersSource});');
+    }
+  }
+
+  void _emitIoMaps(DirectiveMeta m, CodeWriter w) {
+    if (m.inputs.isNotEmpty) {
+      w.line('inputs: {${m.inputs.map((i) => '${_str(i.bindingPropertyName)}: ${_str(i.classPropertyName)}').join(', ')}},');
+      w.line('setInput: _${m.name}\$setInput,');
+    }
+    if (m.outputs.isNotEmpty) {
+      w.line('outputs: {${m.outputs.map((o) => '${_str(o.bindingPropertyName)}: ${_str(o.classPropertyName)}').join(', ')}},');
+    }
+  }
+
+  void _emitSetInput(DirectiveMeta m, CodeWriter w) {
+    if (m.inputs.isEmpty) return;
+    w.block('void _${m.name}\$setInput(${m.name} instance, String name, Object? value)', () {
+      w.block('switch (name)', () {
+        for (final i in m.inputs) {
+          w.line('case ${_str(i.bindingPropertyName)}:');
+          w.indent(() {
+            if (i.isSignal) {
+              w.line('instance.${i.classPropertyName}.applyValue(value as dynamic);');
+            } else {
+              w.line('instance.${i.classPropertyName} = value as dynamic;');
+            }
+          });
+        }
+      });
+    });
+  }
+
+  void _emitComponent(ComponentMeta m, CodeWriter w) {
+    final scope = _resolveScope(m);
+    final viewClass = compiler.templates.compileComponent(m, scope, w, diagnostics);
+    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
+    w.line('const ${m.name}NgDef = ngx.ComponentDef<${m.name}>(');
+    w.indent(() {
+      w.line('type: ${m.name},');
+      w.line('selector: ${_str(m.selector ?? 'ng-component')},');
+      w.line('factory: _${m.name}\$factory,');
+      w.line('template: $viewClass.new,');
+      w.line('id: ${_str(componentId(m))},');
+      _emitIoMaps(m, w);
+      if (m.onPush) w.line('onPush: true,');
+      if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
+      if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
+      if (m.viewProvidersSource != null) w.line('viewProviders: _${m.name}\$viewProviders,');
+      w.line('ngxInit: ngxInit,');
+    });
+    w.line(');');
+    _emitSetInput(m, w);
+    if (m.providersSource != null) {
+      w.line('List<Object> _${m.name}\$providers() => ngx.flattenProviders(${m.providersSource});');
+    }
+    if (m.viewProvidersSource != null) {
+      w.line('List<Object> _${m.name}\$viewProviders() => ngx.flattenProviders(${m.viewProvidersSource});');
+    }
+  }
+
+  /// Stable component id from library URI + class name (Angular derives it
+  /// from the component metadata hash).
+  String componentId(ComponentMeta m) {
+    final s = '${lib.uri}#${m.name}';
+    var h = 0x811c9dc5;
+    for (final c in s.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    return 'c${h.toRadixString(36)}';
+  }
+
+  static (String?, String)? _identifierOf(ConstExpr e) {
+    if (e is Identifier) return (e.prefix, e.name);
+    if (e is PropertyAccess) {
+      final parts = e.dottedName?.split('.');
+      if (parts != null && parts.length == 2) return (parts[0], parts[1]);
+    }
+    return null;
+  }
+
+  /// Resolves `imports: [...]` of a standalone component into directives
+  /// and pipes (Angular's standalone scope reader).
+  CompilationScope _resolveScope(ComponentMeta m) {
+    final scope = CompilationScope();
+    void addDecl(Declaration decl, ConstExpr at) {
+      final declMeta = compiler.metaOf(decl.library);
+      final gp = _generatedPrefixFor(decl.library);
+      final sp = '';
+      var found = false;
+      for (final d in declMeta.directives) {
+        if (d.name == decl.name) {
+          scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp, sp));
+          found = true;
+        }
+      }
+      for (final p in declMeta.pipes) {
+        if (p.name == decl.name) {
+          scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp, sp);
+          found = true;
+        }
+      }
+      if (!found && decl.kind == DeclarationKind.variable) {
+        // A top-level const list of imports (Angular's importable arrays).
+        for (final v in decl.library.info.variables) {
+          final init = v.initializerExpression;
+          if (v.name != decl.name || init is! ListLiteral) continue;
+          for (final el in init.elements) {
+            final ref = _identifierOf(el);
+            final inner = ref == null ? null : program.resolve(decl.library, ref.$2, prefix: ref.$1);
+            if (inner != null) addDecl(inner, at);
+          }
+          found = true;
+        }
+      }
+      if (!found) {
+        diagnostics.add(NgxDiagnostic(lib, at.offset, at.end,
+            "'${decl.name}' is not a component, directive or pipe and cannot be imported by ${m.name}",
+            code: 'NG2012'));
+      }
+    }
+
+    // The component itself is always in its own scope (recursive templates).
+    // (Scope order matters for directive matching order.)
+    scope.directives.add(ScopeEntry<DirectiveMeta>(m, '', ''));
+    for (final e in m.imports) {
+      final ref = _identifierOf(e);
+      final prefix = ref?.$1;
+      final name = ref?.$2;
+      if (name == null) {
+        diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, 'Unsupported entry in imports', code: 'NG2012'));
+        continue;
+      }
+      final decl = program.resolve(lib, name, prefix: prefix);
+      if (decl == null) {
+        diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, "Cannot resolve '$name' in imports of ${m.name}",
+            code: 'NG2012'));
+        continue;
+      }
+      addDecl(decl, e);
+    }
+    return scope;
+  }
+}

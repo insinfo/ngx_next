@@ -1,0 +1,8 @@
+/// Server platform: `renderApplication` (SSR/SSG) over a lightweight DOM.
+library;
+
+export 'src/platform/server/dom.dart';
+export 'src/platform/server/html_document.dart' show parseDocument;
+export 'src/platform/server/render.dart';
+export 'src/platform/server/server_dom_adapter.dart';
+export 'src/platform/server/server_renderer.dart';

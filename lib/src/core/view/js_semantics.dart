@@ -1,0 +1,60 @@
+// JavaScript semantics used by generated template code, so templates written
+// for Angular (TypeScript) behave the same in ngx_next.
+import 'dart:math' as math;
+
+/// JS truthiness: false, null, 0, NaN and '' are falsy.
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+bool truthy(Object? v) {
+  if (v is bool) return v;
+  if (v == null) return false;
+  if (v is num) return v != 0 && !v.isNaN;
+  if (v is String) return v.isNotEmpty;
+  return true;
+}
+
+/// `a ** b`.
+num pow(num a, num b) => math.pow(a, b);
+
+/// Unary `+x`.
+num toNumber(Object? v) {
+  if (v is num) return v;
+  if (v is bool) return v ? 1 : 0;
+  if (v == null) return 0;
+  if (v is String) {
+    final t = v.trim();
+    if (t.isEmpty) return 0;
+    return num.tryParse(t) ?? double.nan;
+  }
+  return double.nan;
+}
+
+/// `key in obj`: map keys, list indexes, or set membership.
+bool jsIn(Object? key, Object? obj) {
+  if (obj is Map) return obj.containsKey(key);
+  if (obj is List) return key is int && key >= 0 && key < obj.length;
+  if (obj is Set) return obj.contains(key);
+  throw ArgumentError("Cannot use 'in' operator to search for '$key' in $obj");
+}
+
+/// `typeof v`.
+String jsTypeof(Object? v) {
+  if (v == null) return 'undefined';
+  if (v is bool) return 'boolean';
+  if (v is num) return 'number';
+  if (v is String) return 'string';
+  if (v is Function) return 'function';
+  return 'object';
+}
+
+/// `void expr`.
+Null voidOf(Object? v) => null;
+
+/// Returns a cast function whose type is inferred from [source]'s element
+/// type. Generated views use it to declare statically typed loop variables
+/// without the compiler having to name the type:
+/// `late final _cast = ngx.caster(declaration._for0src);`
+@pragma('vm:prefer-inline')
+T Function(Object?) caster<T>(Iterable<T>? Function() source) => _castTo<T>;
+
+T _castTo<T>(Object? v) => v as T;

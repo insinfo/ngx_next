@@ -1,0 +1,46 @@
+// Port of angular/packages/platform-browser/src/browser.ts
+// (bootstrapApplication / createApplication, zoneless).
+import 'dart:js_interop';
+
+import 'package:web/web.dart' as web;
+
+import '../../core/application_ref.dart';
+import '../../core/di/injector.dart';
+import '../../core/render/dom_adapter.dart';
+import '../../core/transfer_state.dart';
+import '../../core/view/view.dart';
+import '../../seo/meta.dart';
+import 'browser_dom_adapter.dart';
+import 'dom_renderer.dart';
+
+/// Creates a browser application without bootstrapping a component.
+Future<ApplicationRef> createApplication({List<Object> providers = const []}) {
+  final renderer = DomRenderer();
+  final dom = BrowserDomAdapter();
+  return createApplicationRef(
+    renderer: renderer,
+    platformId: 'browser',
+    document: web.document,
+    frameScheduler: _requestAnimationFrame,
+    providers: [
+      ValueProvider(DomAdapter, dom),
+      FactoryProvider(TransferState, () => TransferState.fromDocument(dom, inject<String>(APP_ID))),
+      FactoryProvider(Title, () => Title(dom)),
+      FactoryProvider(Meta, () => Meta(dom, renderer)),
+      FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
+      ...providers,
+    ],
+  );
+}
+
+/// Bootstraps [root] into the element matching its selector.
+Future<ComponentRef<C>> bootstrapApplication<C>(ComponentDef<C> root, {List<Object> providers = const []}) async {
+  final app = await createApplication(providers: providers);
+  // TODO(hydration): non-destructive hydration of server-rendered DOM. Until
+  // it lands, the server-rendered content of the root element is replaced.
+  return app.bootstrap(root);
+}
+
+void _requestAnimationFrame(void Function() callback) {
+  web.window.requestAnimationFrame(((JSNumber _) => callback()).toJS);
+}
