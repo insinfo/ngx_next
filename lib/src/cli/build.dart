@@ -5,13 +5,22 @@ import 'dart:io';
 
 import '../compiler/codegen/view_generator.dart';
 import '../compiler/ngx/compiler.dart';
+import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
 
 class BuildOptions {
-  BuildOptions({required this.root, this.dirs = const ['lib', 'web', 'bin', 'test', 'example'], this.verbose = false});
+  BuildOptions(
+      {required this.root,
+      this.dirs = const ['lib', 'web', 'bin', 'test', 'example'],
+      this.verbose = false,
+      this.printDiagnostics = true});
   final Directory root;
   final List<String> dirs;
   final bool verbose;
+
+  /// Whether [Builder.build] writes diagnostics to stderr (they are always
+  /// available in [BuildStats.diagnostics]).
+  final bool printDiagnostics;
 }
 
 class BuildStats {
@@ -25,6 +34,15 @@ class BuildStats {
   int warnings = 0;
   Duration elapsed = Duration.zero;
   int peakRssBytes = 0;
+
+  /// Errors and warnings of this build, in report order.
+  final List<NgxDiagnostic> diagnostics = [];
+
+  /// Generated files written (created or changed) by this build.
+  final List<String> writtenPaths = [];
+
+  /// Stale generated files removed by this build.
+  final List<String> deletedPaths = [];
 
   @override
   String toString() {
@@ -81,6 +99,7 @@ class Builder {
       } else {
         out.writeAsStringSync(file.content);
         stats.writtenFiles++;
+        stats.writtenPaths.add(file.path);
       }
     }
     // Remove generated files whose source no longer has annotations.
@@ -91,18 +110,20 @@ class Builder {
       if (g.existsSync() && g.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
         g.deleteSync();
         stats.deletedFiles++;
+        stats.deletedPaths.add(gen);
       }
     }
     _generated
       ..clear()
       ..addAll(produced);
+    stats.diagnostics.addAll(result.diagnostics);
     for (final d in result.diagnostics) {
       if (d.isError) {
         stats.errors++;
       } else {
         stats.warnings++;
       }
-      stderr.writeln(d);
+      if (options.printDiagnostics) stderr.writeln(d);
     }
     stats
       ..scannedFiles = _program.libraries.length

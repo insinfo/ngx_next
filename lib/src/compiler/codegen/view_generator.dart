@@ -61,7 +61,7 @@ class ViewGenerator implements TemplateCompiler {
 
   final Program program;
   final DomElementSchemaRegistry _registry = DomElementSchemaRegistry();
-  final Map<String, _TemplateInfo?> _templates = {};
+  final Map<String, _TemplateInfo> _templates = {};
 
   // ---------------------------------------------------------------------------
   // Templates and resources
@@ -113,7 +113,6 @@ class ViewGenerator implements TemplateCompiler {
 
   _TemplateInfo? _template(ComponentMeta m, List<NgxDiagnostic> diagnostics) {
     final key = '${m.library.uri}#${m.name}';
-    if (_templates.containsKey(key)) return _templates[key];
     String? text = m.template;
     String? filePath;
     var base = 0;
@@ -126,7 +125,11 @@ class ViewGenerator implements TemplateCompiler {
       diagnostics.add(NgxDiagnostic(m.library, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
           'Component ${m.name} is missing a template', code: 'NG2001'));
     }
-    if (text == null) return _templates[key] = null;
+    if (text == null) return null;
+    // Parsed templates are reused across incremental builds (and by parents
+    // reading a child's ng-content selectors) while their text is unchanged.
+    final cached = _templates[key];
+    if (cached != null && cached.baseOffset == base && cached.filePath == filePath && cached.text == text) return cached;
     final parsed = parseTemplate(
       text,
       filePath ?? '${m.library.uri}#${m.name}',
@@ -218,8 +221,10 @@ class ViewGenerator implements TemplateCompiler {
   }
 
   /// `<ng-content>` selectors of [m], for slot assignment in parents.
-  List<String> contentSelectorsOf(ComponentMeta m, List<NgxDiagnostic> diagnostics) =>
-      _template(m, diagnostics)?.contentSelectors ?? const [];
+  ///
+  /// Problems with [m]'s own template are reported when [m] itself is
+  /// compiled, not again for every parent using it.
+  List<String> contentSelectorsOf(ComponentMeta m) => _template(m, <NgxDiagnostic>[])?.contentSelectors ?? const [];
 
   @override
   String? compileHostBindings(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics) {
@@ -1137,7 +1142,7 @@ class _View {
   // ----- content projection --------------------------------------------------
 
   void _projectContent(List<t.Node> children, ScopeEntry<DirectiveMeta> component, _Host host, String inj) {
-    final selectors = comp.gen.contentSelectorsOf(component.meta as ComponentMeta, comp.diagnostics);
+    final selectors = comp.gen.contentSelectorsOf(component.meta as ComponentMeta);
     final cf = host.componentField!;
     if (selectors.isEmpty) {
       _nodes(children, _DetachedParent(), inj);
