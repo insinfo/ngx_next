@@ -6,12 +6,15 @@
 library;
 
 export 'src/core/authoring.dart' show InputSignalWithTransform, ModelSignal, OutputRef;
-export 'src/core/di/injector.dart' show InjectableDef, registerInjectable, inject, Injector;
-export 'src/core/metadata.dart' show OnChanges, SimpleChange;
-export 'src/core/render/renderer.dart' show Renderer, DomEvent, RendererStyleFlags;
+export 'src/core/di/injector.dart' show InjectableDef, registerInjectable, inject, Injector, runInInjectionContext, OnDestroy;
+export 'src/core/metadata.dart' show OnChanges, SimpleChange, ViewEncapsulation;
+export 'src/core/view/bindings.dart';
+export 'src/core/render/renderer.dart' show Renderer, DomEvent, DomEventTarget, ElementHandle, RendererStyleFlags;
 export 'src/core/view/change_detection_scheduler.dart' show NotificationSource;
 export 'src/core/view/control_flow.dart';
 export 'src/core/view/js_semantics.dart';
 export 'src/core/view/list_reconciliation.dart' show TrackByFunction;
 export 'src/core/view/view.dart';
 export 'src/core/di/injector.dart' show InjectionToken, Provider, ValueProvider, FactoryProvider, ExistingProvider, ClassProvider;
+export 'src/core/signals/api.dart' show WritableSignal;
+export 'src/core/signals/primitives/graph.dart' show setActiveConsumer;

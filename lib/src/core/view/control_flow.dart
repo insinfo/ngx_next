@@ -16,7 +16,14 @@ import 'view.dart';
 /// Generated code calls [update] with the index of the branch that should be
 /// displayed (or -1 for none) and a factory creating that branch's view.
 class ConditionalContainer extends ViewContainer {
-  ConditionalContainer(super.hostView, super.anchor);
+  ConditionalContainer(super.hostView, super.anchor, [this.factory]);
+
+  /// Creates the view of a branch (generated per block).
+  final View Function(int branch)? factory;
+
+  /// Switches to [branch] using [factory].
+  @pragma('vm:prefer-inline')
+  void branch(int branch) => update(branch, factory!);
 
   int _activeBranch = -1;
 
@@ -253,6 +260,9 @@ class _ComponentHostView extends View {
   }
 
   final ComponentRef<Object?> ref;
+
+  @override
+  Injector get injector => ref.injector;
 
   @override
   void createView() {}

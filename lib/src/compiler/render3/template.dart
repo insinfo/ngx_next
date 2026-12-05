@@ -207,7 +207,8 @@ ParsedTemplate parseTemplate(
   //   (+ early return with `i18nMetaResult.errors` unless alwaysAttemptHtmlToR3AstConversion)
   //   rootNodes = i18nMetaResult.rootNodes;
   final i18nMetaErrors = <ParseError>[];
-  const i18nMetaHasI18nMeta = false;
+  // TODO(i18n): `i18nMetaResult.hasI18nMeta` from the first `I18nMetaVisitor` pass gates the
+  // second pass below.
 
   if (preserveWhitespaces != true) {
     // Always preserve significant whitespace here because this is used to generate the `goog.getMsg`
@@ -237,18 +238,19 @@ ParsedTemplate parseTemplate(
     // generated i18n message content) and first pass indicated that i18n content is present in a
     // template. During this pass i18n IDs generated at the first pass will be preserved, so we can
     // mimic existing extraction process (ng extract-i18n)
-    if (i18nMetaHasI18nMeta) {
-      // TODO(i18n): second `I18nMetaVisitor` pass:
-      //   rootNodes = html.visitAll(
-      //     new I18nMetaVisitor(
-      //       /* keepI18nAttrs */ false,
-      //       /* enableI18nLegacyMessageIdFormat */ undefined,
-      //       /* preserveSignificantWhitespace */ true,
-      //       retainEmptyTokens,
-      //     ),
-      //     rootNodes,
-      //   );
-    }
+    //
+    // TODO(i18n): second `I18nMetaVisitor` pass:
+    //   if (i18nMetaResult.hasI18nMeta) {
+    //     rootNodes = html.visitAll(
+    //       new I18nMetaVisitor(
+    //         /* keepI18nAttrs */ false,
+    //         /* enableI18nLegacyMessageIdFormat */ undefined,
+    //         /* preserveSignificantWhitespace */ true,
+    //         retainEmptyTokens,
+    //       ),
+    //       rootNodes,
+    //     );
+    //   }
   }
 
   final r3Result = htmlAstToRender3Ast(

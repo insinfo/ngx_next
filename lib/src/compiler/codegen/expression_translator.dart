@@ -32,6 +32,11 @@ abstract class ExpressionScope {
   /// Emits a pipe transform call and returns the code of its result.
   String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast);
 
+  /// Allocates a pure function (Angular's `ɵɵpureFunctionN`) evaluating
+  /// [build] over [argCodes] and returns the code calling it. Used for
+  /// non-constant literals in bindings so their identity is stable.
+  String pureFunction(List<String> argCodes, String Function(List<String> params) build);
+
   /// Reports a diagnostic for an unsupported construct.
   void error(String message, e.AST ast);
 }
@@ -86,6 +91,14 @@ class ExpressionTranslator extends e.AstVisitor {
   /// Locals introduced by arrow functions, innermost last.
   final List<Set<String>> _arrowScopes = [];
 
+  /// Whether an action (event handler) is being translated: literals are
+  /// then created fresh on each call, as in Angular.
+  bool _inAction = false;
+
+  /// Whether a constant literal is being emitted (nested literals omit
+  /// their own `const`).
+  bool _inConst = false;
+
   /// Translates a value expression.
   String value(e.AST ast) => _v(ast).code;
 
@@ -94,12 +107,30 @@ class ExpressionTranslator extends e.AstVisitor {
 
   /// Translates an action (event handler) into Dart statements.
   List<String> statements(e.AST ast) {
-    final inner = ast is e.ASTWithSource ? ast.ast : ast;
-    if (inner is e.Chain) {
-      return [for (final x in inner.expressions) '${_v(x).code};'];
+    final prev = _inAction;
+    _inAction = true;
+    try {
+      final inner = ast is e.ASTWithSource ? ast.ast : ast;
+      if (inner is e.Chain) {
+        return [for (final x in inner.expressions) '${_v(x).code};'];
+      }
+      if (inner is e.EmptyExpr) return const [];
+      return ['${_v(inner).code};'];
+    } finally {
+      _inAction = prev;
     }
-    if (inner is e.EmptyExpr) return const [];
-    return ['${_v(inner).code};'];
+  }
+
+  /// Translates an action expression (no trailing `;`), for handlers whose
+  /// value matters (`return false` → preventDefault).
+  String actionExpression(e.AST ast) {
+    final prev = _inAction;
+    _inAction = true;
+    try {
+      return _v(ast).code;
+    } finally {
+      _inAction = prev;
+    }
   }
 
   /// Interpolation → Dart string expression.
@@ -243,9 +274,52 @@ class ExpressionTranslator extends e.AstVisitor {
     return _Code('$v');
   }
 
+  /// Whether [ast] is a compile-time constant literal.
+  bool _isConstant(e.AST ast) {
+    final a = _unwrap(ast);
+    if (a is e.LiteralPrimitive) return true;
+    if (a is e.LiteralArray) return a.expressions.every(_isConstant);
+    if (a is e.LiteralMap) {
+      return a.keys.every((k) => k is e.LiteralMapPropertyKey) && a.values.every(_isConstant);
+    }
+    return false;
+  }
+
+  /// Literals in bindings: constants are hoisted (`const`), others are
+  /// wrapped in a pure function of their non-constant parts (Angular's
+  /// `pureLiteralArray`/`pureLiteralMap` optimizations).
+  _Code _literal(e.AST ast, String Function(List<String> parts) build, List<e.AST> parts) {
+    if (_isConstant(ast)) {
+      final prev = _inConst;
+      _inConst = true;
+      try {
+        final code = build([for (final p in parts) _v(p).code]);
+        return _Code(prev ? code : 'const $code');
+      } finally {
+        _inConst = prev;
+      }
+    }
+    final codes = [for (final p in parts) _v(p).code];
+    if (_inAction || _arrowScopes.isNotEmpty) return _Code(build(codes));
+    final dynamicIdx = <int>[for (var i = 0; i < parts.length; i++) if (!_isConstant(parts[i])) i];
+    final call = scope.pureFunction([for (final i in dynamicIdx) codes[i]], (params) {
+      final substituted = List<String>.of(codes);
+      for (var k = 0; k < dynamicIdx.length; k++) {
+        substituted[dynamicIdx[k]] = params[k];
+      }
+      return build(substituted);
+    });
+    return _Code(call);
+  }
+
   @override
   dynamic visitLiteralArray(e.LiteralArray ast, dynamic context) {
-    return _Code('<Object?>[${[for (final x in ast.expressions) _v(x).code].join(', ')}]');
+    // Element types are inferred by Dart from the elements, as TypeScript
+    // infers the type of an array literal.
+    if (ast.expressions.any((x) => x is e.SpreadElement)) {
+      return _Code('[${[for (final x in ast.expressions) _v(x).code].join(', ')}]');
+    }
+    return _literal(ast, (codes) => '[${codes.join(', ')}]', ast.expressions);
   }
 
   @override
@@ -253,6 +327,18 @@ class ExpressionTranslator extends e.AstVisitor {
 
   @override
   dynamic visitLiteralMap(e.LiteralMap ast, dynamic context) {
+    if (ast.keys.every((k) => k is e.LiteralMapPropertyKey)) {
+      final keys = [for (final k in ast.keys) dartString((k as e.LiteralMapPropertyKey).key)];
+      return _literal(ast, (codes) {
+        final b = StringBuffer(codes.isEmpty ? '<String, Object?>{' : '{');
+        for (var i = 0; i < codes.length; i++) {
+          if (i > 0) b.write(', ');
+          b.write('${keys[i]}: ${codes[i]}');
+        }
+        b.write('}');
+        return b.toString();
+      }, ast.values);
+    }
     final parts = <String>[];
     for (var i = 0; i < ast.keys.length; i++) {
       final k = ast.keys[i];

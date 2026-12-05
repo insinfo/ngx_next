@@ -15,6 +15,7 @@ export 'api.dart';
 export 'effect.dart';
 export 'primitives/equality.dart' show ValueEqualityFn, defaultEquals;
 export 'primitives/linked_signal.dart' show PreviousValue;
+export 'primitives/graph.dart' show setActiveConsumer, ReactiveNode;
 export 'primitives/untracked.dart' show untracked;
 export 'stream_interop.dart';
 export 'view_consumer.dart';

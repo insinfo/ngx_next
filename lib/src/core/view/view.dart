@@ -13,8 +13,9 @@
 import '../di/injector.dart';
 import '../metadata.dart';
 import '../render/renderer.dart';
-import '../signals/signals.dart' show ReactiveViewConsumer;
+import '../signals/signals.dart' show ReactiveNode, ReactiveViewConsumer, setActiveConsumer;
 import 'change_detection_scheduler.dart';
+import 'control_flow.dart' show TemplateRef, ViewContainerRef;
 
 /// Bit flags kept on every view (Angular's `LViewFlags`).
 abstract final class ViewFlags {
@@ -188,6 +189,30 @@ abstract class View implements ViewRef, DestroyRef {
   /// Generated teardown of pipes etc. Listeners are released automatically.
   void destroyView() {}
 
+  /// Injector of the view's declaration point: the component's node
+  /// injector for component views, the injector of the element declaring
+  /// the template for embedded views.
+  Injector get injector;
+
+  /// Lazily creates a view container anchored right after [element] (an
+  /// element of this view), for `ViewContainerRef` injection on elements
+  /// (Angular creates an LContainer on demand in `createContainerRef`).
+  ViewContainer createElementContainer(Object element) {
+    final anchor = renderer.createComment('');
+    final parent = renderer.parentNode(element);
+    if (parent != null) {
+      renderer.insertBefore(parent, anchor, renderer.nextSibling(element));
+    }
+    insertRootNodeAfter(element, anchor);
+    final container = ViewContainer(this, anchor);
+    addContainer(container);
+    return container;
+  }
+
+  /// Inserts [node] in the root nodes after [reference] if [reference] is a
+  /// root node of this view.
+  void insertRootNodeAfter(Object reference, Object node) {}
+
   /// Effects registered with this view (Angular's view effects), run before
   /// the view's template on refresh.
   List<void Function()>? _viewEffects;
@@ -240,10 +265,15 @@ abstract class View implements ViewRef, DestroyRef {
 
   /// Runs the creation pass once.
   void create() {
+    // Creation never tracks signals: embedded views are often created during
+    // a parent's update pass (Angular's renderView asserts it is not
+    // reactive; createAndRenderEmbeddedLView clears the active consumer).
+    final prev = setActiveConsumer(null);
     try {
       createView();
     } finally {
       _flags &= ~ViewFlags.creationMode;
+      setActiveConsumer(prev);
     }
   }
 
@@ -287,12 +317,17 @@ abstract class View implements ViewRef, DestroyRef {
     final prevRefreshing = _isRefreshingViews;
     _isRefreshingViews = true;
     renderer.begin();
+    ReactiveViewConsumer? consumer;
+    ReactiveNode? prevConsumer;
     try {
       if (!isInCheckNoChangesPass) _runViewEffects();
 
-      // Template update pass, tracked by the view's reactive consumer.
-      final consumer = _consumer ??= ReactiveViewConsumer(_onConsumerDirty);
-      consumer.run(updateView);
+      // The view's reactive consumer tracks the template and host bindings
+      // (Angular's consumerBeforeComputation/AfterComputation around the
+      // body of refreshView). Hooks and input writes run untracked.
+      consumer = _consumer ??= ReactiveViewConsumer(_onConsumerDirty);
+      prevConsumer = consumer.enter();
+      updateView();
 
       // Pre-order hooks (OnChanges/OnInit/DoCheck) of directives and
       // components are invoked by the generated update code in template
@@ -315,6 +350,7 @@ abstract class View implements ViewRef, DestroyRef {
         _markInit(ViewFlags.initPhaseViewDone);
       }
     } finally {
+      consumer?.leave(prevConsumer);
       if (!isInCheckNoChangesPass) {
         _flags &= ~(ViewFlags.dirty | ViewFlags.firstPass);
       }
@@ -622,27 +658,46 @@ class DirectiveRef<D> {
     if (ngDevModeEnabled && _checkNoChangesMode) return;
     final i = instance;
     final changes = _pendingChanges;
-    if (changes != null && i is OnChanges) {
-      _pendingChanges = null;
-      i.ngOnChanges(changes);
+    if ((changes == null || i is! OnChanges) && _initialized && i is! DoCheck) return;
+    // Lifecycle hooks never track signals (Angular's callHookInternal).
+    final prev = setActiveConsumer(null);
+    try {
+      if (changes != null && i is OnChanges) {
+        _pendingChanges = null;
+        i.ngOnChanges(changes);
+      }
+      if (!_initialized) {
+        _initialized = true;
+        if (i is OnInit) i.ngOnInit();
+      }
+      if (i is DoCheck) i.ngDoCheck();
+    } finally {
+      setActiveConsumer(prev);
     }
-    if (!_initialized) {
-      _initialized = true;
-      if (i is OnInit) i.ngOnInit();
-    }
-    if (i is DoCheck) i.ngDoCheck();
   }
 
   void afterContentHooks(bool first) {
     final i = instance;
-    if (first && i is AfterContentInit) i.ngAfterContentInit();
-    if (i is AfterContentChecked) i.ngAfterContentChecked();
+    if (!(first && i is AfterContentInit) && i is! AfterContentChecked) return;
+    final prev = setActiveConsumer(null);
+    try {
+      if (first && i is AfterContentInit) i.ngAfterContentInit();
+      if (i is AfterContentChecked) i.ngAfterContentChecked();
+    } finally {
+      setActiveConsumer(prev);
+    }
   }
 
   void afterViewHooks(bool first) {
     final i = instance;
-    if (first && i is AfterViewInit) i.ngAfterViewInit();
-    if (i is AfterViewChecked) i.ngAfterViewChecked();
+    if (!(first && i is AfterViewInit) && i is! AfterViewChecked) return;
+    final prev = setActiveConsumer(null);
+    try {
+      if (first && i is AfterViewInit) i.ngAfterViewInit();
+      if (i is AfterViewChecked) i.ngAfterViewChecked();
+    } finally {
+      setActiveConsumer(prev);
+    }
   }
 
   void updateHostBindings() => hostBindings?.update(instance, hostElement, declarationView);
@@ -772,6 +827,16 @@ abstract class ComponentView<C> extends View {
   @override
   List<Object> get rootNodes => [hostElement];
 
+  /// The items projected into slot [index] (native nodes or containers), or
+  /// null when the slot is empty. Used for `<ng-content>` at the root of
+  /// embedded views, where the projected nodes become root nodes.
+  List<Object>? projectedNodes(int index) {
+    final slots = ref.projectableNodes;
+    if (slots == null || index >= slots.length) return null;
+    final nodes = slots[index];
+    return nodes.isEmpty ? null : nodes;
+  }
+
   /// Appends the nodes projected into slot [index] to [parent]
   /// (Angular's `ɵɵprojection`). Returns false if the slot is empty, so
   /// generated code can render `<ng-content>` fallback content.
@@ -827,12 +892,16 @@ class ComponentRef<C> {
     ChangeDetectionScheduler? scheduler,
     bool deferView = false,
     Map<String, String>? attributes,
+    List<Object>? hostProviders,
   }) {
     def.ngxInit?.call();
     final providers = def.providers?.call();
     final viewProviders = def.viewProviders?.call();
+    // Providers of directives on the host element share the element's
+    // injector with the component (Angular's single node injector per
+    // element).
     final injector = NodeInjector(parentInjector, hostElement,
-        providers: [...?providers, ...?viewProviders], renderer: renderer, view: parentView)
+        providers: [...?hostProviders, ...?providers, ...?viewProviders], renderer: renderer, view: parentView)
       ..attributes = attributes;
     final ref = ComponentRef<C>._(def, renderer, hostElement, parentView, injector, projectableNodes)
       ..errorHandler = errorHandler
@@ -845,8 +914,10 @@ class ComponentRef<C> {
       renderer.setAttribute(hostElement, '_nghost-${def.id}', '');
     }
     if (def.styles.isNotEmpty) renderer.registerStyles(def.id, def.styles);
-    ref.instance = runInInjectionContext(injector, def.factory);
+    // The view exists before the instance (Ivy creates the component's LView
+    // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = def.template(ref);
+    ref.instance = runInInjectionContext(injector, def.factory);
     final hb = def.hostBindings;
     if (hb != null) {
       ref._hostBindings = hb()..create(ref.instance, hostElement, ref.hostView);
@@ -916,27 +987,46 @@ class ComponentRef<C> {
     if (ngDevModeEnabled && _checkNoChangesMode) return;
     final i = instance;
     final changes = _pendingChanges;
-    if (changes != null && i is OnChanges) {
-      _pendingChanges = null;
-      i.ngOnChanges(changes);
+    if ((changes == null || i is! OnChanges) && _initialized && i is! DoCheck) return;
+    // Lifecycle hooks never track signals (Angular's callHookInternal).
+    final prev = setActiveConsumer(null);
+    try {
+      if (changes != null && i is OnChanges) {
+        _pendingChanges = null;
+        i.ngOnChanges(changes);
+      }
+      if (!_initialized) {
+        _initialized = true;
+        if (i is OnInit) i.ngOnInit();
+      }
+      if (i is DoCheck) i.ngDoCheck();
+    } finally {
+      setActiveConsumer(prev);
     }
-    if (!_initialized) {
-      _initialized = true;
-      if (i is OnInit) i.ngOnInit();
-    }
-    if (i is DoCheck) i.ngDoCheck();
   }
 
   void afterContentHooks(bool first) {
     final i = instance;
-    if (first && i is AfterContentInit) i.ngAfterContentInit();
-    if (i is AfterContentChecked) i.ngAfterContentChecked();
+    if (!(first && i is AfterContentInit) && i is! AfterContentChecked) return;
+    final prev = setActiveConsumer(null);
+    try {
+      if (first && i is AfterContentInit) i.ngAfterContentInit();
+      if (i is AfterContentChecked) i.ngAfterContentChecked();
+    } finally {
+      setActiveConsumer(prev);
+    }
   }
 
   void afterViewHooks(bool first) {
     final i = instance;
-    if (first && i is AfterViewInit) i.ngAfterViewInit();
-    if (i is AfterViewChecked) i.ngAfterViewChecked();
+    if (!(first && i is AfterViewInit) && i is! AfterViewChecked) return;
+    final prev = setActiveConsumer(null);
+    try {
+      if (first && i is AfterViewInit) i.ngAfterViewInit();
+      if (i is AfterViewChecked) i.ngAfterViewChecked();
+    } finally {
+      setActiveConsumer(prev);
+    }
   }
 
   void updateHostBindings() => _hostBindings?.update(instance, hostElement, hostView);
@@ -982,7 +1072,65 @@ class NodeInjector extends Injector {
   /// Directive instances on this element, by type (filled by generated code).
   Map<Object, Object?>? _directives;
 
+  /// The template of an `<ng-template>` (or structural directive host).
+  TemplateRef<Object?>? templateRef;
+
+  /// Container anchored at this node: set by generated code for templates,
+  /// created on demand for elements (see [View.createElementContainer]).
+  ViewContainer? viewContainer;
+  ViewContainerRef? _viewContainerRef;
+
+  ViewContainerRef? _containerRef() {
+    final existing = _viewContainerRef;
+    if (existing != null) return existing;
+    var c = viewContainer;
+    if (c == null) {
+      final v = view;
+      if (v == null) return null;
+      c = viewContainer = v.createElementContainer(element);
+    }
+    return _viewContainerRef = ViewContainerRef(c, this);
+  }
+
   void registerDirective(Object token, Object? instance) => (_directives ??= {})[token] = instance;
+
+  /// Directive factories not instantiated yet. Directives of an element are
+  /// created on first request, so they can inject each other regardless of
+  /// matching order (Angular's `getNodeInjectable`).
+  Map<Object, Object? Function()>? _factories;
+  Set<Object>? _resolving;
+
+  void registerDirectiveFactory(Object token, Object? Function() factory) =>
+      (_factories ??= {})[token] = factory;
+
+  /// Returns the directive registered for [token], instantiating it in this
+  /// injector's context if needed.
+  T directive<T>(Object token) {
+    final dirs = _directives;
+    if (dirs != null && dirs.containsKey(token)) return dirs[token] as T;
+    final v = _instantiate(token, _sentinel);
+    if (identical(v, _sentinel)) {
+      throw StateError('NG0201: No directive for $token on this element.');
+    }
+    return v as T;
+  }
+
+  Object? _instantiate(Object token, Object? notFound) {
+    final factory = _factories?[token];
+    if (factory == null) return notFound;
+    final resolving = _resolving ??= {};
+    if (!resolving.add(token)) {
+      throw StateError('NG0200: Circular dependency in DI detected for $token.');
+    }
+    try {
+      final instance = runInInjectionContext(this, factory);
+      _factories!.remove(token);
+      (_directives ??= {})[token] = instance;
+      return instance;
+    } finally {
+      resolving.remove(token);
+    }
+  }
 
   @override
   Object? getOrNotFound(Object token, Object? notFound,
@@ -999,6 +1147,14 @@ class NodeInjector extends Injector {
   Object? _resolveLocal(Object token, Object? notFound) {
     if (token == ElementRef) return ElementRef<Object>(element);
     if (token == Renderer) return renderer;
+    if (token == TemplateRef) {
+      final t = templateRef;
+      if (t != null) return t;
+    }
+    if (token == ViewContainerRef) {
+      final c = _containerRef();
+      if (c != null) return c;
+    }
     final cmp = componentRef;
     if (cmp != null) {
       if (token == ChangeDetectorRef || token == ViewRef) return cmp.hostView;
@@ -1010,6 +1166,10 @@ class NodeInjector extends Injector {
     }
     final dirs = _directives;
     if (dirs != null && dirs.containsKey(token)) return dirs[token];
+    if (_factories != null) {
+      final created = _instantiate(token, _sentinel);
+      if (!identical(created, _sentinel)) return created;
+    }
     final local = _local;
     if (local != null) {
       final v = local.getOrNotFound(token, _sentinel, self: true);
@@ -1082,6 +1242,25 @@ abstract class EmbeddedView<P extends View> extends View {
   /// Adds a root node (called by generated createView for top-level nodes).
   @pragma('vm:prefer-inline')
   void root(Object node) => _rootNodes.add(node);
+
+  /// Adds the items projected into slot [index] of the declaring component
+  /// as root nodes (`<ng-content>` at the root of an embedded view).
+  /// Returns false when the slot is empty.
+  bool rootProjection(ComponentView<Object?> component, int index) {
+    final nodes = component.projectedNodes(index);
+    if (nodes == null) return false;
+    _rootNodes.addAll(nodes);
+    return true;
+  }
+
+  @override
+  void insertRootNodeAfter(Object reference, Object node) {
+    final i = _rootNodes.indexOf(reference);
+    if (i >= 0) _rootNodes.insert(i + 1, node);
+  }
+
+  @override
+  Injector get injector => declaration.injector;
 
   @override
   ErrorHandler? get errorHandler => declaration.errorHandler;

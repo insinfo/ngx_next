@@ -76,6 +76,18 @@ class ReactiveViewConsumer extends ReactiveNode {
     }
   }
 
+  /// Starts tracking (Angular's `consumerBeforeComputation` in
+  /// `refreshView`); returns the previous consumer for [leave]. Used when the
+  /// tracked section spans more than one call (template, host bindings).
+  ReactiveNode? enter() {
+    if (_destroyed) _throwDestroyed();
+    dirty = false;
+    return consumerBeforeComputation(this);
+  }
+
+  /// Ends tracking started with [enter].
+  void leave(ReactiveNode? prevConsumer) => consumerAfterComputation(this, prevConsumer);
+
   /// Disconnects the consumer from every producer. [onDirty] will no longer
   /// be called.
   void destroy() {
