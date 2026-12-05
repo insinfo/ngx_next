@@ -55,7 +55,7 @@ void main() {
           '${File('${dir.path}/.dart_tool/package_config.json').readAsStringSync()}\n'
           '${gen.existsSync() ? gen.readAsStringSync() : ''}');
     }
-    out = (run.stdout as String).split('---\n');
+    out = (run.stdout as String).split(RegExp(r'---\r?\n'));
   });
 
   tearDownAll(() {
