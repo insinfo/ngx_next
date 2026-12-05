@@ -62,6 +62,11 @@ class Builder {
     final result = CompileResult();
     final sources = Program.discoverSources(options.root, dirs: options.dirs);
     final produced = <String>{};
+    // Sources with a generated library, by their discovered path: the
+    // resolved library path may spell the same file differently (Windows
+    // 8.3 short names, drive letter case), so stale outputs are detected
+    // against the discovered path only.
+    final producing = <String>{};
     for (final f in sources) {
       final lib = _program.load(f.absolute.uri);
       if (lib == null) continue;
@@ -69,6 +74,7 @@ class Builder {
       if (file == null) continue;
       stats.compiledLibraries++;
       produced.add(file.path);
+      producing.add(f.path);
       final out = File(file.path);
       if (out.existsSync() && out.readAsStringSync() == file.content) {
         stats.unchangedFiles++;
@@ -79,8 +85,8 @@ class Builder {
     }
     // Remove generated files whose source no longer has annotations.
     for (final f in sources) {
+      if (producing.contains(f.path)) continue;
       final gen = NgxCompiler.generatedPathFor(f.path);
-      if (produced.contains(gen)) continue;
       final g = File(gen);
       if (g.existsSync() && g.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
         g.deleteSync();
