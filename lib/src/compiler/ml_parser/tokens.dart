@@ -1,6 +1,7 @@
 // Ported from angular/packages/compiler/src/ml_parser/tokens.ts
 // ignore_for_file: constant_identifier_names
 
+import '../expression_parser/parser.dart' show ExpressionInterpolatedToken;
 import '../parse_util.dart';
 
 enum TokenType {
@@ -52,12 +53,19 @@ enum TokenType {
 /// Both [type] and [sourceSpan] are mutable, as in TS: the lexer downgrades
 /// some tokens (e.g. `TAG_OPEN_START` -> `INCOMPLETE_TAG_OPEN`) after the fact,
 /// and merges adjacent text tokens by extending their span.
-class Token {
+class Token implements ExpressionInterpolatedToken {
   Token(this.type, this.parts, this.sourceSpan);
 
   TokenType type;
+  @override
   List<String> parts;
+  @override
   ParseSourceSpan sourceSpan;
+
+  /// Lets interpolated text/attribute tokens be passed straight to the expression parser
+  /// (TS: `token.type === TokenType.ENCODED_ENTITY`).
+  @override
+  bool get isEncodedEntity => type == TokenType.ENCODED_ENTITY;
 
   @override
   String toString() => 'Token(${type.name}, $parts)';

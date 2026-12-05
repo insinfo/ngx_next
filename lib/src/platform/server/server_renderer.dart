@@ -161,6 +161,9 @@ class ServerRenderer extends Renderer {
   @override
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) => _noop;
 
+  @override
+  ElementHandle elementHandle(Object element) => ServerElementHandle(element as SElement, this);
+
   static void _noop() {}
 
   @override
@@ -190,4 +193,80 @@ String _dashCase(String s) {
     }
   }
   return b.toString();
+}
+
+/// [ElementHandle] over a server DOM element. Interaction methods (focus,
+/// click...) are no-ops on the server, as in Angular's server DOM (Domino).
+class ServerElementHandle implements ElementHandle {
+  ServerElementHandle(this.element, this._renderer);
+  final SElement element;
+  final ServerRenderer _renderer;
+
+  @override
+  Object get native => element;
+
+  @override
+  String get value {
+    final v = element.properties['value'];
+    if (v != null) return v.toString();
+    return element.getAttribute('value') ?? '';
+  }
+
+  @override
+  set value(String value) => _renderer.setProperty(element, 'value', value);
+
+  @override
+  bool get checked {
+    final v = element.properties['checked'];
+    if (v is bool) return v;
+    return element.getAttribute('checked') != null;
+  }
+
+  @override
+  set checked(bool value) => _renderer.setProperty(element, 'checked', value);
+
+  @override
+  bool get disabled => element.getAttribute('disabled') != null;
+
+  @override
+  set disabled(bool value) => _renderer.setProperty(element, 'disabled', value);
+
+  @override
+  String get textContent => element.textContent;
+
+  @override
+  set textContent(String value) => _renderer.setProperty(element, 'textContent', value);
+
+  @override
+  String get tagName => element.tagName.toUpperCase();
+
+  @override
+  String get id => element.getAttribute('id') ?? '';
+
+  @override
+  String? getAttribute(String name) => element.getAttribute(name);
+
+  @override
+  void setAttribute(String name, String value) => element.setAttribute(name, value);
+
+  @override
+  void removeAttribute(String name) => element.removeAttribute(name);
+
+  @override
+  bool hasAttribute(String name) => element.getAttribute(name) != null;
+
+  @override
+  void focus() {}
+
+  @override
+  void blur() {}
+
+  @override
+  void click() {}
+
+  @override
+  void select() {}
+
+  @override
+  void scrollIntoView() {}
 }

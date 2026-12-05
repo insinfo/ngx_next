@@ -7,7 +7,8 @@ import 'program.dart';
 
 /// A diagnostic attached to a source location.
 class NgxDiagnostic {
-  NgxDiagnostic(this.library, this.offset, this.end, this.message, {this.isError = true, this.code});
+  NgxDiagnostic(this.library, this.offset, this.end, this.message,
+      {this.isError = true, this.code, this.filePath, this.fileText});
 
   final LibraryNode library;
   final int offset;
@@ -16,8 +17,13 @@ class NgxDiagnostic {
   final bool isError;
   final String? code;
 
+  /// For diagnostics in external resources (templateUrl, styleUrls): the
+  /// file and its text; [offset]/[end] are then relative to [fileText].
+  final String? filePath;
+  final String? fileText;
+
   ({int line, int column}) get location {
-    final src = library.source;
+    final src = fileText ?? library.source;
     var line = 1;
     var lineStart = 0;
     final limit = offset < src.length ? offset : src.length;
@@ -33,7 +39,7 @@ class NgxDiagnostic {
   @override
   String toString() {
     final loc = location;
-    return '${library.path}:${loc.line}:${loc.column}: ${isError ? 'error' : 'warning'}'
+    return '${filePath ?? library.path}:${loc.line}:${loc.column}: ${isError ? 'error' : 'warning'}'
         '${code == null ? '' : ' $code'}: $message';
   }
 }

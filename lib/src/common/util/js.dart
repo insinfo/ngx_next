@@ -40,6 +40,25 @@ String jsToString(Object? value) {
   if (value == null) return 'null';
   if (value is String) return value;
   if (value is num) return jsNumberToString(value);
+  return _objectToString(value);
+}
+
+/// `String(object)`: Dart maps stand for JS plain objects
+/// (`[object Object]`), lists for arrays (`Array.prototype.join`), sets for
+/// JS `Set`s; other objects use their own `toString()` (as a JS class
+/// overriding `toString` would).
+String _objectToString(Object value) {
+  if (value is Map) return '[object Object]';
+  if (value is List) {
+    final sb = StringBuffer();
+    for (var i = 0; i < value.length; i++) {
+      if (i > 0) sb.write(',');
+      final item = value[i];
+      if (item != null) sb.write(jsToString(item));
+    }
+    return sb.toString();
+  }
+  if (value is Set) return '[object Set]';
   return value.toString();
 }
 
@@ -278,7 +297,8 @@ String stringify(Object? token) {
   if (token is List) return '[${token.map(stringify).join(', ')}]';
   if (token == null) return '$token';
   if (token is num) return jsNumberToString(token);
-  final result = token.toString();
+  if (token is Type) return token.toString();
+  final result = _objectToString(token);
   final newLineIndex = result.indexOf('\n');
   return newLineIndex >= 0 ? result.substring(0, newLineIndex) : result;
 }
@@ -290,4 +310,44 @@ String stringify(Object? token) {
   final to = e < 0 ? (length + e < 0 ? 0 : length + e) : (e > length ? length : e);
   if (to < from) from = to;
   return (from, to);
+}
+
+/// `str.replace(search, replacement)` with a string pattern: replaces the
+/// first occurrence, expanding `$$`, `$&`, `` $` `` and `$'` in
+/// [replacement] (ECMAScript `GetSubstitution`).
+String jsReplaceFirst(String str, String search, String replacement) {
+  final pos = str.indexOf(search);
+  if (pos < 0) return str;
+  final String sub;
+  if (!replacement.contains(r'$')) {
+    sub = replacement;
+  } else {
+    final sb = StringBuffer();
+    for (var i = 0; i < replacement.length; i++) {
+      final c = replacement[i];
+      if (c == r'$' && i + 1 < replacement.length) {
+        final n = replacement[i + 1];
+        if (n == r'$') {
+          sb.write(r'$');
+          i++;
+          continue;
+        } else if (n == '&') {
+          sb.write(search);
+          i++;
+          continue;
+        } else if (n == '`') {
+          sb.write(str.substring(0, pos));
+          i++;
+          continue;
+        } else if (n == "'") {
+          sb.write(str.substring(pos + search.length));
+          i++;
+          continue;
+        }
+      }
+      sb.write(c);
+    }
+    sub = sb.toString();
+  }
+  return str.substring(0, pos) + sub + str.substring(pos + search.length);
 }

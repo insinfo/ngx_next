@@ -51,6 +51,8 @@ enum _OnTriggerType {
   IMMEDIATE('immediate'),
   HOVER('hover'),
   VIEWPORT('viewport'),
+  // Unused in TS as well (`never` is parsed by `parseNeverTrigger`); kept for parity.
+  // ignore: unused_field
   NEVER('never');
 
   const _OnTriggerType(this.value);

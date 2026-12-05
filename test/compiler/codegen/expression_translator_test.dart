@@ -24,6 +24,14 @@ class _Scope implements ExpressionScope {
     return '_pipe${pipes.length - 1}($valueCode${argCodes.map((a) => ', $a').join()})';
   }
 
+  final List<String> pure = [];
+  @override
+  String pureFunction(List<String> argCodes, String Function(List<String> params) build) {
+    final params = [for (var i = 0; i < argCodes.length; i++) 'a$i'];
+    pure.add('(${params.join(', ')}) => ${build(params)}');
+    return '_pf${pure.length - 1}(${argCodes.join(', ')})';
+  }
+
   @override
   void error(String message, e.AST ast) => errors.add(message);
 }
@@ -57,8 +65,17 @@ void main() {
     });
     test('literals', () {
       expect(binding("'it\\'s \$5'"), r"'it\'s \$5'");
-      expect(binding('[1, 2.5, null, true]'), '<Object?>[1, 2.5, null, true]');
-      expect(binding("{a: 1, 'b-c': x}"), "<String, Object?>{'a': 1, 'b-c': ctx.x}");
+      expect(binding('[1, 2.5, null, true]'), 'const [1, 2.5, null, true]');
+      expect(binding('[1, [2]]'), 'const [1, [2]]');
+      expect(binding('{}'), 'const <String, Object?>{}');
+      final s = _Scope();
+      expect(binding("{a: 1, 'b-c': x}", s), '_pf0(ctx.x)');
+      expect(s.pure, ["(a0) => {'a': 1, 'b-c': a0}"]);
+      final s2 = _Scope();
+      expect(binding('[a, [1], b]', s2), '_pf0(ctx.a, ctx.b)');
+      expect(s2.pure, ['(a0, a1) => [a0, const [1], a1]']);
+      // Actions create fresh literals.
+      expect(action('save([a])'), ['ctx.save([ctx.a]);']);
     });
     test('operators', () {
       expect(binding('a === b'), '(ctx.a == ctx.b)');

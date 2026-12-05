@@ -139,6 +139,9 @@ class DomRenderer extends Renderer {
   void setValue(Object node, String value) => (node as web.Node).nodeValue = value;
 
   @override
+  ElementHandle elementHandle(Object element) => BrowserElementHandle(element as web.Element);
+
+  @override
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
     final web.EventTarget t = switch (target) {
       'window' => web.window,
@@ -259,5 +262,68 @@ class BrowserEventTarget implements DomEventTarget {
   String? getAttribute(String name) {
     final t = target;
     return (t as JSObject).has('getAttribute') ? (t as web.Element).getAttribute(name) : null;
+  }
+}
+
+/// [ElementHandle] over a browser element.
+class BrowserElementHandle extends BrowserEventTarget implements ElementHandle {
+  BrowserElementHandle(this.element) : super(element);
+  final web.Element element;
+
+  JSObject get _js => element as JSObject;
+
+  @override
+  set value(String value) => _js.setProperty('value'.toJS, value.toJS);
+
+  @override
+  set checked(bool value) => _js.setProperty('checked'.toJS, value.toJS);
+
+  @override
+  bool get disabled {
+    final v = _js.getProperty<JSAny?>('disabled'.toJS);
+    return v != null && v.typeofEquals('boolean') && (v as JSBoolean).toDart;
+  }
+
+  @override
+  set disabled(bool value) => _js.setProperty('disabled'.toJS, value.toJS);
+
+  @override
+  String get textContent => element.textContent ?? '';
+
+  @override
+  set textContent(String value) => element.textContent = value;
+
+  @override
+  String get tagName => element.tagName;
+
+  @override
+  String get id => element.id;
+
+  @override
+  void setAttribute(String name, String value) => element.setAttribute(name, value);
+
+  @override
+  void removeAttribute(String name) => element.removeAttribute(name);
+
+  @override
+  bool hasAttribute(String name) => element.hasAttribute(name);
+
+  @override
+  void focus() => _call('focus');
+
+  @override
+  void blur() => _call('blur');
+
+  @override
+  void click() => _call('click');
+
+  @override
+  void select() => _call('select');
+
+  @override
+  void scrollIntoView() => element.scrollIntoView();
+
+  void _call(String method) {
+    if (_js.has(method)) _js.callMethod<JSAny?>(method.toJS);
   }
 }

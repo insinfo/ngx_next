@@ -1,0 +1,1884 @@
+// View generator: compiles a component template (render3 AST) into typed
+// Dart view classes.
+//
+// Plays the role of Angular's template pipeline (template/pipeline: ingest →
+// phases → reify) for a Dart target, with one difference in shape: instead of
+// instruction arrays interpreted against an LView, every template becomes a
+// class whose fields hold nodes, directive instances and previous binding
+// values, with a `createView()` and an `updateView()` method. Template
+// variables (`@for` items, `@if` aliases, `@let`) become `late var` fields whose
+// types Dart infers from the template expressions, so templates are
+// type-checked by the Dart compiler itself.
+//
+// Semantics follow Ivy:
+// * bindings are compared with `Object.is` semantics (`bindingUpdated`),
+// * pre-order hooks (OnChanges/OnInit/DoCheck) run right after the inputs of
+//   their element are set, in template order,
+// * content projection slots are assigned at compile time with the CSS
+//   selector matching of `ɵɵprojectionDef` (the CLI sees the child template),
+// * pure pipes and non-constant literals are memoized (`ɵɵpipeBindN`,
+//   `ɵɵpureFunctionN`),
+// * static attributes initialize matching directive inputs at creation.
+import '../core.dart' show SecurityContext;
+import '../dart_scanner/dart_scanner.dart' show DartMethodKind;
+import '../directive_matching.dart';
+import '../expression_parser/expression_parser.dart' as e;
+import '../ml_parser/tags.dart' show splitNsName;
+import '../ngx/compiler.dart';
+import '../ngx/metadata.dart';
+import '../ngx/program.dart';
+import '../parse_util.dart';
+import '../render3/r3_ast.dart' as t;
+import '../render3/template.dart' show ParseTemplateOptions, ParsedTemplate, makeBindingParser, parseTemplate;
+import '../render3/util.dart' show createCssSelectorFromNode;
+import '../schema/dom_element_schema_registry.dart';
+import '../shadow_css.dart' show compileStyles;
+import 'code_writer.dart';
+import 'expression_translator.dart';
+
+/// Parsed template of a component, cached per component.
+class _TemplateInfo {
+  _TemplateInfo(this.text, this.parsed, this.contentSelectors, this.contentSlots, this.baseOffset, this.filePath);
+
+  final String text;
+  final ParsedTemplate parsed;
+
+  /// `<ng-content>` selectors in slot order.
+  final List<String> contentSelectors;
+
+  /// Slot index of each `<ng-content>` node.
+  final Map<t.Content, int> contentSlots;
+
+  /// Offset of the template text in the Dart source (inline templates).
+  final int baseOffset;
+
+  /// Path of the template file (templateUrl), or null.
+  final String? filePath;
+}
+
+class ViewGenerator implements TemplateCompiler {
+  ViewGenerator(this.program);
+
+  final Program program;
+  final DomElementSchemaRegistry _registry = DomElementSchemaRegistry();
+  final Map<String, _TemplateInfo?> _templates = {};
+
+  // ---------------------------------------------------------------------------
+  // Templates and resources
+  // ---------------------------------------------------------------------------
+
+  String? _readResource(ComponentMeta m, String url, List<NgxDiagnostic> diagnostics, {required bool template}) {
+    final uri = Uri.parse(url);
+    String? path;
+    if (uri.scheme == 'package') {
+      path = program.packages.resolve(uri)?.toFilePath();
+    } else if (uri.scheme.isEmpty) {
+      path = Uri.file(m.library.path).resolveUri(uri).toFilePath();
+    }
+    final text = path == null ? null : program.readFile(path);
+    if (text == null) {
+      diagnostics.add(NgxDiagnostic(m.library, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+          "Could not read ${template ? 'template' : 'style'} '$url' of ${m.name}",
+          code: 'NG2008'));
+    }
+    return text;
+  }
+
+  String? _resourcePath(ComponentMeta m, String url) {
+    final uri = Uri.parse(url);
+    if (uri.scheme == 'package') return program.packages.resolve(uri)?.toFilePath();
+    return Uri.file(m.library.path).resolveUri(uri).toFilePath();
+  }
+
+  /// Offset of the first character of an inline template's value.
+  int _inlineBase(ComponentMeta m) {
+    final off = m.templateOffset;
+    if (off == null) return 0;
+    final src = m.library.source;
+    var i = off;
+    if (i < src.length && (src.codeUnitAt(i) == 0x72 || src.codeUnitAt(i) == 0x52)) i++; // r
+    if (src.startsWith("'''", i) || src.startsWith('"""', i)) {
+      i += 3;
+      // A newline right after an opening triple quote is not part of the value.
+      if (src.startsWith('\r\n', i)) {
+        i += 2;
+      } else if (src.startsWith('\n', i)) {
+        i += 1;
+      }
+    } else if (i < src.length) {
+      i += 1;
+    }
+    return i;
+  }
+
+  _TemplateInfo? _template(ComponentMeta m, List<NgxDiagnostic> diagnostics) {
+    final key = '${m.library.uri}#${m.name}';
+    if (_templates.containsKey(key)) return _templates[key];
+    String? text = m.template;
+    String? filePath;
+    var base = 0;
+    if (text != null) {
+      base = _inlineBase(m);
+    } else if (m.templateUrl != null) {
+      text = _readResource(m, m.templateUrl!, diagnostics, template: true);
+      filePath = _resourcePath(m, m.templateUrl!);
+    } else {
+      diagnostics.add(NgxDiagnostic(m.library, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+          'Component ${m.name} is missing a template', code: 'NG2001'));
+    }
+    if (text == null) return _templates[key] = null;
+    final parsed = parseTemplate(
+      text,
+      filePath ?? '${m.library.uri}#${m.name}',
+      ParseTemplateOptions(preserveWhitespaces: m.preserveWhitespaces),
+    );
+    final selectors = <String>[];
+    final slots = <t.Content, int>{};
+    _walk(parsed.nodes, (n) {
+      if (n is t.Content) {
+        slots[n] = selectors.length;
+        selectors.add(n.selector);
+      }
+    });
+    return _templates[key] = _TemplateInfo(text, parsed, selectors, slots, base, filePath);
+  }
+
+  /// Pre-order traversal of all template nodes, including block bodies.
+  static void _walk(List<t.Node> nodes, void Function(t.Node) visit) {
+    for (final n in nodes) {
+      visit(n);
+      for (final children in _childLists(n)) {
+        _walk(children, visit);
+      }
+    }
+  }
+
+  static List<List<t.Node>> _childLists(t.Node n) {
+    if (n is t.Element) return [n.children];
+    if (n is t.Template) return [n.children];
+    if (n is t.Content) return [n.children];
+    if (n is t.IfBlock) return [for (final b in n.branches) b.children];
+    if (n is t.SwitchBlock) return [for (final g in n.groups) g.children];
+    if (n is t.ForLoopBlock) return [n.children, if (n.empty != null) n.empty!.children];
+    if (n is t.DeferredBlock) {
+      return [
+        n.children,
+        if (n.placeholder != null) n.placeholder!.children,
+        if (n.loading != null) n.loading!.children,
+        if (n.error != null) n.error!.children,
+      ];
+    }
+    return const [];
+  }
+
+  // ---------------------------------------------------------------------------
+  // TemplateCompiler
+  // ---------------------------------------------------------------------------
+
+  @override
+  CompiledTemplate compileComponent(
+      ComponentMeta meta, String componentId, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics) {
+    final info = _template(meta, diagnostics);
+    final styles = _styles(meta, componentId, info, diagnostics);
+    final c = _Component(this, meta, componentId, scope, info, diagnostics);
+    if (info != null) {
+      for (final err in info.parsed.errors ?? const <ParseError>[]) {
+        c.diagnostic(err.span.start.offset, err.span.end.offset, err.msg, isError: err.level == ParseErrorLevel.ERROR);
+      }
+      c.compile(info.parsed.nodes);
+    } else {
+      c.compile(const []);
+    }
+    c.emit(out);
+    return CompiledTemplate(c.rootView.className, info?.contentSelectors ?? const [], styles);
+  }
+
+  List<String> _styles(ComponentMeta m, String id, _TemplateInfo? info, List<NgxDiagnostic> diagnostics) {
+    final raw = <String>[...m.styles];
+    for (final url in m.styleUrls) {
+      final css = _readResource(m, url, diagnostics, template: false);
+      if (css != null) raw.add(css);
+    }
+    if (info != null) raw.addAll(info.parsed.styles);
+    final nonEmpty = [for (final s in raw) if (s.trim().isNotEmpty) s];
+    if (nonEmpty.isEmpty) return const [];
+    switch (m.encapsulation) {
+      case Encapsulation.emulated:
+        return compileStyles(nonEmpty, '_ngcontent-$id', '_nghost-$id');
+      case Encapsulation.none:
+        return nonEmpty;
+      case Encapsulation.shadowDom:
+        // TODO(shadow-dom): attach a shadow root in the renderers and render
+        // styles into it (Angular's ShadowDomRenderer).
+        diagnostics.add(NgxDiagnostic(m.library, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+            'ViewEncapsulation.shadowDom is not supported yet; styles are applied globally',
+            isError: false, code: 'NGX0002'));
+        return nonEmpty;
+    }
+  }
+
+  /// `<ng-content>` selectors of [m], for slot assignment in parents.
+  List<String> contentSelectorsOf(ComponentMeta m, List<NgxDiagnostic> diagnostics) =>
+      _template(m, diagnostics)?.contentSelectors ?? const [];
+
+  @override
+  String? compileHostBindings(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics) {
+    final host = meta.host;
+    if (host.properties.isEmpty && host.listeners.isEmpty && host.attributes.isEmpty) return null;
+    return _HostBindingsCompiler(this, meta, diagnostics).compile(out);
+  }
+
+  /// Declared type of a member of [classMeta]'s class (field type, getter or
+  /// method return type), or a signal type for signal-initialized fields.
+  static String? memberType(ClassMeta classMeta, String name) {
+    for (final f in classMeta.classInfo.fields) {
+      if (f.name != name || f.isStatic) continue;
+      if (f.type != null) return f.type;
+      final callee = f.initializerCallee;
+      final args = f.initializerTypeArgs;
+      if (callee == 'signal' || callee == 'model' || callee == 'model.required' || callee == 'linkedSignal') {
+        return args == null ? 'WritableSignal' : 'WritableSignal$args';
+      }
+      if (callee == 'computed' || callee == 'input' || callee == 'input.required') {
+        return args == null ? 'Signal' : 'Signal$args';
+      }
+      return null;
+    }
+    for (final mth in classMeta.classInfo.methods) {
+      if (mth.name == name && !mth.isStatic && mth.kind != DartMethodKind.setter) return mth.returnType;
+    }
+    return null;
+  }
+
+  static bool isWritableSignalMember(ClassMeta classMeta, String name) {
+    final type = memberType(classMeta, name);
+    if (type == null) return false;
+    return type.startsWith('WritableSignal') || type.startsWith('ModelSignal');
+  }
+
+  static bool isPlainMember(ClassMeta classMeta, String name) {
+    final type = memberType(classMeta, name);
+    if (type == null) return false;
+    return !(type.startsWith('WritableSignal') ||
+        type.startsWith('ModelSignal') ||
+        type.startsWith('Signal') ||
+        type.startsWith('InputSignal') ||
+        type == 'dynamic' ||
+        type == 'Object' ||
+        type == 'Object?');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Per-component compilation
+// ---------------------------------------------------------------------------
+
+class _Component {
+  _Component(this.gen, this.meta, this.id, this.scope, this.info, this.diagnostics) {
+    for (final entry in scope.directives) {
+      final selector = entry.meta.selector;
+      if (selector == null || selector.isEmpty) continue;
+      try {
+        matcher.addSelectables(CssSelector.parse(selector), entry);
+      } on Object catch (err) {
+        diagnostics.add(NgxDiagnostic(entry.meta.library, entry.meta.classInfo.offset, entry.meta.classInfo.end,
+            'Invalid selector "$selector": $err', code: 'NG2009'));
+      }
+    }
+    for (var i = 0; i < scope.directives.length; i++) {
+      _order[scope.directives[i]] = i;
+    }
+  }
+
+  final ViewGenerator gen;
+  final ComponentMeta meta;
+  final String id;
+  final CompilationScope scope;
+  final _TemplateInfo? info;
+  final List<NgxDiagnostic> diagnostics;
+  final SelectorMatcher<ScopeEntry<DirectiveMeta>> matcher = SelectorMatcher<ScopeEntry<DirectiveMeta>>();
+  final Map<ScopeEntry<DirectiveMeta>, int> _order = {};
+  final List<_View> views = [];
+  late final _View rootView;
+
+  String? get contentAttr => meta.encapsulation == Encapsulation.emulated ? '_ngcontent-$id' : null;
+
+  String get className => meta.name;
+
+  void diagnostic(int start, int end, String message, {bool isError = true, String? code}) {
+    final i = info;
+    if (i != null && i.filePath != null) {
+      diagnostics.add(NgxDiagnostic(meta.library, start, end, message,
+          isError: isError, code: code, filePath: i.filePath, fileText: i.text));
+    } else {
+      final base = i?.baseOffset ?? meta.classInfo.offset;
+      diagnostics.add(NgxDiagnostic(meta.library, base + start, base + end, message, isError: isError, code: code));
+    }
+  }
+
+  void errorAt(ParseSourceSpan span, String message, {String? code}) =>
+      diagnostic(span.start.offset, span.end.offset, message, code: code);
+
+  /// Directives matching [node], component first, then in scope order
+  /// (Angular's directive matching order).
+  List<ScopeEntry<DirectiveMeta>> match(t.Node node) {
+    final found = <ScopeEntry<DirectiveMeta>>{};
+    matcher.match(createCssSelectorFromNode(node), (_, entry) => found.add(entry));
+    final list = found.toList()
+      ..sort((a, b) {
+        final ac = a.meta.isComponent ? 0 : 1;
+        final bc = b.meta.isComponent ? 0 : 1;
+        if (ac != bc) return ac - bc;
+        return _order[a]! - _order[b]!;
+      });
+    return list;
+  }
+
+  void compile(List<t.Node> nodes) {
+    rootView = _View(this, '_${meta.name}View', null, _ViewKind.component);
+    views.add(rootView);
+    rootView.build(nodes, _HostParent());
+  }
+
+  int _viewCounter = 0;
+
+  _View newView(_View parent, String suffix, _ViewKind kind) {
+    final v = _View(this, '_${meta.name}${suffix}${_viewCounter++}', parent, kind);
+    views.add(v);
+    return v;
+  }
+
+  void emit(CodeWriter out) {
+    for (final v in views) {
+      v.emit(out);
+      out.blank();
+    }
+  }
+}
+
+enum _ViewKind { component, embedded, forItem, template }
+
+// ---------------------------------------------------------------------------
+// Node parents (where created nodes go)
+// ---------------------------------------------------------------------------
+
+abstract class _Parent {
+  /// Statement attaching [node].
+  String append(String node);
+
+  /// Expression projecting slot [slot] of the component reached by [cv];
+  /// evaluates to true when something was projected.
+  String project(String cv, int slot);
+}
+
+/// Root of a component view: the host element.
+class _HostParent extends _Parent {
+  @override
+  String append(String node) => 'r.appendChild(host, $node);';
+  @override
+  String project(String cv, int slot) => '$cv.project(host, $slot)';
+}
+
+class _ElementParent extends _Parent {
+  _ElementParent(this.element);
+  final String element;
+  @override
+  String append(String node) => 'r.appendChild($element, $node);';
+  @override
+  String project(String cv, int slot) => '$cv.project($element, $slot)';
+}
+
+/// Root of an embedded view.
+class _RootParent extends _Parent {
+  @override
+  String append(String node) => 'root($node);';
+  @override
+  String project(String cv, int slot) => 'rootProjection($cv, $slot)';
+}
+
+/// Content projected into a slot of a child component.
+class _SlotParent extends _Parent {
+  _SlotParent(this.slot);
+  final String slot;
+  @override
+  String append(String node) => '$slot.add($node);';
+  @override
+  String project(String cv, int slot) => 'ngx.addProjected(${this.slot}, $cv.projectedNodes($slot))';
+}
+
+/// Content of a child component that no slot selects: created, not attached.
+class _DetachedParent extends _Parent {
+  @override
+  String append(String node) => '';
+  @override
+  String project(String cv, int slot) => 'false';
+}
+
+// ---------------------------------------------------------------------------
+// Views
+// ---------------------------------------------------------------------------
+
+class _View {
+  _View(this.comp, this.className, this.parent, this.kind);
+
+  final _Component comp;
+  final String className;
+  final _View? parent;
+  final _ViewKind kind;
+
+  final List<String> fields = [];
+  final CodeWriter create = CodeWriter();
+  final CodeWriter update = CodeWriter();
+  final List<String> extraMembers = [];
+
+  /// Template names visible in this view → code relative to `this`.
+  final Map<String, String> locals = {};
+
+  /// Code (relative to the declaration view) of the injector embedded views
+  /// of this view use, when not the declaration's own `injector`.
+  String? injectorOverride;
+
+  /// Header line of `implicitChanged()` etc. (for @for views).
+  final List<String> implicitChanged = [];
+
+  /// First statements of updateView (refreshing aliases).
+  final List<String> updatePrologue = [];
+
+  int _n = 0;
+  String next(String prefix) => '$prefix${_n++}';
+
+  /// Code reaching the component view from this view.
+  String get componentPath {
+    var path = 'this';
+    var v = this;
+    while (v.parent != null) {
+      path = path == 'this' ? 'declaration' : '$path.declaration';
+      v = v.parent!;
+    }
+    return path;
+  }
+
+  /// Resolves a template name visible from this view.
+  String? resolve(String name) {
+    var prefix = '';
+    _View? v = this;
+    while (v != null) {
+      final code = v.locals[name];
+      if (code != null) return prefix.isEmpty ? code : '$prefix$code';
+      prefix = '${prefix}declaration.';
+      v = v.parent;
+    }
+    return null;
+  }
+
+  String get baseClass {
+    final p = parent?.className;
+    switch (kind) {
+      case _ViewKind.component:
+        return 'ngx.ComponentView<${comp.className}>';
+      case _ViewKind.embedded:
+        return 'ngx.EmbeddedView<$p>';
+      case _ViewKind.forItem:
+        return 'ngx.ForView<$p, Object?>';
+      case _ViewKind.template:
+        return 'ngx.TemplateView<$p, Object?>';
+    }
+  }
+
+  String get constructor {
+    switch (kind) {
+      case _ViewKind.component:
+        return '$className(super.ref);';
+      case _ViewKind.embedded:
+        return '$className(super.declaration);';
+      case _ViewKind.forItem:
+        return '$className(super.declaration, super.\$implicit, super.index, super.count);';
+      case _ViewKind.template:
+        return '$className(super.declaration, super.context);';
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+
+  /// Generates the nodes of this view.
+  void build(List<t.Node> nodes, _Parent parent) {
+    _hoistReferences(nodes);
+    _nodes(nodes, parent, 'injector');
+  }
+
+  /// Template references are visible in the whole view (and child views),
+  /// even before their declaration (Angular's reference hoisting).
+  final Map<t.Reference, String> _refFields = {};
+
+  void _hoistReferences(List<t.Node> nodes) {
+    for (final n in nodes) {
+      List<t.Reference>? refs;
+      List<t.Node> children = const [];
+      if (n is t.Element) {
+        refs = n.references;
+        children = n.children;
+      } else if (n is t.Template) {
+        refs = n.references;
+        // Inline templates (`<div *dir #ref>`) put the reference on the
+        // element inside, which belongs to the template's view.
+      }
+      if (refs != null) {
+        for (final r in refs) {
+          final field = next('_r');
+          _refFields[r] = field;
+          if (locals.containsKey(r.name)) {
+            comp.errorAt(r.sourceSpan, 'Cannot have duplicate references with the same name "${r.name}"',
+                code: 'NG8017');
+          }
+          locals[r.name] = field;
+        }
+      }
+      _hoistReferences(children);
+    }
+  }
+
+  void _nodes(List<t.Node> nodes, _Parent parent, String inj) {
+    for (final n in nodes) {
+      _node(n, parent, inj);
+    }
+  }
+
+  void _node(t.Node n, _Parent parent, String inj) {
+    if (n is t.Element) {
+      final (ns, local) = splitNsName(n.name);
+      if (ns == null && local == 'ng-container') {
+        _elementContainer(n, parent, inj);
+      } else {
+        _element(n, ns, local, parent, inj);
+      }
+    } else if (n is t.Text) {
+      final code = 'r.createText(${dartString(n.value)})';
+      final a = parent.append(code);
+      if (a.isNotEmpty) create.line(a);
+    } else if (n is t.BoundText) {
+      _boundText(n, parent, inj);
+    } else if (n is t.Template) {
+      _template(n, parent, inj);
+    } else if (n is t.Content) {
+      _content(n, parent, inj);
+    } else if (n is t.IfBlock) {
+      _ifBlock(n, parent, inj);
+    } else if (n is t.SwitchBlock) {
+      _switchBlock(n, parent, inj);
+    } else if (n is t.ForLoopBlock) {
+      _forBlock(n, parent, inj);
+    } else if (n is t.LetDeclaration) {
+      _let(n, inj);
+    } else if (n is t.DeferredBlock) {
+      // TODO(defer): @defer with triggers and deferred loading.
+      comp.errorAt(n.sourceSpan, '@defer blocks are not supported by ngx yet', code: 'NGX1000');
+    } else if (n is t.Icu) {
+      // TODO(i18n): ICU messages.
+      comp.errorAt(n.sourceSpan, 'ICU expressions require i18n support, which ngx does not have yet', code: 'NGX1001');
+    } else if (n is t.ContentBlock || n is t.BoundaryBlock) {
+      // TODO(v22-blocks): @content / @boundary blocks.
+      comp.errorAt(n.sourceSpan, 'This block is not supported by ngx yet', code: 'NGX1002');
+    } else if (n is t.Comment || n is t.UnknownBlock) {
+      // Comments are dropped; unknown blocks were reported by the parser.
+    }
+  }
+
+  // ----- expressions ---------------------------------------------------------
+
+  _Scope scope(String inj, {String? eventVar}) => _Scope(this, inj, eventVar);
+
+  String value(e.AST ast, String inj) => ExpressionTranslator(scope(inj)).value(ast);
+
+  String condition(e.AST ast, String inj) => ExpressionTranslator(scope(inj)).condition(ast);
+
+  /// Emits a change-detected binding into updateView.
+  void binding(String valueCode, void Function(String v, String prev) apply) {
+    final b = next('_b');
+    fields.add('Object? $b = ngx.unset;');
+    final v = next('v');
+    update.line('final $v = $valueCode;');
+    update.block('if (ngx.bindingUpdated($b, $v))', () {
+      apply(v, b);
+      update.line('$b = $v;');
+    });
+  }
+
+  // ----- text ----------------------------------------------------------------
+
+  void _boundText(t.BoundText n, _Parent parent, String inj) {
+    final tf = next('_t');
+    fields.add('late final Object $tf;');
+    create.line("$tf = r.createText('');");
+    final a = parent.append(tf);
+    if (a.isNotEmpty) create.line(a);
+    var ast = n.value;
+    if (ast is e.ASTWithSource) ast = ast.ast;
+    final code = ast is e.Interpolation
+        ? ExpressionTranslator(scope(inj)).interpolation(ast)
+        : 'ngx.str(${value(n.value, inj)})';
+    binding(code, (v, _) => update.line('r.setValue($tf, $v);'));
+  }
+
+  // ----- elements ------------------------------------------------------------
+
+  static bool _isI18nAttr(String name) => name == 'i18n' || name.startsWith('i18n-');
+
+  void _staticAttributes(String el, List<t.TextAttribute> attributes) {
+    for (final a in attributes) {
+      if (_isI18nAttr(a.name) || a.name == 'ngProjectAs') continue;
+      if (a.name.startsWith(':')) {
+        final (ns, local) = splitNsName(a.name);
+        create.line('r.setAttribute($el, ${dartString(local)}, ${dartString(a.value)}, ${dartString(ns!)});');
+      } else {
+        create.line('r.setAttribute($el, ${dartString(a.name)}, ${dartString(a.value)});');
+      }
+    }
+  }
+
+  Map<String, String> _attrMap(List<t.TextAttribute> attributes) => {
+        for (final a in attributes)
+          if (!_isI18nAttr(a.name)) a.name: a.value,
+      };
+
+  void _element(t.Element n, String? ns, String local, _Parent parent, String inj) {
+    final matched = comp.match(n);
+    final components = [for (final m in matched) if (m.meta.isComponent) m];
+    if (components.length > 1) {
+      comp.errorAt(n.startSourceSpan,
+          'NG0300: Multiple components match node with tagname ${n.name}: ${components.map((c) => c.meta.name).join(', ')}',
+          code: 'NG0300');
+    }
+    final component = components.isEmpty ? null : components.first;
+    final directives = [for (final m in matched) if (!m.meta.isComponent) m];
+    if (component == null && !comp.gen._registry.hasElement(n.name, const [])) {
+      comp.errorAt(
+          n.startSourceSpan,
+          "'${n.name}' is not a known element:\n"
+          "1. If '${n.name}' is an Angular component, then verify that it is included in the "
+          "'@Component.imports' of this component.\n"
+          "2. If '${n.name}' is a Web Component, add 'CUSTOM_ELEMENTS_SCHEMA' to the "
+          "'@Component.schemas' of this component.",
+          code: 'NG8001');
+    }
+
+    final el = next('e');
+    create.line('final $el = r.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
+    _staticAttributes(el, n.attributes);
+    final contentAttr = comp.contentAttr;
+    if (contentAttr != null) create.line("r.setAttribute($el, '$contentAttr', '');");
+    final a = parent.append(el);
+    if (a.isNotEmpty) create.line(a);
+
+    final host = _instantiate(
+      node: n,
+      native: el,
+      component: component,
+      directives: directives,
+      inj: inj,
+      staticAttrs: n.attributes,
+    );
+    _references(n.references, host, elementNative: el);
+    _staticInputs(n.attributes, host);
+    _inputs(n, n.inputs, host, el, tagName: n.name);
+    _outputs(n.outputs, host, el, inj);
+    _preOrderHooks(host);
+
+    // Children.
+    final childInj = host.injector ?? inj;
+    if (component != null) {
+      _projectContent(n.children, component, host, childInj);
+    } else {
+      _nodes(n.children, _ElementParent(el), childInj);
+    }
+  }
+
+  void _elementContainer(t.Element n, _Parent parent, String inj) {
+    final matched = comp.match(n);
+    for (final m in matched) {
+      if (m.meta.isComponent) {
+        comp.errorAt(n.startSourceSpan, 'Components cannot be used on <ng-container>', code: 'NG0300');
+      }
+    }
+    final directives = [for (final m in matched) if (!m.meta.isComponent) m];
+    final anchor = next('a');
+    create.line("final $anchor = r.createComment('');");
+    final host = _instantiate(
+      node: n,
+      native: anchor,
+      component: null,
+      directives: directives,
+      inj: inj,
+      staticAttrs: n.attributes,
+      anchorContainer: true,
+    );
+    _references(n.references, host, elementNative: null);
+    _staticInputs(n.attributes, host);
+    _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
+    _outputs(n.outputs, host, anchor, inj);
+    _preOrderHooks(host);
+    _nodes(n.children, parent, host.injector ?? inj);
+    // The anchor follows the container's children (Ivy's end anchor).
+    final a = parent.append(anchor);
+    if (a.isNotEmpty) create.line(a);
+  }
+
+  /// Instantiates the component and directives of a node.
+  _Host _instantiate({
+    required t.Node node,
+    required String native,
+    required ScopeEntry<DirectiveMeta>? component,
+    required List<ScopeEntry<DirectiveMeta>> directives,
+    required String inj,
+    required List<t.TextAttribute> staticAttrs,
+    bool anchorContainer = false,
+    void Function(String? injector)? beforeDirectives,
+  }) {
+    final host = _Host(component, directives);
+    if (component == null && directives.isEmpty) {
+      beforeDirectives?.call(null);
+      return host;
+    }
+    final attrs = _attrMap(staticAttrs);
+    final attrsCode = attrs.isEmpty
+        ? null
+        : 'const {${attrs.entries.map((e) => '${dartString(e.key)}: ${dartString(e.value)}').join(', ')}}';
+    final providers = [
+      for (final d in directives)
+        if (d.meta.providersSource != null) '...?${d.defRef}.providers?.call()',
+    ];
+    if (component != null) {
+      final cf = next('_cmp');
+      fields.add('late final ngx.ComponentRef<${component.classRef}> $cf;');
+      create.line('$cf = ngx.ComponentRef.create(${component.defRef}, renderer: r, hostElement: $native, '
+          'parentInjector: $inj, parentView: this, deferView: true'
+          '${attrsCode == null ? '' : ', attributes: $attrsCode'}'
+          '${providers.isEmpty ? '' : ', hostProviders: [${providers.join(', ')}]'});');
+      create.line('addComponent($cf);');
+      host
+        ..componentField = cf
+        ..injector = '$cf.injector';
+    } else {
+      final i = next('_i');
+      fields.add('late final ngx.NodeInjector $i;');
+      create.line('$i = ngx.NodeInjector($inj, $native, renderer: r, view: this'
+          '${providers.isEmpty ? '' : ', providers: [${providers.join(', ')}]'})'
+          '${attrsCode == null ? '' : '..attributes = $attrsCode'};');
+      if (providers.isNotEmpty) create.line('addCleanup($i.destroy);');
+      host.injector = i;
+      if (anchorContainer && directives.isNotEmpty) {
+        // ViewContainerRef on <ng-container>/<ng-template> uses its anchor.
+        final vc = next('_vc');
+        fields.add('late final ngx.ViewContainer $vc;');
+        create.line('addContainer($vc = ngx.ViewContainer(this, $native));');
+        create.line('$i.viewContainer = $vc;');
+      }
+    }
+    final injector = host.injector!;
+    beforeDirectives?.call(injector);
+    for (final d in directives) {
+      create.line('$injector.registerDirectiveFactory(${d.classRef}, ${d.defRef}.factory);');
+    }
+    for (final d in directives) {
+      final df = next('_d');
+      fields.add('late final ${d.classRef} $df;');
+      create.line('$df = $injector.directive<${d.classRef}>(${d.classRef});');
+      String? refField;
+      if (_needsDirectiveRef(d.meta)) {
+        refField = next('_dr');
+        fields.add('late final ngx.DirectiveRef<${d.classRef}> $refField;');
+        create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this, ${d.defRef}.hostBindings?.call()));');
+      }
+      host.directiveFields[d] = (df, refField);
+    }
+    return host;
+  }
+
+  static bool _needsDirectiveRef(DirectiveMeta m) {
+    final h = m.host;
+    return m.lifecycle.isNotEmpty ||
+        h.properties.isNotEmpty ||
+        h.listeners.isNotEmpty ||
+        h.attributes.isNotEmpty ||
+        m.classInfo.superclass != null ||
+        m.classInfo.mixins.isNotEmpty;
+  }
+
+  static bool _hasPreOrderHooks(DirectiveMeta m) =>
+      m.lifecycle.contains('OnChanges') ||
+      m.lifecycle.contains('OnInit') ||
+      m.lifecycle.contains('DoCheck') ||
+      m.classInfo.superclass != null ||
+      m.classInfo.mixins.isNotEmpty;
+
+  static bool _hasOnChanges(DirectiveMeta m) =>
+      m.lifecycle.contains('OnChanges') || m.classInfo.superclass != null || m.classInfo.mixins.isNotEmpty;
+
+  void _preOrderHooks(_Host host) {
+    final c = host.component;
+    if (c != null && _hasPreOrderHooks(c.meta)) update.line('${host.componentField}.ngDoCheckHooks();');
+    host.directiveFields.forEach((d, f) {
+      if (f.$2 != null && _hasPreOrderHooks(d.meta)) update.line('${f.$2}.ngDoCheckHooks();');
+    });
+  }
+
+  // ----- references ----------------------------------------------------------
+
+  void _references(List<t.Reference> refs, _Host host, {required String? elementNative, String? templateRef}) {
+    for (final r in refs) {
+      final field = _refFields[r] ?? next('_r');
+      if (r.value.isEmpty) {
+        if (templateRef != null) {
+          fields.add('late final ngx.TemplateRef<Object?> $field;');
+          create.line('$field = $templateRef;');
+        } else if (host.component != null) {
+          fields.add('late final ${host.component!.classRef} $field;');
+          create.line('$field = ${host.componentField}.instance;');
+        } else if (elementNative != null) {
+          fields.add('late final ngx.ElementHandle $field;');
+          create.line('$field = r.elementHandle($elementNative);');
+        } else {
+          // `#ref` on <ng-container>: Angular gives the comment node.
+          fields.add('late final Object $field;');
+          create.line('$field = ${host.injector ?? 'null'}!;');
+        }
+        continue;
+      }
+      ScopeEntry<DirectiveMeta>? target;
+      for (final d in host.all) {
+        if (d.meta.exportAs.contains(r.value)) {
+          target = d;
+          break;
+        }
+      }
+      if (target == null) {
+        comp.errorAt(r.sourceSpan, 'No directive found with exportAs \'${r.value}\'.', code: 'NG8003');
+        fields.add('late final Object? $field;');
+        create.line('$field = null;');
+        continue;
+      }
+      fields.add('late final ${target.classRef} $field;');
+      create.line('$field = ${host.instanceOf(target)};');
+    }
+  }
+
+  // ----- inputs --------------------------------------------------------------
+
+  /// Static attributes initialize directive inputs at creation (Angular's
+  /// `setInputsFromAttrs`).
+  void _staticInputs(List<t.Node> attributes, _Host host) {
+    for (final a in attributes) {
+      if (a is! t.TextAttribute || _isI18nAttr(a.name)) continue;
+      for (final d in host.all) {
+        final input = d.meta.inputByBinding(a.name);
+        if (input == null) continue;
+        final target = host.instanceOf(d);
+        final v = dartString(a.value);
+        create.line(_assignInput(target, input, v));
+        final rec = _recordChange(host, d, input, 'null', v);
+        if (rec != null) create.line(rec);
+      }
+    }
+  }
+
+  String _assignInput(String target, InputMeta input, String v) =>
+      input.isSignal ? '$target.${input.classPropertyName}.applyValue($v);' : '$target.${input.classPropertyName} = $v;';
+
+  String? _recordChange(_Host host, ScopeEntry<DirectiveMeta> d, InputMeta input, String prev, String v) {
+    if (!_hasOnChanges(d.meta)) return null;
+    final name = dartString(input.bindingPropertyName);
+    if (identical(d, host.component)) return '${host.componentField}.recordChange($name, $prev, $v);';
+    final ref = host.directiveFields[d]?.$2;
+    return ref == null ? null : '$ref.recordChange($name, $prev, $v);';
+  }
+
+  void _inputs(t.Node node, List<t.BoundAttribute> inputs, _Host host, String native, {required String tagName}) {
+    String? elField;
+    String element() {
+      if (elField == null) {
+        elField = next('_e');
+        fields.add('late final Object $elField;');
+        create.line('$elField = $native;');
+      }
+      return elField!;
+    }
+
+    // Styling contexts when `[class]` / `[style]` map bindings are present.
+    String? classStyling;
+    String? styleStyling;
+    final staticAttrs = node is t.Element ? node.attributes : const <t.TextAttribute>[];
+    String staticAttr(String name) {
+      for (final a in staticAttrs) {
+        if (a.name == name) return a.value;
+      }
+      return '';
+    }
+
+    bool consumed(t.BoundAttribute b) => host.all.any((d) => d.meta.inputByBinding(b.name) != null);
+    for (final b in inputs) {
+      if (b.type != e.BindingType.Property || consumed(b)) continue;
+      if (b.name == 'class' && classStyling == null) {
+        classStyling = next('_cls');
+        fields.add('late final ngx.ClassStyling $classStyling;');
+        create.line('$classStyling = ngx.ClassStyling(r, $native, ${dartString(staticAttr('class'))});');
+      } else if (b.name == 'style' && styleStyling == null) {
+        styleStyling = next('_sty');
+        fields.add('late final ngx.StyleStyling $styleStyling;');
+        create.line('$styleStyling = ngx.StyleStyling(r, $native, ${dartString(staticAttr('style'))});');
+      }
+    }
+
+    for (final b in inputs) {
+      switch (b.type) {
+        case e.BindingType.Property:
+        case e.BindingType.TwoWay:
+          final consumers = [
+            for (final d in host.all)
+              if (d.meta.inputByBinding(b.name) != null) d,
+          ];
+          if (consumers.isNotEmpty) {
+            final code = b.type == e.BindingType.TwoWay ? _twoWayValue(b.value, host.injector) : value(b.value, host.injector ?? 'injector');
+            binding(code, (v, prev) {
+              // Inputs are written untracked (Angular's writeToDirectiveInput):
+              // setters and input signals may read or write signals.
+              update.line('final c$v = ngx.setActiveConsumer(null);');
+              update.block('try', () {
+                for (final d in consumers) {
+                  final input = d.meta.inputByBinding(b.name)!;
+                  final rec = _recordChange(host, d, input, prev, v);
+                  if (rec != null) update.line(rec);
+                  update.line(_assignInput(host.instanceOf(d), input, v));
+                  if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
+                }
+              }, close: '} finally {');
+              update.indent(() => update.line('ngx.setActiveConsumer(c$v);'));
+              update.line('}');
+            });
+            continue;
+          }
+          if (b.type == e.BindingType.TwoWay) {
+            comp.errorAt(b.sourceSpan,
+                "Can't bind to '${b.name}' since it isn't a known property of '$tagName'.", code: 'NG8002');
+            continue;
+          }
+          if (b.name == 'class' && classStyling != null) {
+            final code = value(b.value, host.injector ?? 'injector');
+            update.line('$classStyling.setMap($code);');
+            continue;
+          }
+          if (b.name == 'style' && styleStyling != null) {
+            final code = value(b.value, host.injector ?? 'injector');
+            update.line('$styleStyling.setMap($code);');
+            continue;
+          }
+          if (tagName == 'ng-container' || tagName == 'ng-template' || node is t.Template) {
+            comp.errorAt(b.sourceSpan,
+                "Property binding ${b.name} not used by any directive on an embedded template or ng-container.",
+                code: 'NG8002');
+            continue;
+          }
+          if (!comp.gen._registry.hasProperty(tagName, b.name, const [])) {
+            comp.errorAt(
+                b.sourceSpan,
+                "Can't bind to '${b.name}' since it isn't a known property of '$tagName'.${host.component != null ? "\n1. If '$tagName' is an Angular component and it has '${b.name}' input, then verify that it is a part of this module." : ''}",
+                code: 'NG8002');
+            continue;
+          }
+          final prop = comp.gen._registry.getMappedPropName(b.name);
+          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), b.sourceSpan);
+          final elc = element();
+          binding(code, (v, _) => update.line('r.setProperty($elc, ${dartString(prop)}, $v);'));
+        case e.BindingType.Attribute:
+          final (ns, local) = b.name.startsWith(':') ? splitNsName(b.name) : (null, b.name);
+          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), b.sourceSpan);
+          final elc = element();
+          binding(code, (v, _) => update.line('ngx.setAttributeValue(r, $elc, ${dartString(local)}, $v'
+              '${ns == null ? '' : ', ${dartString(ns)}'});'));
+        case e.BindingType.Class:
+          final code = condition(b.value, host.injector ?? 'injector');
+          if (classStyling != null) {
+            update.line('$classStyling.setProp(${dartString(b.name)}, $code);');
+          } else {
+            final elc = element();
+            binding(code, (v, _) => update.line(
+                'if ($v) { r.addClass($elc, ${dartString(b.name)}); } else { r.removeClass($elc, ${dartString(b.name)}); }'));
+          }
+        case e.BindingType.Style:
+          final code = value(b.value, host.injector ?? 'injector');
+          final unit = b.unit == null ? '' : ', ${dartString(b.unit!)}';
+          if (styleStyling != null) {
+            update.line('$styleStyling.setProp(${dartString(b.name)}, $code$unit);');
+          } else {
+            final elc = element();
+            binding(code, (v, _) => update.line('ngx.applyStyleProp(r, $elc, ${dartString(b.name)}, $v$unit);'));
+          }
+        case e.BindingType.LegacyAnimation:
+        case e.BindingType.Animation:
+          // TODO(animations): `[@trigger]` and `animate.enter/leave`.
+          comp.errorAt(b.sourceSpan, 'Animation bindings are not supported by ngx yet', code: 'NGX1003');
+      }
+    }
+    if (classStyling != null) update.line('$classStyling.apply();');
+    if (styleStyling != null) update.line('$styleStyling.apply();');
+  }
+
+  /// Wraps [code] with the sanitizer for [context] (Angular's ɵɵsanitize*).
+  String _sanitize(SecurityContext context, String code, ParseSourceSpan span) {
+    switch (context) {
+      case SecurityContext.NONE:
+        return code;
+      case SecurityContext.HTML:
+        return 'ngx.sanitizeHtml($code)';
+      case SecurityContext.STYLE:
+        return 'ngx.sanitizeStyle($code)';
+      case SecurityContext.SCRIPT:
+        return 'ngx.sanitizeScript($code)';
+      case SecurityContext.URL:
+        return 'ngx.sanitizeUrl($code)';
+      case SecurityContext.RESOURCE_URL:
+        return 'ngx.sanitizeResourceUrl($code)';
+      case SecurityContext.ATTRIBUTE_NO_BINDING:
+        comp.errorAt(span, 'Binding to this attribute is not allowed for security reasons', code: 'NG0910');
+        return code;
+    }
+  }
+
+  /// Value of a two-way binding's property side: signals are unwrapped
+  /// (`ɵɵtwoWayProperty`).
+  String _twoWayValue(e.AST ast, String? inj) {
+    final target = _unwrap(ast);
+    final code = value(ast, inj ?? 'injector');
+    if (target is e.PropertyRead && target.receiver is e.ImplicitReceiver && resolve(target.name) == null) {
+      if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return '$code()';
+      if (ViewGenerator.isPlainMember(comp.meta, target.name)) return code;
+    }
+    return '(ngx.twoWayValue($code) as dynamic)';
+  }
+
+  static e.AST _unwrap(e.AST ast) {
+    var a = ast;
+    while (true) {
+      if (a is e.ASTWithSource) {
+        a = a.ast;
+      } else if (a is e.ParenthesizedExpression) {
+        a = a.expression;
+      } else {
+        return a;
+      }
+    }
+  }
+
+  // ----- outputs -------------------------------------------------------------
+
+  void _outputs(List<t.BoundEvent> outputs, _Host host, String native, String inj) {
+    final listenerInj = host.injector ?? inj;
+    for (final ev in outputs) {
+      switch (ev.type) {
+        case e.ParsedEventType.LegacyAnimation:
+        case e.ParsedEventType.Animation:
+          comp.errorAt(ev.sourceSpan, 'Animation events are not supported by ngx yet', code: 'NGX1003');
+          continue;
+        case e.ParsedEventType.Regular:
+        case e.ParsedEventType.TwoWay:
+          break;
+      }
+      final consumers = [
+        for (final d in host.all)
+          if (ev.target == null && d.meta.outputByBinding(ev.name) != null) d,
+      ];
+      if (consumers.isNotEmpty) {
+        for (final d in consumers) {
+          final output = d.meta.outputByBinding(ev.name)!;
+          final source = '${host.instanceOf(d)}.${output.classPropertyName}';
+          final body = _handlerBody(ev, listenerInj, isDom: false);
+          if (output.kind == OutputKind.stream) {
+            final sub = next('sub');
+            create.line('final $sub = $source.listen(wrapListener((\$event) {$body}));');
+            create.line('addCleanup(() { $sub.cancel(); });');
+          } else {
+            create.line('addCleanup($source.subscribe(wrapListener((\$event) {$body})).unsubscribe);');
+          }
+        }
+        continue;
+      }
+      final target = ev.target == null ? native : dartString(ev.target!);
+      final body = _handlerBody(ev, listenerInj, isDom: true);
+      create.line('listen($target, ${dartString(ev.name)}, (\$event) {$body});');
+    }
+  }
+
+  /// Body of a listener: the handler statements, the two-way write, or
+  /// `return false` → preventDefault for DOM events.
+  String _handlerBody(t.BoundEvent ev, String inj, {required bool isDom}) {
+    final tr = ExpressionTranslator(scope(inj, eventVar: r'$event'));
+    if (ev.type == e.ParsedEventType.TwoWay) {
+      final target = _unwrap(ev.handler);
+      final code = tr.actionExpression(ev.handler);
+      if (target is e.PropertyRead && target.receiver is e.ImplicitReceiver && resolve(target.name) == null) {
+        if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return ' $code.set(\$event); ';
+        if (ViewGenerator.isPlainMember(comp.meta, target.name)) return ' $code = \$event; ';
+      }
+      return ' if (!ngx.twoWaySet($code, \$event)) { $code = \$event as dynamic; } ';
+    }
+    final handler = _unwrap(ev.handler);
+    if (isDom && handler is! e.Chain && handler is! e.EmptyExpr) {
+      if (handler is e.LiteralPrimitive && handler.value == false) return r' $event.preventDefault(); ';
+      final code = tr.actionExpression(handler);
+      if (handler is e.Binary && e.Binary.isAssignmentOperation(handler.operation)) {
+        return ' if (identical($code, false)) \$event.preventDefault(); ';
+      }
+      if (handler is e.Call || handler is e.SafeCall) {
+        return ' ngx.preventDefaultIfFalse(\$event, () => $code); ';
+      }
+      return ' $code; ';
+    }
+    return ' ${tr.statements(ev.handler).join(' ')} ';
+  }
+
+  // ----- content projection --------------------------------------------------
+
+  void _projectContent(List<t.Node> children, ScopeEntry<DirectiveMeta> component, _Host host, String inj) {
+    final selectors = comp.gen.contentSelectorsOf(component.meta as ComponentMeta, comp.diagnostics);
+    final cf = host.componentField!;
+    if (selectors.isEmpty) {
+      _nodes(children, _DetachedParent(), inj);
+      create.line('$cf.renderView();');
+      return;
+    }
+    // Slot matchers (Angular's `matchingProjectionSlotIndex`).
+    final wildcard = selectors.indexOf('*');
+    final matchers = <SelectorMatcher<int>>[];
+    for (var i = 0; i < selectors.length; i++) {
+      final m = SelectorMatcher<int>();
+      if (selectors[i] != '*') {
+        try {
+          m.addSelectables(CssSelector.parse(selectors[i]), i);
+        } on Object {
+          // Reported when compiling the child component.
+        }
+      }
+      matchers.add(m);
+    }
+    int slotOf(t.Node node) {
+      final selector = _projectionSelector(node);
+      if (selector != null) {
+        for (var i = 0; i < selectors.length; i++) {
+          if (i == wildcard) continue;
+          if (matchers[i].match(selector, null)) return i;
+        }
+      }
+      return wildcard;
+    }
+
+    final slotVars = <String>[];
+    for (var i = 0; i < selectors.length; i++) {
+      final s = next('s');
+      slotVars.add(s);
+      create.line('final $s = <Object>[];');
+    }
+    for (final child in children) {
+      final slot = slotOf(child);
+      _node(child, slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]), inj);
+    }
+    create.line('$cf.renderView([${slotVars.join(', ')}]);');
+  }
+
+  /// The selector used to match [node] against `<ng-content select>`:
+  /// `ngProjectAs`, the element/template itself, or the single root element
+  /// of a control-flow block.
+  CssSelector? _projectionSelector(t.Node node) {
+    List<t.TextAttribute> attrs = const [];
+    if (node is t.Element) attrs = node.attributes;
+    if (node is t.Template) attrs = node.attributes;
+    for (final a in attrs) {
+      if (a.name == 'ngProjectAs') {
+        try {
+          return CssSelector.parse(a.value).first;
+        } on Object {
+          return null;
+        }
+      }
+    }
+    if (node is t.Element || node is t.Template) return createCssSelectorFromNode(node);
+    List<t.Node>? body;
+    if (node is t.IfBlock && node.branches.isNotEmpty) body = node.branches.first.children;
+    if (node is t.ForLoopBlock) body = node.children;
+    if (node is t.SwitchBlock && node.groups.isNotEmpty) body = node.groups.first.children;
+    if (body != null) {
+      final roots = [
+        for (final c in body)
+          if (!(c is t.Comment || (c is t.Text && c.value.trim().isEmpty))) c,
+      ];
+      if (roots.length == 1 && (roots.first is t.Element || roots.first is t.Template)) {
+        return _projectionSelector(roots.first);
+      }
+    }
+    return null;
+  }
+
+  void _content(t.Content n, _Parent parent, String inj) {
+    final slot = comp.info?.contentSlots[n];
+    if (slot == null) return;
+    final cv = componentPath;
+    final project = parent.project(cv, slot);
+    final fallback = [
+      for (final c in n.children)
+        if (!(c is t.Comment || (c is t.Text && c.value.trim().isEmpty))) c,
+    ];
+    if (fallback.isEmpty) {
+      if (project != 'false') create.line('$project;');
+      return;
+    }
+    // Fallback content (`<ng-content>fallback</ng-content>`), rendered in
+    // an embedded view when nothing is projected.
+    final view = comp.newView(this, 'Fallback', _ViewKind.embedded);
+    view._inheritInjector(inj);
+    view.build(n.children, _RootParent());
+    final has = next('p');
+    create.line('final $has = $project;');
+    final anchor = next('a');
+    create.line("final $anchor = r.createComment('');");
+    final a = parent.append(anchor);
+    if (a.isNotEmpty) create.line(a);
+    final c = next('_c');
+    fields.add('late final ngx.ConditionalContainer $c;');
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, (_) => ${view.className}(this)));');
+    create.line('if (!$has) $c.branch(0);');
+  }
+
+  // ----- templates -----------------------------------------------------------
+
+  void _inheritInjector(String inj) {
+    if (inj != 'injector') injectorOverride = inj;
+  }
+
+  void _template(t.Template n, _Parent parent, String inj) {
+    final isInline = n.tagName != null && n.tagName != 'ng-template';
+    final matched = comp.match(n);
+    for (final m in matched) {
+      if (m.meta.isComponent) {
+        comp.errorAt(n.startSourceSpan, 'Components cannot be used on <ng-template>', code: 'NG0300');
+      }
+    }
+    final directives = [for (final m in matched) if (!m.meta.isComponent) m];
+    final anchor = next('a');
+    create.line("final $anchor = r.createComment('');");
+    final a = parent.append(anchor);
+    if (a.isNotEmpty) create.line(a);
+
+    final view = comp.newView(this, 'Template', _ViewKind.template);
+    final needsRef = directives.isNotEmpty || n.references.isNotEmpty;
+    String? tplRef;
+    if (needsRef) {
+      tplRef = next('_tpl');
+      fields.add('late final ngx.TemplateRef<Object?> $tplRef;');
+    }
+    final staticAttrs = isInline ? [for (final x in n.templateAttrs) if (x is t.TextAttribute) x] : n.attributes;
+    final host = _instantiate(
+      node: n,
+      native: anchor,
+      component: null,
+      directives: directives,
+      inj: inj,
+      staticAttrs: staticAttrs,
+      anchorContainer: true,
+      // The TemplateRef exists before the template's directives are created
+      // (they inject it).
+      beforeDirectives: (nodeInjector) {
+        if (tplRef == null) return;
+        create.line('$tplRef = ngx.TemplateRef<Object?>(this, (c) => ${view.className}(this, c), '
+            'elementRef: ngx.ElementRef($anchor), injector: ${nodeInjector ?? inj});');
+        if (nodeInjector != null) create.line('$nodeInjector.templateRef = $tplRef;');
+      },
+    );
+    view._inheritInjector(host.injector ?? inj);
+    // Template variables (`let-x="name"`) read from the context.
+    for (final v in n.variables) {
+      final name = v.value.isEmpty ? r'$implicit' : v.value;
+      final field = 'v\$${v.name}';
+      final read = _isIdentifier(name)
+          ? '(dynamic c) => c.$name'
+          : '(dynamic c) => null';
+      view.extraMembers.add('dynamic get $field => ngx.contextRead(context, ${dartString(name)}, $read);');
+      view.locals[v.name] = field;
+    }
+    _references(n.references, host, elementNative: null, templateRef: tplRef);
+    _staticInputs(staticAttrs, host);
+    final boundInputs = isInline ? [for (final x in n.templateAttrs) if (x is t.BoundAttribute) x] : n.inputs;
+    _inputs(n, boundInputs, host, anchor, tagName: 'ng-template');
+    _outputs(n.outputs, host, anchor, inj);
+    _preOrderHooks(host);
+    view.build(n.children, _RootParent());
+  }
+
+  static final RegExp _identifierRe = RegExp(r'^[A-Za-z_$][A-Za-z0-9_$]*$');
+  static bool _isIdentifier(String s) => _identifierRe.hasMatch(s);
+
+  // ----- control flow --------------------------------------------------------
+
+  String _anchor(_Parent parent) {
+    final anchor = next('a');
+    create.line("final $anchor = r.createComment('');");
+    final a = parent.append(anchor);
+    if (a.isNotEmpty) create.line(a);
+    return anchor;
+  }
+
+  void _ifBlock(t.IfBlock n, _Parent parent, String inj) {
+    final anchor = _anchor(parent);
+    final c = next('_c');
+    final factory = next('_if');
+    fields.add('late final ngx.ConditionalContainer $c;');
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory));');
+    final branchViews = <String>[];
+    final b = next('b');
+    update.line('final int $b;');
+    var first = true;
+    var hasElse = false;
+    for (var i = 0; i < n.branches.length; i++) {
+      final br = n.branches[i];
+      final view = comp.newView(this, 'If', _ViewKind.embedded);
+      view._inheritInjector(inj);
+      branchViews.add(view.className);
+      final expr = br.expression;
+      if (expr == null) {
+        hasElse = true;
+        update.block(first ? '' : 'else', () => update.line('$b = $i;'));
+      } else {
+        String cond;
+        final alias = br.expressionAlias;
+        if (alias != null) {
+          final f = next('_ifv');
+          final code = value(expr, inj);
+          fields.add('late var $f = $code;');
+          cond = 'ngx.truthy($f = $code)';
+          view.fields.add('late var v\$${alias.name} = declaration.$f!;');
+          view.updatePrologue.add('v\$${alias.name} = declaration.$f!;');
+          view.locals[alias.name] = 'v\$${alias.name}';
+        } else {
+          cond = condition(expr, inj);
+        }
+        update.block('${first ? '' : 'else '}if ($cond)', () => update.line('$b = $i;'));
+      }
+      first = false;
+      view.build(br.children, _RootParent());
+    }
+    if (!hasElse) {
+      if (first) {
+        update.line('$b = -1;');
+      } else {
+        update.block('else', () => update.line('$b = -1;'));
+      }
+    }
+    update.line('$c.branch($b);');
+    _branchFactory(factory, branchViews);
+  }
+
+  void _branchFactory(String name, List<String> views) {
+    final b = StringBuffer('ngx.View $name(int branch) {\n    switch (branch) {\n');
+    for (var i = 0; i < views.length; i++) {
+      b.write('      case $i:\n        return ${views[i]}(this);\n');
+    }
+    b.write("    }\n    throw StateError('unknown branch \$branch');\n  }");
+    extraMembers.add(b.toString());
+  }
+
+  void _switchBlock(t.SwitchBlock n, _Parent parent, String inj) {
+    final anchor = _anchor(parent);
+    final c = next('_c');
+    final factory = next('_sw');
+    fields.add('late final ngx.ConditionalContainer $c;');
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory));');
+    final sv = next('sw');
+    update.line('final $sv = ${value(n.expression, inj)};');
+    final b = next('b');
+    update.line('final int $b;');
+    final views = <String>[];
+    var defaultIndex = -1;
+    var first = true;
+    for (var i = 0; i < n.groups.length; i++) {
+      final g = n.groups[i];
+      final view = comp.newView(this, 'Case', _ViewKind.embedded);
+      view._inheritInjector(inj);
+      views.add(view.className);
+      final conds = <String>[];
+      for (final cs in g.cases) {
+        final expr = cs.expression;
+        if (expr == null) {
+          defaultIndex = i;
+        } else {
+          conds.add('$sv == ${value(expr, inj)}');
+        }
+      }
+      if (conds.isNotEmpty) {
+        update.block('${first ? '' : 'else '}if (${conds.join(' || ')})', () => update.line('$b = $i;'));
+        first = false;
+      }
+      view.build(g.children, _RootParent());
+    }
+    if (first) {
+      update.line('$b = $defaultIndex;');
+    } else {
+      update.block('else', () => update.line('$b = $defaultIndex;'));
+    }
+    update.line('$c.branch($b);');
+    _branchFactory(factory, views);
+  }
+
+  static const Map<String, String> _forContext = {
+    r'$index': 'index',
+    r'$count': 'count',
+    r'$first': 'first',
+    r'$last': 'last',
+    r'$even': 'even',
+    r'$odd': 'odd',
+  };
+
+  void _forBlock(t.ForLoopBlock n, _Parent parent, String inj) {
+    final anchor = _anchor(parent);
+    final cast = next('_forcast');
+    final source = value(n.expression, inj);
+    fields.add('late final $cast = ngx.caster(() => $source);');
+    final c = next('_c');
+    fields.add('late final ngx.RepeaterContainer<Object?> $c;');
+
+    final view = comp.newView(this, 'For', _ViewKind.forItem);
+    view._inheritInjector(inj);
+    final item = 'v\$${n.item.name}';
+    view.fields.add('late var $item = declaration.$cast(\$implicit);');
+    view.implicitChanged.add('$item = declaration.$cast(\$implicit);');
+    view.locals[n.item.name] = item;
+    _forContext.forEach((k, v) => view.locals[k] = v);
+    for (final v in n.contextVariables) {
+      final mapped = _forContext[v.value];
+      if (mapped != null) view.locals[v.name] = mapped;
+    }
+
+    // Track function: may read the item, $index (and its aliases) and the
+    // component.
+    final trackFn = _trackFunction(n, cast, inj);
+
+    String emptyArgs = '';
+    final empty = n.empty;
+    if (empty != null) {
+      final emptyAnchor = _anchor(parent);
+      final ec = next('_ce');
+      final ef = next('_empty');
+      final ev = comp.newView(this, 'Empty', _ViewKind.embedded);
+      ev._inheritInjector(inj);
+      fields.add('late final ngx.ConditionalContainer $ec;');
+      create.line('addContainer($ec = ngx.ConditionalContainer(this, $emptyAnchor, $ef));');
+      extraMembers.add('ngx.View $ef(int branch) => ${ev.className}(this);');
+      emptyArgs = ', emptyContainer: $ec, createEmpty: $ef';
+      ev.build(empty.children, _RootParent());
+    }
+    create.line('addContainer($c = ngx.RepeaterContainer<Object?>(this, $anchor, $trackFn, '
+        '(item, i, n) => ${view.className}(this, item, i, n)$emptyArgs));');
+    update.line('$c.update($source);');
+    view.build(n.children, _RootParent());
+  }
+
+  String _trackFunction(t.ForLoopBlock n, String cast, String inj) {
+    final track = n.trackBy;
+    if (track == null) return '(i, item) => item';
+    final ast = _unwrap(track);
+    if (ast is e.PropertyRead && ast.receiver is e.ImplicitReceiver) {
+      if (ast.name == n.item.name) return '(i, item) => item';
+      if (ast.name == r'$index' ||
+          n.contextVariables.any((v) => v.name == ast.name && v.value == r'$index')) {
+        return '(i, item) => i';
+      }
+    }
+    final names = <String, String>{n.item.name: '$cast(\$\$item)', r'$index': r'$$i'};
+    for (final v in n.contextVariables) {
+      if (v.value == r'$index') names[v.name] = r'$$i';
+    }
+    final trackScope = _TrackScope(this, inj, names);
+    final code = ExpressionTranslator(trackScope).value(track);
+    return '(\$\$i, \$\$item) => $code';
+  }
+
+  void _let(t.LetDeclaration n, String inj) {
+    final field = 'v\$${n.name}';
+    if (locals.containsKey(n.name)) {
+      comp.errorAt(n.sourceSpan, 'Cannot declare @let called \'${n.name}\' as there is another symbol in the template with the same name.',
+          code: 'NG8017');
+    }
+    final code = value(n.value, inj);
+    locals[n.name] = field;
+    fields.add('late var $field = $code;');
+    update.line('$field = $code;');
+  }
+
+  // ----- emission ------------------------------------------------------------
+
+  void emit(CodeWriter out) {
+    out.block('final class $className extends $baseClass', () {
+      out.line(constructor);
+      out.blank();
+      if (kind != _ViewKind.component) {
+        out.line('${comp.className} get ctx => declaration.ctx;');
+        final io = injectorOverride;
+        if (io != null) {
+          out.line('@override');
+          out.line('ngx.Injector get injector => declaration.$io;');
+        }
+      }
+      for (final f in fields) {
+        out.line(f);
+      }
+      for (final m in extraMembers) {
+        out.line(m);
+      }
+      if (implicitChanged.isNotEmpty) {
+        out.line('@override');
+        out.block('void implicitChanged()', () {
+          for (final l in implicitChanged) {
+            out.line(l);
+          }
+        });
+      }
+      out.blank();
+      out.line('@override');
+      out.block('void createView()', () {
+        out.line('final r = renderer;');
+        if (kind == _ViewKind.component) out.line('final host = hostElement;');
+        out.raw(_indent(create.toString(), '    '));
+      });
+      final updateCode = update.toString();
+      if (updateCode.trim().isNotEmpty || updatePrologue.isNotEmpty) {
+        out.blank();
+        out.line('@override');
+        out.block('void updateView()', () {
+          out.line('final r = renderer;');
+          out.line('final ctx = this.ctx;');
+          for (final l in updatePrologue) {
+            out.line(l);
+          }
+          out.raw(_indent(updateCode, '    '));
+        });
+      }
+    });
+  }
+
+  static String _indent(String code, String prefix) {
+    if (code.isEmpty) return '';
+    final b = StringBuffer();
+    for (final line in code.split('\n')) {
+      if (line.isEmpty) continue;
+      b
+        ..write(prefix)
+        ..writeln(line);
+    }
+    return b.toString();
+  }
+}
+
+/// Directives and component instantiated on one node.
+class _Host {
+  _Host(this.component, this.directives);
+  final ScopeEntry<DirectiveMeta>? component;
+  final List<ScopeEntry<DirectiveMeta>> directives;
+  String? componentField;
+
+  /// Code of the node injector (null when the node has none).
+  String? injector;
+
+  /// Directive → (instance field, DirectiveRef field).
+  final Map<ScopeEntry<DirectiveMeta>, (String, String?)> directiveFields = {};
+
+  Iterable<ScopeEntry<DirectiveMeta>> get all sync* {
+    if (component != null) yield component!;
+    yield* directives;
+  }
+
+  String instanceOf(ScopeEntry<DirectiveMeta> d) =>
+      identical(d, component) ? '$componentField.instance' : directiveFields[d]!.$1;
+}
+
+// ---------------------------------------------------------------------------
+// Expression scopes
+// ---------------------------------------------------------------------------
+
+class _Scope implements ExpressionScope {
+  _Scope(this.view, this.injector, this.eventVar);
+
+  final _View view;
+
+  /// Injector code at the expression's location (for pipes).
+  final String injector;
+
+  @override
+  final String? eventVar;
+
+  @override
+  String get contextExpr => 'ctx';
+
+  @override
+  String? resolveLocal(String name) => view.resolve(name);
+
+  @override
+  String? memberType(String name) => ViewGenerator.memberType(view.comp.meta, name);
+
+  @override
+  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast) {
+    final entry = view.comp.scope.pipes[name];
+    if (entry == null) {
+      view.comp.diagnostic(ast.sourceSpan.start, ast.sourceSpan.end, "No pipe found with name '$name'.", code: 'NG8004');
+      return 'null';
+    }
+    final p = view.next('_p');
+    view.fields.add('late final $p = ngx.instantiatePipe(${entry.defRef}, $injector, this);');
+    final args = [valueCode, ...argCodes];
+    if (!entry.meta.pure) return '$p.transform(${args.join(', ')})';
+    final n = args.length;
+    if (n <= 4) {
+      final pf = view.next('_pp');
+      view.fields.add('late final $pf = ngx.Pure$n($p.transform);');
+      return '$pf(${args.join(', ')})';
+    }
+    final slot = view.next('_pp');
+    view.fields.add('final $slot = ngx.PureSlot();');
+    final params = [for (var i = 0; i < n; i++) 'a[$i] as dynamic'];
+    return 'ngx.pureFunctionV($slot, [${args.join(', ')}], (a) => $p.transform(${params.join(', ')}))';
+  }
+
+  @override
+  String pureFunction(List<String> argCodes, String Function(List<String> params) build) {
+    final slot = view.next('_pf');
+    view.fields.add('final $slot = ngx.PureSlot();');
+    final n = argCodes.length;
+    if (n >= 1 && n <= 4) {
+      final params = [for (var i = 0; i < n; i++) 'a$i'];
+      return 'ngx.pureFunction$n($slot, ${argCodes.join(', ')}, (${params.join(', ')}) => ${build(params)})';
+    }
+    final params = [for (var i = 0; i < n; i++) 'a[$i]'];
+    return 'ngx.pureFunctionV($slot, [${argCodes.join(', ')}], (a) => ${build(params)})';
+  }
+
+  @override
+  void error(String message, e.AST ast) =>
+      view.comp.diagnostic(ast.sourceSpan.start, ast.sourceSpan.end, message, code: 'NG8000');
+}
+
+/// Scope of a `@for` track expression: only the item, `$index` (and its
+/// aliases) and component members are visible (Angular's restriction).
+class _TrackScope extends _Scope {
+  _TrackScope(_View view, String injector, this.names) : super(view, injector, null);
+  final Map<String, String> names;
+
+  @override
+  String? resolveLocal(String name) {
+    final n = names[name];
+    if (n != null) return n;
+    if (view.resolve(name) != null) {
+      view.comp.diagnostic(0, 0,
+          "Cannot access '$name' inside of a track expression. Only the loop item, \$index and component "
+          'properties are allowed.',
+          code: 'NG8000');
+    }
+    return null;
+  }
+
+  @override
+  String pureFunction(List<String> argCodes, String Function(List<String> params) build) =>
+      build(argCodes);
+}
+
+// ---------------------------------------------------------------------------
+// Host bindings
+// ---------------------------------------------------------------------------
+
+class _HostBindingsCompiler {
+  _HostBindingsCompiler(this.gen, this.meta, this.diagnostics);
+
+  final ViewGenerator gen;
+  final DirectiveMeta meta;
+  final List<NgxDiagnostic> diagnostics;
+
+  void _error(String message) => diagnostics.add(NgxDiagnostic(
+      meta.library, meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
+      code: 'NG8000'));
+
+  String compile(CodeWriter out) {
+    final name = '_${meta.name}\$HostBindings';
+    final host = meta.host;
+    final file = ParseSourceFile('', '${meta.library.uri}#${meta.name}');
+    final loc = ParseLocation(file, 0, 0, 0);
+    final span = ParseSourceSpan(loc, loc);
+    final parser = makeBindingParser();
+    final props = parser.createBoundHostProperties(host.properties, span) ?? const [];
+    final events = parser.createDirectiveHostEventAsts(host.listeners, span) ?? const [];
+    for (final err in parser.errors) {
+      _error(err.msg);
+    }
+    final scope = _HostScope(this);
+    final create = CodeWriter();
+    final update = CodeWriter();
+    final fields = <String>[];
+    var n = 0;
+
+    // Static host attributes; classes and styles merge with the element's
+    // (Angular's host attribute merging).
+    host.attributes.forEach((attr, value) {
+      if (attr == 'class') {
+        for (final c in value.trim().split(RegExp(r'\s+'))) {
+          if (c.isNotEmpty) create.line('r.addClass(hostElement, ${dartString(c)});');
+        }
+      } else if (attr == 'style') {
+        create.line('ngx.parseStyle(${dartString(value)}).forEach((k, v) => ngx.setStyleProperty(r, hostElement, k, v));');
+      } else {
+        create.line('r.setAttribute(hostElement, ${dartString(attr)}, ${dartString(value)});');
+      }
+    });
+
+    for (final ev in events) {
+      if (ev.type != e.ParsedEventType.Regular) {
+        _error('animation listeners are not supported yet');
+        continue;
+      }
+      final tr = ExpressionTranslator(_HostScope(this, eventVar: r'$event'));
+      final body = tr.statements(ev.handler).join(' ');
+      final target = ev.targetOrPhase == null ? 'hostElement' : dartString(ev.targetOrPhase!);
+      create.line('view.listen($target, ${dartString(ev.name)}, (\$event) { $body });');
+    }
+
+    String? classStyling;
+    String? styleStyling;
+    for (final p in props) {
+      final bound = parser.createBoundElementProperty(meta.selector, p, true, false);
+      final tr = ExpressionTranslator(scope);
+      void bind(String code, String Function(String v) apply) {
+        final b = '_b${n++}';
+        fields.add('Object? $b = ngx.unset;');
+        final v = 'v${n++}';
+        update.line('final $v = $code;');
+        update.block('if (ngx.bindingUpdated($b, $v))', () {
+          update.line(apply(v));
+          update.line('$b = $v;');
+        });
+      }
+
+      switch (bound.type) {
+        case e.BindingType.Property:
+        case e.BindingType.TwoWay:
+          if (bound.name == 'class') {
+            classStyling ??= '_cls';
+            update.line('($classStyling ??= ngx.ClassStyling(r, hostElement, \'\')).setMap(${tr.value(bound.value)});');
+            continue;
+          }
+          if (bound.name == 'style') {
+            styleStyling ??= '_sty';
+            update.line('($styleStyling ??= ngx.StyleStyling(r, hostElement, \'\')).setMap(${tr.value(bound.value)});');
+            continue;
+          }
+          final prop = gen._registry.getMappedPropName(bound.name);
+          final code = _sanitize(bound.securityContext, tr.value(bound.value));
+          bind(code, (v) => 'r.setProperty(hostElement, ${dartString(prop)}, $v);');
+        case e.BindingType.Attribute:
+          final code = _sanitize(bound.securityContext, tr.value(bound.value));
+          bind(code, (v) => 'ngx.setAttributeValue(r, hostElement, ${dartString(bound.name)}, $v);');
+        case e.BindingType.Class:
+          bind(tr.condition(bound.value), (v) =>
+              'if ($v) { r.addClass(hostElement, ${dartString(bound.name)}); } else { r.removeClass(hostElement, ${dartString(bound.name)}); }');
+        case e.BindingType.Style:
+          final unit = bound.unit == null ? '' : ', ${dartString(bound.unit!)}';
+          bind(tr.value(bound.value), (v) => 'ngx.applyStyleProp(r, hostElement, ${dartString(bound.name)}, $v$unit);');
+        case e.BindingType.LegacyAnimation:
+        case e.BindingType.Animation:
+          _error('animation bindings are not supported yet');
+      }
+    }
+    if (classStyling != null) {
+      fields.add('ngx.ClassStyling? $classStyling;');
+      update.line('$classStyling!.apply();');
+    }
+    if (styleStyling != null) {
+      fields.add('ngx.StyleStyling? $styleStyling;');
+      update.line('$styleStyling!.apply();');
+    }
+    fields.addAll(scope.fields);
+
+    out.block('final class $name extends ngx.HostBindings<${meta.name}>', () {
+      for (final f in fields) {
+        out.line(f);
+      }
+      if (create.toString().isNotEmpty) {
+        out.line('@override');
+        out.block('void create(${meta.name} instance, Object hostElement, ngx.View view)', () {
+          out.line('final r = view.renderer;');
+          out.raw(_View._indent(create.toString(), '    '));
+        });
+      }
+      if (update.toString().isNotEmpty) {
+        out.line('@override');
+        out.block('void update(${meta.name} instance, Object hostElement, ngx.View view)', () {
+          out.line('final r = view.renderer;');
+          out.raw(_View._indent(update.toString(), '    '));
+        });
+      }
+    });
+    out.blank();
+    return name;
+  }
+
+  String _sanitize(SecurityContext context, String code) {
+    switch (context) {
+      case SecurityContext.NONE:
+        return code;
+      case SecurityContext.HTML:
+        return 'ngx.sanitizeHtml($code)';
+      case SecurityContext.STYLE:
+        return 'ngx.sanitizeStyle($code)';
+      case SecurityContext.SCRIPT:
+        return 'ngx.sanitizeScript($code)';
+      case SecurityContext.URL:
+        return 'ngx.sanitizeUrl($code)';
+      case SecurityContext.RESOURCE_URL:
+        return 'ngx.sanitizeResourceUrl($code)';
+      case SecurityContext.ATTRIBUTE_NO_BINDING:
+        _error('binding to this attribute is not allowed for security reasons');
+        return code;
+    }
+  }
+}
+
+class _HostScope implements ExpressionScope {
+  _HostScope(this.compiler, {this.eventVar});
+  final _HostBindingsCompiler compiler;
+  final List<String> fields = [];
+  int _n = 0;
+
+  @override
+  final String? eventVar;
+
+  @override
+  String get contextExpr => 'instance';
+
+  @override
+  String? resolveLocal(String name) => null;
+
+  @override
+  String? memberType(String name) => ViewGenerator.memberType(compiler.meta, name);
+
+  @override
+  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast) {
+    compiler._error('pipes are not allowed in host bindings');
+    return 'null';
+  }
+
+  @override
+  String pureFunction(List<String> argCodes, String Function(List<String> params) build) {
+    final slot = '_pf${_n++}';
+    fields.add('final $slot = ngx.PureSlot();');
+    final n = argCodes.length;
+    if (n >= 1 && n <= 4) {
+      final params = [for (var i = 0; i < n; i++) 'a$i'];
+      return 'ngx.pureFunction$n($slot, ${argCodes.join(', ')}, (${params.join(', ')}) => ${build(params)})';
+    }
+    final params = [for (var i = 0; i < n; i++) 'a[$i]'];
+    return 'ngx.pureFunctionV($slot, [${argCodes.join(', ')}], (a) => ${build(params)})';
+  }
+
+  @override
+  void error(String message, e.AST ast) => compiler._error(message);
+}

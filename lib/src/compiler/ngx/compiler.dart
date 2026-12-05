@@ -16,9 +16,27 @@ import 'program.dart';
 /// Generates the views of one component. Implemented by
 /// `codegen/view_generator.dart`; injected to keep this layer independent.
 abstract class TemplateCompiler {
-  /// Emits the component's view classes into [out] and returns the name of
-  /// the view class used by the component definition.
-  String compileComponent(ComponentMeta meta, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics);
+  /// Emits the component's view classes into [out].
+  CompiledTemplate compileComponent(
+      ComponentMeta meta, String componentId, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics);
+
+  /// Emits the host bindings of a directive or component as a
+  /// `HostBindings` subclass and returns its name, or null when it has none.
+  String? compileHostBindings(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics);
+}
+
+/// Result of compiling a component's template and styles.
+class CompiledTemplate {
+  CompiledTemplate(this.viewClass, this.ngContentSelectors, this.styles);
+
+  /// Name of the component view class.
+  final String viewClass;
+
+  /// Selectors of the `<ng-content>` slots, in slot order.
+  final List<String> ngContentSelectors;
+
+  /// Component styles, already scoped for the component's encapsulation.
+  final List<String> styles;
 }
 
 /// A directive/component/pipe visible from a component's template, with the
@@ -36,7 +54,11 @@ class ScopeEntry<M extends ClassMeta> {
   final String sourcePrefix;
 
   String get defRef => '$generatedPrefix${meta.name}${meta is PipeMeta ? 'NgPipe' : 'NgDef'}';
-  String get classRef => '$sourcePrefix${meta.name}';
+
+  /// The class, reached through the generated library (which re-exports its
+  /// source library), so it is nameable even when the component imports it
+  /// indirectly (importable arrays).
+  String get classRef => '$generatedPrefix${meta.name}';
 }
 
 /// Template scope of a component: the directives and pipes it imports.
@@ -203,6 +225,9 @@ class _LibraryEmitter {
     for (final g in gen) {
       out.line("import '${g.key}' as ${g.value};");
     }
+    // Re-export the source so other generated libraries reach its classes
+    // through the prefix they already use for its definitions.
+    out.line("export '${Uri.file(lib.path).pathSegments.last}';");
     out
       ..blank()
       ..raw(body.toString());
@@ -253,6 +278,7 @@ class _LibraryEmitter {
   }
 
   void _emitInjectable(InjectableMeta m, CodeWriter w) {
+    if (!_checkPublic(m)) return;
     w.line('const ${m.name}NgInjectable = ngx.InjectableDef<${m.name}>(');
     w.indent(() {
       w.line('token: ${m.name},');
@@ -264,12 +290,23 @@ class _LibraryEmitter {
   }
 
   void _emitPipe(PipeMeta m, CodeWriter w) {
+    if (!_checkPublic(m)) return;
     w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
     w.line('const ${m.name}NgPipe = ngx.PipeDef<${m.name}>(type: ${m.name}, name: ${_str(m.pipeName)}, '
         'factory: _${m.name}\$factory, pure: ${m.pure});');
   }
 
+  bool _checkPublic(ClassMeta m) {
+    if (!m.name.startsWith('_')) return true;
+    diagnostics.add(NgxDiagnostic(lib, m.classInfo.nameOffset, m.classInfo.nameOffset + m.name.length,
+        "'${m.name}' must be a public class: ngx generates its definition in a separate library",
+        code: 'NGX0001'));
+    return false;
+  }
+
   void _emitDirective(DirectiveMeta m, CodeWriter w) {
+    if (!_checkPublic(m)) return;
+    final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
     w.line('const ${m.name}NgDef = ngx.DirectiveDef<${m.name}>(');
     w.indent(() {
@@ -279,6 +316,7 @@ class _LibraryEmitter {
       _emitIoMaps(m, w);
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
+      if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
     });
     w.line(');');
     _emitSetInput(m, w);
@@ -316,16 +354,27 @@ class _LibraryEmitter {
   }
 
   void _emitComponent(ComponentMeta m, CodeWriter w) {
+    if (!_checkPublic(m)) return;
     final scope = _resolveScope(m);
-    final viewClass = compiler.templates.compileComponent(m, scope, w, diagnostics);
+    final id = componentId(m);
+    final compiled = compiler.templates.compileComponent(m, id, scope, w, diagnostics);
+    final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
     w.line('const ${m.name}NgDef = ngx.ComponentDef<${m.name}>(');
     w.indent(() {
       w.line('type: ${m.name},');
       w.line('selector: ${_str(m.selector ?? 'ng-component')},');
       w.line('factory: _${m.name}\$factory,');
-      w.line('template: $viewClass.new,');
-      w.line('id: ${_str(componentId(m))},');
+      w.line('template: ${compiled.viewClass}.new,');
+      w.line('id: ${_str(id)},');
+      if (compiled.ngContentSelectors.isNotEmpty) {
+        w.line('ngContentSelectors: [${compiled.ngContentSelectors.map(_str).join(', ')}],');
+      }
+      if (compiled.styles.isNotEmpty) {
+        w.line('styles: [${compiled.styles.map(_str).join(', ')}],');
+      }
+      w.line('encapsulation: ngx.ViewEncapsulation.${m.encapsulation.name},');
+      if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
       _emitIoMaps(m, w);
       if (m.onPush) w.line('onPush: true,');
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');

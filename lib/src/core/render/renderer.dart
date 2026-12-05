@@ -63,6 +63,10 @@ abstract class Renderer {
   /// Called by the framework when a component with styles is first rendered.
   /// The renderer adds the styles to the document once per [componentId].
   void registerStyles(String componentId, List<String> styles) {}
+
+  /// A typed handle to [element], the value of a template reference to a
+  /// plain element (`<input #box>` → `box.value`, `box.focus()`).
+  ElementHandle elementHandle(Object element);
 }
 
 /// Platform-neutral view of a DOM event, typed for use in templates as
@@ -103,4 +107,34 @@ abstract class DomEventTarget {
 
   /// The underlying platform node.
   Object get native;
+}
+
+/// Platform-neutral handle to an element, the static type of template
+/// references to plain elements (Angular types them as the DOM element; Dart
+/// templates go through this interface so the same compiled template runs in
+/// the browser and on the server). [native] gives the platform node
+/// (`web.Element` in the browser) for anything not covered here.
+abstract class ElementHandle implements DomEventTarget {
+  @override
+  String get value;
+  set value(String value);
+  @override
+  bool get checked;
+  set checked(bool value);
+  bool get disabled;
+  set disabled(bool value);
+  String get textContent;
+  set textContent(String value);
+  String get tagName;
+  String get id;
+  void setAttribute(String name, String value);
+  void removeAttribute(String name);
+  bool hasAttribute(String name);
+  void focus();
+  void blur();
+  void click();
+
+  /// Selects the text of an input/textarea.
+  void select();
+  void scrollIntoView();
 }
