@@ -24,7 +24,7 @@ import '../../core/view/view.dart' show EmbeddedViewRef, View;
 @Directive(selector: '[ngTemplateOutlet]')
 class NgTemplateOutlet<C> implements OnChanges {
   NgTemplateOutlet()
-      : injector = getCurrentInjector()!,
+      : injector = inject<Injector>(Injector),
         _viewContainerRef = inject<ViewContainerRef>(ViewContainerRef);
 
   EmbeddedViewRef<Object?>? _viewRef;
@@ -45,8 +45,6 @@ class NgTemplateOutlet<C> implements OnChanges {
   Object? ngTemplateOutletInjector;
 
   /// The node injector of the outlet (Angular's `inject(Injector)`).
-  // TODO(core): NodeInjector does not resolve the `Injector` token to
-  // itself; the current injector during construction is that node injector.
   final Injector injector;
 
   final ViewContainerRef _viewContainerRef;
@@ -84,8 +82,6 @@ class NgTemplateOutlet<C> implements OnChanges {
 
   /// Gets the injector to use for the template outlet based on
   /// `ngTemplateOutletInjector`.
-  // TODO(core): `TemplateRef.createEmbeddedView` ignores its injector
-  // argument, so the injector is forwarded but has no effect yet.
   Injector? _getInjector() {
     final outletInjector = ngTemplateOutletInjector;
     if (outletInjector == 'outlet') return injector;

@@ -770,6 +770,35 @@ class ComponentDef<C> {
   final Type type;
   final String selector;
 
+  /// Creates a component from this definition (Angular's
+  /// `ComponentFactory.create`), with the definition's own type argument:
+  /// callers holding a `ComponentDef<Object?>` (routing, dynamic creation)
+  /// cannot call `ComponentRef.create<Object?>`, which reads the function
+  /// fields of the definition through `ComponentDef<Object?>`.
+  ComponentRef<C> create({
+    required Renderer renderer,
+    required Object hostElement,
+    required Injector parentInjector,
+    View? parentView,
+    List<List<Object>>? projectableNodes,
+    ErrorHandler? errorHandler,
+    ChangeDetectionScheduler? scheduler,
+    bool deferView = false,
+    Map<String, String>? attributes,
+    List<Object>? hostProviders,
+  }) =>
+      ComponentRef.create<C>(this,
+          renderer: renderer,
+          hostElement: hostElement,
+          parentInjector: parentInjector,
+          parentView: parentView,
+          projectableNodes: projectableNodes,
+          errorHandler: errorHandler,
+          scheduler: scheduler,
+          deferView: deferView,
+          attributes: attributes,
+          hostProviders: hostProviders);
+
   /// Registers the injectables reachable from this component's library
   /// (generated `ngxInit`). Called before the component is first created.
   final void Function()? ngxInit;
@@ -1121,6 +1150,10 @@ class ComponentRef<C> {
   void destroy() {
     if (_destroyed) return;
     _destroyed = true;
+    // Like Angular's RootViewRef.destroy: the root view leaves its
+    // container (or the application) with the component.
+    final root = rootView;
+    if (root != null && !root.destroyed) root.destroy();
     hostView.destroyInternal();
     final i = instance;
     if (i is OnDestroy) i.ngOnDestroy();
