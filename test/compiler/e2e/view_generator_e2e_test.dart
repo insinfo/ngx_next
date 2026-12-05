@@ -111,4 +111,30 @@ void main() {
     expect(head, contains('<style'));
     expect(head, matches(RegExp(r'h1\[_ngcontent-c[0-9a-z]+\]')));
   });
+
+  test('incremental builds pick up template edits', () {
+    final builder = Builder(BuildOptions(root: dir, dirs: const ['lib', 'bin'], printDiagnostics: false));
+    final first = builder.build();
+    expect(first.errors, 0);
+    expect(first.writtenFiles, 0, reason: 'outputs are up to date');
+    final app = File('${dir.path}/lib/app.dart');
+    final original = app.readAsStringSync();
+    const anchor = "template: '''\n";
+    expect(original, contains(anchor));
+    try {
+      app.writeAsStringSync(original.replaceFirst(anchor, '$anchor<no-such-element></no-such-element>\n'));
+      final broken = builder.build(changedPaths: {app.path});
+      expect(broken.diagnostics.map((d) => d.code), contains('NG8001'));
+      app.writeAsStringSync(original.replaceFirst(anchor, '$anchor<b>new</b>\n'));
+      final edited = builder.build(changedPaths: {app.path});
+      expect(edited.errors, 0, reason: '${edited.diagnostics}');
+      expect(edited.writtenPaths, [endsWith('app.ngx.dart')]);
+      expect(File(edited.writtenPaths.single).readAsStringSync(), contains("'new'"));
+    } finally {
+      app.writeAsStringSync(original);
+    }
+    final restored = builder.build(changedPaths: {app.path});
+    expect(restored.errors, 0);
+    expect(restored.writtenPaths, hasLength(1));
+  });
 }
