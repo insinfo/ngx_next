@@ -31,9 +31,11 @@ const Map<String, String> _types = {
   'pdf': 'application/pdf',
 };
 
-/// Content type for [path] by extension (`application/octet-stream` if unknown).
+/// Content type for [path] (a URL path or a file path) by extension
+/// (`application/octet-stream` if unknown).
 String contentTypeFor(String path) {
-  final slash = path.lastIndexOf('/');
+  // Both separators: Windows file paths use backslashes.
+  final slash = path.lastIndexOf(RegExp(r'[\\/]'));
   final dot = path.lastIndexOf('.');
   if (dot <= slash) return 'application/octet-stream';
   return _types[path.substring(dot + 1).toLowerCase()] ?? 'application/octet-stream';

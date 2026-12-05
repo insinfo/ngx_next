@@ -12,7 +12,9 @@ void main() {
     final dir = createProject(NewProjectOptions(name: 'my_app', path: '/src/ngx_next/', parent: parent.path));
     String read(String p) => File('${dir.path}/$p').readAsStringSync();
     expect(read('pubspec.yaml'), contains("name: my_app"));
-    expect(read('pubspec.yaml'), contains("  ngx_next:\n    path: '/src/ngx_next'"));
+    // On Windows `/src/ngx_next` is rooted on the current drive.
+    final expected = Platform.isWindows ? '${Directory.current.path.substring(0, 2).toUpperCase()}/src/ngx_next' : '/src/ngx_next';
+    expect(read('pubspec.yaml'), contains("  ngx_next:\n    path: '$expected'"));
     expect(read('pubspec.yaml'), contains("sdk: '>=3.6.2 <4.0.0'"));
     expect(read('web/index.html'), contains('<script defer src="main.dart.js"></script>'));
     expect(read('web/index.html'), contains('<app-root></app-root>'));
@@ -23,6 +25,18 @@ void main() {
     expect(read('bin/server.dart'), contains("Platform.environment['PORT']"));
     expect(read('bin/server.dart'), contains("stderr.writeln('SSR failed for \${request.uri}: \$e\\n\$st');"));
     expect(read('.gitignore'), contains('*.ngx.dart'));
+  });
+
+  test('relative paths are absolute and written with forward slashes', () {
+    final pkg = Directory('${parent.path}/pkgs/ngx_next')..createSync(recursive: true);
+    final dir = createProject(NewProjectOptions(
+        name: 'rel', path: '${parent.path}${Platform.pathSeparator}pkgs${Platform.pathSeparator}.${Platform.pathSeparator}ngx_next', parent: parent.path));
+    final pubspec = File('${dir.path}/pubspec.yaml').readAsStringSync();
+    final path = RegExp(r"^    path: '(.*)'$", multiLine: true).firstMatch(pubspec)![1]!;
+    expect(path, isNot(contains(r'\')));
+    expect(path, isNot(contains('/./')));
+    expect(path, endsWith('/pkgs/ngx_next'));
+    expect(Directory(path).resolveSymbolicLinksSync(), pkg.resolveSymbolicLinksSync());
   });
 
   test('git dependency with ref', () {

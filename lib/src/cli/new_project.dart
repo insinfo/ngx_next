@@ -2,6 +2,8 @@
 import 'dart:io';
 import 'dart:isolate';
 
+import 'paths.dart';
+
 const String newUsage = '''
 Usage: ngx new <name> [options]
 
@@ -151,8 +153,10 @@ Directory createProject(NewProjectOptions o) {
       if (o.ref != null) '      ref: ${o.ref}',
     ].join('\n');
   } else {
-    var p = Directory(o.path!).absolute.path;
-    if (p.endsWith('/')) p = p.substring(0, p.length - 1);
+    // Absolute (a Windows path rooted without a drive, `\src`, gets the
+    // current drive) and with `/` separators, which pub accepts on every
+    // platform and which need no escaping in YAML.
+    final p = toPosixPath(absolutePath(o.path!));
     dependency = '  ngx_next:\n    path: ${_yamlString(p)}';
   }
   final files = <String, String>{
@@ -270,7 +274,7 @@ ngx build                          # generate *.ngx.dart files
 ''',
   };
   for (final e in files.entries) {
-    final f = File('${dir.path}/${e.key}');
+    final f = File(joinPath(dir.path, e.key));
     f.parent.createSync(recursive: true);
     f.writeAsStringSync(e.value);
   }

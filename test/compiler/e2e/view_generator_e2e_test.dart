@@ -135,7 +135,8 @@ void main() {
     expect(first.writtenFiles, 0, reason: 'outputs are up to date');
     final app = File('${dir.path}/lib/app.dart');
     final original = app.readAsStringSync();
-    const anchor = "template: '''\n";
+    // The checkout may use CRLF line endings (git autocrlf on Windows).
+    final anchor = "template: '''${original.contains('\r\n') ? '\r\n' : '\n'}";
     expect(original, contains(anchor));
     try {
       app.writeAsStringSync(original.replaceFirst(anchor, '$anchor<no-such-element></no-such-element>\n'));

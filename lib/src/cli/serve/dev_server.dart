@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../paths.dart';
 import 'build_step.dart';
 import 'client_script.dart';
 import 'diagnostics.dart';
@@ -29,18 +30,24 @@ import 'web_compiler.dart';
 // bin/ of the root package are watched.
 // TODO(serve): `--proxy-config` (API proxying) and HTTPS (`--ssl`) as in
 // `ng serve`.
-// TODO(serve): Windows is untested; paths are joined with '/'.
 
+/// Paths are normalized ([normalizePath]): platform separators, no `.`
+/// segments, so they compare equal to the paths the file watcher reports.
 class ServeConfig {
   ServeConfig({
-    required this.root,
-    required this.webDir,
-    required this.entry,
+    required String root,
+    required String webDir,
+    required String entry,
     this.host = 'localhost',
     this.port = 4200,
     List<String>? watchDirs,
     this.debounce = const Duration(milliseconds: 40),
-  }) : watchDirs = watchDirs ?? ['$root/lib', webDir, '$root/bin'];
+  })  : root = normalizePath(root),
+        webDir = normalizePath(webDir),
+        entry = normalizePath(entry),
+        watchDirs = [
+          for (final d in watchDirs ?? [joinPath(root, 'lib'), webDir, joinPath(root, 'bin')]) normalizePath(d),
+        ];
 
   /// Absolute, symlink-resolved package root.
   final String root;
@@ -174,10 +181,11 @@ class DevServer {
     _rebuilds.add(report);
   }
 
-  /// Queues changed absolute [paths] for the next rebuild. The returned
-  /// future completes when the queue has been drained.
+  /// Queues changed absolute [paths] for the next rebuild (they are
+  /// normalized, see [normalizePath]). The returned future completes when
+  /// the queue has been drained.
   Future<void> onChanges(Set<String> paths) {
-    _queued.addAll(paths);
+    _queued.addAll(paths.map(normalizePath));
     return _draining ??= () async {
       try {
         while (_queued.isNotEmpty) {
@@ -191,16 +199,18 @@ class DevServer {
     }();
   }
 
-  bool _isUnder(String path, String dir) => path.startsWith(dir.endsWith('/') ? dir : '$dir/');
-
   Future<void> _rebuild(Set<String> paths) async {
     final sw = Stopwatch()..start();
     final hadErrors = hasErrors;
 
     // 1. Global stylesheets: hot swap first, before anything slow.
-    final css = [for (final p in paths) if (_isUnder(p, config.webDir) && p.endsWith('.css')) p];
-    for (final p in css) {
-      final urlPath = '/${p.substring(config.webDir.length + 1).replaceAll(r'\', '/')}';
+    final css = [
+      for (final p in paths)
+        if (p.endsWith('.css'))
+          if (relativePathWithin(p, config.webDir) case final rel? when rel.isNotEmpty) rel,
+    ];
+    for (final rel in css) {
+      final urlPath = '/$rel';
       _hub.broadcast('css', {'path': urlPath, 'version': ++_cssVersion});
       logger.info('ngx serve: hot-swapped $urlPath');
     }
@@ -224,7 +234,7 @@ class DevServer {
         compiled = await compiler.recompile(dartChanged);
         _compileDiagnostics = compiled.diagnostics;
       }
-      final staticChanged = paths.any((p) => _isUnder(p, config.webDir) && !p.endsWith('.dart') && !p.endsWith('.css'));
+      final staticChanged = paths.any((p) => !p.endsWith('.dart') && !p.endsWith('.css') && isWithinPath(p, config.webDir));
 
       // 4. Report. Only template/web compile errors block the reload and
       //    the SSR restart (a broken SSR server must be restartable).
@@ -321,7 +331,9 @@ class DevServer {
       await res.close();
       return;
     }
-    if (req.uri.pathSegments.any((s) => s == '..' || s.contains(r'\'))) {
+    // Each segment must name an entry inside web/ (no `..`, no backslash,
+    // and on Windows no drive, stream or device name).
+    if (req.uri.pathSegments.any((s) => s.isNotEmpty && (s.contains(r'\') || !isSafeRelativePath(s)))) {
       return _status(req, HttpStatus.badRequest);
     }
     final isRead = req.method == 'GET' || req.method == 'HEAD';
@@ -355,7 +367,7 @@ class DevServer {
     // SPA fallback: client-side routes get index.html.
     final last = req.uri.pathSegments.isEmpty ? '' : req.uri.pathSegments.last;
     if (_acceptsHtml(req) && !last.contains('.')) {
-      final index = File('${config.webDir}/index.html');
+      final index = File(joinPath(config.webDir, 'index.html'));
       if (index.existsSync()) {
         await _idle;
         return _sendHtml(req, index);
@@ -368,11 +380,13 @@ class DevServer {
   File? _staticFile(String path) {
     var rel = Uri.decodeComponent(path);
     if (rel.endsWith('/')) rel = '${rel}index.html';
-    final f = File('${config.webDir}$rel');
+    // Segments were validated by _handle; concatenating (not joining)
+    // keeps the result inside web/.
+    final f = File(normalizePath('${config.webDir}/$rel'));
     final type = FileSystemEntity.typeSync(f.path);
     if (type == FileSystemEntityType.file) return f;
     if (type == FileSystemEntityType.directory) {
-      final index = File('${f.path}/index.html');
+      final index = File(joinPath(f.path, 'index.html'));
       if (index.existsSync()) return index;
     }
     return null;

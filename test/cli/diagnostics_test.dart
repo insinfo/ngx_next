@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ngx_next/src/cli/serve/diagnostics.dart';
 import 'package:test/test.dart';
 
@@ -58,6 +60,29 @@ lib/a.dart:2:7: Context: Previous declaration of 'x'.
     test('absolute paths are made relative to the root', () {
       final d = parseCfeDiagnostics('/work/app/lib/a.dart:2:1: Error: Boom.\n', source: 'ssr', root: '/work/app');
       expect(d.single.file, 'lib/a.dart');
+    });
+
+    test('relativizePath: separators, drive letters and file URIs', () {
+      // POSIX.
+      expect(relativizePath('/work/app/lib/a.dart', '/work/app', windows: false), 'lib/a.dart');
+      expect(relativizePath('file:///work/app/lib/a.dart', '/work/app/', windows: false), 'lib/a.dart');
+      expect(relativizePath('/elsewhere/a.dart', '/work/app', windows: false), '/elsewhere/a.dart');
+      expect(relativizePath('lib/a.dart', '/work/app', windows: false), 'lib/a.dart');
+      // Windows: either separator, any drive letter case, file URIs.
+      expect(relativizePath(r'C:\work\app\lib\a.dart', r'C:\work\app', windows: true), 'lib/a.dart');
+      expect(relativizePath(r'C:\work\app/lib/a.dart', r'C:\work\app', windows: true), 'lib/a.dart');
+      expect(relativizePath(r'c:/work/app/lib/a.dart', r'C:\work\app\', windows: true), 'lib/a.dart');
+      expect(relativizePath('file:///C:/work/app/lib/a.dart', r'c:\work\app', windows: true), 'lib/a.dart');
+      expect(relativizePath('/work/app/lib/a.dart', '/work/app', windows: true), 'lib/a.dart');
+      expect(relativizePath(r'lib\a.dart', r'C:\work\app', windows: true), 'lib/a.dart');
+      expect(relativizePath('file:///D:/other/a.dart', r'C:\work\app', windows: true), r'D:\other\a.dart');
+    });
+
+    test('Windows absolute paths in compiler output', () {
+      final d = parseCfeDiagnostics('C:\\work\\app\\lib\\a.dart:2:1: Error: Boom.\n', source: 'ddc', root: r'C:\work\app');
+      expect(d.single.file, Platform.isWindows ? 'lib/a.dart' : r'C:\work\app\lib\a.dart');
+      expect(d.single.line, 2);
+      expect(d.single.column, 1);
     });
 
     test('ignores progress output', () {
