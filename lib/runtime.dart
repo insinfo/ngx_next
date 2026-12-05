@@ -16,6 +16,7 @@ export 'src/core/view/control_flow.dart';
 export 'src/core/view/js_semantics.dart';
 export 'src/core/view/list_reconciliation.dart' show TrackByFunction;
 export 'src/core/view/view.dart';
+export 'src/core/view/query.dart';
 export 'src/core/di/injector.dart' show InjectionToken, Provider, ValueProvider, FactoryProvider, ExistingProvider, ClassProvider;
 export 'src/core/signals/api.dart' show WritableSignal;
 export 'src/core/signals/primitives/graph.dart' show setActiveConsumer;

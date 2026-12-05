@@ -591,6 +591,7 @@ class MetadataExtractor {
           final read = named['read'];
           final st = named['static'];
           final desc = named['descendants'];
+          final distinct = named['emitDistinctChangesOnly'];
           final query = QueryMeta(
             propertyName: name,
             predicate: pred is StringLiteral ? pred.value.split(',').map((s) => s.trim()).toList() : _src(lib, pred),
@@ -599,6 +600,7 @@ class MetadataExtractor {
             isSignal: false,
             read: read == null ? null : _src(lib, read),
             isStatic: st is BoolLiteral && st.value,
+            emitDistinctChangesOnly: distinct is! BoolLiteral || distinct.value,
           );
           (q.startsWith('View') ? m.viewQueries : m.contentQueries).add(query);
         }

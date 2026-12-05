@@ -8,6 +8,7 @@ import 'di/injector.dart';
 import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
 import 'render/renderer.dart';
 import 'view/change_detection_scheduler.dart';
+import 'view/control_flow.dart' show ComponentHostView;
 import 'view/view.dart';
 
 /// The platform's document (browser `Document` or server `SDocument`).
@@ -190,11 +191,14 @@ class ApplicationRef {
     );
     components.add(ref);
     componentTypes.add(def.type);
-    attachView(ref.hostView);
+    // The root view runs the component's lifecycle hooks and host bindings
+    // (Angular attaches the root LView).
+    final rootView = ComponentHostView(ref, null);
+    attachView(rootView);
     ref.onDestroy(() {
       components.remove(ref);
       componentTypes.remove(def.type);
-      detachView(ref.hostView);
+      detachView(rootView);
     });
     tick();
     final listeners = injector.get<List<Object?>?>(APP_BOOTSTRAP_LISTENER, optional: true);

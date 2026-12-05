@@ -6,3 +6,4 @@ analyzer:
     - build/**
     # Compiled and run by test/compiler/e2e in its own package.
     - test/compiler/e2e/fixture/**
+    - test/compiler/e2e/fixture_queries/**

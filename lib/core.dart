@@ -46,6 +46,20 @@ export 'src/core/signals/signals.dart';
 export 'src/core/transfer_state.dart';
 export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;
 export 'src/core/view/control_flow.dart' show TemplateRef, ViewContainerRef;
+export 'src/core/view/query.dart'
+    show
+        QueryList,
+        viewChild,
+        viewChildren,
+        contentChild,
+        contentChildren,
+        ViewChildFunction,
+        ContentChildFunction,
+        RequiredQueryError,
+        ViewChild,
+        ViewChildren,
+        ContentChild,
+        ContentChildren;
 export 'src/core/view/view.dart'
     show
         ChangeDetectorRef,
