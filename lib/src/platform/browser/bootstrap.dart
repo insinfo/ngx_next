@@ -4,6 +4,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
+import '../../common/location/injectables.dart' show ensureLocationInjectables;
 import '../../core/application_ref.dart';
 import '../../core/di/injector.dart';
 import '../../core/render/dom_adapter.dart';
@@ -16,6 +17,9 @@ import 'dom_renderer.dart';
 
 /// Creates a browser application without bootstrapping a component.
 Future<ApplicationRef> createApplication({List<Object> providers = const []}) {
+  // `providedIn` defaults of the location services (Location,
+  // LocationStrategy, BrowserPlatformLocation, ViewportScroller).
+  ensureLocationInjectables();
   final renderer = DomRenderer();
   final dom = BrowserDomAdapter();
   return createApplicationRef(

@@ -19,10 +19,7 @@ bool _registered = false;
 /// * [ViewportScroller] (`'root'`): `BrowserViewportScroller` in the
 ///   browser, [NullViewportScroller] elsewhere.
 ///
-/// Called by `provideRouter`; idempotent.
-// TODO(core): the ngx compiler registers `@Injectable` classes of
-// applications; hand-written framework services need an equivalent
-// (e.g. registration by the platform bootstrap).
+/// Called by the platform bootstraps (and `provideRouter`); idempotent.
 void ensureLocationInjectables() {
   if (_registered) return;
   _registered = true;
