@@ -45,6 +45,8 @@ void main() {
     dir = _setUpFixture();
     final stats = Builder(BuildOptions(root: dir, dirs: const ['lib', 'bin'])).build();
     expect(stats.errors, 0, reason: 'ngx build reported errors (see stderr)');
+    final generated = Directory('${dir.path}/lib').listSync().map((f) => f.path).toList();
+    expect(stats.compiledLibraries, 2, reason: '$stats\nfiles: $generated');
     final run = await Process.run(Platform.resolvedExecutable, ['run', 'bin/main.dart'], workingDirectory: dir.path);
     if (run.exitCode != 0) {
       final gen = File('${dir.path}/lib/app.ngx.dart');

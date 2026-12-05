@@ -67,6 +67,6 @@ jobs:
       - name: Install dependencies
         run: dart pub get
       - name: Compile the CLI to a native executable
-        run: dart compile exe bin/ngx.dart -o build/ngx
+        run: mkdir -p build && dart compile exe bin/ngx.dart -o build/ngx
       - name: Build the package with ngx
         run: ./build/ngx build -v
