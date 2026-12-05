@@ -3,9 +3,11 @@
 ///   ngx build [--root <dir>] [-v]   compile templates into *.ngx.dart files
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes
 ///   ngx clean [--root <dir>]        delete generated *.ngx.dart files
+///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
+import 'package:ngx_next/src/cli/extract_i18n.dart';
 
 const _usage = '''
 Usage: ngx <command> [options]
@@ -14,6 +16,7 @@ Commands:
   build    Compile components, directives, pipes and injectables.
   watch    Build, then rebuild incrementally when sources change.
   clean    Remove generated *.ngx.dart files.
+  extract-i18n  Extract i18n messages (ngx extract-i18n --help).
 
 Options:
   --root <dir>   Package root (default: current directory).
@@ -21,6 +24,11 @@ Options:
 ''';
 
 Future<void> main(List<String> args) async {
+  if (args.isNotEmpty && args.first == 'extract-i18n') {
+    final code = await extractI18nMain(args.sublist(1));
+    await Future.wait([stdout.flush(), stderr.flush()]);
+    exit(code);
+  }
   if (args.isEmpty || args.contains('-h') || args.contains('--help')) {
     stdout.write(_usage);
     return;
