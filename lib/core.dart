@@ -10,6 +10,7 @@ export 'src/core/application_ref.dart'
         DOCUMENT,
         PLATFORM_ID,
         APP_ID,
+        CSP_NONCE,
         APP_INITIALIZER,
         APP_BOOTSTRAP_LISTENER,
         provideAppInitializer,
