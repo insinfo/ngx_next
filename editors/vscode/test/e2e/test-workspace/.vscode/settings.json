@@ -1,0 +1,4 @@
+{
+  "ngx.diagnostics.delay": 50,
+  "ngx.log": "verbose"
+}
