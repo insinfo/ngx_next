@@ -255,6 +255,89 @@ class ViewGenerator implements TemplateCompiler {
     return null;
   }
 
+  /// Declared type of the member a decorator query assigns (field type or
+  /// setter parameter type).
+  static String? queryMemberType(ClassMeta classMeta, String name) {
+    for (final f in classMeta.classInfo.fields) {
+      if (f.name == name && !f.isStatic) return f.type;
+    }
+    for (final m in classMeta.classInfo.methods) {
+      if (m.name == name && !m.isStatic && m.kind == DartMethodKind.setter && m.parameters.isNotEmpty) {
+        return m.parameters.first.type;
+      }
+    }
+    return null;
+  }
+
+  static final RegExp _queryListType = RegExp(r'^(?:[A-Za-z_$][\w$]*\.)?QueryList\s*<(.*)>\??$');
+
+  /// Element type of the `Query<T>` of a decorator query: `X` for
+  /// `QueryList<X>` (children) or `X`/`X?` (single result).
+  static String queryResultType(ClassMeta classMeta, QueryMeta q) {
+    final t = queryMemberType(classMeta, q.propertyName)?.trim();
+    if (t == null || t.isEmpty) return 'Object?';
+    if (!q.first) return _queryListType.firstMatch(t)?.group(1)?.trim() ?? 'Object?';
+    return t.endsWith('?') ? t.substring(0, t.length - 1) : t;
+  }
+
+  /// Statement assigning the results of a decorator query held by
+  /// [listCode] (a `QueryList`) to [target].
+  static String queryAssign(ClassMeta classMeta, QueryMeta q, String target, String listCode) {
+    if (!q.first) return '$target = $listCode;';
+    final t = queryMemberType(classMeta, q.propertyName)?.trim();
+    final nullable = t == null || t.endsWith('?') || t == 'dynamic' || t == 'Object?';
+    if (nullable) return '$target = $listCode.firstOrNull;';
+    // A non-nullable member keeps its previous value when nothing matches
+    // (Angular assigns `undefined`).
+    return '{ final v = $listCode.firstOrNull; if (v != null) $target = v; }';
+  }
+
+  @override
+  String? compileContentQueries(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics) {
+    final queries = meta.contentQueries;
+    if (queries.isEmpty) return null;
+    final name = '_${meta.name}\$contentQuery';
+    for (final q in queries) {
+      if (q.propertyName.startsWith('_')) {
+        diagnostics.add(NgxDiagnostic(meta.library, meta.classInfo.offset, meta.classInfo.end,
+            "Query '${q.propertyName}' of ${meta.name} must be a public member: "
+            'ngx generates the code assigning it in a separate library',
+            code: 'NGX0003'));
+      }
+    }
+    out.block(
+        'ngx.Query<Object?> ${name}Create(int index, ${meta.name} instance, '
+        'void Function(List<Object?> out) collect, ngx.View view)', () {
+      out.block('switch (index)', () {
+        for (var i = 0; i < queries.length; i++) {
+          final q = queries[i];
+          if (q.propertyName.startsWith('_')) continue;
+          final type = q.isSignal ? 'Object?' : queryResultType(meta, q);
+          final distinct = q.emitDistinctChangesOnly ? '' : ', emitDistinctChangesOnly: false';
+          out.line('case $i:');
+          out.line('  final q = ngx.Query<$type>(collect$distinct);');
+          if (q.isSignal) out.line('  ngx.bindQuerySignal(instance.${q.propertyName}, q, view);');
+          out.line('  return q;');
+        }
+      });
+      out.line("throw RangeError.index(index, const <Object?>[], 'index');");
+    });
+    out.block('void ${name}Refresh(int index, ${meta.name} instance, ngx.Query<Object?> query)', () {
+      out.block('switch (index)', () {
+        for (var i = 0; i < queries.length; i++) {
+          final q = queries[i];
+          if (q.isSignal || q.propertyName.startsWith('_')) continue;
+          final type = queryResultType(meta, q);
+          out.line('case $i:');
+          out.line('  final q = query as ngx.Query<$type>;');
+          out.line('  if (q.refresh()) ${queryAssign(meta, q, 'instance.${q.propertyName}', 'q.list')}');
+        }
+      });
+    });
+    out.blank();
+    return name;
+  }
+
   static bool isWritableSignalMember(ClassMeta classMeta, String name) {
     final type = memberType(classMeta, name);
     if (type == null) return false;
@@ -306,6 +389,30 @@ class _Component {
   final List<_View> views = [];
   late final _View rootView;
 
+  // ----- queries -----
+  /// Every query of this template: the component's view queries and the
+  /// content queries of each directive instance declared in it.
+  final List<_QueryDef> queries = [];
+
+  /// The component's view queries (active on every node of the template).
+  final List<_QueryDef> viewQueries = [];
+
+  /// Content queries whose host is being generated (active on its content).
+  final List<_QueryDef> activeContentQueries = [];
+
+  /// Hosts enclosing the node being generated, outermost first.
+  final List<_Ancestor> ancestors = [];
+
+  int _hostIds = 0;
+  int nextHostId() => _hostIds++;
+
+  _QueryDef addQuery(QueryMeta meta, _View owner, String field, String type,
+      {int? hostId, ScopeEntry<DirectiveMeta>? directive}) {
+    final q = _QueryDef(queries.length, meta, owner, field, type, hostId: hostId, directive: directive);
+    queries.add(q);
+    return q;
+  }
+
   String? get contentAttr => meta.encapsulation == Encapsulation.emulated ? '_ngcontent-$id' : null;
 
   String get className => meta.name;
@@ -342,6 +449,7 @@ class _Component {
   void compile(List<t.Node> nodes) {
     rootView = _View(this, '_${meta.name}View', null, _ViewKind.component);
     views.add(rootView);
+    rootView._declareViewQueries();
     rootView.build(nodes, _HostParent());
   }
 
@@ -448,6 +556,22 @@ class _View {
 
   /// First statements of updateView (refreshing aliases).
   final List<String> updatePrologue = [];
+
+  /// Query matches and embedded-view containers of this view, in document
+  /// order (see `_qc<id>` collectors).
+  final List<_QEntry> queryEntries = [];
+  final Map<int, bool> _participation = {};
+  final Map<String, String> _queryNatives = {};
+
+  /// Statements run at the end of the creation pass (static queries).
+  final List<String> _staticContentQueries = [];
+  final List<String> _staticViewQueries = [];
+
+  /// Bodies of `refreshContentQueries()` / `refreshViewQueries()`.
+  final List<String> _contentQueryRefresh = [];
+  final List<String> _viewQueryRefresh = [];
+
+  int get depth => parent == null ? 0 : parent!.depth + 1;
 
   int _n = 0;
   String next(String prefix) => '$prefix${_n++}';
@@ -687,6 +811,7 @@ class _View {
     _inputs(n, n.inputs, host, el, tagName: n.name);
     _outputs(n.outputs, host, el, inj);
     _preOrderHooks(host);
+    final hostQueries = _enterQueryNode(n, host, native: el, inj: inj, transparent: false);
 
     // Children.
     final childInj = host.injector ?? inj;
@@ -695,6 +820,7 @@ class _View {
     } else {
       _nodes(n.children, _ElementParent(el), childInj);
     }
+    _leaveQueryNode(hostQueries);
   }
 
   void _elementContainer(t.Element n, _Parent parent, String inj) {
@@ -721,7 +847,9 @@ class _View {
     _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
     _outputs(n.outputs, host, anchor, inj);
     _preOrderHooks(host);
+    final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, transparent: true);
     _nodes(n.children, parent, host.injector ?? inj);
+    _leaveQueryNode(hostQueries);
     // The anchor follows the container's children (Ivy's end anchor).
     final a = parent.append(anchor);
     if (a.isNotEmpty) create.line(a);
@@ -1252,6 +1380,7 @@ class _View {
     fields.add('late final ngx.ConditionalContainer $c;');
     create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, (_) => ${view.className}(this)));');
     create.line('if (!$has) $c.branch(0);');
+    queryEntries.add(_QViews('$c.views', [view], register: c));
   }
 
   // ----- templates -----------------------------------------------------------
@@ -1275,7 +1404,11 @@ class _View {
     if (a.isNotEmpty) create.line(a);
 
     final view = comp.newView(this, 'Template', _ViewKind.template);
-    final needsRef = directives.isNotEmpty || n.references.isNotEmpty;
+    // A TemplateRef exists when something can render the template: its
+    // directives, a template reference, or a query reading it.
+    final needsRef = directives.isNotEmpty ||
+        n.references.isNotEmpty ||
+        _activeQueries().any((q) => _queryMatchKinds(q, n, directives, isTemplate: true).isNotEmpty);
     String? tplRef;
     if (needsRef) {
       tplRef = next('_tpl');
@@ -1296,7 +1429,10 @@ class _View {
         if (tplRef == null) return;
         create.line('$tplRef = ngx.TemplateRef<Object?>(this, (c) => ${view.className}(this, c), '
             'elementRef: ngx.ElementRef($anchor), injector: ${nodeInjector ?? inj});');
-        if (nodeInjector != null) create.line('$nodeInjector.templateRef = $tplRef;');
+        if (nodeInjector != null) {
+          create.line('$nodeInjector.templateRef = $tplRef;');
+          if (directives.isNotEmpty) create.line('$tplRef.declarationContainer = $nodeInjector.viewContainer;');
+        }
       },
     );
     view._inheritInjector(host.injector ?? inj);
@@ -1316,7 +1452,10 @@ class _View {
     _inputs(n, boundInputs, host, anchor, tagName: 'ng-template');
     _outputs(n.outputs, host, anchor, inj);
     _preOrderHooks(host);
+    final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, tplRef: tplRef, transparent: true);
     view.build(n.children, _RootParent());
+    _leaveQueryNode(hostQueries);
+    if (tplRef != null) queryEntries.add(_QViews('$tplRef.attachedViews', [view], register: tplRef));
   }
 
   static final RegExp _identifierRe = RegExp(r'^[A-Za-z_$][A-Za-z0-9_$]*$');
@@ -1339,6 +1478,7 @@ class _View {
     fields.add('late final ngx.ConditionalContainer $c;');
     create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory));');
     final branchViews = <String>[];
+    final branchViewObjects = <_View>[];
     final b = next('b');
     update.line('final int $b;');
     var first = true;
@@ -1348,6 +1488,7 @@ class _View {
       final view = comp.newView(this, 'If', _ViewKind.embedded);
       view._inheritInjector(inj);
       branchViews.add(view.className);
+      branchViewObjects.add(view);
       final expr = br.expression;
       if (expr == null) {
         hasElse = true;
@@ -1380,6 +1521,7 @@ class _View {
     }
     update.line('$c.branch($b);');
     _branchFactory(factory, branchViews);
+    queryEntries.add(_QViews('$c.views', branchViewObjects, register: c));
   }
 
   void _branchFactory(String name, List<String> views) {
@@ -1402,6 +1544,7 @@ class _View {
     final b = next('b');
     update.line('final int $b;');
     final views = <String>[];
+    final viewObjects = <_View>[];
     var defaultIndex = -1;
     var first = true;
     for (var i = 0; i < n.groups.length; i++) {
@@ -1409,6 +1552,7 @@ class _View {
       final view = comp.newView(this, 'Case', _ViewKind.embedded);
       view._inheritInjector(inj);
       views.add(view.className);
+      viewObjects.add(view);
       final conds = <String>[];
       for (final cs in g.cases) {
         final expr = cs.expression;
@@ -1431,6 +1575,7 @@ class _View {
     }
     update.line('$c.branch($b);');
     _branchFactory(factory, views);
+    queryEntries.add(_QViews('$c.views', viewObjects, register: c));
   }
 
   static const Map<String, String> _forContext = {
@@ -1467,6 +1612,8 @@ class _View {
     final trackFn = _trackFunction(n, cast, inj);
 
     String emptyArgs = '';
+    _View? emptyView;
+    String? emptyContainer;
     final empty = n.empty;
     if (empty != null) {
       final emptyAnchor = _anchor(parent);
@@ -1479,11 +1626,15 @@ class _View {
       extraMembers.add('ngx.View $ef(int branch) => ${ev.className}(this);');
       emptyArgs = ', emptyContainer: $ec, createEmpty: $ef';
       ev.build(empty.children, _RootParent());
+      emptyView = ev;
+      emptyContainer = ec;
     }
     create.line('addContainer($c = ngx.RepeaterContainer<Object?>(this, $anchor, $trackFn, '
         '(item, i, n) => ${view.className}(this, item, i, n)$emptyArgs));');
     update.line('$c.update($source);');
     view.build(n.children, _RootParent());
+    queryEntries.add(_QViews('$c.views', [view], register: c));
+    if (emptyView != null) queryEntries.add(_QViews('$emptyContainer.views', [emptyView], register: emptyContainer));
   }
 
   String _trackFunction(t.ForLoopBlock n, String cast, String inj) {
@@ -1518,6 +1669,276 @@ class _View {
     update.line('$field = $code;');
   }
 
+  // ----- queries -------------------------------------------------------------
+
+  /// Code reaching [q]'s `Query` field from this view.
+  String queryPath(_QueryDef q) {
+    final k = depth - q.owner.depth;
+    return k == 0 ? q.field : '${List.filled(k, 'declaration').join('.')}.${q.field}';
+  }
+
+  /// Whether [q]'s results can include nodes of this view (or of views
+  /// created in its containers).
+  bool participates(_QueryDef q) => _participation[q.id] ??= queryEntries.any((e) => switch (e) {
+        _QMatch() => e.values.containsKey(q.id),
+        _QViews() => e.views.any((v) => v.participates(q)),
+      });
+
+  /// Declares the component's view queries (component view only).
+  void _declareViewQueries() {
+    final cm = comp.meta;
+    for (final qm in cm.viewQueries) {
+      if (!_checkQueryMember(qm)) continue;
+      final type = qm.isSignal ? 'Object?' : ViewGenerator.queryResultType(cm, qm);
+      final q = comp.addQuery(qm, this, next('_vq'), type);
+      comp.viewQueries.add(q);
+      fields.add('late final ngx.Query<$type> ${q.field};');
+      create.line('${q.field} = ngx.Query<$type>(_qc${q.id}${qm.emitDistinctChangesOnly ? '' : ', emitDistinctChangesOnly: false'});');
+      create.line('addCleanup(${q.field}.destroy);');
+      final target = 'ctx.${qm.propertyName}';
+      if (qm.isSignal) {
+        create.line('ngx.bindQuerySignal($target, ${q.field}, this);');
+      } else {
+        final stmt = 'if (${q.field}.refresh()) ${ViewGenerator.queryAssign(cm, qm, target, '${q.field}.list')}';
+        (qm.isStatic ? _staticViewQueries : _viewQueryRefresh).add(stmt);
+      }
+    }
+  }
+
+  bool _checkQueryMember(QueryMeta qm) {
+    if (!qm.propertyName.startsWith('_')) return true;
+    comp.diagnostic(0, 0, "Query '${qm.propertyName}' of ${comp.meta.name} must be a public member: "
+        'ngx generates the code assigning it in a separate library', code: 'NGX0003');
+    return false;
+  }
+
+  /// Queries that can match the node being generated.
+  Iterable<_QueryDef> _activeQueries() sync* {
+    yield* comp.viewQueries;
+    for (final q in comp.activeContentQueries) {
+      if (_inQueryScope(q)) yield q;
+    }
+  }
+
+  /// Whether the node being generated is in the content of [q]'s host (a
+  /// direct child with `descendants: false`: only `<ng-container>`s and
+  /// templates may come in between, as in Angular's `isApplyingToNode`).
+  bool _inQueryScope(_QueryDef q) {
+    final anc = comp.ancestors;
+    var i = anc.length - 1;
+    while (i >= 0 && anc[i].id != q.hostId) {
+      i--;
+    }
+    if (i < 0) return false;
+    if (q.meta.descendants) return true;
+    for (var j = i + 1; j < anc.length; j++) {
+      if (!anc[j].transparent) return false;
+    }
+    return true;
+  }
+
+  /// What [q] reads on [node] (Angular's `matchTNode` +
+  /// `matchTNodeWithReadOption`): one entry per match, each `'elementRef'`,
+  /// `'templateRef'`, `'viewContainerRef'` or a directive of the node.
+  List<Object> _queryMatchKinds(_QueryDef q, t.Node node, Iterable<ScopeEntry<DirectiveMeta>> directives,
+      {required bool isTemplate}) {
+    final results = <Object>[];
+    void add(ScopeEntry<DirectiveMeta>? value) {
+      final read = q.readName;
+      if (read == null) {
+        results.add(value ?? (isTemplate ? 'templateRef' : 'elementRef'));
+      } else if (read == 'ElementRef') {
+        results.add('elementRef');
+      } else if (read == 'ViewContainerRef') {
+        results.add('viewContainerRef');
+      } else if (read == 'TemplateRef') {
+        if (isTemplate) results.add('templateRef');
+      } else {
+        for (final d in directives) {
+          if (d.meta.name == read) {
+            results.add(d);
+            return;
+          }
+        }
+        // TODO(queries): `read` tokens provided by the node's directives
+        // (`providers`), Angular's locateDirectiveOrProvider.
+      }
+    }
+
+    final names = q.refNames;
+    if (names != null) {
+      final refs = node is t.Element ? node.references : (node is t.Template ? node.references : const <t.Reference>[]);
+      for (final name in names) {
+        for (final r in refs) {
+          if (r.name != name) continue;
+          ScopeEntry<DirectiveMeta>? value;
+          if (r.value.isNotEmpty) {
+            for (final d in directives) {
+              if (d.meta.exportAs.contains(r.value)) value = d;
+            }
+            if (value == null) break; // NG8003, reported for the reference
+          } else {
+            for (final d in directives) {
+              if (d.meta.isComponent) value = d;
+            }
+          }
+          add(value);
+          break;
+        }
+      }
+      return results;
+    }
+    final type = q.typeName;
+    if (type == 'TemplateRef') {
+      if (isTemplate) add(null);
+      return results;
+    }
+    for (final d in directives) {
+      if (d.meta.name == type) {
+        add(d);
+        break;
+      }
+    }
+    // TODO(queries): type predicates naming a token provided by the node's
+    // directives (`providers`).
+    return results;
+  }
+
+  /// A field holding the native node [native] (a local of createView).
+  String _queryNative(String native) => _queryNatives[native] ??= () {
+        final f = next('_qn');
+        fields.add('late final Object $f;');
+        create.line('$f = $native;');
+        return f;
+      }();
+
+  static final RegExp _elementRefType = RegExp(r'^(?:[A-Za-z_$][\w$]*\.)?ElementRef\s*<(.*)>$');
+
+  String _queryValueCode(_QueryDef q, Object kind, _Host host,
+      {required String native, required String inj, String? tplRef}) {
+    if (kind is ScopeEntry<DirectiveMeta>) return host.instanceOf(kind);
+    switch (kind) {
+      case 'templateRef':
+        return tplRef!;
+      case 'viewContainerRef':
+        final i = host.injector;
+        if (i != null) return '$i.get<ngx.ViewContainerRef>(ngx.ViewContainerRef)';
+        final f = next('_qv');
+        fields.add('late final ngx.ViewContainerRef $f = '
+            'ngx.ViewContainerRef(createElementContainer(${_queryNative(native)}), $inj);');
+        return f;
+      default:
+        // A decorator query typed `ElementRef<X>` gets an `ElementRef<X>`.
+        final arg = _elementRefType.firstMatch(q.type.trim())?.group(1)?.trim();
+        if (arg != null && arg != 'Object') return 'ngx.ElementRef<$arg>(${_queryNative(native)} as $arg)';
+        return 'ngx.ElementRef<Object>(${_queryNative(native)})';
+    }
+  }
+
+  /// Records the query matches of [node], declares the content queries of
+  /// its directives and enters it. Returns the queries to close with
+  /// [_leaveQueryNode] after its content.
+  List<_QueryDef> _enterQueryNode(t.Node node, _Host host,
+      {required String native, required String inj, String? tplRef, required bool transparent}) {
+    final values = <int, List<String>>{};
+    for (final q in _activeQueries()) {
+      final kinds = _queryMatchKinds(q, node, host.all, isTemplate: node is t.Template);
+      if (kinds.isEmpty) continue;
+      values[q.id] = [for (final k in kinds) _queryValueCode(q, k, host, native: native, inj: inj, tplRef: tplRef)];
+    }
+    if (values.isNotEmpty) queryEntries.add(_QMatch(values));
+    final id = comp.nextHostId();
+    final declared = <_QueryDef>[];
+    for (final d in host.all) {
+      final cqs = d.meta.contentQueries;
+      for (var i = 0; i < cqs.length; i++) {
+        final qm = cqs[i];
+        if (qm.propertyName.startsWith('_')) continue; // NGX0003, reported with the directive
+        final q = comp.addQuery(qm, this, next('_cq'), 'Object?', hostId: id, directive: d);
+        final inst = host.instanceOf(d);
+        fields.add('late final ngx.Query<Object?> ${q.field};');
+        create.line('${q.field} = ${d.defRef}.createContentQuery!($i, $inst, _qc${q.id}, this);');
+        create.line('addCleanup(${q.field}.destroy);');
+        if (!qm.isSignal) {
+          final stmt = '${d.defRef}.refreshContentQuery!($i, $inst, ${q.field});';
+          (qm.isStatic ? _staticContentQueries : _contentQueryRefresh).add(stmt);
+        }
+        declared.add(q);
+      }
+    }
+    comp.activeContentQueries.addAll(declared);
+    comp.ancestors.add(_Ancestor(id, transparent: transparent));
+    return declared;
+  }
+
+  void _leaveQueryNode(List<_QueryDef> declared) {
+    comp.ancestors.removeLast();
+    for (final q in declared) {
+      comp.activeContentQueries.remove(q);
+    }
+  }
+
+  void _emitQueries(CodeWriter out) {
+    for (final q in comp.queries) {
+      final owns = identical(q.owner, this);
+      if (!owns && !participates(q)) continue;
+      out.block('void _qc${q.id}(List<Object?> out)', () {
+        for (final e in queryEntries) {
+          switch (e) {
+            case _QMatch():
+              for (final v in e.values[q.id] ?? const <String>[]) {
+                out.line('out.add($v);');
+              }
+            case _QViews():
+              final vs = [for (final v in e.views) if (v.participates(q)) v];
+              if (vs.isEmpty) continue;
+              out.block('for (final v in ${e.loop})', () {
+                for (var i = 0; i < vs.length; i++) {
+                  out.line('${i == 0 ? 'if' : 'else if'} (v is ${vs[i].className}) v._qc${q.id}(out);');
+                }
+              });
+          }
+        }
+      });
+    }
+    if (_contentQueryRefresh.isNotEmpty) {
+      out.line('@override');
+      out.block('void refreshContentQueries()', () {
+        for (final l in _contentQueryRefresh) {
+          out.line(l);
+        }
+      });
+    }
+    if (_viewQueryRefresh.isNotEmpty) {
+      out.line('@override');
+      out.block('void refreshViewQueries()', () {
+        for (final l in _viewQueryRefresh) {
+          out.line(l);
+        }
+      });
+    }
+  }
+
+  /// End of the creation pass: register the queries of containers and
+  /// templates, mark this view's queries dirty (Angular's
+  /// `finishViewCreation`) and resolve static queries.
+  void _emitQueryCreationEpilogue(CodeWriter out) {
+    for (final e in queryEntries) {
+      if (e is! _QViews || e.register == null) continue;
+      final qs = [for (final q in comp.queries) if (e.views.any((v) => v.participates(q))) queryPath(q)];
+      if (qs.isNotEmpty) out.line('${e.register}.queries = [${qs.join(', ')}];');
+    }
+    for (final q in comp.queries) {
+      if (participates(q)) out.line('${queryPath(q)}.setDirty();');
+    }
+    for (final l in _staticContentQueries) {
+      out.line(l);
+    }
+    for (final l in _staticViewQueries) {
+      out.line(l);
+    }
+  }
+
   // ----- emission ------------------------------------------------------------
 
   void emit(CodeWriter out) {
@@ -1538,6 +1959,7 @@ class _View {
       for (final m in extraMembers) {
         out.line(m);
       }
+      _emitQueries(out);
       if (implicitChanged.isNotEmpty) {
         out.line('@override');
         out.block('void implicitChanged()', () {
@@ -1552,6 +1974,7 @@ class _View {
         out.line('final r = renderer;');
         if (kind == _ViewKind.component) out.line('final host = hostElement;');
         out.raw(_indent(create.toString(), '    '));
+        _emitQueryCreationEpilogue(out);
       });
       final updateCode = update.toString();
       if (updateCode.trim().isNotEmpty || updatePrologue.isNotEmpty) {
@@ -1602,6 +2025,76 @@ class _Host {
 
   String instanceOf(ScopeEntry<DirectiveMeta> d) =>
       identical(d, component) ? '$componentField.instance' : directiveFields[d]!.$1;
+}
+
+// ---------------------------------------------------------------------------
+// Queries (matched at compile time; runtime in core/view/query.dart)
+// ---------------------------------------------------------------------------
+
+/// One query of the template: a view query of the component, or a content
+/// query of one directive instance.
+class _QueryDef {
+  _QueryDef(this.id, this.meta, this.owner, this.field, this.type, {this.hostId, this.directive});
+  final int id;
+  final QueryMeta meta;
+
+  /// View declaring the `Query` field.
+  final _View owner;
+  final String field;
+  final String type;
+
+  /// Host node of a content query (null for view queries).
+  final int? hostId;
+  final ScopeEntry<DirectiveMeta>? directive;
+  bool get isView => hostId == null;
+
+  late final List<String>? refNames = meta.predicate is List
+      ? [
+          for (final s in meta.predicate as List)
+            for (final part in (s as String).split(','))
+              if (part.trim().isNotEmpty) part.trim(),
+        ]
+      : null;
+  late final String? typeName = meta.predicate is String ? simpleTypeName(meta.predicate as String) : null;
+  late final String? readName = meta.read == null ? null : simpleTypeName(meta.read!);
+
+  /// `p.Foo<Bar>?` → `Foo`.
+  static String simpleTypeName(String src) {
+    var s = src.trim();
+    final lt = s.indexOf('<');
+    if (lt >= 0) s = s.substring(0, lt);
+    final dot = s.lastIndexOf('.');
+    if (dot >= 0) s = s.substring(dot + 1);
+    if (s.endsWith('?')) s = s.substring(0, s.length - 1);
+    return s.trim();
+  }
+}
+
+/// A host node enclosing the node being generated.
+class _Ancestor {
+  const _Ancestor(this.id, {required this.transparent});
+  final int id;
+
+  /// `<ng-container>`s and templates do not count as parents for
+  /// `descendants: false` content queries.
+  final bool transparent;
+}
+
+sealed class _QEntry {}
+
+/// Values a node contributes to queries (query id → value codes).
+final class _QMatch extends _QEntry {
+  _QMatch(this.values);
+  final Map<int, List<String>> values;
+}
+
+/// Embedded views (of the given classes) iterated by [loop], whose
+/// container or template [register] gets the participating queries.
+final class _QViews extends _QEntry {
+  _QViews(this.loop, this.views, {this.register});
+  final String loop;
+  final List<_View> views;
+  final String? register;
 }
 
 // ---------------------------------------------------------------------------

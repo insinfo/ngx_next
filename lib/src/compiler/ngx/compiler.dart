@@ -23,6 +23,11 @@ abstract class TemplateCompiler {
   /// Emits the host bindings of a directive or component as a
   /// `HostBindings` subclass and returns its name, or null when it has none.
   String? compileHostBindings(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics);
+
+  /// Emits the content-query functions of a directive or component
+  /// (`<name>Create` / `<name>Refresh`) and returns `<name>`, or null when
+  /// it declares no content queries.
+  String? compileContentQueries(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics);
 }
 
 /// Result of compiling a component's template and styles.
@@ -307,6 +312,7 @@ class _LibraryEmitter {
   void _emitDirective(DirectiveMeta m, CodeWriter w) {
     if (!_checkPublic(m)) return;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
+    final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
     w.line('const ${m.name}NgDef = ngx.DirectiveDef<${m.name}>(');
     w.indent(() {
@@ -317,6 +323,10 @@ class _LibraryEmitter {
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
       if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
+      if (contentQueries != null) {
+        w.line('createContentQuery: ${contentQueries}Create,');
+        w.line('refreshContentQuery: ${contentQueries}Refresh,');
+      }
     });
     w.line(');');
     _emitSetInput(m, w);
@@ -359,6 +369,7 @@ class _LibraryEmitter {
     final id = componentId(m);
     final compiled = compiler.templates.compileComponent(m, id, scope, w, diagnostics);
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
+    final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
     w.line('const ${m.name}NgDef = ngx.ComponentDef<${m.name}>(');
     w.indent(() {
@@ -375,6 +386,10 @@ class _LibraryEmitter {
       }
       w.line('encapsulation: ngx.ViewEncapsulation.${m.encapsulation.name},');
       if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
+      if (contentQueries != null) {
+        w.line('createContentQuery: ${contentQueries}Create,');
+        w.line('refreshContentQuery: ${contentQueries}Refresh,');
+      }
       _emitIoMaps(m, w);
       if (m.onPush) w.line('onPush: true,');
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');

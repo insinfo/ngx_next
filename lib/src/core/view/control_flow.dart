@@ -5,7 +5,9 @@
 // (linker/template_ref.ts, linker/view_container_ref.ts).
 import '../di/injector.dart';
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
+import 'change_detection_scheduler.dart' show ChangeDetectionScheduler;
 import 'list_reconciliation.dart';
+import 'query.dart' show Query;
 import 'view.dart';
 
 // ---------------------------------------------------------------------------
@@ -184,6 +186,43 @@ class TemplateRef<C> {
   /// Injector of the `<ng-template>` element.
   final Injector? injector;
 
+  /// The container anchored at the `<ng-template>` (set by generated code
+  /// when the template has one): its views come first in query results.
+  ViewContainer? declarationContainer;
+
+  /// Live views created from this template, in creation order.
+  final List<View> _views = [];
+
+  List<Query<Object?>>? _queries;
+
+  /// Queries that may match nodes of this template's views (set by generated
+  /// code). They are marked dirty whenever one of the views is inserted,
+  /// moved or detached, in any container.
+  List<Query<Object?>>? get queries => _queries;
+  set queries(List<Query<Object?>>? value) {
+    _queries = value;
+    for (final v in _views) {
+      v.declarationQueries = value;
+    }
+  }
+
+  /// The attached views created from this template, in query order: those
+  /// in [declarationContainer] by position, then the ones inserted in other
+  /// containers in creation order (Angular's declaration container views
+  /// followed by its moved views).
+  Iterable<View> get attachedViews sync* {
+    final own = declarationContainer;
+    if (own != null) {
+      for (final v in own.views) {
+        if (_views.contains(v)) yield v;
+      }
+    }
+    for (final v in _views) {
+      final c = v.container;
+      if (c != null && !identical(c, own)) yield v;
+    }
+  }
+
   /// Creates a view from this template, not yet attached to any container.
   ///
   /// With [injector], the view's directives resolve tokens from it after the
@@ -191,6 +230,9 @@ class TemplateRef<C> {
   EmbeddedViewRef<C> createEmbeddedView(C context, [Injector? injector]) {
     final view = _factory(context);
     if (injector != null) view.embeddedInjector = injector;
+    view.declarationQueries = _queries;
+    _views.add(view);
+    view.onDestroy(() => _views.remove(view));
     view.create();
     return view;
   }
@@ -227,7 +269,7 @@ class ViewContainerRef {
         parentInjector: injector ?? this.injector,
         parentView: container.hostView,
         projectableNodes: projectableNodes);
-    container.insert(_ComponentHostView(ref, container.hostView), index);
+    container.insert(ComponentHostView(ref, container.hostView), index);
     return ref;
   }
 
@@ -241,7 +283,7 @@ class ViewContainerRef {
   int indexOf(ViewRef viewRef) {
     for (var i = 0; i < container.views.length; i++) {
       final v = container.views[i];
-      if (identical(v, viewRef) || (v is _ComponentHostView && identical(v.ref.hostView, viewRef))) return i;
+      if (identical(v, viewRef) || (v is ComponentHostView && identical(v.ref.hostView, viewRef))) return i;
     }
     return -1;
   }
@@ -258,10 +300,20 @@ String _tagFromSelector(String selector) {
   return m?.group(0) ?? 'div';
 }
 
-/// Wraps a dynamically created component so it can live in a container.
-class _ComponentHostView extends View {
-  _ComponentHostView(this.ref, View parent) : super(ref.renderer, parent, checkAlways: true) {
+/// Host view of a component created outside a template: a bootstrapped
+/// root component, or one created by [ViewContainerRef.createComponent]
+/// (Angular's root LView holding the component's host node).
+///
+/// Its check runs the component's pre-order hooks (ngOnChanges, ngOnInit,
+/// ngDoCheck), then, through [View.refreshView], the component's view, its
+/// content/view hooks and its host bindings.
+class ComponentHostView extends View {
+  ComponentHostView(this.ref, View? parent) : super(ref.renderer, parent, checkAlways: true) {
     addComponent(ref);
+    // Dirty marking of the component's view reaches this view (targeted
+    // change detection starts from the roots).
+    ref.hostView.parentView = this;
+    ref.rootView = this;
   }
 
   final ComponentRef<Object?> ref;
@@ -273,7 +325,16 @@ class _ComponentHostView extends View {
   SanitizationEnvironment get sanitization => ref.sanitization;
 
   @override
+  ErrorHandler? get errorHandler => ref.errorHandler ?? super.errorHandler;
+
+  @override
+  ChangeDetectionScheduler? get scheduler => ref.scheduler ?? super.scheduler;
+
+  @override
   void createView() {}
+
+  @override
+  void updateView() => ref.ngDoCheckHooks();
 
   @override
   List<Object> get rootNodes => [ref.hostElement];

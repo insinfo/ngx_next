@@ -4,45 +4,19 @@
 @Timeout(Duration(minutes: 3))
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
 import 'package:test/test.dart';
 
-/// Copies the fixture package to a temp dir with a package config that
-/// resolves `ngx_next` (and its dependencies) to this package.
-Directory _setUpFixture() {
-  final root = Directory.current;
-  final tmp = Directory.systemTemp.createTempSync('ngx_e2e_');
-  final src = Directory('${root.path}/test/compiler/e2e/fixture');
-  for (final f in src.listSync(recursive: true).whereType<File>()) {
-    if (f.path.endsWith('.ngx.dart')) continue;
-    final rel = f.path.substring(src.path.length + 1);
-    File('${tmp.path}/$rel')
-      ..createSync(recursive: true)
-      ..writeAsStringSync(f.readAsStringSync());
-  }
-  final own = jsonDecode(File('${root.path}/.dart_tool/package_config.json').readAsStringSync()) as Map<String, Object?>;
-  final configDir = Uri.directory('${root.path}/.dart_tool/');
-  final packages = <Map<String, Object?>>[];
-  for (final p in (own['packages']! as List<Object?>).cast<Map<String, Object?>>()) {
-    final rootUri = configDir.resolve(p['rootUri']! as String);
-    packages.add({...p, 'rootUri': rootUri.toString()});
-  }
-  packages.add({'name': 'fixture', 'rootUri': '../', 'packageUri': 'lib/', 'languageVersion': '3.6'});
-  File('${tmp.path}/.dart_tool/package_config.json')
-    ..createSync(recursive: true)
-    ..writeAsStringSync(jsonEncode({'configVersion': 2, 'packages': packages}));
-  return tmp;
-}
+import 'fixture_support.dart';
 
 void main() {
   late Directory dir;
   late List<String> out;
 
   setUpAll(() async {
-    dir = _setUpFixture();
+    dir = setUpFixture('fixture');
     final stats = Builder(BuildOptions(root: dir, dirs: const ['lib', 'bin'])).build();
     expect(stats.errors, 0, reason: 'ngx build reported errors (see stderr)');
     final generated = Directory('${dir.path}/lib').listSync().map((f) => f.path).toList();
