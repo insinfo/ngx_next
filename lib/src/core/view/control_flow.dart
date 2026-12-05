@@ -1,0 +1,262 @@
+// Runtime of the built-in control flow blocks.
+// Ports angular/packages/core/src/render3/instructions/control_flow.ts
+// (ɵɵconditional, ɵɵrepeater, LiveCollectionLContainerImpl, RepeaterContext)
+// and the public TemplateRef / ViewContainerRef APIs
+// (linker/template_ref.ts, linker/view_container_ref.ts).
+import '../di/injector.dart';
+import 'list_reconciliation.dart';
+import 'view.dart';
+
+// ---------------------------------------------------------------------------
+// @if / @else if / @else and @switch
+// ---------------------------------------------------------------------------
+
+/// Hosts the active branch of an `@if` / `@switch` block.
+///
+/// Generated code calls [update] with the index of the branch that should be
+/// displayed (or -1 for none) and a factory creating that branch's view.
+class ConditionalContainer extends ViewContainer {
+  ConditionalContainer(super.hostView, super.anchor);
+
+  int _activeBranch = -1;
+
+  int get activeBranch => _activeBranch;
+
+  /// The value of an `@if (expr; as alias)` expression for the active branch.
+  Object? aliasValue;
+
+  /// Port of `ɵɵconditional`: switches to [branch], creating its view with
+  /// [create] if it changed.
+  void update(int branch, View Function(int branch) create) {
+    if (branch == _activeBranch) return;
+    if (ngDevModeEnabled && isInCheckNoChangesMode) {
+      throw ExpressionChangedAfterItHasBeenCheckedError(_activeBranch, branch);
+    }
+    if (views.isNotEmpty) remove(0);
+    _activeBranch = branch;
+    if (branch >= 0) insert(create(branch), 0);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// @for
+// ---------------------------------------------------------------------------
+
+/// Base class of generated `@for` body views. Exposes the implicit
+/// variables `$index`, `$count`, `$first`, `$last`, `$even`, `$odd`
+/// (Angular's `RepeaterContext`).
+///
+/// Generated subclasses usually use `T = Object?` and expose the loop
+/// variable as a statically typed field inferred by the Dart compiler
+/// (see `caster`), refreshed in [implicitChanged].
+abstract class ForView<P extends View, T> extends EmbeddedView<P> {
+  ForView(super.declaration, this.$implicit, this.index, this.count);
+
+  /// The current item.
+  T $implicit;
+  int index;
+  int count;
+
+  /// Called after [$implicit] was replaced by reconciliation.
+  void implicitChanged() {}
+
+  bool get first => index == 0;
+  bool get last => index == count - 1;
+  bool get even => index.isEven;
+  bool get odd => index.isOdd;
+}
+
+/// Creates a `@for` body view for [item] at [index].
+typedef ForViewFactory<T> = ForView<View, T> Function(T item, int index, int count);
+
+/// Hosts the views of a `@for` block, reconciled with Angular's algorithm.
+class RepeaterContainer<T> extends ViewContainer {
+  RepeaterContainer(super.hostView, super.anchor, this.trackBy, this.createItem, {this.emptyContainer, this.createEmpty});
+
+  /// The track function (`track item.id` → `(i, item) => item.id`).
+  final TrackByFunction<T> trackBy;
+  final ForViewFactory<T> createItem;
+
+  /// Optional `@empty` block.
+  final ConditionalContainer? emptyContainer;
+  final View Function(int branch)? createEmpty;
+
+  late final _LiveCollection<T> _live = _LiveCollection<T>(this);
+
+  Iterable<T>? _lastCollection;
+  bool _needsIndexUpdate = false;
+
+  /// Port of `ɵɵrepeater`: reconciles with [collection].
+  void update(Iterable<T>? collection) {
+    if (ngDevModeEnabled && isInCheckNoChangesMode) {
+      // The collection identity may legitimately be the same; reconciliation
+      // is skipped in the checkNoChanges pass (Angular does the same).
+      return;
+    }
+    _lastCollection = collection;
+    _needsIndexUpdate = false;
+    reconcile<ForView<View, T>, T>(_live, collection, trackBy);
+    // Moves / inserts / removals shift indexes, so refresh all contexts.
+    final count = views.length;
+    for (var i = 0; i < count; i++) {
+      final v = views[i] as ForView<View, T>;
+      if (v.index != i || v.count != count) {
+        v
+          ..index = i
+          ..count = count;
+      }
+    }
+    final empty = emptyContainer;
+    if (empty != null) {
+      empty.update(count == 0 ? 0 : -1, createEmpty!);
+    }
+  }
+
+  Iterable<T>? get lastCollection => _lastCollection;
+  bool get needsIndexUpdate => _needsIndexUpdate;
+}
+
+/// Port of `LiveCollectionLContainerImpl`.
+class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
+  _LiveCollection(this.container);
+  final RepeaterContainer<T> container;
+
+  @override
+  int get length => container.views.length;
+
+  @override
+  T at(int index) => (container.views[index] as ForView<View, T>).$implicit;
+
+  @override
+  void attach(int index, ForView<View, T> item) => container.insert(item, index);
+
+  @override
+  ForView<View, T> detach(int index) => container.detach(index) as ForView<View, T>;
+
+  @override
+  ForView<View, T> create(int index, T value) =>
+      container.createItem(value, index, container.views.length);
+
+  @override
+  void destroy(ForView<View, T> item) => item.destroyInternal();
+
+  @override
+  void updateValue(int index, T value) {
+    (container.views[index] as ForView<View, T>)
+      ..$implicit = value
+      ..implicitChanged();
+  }
+
+  @override
+  void move(int prevIndex, int newIdx) {
+    container.move(container.views[prevIndex], newIdx);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// TemplateRef / ViewContainerRef (public API for structural directives)
+// ---------------------------------------------------------------------------
+
+/// Generated view created from an `<ng-template>` with a context object.
+abstract class TemplateView<P extends View, C> extends EmbeddedView<P> implements EmbeddedViewRef<C> {
+  TemplateView(super.declaration, this.context);
+
+  @override
+  C context;
+}
+
+/// A reference to an `<ng-template>` (Angular's `TemplateRef`).
+class TemplateRef<C> {
+  TemplateRef(this.declarationView, this._factory, {this.elementRef, this.injector});
+
+  final View declarationView;
+  final TemplateView<View, C> Function(C context) _factory;
+  final ElementRef<Object>? elementRef;
+
+  /// Injector of the `<ng-template>` element.
+  final Injector? injector;
+
+  /// Creates a view from this template, not yet attached to any container.
+  EmbeddedViewRef<C> createEmbeddedView(C context, [Injector? injector]) {
+    final view = _factory(context);
+    view.create();
+    return view;
+  }
+}
+
+/// Public view-container API (Angular's `ViewContainerRef`), backed by a
+/// [ViewContainer] anchored at an element or `<ng-container>`.
+class ViewContainerRef {
+  ViewContainerRef(this.container, this.injector);
+
+  final ViewContainer container;
+  final Injector injector;
+
+  ElementRef<Object> get element => ElementRef(container.anchor);
+
+  int get length => container.length;
+
+  ViewRef? get(int index) => index < container.length ? container.get(index) : null;
+
+  EmbeddedViewRef<C> createEmbeddedView<C>(TemplateRef<C> templateRef, C context, {int? index, Injector? injector}) {
+    final view = templateRef.createEmbeddedView(context, injector);
+    container.insert(view as View, index);
+    return view;
+  }
+
+  /// Creates a component dynamically (Angular's `createComponent`).
+  ComponentRef<C> createComponent<C>(ComponentDef<C> def,
+      {int? index, Injector? injector, List<List<Object>>? projectableNodes}) {
+    final renderer = container.renderer;
+    final host = renderer.createElement(_tagFromSelector(def.selector));
+    final ref = ComponentRef.create<C>(def,
+        renderer: renderer,
+        hostElement: host,
+        parentInjector: injector ?? this.injector,
+        parentView: container.hostView,
+        projectableNodes: projectableNodes);
+    container.insert(_ComponentHostView(ref, container.hostView), index);
+    return ref;
+  }
+
+  ViewRef insert(ViewRef viewRef, [int? index]) => container.insert(viewRef as View, index);
+
+  ViewRef move(ViewRef viewRef, int currentIndex) {
+    container.move(viewRef as View, currentIndex);
+    return viewRef;
+  }
+
+  int indexOf(ViewRef viewRef) {
+    for (var i = 0; i < container.views.length; i++) {
+      final v = container.views[i];
+      if (identical(v, viewRef) || (v is _ComponentHostView && identical(v.ref.hostView, viewRef))) return i;
+    }
+    return -1;
+  }
+
+  void remove([int? index]) => container.remove(index);
+
+  ViewRef? detach([int? index]) => container.views.isEmpty ? null : container.detach(index ?? container.length - 1);
+
+  void clear() => container.clear();
+}
+
+String _tagFromSelector(String selector) {
+  final m = RegExp(r'^[a-zA-Z][\w-]*').firstMatch(selector.split(',').first.trim());
+  return m?.group(0) ?? 'div';
+}
+
+/// Wraps a dynamically created component so it can live in a container.
+class _ComponentHostView extends View {
+  _ComponentHostView(this.ref, View parent) : super(ref.renderer, parent, checkAlways: true) {
+    addComponent(ref);
+  }
+
+  final ComponentRef<Object?> ref;
+
+  @override
+  void createView() {}
+
+  @override
+  List<Object> get rootNodes => [ref.hostElement];
+}

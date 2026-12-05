@@ -1,0 +1,196 @@
+// Ported from angular/packages/core/src/metadata/directives.ts, ng_module.ts,
+// di/injectable.ts and change_detection/constants.ts.
+//
+// These annotations carry no runtime behaviour: the `ngx` compiler reads them
+// from source (without package:analyzer) and generates `*.ngx.dart` parts.
+
+enum ChangeDetectionStrategy {
+  /// Checked on every application tick (Angular's `Default`, renamed `Eager` in v21+).
+  eager,
+
+  /// Checked only when marked dirty: an input changed, a bound event fired, a
+  /// signal read by the template changed, or `markForCheck()` was called.
+  onPush,
+}
+
+enum ViewEncapsulation {
+  /// Styles are scoped with generated `_ngcontent-*`/`_nghost-*` attributes.
+  emulated,
+
+  /// Styles are global.
+  none,
+
+  /// Uses the browser's Shadow DOM.
+  shadowDom,
+}
+
+/// Marks a class as an Angular directive.
+class Directive {
+  const Directive({
+    this.selector,
+    this.inputs = const [],
+    this.outputs = const [],
+    this.providers = const [],
+    this.exportAs,
+    this.host = const {},
+    this.hostDirectives = const [],
+    this.standalone = true,
+  });
+
+  final String? selector;
+  final List<String> inputs;
+  final List<String> outputs;
+  final List<Object> providers;
+  final String? exportAs;
+
+  /// Static attributes (`'role': 'button'`), property bindings
+  /// (`'[class.active]': 'isActive'`) and listeners (`'(click)': 'onClick()'`).
+  final Map<String, String> host;
+  final List<Object> hostDirectives;
+  final bool standalone;
+}
+
+/// Marks a class as an Angular component and supplies its template.
+class Component extends Directive {
+  const Component({
+    super.selector,
+    super.inputs,
+    super.outputs,
+    super.providers,
+    super.exportAs,
+    super.host,
+    super.hostDirectives,
+    super.standalone,
+    this.template,
+    this.templateUrl,
+    this.styles = const [],
+    this.styleUrls = const [],
+    this.styleUrl,
+    this.imports = const [],
+    this.viewProviders = const [],
+    this.changeDetection = ChangeDetectionStrategy.eager,
+    this.encapsulation = ViewEncapsulation.emulated,
+    this.preserveWhitespaces = false,
+  });
+
+  final String? template;
+  final String? templateUrl;
+  final List<String> styles;
+  final List<String> styleUrls;
+  final String? styleUrl;
+
+  /// Components, directives and pipes usable in the template.
+  final List<Object> imports;
+  final List<Object> viewProviders;
+  final ChangeDetectionStrategy changeDetection;
+  final ViewEncapsulation encapsulation;
+  final bool preserveWhitespaces;
+}
+
+/// Marks a class as a pipe.
+class Pipe {
+  const Pipe(this.name, {this.pure = true, this.standalone = true});
+  final String name;
+  final bool pure;
+  final bool standalone;
+}
+
+/// Marks a class as available to DI.
+class Injectable {
+  const Injectable({this.providedIn = 'root'});
+
+  /// `'root'`, `'platform'`, `'any'` or null.
+  final String? providedIn;
+}
+
+/// Decorator-style input (prefer the `input()` signal function).
+class Input {
+  const Input([this.alias, this.required = false, this.transform]);
+  final String? alias;
+  final bool required;
+  final Function? transform;
+}
+
+/// Decorator-style output (prefer the `output()` function).
+class Output {
+  const Output([this.alias]);
+  final String? alias;
+}
+
+class HostBinding {
+  const HostBinding([this.hostPropertyName]);
+  final String? hostPropertyName;
+}
+
+class HostListener {
+  const HostListener(this.eventName, [this.args = const []]);
+  final String eventName;
+  final List<String> args;
+}
+
+/// Parameter annotations for constructor injection.
+class Inject {
+  const Inject(this.token);
+  final Object token;
+}
+
+class Optional {
+  const Optional();
+}
+
+class Self {
+  const Self();
+}
+
+class SkipSelf {
+  const SkipSelf();
+}
+
+class Host {
+  const Host();
+}
+
+/// Injects a static attribute of the host element.
+class Attribute {
+  const Attribute(this.attributeName);
+  final String attributeName;
+}
+
+// Lifecycle hooks (same names and semantics as Angular).
+abstract interface class OnInit {
+  void ngOnInit();
+}
+
+abstract interface class OnChanges {
+  void ngOnChanges(Map<String, SimpleChange> changes);
+}
+
+abstract interface class DoCheck {
+  void ngDoCheck();
+}
+
+abstract interface class AfterContentInit {
+  void ngAfterContentInit();
+}
+
+abstract interface class AfterContentChecked {
+  void ngAfterContentChecked();
+}
+
+abstract interface class AfterViewInit {
+  void ngAfterViewInit();
+}
+
+abstract interface class AfterViewChecked {
+  void ngAfterViewChecked();
+}
+
+class SimpleChange {
+  SimpleChange(this.previousValue, this.currentValue, this.firstChange);
+  final Object? previousValue;
+  final Object? currentValue;
+  final bool firstChange;
+  bool isFirstChange() => firstChange;
+  @override
+  String toString() => 'SimpleChange($previousValue -> $currentValue)';
+}

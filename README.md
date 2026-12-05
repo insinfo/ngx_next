@@ -1,0 +1,174 @@
+# ngx_next
+
+**The next-generation, high-performance Angular for Dart.**
+
+ngx_next is a port of modern Angular (v22: signals, zoneless change
+detection, built-in control flow, SSR) to Dart. It comes with an
+ahead-of-time template compiler written from scratch, with no dependencies.
+
+> **Status: pre-alpha, under active development.** APIs and generated code will change.
+> It is not ready for production use yet. See [Roadmap](#roadmap).
+
+## Why
+
+AngularDart stopped following Angular years ago, and its toolchain relies on
+`build_runner` and `package:analyzer`, which are slow and memory-hungry. ngx_next
+starts over from current Angular sources and is designed around a few goals:
+
+- **Full Angular parity.** Anything you can do in Angular TypeScript, you should be able
+  to do in ngx_next: signals, `input()`/`output()`/`model()`, `@if`/`@for`/`@switch`/
+  `@defer`/`@let`, DI, pipes, directives, host bindings, queries, content projection,
+  view encapsulation, SSR and hydration.
+- **Faster than Angular TypeScript.** The goal is shorter compile times and lower memory use, both
+  while compiling and at runtime.
+- **No build_runner, no analyzer.** The `ngx` CLI uses its own lightweight Dart
+  scanner and reads only the declarations it needs. It produces plain `*.ngx.dart`
+  libraries that `dart run`, `dart compile js` / `wasm` and `dart compile exe` consume directly.
+- **Minimal dependencies.** The runtime depends only on [`package:web`](https://pub.dev/packages/web),
+  and the tests use [`package:test`](https://pub.dev/packages/test).
+- **Broad SDK support.** It works on Dart **3.6.2** up to the latest 3.x releases.
+- **First-class SEO and SSR:**
+  - server rendering without a browser DOM;
+  - `Title`, `Meta` and `Seo` services (canonical, robots, hreflang, JSON-LD);
+  - `TransferState`;
+  - stability tracking with `PendingTasks`;
+  - allowed-hosts validation.
+
+## How it works
+
+```
+ your_component.dart ──► ngx CLI ──► your_component.ngx.dart ──► dart compile js / exe / wasm
+   (@Component, signals)   │
+                           ├─ Dart scanner (no analyzer): classes, annotations, imports/exports
+                           ├─ Angular template parser (ml_parser + expression parser, ported)
+                           ├─ render3 template transform (control flow, @defer, @let, ...)
+                           ├─ ShadowCss style encapsulation (ported)
+                           └─ view generator: typed Dart view classes per template
+```
+
+Instead of Ivy's instruction arrays (`LView`/`TView`), each template compiles to a
+**typed Dart class**. Its fields hold the DOM nodes and previous binding values, and it
+has `createView()`/`updateView()` methods. Dart's type inference gives template
+variables (`@for` items, `@if ... as x`, `@let`) their static types, so the
+Dart compiler type-checks templates without a separate type checker.
+
+The runtime ports Angular's change-detection semantics as they are:
+- the `RefreshView`/`HasChildViewsToRefresh`/`Dirty` flags;
+- targeted vs. global modes;
+- a reactive view consumer for signals;
+- `checkNoChanges` in dev mode;
+- zoneless scheduling;
+- `afterNextRender`/`afterEveryRender` phases.
+
+## Example
+
+```dart
+import 'package:ngx_next/core.dart';
+
+@Component(
+  selector: 'todo-list',
+  template: '''
+    <h1>{{ title() }}</h1>
+    <input #box (keyup.enter)="add(box.value); box.value = ''">
+    @for (todo of todos(); track todo.id) {
+      <li [class.done]="todo.done" (click)="toggle(todo)">{{ todo.text }}</li>
+    } @empty {
+      <p>Nothing to do.</p>
+    }
+    <p>{{ remaining() }} remaining</p>
+  ''',
+)
+class TodoList {
+  final title = input('Todos');
+  final todos = signal(<Todo>[]);
+  late final remaining = computed(() => todos().where((t) => !t.done).length);
+
+  void add(String text) => todos.update((l) => [...l, Todo(l.length, text)]);
+  void toggle(Todo t) => todos.update((l) => [for (final x in l) x == t ? x.toggled() : x]);
+}
+```
+
+### Compile
+
+```sh
+dart pub global activate --source path .   # or add ngx_next as a dev dependency
+ngx build            # compile all components into *.ngx.dart
+ngx watch            # incremental rebuilds
+ngx clean            # remove generated files
+```
+
+### Bootstrap in the browser
+
+```dart
+import 'package:ngx_next/browser.dart';
+import 'app.ngx.dart';
+
+void main() => bootstrapApplication(AppNgDef);
+```
+
+### Render on the server
+
+```dart
+import 'package:ngx_next/server.dart';
+import 'app.ngx.dart';
+
+Future<String> handle(String url) => renderApplication(
+      AppNgDef,
+      document: indexHtml,
+      url: url,
+      allowedHosts: ['example.com'],
+    );
+```
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `lib/core.dart` | Public API: annotations, DI, signals, authoring (`input`/`output`/`model`), `ApplicationRef`, `TransferState`, SEO |
+| `lib/browser.dart` | Browser platform: `DomRenderer` (via `package:web`), `bootstrapApplication` |
+| `lib/server.dart` | Server platform: lightweight server DOM, `renderApplication` |
+| `lib/runtime.dart` | Internal API used by generated code |
+| `lib/src/core/` | DI (R3Injector port), signals, view runtime and change detection, list reconciliation, scheduler |
+| `lib/src/compiler/` | Ported Angular compiler: markup and expression parsers, schema, render3 transform, ShadowCss, directive matching |
+| `lib/src/compiler/dart_scanner/` | Dependency-free Dart declaration scanner (replaces `package:analyzer`) |
+| `lib/src/compiler/ngx/` | Program model, metadata extraction, library emitter |
+| `lib/src/compiler/codegen/` | Template expression translator and view generator |
+| `lib/src/common/` | `@angular/common` port: pipes, directives, i18n locale data |
+| `bin/ngx.dart` | The `ngx` CLI |
+
+## Roadmap
+
+Done or mostly done:
+- [x] Template, expression and markup parsers (ported from Angular v22)
+- [x] Dart scanner, program model, metadata extraction, incremental build and watch
+- [x] DI, signals, `input`/`output`/`model`, lifecycle hooks
+- [x] Change detection runtime: OnPush/eager, zoneless scheduler, `checkNoChanges`, after-render hooks
+- [x] Control-flow runtime (`@if`/`@switch`/`@for` with Angular's reconciliation algorithm)
+- [x] SSR: `renderApplication`, `TransferState`, SEO services, allowed hosts
+- [x] ShadowCss style encapsulation
+
+In progress or not started:
+- [ ] View generator (templates → typed Dart view classes)
+- [ ] `@angular/common` pipes, directives and locale data
+- [ ] Queries (`viewChild`, `contentChildren`, ...)
+- [ ] `@defer` with deferred imports
+- [ ] Non-destructive hydration and event replay
+- [ ] Sanitization
+- [ ] Router
+- [ ] Forms
+- [ ] i18n
+- [ ] Dev server
+- [ ] Benchmarks against Angular `ngc` (compile time and memory)
+
+## Development
+
+```sh
+dart pub get
+dart analyze
+dart test
+```
+
+## License
+
+MIT. Portions are derived from [Angular](https://github.com/angular/angular), © Google LLC,
+under the MIT License. See [LICENSE](LICENSE).

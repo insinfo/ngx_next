@@ -1,0 +1,122 @@
+import 'package:ngx_next/src/compiler/codegen/expression_translator.dart';
+import 'package:ngx_next/src/compiler/expression_parser/expression_parser.dart' as e;
+import 'package:ngx_next/src/compiler/parse_util.dart';
+import 'package:ngx_next/src/core/view/js_semantics.dart';
+import 'package:test/test.dart';
+
+class _Scope implements ExpressionScope {
+  final Map<String, String> locals = {'item': 'v.item', r'$index': 'v.index'};
+  final Map<String, String> types = {'open': 'bool', 'count': 'int'};
+  final List<String> errors = [];
+  final List<String> pipes = [];
+
+  @override
+  String get contextExpr => 'ctx';
+  @override
+  String? get eventVar => r'$event';
+  @override
+  String? memberType(String name) => types[name];
+  @override
+  String? resolveLocal(String name) => locals[name];
+  @override
+  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast) {
+    pipes.add(name);
+    return '_pipe${pipes.length - 1}($valueCode${argCodes.map((a) => ', $a').join()})';
+  }
+
+  @override
+  void error(String message, e.AST ast) => errors.add(message);
+}
+
+final _parser = e.Parser(e.Lexer());
+ParseSourceSpan _span(String s) {
+  final f = ParseSourceFile(s, 'test');
+  return ParseSourceSpan(ParseLocation(f, 0, 0, 0), ParseLocation(f, s.length, 0, s.length));
+}
+
+String binding(String src, [_Scope? scope]) =>
+    ExpressionTranslator(scope ?? _Scope()).value(_parser.parseBinding(src, _span(src), 0));
+String cond(String src) => ExpressionTranslator(_Scope()).condition(_parser.parseBinding(src, _span(src), 0));
+List<String> action(String src, [_Scope? scope]) =>
+    ExpressionTranslator(scope ?? _Scope()).statements(_parser.parseAction(src, _span(src), 0));
+
+void main() {
+  group('values', () {
+    test('implicit receiver and locals', () {
+      expect(binding('title'), 'ctx.title');
+      expect(binding('item.name'), 'v.item.name');
+      expect(binding(r'$index + 1'), '(v.index + 1)');
+      expect(binding('user?.address?.city'), 'ctx.user?.address?.city');
+      expect(binding('map[key]'), 'ctx.map[ctx.key]');
+      expect(binding('list?.[0]'), 'ctx.list?[0]');
+    });
+    test('signals and calls', () {
+      expect(binding('count()'), 'ctx.count()');
+      expect(binding('fmt(a, "x")'), "ctx.fmt(ctx.a, 'x')");
+      expect(binding('fn?.()'), 'ctx.fn?.call()');
+    });
+    test('literals', () {
+      expect(binding("'it\\'s \$5'"), r"'it\'s \$5'");
+      expect(binding('[1, 2.5, null, true]'), '<Object?>[1, 2.5, null, true]');
+      expect(binding("{a: 1, 'b-c': x}"), "<String, Object?>{'a': 1, 'b-c': ctx.x}");
+    });
+    test('operators', () {
+      expect(binding('a === b'), '(ctx.a == ctx.b)');
+      expect(binding('a !== b'), '(ctx.a != ctx.b)');
+      expect(binding('a ?? "d"'), "(ctx.a ?? 'd')");
+      expect(binding('a ** 2'), 'ngx.pow(ctx.a, 2)');
+      expect(binding('a ? b : c'), '(ngx.truthy(ctx.a) ? ctx.b : ctx.c)');
+      expect(binding('open ? b : c'), '(ctx.open ? ctx.b : ctx.c)');
+      expect(binding('-a'), '(-ctx.a)');
+      expect(binding('typeof a'), 'ngx.jsTypeof(ctx.a)');
+    });
+    test('JS value semantics of || and &&', () {
+      expect(binding("name || 'Anonymous'"), "(switch (ctx.name) { final \$\$t0 when ngx.truthy(\$\$t0) => \$\$t0, _ => 'Anonymous' })");
+      expect(binding('open && open'), '(ctx.open && ctx.open)');
+    });
+    test(r'$any and non-null', () {
+      expect(binding(r'$any(x).foo'), '(ctx.x as dynamic).foo');
+      expect(binding('x!.y'), 'ctx.x!.y');
+    });
+    test('pipes', () {
+      final s = _Scope();
+      expect(binding("d | date:'short':tz", s), "_pipe0(ctx.d, 'short', ctx.tz)");
+      expect(s.pipes, ['date']);
+    });
+    test('template literals and arrow functions', () {
+      expect(binding(r'`Hi ${name}!`'), r"'Hi ${ctx.name}!'");
+      expect(binding('items.filter(i => i.ok)'), 'ctx.items.filter((i) => i.ok)');
+    });
+  });
+
+  group('conditions', () {
+    test('truthiness only where needed', () {
+      expect(cond('items.length'), 'ngx.truthy(ctx.items.length)');
+      expect(cond('open'), 'ctx.open');
+      expect(cond('!user'), '!ngx.truthy(ctx.user)');
+      expect(cond('a && b > 1'), '(ngx.truthy(ctx.a) && (ctx.b > 1))');
+      expect(cond('list.isEmpty'), 'ctx.list.isEmpty');
+    });
+  });
+
+  group('actions', () {
+    test('assignments and chains', () {
+      expect(action(r'name = $event'), [r'ctx.name = $event;']);
+      expect(action('count = count + 1; save()'), ['ctx.count = (ctx.count + 1);', 'ctx.save();']);
+      expect(action('count++'), ['ctx.count++;']);
+      expect(action('obj[k] = 1'), ['ctx.obj[ctx.k] = 1;']);
+    });
+    test('writing to template variables is an error', () {
+      final s = _Scope();
+      action('item = 1', s);
+      expect(s.errors.single, contains('read-only'));
+    });
+  });
+
+  group('runtime JS semantics', () {
+    test('truthy', () {
+      expect([truthy(0), truthy(''), truthy(null), truthy(double.nan), truthy(false)], everyElement(isFalse));
+      expect([truthy(1), truthy('a'), truthy(const []), truthy(true)], everyElement(isTrue));
+    });
+  });
+}

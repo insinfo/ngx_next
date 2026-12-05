@@ -1,0 +1,20 @@
+name: ngx_next
+description: >-
+  Next-generation AngularDart: a zero-dependency port of Angular (v22) to Dart
+  with an AOT template compiler that does not need build_runner or
+  package:analyzer, signals, zoneless change detection, SSR and SEO.
+version: 0.1.0-dev.1
+publish_to: none
+
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+
+# Only package:web (browser DOM bindings). No build_runner, no analyzer.
+dependencies:
+  web: ^1.1.0
+
+dev_dependencies:
+  test: ^1.25.0
+
+executables:
+  ngx: ngx
