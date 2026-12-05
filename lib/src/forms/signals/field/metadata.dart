@@ -1,6 +1,7 @@
 // Port of angular/packages/forms/signals/src/field/metadata.ts.
 import '../../../core/di/injector.dart';
 import '../../../core/signals/signals.dart';
+import '../../../core/resource/resource.dart' show setInParamsFunction;
 import '../api/rules/metadata.dart';
 import '../api/types.dart';
 import '../errors.dart';
@@ -18,11 +19,10 @@ class FieldMetadataState {
   void runMetadataCreateLifecycle() {
     final logic = _node.logicNode.logic;
     if (!logic.hasMetadataKeys()) return;
-    // TODO(forms): Angular clears the resource "in params function" flag here
-    // (fields may be materialized while a resource's `params` runs, and the
-    // managed keys below create resources). The shared resource port in
-    // common/http/resource/resource.dart does not expose a setter for it yet.
-    {
+    // Fields may be materialized while a resource's `params` runs, and the
+    // managed keys below create resources: clear the flag meanwhile.
+    final wasInParams = setInParamsFunction(false);
+    try {
       untracked(() {
         for (final key in logic.getMetadataKeys().toList()) {
           if (key.isManaged) {
@@ -34,6 +34,8 @@ class FieldMetadataState {
           }
         }
       });
+    } finally {
+      setInParamsFunction(wasInParams);
     }
   }
 

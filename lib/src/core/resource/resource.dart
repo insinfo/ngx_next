@@ -1,12 +1,5 @@
 // Port of angular/packages/core/src/resource/api.ts and resource.ts.
 //
-// TODO(http): `resource()` and its types belong in core
-// (lib/src/core/resource). They live here because core has no resource API
-// yet and `httpResource` is built on `ResourceImpl`. Move this file to core
-// unchanged when core gains it. Core's other resource utilities
-// (`debounced`, `resourceFromSnapshots`) are not ported here: they are core
-// API that `httpResource` does not use.
-//
 // Dart mapping:
 // * `undefined` params mean "idle": a params function returning `null` puts
 //   the resource in the `idle` status.
@@ -15,13 +8,28 @@
 // * `AbortSignal` is [ResourceAbortSignal] (the platform-neutral core cannot
 //   use the DOM one).
 // * `hasValue()` is a plain `bool` (Dart has no type predicates).
+// * `ngServerMode` is `isPlatformServer(PLATFORM_ID)` of the resource's
+//   injector.
 import 'dart:async';
 
-import '../../../core/di/injector.dart';
-import '../../../core/signals/signals.dart';
-import '../../../core/view/change_detection_scheduler.dart' show PendingTasks;
-import '../errors.dart';
-import '../util.dart';
+import '../../common/errors.dart' show RuntimeError;
+import '../application_ref.dart' show PLATFORM_ID, isPlatformServer;
+import '../di/injector.dart';
+import '../hydration/cache.dart';
+import '../signals/signals.dart';
+import '../transfer_state.dart';
+import '../view/change_detection_scheduler.dart' show PendingTasks;
+import '../view/view.dart' show ngDevModeEnabled;
+
+/// Core error codes raised by resources (`RuntimeErrorCode` in
+/// packages/core/src/errors.ts).
+abstract final class ResourceErrorCode {
+  /// `MISSING_INJECTION_CONTEXT`.
+  static const int missingInjectionContext = -203;
+
+  /// `INVALID_RESOURCE_CREATION_IN_PARAMS`.
+  static const int invalidResourceCreationInParams = 992;
+}
 
 /// The status of a [Resource].
 enum ResourceStatus {
@@ -349,9 +357,12 @@ typedef ResourceStreamingLoader<T, R> = FutureOr<Signal<ResourceStreamItem<T>>?>
 ///
 /// Must be called in an injection context unless [injector] is given.
 ///
-/// TODO(http): Angular's `id` option (transfer of the value through
-/// `TransferState`) needs core's hydration cache (`CACHE_ACTIVE`), which
-/// does not exist yet. `httpResource` does use the HTTP transfer cache.
+/// [id] caches the loaded value in [TransferState] during server-side
+/// rendering and reuses it on the client while the hydration cache is
+/// active ([CACHE_ACTIVE], provided by `provideClientHydration()`), so the
+/// first load is not repeated in the browser. It must be identical on the
+/// server and the client, and the value must survive the JSON round trip
+/// of [TransferState] as a `T`.
 ResourceRef<T> resource<T, R>({
   R? Function(ResourceParamsContext ctx)? params,
   ResourceLoader<T, R>? loader,
@@ -360,6 +371,7 @@ ResourceRef<T> resource<T, R>({
   ValueEqualityFn<T>? equal,
   Injector? injector,
   String? debugName,
+  String? id,
 }) {
   if ((loader == null) == (stream == null)) {
     throw ArgumentError('Exactly one of `loader` and `stream` must be given.');
@@ -376,6 +388,7 @@ ResourceRef<T> resource<T, R>({
     equal != null ? _wrapEqualityFn<T>(equal) : null,
     debugName,
     injector ?? inject<Injector>(Injector),
+    transferCacheKey: id != null ? makeStateKey<T>(id) : null,
     hasParams: params != null,
     isStreaming: stream != null,
   );
@@ -388,7 +401,7 @@ Null _noParams(ResourceParamsContext ctx) => null;
 void assertResourceInInjectionContext(String fn) {
   if (getCurrentInjector() == null) {
     throw RuntimeError(
-        HttpErrorCode.missingInjectionContext,
+        ResourceErrorCode.missingInjectionContext,
         '$fn() can only be used within an injection context such as a constructor, a factory function, a field '
         'initializer, or a function used with `runInInjectionContext`');
   }
@@ -451,11 +464,25 @@ bool _inParamsFunction = false;
 /// one).
 bool isInParamsFunction() => _inParamsFunction;
 
-RuntimeError _invalidResourceCreationInParams() => RuntimeError(HttpErrorCode.invalidResourceCreationInParams,
+/// Flags that a params-like function is running (Angular's
+/// `setInParamsFunction`), for APIs such as `debounced()` that read a
+/// source the way a params function does. Returns the previous value, to
+/// restore when nested.
+bool setInParamsFunction(bool value) {
+  final prev = _inParamsFunction;
+  _inParamsFunction = value;
+  return prev;
+}
+
+/// The error thrown when a resource is created inside the `params` of
+/// another resource (NG0992).
+RuntimeError invalidResourceCreationInParams() => RuntimeError(ResourceErrorCode.invalidResourceCreationInParams,
     ngDevModeEnabled ? 'Cannot create a resource inside the `params` of another resource' : null);
 
-void _rethrowFatalErrors(Object error) {
-  if (error is RuntimeError && error.code == HttpErrorCode.invalidResourceCreationInParams) throw error;
+/// Rethrows the errors that must escape a params function instead of
+/// becoming the resource's error.
+void rethrowFatalErrors(Object error) {
+  if (error is RuntimeError && error.code == ResourceErrorCode.invalidResourceCreationInParams) throw error;
 }
 
 /// Tracks one load in [PendingTasks]; removing it is idempotent.
@@ -507,7 +534,9 @@ final class _ResourceValueSignal<T> implements WritableSignal<T> {
 class ResourceImpl<T, R> implements ResourceRef<T> {
   /// [request] computes the request; [loaderFn] loads it (unless [load] is
   /// overridden). [getInitialStream] can provide the initial value
-  /// synchronously (e.g. from a transfer cache).
+  /// synchronously (e.g. from a transfer cache). [transferCacheKey] stores
+  /// the value in [TransferState] on the server and restores it on the
+  /// client (see `resource(id:)`).
   ResourceImpl(
     R? Function(ResourceParamsContext ctx) request,
     ResourceStreamingLoader<T, R>? loaderFn,
@@ -516,14 +545,28 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
     String? debugName,
     Injector injector, {
     Signal<ResourceStreamItem<T>>? Function(R request)? getInitialStream,
+    StateKey<T>? transferCacheKey,
     bool hasParams = true,
     bool isStreaming = false,
   })  : _loaderFn = loaderFn,
         _equal = equal,
         _debugName = debugName,
         _isStreaming = isStreaming,
-        _getInitialStream = getInitialStream {
-    if (_inParamsFunction) throw _invalidResourceCreationInParams();
+        _getInitialStream = getInitialStream,
+        _transferCacheKey = transferCacheKey,
+        _defaultValue = defaultValue {
+    if (_inParamsFunction) throw invalidResourceCreationInParams();
+
+    if (transferCacheKey != null) {
+      final cacheState = injector.get<CacheState?>(CACHE_ACTIVE, optional: true);
+      _cacheState = cacheState;
+      _isServer = isPlatformServer(injector.get<String?>(PLATFORM_ID, optional: true) ?? 'browser');
+      // On the client `TransferState` is only read with hydration, which
+      // provides the lookup.
+      _transferState = _isServer
+          ? injector.get<TransferState?>(TransferState, optional: true)
+          : cacheState?.getTransferState?.call(injector);
+    }
 
     final valueSignal = computed<T>(() {
       final state = _state();
@@ -556,7 +599,7 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
         final request = paramsSignal();
         return _WrappedRequest(request, 0, hasRequest: request != null || !hasParams);
       } catch (error) {
-        _rethrowFatalErrors(error);
+        rethrowFatalErrors(error);
         if (identical(error, ResourceParamsStatus.idle)) {
           return const _WrappedRequest(null, 0, status: _InternalStatus.idle);
         } else if (identical(error, ResourceParamsStatus.loading)) {
@@ -612,6 +655,11 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
   final String? _debugName;
   final bool _isStreaming;
   Signal<ResourceStreamItem<T>>? Function(R request)? _getInitialStream;
+  final StateKey<T>? _transferCacheKey;
+  final T _defaultValue;
+  CacheState? _cacheState;
+  TransferState? _transferState;
+  bool _isServer = false;
 
   @override
   late final WritableSignal<T> value;
@@ -661,7 +709,17 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
         final getInitialStream = _getInitialStream;
         // Cleared so it doesn't hold onto memory.
         _getInitialStream = null;
-        if (getInitialStream != null && extRequest.hasRequest) {
+        final transferState = _transferState;
+        final cacheKey = _transferCacheKey;
+        if ((_cacheState?.isActive ?? false) &&
+            cacheKey != null &&
+            transferState != null &&
+            extRequest.hasRequest &&
+            transferState.hasKey(cacheKey)) {
+          stream = signal<ResourceStreamItem<T>>(ResourceStreamValue<T>(transferState.get<T>(cacheKey, _defaultValue)),
+              debugName: _name('stream'));
+        }
+        if (stream == null && getInitialStream != null && extRequest.hasRequest) {
           stream = getInitialStream(extRequest.request as R);
         }
         status = !extRequest.hasRequest
@@ -809,8 +867,9 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
       if (shouldDiscard()) return;
 
       _state.set(_ResourceState<T>(current, _InternalStatus.resolved, ResourceStatus.resolved, stream));
+      if (_isServer && stream != null) _saveToTransferState(untracked(stream.call));
     } catch (error) {
-      _rethrowFatalErrors(error);
+      rethrowFatalErrors(error);
       if (shouldDiscard()) return;
 
       _state.set(_ResourceState<T>(
@@ -827,6 +886,14 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
       if (!_isStreaming && identical(_pendingController?.signal, abortSignal)) {
         _pendingController = null;
       }
+    }
+  }
+
+  void _saveToTransferState(ResourceStreamItem<T> result) {
+    final key = _transferCacheKey;
+    final transferState = _transferState;
+    if (key != null && transferState != null && result is ResourceStreamValue<T>) {
+      transferState.set<T>(key, result.value);
     }
   }
 
