@@ -12,6 +12,7 @@ class User {
   imports: [Card, Counter, Highlight, Unless, ShoutPipe],
   styles: ['h1 { color: red; }'],
   template: '''
+<div class="unsafe" [innerHTML]="html"></div><a class="link" [href]="link">l</a>
 <h1 [title]="title" [class.big]="big()" [style.width.px]="width">{{ title | shout }}</h1>
 @let total = items().length;
 <p [highlight]="true">Total {{ total }}</p>
@@ -31,6 +32,8 @@ class User {
 )
 class App {
   String title = 'Hello';
+  String html = '<b>ok</b><img src=x onerror=alert(1)><script>bad()</script>';
+  String link = 'javascript:alert(1)';
   final big = signal(true);
   int? width = 10;
   final user = signal<User?>(User('Ann'));

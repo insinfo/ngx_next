@@ -89,6 +89,14 @@ void main() {
     expect(html, contains('>star</div>'));
   });
 
+  test('security-sensitive bindings are sanitized', () {
+    final html = out[0];
+    expect(html, contains('<b>ok</b><img src="x">'));
+    expect(html, isNot(contains('onerror')));
+    expect(html, isNot(contains('bad()')));
+    expect(html, contains('href="unsafe:javascript:alert(1)"'));
+  });
+
   test('update after state changes', () {
     final html = out[1];
     expect(html, contains('title="Bye"'));

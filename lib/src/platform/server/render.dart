@@ -14,6 +14,7 @@ import 'dom.dart';
 import 'html_document.dart';
 import 'server_dom_adapter.dart';
 import 'server_renderer.dart';
+import 'inert_html.dart' show provideServerSanitization;
 
 /// Callbacks run right before the document is serialized
 /// (Angular's `BEFORE_APP_SERIALIZED`). They may return a Future.
@@ -96,6 +97,8 @@ Future<ApplicationRef> bootstrapServerApplication(
       FactoryProvider(Meta, () => Meta(dom, renderer)),
       FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
       FactoryProvider(BEFORE_APP_SERIALIZED, () => () => _serializeTransferState(doc, renderer), multi: true),
+      // Before the user's providers, so a custom Sanitizer wins.
+      ...provideServerSanitization(),
       ...providers,
     ],
   );

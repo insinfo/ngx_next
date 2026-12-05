@@ -4,6 +4,7 @@
 // and the public TemplateRef / ViewContainerRef APIs
 // (linker/template_ref.ts, linker/view_container_ref.ts).
 import '../di/injector.dart';
+import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import 'list_reconciliation.dart';
 import 'view.dart';
 
@@ -263,6 +264,9 @@ class _ComponentHostView extends View {
 
   @override
   Injector get injector => ref.injector;
+
+  @override
+  SanitizationEnvironment get sanitization => ref.sanitization;
 
   @override
   void createView() {}

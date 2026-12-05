@@ -1,0 +1,46 @@
+// Port of angular/packages/core/src/sanitization/url_sanitizer.ts.
+import '../../common/util/console.dart';
+import 'sanitization_errors.dart';
+
+/// A pattern that recognizes URLs that are safe wrt. XSS in URL navigation
+/// contexts.
+///
+/// This regular expression matches a subset of URLs that will not cause script
+/// execution if used in URL context within a HTML document. Specifically, this
+/// regular expression matches if:
+/// (1) Either a protocol that is not javascript:, and that has valid characters
+///     (alphanumeric or [+-.]).
+/// (2) or no protocol.  A protocol must be followed by a colon. The below
+///     allows that by allowing colons only after one of the characters [/?#].
+///     A colon after a hash (#) must be in the fragment.
+///     Otherwise, a colon after a (?) must be in a query.
+///     Otherwise, a colon after a single solidus (/) must be in a path.
+///     Otherwise, a colon after a double solidus (//) must be in the authority
+///     (before port).
+///
+/// The pattern disallows &, used in HTML entity declarations before
+/// one of the characters in [/?#]. This disallows HTML entities used in the
+/// protocol name, which should never happen, e.g. "h&#116;tp" for "http".
+/// It also disallows HTML entities in the first path part of a relative path,
+/// e.g. "foo&lt;bar/baz".  Our existing escaping functions should not produce
+/// that. More importantly, it disallows masking of a colon,
+/// e.g. "javascript&#58;...".
+///
+/// This regular expression was taken from the Closure sanitization library.
+///
+/// Dart's `RegExp` has ECMAScript semantics (it is the JS `RegExp` on the web
+/// and the same irregexp engine on the VM), so `caseSensitive: false` without
+/// `unicode: true` is exactly JS's `/i` flag.
+final RegExp _safeUrlPattern = RegExp(r'^(?!javascript:)(?:[a-z0-9+.-]+:|[^&:\/?#]*(?:[\/?#]|$))', caseSensitive: false);
+
+/// Angular's `_sanitizeUrl` (exported as `ɵ_sanitizeUrl`): returns [url] if it
+/// is safe, `'unsafe:' + url` otherwise (warning in dev mode).
+String sanitizeUrlInternal(String url) {
+  if (_safeUrlPattern.hasMatch(url)) return url;
+
+  if (sanitizationDevMode) {
+    consoleWarn('WARNING: sanitizing unsafe URL value $url (see $xssSecurityUrl)');
+  }
+
+  return 'unsafe:$url';
+}
