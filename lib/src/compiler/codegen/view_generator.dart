@@ -909,7 +909,7 @@ class _View {
     final injector = host.injector!;
     beforeDirectives?.call(injector);
     for (final d in directives) {
-      create.line('$injector.registerDirectiveFactory(${d.classRef}, ${d.defRef}.factory);');
+      create.line('$injector.registerDirectiveFactory(${d.classRef}, ${d.defRef}.factory, ${d.defRef});');
     }
     for (final d in directives) {
       final df = next('_d');
@@ -1229,10 +1229,10 @@ class _View {
           final body = _handlerBody(ev, listenerInj, isDom: false);
           if (output.kind == OutputKind.stream) {
             final sub = next('sub');
-            create.line('final $sub = $source.listen(wrapListener((\$event) {$body}));');
+            create.line('final $sub = $source.listen(outputListener($native, ${dartString(ev.name)}, (\$event) {$body}));');
             create.line('addCleanup(() { $sub.cancel(); });');
           } else {
-            create.line('addCleanup($source.subscribe(wrapListener((\$event) {$body})).unsubscribe);');
+            create.line('addCleanup($source.subscribe(outputListener($native, ${dartString(ev.name)}, (\$event) {$body})).unsubscribe);');
           }
         }
         continue;

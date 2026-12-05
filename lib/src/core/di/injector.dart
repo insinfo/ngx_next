@@ -9,6 +9,9 @@
 // * `InjectFlags` are expressed as named parameters (optional/self/skipSelf/host),
 //   matching Angular's modern `InjectOptions`.
 
+import '../debug/injector_profiler.dart' as di_profiler;
+import '../view/view.dart' show ngDevModeEnabled;
+
 /// A DI token that is not a class, e.g. `const apiUrl = InjectionToken<String>('apiUrl')`.
 class InjectionToken<T> {
   const InjectionToken(this.description, {this.factory});
@@ -223,13 +226,18 @@ class EnvironmentInjector extends Injector implements DestroyRef {
         inits.add(p);
       } else if (p is Provider) {
         _addProvider(p);
+        if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) _debugProviderConfigured(p);
       } else if (p is InjectableDef) {
         _records[p.token] = _Record(p.factory);
+        if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) _debugProviderConfigured(p);
       } else {
         throw ArgumentError('Invalid provider: $p');
       }
     }
   }
+
+  void _debugProviderConfigured(Object provider) =>
+      di_profiler.runInInjectorProfilerContext<void>(this, null, () => di_profiler.emitProviderConfiguredEvent(provider));
 
   void _addProvider(Provider p) {
     final Object? Function() factory = switch (p) {
@@ -269,6 +277,9 @@ class EnvironmentInjector extends Injector implements DestroyRef {
       var record = _records[token];
       if (record == null && _injectableInThisScope(token)) {
         record = _records[token] = _Record(_rootFactory(token));
+        if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+          _debugProviderConfigured(injectableRegistry[token] ?? token);
+        }
       }
       if (record != null) {
         final previous = setCurrentInjector(this);
@@ -302,7 +313,9 @@ class EnvironmentInjector extends Injector implements DestroyRef {
     record.value = _circular;
     try {
       final Object? created;
-      if (record.multi != null) {
+      if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+        created = _debugCreate(token, record);
+      } else if (record.multi != null) {
         created = [for (final f in record.multi!) f()];
       } else {
         created = record.factory!();
@@ -314,6 +327,21 @@ class EnvironmentInjector extends Injector implements DestroyRef {
       record.value = _notYet;
       if (e is NullInjectorError) throw NullInjectorError(e.token, [token, ...e.path]);
       rethrow;
+    }
+  }
+
+  // Dev mode with an injector profiler: emits the creation events in the
+  // (injector, token) profiler context (Angular's R3Injector.hydrate).
+  Object? _debugCreate(Object token, _Record record) {
+    final prev = di_profiler.setInjectorProfilerContext(di_profiler.InjectorProfilerContext(this, token));
+    try {
+      di_profiler.emitInjectorToCreateInstanceEvent(token);
+      final multi = record.multi;
+      final created = multi != null ? [for (final f in multi) f()] : record.factory!();
+      di_profiler.emitInstanceCreatedByInjectorEvent(created);
+      return created;
+    } finally {
+      di_profiler.setInjectorProfilerContext(prev);
     }
   }
 
@@ -374,7 +402,12 @@ T inject<T>(Object token, {bool optional = false, bool self = false, bool skipSe
         'such as a constructor, a factory function, a field initializer, or a '
         'function used with `runInInjectionContext`.');
   }
-  return injector.get<T>(token, optional: optional, self: self, skipSelf: skipSelf, host: host);
+  final value = injector.get<T>(token, optional: optional, self: self, skipSelf: skipSelf, host: host);
+  if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+    di_profiler.emitInjectEvent(
+        token, value, di_profiler.InjectFlags(optional: optional, self: self, skipSelf: skipSelf, host: host));
+  }
+  return value;
 }
 
 R runInInjectionContext<R>(Injector injector, R Function() fn) {

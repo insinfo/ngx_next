@@ -7,3 +7,8 @@ analyzer:
     # Compiled and run by test/compiler/e2e in its own package.
     - test/compiler/e2e/fixture/**
     - test/compiler/e2e/fixture_queries/**
+    # Compiled and run by test/devtools/compiled_app_test.dart.
+    - test/devtools/fixture/**
+    # The DevTools extension is a separate package (analyze it from
+    # devtools/ after `dart pub get` and its ngx build).
+    - devtools/**

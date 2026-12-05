@@ -4,6 +4,8 @@
 // afterEveryRender phases).
 import 'dart:async';
 
+import 'debug/debug_registry.dart' as debug;
+import 'debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import 'di/injector.dart';
 import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
 import 'render/renderer.dart';
@@ -180,6 +182,10 @@ class ApplicationRef {
   /// Bootstraps [def] into [hostElement] (or the element matching its
   /// selector). Angular's `ApplicationRef.bootstrap`.
   ComponentRef<C> bootstrap<C>(ComponentDef<C> def, {Object? hostElement}) {
+    if (ngDevModeEnabled) {
+      debug.debugRegisterApplication(this);
+      if (profilerEnabled) profiler(ProfilerEvent.bootstrapComponentStart);
+    }
     final host = renderer.selectRootElement(hostElement ?? def.selector);
     final ref = def.create(
       renderer: renderer,
@@ -206,6 +212,7 @@ class ApplicationRef {
         (l! as void Function(ComponentRef<Object?>))(ref);
       }
     }
+    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapComponentEnd, ref);
     return ref;
   }
 
@@ -220,6 +227,7 @@ class ApplicationRef {
   /// Runs change detection over the whole application (Angular's `tick`).
   void tick() {
     if (_destroyed) throw StateError('NG0406: This instance of ApplicationRef has already been destroyed.');
+    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
     if (_runningTick) throw StateError('NG0101: ApplicationRef.tick is called recursively');
     _runningTick = true;
     try {
@@ -236,6 +244,7 @@ class ApplicationRef {
     } finally {
       _runningTick = false;
       _afterTick.add(null);
+      if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
     }
   }
 
@@ -243,6 +252,7 @@ class ApplicationRef {
   void _scheduledTick(NotificationSource source) {
     if (_destroyed || _runningTick) return;
     _runningTick = true;
+    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
     try {
       _synchronize();
       if (ngDevModeEnabled) {
@@ -255,6 +265,7 @@ class ApplicationRef {
     } finally {
       _runningTick = false;
       _afterTick.add(null);
+      if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
     }
   }
 
@@ -264,7 +275,16 @@ class ApplicationRef {
     var runs = 0;
     if (hasDirtyRootEffects?.call() ?? false) _dirtyFlags |= AppDirtyFlags.rootEffects;
     while (_dirtyFlags != AppDirtyFlags.none && runs++ < _maximumRefreshReruns) {
-      _synchronizeOnce();
+      if (ngDevModeEnabled && profilerEnabled) {
+        profiler(ProfilerEvent.changeDetectionSyncStart);
+        try {
+          _synchronizeOnce();
+        } finally {
+          profiler(ProfilerEvent.changeDetectionSyncEnd);
+        }
+      } else {
+        _synchronizeOnce();
+      }
     }
     if (ngDevModeEnabled && runs >= _maximumRefreshReruns) {
       throw StateError('NG0103: Infinite change detection while refreshing application views. '
@@ -302,7 +322,9 @@ class ApplicationRef {
     }
     if (_dirtyFlags & AppDirtyFlags.afterRender != 0) {
       _dirtyFlags &= ~AppDirtyFlags.afterRender;
+      if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.afterRenderHooksStart);
       _afterRender.execute();
+      if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.afterRenderHooksEnd);
     }
     _syncDirtyFlagsWithViews();
   }
@@ -346,6 +368,7 @@ Future<ApplicationRef> createApplicationRef({
   List<Object> providers = const [],
   void Function(void Function())? frameScheduler,
 }) async {
+  if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationStart);
   _installEffectResolvers();
   final tasks = PendingTasks();
   late ApplicationRef app;
@@ -383,6 +406,7 @@ Future<ApplicationRef> createApplicationRef({
     }
     await Future.wait(futures);
   }
+  if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationEnd);
   return app;
 }
 

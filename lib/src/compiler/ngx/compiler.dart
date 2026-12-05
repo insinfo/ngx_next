@@ -327,12 +327,72 @@ class _LibraryEmitter {
         w.line('createContentQuery: ${contentQueries}Create,');
         w.line('refreshContentQuery: ${contentQueries}Refresh,');
       }
+      _emitDebugInfoRef(m, w);
     });
     w.line(');');
     _emitSetInput(m, w);
+    _emitDebugInfo(m, w);
     if (m.providersSource != null) {
       w.line('List<Object> _${m.name}\$providers() => ngx.flattenProviders(${m.providersSource});');
     }
+  }
+
+  /// `debugInfo:` argument of a definition. Guarded by the const dev-mode
+  /// flag so release builds drop the metadata and its accessors.
+  void _emitDebugInfoRef(DirectiveMeta m, CodeWriter w) {
+    w.line('debugInfo: ngx.ngDevModeEnabled ? _${m.name}\$debugInfo : null,');
+  }
+
+  /// Dev-mode class debug info (Angular's `ɵsetClassDebugInfo`) plus typed
+  /// accessors of the public instance members, which stand in for the JS
+  /// reflection Angular DevTools uses to read and edit component state.
+  void _emitDebugInfo(DirectiveMeta m, CodeWriter w) {
+    final line = '\n'.allMatches(lib.source.substring(0, m.classInfo.nameOffset)).length + 1;
+    w.line('const _${m.name}\$debugInfo = ngx.ClassDebugInfo(className: ${_str(m.name)}, '
+        'filePath: ${_str(lib.uri.toString())}, lineNumber: $line, properties: _${m.name}\$debugProps);');
+    final props = <String, ({bool read, bool write, bool getter})>{};
+    void addClass(LibraryNode from, DartClassInfo info, Set<DartClassInfo> seen) {
+      if (!seen.add(info)) return;
+      // Superclass and mixin members first, like JS own-property order of
+      // an instance created by a derived class.
+      for (final t in [if (info.superclass != null) info.superclass!, ...info.mixins]) {
+        final ref = t.split('<').first.trim();
+        final dot = ref.indexOf('.');
+        final decl = dot < 0
+            ? program.resolve(from, ref)
+            : program.resolve(from, ref.substring(dot + 1), prefix: ref.substring(0, dot));
+        final ci = decl?.classInfo;
+        if (decl != null && ci != null) addClass(decl.library, ci, seen);
+      }
+      for (final f in info.fields) {
+        if (f.isStatic || f.isConst || f.name.startsWith('_')) continue;
+        props[f.name] = (read: true, write: !f.isFinal, getter: false);
+      }
+      for (final mt in info.methods) {
+        if (mt.isStatic || mt.name.startsWith('_')) continue;
+        final prev = props[mt.name];
+        if (mt.isGetter) {
+          props[mt.name] = (read: true, write: prev?.write ?? false, getter: true);
+        } else if (mt.isSetter) {
+          props[mt.name] = (read: prev?.read ?? false, write: true, getter: prev?.getter ?? false);
+        }
+      }
+    }
+
+    addClass(lib, m.classInfo, {});
+    w.block('List<ngx.DebugProperty> _${m.name}\$debugProps()', () {
+      w.line('return [');
+      w.indent(() {
+        props.forEach((name, p) {
+          // TODO(ngx): setter-only members have no readable value to show.
+          if (!p.read) return;
+          final write = p.write ? ', write: (o, v) { (o as ${m.name}).$name = v as dynamic; }' : '';
+          final getter = p.getter ? ', isGetter: true' : '';
+          w.line('ngx.DebugProperty(${_str(name)}, (o) => (o as ${m.name}).$name$write$getter),');
+        });
+      });
+      w.line('];');
+    });
   }
 
   void _emitIoMaps(DirectiveMeta m, CodeWriter w) {
@@ -396,9 +456,11 @@ class _LibraryEmitter {
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
       if (m.viewProvidersSource != null) w.line('viewProviders: _${m.name}\$viewProviders,');
       w.line('ngxInit: ngxInit,');
+      _emitDebugInfoRef(m, w);
     });
     w.line(');');
     _emitSetInput(m, w);
+    _emitDebugInfo(m, w);
     if (m.providersSource != null) {
       w.line('List<Object> _${m.name}\$providers() => ngx.flattenProviders(${m.providersSource});');
     }

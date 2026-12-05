@@ -5,6 +5,7 @@
 /// (`import 'package:ngx_next/runtime.dart' as ngx;`).
 library;
 
+export 'src/core/debug/class_debug_info.dart' show ClassDebugInfo, DebugProperty;
 export 'src/core/authoring.dart' show InputSignalWithTransform, ModelSignal, OutputRef;
 export 'src/core/di/injector.dart' show InjectableDef, registerInjectable, inject, Injector, runInInjectionContext, OnDestroy;
 export 'src/core/metadata.dart' show OnChanges, SimpleChange, ViewEncapsulation;

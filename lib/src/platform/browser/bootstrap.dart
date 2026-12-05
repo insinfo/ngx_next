@@ -10,8 +10,10 @@ import '../../core/di/injector.dart';
 import '../../core/render/dom_adapter.dart';
 import '../../core/transfer_state.dart';
 import '../../core/view/view.dart';
+import '../../devtools/backend/browser/install.dart' show installDevToolsBackend, ngxDevToolsEnabled;
 import '../../seo/meta.dart';
 import 'browser_dom_adapter.dart';
+import 'debug_global_utils.dart' show publishBrowserGlobalUtils;
 import 'dom_sanitizer_impl.dart' show provideBrowserSanitization;
 import 'dom_renderer.dart';
 
@@ -20,6 +22,13 @@ Future<ApplicationRef> createApplication({List<Object> providers = const []}) {
   // `providedIn` defaults of the location services (Location,
   // LocationStrategy, BrowserPlatformLocation, ViewportScroller).
   ensureLocationInjectables();
+  // Dev mode: publish `window.ng` and start collecting DI debug data before
+  // the first injector exists (Angular does this in `createRootComponent` /
+  // `bootstrapApplication` under `ngDevMode`). Tree-shaken in release builds.
+  if (ngDevModeEnabled) {
+    publishBrowserGlobalUtils();
+    if (ngxDevToolsEnabled) installDevToolsBackend();
+  }
   final renderer = DomRenderer();
   final dom = BrowserDomAdapter();
   return createApplicationRef(

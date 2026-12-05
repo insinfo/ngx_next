@@ -3,6 +3,7 @@
 // (ɵɵconditional, ɵɵrepeater, LiveCollectionLContainerImpl, RepeaterContext)
 // and the public TemplateRef / ViewContainerRef APIs
 // (linker/template_ref.ts, linker/view_container_ref.ts).
+import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/chained_injector.dart';
 import '../di/injector.dart';
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
@@ -275,6 +276,7 @@ class ViewContainerRef {
       Injector? injector,
       EnvironmentInjector? environmentInjector,
       List<List<Object>>? projectableNodes}) {
+    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentStart);
     final renderer = container.renderer;
     final host = renderer.createElement(_tagFromSelector(def.selector));
     final contextInjector = injector ?? this.injector;
@@ -286,6 +288,7 @@ class ViewContainerRef {
         parentView: container.hostView,
         projectableNodes: projectableNodes);
     container.insert(ComponentHostView(ref, container.hostView), index);
+    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentEnd, ref);
     return ref;
   }
 

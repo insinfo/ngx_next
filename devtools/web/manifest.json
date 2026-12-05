@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "short_name": "ngx DevTools",
+  "name": "ngx_next DevTools",
+  "description": "Angular DevTools for ngx_next (Dart) applications: component tree, properties, profiler, router and injectors.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "111",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  },
+  "action": {
+    "default_popup": "popups/not-angular.html",
+    "default_icon": {
+      "16": "assets/icon-bw16.png",
+      "48": "assets/icon-bw48.png",
+      "128": "assets/icon-bw128.png"
+    }
+  },
+  "devtools_page": "devtools.html",
+  "background": {
+    "service_worker": "background.dart.js"
+  },
+  "permissions": [],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["detect_ngx.js"],
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content_script.dart.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}
