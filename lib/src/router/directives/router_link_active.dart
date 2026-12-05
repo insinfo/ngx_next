@@ -40,21 +40,16 @@ class RouterLinkActive implements OnChanges, OnDestroy, AfterContentInit {
   List<String> _classes = const <String>[];
   bool _isActive = false;
 
-  // TODO(core): Angular collects the descendant links with
-  // `@ContentChildren(RouterLink, {descendants: true})`; ngx_next has no
-  // content queries at runtime yet, so they are set through [links] (the
-  // RouterLink on the same element is always tracked).
-  List<RouterLink> _links = const <RouterLink>[];
+  /// The [RouterLink]s inside this element (Angular's
+  /// `@ContentChildren(RouterLink, {descendants: true}) links`), assigned by
+  /// the content query of the generated definition.
+  @ContentChildren(RouterLink, descendants: true)
+  QueryList<RouterLink>? links;
+
+  StreamSubscription<QueryList<RouterLink>>? _linksChangesSubscription;
   bool _contentInitialized = false;
 
-  /// The [RouterLink]s inside this element (Angular's content query).
-  List<RouterLink> get links => _links;
-
-  set links(List<RouterLink> value) {
-    _links = List<RouterLink>.of(value);
-    // `QueryList.changes` emission.
-    if (_contentInitialized) _onLinksChanged();
-  }
+  Iterable<RouterLink> get _links => links ?? const <RouterLink>[];
 
   /// Whether the link(s) of this element are active.
   bool get isActive => _isActive;
@@ -76,8 +71,9 @@ class RouterLinkActive implements OnChanges, OnDestroy, AfterContentInit {
   @override
   void ngAfterContentInit() {
     _contentInitialized = true;
-    // `of(this.links.changes, of(null)).pipe(mergeAll())`: the initial
-    // `null` triggers the first update.
+    // `of(this.links.changes, of(null)).pipe(mergeAll())`: every change of
+    // the query results, and an initial `null` for the first update.
+    _linksChangesSubscription = links?.changes.listen((_) => _onLinksChanged());
     _onLinksChanged();
   }
 
@@ -130,6 +126,7 @@ class RouterLinkActive implements OnChanges, OnDestroy, AfterContentInit {
   @override
   void ngOnDestroy() {
     _routerEventsSubscription.cancel();
+    _linksChangesSubscription?.cancel();
     _cancelLinkInputChanges();
   }
 

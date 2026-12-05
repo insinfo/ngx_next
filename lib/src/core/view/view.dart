@@ -1234,10 +1234,15 @@ class ComponentRef<C> {
       }
       return;
     }
-    (_previousInputValues ??= {})[name] = value;
+    final values = _previousInputValues ??= {};
+    final prev = values.containsKey(name) ? values[name] : unset;
+    values[name] = value;
     final prevConsumer = setActiveConsumer(null);
     try {
       set(instance, name, value);
+      // Like the NgOnChangesFeature input setters: a SimpleChange for the
+      // next ngOnChanges.
+      recordChange(name, prev, value);
     } finally {
       setActiveConsumer(prevConsumer);
     }

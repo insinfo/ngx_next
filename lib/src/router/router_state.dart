@@ -523,7 +523,7 @@ class DetachedRouteHandleInternal implements DetachedRouteHandle {
 /// Destroys the component of a detached route.
 void destroyDetachedRouteHandle(DetachedRouteHandle? handle) {
   if (handle is DetachedRouteHandleInternal) {
-    _destroyRoutedComponent(handle.componentRef);
+    handle.componentRef.destroy();
   }
 }
 

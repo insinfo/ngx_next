@@ -27,6 +27,7 @@ import '../core/signals/signals.dart';
 import '../core/view/change_detection_scheduler.dart' show PendingTasks;
 import '../core/view/control_flow.dart' show ViewContainerRef;
 import '../core/view/js_semantics.dart' show truthy;
+import '../core/view/query.dart' show ContentChildren, QueryList;
 import '../core/view/view.dart';
 import '../platform/server/render.dart' show BEFORE_APP_SERIALIZED;
 import '../seo/meta.dart' show Title;

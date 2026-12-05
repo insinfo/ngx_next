@@ -419,8 +419,9 @@ void main() {
           (r, s) => false,
         ]),
       ]);
+      final end = t.router.events.firstWhere((e) => e is NavigationEnd);
       await t.navigateByUrl('/a');
-      await delay(30);
+      await end;
       await t.advance();
       expect(t.location.path(), '/simple');
       t.destroy();
@@ -605,10 +606,11 @@ void main() {
       final t = await createTestApp([
         Route(path: 'simple', component: simpleCmp, canActivate: [(r, s) => later(true, 10)]),
       ]);
+      final end = t.router.events.firstWhere((e) => e is NavigationEnd);
       t.location.go('/simple');
       t.location.historyGo(0);
       t.location.historyGo(0);
-      await delay(20);
+      await end;
       await t.advance();
       expect(t.location.path(), '/simple');
       t.destroy();
@@ -625,9 +627,9 @@ void main() {
         ]),
       ]);
       final events = recordEvents(t.router);
-      t.router.navigateByUrl('/simple');
-      t.router.navigateByUrl('/simple');
-      await delay(10);
+      final first = t.router.navigateByUrl('/simple');
+      final second = t.router.navigateByUrl('/simple');
+      expect(await Future.wait([first, second]), [false, true]);
       await t.advance();
       expect(runs, 1);
       expect(events.whereType<NavigationCancel>().single.code, NavigationCancellationCode.SupersededByNewNavigation);

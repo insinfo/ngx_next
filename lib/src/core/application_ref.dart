@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'debug/debug_registry.dart' as debug;
 import 'debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
+import 'di/chained_injector.dart';
 import 'di/injector.dart';
 import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
 import 'render/renderer.dart';
@@ -190,7 +191,10 @@ class ApplicationRef {
     final ref = def.create(
       renderer: renderer,
       hostElement: host,
-      parentInjector: injector,
+      // Angular's createRootViewInjector: element-only lookups
+      // (ChainedInjector's NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR) stop at the
+      // root instead of reaching the application's environment injector.
+      parentInjector: ChainedInjector(Injector.nullInjector, injector),
       errorHandler: errorHandler,
       scheduler: scheduler,
     );

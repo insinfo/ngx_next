@@ -264,21 +264,47 @@ void main() {
       t.destroy();
     });
 
-    test('tracks links set through links (content query)', () async {
+    test('tracks the descendant links of its content query', () async {
       final t = await createTestApp([
         Route(
             path: 'a',
             component: linkCmp([
-              LinkPart('a', configure: (l, c) => l.routerLink = '/a'),
-              LinkPart('wrapper', tag: 'div', configure: (l, c) => l.routerLink = null, activeClasses: 'active',
-                  configureActive: (a, c) {
-                a.links = [c.links.first];
-              }),
+              LinkPart('wrapper', tag: 'div', routerLink: false, activeClasses: 'active', children: [
+                LinkPart('b', configure: (l, c) => l.routerLink = '/b'),
+                LinkPart('a', configure: (l, c) => l.routerLink = '/a'),
+              ]),
+            ])),
+        Route(path: 'b', component: blankCmp),
+      ]);
+      await t.navigateByUrl('/a');
+      await t.advance();
+      final active = (t.rootCmp.outlets.single.component! as TCmp).linkActives.single;
+      expect(active.links!.map((l) => l.urlTree.toString()), ['/b', '/a']);
+      expect(t.html, contains('<div class="active">wrapper<a href="/b">b</a><a href="/a">a</a></div>'));
+      expect(active.isActive, isTrue);
+      t.destroy();
+    });
+
+    test('updates when an input of a descendant link changes', () async {
+      final t = await createTestApp([
+        Route(
+            path: 'a',
+            component: linkCmp([
+              LinkPart('wrapper', tag: 'div', routerLink: false, activeClasses: 'active', children: [
+                LinkPart('x', configure: (l, c) => l.routerLink = '/x'),
+              ]),
             ])),
       ]);
       await t.navigateByUrl('/a');
       await t.advance();
-      expect(t.html, contains('<div class="active">wrapper</div>'));
+      final cmp = t.rootCmp.outlets.single.component! as TCmp;
+      expect(cmp.linkActives.single.isActive, isFalse);
+      final link = cmp.links.single;
+      link.routerLink = '/a';
+      link.ngOnChanges(const {});
+      await t.advance();
+      expect(cmp.linkActives.single.isActive, isTrue);
+      expect(t.html, contains('<div class="active">'));
       t.destroy();
     });
   });
@@ -319,6 +345,25 @@ void main() {
       ]);
       await t.navigateByUrl('/a');
       expect(fromRoute, 'route');
+      t.destroy();
+    });
+
+    test('route providers override root providers; element injectors come first', () async {
+      const token = InjectionToken<String>('t');
+      final seen = <String>[];
+      final t = await createTestApp([
+        Route(path: 'a', providers: const [
+          ValueProvider(token, 'route')
+        ], children: [
+          Route(path: 'b', component: cmp('c', [], (c) => seen.add(c.injector.get<String>(token)))),
+        ]),
+        Route(path: 'plain', component: cmp('d', [], (c) => seen.add(c.injector.get<String>(token)))),
+      ], providers: const [
+        ValueProvider(token, 'root')
+      ]);
+      await t.navigateByUrl('/a/b');
+      await t.navigateByUrl('/plain');
+      expect(seen, ['route', 'root']);
       t.destroy();
     });
 
@@ -369,6 +414,24 @@ void main() {
       final t = await createTestApp([Route(path: 'a/:id', component: inputCmp)], features: [withComponentInputBinding()]);
       await t.navigateByUrl('/a/7');
       expect(idAtInit, '7');
+      t.destroy();
+    });
+
+    test('records the bound inputs for ngOnChanges, skipping unchanged values', () async {
+      final inputCmp = cmp('input-cmp', [], null, const ['id', 'q']);
+      final t = await createTestApp([Route(path: 'a/:id', component: inputCmp)], features: [withComponentInputBinding()]);
+      await t.navigateByUrl('/a/1');
+      final c = t.rootCmp.outlets.single.component! as TCmp;
+      expect(c.changes, [
+        ['id:null->1(first)', 'q:null->null(first)']
+      ]);
+      await t.navigateByUrl('/a/1?q=x');
+      await t.advance();
+      expect(c.changes.last, ['q:null->x']);
+      await t.navigateByUrl('/a/2?q=x');
+      await t.advance();
+      expect(c.changes.last, ['id:1->2']);
+      expect(c.changes, hasLength(3));
       t.destroy();
     });
 

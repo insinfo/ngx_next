@@ -1,11 +1,7 @@
 // Routing to a compiler-shaped `ComponentDef<SomeCmp>` (the ngx compiler
-// emits `const XNgDef = ngx.ComponentDef<X>(...)`).
-//
-// Skipped until core can create a ComponentRef with the def's own type
-// argument: `ComponentRef.create<Object?>(def)` reads the contravariant
-// `template`/`setInput` fields of a `ComponentDef<SomeCmp>` through a
-// `ComponentDef<Object?>` and throws a TypeError. See the TODO(core) in
-// lib/src/router/directives/router_outlet.dart (activateComponent).
+// emits `const XNgDef = ngx.ComponentDef<X>(...)`): the outlet creates it
+// through `ViewContainerRef.createComponent`, which uses the def's own type
+// argument (`ComponentDef<C>.create`).
 import 'package:ngx_next/src/core/view/view.dart';
 import 'package:ngx_next/src/router/router_library.dart';
 import 'package:test/test.dart';
@@ -47,5 +43,5 @@ void main() {
     final instance = t.rootCmp.outlets.single.component! as TypedCmp;
     expect(instance.id, '5');
     t.destroy();
-  }, skip: 'TODO(core): needs ComponentDef<C> to create its ComponentRef<C> (generic covariance)');
+  });
 }
