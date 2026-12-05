@@ -11,6 +11,8 @@
 //      /abs/lib/a.dart:3:5: error NG8001: 'foo' is not a known element
 import 'dart:io';
 
+import '../paths.dart';
+
 enum Severity { error, warning, info }
 
 class Diagnostic {
@@ -89,16 +91,26 @@ class Diagnostic {
   String toString() => format(withContext: false);
 }
 
-/// Makes absolute paths under [root] relative so they are short and stable.
-String relativizePath(String path, String root) {
-  final r = root.endsWith(Platform.pathSeparator) ? root : '$root${Platform.pathSeparator}';
-  if (path.startsWith(r)) return path.substring(r.length);
-  if (path.startsWith('file://')) {
-    final p = Uri.parse(path).toFilePath();
-    if (p.startsWith(r)) return p.substring(r.length);
-    return p;
+/// Makes paths under [root] relative (with `/` separators) so they are
+/// short and stable. [path] may be a file path with either separator on
+/// Windows, or a `file:` URI. Paths outside [root] are returned as file
+/// paths (URIs converted), otherwise unchanged.
+String relativizePath(String path, String root, {bool? windows}) {
+  final win = windows ?? Platform.isWindows;
+  var p = path;
+  if (p.startsWith('file:')) {
+    try {
+      p = Uri.parse(p).toFilePath(windows: win);
+    } on FormatException {
+      return path;
+    } on UnsupportedError {
+      return path;
+    }
   }
-  return path;
+  final rel = relativePathWithin(p, root, windows: win);
+  if (rel != null && rel.isNotEmpty) return rel;
+  // Relative paths printed by a tool: one spelling on every platform.
+  return rootLength(p, windows: win) == 0 ? toPosixPath(p, windows: win) : p;
 }
 
 final RegExp _cfeHeader = RegExp(r'^(.+?):(\d+):(\d+): (Error|Warning|Info|Context|Hint): (.*)$');

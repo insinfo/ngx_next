@@ -12,8 +12,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../paths.dart';
 import 'diagnostics.dart';
 import 'mime.dart';
+import 'processes.dart';
 import 'web_compiler.dart';
 
 // TODO(serve): dart2js source maps reference sources by relative file path;
@@ -23,15 +25,18 @@ import 'web_compiler.dart';
 
 class Dart2JsCompiler implements WebCompiler {
   Dart2JsCompiler({
-    required this.root,
-    required this.entry,
-    required this.webDir,
-    required this.outDir,
+    required String root,
+    required String entry,
+    required String webDir,
+    required String outDir,
     required this.sdk,
     required this.packagesFile,
     this.optimizationLevel = 1,
     this.batch = true,
-  });
+  })  : root = normalizePath(root),
+        entry = normalizePath(entry),
+        webDir = normalizePath(webDir),
+        outDir = normalizePath(outDir);
 
   final String root;
   final String entry;
@@ -55,8 +60,8 @@ class Dart2JsCompiler implements WebCompiler {
   @override
   String get entryUrlPath => '/$_entryWebRel.js';
 
-  String get _outRoot => '$outDir/dart2js';
-  String get outputFile => '$_outRoot/$_entryWebRel.js';
+  String get _outRoot => joinPath(outDir, 'dart2js');
+  String get outputFile => normalizePath('$_outRoot/$_entryWebRel.js');
 
   List<String> get _args => [
         '--invoker=dart_cli',
@@ -107,8 +112,10 @@ class Dart2JsCompiler implements WebCompiler {
     final out = await result;
     if (out.exitCode == 2) {
       // Crash: start a fresh process next time.
-      _process?.kill();
+      final p = _process;
+      _process = null;
       _reader = null;
+      if (p != null) unawaited(killProcessTree(p, signal: ProcessSignal.sigkill));
     }
     return out;
   }
@@ -117,8 +124,8 @@ class Dart2JsCompiler implements WebCompiler {
   Future<CompiledAsset?> asset(String path) async {
     if (!path.startsWith(entryUrlPath)) return null;
     final rel = path.substring(1);
-    if (rel.split('/').contains('..')) return null;
-    return CompiledAsset.fromFile(File('$_outRoot/$rel'));
+    if (!isSafeRelativePath(rel)) return null;
+    return CompiledAsset.fromFile(File(normalizePath('$_outRoot/$rel')));
   }
 
   @override
@@ -131,7 +138,7 @@ class Dart2JsCompiler implements WebCompiler {
     try {
       await p.exitCode.timeout(const Duration(seconds: 2));
     } on TimeoutException {
-      p.kill(ProcessSignal.sigkill);
+      await killProcessTree(p, signal: ProcessSignal.sigkill);
     }
   }
 }
@@ -197,13 +204,16 @@ class _BatchReader {
 
 class Dart2WasmCompiler implements WebCompiler {
   Dart2WasmCompiler({
-    required this.root,
-    required this.entry,
-    required this.webDir,
-    required this.outDir,
+    required String root,
+    required String entry,
+    required String webDir,
+    required String outDir,
     required this.sdk,
     this.optimizationLevel = 0,
-  });
+  })  : root = normalizePath(root),
+        entry = normalizePath(entry),
+        webDir = normalizePath(webDir),
+        outDir = normalizePath(outDir);
 
   final String root;
   final String entry;
@@ -221,7 +231,7 @@ class Dart2WasmCompiler implements WebCompiler {
   @override
   String get entryUrlPath => '/${_relTo(entry, webDir)}.js';
 
-  String get _out => '$outDir/dart2wasm';
+  String get _out => joinPath(outDir, 'dart2wasm');
 
   @override
   Future<WebCompileResult> start() => recompile(const {});
@@ -232,7 +242,7 @@ class Dart2WasmCompiler implements WebCompiler {
     Directory(_out).createSync(recursive: true);
     final r = await Process.run(
       sdk.dart,
-      ['compile', 'wasm', '-O$optimizationLevel', '--enable-asserts', '-o', '$_out/main.wasm', entry],
+      ['compile', 'wasm', '-O$optimizationLevel', '--enable-asserts', '-o', joinPath(_out, 'main.wasm'), entry],
       workingDirectory: root,
     );
     final text = '${r.stdout}\n${r.stderr}';
@@ -252,7 +262,7 @@ class Dart2WasmCompiler implements WebCompiler {
     if (!path.startsWith(urlPrefix)) return null;
     final name = path.substring(urlPrefix.length);
     if (name != 'main.mjs' && name != 'main.wasm' && name != 'main.wasm.map') return null;
-    return CompiledAsset.fromFile(File('$_out/$name'));
+    return CompiledAsset.fromFile(File(joinPath(_out, name)));
   }
 
   /// Loads the module produced by `dart compile wasm` (needs a browser with
@@ -272,8 +282,4 @@ class Dart2WasmCompiler implements WebCompiler {
   Future<void> dispose() async {}
 }
 
-String _relTo(String path, String dir) {
-  final d = dir.endsWith('/') ? dir : '$dir/';
-  final p = path.startsWith(d) ? path.substring(d.length) : path;
-  return p.replaceAll(r'\', '/');
-}
+String _relTo(String path, String dir) => relativePathWithin(path, dir) ?? toPosixPath(path);

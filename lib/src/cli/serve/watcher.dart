@@ -2,8 +2,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../paths.dart';
+
 /// Watches [dirs] recursively and emits batches of changed absolute paths
-/// after [debounce] of quiet. Generated `*.ngx.dart` files, hidden files and
+/// (normalized, see [normalizePath]) after [debounce] of quiet. Generated `*.ngx.dart` files, hidden files and
 /// directories, and editor temporaries are ignored.
 class SourceWatcher {
   SourceWatcher(this.dirs, {this.debounce = const Duration(milliseconds: 40)});
@@ -21,29 +23,35 @@ class SourceWatcher {
     for (final d in dirs) {
       final dir = Directory(d);
       if (!dir.existsSync()) continue;
-      final prefix = d.endsWith(Platform.pathSeparator) ? d : '$d${Platform.pathSeparator}';
-      _subs.add(dir.watch(recursive: true).listen((e) => _onEvent(e.path, prefix, e.isDirectory),
+      final root = normalizePath(dir.absolute.path);
+      _subs.add(dir.watch(recursive: true).listen((e) => _onEvent(e.path, root, e.isDirectory),
           onError: (Object e) => stderr.writeln('ngx serve: watcher error on $d: $e')));
     }
   }
 
-  /// Whether a change to [path] (relative to a watched directory) is
-  /// relevant to the dev server.
-  static bool isRelevant(String path) {
-    final name = path.substring(path.lastIndexOf(Platform.pathSeparator) + 1);
+  /// Whether a change to [path] (relative to a watched directory; `/`
+  /// separators, or also `\` on Windows) is relevant to the dev server.
+  static bool isRelevant(String path, {bool? windows}) {
+    final segments = path.split((windows ?? Platform.isWindows) ? RegExp(r'[\\/]') : RegExp('/'));
+    final name = segments.last;
     if (name.isEmpty || name.startsWith('.')) return false;
     if (name.endsWith('.ngx.dart')) return false;
     if (name.endsWith('~') || name.endsWith('.swp') || name.endsWith('.swx') || name.endsWith('.tmp')) return false;
     if (name == '4913') return false; // Vim's write probe.
-    final sep = Platform.pathSeparator;
-    if (path.startsWith('.') || path.contains('$sep.')) return false; // Hidden dirs (.dart_tool, .git).
+    // Hidden directories (.dart_tool, .git).
+    for (var i = 0; i < segments.length - 1; i++) {
+      if (segments[i].startsWith('.') && segments[i] != '.' && segments[i] != '..') return false;
+    }
     return true;
   }
 
-  void _onEvent(String path, String dirPrefix, bool isDirectory) {
+  void _onEvent(String path, String root, bool isDirectory) {
     if (isDirectory) return;
-    if (!isRelevant(path.startsWith(dirPrefix) ? path.substring(dirPrefix.length) : path)) return;
-    _pending.add(path);
+    // Event paths are the watched path joined with the OS spelling of the
+    // file name (backslashes on Windows): normalize to one spelling.
+    final p = normalizePath(path);
+    if (!isRelevant(relativePathWithin(p, root) ?? p)) return;
+    _pending.add(p);
     _timer?.cancel();
     _timer = Timer(debounce, _flush);
   }

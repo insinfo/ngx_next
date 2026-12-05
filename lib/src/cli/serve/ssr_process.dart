@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'diagnostics.dart';
+import 'processes.dart';
 
 // TODO(serve): each restart compiles the server program from source in the
 // child VM (~0.9 s of the ~1.1 s edit-to-SSR-page time for the `ngx new`
@@ -23,8 +24,11 @@ import 'diagnostics.dart';
 // frontend_server's incremental mode does not write.
 
 class SsrStartException implements Exception {
-  SsrStartException(this.message, this.output, {this.superseded = false});
+  SsrStartException(this.message, this.output, {this.superseded = false, this.root});
   final String message;
+
+  /// Package root: paths under it are reported relative to it.
+  final String? root;
 
   /// The start was abandoned because a newer restart began.
   final bool superseded;
@@ -33,7 +37,7 @@ class SsrStartException implements Exception {
   final String output;
 
   List<Diagnostic> get diagnostics {
-    final parsed = parseCfeDiagnostics(output, source: 'ssr');
+    final parsed = parseCfeDiagnostics(output, source: 'ssr', root: root);
     if (parsed.any((d) => d.isError)) return parsed;
     return [Diagnostic(source: 'ssr', severity: Severity.error, message: '$message\n$output'.trim())];
   }
@@ -72,7 +76,9 @@ class SsrProcess {
   int _generation = 0;
   bool _stopped = false;
 
-  /// pid of the running child, if any.
+  /// pid of the running child process, if any. On Windows this is the
+  /// `dart` launcher, which runs the program in a child VM process (the
+  /// program's own `pid` differs); [stop] terminates both.
   int? get pid => _process?.pid;
 
   /// The running child's exit code future (for tests).
@@ -112,7 +118,7 @@ class SsrProcess {
     );
     if (gen != _generation) {
       // A stop/restart happened while this child was being spawned.
-      p.kill(ProcessSignal.sigkill);
+      await killProcessTree(p, signal: ProcessSignal.sigkill);
       throw SsrStartException('Superseded by a restart.', '', superseded: true);
     }
     _process = p;
@@ -134,10 +140,11 @@ class SsrProcess {
       if (exited) {
         // Let the output pipes drain so compile errors are complete.
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        throw SsrStartException('The SSR server exited with code $code before listening on port $port.', _tail.join('\n'));
+        throw SsrStartException('The SSR server exited with code $code before listening on port $port.', _tail.join('\n'),
+            root: root);
       }
       if (gen != _generation) {
-        if (!exited) p.kill(ProcessSignal.sigkill);
+        if (!exited) await killProcessTree(p, signal: ProcessSignal.sigkill);
         throw SsrStartException('Superseded by a restart.', '', superseded: true);
       }
       try {
@@ -147,7 +154,7 @@ class SsrProcess {
       } on SocketException {
         if (DateTime.now().isAfter(deadline)) {
           throw SsrStartException('The SSR server did not listen on $host:$port within ${startTimeout.inSeconds}s '
-              '(it must listen on the PORT environment variable).', _tail.join('\n'));
+              '(it must listen on the PORT environment variable).', _tail.join('\n'), root: root);
         }
         await Future<void>.delayed(delay);
         if (delay < const Duration(milliseconds: 100)) delay *= 2;
@@ -172,20 +179,15 @@ class SsrProcess {
     }
   }
 
-  /// SIGTERM, then SIGKILL after [grace].
+  /// SIGTERM, then SIGKILL after [grace] (POSIX); on Windows the child and
+  /// the VM it launched are terminated right away (see [stopProcess]).
   Future<void> stop({Duration grace = const Duration(seconds: 2)}) async {
     _stopped = true;
     _generation++;
     final p = _process;
     _process = null;
     if (p == null) return;
-    p.kill(ProcessSignal.sigterm);
-    try {
-      await p.exitCode.timeout(grace);
-    } on TimeoutException {
-      p.kill(ProcessSignal.sigkill);
-      await p.exitCode;
-    }
+    await stopProcess(p, grace: grace);
   }
 
   static Future<int> _freePort(String host) async {

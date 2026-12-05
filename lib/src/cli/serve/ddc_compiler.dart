@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../paths.dart';
 import 'diagnostics.dart';
 import 'frontend_server.dart';
 import 'mime.dart';
@@ -49,15 +50,19 @@ class _Module {
 
 class DdcCompiler implements WebCompiler {
   DdcCompiler({
-    required this.root,
-    required this.entry,
-    required this.webDir,
-    required this.outDir,
+    required String root,
+    required String entry,
+    required String webDir,
+    required String outDir,
     required this.sdk,
     required this.packagesFile,
     String? sdkCacheDir,
     this.log = _noLog,
-  })  : sdkCacheDir = sdkCacheDir ?? '$outDir/ddc_sdk',
+  })  : root = normalizePath(root),
+        entry = normalizePath(entry),
+        webDir = normalizePath(webDir),
+        outDir = normalizePath(outDir),
+        sdkCacheDir = normalizePath(sdkCacheDir ?? joinPath(outDir, 'ddc_sdk')),
         _packages = PackageConfig.load(File(packagesFile));
 
   /// Absolute, symlink-resolved package root.
@@ -100,11 +105,7 @@ class DdcCompiler implements WebCompiler {
   int get moduleCount => _modules.length;
 
   String _rel(String path) => _relTo(path, root);
-  static String _relTo(String path, String dir) {
-    final d = dir.endsWith('/') ? dir : '$dir/';
-    final p = path.startsWith(d) ? path.substring(d.length) : path;
-    return p.replaceAll(r'\', '/');
-  }
+  static String _relTo(String path, String dir) => relativePathWithin(path, dir) ?? toPosixPath(path);
 
   @override
   Future<WebCompileResult> start() async {
@@ -125,7 +126,7 @@ class DdcCompiler implements WebCompiler {
   }
 
   Future<WebCompileResult> _compileFromScratch(Stopwatch sw) async {
-    final dir = Directory('$outDir/ddc')..createSync(recursive: true);
+    final dir = Directory(joinPath(outDir, 'ddc'))..createSync(recursive: true);
     _accepted = false;
     _pending.clear();
     _fs = await FrontendServerClient.start(
@@ -133,12 +134,15 @@ class DdcCompiler implements WebCompiler {
       snapshot: sdk.snapshot('frontend_server_aot.dart.snapshot'),
       workingDirectory: root,
       args: [
-        '--sdk-root=${sdk.internal}/',
-        '--platform=${sdk.internal}/ddc_outline.dill',
+        // A folder path (frontend_server converts it to a URI).
+        '--sdk-root=${sdk.internal}${Platform.pathSeparator}',
+        // A URI resolved against the SDK root: a Windows path such as
+        // `C:/...` would be read as a URI with the scheme `c`.
+        '--platform=${Uri.file(joinPath(sdk.internal, 'ddc_outline.dill'))}',
         '--target=dartdevc',
         '--dartdevc-module-format=amd',
         '--packages=$packagesFile',
-        '--output-dill=${dir.path}/app.dill',
+        '--output-dill=${joinPath(dir.path, 'app.dill')}',
         '--incremental',
         '--filesystem-scheme=$appScheme',
         '--filesystem-root=$root',
@@ -153,8 +157,8 @@ class DdcCompiler implements WebCompiler {
   /// (files under the root) and package URI.
   List<String> urisFor(String path) {
     final uris = <String>[Uri.file(path).toString()];
-    final r = root.endsWith('/') ? root : '$root/';
-    if (path.startsWith(r)) uris.add('$appScheme:///${_rel(path)}');
+    final rel = relativePathWithin(path, root);
+    if (rel != null && rel.isNotEmpty) uris.add('$appScheme:///$rel');
     final pkg = _packages.packageUriFor(path);
     if (pkg != null) uris.add(pkg.toString());
     return uris;
@@ -253,7 +257,7 @@ class DdcCompiler implements WebCompiler {
     final rel = path.substring(ddcUrlPrefix.length);
     switch (rel) {
       case 'require.js':
-        return CompiledAsset.fromFile(File('${sdk.root}/lib/dev_compiler/amd/require.js'));
+        return CompiledAsset.fromFile(File(joinPath(sdk.root, 'lib/dev_compiler/amd/require.js')));
       case 'dart_sdk.js':
       case 'dart_sdk.js.map':
         final js = _sdkJs ?? await _sdkFuture;
@@ -273,15 +277,15 @@ class DdcCompiler implements WebCompiler {
       return null;
     }
     // Dart sources referenced by the source maps.
-    if (rel.endsWith('.dart')) {
+    if (rel.endsWith('.dart') && isSafeRelativePath(rel)) {
       String? file;
       if (rel.startsWith('packages/')) {
         final slash = rel.indexOf('/', 'packages/'.length);
         if (slash > 0) file = _packages.resolve(rel.substring('packages/'.length, slash), rel.substring(slash + 1));
       } else {
-        file = '$root/$rel';
+        file = normalizePath('$root/$rel');
       }
-      if (file != null && !file.split('/').contains('..')) return CompiledAsset.fromFile(File(file));
+      if (file != null) return CompiledAsset.fromFile(File(file));
     }
     return null;
   }
@@ -341,12 +345,13 @@ class DdcSdkCache {
   String get key => fnv1a64('${sdk.version}|${sdk.root}|amd|sound|asserts|v1');
 
   Future<File> ensure() async {
-    final dir = Directory('$cacheDir/$key');
-    final js = File('${dir.path}/dart_sdk.js');
-    if (js.existsSync() && File('${dir.path}/dart_sdk.js.map').existsSync()) return js;
+    final dir = Directory(joinPath(cacheDir, key));
+    final js = File(joinPath(dir.path, 'dart_sdk.js'));
+    if (js.existsSync() && File('${js.path}.map').existsSync()) return js;
     final sw = Stopwatch()..start();
     log('Compiling the DDC SDK module (once per SDK version)...');
-    final tmp = Directory('$cacheDir/.tmp-$pid-${DateTime.now().microsecondsSinceEpoch}')..createSync(recursive: true);
+    final tmp = Directory(joinPath(cacheDir, '.tmp-$pid-${DateTime.now().microsecondsSinceEpoch}'))..createSync(recursive: true);
+    final tmpJs = joinPath(tmp.path, 'dart_sdk.js');
     try {
       final r = await Process.run(sdk.dart, [
         sdk.snapshot('dartdevc.dart.snapshot'),
@@ -355,10 +360,10 @@ class DdcSdkCache {
         '--modules=amd',
         '--libraries-file=${sdk.librariesSpec}',
         '-o',
-        '${tmp.path}/dart_sdk.js',
+        tmpJs,
         'dart:core',
       ]);
-      if (r.exitCode != 0 || !File('${tmp.path}/dart_sdk.js').existsSync()) {
+      if (r.exitCode != 0 || !File(tmpJs).existsSync()) {
         throw StateError('dartdevc --compile-sdk failed (${r.exitCode}):\n${r.stdout}${r.stderr}');
       }
       if (dir.existsSync()) dir.deleteSync(recursive: true);

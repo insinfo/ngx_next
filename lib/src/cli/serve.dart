@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'paths.dart';
 import 'serve/build_step.dart';
 import 'serve/dart2js_compiler.dart';
 import 'serve/ddc_compiler.dart';
@@ -32,8 +33,8 @@ Future<int> runServe(List<String> args) async {
 
   final rootDir = Directory(o.root).absolute;
   if (!rootDir.existsSync()) return _fail('Package root "${o.root}" does not exist.');
-  final root = rootDir.resolveSymbolicLinksSync();
-  final packagesFile = '$root/.dart_tool/package_config.json';
+  final root = normalizePath(rootDir.resolveSymbolicLinksSync());
+  final packagesFile = joinPath(root, '.dart_tool/package_config.json');
   if (!File(packagesFile).existsSync()) return _fail('No .dart_tool/package_config.json in $root. Run `dart pub get` first.');
   final webDir = _abs(root, o.webDir);
   if (!Directory(webDir).existsSync()) return _fail('Web directory $webDir does not exist.');
@@ -48,7 +49,7 @@ Future<int> runServe(List<String> args) async {
   } on StateError catch (e) {
     return _fail(e.message);
   }
-  final outDir = '$root/.dart_tool/ngx/serve';
+  final outDir = joinPath(root, '.dart_tool/ngx/serve');
   final WebCompiler compiler = switch (o.compiler) {
     WebCompilerKind.ddc => DdcCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile, log: stdout.writeln),
@@ -61,7 +62,7 @@ Future<int> runServe(List<String> args) async {
   final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose);
   final ssr = ssrEntry == null
       ? null
-      : SsrProcess(entry: ssrEntry, root: root, dartExecutable: sdk.dart, packagesFile: packagesFile);
+      : SsrProcess(entry: ssrEntry, root: root, dartExecutable: sdk.vm, packagesFile: packagesFile);
   final server = DevServer(
     config: ServeConfig(
       root: root,
@@ -70,10 +71,10 @@ Future<int> runServe(List<String> args) async {
       host: o.host,
       port: o.port,
       watchDirs: {
-        '$root/lib',
+        joinPath(root, 'lib'),
         webDir,
-        '$root/bin',
-        if (ssrEntry != null) File(ssrEntry).parent.path,
+        joinPath(root, 'bin'),
+        if (ssrEntry != null) normalizePath(File(ssrEntry).parent.path),
       }.toList(),
     ),
     buildStep: buildStep,
@@ -131,12 +132,9 @@ int _fail(String message) {
   return 1;
 }
 
-String _abs(String root, String path) {
-  final p = File(path).isAbsolute ? path : '$root/$path';
-  return File(p).absolute.path.replaceAll(RegExp(r'/\./'), '/');
-}
+String _abs(String root, String path) => joinPath(root, path);
 
-String _rel(String path, String root) => path.startsWith('$root/') ? path.substring(root.length + 1) : path;
+String _rel(String path, String root) => relativePathWithin(path, root) ?? path;
 
 Future<void> _openBrowser(Uri url) async {
   try {

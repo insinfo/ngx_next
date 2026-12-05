@@ -5,13 +5,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../paths.dart';
 import 'diagnostics.dart';
 import 'mime.dart';
 
 /// Location of the Dart SDK whose tools the dev server drives.
 class DartSdk {
-  DartSdk(String root) : root = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
+  DartSdk(String root) : root = absolutePath(root);
 
+  /// Absolute, normalized SDK directory.
   final String root;
 
   /// The SDK running this program, or the one at [override]. When this
@@ -19,7 +21,7 @@ class DartSdk {
   /// on PATH is not guessed: pass `--dart-sdk`.
   static DartSdk detect({String? override}) {
     if (override != null) {
-      final sdk = DartSdk(Directory(override).absolute.path);
+      final sdk = DartSdk(override);
       if (!sdk.isValid) throw StateError('ngx serve: "$override" is not a Dart SDK (no lib/_internal).');
       return sdk;
     }
@@ -29,12 +31,23 @@ class DartSdk {
     throw StateError('ngx serve: cannot locate the Dart SDK from ${exe.path}; pass --dart-sdk <dir>.');
   }
 
-  bool get isValid => Directory('$root/lib/_internal').existsSync() && Directory('$root/bin/snapshots').existsSync();
+  bool get isValid => Directory(internal).existsSync() && Directory(_path('bin/snapshots')).existsSync();
+
+  String _path(String rel) => joinPath(root, rel);
 
   String get _exe => Platform.isWindows ? '.exe' : '';
-  String get dart => '$root/bin/dart$_exe';
-  String get aotRuntime => '$root/bin/dartaotruntime$_exe';
-  String snapshot(String name) => '$root/bin/snapshots/$name';
+  String get dart => _path('bin/dart$_exe');
+
+  /// The executable that runs a Dart program in a VM: `dartvm` on newer
+  /// SDKs, else `dart`. On Windows (no exec()) `dart file.dart` starts
+  /// `dartvm` as a separate process; running it directly saves that process
+  /// and makes the child's pid the program's own.
+  String get vm {
+    final vm = _path('bin/dartvm$_exe');
+    return File(vm).existsSync() ? vm : dart;
+  }
+  String get aotRuntime => _path('bin/dartaotruntime$_exe');
+  String snapshot(String name) => _path('bin/snapshots/$name');
 
   /// Executable and leading arguments running dart2js the way
   /// `dart compile js` does: the AOT snapshot under `dartaotruntime` on
@@ -45,11 +58,11 @@ class DartSdk {
     if (File(aot).existsSync()) return [aotRuntime, aot, '--invoker=dart_cli'];
     return [dart, snapshot('dart2js.dart.snapshot'), '--invoker=dart_cli'];
   }
-  String get internal => '$root/lib/_internal';
-  String get librariesSpec => '$root/lib/libraries.json';
+  String get internal => _path('lib/_internal');
+  String get librariesSpec => _path('lib/libraries.json');
 
   String get version {
-    final f = File('$root/version');
+    final f = File(_path('version'));
     return f.existsSync() ? f.readAsStringSync().trim() : Platform.version.split(' ').first;
   }
 }
@@ -119,7 +132,8 @@ abstract class WebCompiler {
 class PackageConfig {
   PackageConfig._(this.packages);
 
-  /// Package name to its absolute `lib/` directory (package URI root).
+  /// Package name to its absolute, normalized `lib/` directory (package
+  /// URI root).
   final Map<String, String> packages;
 
   static PackageConfig load(File file) {
@@ -129,7 +143,7 @@ class PackageConfig {
     for (final p in (json['packages'] as List).cast<Map<String, Object?>>()) {
       final root = base.resolve(_dir(p['rootUri'] as String));
       final lib = root.resolve(_dir((p['packageUri'] as String?) ?? 'lib/'));
-      map[p['name'] as String] = lib.toFilePath();
+      map[p['name'] as String] = normalizePath(lib.toFilePath());
     }
     return PackageConfig._(map);
   }
@@ -139,17 +153,18 @@ class PackageConfig {
   /// The `package:` URI for [absolutePath], or null.
   Uri? packageUriFor(String absolutePath) {
     for (final e in packages.entries) {
-      if (absolutePath.startsWith(e.value)) {
-        return Uri(scheme: 'package', path: '${e.key}/${absolutePath.substring(e.value.length).replaceAll(r'\', '/')}');
-      }
+      final rel = relativePathWithin(absolutePath, e.value);
+      if (rel != null && rel.isNotEmpty) return Uri(scheme: 'package', path: '${e.key}/$rel');
     }
     return null;
   }
 
-  /// The file for `package:<name>/<path>`, or null.
+  /// The file for `package:<name>/<path>`, or null (also when [path]
+  /// would leave the package's directory).
   String? resolve(String name, String path) {
     final lib = packages[name];
-    return lib == null ? null : '$lib$path';
+    if (lib == null || !isSafeRelativePath(path)) return null;
+    return normalizePath('$lib/$path');
   }
 }
 

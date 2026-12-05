@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ngx_next/src/cli/paths.dart';
 import 'package:ngx_next/src/cli/serve/build_step.dart';
 import 'package:ngx_next/src/cli/serve/client_script.dart';
 import 'package:ngx_next/src/cli/serve/dev_server.dart';
@@ -18,9 +19,13 @@ void main() {
   late DevServer server;
   late Uri url;
 
+  /// Absolute path of [rel] in the project, spelled like the dev server and
+  /// the file watcher spell it (platform separators).
+  String p(String rel) => normalizePath('$root/$rel');
+
   Future<void> startServer({bool watch = false}) async {
     server = DevServer(
-      config: ServeConfig(root: root, webDir: '$root/web', entry: '$root/web/main.dart', host: '127.0.0.1', port: 0),
+      config: ServeConfig(root: root, webDir: p('web'), entry: p('web/main.dart'), host: '127.0.0.1', port: 0),
       buildStep: build,
       compiler: compiler,
       logger: const ServeLogger(quiet: true),
@@ -74,7 +79,7 @@ void main() {
     });
 
     test('compiled output comes from the compiler and wins over web/', () async {
-      File('$root/web/main.dart.js').writeAsStringSync('stale dart2js output');
+      File(p('web/main.dart.js')).writeAsStringSync('stale dart2js output');
       final r = await httpGet(url.replace(path: '/main.dart.js'));
       expect(r.status, 200);
       expect(r.body, 'console.log("generation 1");');
@@ -129,8 +134,8 @@ void main() {
       addTearDown(sse.close);
       final hello = await sse.next('hello');
       expect((hello.json as Map)['buildId'], server.buildId);
-      final source = '$root/lib/a.dart';
-      final generated = '$root/lib/a.ngx.dart';
+      final source = p('lib/a.dart');
+      final generated = p('lib/a.ngx.dart');
       build.onBuild = (changed) =>
           BuildStepResult(changedOutputs: changed != null && changed.contains(source) ? {generated} : const {});
       // Give the OS watcher a moment to start. (FSEvents may still report
@@ -154,11 +159,11 @@ void main() {
       final sse = await SseListener.connect(url);
       addTearDown(sse.close);
       await sse.next('hello');
-      build.next = BuildStepResult(changedOutputs: {'$root/lib/a.ngx.dart'});
-      await server.onChanges({'$root/lib/a.html'});
+      build.next = BuildStepResult(changedOutputs: {p('lib/a.ngx.dart')});
+      await server.onChanges({p('lib/a.html')});
       await sse.next('reload');
       expect(build.calls.last, isNull);
-      expect(compiler.recompiles.last, {'$root/lib/a.ngx.dart'});
+      expect(compiler.recompiles.last, {p('lib/a.ngx.dart')});
     });
 
     test('CSS in web/ is hot-swapped without a reload or recompile', () async {
@@ -166,7 +171,7 @@ void main() {
       final sse = await SseListener.connect(url);
       addTearDown(sse.close);
       await sse.next('hello');
-      await server.onChanges({'$root/web/styles.css'});
+      await server.onChanges({p('web/styles.css')});
       final css = await sse.next('css');
       expect((css.json as Map)['path'], '/styles.css');
       expect((css.json as Map)['version'], 1);
@@ -175,7 +180,7 @@ void main() {
       expect(build.calls.last, isNull);
       expect(compiler.recompiles, isEmpty);
       expect(sse.events.where((e) => e.name == 'reload'), isEmpty);
-      await server.onChanges({'$root/web/nested/theme.css'});
+      await server.onChanges({p('web/nested/theme.css')});
       expect(((await sse.next('css')).json as Map)['path'], '/nested/theme.css');
     });
 
@@ -184,7 +189,7 @@ void main() {
       final sse = await SseListener.connect(url);
       addTearDown(sse.close);
       await sse.next('hello');
-      await server.onChanges({'$root/web/favicon.svg'});
+      await server.onChanges({p('web/favicon.svg')});
       await sse.next('reload');
       expect(compiler.recompiles, isEmpty);
     });
@@ -192,7 +197,7 @@ void main() {
     test('requests for compiled output wait for the running build', () async {
       await startServer();
       compiler.hold = Completer<void>();
-      final rebuild = server.onChanges({'$root/lib/a.dart'});
+      final rebuild = server.onChanges({p('lib/a.dart')});
       await eventually(() => compiler.recompiles.isNotEmpty);
       var answered = false;
       final js = httpGet(url.replace(path: '/main.dart.js')).then((r) {
@@ -209,15 +214,15 @@ void main() {
     test('changes during a build are batched into one more build', () async {
       await startServer();
       compiler.hold = Completer<void>();
-      final first = server.onChanges({'$root/lib/a.dart'});
+      final first = server.onChanges({p('lib/a.dart')});
       await eventually(() => compiler.recompiles.length == 1);
-      unawaited(server.onChanges({'$root/lib/b.dart'}));
-      unawaited(server.onChanges({'$root/lib/c.dart'}));
+      unawaited(server.onChanges({p('lib/b.dart')}));
+      unawaited(server.onChanges({p('lib/c.dart')}));
       compiler.hold!.complete();
       await first;
       expect(compiler.recompiles, [
-        {'$root/lib/a.dart'},
-        {'$root/lib/b.dart', '$root/lib/c.dart'},
+        {p('lib/a.dart')},
+        {p('lib/b.dart'), p('lib/c.dart')},
       ]);
     });
   });
@@ -234,7 +239,7 @@ void main() {
         "lib/a.dart:1:12: Error: Expected ';' after this.\nint a() => 2\n           ^\n",
         source: 'ddc',
       );
-      await server.onChanges({'$root/lib/a.dart'});
+      await server.onChanges({p('lib/a.dart')});
       final errors = await sse.next('errors');
       final list = (errors.json as Map)['diagnostics'] as List;
       expect(list, hasLength(1));
@@ -257,7 +262,7 @@ void main() {
       final status = jsonDecode((await httpGet(url.replace(path: '/__ngx/status'))).body) as Map;
       expect((status['diagnostics'] as List).single, containsPair('location', 'lib/a.dart:1:12'));
 
-      await server.onChanges({'$root/lib/a.dart'});
+      await server.onChanges({p('lib/a.dart')});
       await sse.next('reload');
       expect(server.diagnostics, isEmpty);
     });
@@ -270,7 +275,7 @@ void main() {
       build.next = BuildStepResult(
         diagnostics: parseNgxOutput("$root/lib/a.dart:3:5: error NG8001: 'foo-bar' is not a known element", root: root),
       );
-      await server.onChanges({'$root/lib/a.dart'});
+      await server.onChanges({p('lib/a.dart')});
       final d = (((await sse.next('errors')).json as Map)['diagnostics'] as List).single as Map;
       expect(d['source'], 'ngx');
       expect(d['code'], 'NG8001');
@@ -286,7 +291,7 @@ void main() {
       build.next = BuildStepResult(diagnostics: [
         Diagnostic(source: 'ngx', severity: Severity.warning, message: 'unused', file: 'lib/a.dart', line: 1),
       ]);
-      await server.onChanges({'$root/lib/a.dart'});
+      await server.onChanges({p('lib/a.dart')});
       await sse.next('reload');
     });
   });

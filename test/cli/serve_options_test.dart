@@ -66,6 +66,8 @@ void main() {
     expect(contentTypeFor('/a/b.wasm'), 'application/wasm');
     expect(contentTypeFor('/x.JS'), startsWith('text/javascript'));
     expect(contentTypeFor('/dir.v1/file'), 'application/octet-stream');
+    expect(contentTypeFor(r'C:\app\web.v1\file'), 'application/octet-stream');
+    expect(contentTypeFor(r'C:\app\web\styles.css'), startsWith('text/css'));
   });
 
   test('SourceWatcher.isRelevant', () {
@@ -76,6 +78,14 @@ void main() {
     expect(SourceWatcher.isRelevant('.cache/x.dart'), isFalse);
     expect(SourceWatcher.isRelevant('a/.hidden/x.dart'), isFalse);
     expect(SourceWatcher.isRelevant('4913'), isFalse);
+    // Windows: backslashes separate segments too.
+    expect(SourceWatcher.isRelevant(r'src\app.dart', windows: true), isTrue);
+    expect(SourceWatcher.isRelevant(r'src\app.ngx.dart', windows: true), isFalse);
+    expect(SourceWatcher.isRelevant(r'src\.app.dart.swp', windows: true), isFalse);
+    expect(SourceWatcher.isRelevant(r'a\.hidden\x.dart', windows: true), isFalse);
+    expect(SourceWatcher.isRelevant(r'.cache\x.dart', windows: true), isFalse);
+    expect(SourceWatcher.isRelevant(r'a/.hidden\x.dart', windows: true), isFalse);
+    expect(SourceWatcher.isRelevant(r'a\.hidden\x.dart', windows: false), isTrue, reason: 'a file name on POSIX');
   });
 
   test('quoteBatchArg', () {

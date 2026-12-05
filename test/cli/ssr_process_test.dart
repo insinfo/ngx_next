@@ -3,11 +3,17 @@ import 'dart:io';
 import 'package:ngx_next/src/cli/serve/client_script.dart';
 import 'package:ngx_next/src/cli/serve/dev_server.dart';
 import 'package:ngx_next/src/cli/serve/ssr_process.dart';
+import 'package:ngx_next/src/cli/serve/web_compiler.dart';
 import 'package:test/test.dart';
 
 import 'serve_test_utils.dart';
 
 /// A dependency-free SSR server: reports its pid and the request.
+///
+/// The pid is the program's own. It equals [SsrProcess.pid] only where the
+/// executable runs the program in-process: on Windows `dart file.dart`
+/// starts the VM as a separate process, so tests compare the reported pids
+/// with each other, not with [SsrProcess.pid].
 const String serverSource = r'''
 import 'dart:io';
 
@@ -41,34 +47,67 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  SsrProcess newSsr({String entry = 'bin/server.dart'}) => SsrProcess(
+  SsrProcess newSsr({String entry = 'bin/server.dart', String? dart}) => SsrProcess(
         entry: '$root/$entry',
         root: root,
-        dartExecutable: Platform.resolvedExecutable,
+        dartExecutable: dart ?? Platform.resolvedExecutable,
         onOutput: (line, {required isError}) {},
       );
 
-  test('starts the child, restarts it with a new process, and stops it', () async {
-    final ssr = newSsr();
-    addTearDown(ssr.stop);
-    final url = await ssr.start();
-    final pid1 = ssr.pid!;
-    final exit1 = ssr.exitCode!;
-    final r1 = await httpGet(url.replace(path: '/x'));
-    expect(r1.body, contains('pid=$pid1 path=/x'));
-    expect(r1.body, contains('dev=true'));
+  /// The pid the SSR program reports in [body].
+  int reportedPid(String body) => int.parse(RegExp(r'pid=(\d+) ').firstMatch(body)![1]!);
 
-    final url2 = await ssr.restart();
-    final pid2 = ssr.pid!;
-    expect(pid2, isNot(pid1));
-    await exit1.timeout(const Duration(seconds: 5)); // The old process is gone.
-    expect((await httpGet(url2.replace(path: '/'))).body, contains('pid=$pid2'));
+  /// Completes when nothing listens on [url] any more.
+  Future<void> expectClosed(Uri url) async {
+    final end = DateTime.now().add(const Duration(seconds: 10));
+    while (true) {
+      try {
+        final s = await Socket.connect(url.host, url.port, timeout: const Duration(seconds: 1));
+        s.destroy();
+      } on SocketException {
+        return;
+      }
+      if (DateTime.now().isAfter(end)) fail('$url still accepts connections: the old SSR program is alive');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
 
-    final exit2 = ssr.exitCode!;
-    await ssr.stop();
-    await exit2.timeout(const Duration(seconds: 5));
-    expect(ssr.isRunning, isFalse);
-  });
+  final executables = {
+    'dart': Platform.resolvedExecutable,
+    // `dartvm` on newer SDKs (what `ngx serve` uses), else `dart` again.
+    'DartSdk.vm': DartSdk.detect().vm,
+  };
+  for (final e in executables.entries) {
+    test('starts the child, restarts it with a new process, and stops it (${e.key})', () async {
+      final ssr = newSsr(dart: e.value);
+      addTearDown(ssr.stop);
+      final url = await ssr.start();
+      final exit1 = ssr.exitCode!;
+      final r1 = await httpGet(url.replace(path: '/x'));
+      expect(r1.body, contains('path=/x'));
+      expect(r1.body, contains('dev=true'));
+      final program1 = reportedPid(r1.body);
+      if (!Platform.isWindows || e.value != Platform.resolvedExecutable) {
+        // Only Windows' `dart` launcher runs the program in another process.
+        expect(program1, ssr.pid);
+      }
+
+      final pid1 = ssr.pid!;
+      final url2 = await ssr.restart();
+      expect(ssr.pid, isNot(pid1));
+      await exit1.timeout(const Duration(seconds: 5)); // The old process is gone...
+      // ... and so is the program it ran (on Windows, a child VM process).
+      if (url2.port != url.port) await expectClosed(url);
+      final r2 = await httpGet(url2.replace(path: '/'));
+      expect(reportedPid(r2.body), isNot(program1));
+
+      final exit2 = ssr.exitCode!;
+      await ssr.stop();
+      await exit2.timeout(const Duration(seconds: 5));
+      expect(ssr.isRunning, isFalse);
+      await expectClosed(url2);
+    });
+  }
 
   test('a server that fails to compile reports file:line', () async {
     File('$root/bin/broken.dart').writeAsStringSync('void main() {\n  int x = ;\n}\n');
@@ -105,7 +144,7 @@ void main() {
     test('proxies page requests and injects the dev client', () async {
       final r = await httpGet(url.replace(path: '/products/7', query: 'q=1'), headers: htmlAccept);
       expect(r.status, 200);
-      expect(r.body, contains('pid=${ssr.pid} path=/products/7 query=q=1'));
+      expect(r.body, contains('path=/products/7 query=q=1'));
       expect(r.body, contains('$devClientPath?b='));
       final root = await httpGet(url, headers: htmlAccept);
       expect(root.body, contains('path=/ '), reason: '/ is rendered by the server, not web/index.html');
@@ -126,12 +165,13 @@ void main() {
       await ssr.ready;
       final pid1 = ssr.pid!;
       final exit1 = ssr.exitCode!;
+      final program1 = reportedPid((await httpGet(url.replace(path: '/before'), headers: htmlAccept)).body);
       await server.onChanges({'$root/lib/a.dart'});
       await exit1.timeout(const Duration(seconds: 5));
       await eventually(() => ssr.pid != null && ssr.pid != pid1);
       final r = await httpGet(url.replace(path: '/after'), headers: htmlAccept);
-      expect(r.body, contains('pid=${ssr.pid} path=/after'));
-      expect(ssr.pid, isNot(pid1));
+      expect(r.body, contains('path=/after'));
+      expect(reportedPid(r.body), isNot(program1));
     });
 
     test('falls back to the client-rendered shell with an error when SSR is down', () async {
