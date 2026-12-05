@@ -70,3 +70,12 @@ jobs:
         run: mkdir -p build && dart compile exe bin/ngx.dart -o build/ngx
       - name: Build the package with ngx
         run: ./build/ngx build -v
+      - name: Check the shipped generated code is up to date
+        run: |
+          changes=$(git status --porcelain --untracked-files=all -- '*.ngx.dart')
+          if [ -n "$changes" ]; then
+            echo "::error::Generated *.ngx.dart files are stale or missing; run 'dart run bin/ngx.dart build' and commit them:"
+            echo "$changes"
+            git diff -- '*.ngx.dart' | head -200
+            exit 1
+          fi

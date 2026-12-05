@@ -171,10 +171,16 @@ class SElement extends SParentNode {
   @override
   String get nodeName => tagName.toUpperCase();
 
-  String? getAttribute(String name) => attributes[name];
-  bool hasAttribute(String name) => attributes.containsKey(name);
-  void setAttribute(String name, String value) => attributes[name] = value;
-  void removeAttribute(String name) => attributes.remove(name);
+  // Per the DOM's `setAttribute` and `getAttribute`, names on elements in
+  // the HTML namespace are ASCII-lowercased (as browsers and domino do:
+  // `<a routerLink>` serializes as `routerlink`); foreign elements (SVG's
+  // `viewBox`) keep their case.
+  String? getAttribute(String name) => attributes[_attributeName(name)];
+  bool hasAttribute(String name) => attributes.containsKey(_attributeName(name));
+  void setAttribute(String name, String value) => attributes[_attributeName(name)] = value;
+  void removeAttribute(String name) => attributes.remove(_attributeName(name));
+
+  String _attributeName(String name) => namespace == null ? asciiLowerCase(name) : name;
 
   String get id => attributes['id'] ?? '';
 
@@ -415,10 +421,27 @@ class SimpleSelector {
       }
     }
     for (final a in attrs.entries) {
-      final v = e.attributes[a.key];
+      final v = e.getAttribute(a.key);
       if (v == null) return false;
       if (a.value != null && v != a.value) return false;
     }
     return true;
   }
+}
+
+/// ASCII lowercase (the DOM's attribute name normalization), returning
+/// [name] itself when it has no uppercase ASCII letter.
+String asciiLowerCase(String name) {
+  for (var i = 0; i < name.length; i++) {
+    final c = name.codeUnitAt(i);
+    if (c >= 0x41 && c <= 0x5A) {
+      final out = StringBuffer(name.substring(0, i));
+      for (var j = i; j < name.length; j++) {
+        final d = name.codeUnitAt(j);
+        out.writeCharCode(d >= 0x41 && d <= 0x5A ? d + 0x20 : d);
+      }
+      return out.toString();
+    }
+  }
+  return name;
 }

@@ -41,6 +41,10 @@ class LibraryNode {
   Map<String, Declaration> get declarations => _declarations!;
 
   bool get isPart => info.directives.any((d) => d.kind == DartDirectiveKind.partOf);
+
+  /// For a part file loaded through its library's `part` directive: that
+  /// library, whose imports and namespace the part shares.
+  LibraryNode? partOwner;
 }
 
 class ProgramError implements Exception {
@@ -187,12 +191,23 @@ class Program {
     }
 
     addFrom(lib, lib.info);
+    for (final part in partsOf(lib)) {
+      addFrom(lib, part.info);
+    }
+    return lib._declarations = map;
+  }
+
+  /// The part files of [lib] (each with [LibraryNode.partOwner] set to it).
+  List<LibraryNode> partsOf(LibraryNode lib) {
+    final parts = <LibraryNode>[];
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.part) continue;
       final part = load(resolveDirective(lib, _directiveUri(d)));
-      if (part != null) addFrom(lib, part.info);
+      if (part == null) continue;
+      part.partOwner = lib;
+      parts.add(part);
     }
-    return lib._declarations = map;
+    return parts;
   }
 
   /// The export namespace of [lib]: its public declarations plus everything
@@ -227,6 +242,9 @@ class Program {
   /// Resolves an identifier as seen from [lib] (`Foo` or `prefix.Foo`).
   /// Local declarations shadow imports, as in Dart.
   Declaration? resolve(LibraryNode lib, String name, {String? prefix}) {
+    // A part resolves names in the scope of its library.
+    final owner = lib.partOwner;
+    if (owner != null) return resolve(owner, name, prefix: prefix);
     if (prefix == null) {
       final local = declarationsOf(lib)[name];
       if (local != null) return local;

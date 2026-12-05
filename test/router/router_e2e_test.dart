@@ -1,20 +1,9 @@
 // End-to-end: an application using RouterOutlet, RouterLink and
 // RouterLinkActive compiled by the ngx builder (generated definitions,
 // host bindings, the RouterLinkActive content query) and rendered on the
-// server for several URLs.
-//
-// Skipped: the ngx compiler cannot use the router directives yet.
-// TODO(compiler): (1) `MetadataExtractor.extract` and
-// `mightContainAngularAnnotations` only read the library file, not its
-// `part`s (the router directives are declared in parts of
-// router_library.dart), so `imports: [RouterOutlet, ...]` reports NG2012;
-// (2) the generated app imports
-// `package:ngx_next/src/router/router_library.ngx.dart`, but library
-// packages ship no `*.ngx.dart` and the builder only generates the root
-// package's. The expectations below are written from Angular's behavior and
-// have not run yet.
+// server for several URLs. Static attributes stay in the DOM (lowercased,
+// as by domino and browsers), as in Angular.
 @TestOn('vm')
-@Skip('TODO(compiler): the ngx compiler cannot use the router directives yet (see above)')
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -80,7 +69,7 @@ import 'package:fixture/app.ngx.dart';
 import 'package:ngx_next/router.dart';
 import 'package:ngx_next/src/platform/server/render.dart';
 
-const shell = '<html><head></head><body><app-root></app-root></body></html>';
+const shell = '<html><head><base href="/"></head><body><app-root></app-root></body></html>';
 
 Future<void> main() async {
   final routes = <Route>[
@@ -150,22 +139,22 @@ void main() {
     final r = out[0];
     expect(r, contains('/ -> /home\n'));
     expect(r, contains('<home-cmp>home</home-cmp>'));
-    expect(r, contains('<nav class="has-active">'));
-    expect(r, contains('<a href="/home" class="active">Home</a>'));
-    expect(r, contains('<a href="/user/7?q=x">User</a>'));
-    expect(r, contains('<button tabindex="0">team</button>'));
+    expect(r, contains('<nav routerlinkactive="has-active" class="has-active">'));
+    expect(r, contains('<a routerlink="/home" routerlinkactive="active" href="/home" class="active">Home</a>'));
+    expect(r, contains('<a routerlinkactive="active" href="/user/7?q=x">User</a>'));
+    expect(r, contains('<button routerlink="/team/3" tabindex="0">team</button>'));
   });
 
   test('binds route params and query params to inputs', () {
     final r = out[1];
     expect(r, contains('/user/7?q=x -> /user/7?q=x\n'));
     expect(r, contains('<user-cmp>user 7 q=x changes=1</user-cmp>'));
-    expect(r, contains('<a href="/user/7?q=x" class="active">User</a>'));
+    expect(r, contains('<a routerlinkactive="active" href="/user/7?q=x" class="active">User</a>'));
   });
 
   test('nested outlets and relative links', () {
     final r = out[2];
-    expect(r, contains('<team-cmp>team(3)<a href="/team/3/member" class="rel">member</a>[<router-outlet></router-outlet><member-cmp>member</member-cmp>]</team-cmp>'));
+    expect(r, contains('<team-cmp>team(3)<a routerlink="./member" class="rel" href="/team/3/member">member</a>[<router-outlet></router-outlet><member-cmp>member</member-cmp>]</team-cmp>'));
     expect(r, isNot(contains('class="has-active"')));
   });
 }
