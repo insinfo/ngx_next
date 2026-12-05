@@ -7,6 +7,7 @@
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
 ///   ngx new <name> [options]        create an app (ngx new --help)
 ///   ngx ngsw-config <outputDir> ...  generate ngsw.json (ngx ngsw-config --help)
+///   ngx language-server [options]   LSP server for editors over stdio (ngx language-server --help)
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
@@ -14,6 +15,7 @@ import 'package:ngx_next/src/cli/extract_i18n.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
 import 'package:ngx_next/src/cli/serve.dart';
+import 'package:ngx_next/src/language_server/language_server.dart';
 
 const _usage = '''
 Usage: ngx <command> [options]
@@ -26,6 +28,7 @@ Commands:
   serve    Serve the app with live reload, rebuilding on changes.
   new      Create a new app.
   ngsw-config   Generate ngsw.json for the service worker (ngx ngsw-config --help).
+  language-server  Run the language server for editors (LSP over stdio).
 
 Options:
   --root <dir>   Package root (default: current directory).
@@ -40,6 +43,12 @@ Future<void> main(List<String> args) async {
   }
   if (args.isNotEmpty && args.first == 'ngsw-config') {
     final code = await runNgswConfig(args.sublist(1));
+    await Future.wait([stdout.flush(), stderr.flush()]);
+    exit(code);
+  }
+  // Parses its own options (and --help); stdout carries the LSP stream.
+  if (args.isNotEmpty && args.first == 'language-server') {
+    final code = await runLanguageServer(args.sublist(1));
     await Future.wait([stdout.flush(), stderr.flush()]);
     exit(code);
   }

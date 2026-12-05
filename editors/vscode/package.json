@@ -1,0 +1,336 @@
+{
+  "name": "ngx-language-service",
+  "displayName": "ngx Language Service",
+  "description": "Editor services for ngx (Angular for Dart) templates: diagnostics, completions, navigation, rename and syntax highlighting.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "ngx",
+  "license": "MIT",
+  "keywords": [
+    "ngx",
+    "Angular",
+    "AngularDart",
+    "Dart",
+    "multi-root ready"
+  ],
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "extensionDependencies": [
+    "Dart-Code.dart-code"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "ngx language features are disabled in untrusted workspaces because the language server runs code from the workspace (`dart run ngx_next:ngx`)."
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "The language server needs a file system. Only syntax highlighting is available in virtual workspaces."
+    }
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "ngx.restartServer",
+        "title": "Restart Language Server",
+        "category": "ngx"
+      },
+      {
+        "command": "ngx.openLogFile",
+        "title": "Open Language Server Log",
+        "category": "ngx"
+      },
+      {
+        "command": "ngx.showOutputChannel",
+        "title": "Show Language Server Output",
+        "category": "ngx"
+      },
+      {
+        "command": "ngx.goToComponentWithTemplateFile",
+        "title": "Go to Component",
+        "category": "ngx"
+      },
+      {
+        "command": "ngx.goToTemplateForComponent",
+        "title": "Go to Template",
+        "category": "ngx"
+      },
+      {
+        "command": "ngx.applyCompletionCodeAction",
+        "title": "Apply Completion Edits",
+        "category": "ngx"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "ngx.submenu",
+        "label": "ngx"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "ngx.goToComponentWithTemplateFile",
+          "when": "editorLangId == html && !virtualWorkspace"
+        },
+        {
+          "command": "ngx.goToTemplateForComponent",
+          "when": "editorLangId == dart && !virtualWorkspace"
+        },
+        {
+          "command": "ngx.applyCompletionCodeAction",
+          "when": "false"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "ngx.submenu",
+          "group": "ngx",
+          "when": "resourceLangId == html || resourceLangId == dart"
+        }
+      ],
+      "ngx.submenu": [
+        {
+          "when": "resourceLangId == html && !virtualWorkspace",
+          "command": "ngx.goToComponentWithTemplateFile",
+          "group": "navigation"
+        },
+        {
+          "when": "resourceLangId == dart && !virtualWorkspace",
+          "command": "ngx.goToTemplateForComponent",
+          "group": "navigation"
+        },
+        {
+          "command": "ngx.restartServer",
+          "group": "server"
+        },
+        {
+          "command": "ngx.showOutputChannel",
+          "group": "server"
+        }
+      ]
+    },
+    "configuration": [
+      {
+        "title": "Server",
+        "properties": {
+          "ngx.server.path": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "Path of the language server: an `ngx` executable (for example built with `dart compile exe bin/ngx.dart`) or a `.dart` script such as `<ngx_next>/bin/ngx.dart`. `${workspaceFolder}` is expanded. When empty, the server runs with `dart run ngx_next:ngx language-server` in the first workspace package that depends on `ngx_next`."
+          },
+          "ngx.server.extraArgs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "scope": "machine-overridable",
+            "markdownDescription": "Additional arguments passed to `ngx language-server`."
+          },
+          "ngx.dartSdkPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "Dart SDK used to run the server. When empty, the Dart extension's `dart.sdkPath` setting is used, then `dart` from `PATH`."
+          },
+          "ngx.server.useClientSideFileWatcher": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Let VS Code watch files for the server (recommended). When disabled the server watches the package directories itself."
+          },
+          "ngx.log": {
+            "type": "string",
+            "enum": [
+              "off",
+              "terse",
+              "normal",
+              "verbose"
+            ],
+            "default": "off",
+            "description": "Enables logging of the ngx language server to a file. The log may contain file paths, source code and other potentially sensitive information from your project."
+          },
+          "ngx.trace.server": {
+            "type": "string",
+            "scope": "window",
+            "enum": [
+              "off",
+              "messages",
+              "verbose"
+            ],
+            "default": "off",
+            "description": "Traces the communication between VS Code and the ngx language server."
+          }
+        }
+      },
+      {
+        "title": "Language Features",
+        "properties": {
+          "ngx.suppressDiagnosticCodes": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "A comma-separated list of template diagnostic codes (for example `NG8103`) that should not be reported."
+          },
+          "ngx.diagnostics.delay": {
+            "type": "number",
+            "default": 300,
+            "minimum": 0,
+            "markdownDescription": "Milliseconds to wait after the last edit before diagnostics are recomputed."
+          },
+          "ngx.suggest.includeCompletionsWithSnippetText": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Enable snippet completions (for example `@if (condition) {}`) from the ngx language server."
+          }
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "path": "./syntaxes/inline-template.json",
+        "scopeName": "inline-template.ngx",
+        "injectTo": [
+          "source.dart"
+        ],
+        "embeddedLanguages": {
+          "text.html.derivative": "html",
+          "source.css": "css",
+          "source.js": "javascript"
+        }
+      },
+      {
+        "path": "./syntaxes/inline-styles.json",
+        "scopeName": "inline-styles.ngx",
+        "injectTo": [
+          "source.dart"
+        ],
+        "embeddedLanguages": {
+          "source.css.scss": "scss"
+        }
+      },
+      {
+        "path": "./syntaxes/dart-string.json",
+        "scopeName": "dart-string.ngx",
+        "injectTo": [
+          "source.dart"
+        ],
+        "embeddedLanguages": {
+          "source.dart": "dart"
+        }
+      },
+      {
+        "path": "./syntaxes/template.json",
+        "scopeName": "template.ngx",
+        "injectTo": [
+          "text.html.derivative",
+          "source.dart"
+        ],
+        "embeddedLanguages": {
+          "text.html": "html",
+          "source.css": "css",
+          "expression.ng": "javascript"
+        }
+      },
+      {
+        "path": "./syntaxes/template-blocks.json",
+        "scopeName": "template.blocks.ngx",
+        "injectTo": [
+          "text.html.derivative",
+          "source.dart"
+        ],
+        "embeddedLanguages": {
+          "text.html": "html",
+          "control.block.expression.ng": "javascript",
+          "control.block.body.ng": "html"
+        }
+      },
+      {
+        "path": "./syntaxes/template-icu.json",
+        "scopeName": "template.icu.ngx",
+        "injectTo": [
+          "text.html.derivative",
+          "source.dart"
+        ]
+      },
+      {
+        "path": "./syntaxes/let-declaration.json",
+        "scopeName": "template.let.ngx",
+        "injectTo": [
+          "text.html.derivative",
+          "source.dart"
+        ]
+      },
+      {
+        "path": "./syntaxes/host-object-literal.json",
+        "scopeName": "host-object-literal.ngx",
+        "injectTo": [
+          "source.dart"
+        ],
+        "embeddedLanguages": {
+          "text.html.derivative": "html",
+          "expression.ng": "javascript",
+          "source.dart": "dart"
+        }
+      },
+      {
+        "path": "./syntaxes/template-tag.json",
+        "scopeName": "template.tag.ngx",
+        "injectTo": [
+          "text.html.derivative",
+          "source.dart"
+        ],
+        "embeddedLanguages": {
+          "template.tag.ngx": "ngx-tag-comment",
+          "template.tag.leading-space": "ngx-tag-comment"
+        }
+      },
+      {
+        "path": "./syntaxes/expression.json",
+        "scopeName": "expression.ngx"
+      }
+    ],
+    "languages": [
+      {
+        "id": "ngx-tag-comment",
+        "configuration": "./syntaxes/template-tag-language-configuration.json"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onLanguage:dart",
+    "onLanguage:html"
+  ],
+  "main": "./out/src/extension.js",
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "build:syntaxes": "dart run tool/dart_grammars.dart",
+    "sync:syntaxes": "dart run tool/sync_syntaxes.dart",
+    "test:e2e": "npm run compile && node ./out/test/e2e/runTests.js",
+    "test:syntaxes": "npm run compile && node ./out/test/syntaxes/driver.js",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.8",
+    "@types/vscode": "^1.82.0",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.2.1",
+    "typescript": "^5.6.3",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/insinfo/ngx_next.git",
+    "directory": "editors/vscode"
+  }
+}

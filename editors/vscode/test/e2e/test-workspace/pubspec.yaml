@@ -1,0 +1,10 @@
+# Fixture package opened by the VS Code e2e tests (editors/vscode/test/e2e).
+name: ngx_e2e_app
+publish_to: none
+
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+
+dependencies:
+  ngx_next:
+    path: ../../../../..
