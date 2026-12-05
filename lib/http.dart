@@ -78,7 +78,8 @@
 /// ## Resources
 ///
 /// [httpResource] creates signal-based resources. The generic [resource]
-/// API it builds on is exported here until core provides it.
+/// API it builds on is core's (`package:ngx_next/core.dart`), re-exported
+/// here for convenience.
 library;
 
 export 'src/common/http/backend.dart';
@@ -116,7 +117,7 @@ export 'src/common/http/provider.dart';
 export 'src/common/http/request.dart' show HttpRequest, HttpTransferCacheRequestOptions;
 export 'src/common/http/resource/http_resource.dart'
     show HttpResourceRequest, HttpResourceRef, HttpResourceVariant, HttpResourceFn, httpResource;
-export 'src/common/http/resource/resource.dart'
+export 'src/core/resource/resource.dart'
     show
         ResourceStatus,
         ResourceStreamItem,

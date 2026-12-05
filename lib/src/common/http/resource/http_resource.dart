@@ -14,7 +14,7 @@ import '../request.dart';
 import '../response.dart';
 import '../transfer_cache.dart';
 import '../util.dart';
-import 'resource.dart';
+import '../../../core/resource/resource.dart';
 
 /// The options of an HTTP request made by `httpResource` (Angular's
 /// `HttpResourceRequest`). See [HttpRequest] for the meaning of each field.
