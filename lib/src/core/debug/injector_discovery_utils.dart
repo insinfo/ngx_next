@@ -4,6 +4,7 @@
 // (framework_injector_profiler.dart), installed in dev mode by
 // `publishDefaultGlobalUtils` (or explicitly with
 // `setupFrameworkInjectorProfiler`).
+import '../di/chained_injector.dart';
 import '../di/injector.dart';
 import '../render/renderer.dart';
 import '../view/control_flow.dart' show ViewContainerRef;
@@ -45,7 +46,14 @@ InjectorMetadata? getInjectorMetadata(Injector injector) {
 /// `getInjectorParent`).
 Injector? getInjectorParent(Injector injector) {
   if (injector is EnvironmentInjector) return injector.parent;
-  if (injector is NodeInjector) return injector.parent;
+  if (injector is NodeInjector) {
+    // The root of a component created with an environment injector is a
+    // ChainedInjector: continue with its module side (Angular's
+    // getModuleInjectorOfNodeInjector).
+    final parent = injector.parent;
+    return parent is ChainedInjector ? parent.parentInjector : parent;
+  }
+  if (injector is ChainedInjector) return injector.parentInjector;
   if (injector is EmbeddedViewInjector) return injector.declarationInjector;
   return null;
 }

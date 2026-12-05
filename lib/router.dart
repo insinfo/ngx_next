@@ -69,6 +69,7 @@ export 'src/router/router_library.dart'
         NavigationDeferredHandle,
         NavigationTransition,
         NavigationTransitions,
+        OutletInjector,
         ReactiveRouterState,
         RedirectRequest,
         RouteInjectorCleanup,

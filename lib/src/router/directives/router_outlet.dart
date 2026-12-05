@@ -243,8 +243,10 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
     _activated = ref;
     _activatedRoute = activatedRoute;
     _isErrorComponentActive = false;
-    _location.container.insert(_routedHostViewFor(ref, _location.container.hostView));
-    _inputBinder?.bindActivatedRouteToOutletComponent(this, _location.injector);
+    // The root view of the component (created by `createComponent`) is
+    // re-inserted; it was detached from the container by [detach].
+    _location.insert(ref.rootView!);
+    _inputBinder?.bindActivatedRouteToOutletComponent(this);
     attachEvents.emit(ref.instance);
   }
 
@@ -273,8 +275,12 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
       _warnedAboutMissingErrorBoundaries = true;
     }
 
-    final componentRef = activateComponent(component, activatedRoute, environmentInjector, childContexts);
+    final location = _location;
+    final injector = OutletInjector(activatedRoute, childContexts, location.injector, routerOutletData);
+    final componentRef = _activated = location.createComponent<Object?>(component,
+        index: location.length, injector: injector, environmentInjector: environmentInjector);
     _changeDetector.markForCheck();
+    _inputBinder?.bindActivatedRouteToOutletComponent(this);
     activateEvents.emit(componentRef.instance);
   }
 
@@ -285,155 +291,36 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
     final c = component;
     final wasErrorComponentActive = _isErrorComponentActive;
     _inputBinder?.unsubscribeFromRouteData(this);
-    _destroyRoutedComponent(activated);
+    activated.destroy();
     _activated = null;
     _isErrorComponentActive = false;
     if (!wasErrorComponentActive) {
       deactivateEvents.emit(c);
     }
   }
-
-  /// Creates [component] in this outlet.
-  ///
-  /// The component gets an injector resolving [ActivatedRoute],
-  /// [ChildrenOutletContexts] and [ROUTER_OUTLET_DATA] for the route, then
-  /// the element injectors of the outlet, then [environmentInjector] (the
-  /// route's injector), like Angular's `createComponent` with an
-  /// `environmentInjector`.
-  ComponentRef<Object?> activateComponent(ComponentDef<Object?> component, ActivatedRoute activatedRoute,
-      EnvironmentInjector environmentInjector, ChildrenOutletContexts childContexts) {
-    final container = _location.container;
-    final renderer = container.renderer;
-    final host = renderer.createElement(_hostTagFromSelector(component.selector));
-    // TODO(core): ViewContainerRef.createComponent has no `environmentInjector`
-    // option and its host view never runs the component's pre-order hooks
-    // (ngOnInit/ngDoCheck), so the outlet creates the ComponentRef itself.
-    // TODO(core): `ComponentRef.create<Object?>` with a compiler-generated
-    // `ComponentDef<SomeCmp>` relies on covariant generics: a fully typed
-    // creation needs a `ComponentDef<C>.createRef(...)` method that uses the
-    // def's own type argument.
-    final componentRef = ComponentRef.create<Object?>(component,
-        renderer: renderer,
-        hostElement: host,
-        parentInjector: _OutletInjector(
-            activatedRoute, childContexts, _location.injector, environmentInjector, routerOutletData),
-        parentView: container.hostView);
-    container.insert(_routedHostViewFor(componentRef, container.hostView), container.length);
-    _activated = componentRef;
-    _inputBinder?.bindActivatedRouteToOutletComponent(this, _location.injector);
-    return componentRef;
-  }
 }
 
-/// The host views of routed components, kept while a component is detached
-/// by a [RouteReuseStrategy].
-final Expando<_RoutedComponentHostView> _detachedHostViews = Expando<_RoutedComponentHostView>('routedHostView');
-
-_RoutedComponentHostView _routedHostViewFor(ComponentRef<Object?> ref, View parent) =>
-    _detachedHostViews[ref] ??= _RoutedComponentHostView(ref, parent);
-
-/// Destroys a routed component and removes it from its outlet (Angular's
-/// `ComponentRef.destroy` also detaches the view from its container).
-// TODO(core): ngx_next's `ComponentRef.destroy` does not remove the host view
-// from its ViewContainer; once it does, this can call `ref.destroy()`.
-void _destroyRoutedComponent(ComponentRef<Object?> ref) {
-  final view = _detachedHostViews[ref];
-  _detachedHostViews[ref] = null;
-  if (view != null) {
-    // Removes the view from its container (if attached) and destroys the
-    // component it hosts.
-    view.destroy();
-  } else {
-    ref.destroy();
-  }
-}
-
-/// Host view of a component created by a [RouterOutlet]: inserts the host
-/// element in the outlet's container and runs the component's pre-order
-/// lifecycle hooks (ngOnChanges/ngOnInit/ngDoCheck) on each check, as Ivy
-/// does for dynamically created components.
-class _RoutedComponentHostView extends View {
-  _RoutedComponentHostView(this.ref, View parent) : super(ref.renderer, parent, checkAlways: true) {
-    addComponent(ref);
-  }
-
-  final ComponentRef<Object?> ref;
-
-  @override
-  Injector get injector => ref.injector;
-
-  @override
-  void createView() {}
-
-  @override
-  void updateView() {
-    ref.ngDoCheckHooks();
-  }
-
-  @override
-  List<Object> get rootNodes => [ref.hostElement];
-}
-
-String _hostTagFromSelector(String selector) {
-  final m = RegExp(r'^[a-zA-Z][\w-]*').firstMatch(selector.split(',').first.trim());
-  return m?.group(0) ?? 'div';
-}
-
-const Object _notFoundMarker = Object();
-
-/// The injector of routed components (Angular's `OutletInjector`).
-///
-/// Resolution order: the outlet's own tokens, then the element injectors
-/// above the outlet, then the route's [EnvironmentInjector]. Angular gets
-/// the same order from `createComponent(..., {injector, environmentInjector})`
-/// (element injectors are checked with `NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR`
-/// before the environment injector).
-class _OutletInjector extends Injector {
-  _OutletInjector(this._route, this._childContexts, this._parent, this._environmentInjector, this._outletData);
+/// The injector of routed components (Angular's `OutletInjector`): provides
+/// the route's [ActivatedRoute], the [ChildrenOutletContexts] of the nested
+/// outlets and [ROUTER_OUTLET_DATA], and delegates everything else to the
+/// outlet's element injector.
+class OutletInjector extends Injector {
+  OutletInjector(this._route, this._childContexts, this.parent, this._outletData);
 
   final ActivatedRoute _route;
   final ChildrenOutletContexts _childContexts;
-  final Injector _parent;
-  final EnvironmentInjector _environmentInjector;
-  final Signal<Object?> _outletData;
 
-  Object? _own(Object token) {
-    if (token == ActivatedRoute) return _route;
-    if (token == ChildrenOutletContexts) return _childContexts;
-    if (identical(token, ROUTER_OUTLET_DATA)) return _outletData;
-    return _notFoundMarker;
-  }
+  /// The element injector of the outlet.
+  final Injector parent;
+  final Signal<Object?> _outletData;
 
   @override
   Object? getOrNotFound(Object token, Object? notFound,
       {bool self = false, bool skipSelf = false, bool host = false}) {
-    if (!skipSelf) {
-      final own = _own(token);
-      if (!identical(own, _notFoundMarker)) return own;
-    }
-    if (self) return notFound;
-    final fromElements = _getFromElementInjectors(_parent, token);
-    if (!identical(fromElements, _notFoundMarker)) return fromElements;
-    return _environmentInjector.getOrNotFound(token, notFound);
-  }
-}
-
-/// Looks [token] up in the chain of element injectors starting at
-/// [injector], stopping at the first non-element (environment) injector.
-Object? _getFromElementInjectors(Injector injector, Object token) {
-  Injector current = injector;
-  while (true) {
-    if (current is NodeInjector) {
-      final v = current.getOrNotFound(token, _notFoundMarker, self: true);
-      if (!identical(v, _notFoundMarker)) return v;
-      current = current.parent;
-    } else if (current is _OutletInjector) {
-      final v = current._own(token);
-      if (!identical(v, _notFoundMarker)) return v;
-      current = current._parent;
-    } else {
-      return _notFoundMarker;
-    }
+    if (token == ActivatedRoute) return _route;
+    if (token == ChildrenOutletContexts) return _childContexts;
+    if (identical(token, ROUTER_OUTLET_DATA)) return _outletData;
+    return parent.getOrNotFound(token, notFound, self: self, skipSelf: skipSelf, host: host);
   }
 }
 
@@ -450,16 +337,16 @@ class RoutedComponentInputBinder {
   RoutedComponentInputBinder(this._options);
 
   final ComponentInputBindingOptions _options;
-  final Map<RouterOutlet, StreamSubscription<Object?>> _outletDataSubscriptions =
-      <RouterOutlet, StreamSubscription<Object?>>{};
+  final Map<RouterOutlet, _RouteDataSubscription> _outletDataSubscriptions =
+      <RouterOutlet, _RouteDataSubscription>{};
   final Map<RouterOutlet, Set<String>> _outletSeenKeys = <RouterOutlet, Set<String>>{};
 
   // TODO(router): the resources feature (`withRouterResources`) adds
   // resource-bound inputs (`createResourceOutletBindingEffects`).
 
-  void bindActivatedRouteToOutletComponent(RouterOutlet outlet, Injector injector) {
+  void bindActivatedRouteToOutletComponent(RouterOutlet outlet) {
     unsubscribeFromRouteData(outlet);
-    _subscribeToRouteData(outlet, injector);
+    _subscribeToRouteData(outlet);
   }
 
   void unsubscribeFromRouteData(RouterOutlet outlet) {
@@ -467,11 +354,15 @@ class RoutedComponentInputBinder {
     _outletSeenKeys.remove(outlet);
   }
 
-  void _subscribeToRouteData(RouterOutlet outlet, Injector injector) {
+  void _subscribeToRouteData(RouterOutlet outlet) {
     final activatedRoute = outlet.activatedRoute;
-    final subscription = _combineRouteData(activatedRoute, _options.queryParams).listen((data) {
+    // Set when a value arrives for an outlet that no longer shows the route
+    // (the first value is delivered while the subscription is created).
+    var stale = false;
+    final subscription = _RouteDataSubscription(activatedRoute, _options.queryParams, (data) {
       final componentRef = outlet.activatedComponentRef;
       if (!outlet.isActivated || componentRef == null || !identical(outlet.activatedRoute, activatedRoute)) {
+        stale = true;
         unsubscribeFromRouteData(outlet);
         return;
       }
@@ -484,87 +375,80 @@ class RoutedComponentInputBinder {
         if (outlet.isErrorComponentActive && templateName == 'error') continue;
         final value = data[templateName];
         if (data.containsKey(templateName) || behavior == UnmatchedInputBehavior.alwaysUndefined || seenKeys.contains(templateName)) {
-          _setRoutedInput(componentRef, templateName, value);
+          componentRef.setInput(templateName, value);
         }
       }
     });
-    _outletDataSubscriptions[outlet] = subscription;
+    if (stale) {
+      subscription.cancel();
+    } else {
+      _outletDataSubscriptions[outlet] = subscription;
+    }
   }
 }
 
-/// Previous values set on routed component inputs.
-final Expando<Map<String, Object?>> _routedInputValues = Expando<Map<String, Object?>>('routedInputs');
-
-/// Angular's `ComponentRef.setInput`: skips values identical to the
-/// previous one and records the change for `ngOnChanges`.
-// TODO(core): ngx_next's ComponentRef.setInput neither records the change
-// for ngOnChanges nor skips identical values; move this into core.
-void _setRoutedInput(ComponentRef<Object?> ref, String name, Object? value) {
-  final previousValues = _routedInputValues[ref] ??= <String, Object?>{};
-  final hadPrevious = previousValues.containsKey(name);
-  final previous = hadPrevious ? previousValues[name] : unset;
-  if (hadPrevious && identical(previous, value)) return;
-  previousValues[name] = value;
-  ref.recordChange(name, previous, value);
-  ref.setInput(name, value);
-}
 
 /// `combineLatest([queryParams ?? of({}), params, data]).pipe(switchMap(...))`
-/// of `RoutedComponentInputBinder`: the first combined value (from the
-/// current values of the route's subjects) is delivered synchronously when
-/// the stream is listened to, so inputs are set before the component's first
-/// change detection; later values are delivered in a microtask, dropping a
+/// of `RoutedComponentInputBinder`, subscribed with [_onData].
+///
+/// The first combined value (the current values of the route's subjects)
+/// is delivered synchronously by the constructor, as RxJS does for
+/// `BehaviorSubject`s, so the inputs are set before the component's first
+/// change detection. Later values are delivered in a microtask, dropping a
 /// pending value when a newer one arrives (`switchMap` over
 /// `Promise.resolve`).
-Stream<Map<Object, Object?>> _combineRouteData(ActivatedRoute route, bool includeQueryParams) {
-  late StreamController<Map<Object, Object?>> controller;
-  final subscriptions = <StreamSubscription<Object?>>[];
-  var latestQueryParams = includeQueryParams ? route.queryParamsSubject.value : const <String, Object?>{};
-  var latestParams = route.paramsSubject.value;
-  var latestData = route.dataSubject.value;
-  var index = 0;
-  var generation = 0;
+class _RouteDataSubscription {
+  _RouteDataSubscription(ActivatedRoute route, bool includeQueryParams, this._onData)
+      : _latestQueryParams = includeQueryParams ? route.queryParamsSubject.value : const <String, Object?>{},
+        _latestParams = route.paramsSubject.value,
+        _latestData = route.dataSubject.value {
+    if (includeQueryParams) {
+      _subscriptions.add(route.queryParamsSubject.changes.listen((v) {
+        _latestQueryParams = v;
+        _emit();
+      }));
+    }
+    _subscriptions.add(route.paramsSubject.changes.listen((v) {
+      _latestParams = v;
+      _emit();
+    }));
+    _subscriptions.add(route.dataSubject.changes.listen((v) {
+      _latestData = v;
+      _emit();
+    }));
+    _emit();
+  }
 
-  void emit() {
-    final merged = <Object, Object?>{...latestQueryParams, ...latestParams, ...latestData};
+  final void Function(Map<Object, Object?> data) _onData;
+  final List<StreamSubscription<Object?>> _subscriptions = <StreamSubscription<Object?>>[];
+  Params _latestQueryParams;
+  Params _latestParams;
+  Data _latestData;
+  int _index = 0;
+  int _generation = 0;
+  bool _cancelled = false;
+
+  void _emit() {
+    final merged = <Object, Object?>{..._latestQueryParams, ..._latestParams, ..._latestData};
     // TODO(router): `...activatedRoute.resources` (router resources).
-    final i = index++;
-    final g = ++generation;
+    final i = _index++;
+    final g = ++_generation;
     if (i == 0) {
-      controller.add(merged);
+      _onData(merged);
     } else {
       scheduleMicrotask(() {
-        if (g == generation && !controller.isClosed) controller.add(merged);
+        if (g == _generation && !_cancelled) _onData(merged);
       });
     }
   }
 
-  controller = StreamController<Map<Object, Object?>>(
-    sync: true,
-    onListen: () {
-      if (includeQueryParams) {
-        subscriptions.add(route.queryParamsSubject.changes.listen((v) {
-          latestQueryParams = v;
-          emit();
-        }));
-      }
-      subscriptions.add(route.paramsSubject.changes.listen((v) {
-        latestParams = v;
-        emit();
-      }));
-      subscriptions.add(route.dataSubject.changes.listen((v) {
-        latestData = v;
-        emit();
-      }));
-      emit();
-    },
-    onCancel: () {
-      generation++;
-      for (final s in subscriptions) {
-        s.cancel();
-      }
-      subscriptions.clear();
-    },
-  );
-  return controller.stream;
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    _generation++;
+    for (final s in _subscriptions) {
+      s.cancel();
+    }
+    _subscriptions.clear();
+  }
 }

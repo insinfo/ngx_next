@@ -233,10 +233,14 @@ void main() {
       // Like Angular (outside g3), the router state is created after the
       // resolvers: hold the navigation after preactivation, where the
       // route is pending and the signals expose the future values.
+      final reached = Completer<void>();
       final hold = Completer<void>();
-      t.injector.get<NavigationTransitions>(NavigationTransitions).afterPreactivation = () => hold.future;
+      t.injector.get<NavigationTransitions>(NavigationTransitions).afterPreactivation = () {
+        reached.complete();
+        return hold.future;
+      };
       final nav = t.router.navigateByUrl('/a/2?q=1#f');
-      await delay(10);
+      await reached.future;
       expect(r.pending(), isTrue);
       expect(r.paramsSignal(), {'id': '2'});
       expect(r.paramMapSignal().get('id'), '2');

@@ -10,6 +10,7 @@ import 'package:ngx_next/src/core/application_ref.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/metadata.dart';
 import 'package:ngx_next/src/core/render/dom_adapter.dart';
+import 'package:ngx_next/src/core/view/query.dart' show Query;
 import 'package:ngx_next/src/core/view/view.dart';
 import 'package:ngx_next/src/platform/server/dom.dart';
 import 'package:ngx_next/src/platform/server/server_dom_adapter.dart';
@@ -18,7 +19,7 @@ import 'package:ngx_next/src/router/router_library.dart';
 
 /// Instance of the test components: records what Angular's spec components
 /// record (params, lifecycle).
-class TCmp implements OnInit, OnDestroy {
+class TCmp implements OnInit, OnChanges, OnDestroy {
   TCmp(this.spec)
       : route = inject<ActivatedRoute?>(ActivatedRoute, optional: true),
         injector = inject<Injector>(Injector) {
@@ -48,6 +49,17 @@ class TCmp implements OnInit, OnDestroy {
   /// Global lifecycle log of all test components.
   static final List<String> log = <String>[];
 
+  /// The `ngOnChanges` calls: `name:previous->current(first)` entries.
+  final List<List<String>> changes = <List<String>>[];
+
+  @override
+  void ngOnChanges(Map<String, SimpleChange> changes) {
+    this.changes.add([
+      for (final e in changes.entries)
+        '${e.key}:${e.value.previousValue}->${e.value.currentValue}${e.value.firstChange ? '(first)' : ''}'
+    ]);
+  }
+
   @override
   void ngOnInit() => log.add('${spec.selector}:init');
 
@@ -73,11 +85,21 @@ class OutletPart extends Part {
   final String? name;
 }
 
-/// `<tag routerLink ...>text</tag>`, optionally with `routerLinkActive`.
+/// `<tag routerLink ...>text<children/></tag>`, optionally with
+/// `routerLinkActive` (whose content query collects the RouterLinks of
+/// [children]). With [routerLink] false the element has no RouterLink.
 class LinkPart extends Part {
   const LinkPart(this.text,
-      {this.tag = 'a', this.attrs = const {}, this.configure, this.activeClasses, this.configureActive});
+      {this.tag = 'a',
+      this.attrs = const {},
+      this.configure,
+      this.activeClasses,
+      this.configureActive,
+      this.routerLink = true,
+      this.children = const []});
   final String text;
+  final bool routerLink;
+  final List<LinkPart> children;
   final String tag;
   final Map<String, String> attrs;
   final void Function(RouterLink link, TCmp c)? configure;
@@ -150,61 +172,91 @@ final class _TView extends ComponentView<Object?> {
         }
         _updates.add(ref.ngDoCheckHooks);
       } else if (part is LinkPart) {
-        final element = renderer.createElement(part.tag);
-        part.attrs.forEach((k, v) => renderer.setAttribute(element, k, v));
-        renderer.appendChild(element, renderer.createText(part.text));
-        renderer.appendChild(hostElement, element);
-        final injector = NodeInjector(this.injector, element, renderer: renderer, view: this)
-          ..attributes = part.attrs;
-        final link = runInInjectionContext(injector, RouterLink.new);
-        injector.registerDirective(RouterLink, link);
-        final linkRef = DirectiveRef<RouterLink>(link, element, this);
-        addDirective(linkRef);
-        c.links.add(link);
-        part.configure?.call(link, c);
-        linkRef.recordChange('routerLink', unset, true);
-        listen(element, 'click', (e) {
-          if (!link.handleClick(e)) e.preventDefault();
-        });
-        String? lastHref;
-        String? lastTarget;
-        var first = true;
-        _updates.add(() {
-          linkRef.ngDoCheckHooks();
-          final href = link.reactiveHref();
-          if (first || href != lastHref) {
-            lastHref = href;
-            if (href == null) {
-              renderer.removeAttribute(element, 'href');
-            } else {
-              renderer.setAttribute(element, 'href', href);
-            }
-          }
-          final target = link.reactiveTarget();
-          if (first || target != lastTarget) {
-            lastTarget = target;
-            if (target == null) {
-              renderer.removeAttribute(element, 'target');
-            } else {
-              renderer.setAttribute(element, 'target', target);
-            }
-          }
-          first = false;
-        });
-        if (part.activeClasses != null) {
-          final active = runInInjectionContext(injector, RouterLinkActive.new);
-          injector.registerDirective(RouterLinkActive, active);
-          final activeRef = DirectiveRef<RouterLinkActive>(active, element, this);
-          addDirective(activeRef);
-          c.linkActives.add(active);
-          active.routerLinkActive = part.activeClasses;
-          part.configureActive?.call(active, c);
-          activeRef.recordChange('routerLinkActive', unset, part.activeClasses);
-          _updates.add(activeRef.ngDoCheckHooks);
-        }
+        _renderLink(part, hostElement, null);
       } else {
         throw ArgumentError('Unknown part $part');
       }
+    }
+  }
+
+  /// Renders [part] into [parent]; adds its RouterLinks (and those of its
+  /// children) to [found].
+  void _renderLink(LinkPart part, Object parent, List<RouterLink>? found) {
+    final c = this.c;
+    final element = renderer.createElement(part.tag);
+    part.attrs.forEach((k, v) => renderer.setAttribute(element, k, v));
+    renderer.appendChild(element, renderer.createText(part.text));
+    renderer.appendChild(parent, element);
+    final injector = NodeInjector(this.injector, element, renderer: renderer, view: this)..attributes = part.attrs;
+    if (part.routerLink) {
+      final link = runInInjectionContext(injector, RouterLink.new);
+      injector.registerDirective(RouterLink, link);
+      final linkRef = DirectiveRef<RouterLink>(link, element, this);
+      addDirective(linkRef);
+      c.links.add(link);
+      found?.add(link);
+      part.configure?.call(link, c);
+      linkRef.recordChange('routerLink', unset, true);
+      listen(element, 'click', (e) {
+        if (!link.handleClick(e)) e.preventDefault();
+      });
+      String? lastHref;
+      String? lastTarget;
+      var first = true;
+      _updates.add(() {
+        linkRef.ngDoCheckHooks();
+        final href = link.reactiveHref();
+        if (first || href != lastHref) {
+          lastHref = href;
+          if (href == null) {
+            renderer.removeAttribute(element, 'href');
+          } else {
+            renderer.setAttribute(element, 'href', href);
+          }
+        }
+        final target = link.reactiveTarget();
+        if (first || target != lastTarget) {
+          lastTarget = target;
+          if (target == null) {
+            renderer.removeAttribute(element, 'target');
+          } else {
+            renderer.setAttribute(element, 'target', target);
+          }
+        }
+        first = false;
+      });
+    }
+    RouterLinkActive? active;
+    DirectiveRef<RouterLinkActive>? activeRef;
+    if (part.activeClasses != null) {
+      final a = runInInjectionContext(injector, RouterLinkActive.new);
+      active = a;
+      injector.registerDirective(RouterLinkActive, a);
+      final ref = DirectiveRef<RouterLinkActive>(a, element, this);
+      activeRef = ref;
+      addDirective(ref);
+      c.linkActives.add(a);
+      a.routerLinkActive = part.activeClasses;
+      part.configureActive?.call(a, c);
+      ref.recordChange('routerLinkActive', unset, part.activeClasses);
+    }
+    final descendants = <RouterLink>[];
+    for (final child in part.children) {
+      _renderLink(child, element, descendants);
+    }
+    found?.addAll(descendants);
+    if (active != null) {
+      final a = active;
+      // What the generated code does for `@ContentChildren(RouterLink,
+      // descendants: true) links`: `createContentQuery` at creation, and
+      // `refreshContentQuery` (`if (q.refresh()) instance.links = q.list;`)
+      // before the content hooks.
+      final query = Query<RouterLink>((out) => out.addAll(descendants));
+      final ref = activeRef!;
+      _updates.add(() {
+        ref.ngDoCheckHooks();
+        if (query.refresh()) a.links = query.list;
+      });
     }
   }
 
