@@ -1,0 +1,113 @@
+// Command line options of `ngx serve` (no dependency on package:args).
+
+const String serveUsage = '''
+Usage: ngx serve [options]
+
+Builds the app, serves it with live reload and rebuilds on changes.
+
+Options:
+  --root <dir>         Package root (default: current directory).
+  --port <n>           HTTP port (default: 4200; 0 picks a free port).
+  --host <name>        Host to bind (default: localhost).
+  --web-dir <dir>      Directory served as / (default: web).
+  --entry <file>       Web entrypoint (default: <web-dir>/main.dart).
+  --ssr <file>         Server entrypoint for SSR in dev (e.g. bin/server.dart).
+                       It runs in a child VM and must listen on \$PORT.
+  --compiler <name>    ddc (default; incremental), dart2js or dart2wasm.
+  -O <level>           Optimization level for dart2js (default 1) and
+                       dart2wasm (default 0).
+  --open               Open the browser.
+  --dart-sdk <dir>     Dart SDK to compile with (default: the running one).
+  -v, --verbose        Verbose output.
+''';
+
+class UsageException implements Exception {
+  UsageException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+enum WebCompilerKind { ddc, dart2js, dart2wasm }
+
+class ServeOptions {
+  String root = '.';
+  int port = 4200;
+  String host = 'localhost';
+  String webDir = 'web';
+  String? entry;
+  String? ssr;
+  WebCompilerKind compiler = WebCompilerKind.ddc;
+  int? optimizationLevel;
+  bool open = false;
+  String? dartSdk;
+  bool verbose = false;
+  bool help = false;
+
+  static ServeOptions parse(List<String> args) {
+    final o = ServeOptions();
+    for (var i = 0; i < args.length; i++) {
+      var arg = args[i];
+      String? inline;
+      if (arg.startsWith('--') && arg.contains('=')) {
+        inline = arg.substring(arg.indexOf('=') + 1);
+        arg = arg.substring(0, arg.indexOf('='));
+      } else if (arg.startsWith('-O') && arg.length > 2) {
+        inline = arg.substring(2);
+        arg = '-O';
+      }
+      String value() {
+        if (inline != null) return inline;
+        if (i + 1 >= args.length) throw UsageException('Missing value for $arg.');
+        return args[++i];
+      }
+
+      switch (arg) {
+        case '--root':
+          o.root = value();
+        case '--port':
+        case '-p':
+          final v = value();
+          final p = int.tryParse(v);
+          if (p == null || p < 0 || p > 65535) throw UsageException('Invalid port "$v".');
+          o.port = p;
+        case '--host':
+          o.host = value();
+        case '--web-dir':
+          o.webDir = value();
+        case '--entry':
+          o.entry = value();
+        case '--ssr':
+          o.ssr = value();
+        case '--compiler':
+          final v = value();
+          o.compiler = switch (v) {
+            'ddc' || 'dartdevc' => WebCompilerKind.ddc,
+            'dart2js' || 'js' => WebCompilerKind.dart2js,
+            'dart2wasm' || 'wasm' => WebCompilerKind.dart2wasm,
+            _ => throw UsageException('Unknown compiler "$v" (expected ddc, dart2js or dart2wasm).'),
+          };
+        case '-O':
+        case '--optimization-level':
+          final v = value();
+          final level = int.tryParse(v);
+          if (level == null || level < 0 || level > 4) throw UsageException('Invalid optimization level "$v" (0-4).');
+          o.optimizationLevel = level;
+        case '--open':
+        case '-o':
+          o.open = true;
+        case '--dart-sdk':
+          o.dartSdk = value();
+        case '-v':
+        case '--verbose':
+          o.verbose = true;
+        case '-h':
+        case '--help':
+          o.help = true;
+        default:
+          throw UsageException('Unknown option "${args[i]}".');
+      }
+    }
+    return o;
+  }
+}

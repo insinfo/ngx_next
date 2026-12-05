@@ -1,0 +1,305 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:ngx_next/src/cli/serve/build_step.dart';
+import 'package:ngx_next/src/cli/serve/client_script.dart';
+import 'package:ngx_next/src/cli/serve/dev_server.dart';
+import 'package:ngx_next/src/cli/serve/diagnostics.dart';
+import 'package:test/test.dart';
+
+import 'serve_test_utils.dart';
+
+void main() {
+  late Directory dir;
+  late String root;
+  late FakeBuildStep build;
+  late FakeCompiler compiler;
+  late DevServer server;
+  late Uri url;
+
+  Future<void> startServer({bool watch = false}) async {
+    server = DevServer(
+      config: ServeConfig(root: root, webDir: '$root/web', entry: '$root/web/main.dart', host: '127.0.0.1', port: 0),
+      buildStep: build,
+      compiler: compiler,
+      logger: const ServeLogger(quiet: true),
+      watch: watch,
+    );
+    url = await server.start();
+  }
+
+  setUp(() {
+    dir = createTempProject();
+    root = dir.path;
+    build = FakeBuildStep();
+    compiler = FakeCompiler();
+  });
+
+  tearDown(() async {
+    await server.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  group('static serving', () {
+    setUp(() => startServer());
+
+    test('serves index.html for / with the dev client injected', () async {
+      final r = await httpGet(url, headers: htmlAccept);
+      expect(r.status, 200);
+      expect(r.headers.contentType?.mimeType, 'text/html');
+      expect(r.body, contains('<app-root></app-root>'));
+      expect(r.body, contains('<script src="$devClientPath?b=${Uri.encodeQueryComponent(server.buildId)}" async></script></head>'));
+      expect(build.calls, [null], reason: 'initial full ngx build');
+      expect(compiler.generation, 1);
+    });
+
+    test('serves files with content type, ETag and 304', () async {
+      final css = await httpGet(url.replace(path: '/styles.css'));
+      expect(css.status, 200);
+      expect(css.headers.value('content-type'), 'text/css; charset=utf-8');
+      expect(css.body, 'body { color: red; }\n');
+      final etag = css.headers.value('etag')!;
+      final again = await httpGet(url.replace(path: '/styles.css'), headers: {'if-none-match': etag});
+      expect(again.status, 304);
+      expect((await httpGet(url.replace(path: '/favicon.svg'))).headers.value('content-type'), 'image/svg+xml');
+      expect((await httpGet(url.replace(path: '/assets/data.json'))).body, '{"a": 1}\n');
+    });
+
+    test('HEAD has headers and no body', () async {
+      final r = await httpGet(url.replace(path: '/styles.css'), method: 'HEAD');
+      expect(r.status, 200);
+      expect(r.headers.contentLength, 'body { color: red; }\n'.length);
+      expect(r.body, isEmpty);
+    });
+
+    test('compiled output comes from the compiler and wins over web/', () async {
+      File('$root/web/main.dart.js').writeAsStringSync('stale dart2js output');
+      final r = await httpGet(url.replace(path: '/main.dart.js'));
+      expect(r.status, 200);
+      expect(r.body, 'console.log("generation 1");');
+      expect(r.headers.value('content-type'), startsWith('text/javascript'));
+    });
+
+    test('serves the dev client script and status', () async {
+      final js = await httpGet(url.replace(path: devClientPath));
+      expect(js.status, 200);
+      expect(js.body, contains("new EventSource('/__ngx/events')"));
+      expect(js.body, contains('__ngx_error_overlay'));
+      final status = jsonDecode((await httpGet(url.replace(path: '/__ngx/status'))).body) as Map;
+      expect(status['buildId'], server.buildId);
+      expect(status['compiler'], 'fake');
+      expect(status['diagnostics'], isEmpty);
+    });
+
+    test('rejects path traversal', () async {
+      final r = await httpGet(url.replace(path: '/assets/%2E%2E/%2E%2E/lib/a.dart'));
+      expect(r.status, anyOf(400, 404));
+      expect(r.body, isNot(contains('int a()')));
+    });
+  });
+
+  group('SPA fallback', () {
+    setUp(() => startServer());
+
+    test('unknown routes that accept HTML get index.html', () async {
+      for (final path in ['/todos', '/todos/42/edit', '/deep/link/']) {
+        final r = await httpGet(url.replace(path: path), headers: htmlAccept);
+        expect(r.status, 200, reason: path);
+        expect(r.body, contains('<app-root></app-root>'), reason: path);
+        expect(r.body, contains(devClientPath), reason: path);
+      }
+    });
+
+    test('missing files and non-HTML requests are 404', () async {
+      expect((await httpGet(url.replace(path: '/missing.js'), headers: htmlAccept)).status, 404);
+      expect((await httpGet(url.replace(path: '/todos'), headers: {'accept': 'application/json'})).status, 404);
+      expect((await httpGet(url.replace(path: '/missing.png'))).status, 404);
+    });
+
+    test('non-GET requests are rejected without SSR', () async {
+      expect((await httpGet(url.replace(path: '/todos'), method: 'POST')).status, 405);
+    });
+  });
+
+  group('live reload', () {
+    test('a source change runs ngx build, recompiles and sends reload (real watcher)', () async {
+      await startServer(watch: true);
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      final hello = await sse.next('hello');
+      expect((hello.json as Map)['buildId'], server.buildId);
+      final source = '$root/lib/a.dart';
+      final generated = '$root/lib/a.ngx.dart';
+      build.onBuild = (changed) =>
+          BuildStepResult(changedOutputs: changed != null && changed.contains(source) ? {generated} : const {});
+      // Give the OS watcher a moment to start. (FSEvents may still report
+      // the files the test just created; those batches are harmless.)
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      File(source).writeAsStringSync('int a() => 2;\n');
+
+      await eventually(() => compiler.recompiles.any((s) => s.contains(generated)));
+      final call = build.calls.lastWhere((c) => c != null && c.contains(source));
+      expect(call!.every((p) => p.endsWith('.dart')), isTrue, reason: 'Dart-only changes build incrementally');
+      expect(compiler.recompiles.lastWhere((s) => s.contains(generated)), containsAll([source, generated]));
+      final reload = await sse.next('reload');
+      expect((reload.json as Map)['buildId'], isNotNull);
+      final js = await httpGet(url.replace(path: '/main.dart.js'));
+      expect(js.body, contains('generation ${compiler.generation}'));
+      expect(compiler.generation, greaterThan(1));
+    });
+
+    test('a template change triggers a full ngx build', () async {
+      await startServer();
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      build.next = BuildStepResult(changedOutputs: {'$root/lib/a.ngx.dart'});
+      await server.onChanges({'$root/lib/a.html'});
+      await sse.next('reload');
+      expect(build.calls.last, isNull);
+      expect(compiler.recompiles.last, {'$root/lib/a.ngx.dart'});
+    });
+
+    test('CSS in web/ is hot-swapped without a reload or recompile', () async {
+      await startServer();
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      await server.onChanges({'$root/web/styles.css'});
+      final css = await sse.next('css');
+      expect((css.json as Map)['path'], '/styles.css');
+      expect((css.json as Map)['version'], 1);
+      // ngx build still runs (a component could use the file), but nothing
+      // was regenerated, so there is no recompile and no reload.
+      expect(build.calls.last, isNull);
+      expect(compiler.recompiles, isEmpty);
+      expect(sse.events.where((e) => e.name == 'reload'), isEmpty);
+      await server.onChanges({'$root/web/nested/theme.css'});
+      expect(((await sse.next('css')).json as Map)['path'], '/nested/theme.css');
+    });
+
+    test('other web/ files reload without recompiling', () async {
+      await startServer();
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      await server.onChanges({'$root/web/favicon.svg'});
+      await sse.next('reload');
+      expect(compiler.recompiles, isEmpty);
+    });
+
+    test('requests for compiled output wait for the running build', () async {
+      await startServer();
+      compiler.hold = Completer<void>();
+      final rebuild = server.onChanges({'$root/lib/a.dart'});
+      await eventually(() => compiler.recompiles.isNotEmpty);
+      var answered = false;
+      final js = httpGet(url.replace(path: '/main.dart.js')).then((r) {
+        answered = true;
+        return r;
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(answered, isFalse);
+      compiler.hold!.complete();
+      expect((await js).body, contains('generation 2'));
+      await rebuild;
+    });
+
+    test('changes during a build are batched into one more build', () async {
+      await startServer();
+      compiler.hold = Completer<void>();
+      final first = server.onChanges({'$root/lib/a.dart'});
+      await eventually(() => compiler.recompiles.length == 1);
+      unawaited(server.onChanges({'$root/lib/b.dart'}));
+      unawaited(server.onChanges({'$root/lib/c.dart'}));
+      compiler.hold!.complete();
+      await first;
+      expect(compiler.recompiles, [
+        {'$root/lib/a.dart'},
+        {'$root/lib/b.dart', '$root/lib/c.dart'},
+      ]);
+    });
+  });
+
+  group('error overlay', () {
+    test('compile errors are sent with file:line and cleared by a fix', () async {
+      await startServer();
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      final buildBefore = server.buildId;
+
+      compiler.nextDiagnostics = parseCfeDiagnostics(
+        "lib/a.dart:1:12: Error: Expected ';' after this.\nint a() => 2\n           ^\n",
+        source: 'ddc',
+      );
+      await server.onChanges({'$root/lib/a.dart'});
+      final errors = await sse.next('errors');
+      final list = (errors.json as Map)['diagnostics'] as List;
+      expect(list, hasLength(1));
+      final d = list.single as Map;
+      expect(d['file'], 'lib/a.dart');
+      expect(d['line'], 1);
+      expect(d['column'], 12);
+      expect(d['location'], 'lib/a.dart:1:12');
+      expect(d['severity'], 'error');
+      expect(d['source'], 'ddc');
+      expect(d['message'], "Expected ';' after this.");
+      expect(d['context'], contains('int a() => 2'));
+      expect(server.buildId, buildBefore, reason: 'no reload on errors');
+
+      // A browser connecting now gets the errors right away.
+      final late = await SseListener.connect(url);
+      addTearDown(late.close);
+      final hello = await late.next('hello');
+      expect(((hello.json as Map)['diagnostics'] as List).single, containsPair('line', 1));
+      final status = jsonDecode((await httpGet(url.replace(path: '/__ngx/status'))).body) as Map;
+      expect((status['diagnostics'] as List).single, containsPair('location', 'lib/a.dart:1:12'));
+
+      await server.onChanges({'$root/lib/a.dart'});
+      await sse.next('reload');
+      expect(server.diagnostics, isEmpty);
+    });
+
+    test('ngx build errors are reported (and still compiled)', () async {
+      await startServer();
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      build.next = BuildStepResult(
+        diagnostics: parseNgxOutput("$root/lib/a.dart:3:5: error NG8001: 'foo-bar' is not a known element", root: root),
+      );
+      await server.onChanges({'$root/lib/a.dart'});
+      final d = (((await sse.next('errors')).json as Map)['diagnostics'] as List).single as Map;
+      expect(d['source'], 'ngx');
+      expect(d['code'], 'NG8001');
+      expect(d['location'], 'lib/a.dart:3:5');
+      expect(compiler.recompiles, hasLength(1));
+    });
+
+    test('warnings alone do not block the reload', () async {
+      await startServer();
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      build.next = BuildStepResult(diagnostics: [
+        Diagnostic(source: 'ngx', severity: Severity.warning, message: 'unused', file: 'lib/a.dart', line: 1),
+      ]);
+      await server.onChanges({'$root/lib/a.dart'});
+      await sse.next('reload');
+    });
+  });
+
+  test('close() disposes the build step and the compiler and ends event streams', () async {
+    await startServer();
+    final sse = await SseListener.connect(url);
+    await sse.next('hello');
+    expect(server.connectedClients, 1);
+    await server.close();
+    expect(build.disposed, isTrue);
+    expect(compiler.disposed, isTrue);
+    await sse.close();
+    // tearDown closes again: must be harmless.
+  });
+}

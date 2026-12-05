@@ -1,0 +1,166 @@
+// Abstraction over the Dart-to-web compilers used by `ngx serve` (DDC via
+// a resident frontend_server, dart2js in batch mode, dart2wasm).
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'diagnostics.dart';
+import 'mime.dart';
+
+/// Location of the Dart SDK whose tools the dev server drives.
+class DartSdk {
+  DartSdk(String root) : root = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
+
+  final String root;
+
+  /// The SDK running this program, or the one at [override]. When this
+  /// program is an AOT executable (not run by `dart`), the SDK of the `dart`
+  /// on PATH is not guessed: pass `--dart-sdk`.
+  static DartSdk detect({String? override}) {
+    if (override != null) {
+      final sdk = DartSdk(Directory(override).absolute.path);
+      if (!sdk.isValid) throw StateError('ngx serve: "$override" is not a Dart SDK (no lib/_internal).');
+      return sdk;
+    }
+    final exe = File(Platform.resolvedExecutable);
+    final sdk = DartSdk(exe.parent.parent.path);
+    if (sdk.isValid) return sdk;
+    throw StateError('ngx serve: cannot locate the Dart SDK from ${exe.path}; pass --dart-sdk <dir>.');
+  }
+
+  bool get isValid => Directory('$root/lib/_internal').existsSync() && Directory('$root/bin/snapshots').existsSync();
+
+  String get _exe => Platform.isWindows ? '.exe' : '';
+  String get dart => '$root/bin/dart$_exe';
+  String get aotRuntime => '$root/bin/dartaotruntime$_exe';
+  String snapshot(String name) => '$root/bin/snapshots/$name';
+  String get internal => '$root/lib/_internal';
+  String get librariesSpec => '$root/lib/libraries.json';
+
+  String get version {
+    final f = File('$root/version');
+    return f.existsSync() ? f.readAsStringSync().trim() : Platform.version.split(' ').first;
+  }
+}
+
+/// A compiled (or generated) asset served from memory or from disk.
+class CompiledAsset {
+  CompiledAsset.bytes(Uint8List this.bytes, {required this.contentType, required this.etag}) : file = null;
+  CompiledAsset.file(File this.file, {required this.contentType, required this.etag}) : bytes = null;
+
+  factory CompiledAsset.text(String text, {required String contentType, required String etag}) =>
+      CompiledAsset.bytes(Uint8List.fromList(utf8.encode(text)), contentType: contentType, etag: etag);
+
+  /// From disk with an ETag derived from size and modification time;
+  /// null if [file] does not exist.
+  static CompiledAsset? fromFile(File file, {String? contentType}) {
+    final stat = file.statSync();
+    if (stat.type != FileSystemEntityType.file) return null;
+    return CompiledAsset.file(file, contentType: contentType ?? contentTypeFor(file.path), etag: fileEtag(stat));
+  }
+
+  final Uint8List? bytes;
+  final File? file;
+  final String contentType;
+
+  /// Strong validator for `If-None-Match`.
+  final String etag;
+}
+
+String fileEtag(FileStat stat) => '"f${stat.size.toRadixString(36)}-${stat.modified.microsecondsSinceEpoch.toRadixString(36)}"';
+
+class WebCompileResult {
+  WebCompileResult({required this.success, this.diagnostics = const [], this.elapsed = Duration.zero, this.detail = ''});
+
+  final bool success;
+  final List<Diagnostic> diagnostics;
+  final Duration elapsed;
+
+  /// Human readable detail for the terminal (e.g. "3 modules").
+  final String detail;
+}
+
+abstract class WebCompiler {
+  /// `ddc`, `dart2js` or `dart2wasm`.
+  String get name;
+
+  /// URL path of the script `index.html` loads (`/main.dart.js` for
+  /// `web/main.dart`). It is the compiled program (dart2js) or a small
+  /// bootstrap that loads it (DDC, dart2wasm).
+  String get entryUrlPath;
+
+  /// Starts the compiler and compiles the whole program.
+  Future<WebCompileResult> start();
+
+  /// Recompiles after [changedFiles] (absolute paths) changed. If the
+  /// previous compilation failed, this recompiles everything still needed.
+  Future<WebCompileResult> recompile(Set<String> changedFiles);
+
+  /// The asset at URL [path], or null if this compiler does not own it.
+  Future<CompiledAsset?> asset(String path);
+
+  /// Stops child processes.
+  Future<void> dispose();
+}
+
+/// Minimal reader of `.dart_tool/package_config.json` (no dependency on
+/// package:package_config).
+class PackageConfig {
+  PackageConfig._(this.packages);
+
+  /// Package name to its absolute `lib/` directory (package URI root).
+  final Map<String, String> packages;
+
+  static PackageConfig load(File file) {
+    final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    final base = file.absolute.uri;
+    final map = <String, String>{};
+    for (final p in (json['packages'] as List).cast<Map<String, Object?>>()) {
+      final root = base.resolve(_dir(p['rootUri'] as String));
+      final lib = root.resolve(_dir((p['packageUri'] as String?) ?? 'lib/'));
+      map[p['name'] as String] = lib.toFilePath();
+    }
+    return PackageConfig._(map);
+  }
+
+  static String _dir(String s) => s.endsWith('/') ? s : '$s/';
+
+  /// The `package:` URI for [absolutePath], or null.
+  Uri? packageUriFor(String absolutePath) {
+    for (final e in packages.entries) {
+      if (absolutePath.startsWith(e.value)) {
+        return Uri(scheme: 'package', path: '${e.key}/${absolutePath.substring(e.value.length).replaceAll(r'\', '/')}');
+      }
+    }
+    return null;
+  }
+
+  /// The file for `package:<name>/<path>`, or null.
+  String? resolve(String name, String path) {
+    final lib = packages[name];
+    return lib == null ? null : '$lib$path';
+  }
+}
+
+/// Output of a finished child process.
+class ProcessOutput {
+  ProcessOutput(this.exitCode, this.stdout, this.stderr);
+  final int exitCode;
+  final String stdout;
+  final String stderr;
+}
+
+/// Stable 64-bit FNV-1a hash (cache keys); no dependency on package:crypto.
+String fnv1a64(String input) {
+  var hash = 0xcbf29ce484222325;
+  const prime = 0x100000001b3;
+  for (final unit in utf8.encode(input)) {
+    hash ^= unit;
+    hash *= prime; // Wraps modulo 2^64 on the VM.
+  }
+  // Hex of the 64-bit two's complement value, as two unsigned halves.
+  final high = (hash >> 32) & 0xFFFFFFFF;
+  final low = hash & 0xFFFFFFFF;
+  return '${high.toRadixString(16).padLeft(8, '0')}${low.toRadixString(16).padLeft(8, '0')}';
+}

@@ -1,0 +1,496 @@
+// The `ngx serve` development server: static files from web/, compiled
+// output from the web compiler, live reload over SSE, CSS hot swap, an
+// error overlay, SPA fallback and optional SSR proxying.
+//
+// Pipeline per batch of file changes:
+//   1. CSS in web/  -> `css` event right away (hot swap, no reload);
+//   2. ngx build    -> incremental (Dart-only changes) or full;
+//   3. web compiler -> recompile changed sources + generated files;
+//   4. errors       -> `errors` event (overlay) and terminal output;
+//      otherwise    -> `reload` event; SSR child restarted.
+// Rebuilds are serialized; changes arriving meanwhile are batched into the
+// next one. Requests for HTML and compiled assets wait for the running
+// build, so a reload never sees half-built output.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'build_step.dart';
+import 'client_script.dart';
+import 'diagnostics.dart';
+import 'mime.dart';
+import 'sse.dart';
+import 'ssr_process.dart';
+import 'watcher.dart';
+import 'web_compiler.dart';
+
+// TODO(serve): watch path dependencies outside the package root (e.g.
+// ngx_next itself when developing it next to an app); only lib/, web/ and
+// bin/ of the root package are watched.
+// TODO(serve): `--proxy-config` (API proxying) and HTTPS (`--ssl`) as in
+// `ng serve`.
+// TODO(serve): Windows is untested; paths are joined with '/'.
+
+class ServeConfig {
+  ServeConfig({
+    required this.root,
+    required this.webDir,
+    required this.entry,
+    this.host = 'localhost',
+    this.port = 4200,
+    List<String>? watchDirs,
+    this.debounce = const Duration(milliseconds: 40),
+  }) : watchDirs = watchDirs ?? ['$root/lib', webDir, '$root/bin'];
+
+  /// Absolute, symlink-resolved package root.
+  final String root;
+
+  /// Absolute directory served as `/`.
+  final String webDir;
+
+  /// Absolute web entrypoint (`web/main.dart`).
+  final String entry;
+  final String host;
+
+  /// 0 picks a free port.
+  final int port;
+  final List<String> watchDirs;
+  final Duration debounce;
+}
+
+/// Terminal output of the dev server.
+class ServeLogger {
+  const ServeLogger({this.quiet = false});
+  final bool quiet;
+  void info(String message) {
+    if (!quiet) stdout.writeln(message);
+  }
+
+  void error(String message) {
+    if (!quiet) stderr.writeln(message);
+  }
+}
+
+class DevServer {
+  DevServer({
+    required this.config,
+    required this.buildStep,
+    required this.compiler,
+    this.ssr,
+    this.logger = const ServeLogger(),
+    this.watch = true,
+  });
+
+  final ServeConfig config;
+  final NgxBuildStep buildStep;
+  final WebCompiler compiler;
+  final SsrProcess? ssr;
+  final ServeLogger logger;
+
+  /// Watch the file system (tests may drive [onChanges] directly).
+  final bool watch;
+
+  final SseHub _hub = SseHub();
+  final String _instance = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+  HttpServer? _http;
+  SourceWatcher? _watcher;
+  HttpClient? _proxy;
+  int _build = 0;
+  int _cssVersion = 0;
+  List<Diagnostic> _ngxDiagnostics = const [];
+  List<Diagnostic> _compileDiagnostics = const [];
+  List<Diagnostic> _ssrDiagnostics = const [];
+  Completer<void>? _busy;
+  final Set<String> _queued = {};
+  Future<void>? _draining;
+  final StreamController<RebuildReport> _rebuilds = StreamController<RebuildReport>.broadcast();
+
+  /// Changes after every build the browser must reload.
+  String get buildId => '$_instance-$_build';
+
+  /// Current diagnostics (template compiler, web compiler, SSR).
+  List<Diagnostic> get diagnostics => [..._ngxDiagnostics, ..._compileDiagnostics, ..._ssrDiagnostics];
+
+  bool get hasErrors => diagnostics.any((d) => d.isError);
+
+  /// One report per finished build (initial one included).
+  Stream<RebuildReport> get rebuilds => _rebuilds.stream;
+
+  Uri get url {
+    final http = _http;
+    if (http == null) throw StateError('DevServer not started');
+    return Uri(scheme: 'http', host: config.host, port: http.port);
+  }
+
+  int get connectedClients => _hub.clientCount;
+
+  /// Binds the HTTP server, then runs the initial build (requests wait for
+  /// it), then starts watching.
+  Future<Uri> start() async {
+    final gate = _busy = Completer<void>();
+    _http = await HttpServer.bind(config.host, config.port);
+    _http!.autoCompress = false;
+    _http!.listen((req) {
+      _handle(req).catchError((Object e, StackTrace st) {
+        logger.error('ngx serve: error serving ${req.uri}: $e');
+      });
+    });
+    try {
+      await _initialBuild();
+    } finally {
+      _busy = null;
+      gate.complete();
+    }
+    if (watch) {
+      final w = _watcher = SourceWatcher(config.watchDirs, debounce: config.debounce);
+      w.changes.listen(onChanges);
+      w.start();
+    }
+    return url;
+  }
+
+  Future<void> _initialBuild() async {
+    final sw = Stopwatch()..start();
+    final ngx = await buildStep.build();
+    _ngxDiagnostics = ngx.diagnostics;
+    if (ngx.summary.isNotEmpty) logger.info(ngx.summary);
+    if (ssr != null) unawaited(_startSsr(restart: false));
+    final compiled = await compiler.start();
+    _compileDiagnostics = compiled.diagnostics;
+    _build++;
+    final report = RebuildReport(
+      elapsed: sw.elapsed,
+      ngxElapsed: ngx.elapsed,
+      compileElapsed: compiled.elapsed,
+      compileDetail: compiled.detail,
+      diagnostics: diagnostics,
+      reloaded: false,
+      initial: true,
+    );
+    _printDiagnostics();
+    logger.info('ngx serve: initial ${compiler.name} build ${hasErrors ? 'failed' : 'done'} in ${sw.elapsedMilliseconds} ms '
+        '(ngx ${ngx.elapsed.inMilliseconds} ms, ${compiler.name} ${compiled.elapsed.inMilliseconds} ms'
+        '${compiled.detail.isEmpty ? '' : ', ${compiled.detail}'})');
+    _rebuilds.add(report);
+  }
+
+  /// Queues changed absolute [paths] for the next rebuild. The returned
+  /// future completes when the queue has been drained.
+  Future<void> onChanges(Set<String> paths) {
+    _queued.addAll(paths);
+    return _draining ??= () async {
+      try {
+        while (_queued.isNotEmpty) {
+          final batch = Set<String>.of(_queued);
+          _queued.clear();
+          await _rebuild(batch);
+        }
+      } finally {
+        _draining = null;
+      }
+    }();
+  }
+
+  bool _isUnder(String path, String dir) => path.startsWith(dir.endsWith('/') ? dir : '$dir/');
+
+  Future<void> _rebuild(Set<String> paths) async {
+    final sw = Stopwatch()..start();
+    final hadErrors = hasErrors;
+
+    // 1. Global stylesheets: hot swap first, before anything slow.
+    final css = [for (final p in paths) if (_isUnder(p, config.webDir) && p.endsWith('.css')) p];
+    for (final p in css) {
+      final urlPath = '/${p.substring(config.webDir.length + 1).replaceAll(r'\', '/')}';
+      _hub.broadcast('css', {'path': urlPath, 'version': ++_cssVersion});
+      logger.info('ngx serve: hot-swapped $urlPath');
+    }
+
+    final gate = _busy = Completer<void>();
+    try {
+      // 2. Template compiler. Templates/styles invalidate their owners,
+      //    which only a full build can resolve (as in `ngx watch`).
+      final sources = {for (final p in paths) if (p.endsWith('.dart') || p.endsWith('.html') || p.endsWith('.css')) p};
+      var ngx = BuildStepResult();
+      if (sources.isNotEmpty) {
+        final dartOnly = sources.every((p) => p.endsWith('.dart'));
+        ngx = await buildStep.build(changedPaths: dartOnly ? sources : null);
+        _ngxDiagnostics = ngx.diagnostics;
+      }
+
+      // 3. Web compiler.
+      final dartChanged = {for (final p in paths) if (p.endsWith('.dart')) p, ...ngx.changedOutputs};
+      WebCompileResult? compiled;
+      if (dartChanged.isNotEmpty) {
+        compiled = await compiler.recompile(dartChanged);
+        _compileDiagnostics = compiled.diagnostics;
+      }
+      final staticChanged = paths.any((p) => _isUnder(p, config.webDir) && !p.endsWith('.dart') && !p.endsWith('.css'));
+
+      // 4. Report. Only template/web compile errors block the reload and
+      //    the SSR restart (a broken SSR server must be restartable).
+      var reloaded = false;
+      final buildFailed = [..._ngxDiagnostics, ..._compileDiagnostics].any((d) => d.isError);
+      if (buildFailed) {
+        _printDiagnostics();
+        _hub.broadcast('errors', {'buildId': buildId, 'diagnostics': [for (final d in diagnostics) d.toJson()]});
+      } else {
+        if (dartChanged.isNotEmpty && ssr != null) unawaited(_startSsr(restart: true));
+        if (compiled != null || staticChanged || ngx.changedOutputs.isNotEmpty) {
+          _build++;
+          reloaded = true;
+          _hub.broadcast('reload', {'buildId': buildId});
+        } else if (hadErrors || diagnostics.isNotEmpty) {
+          _hub.broadcast('ok', {'buildId': buildId});
+        }
+        for (final d in diagnostics) {
+          logger.info(d.format());
+        }
+      }
+      final what = compiled == null
+          ? (css.isNotEmpty && !reloaded ? 'styles updated' : 'no recompilation needed')
+          : '${compiler.name} ${compiled.elapsed.inMilliseconds} ms${compiled.detail.isEmpty ? '' : ', ${compiled.detail}'}';
+      logger.info('ngx serve: ${buildFailed ? 'build failed' : 'rebuilt'} in ${sw.elapsedMilliseconds} ms '
+          '(ngx ${ngx.elapsed.inMilliseconds} ms, $what)${reloaded ? ' - reloading' : ''}');
+      _rebuilds.add(RebuildReport(
+        elapsed: sw.elapsed,
+        ngxElapsed: ngx.elapsed,
+        compileElapsed: compiled?.elapsed ?? Duration.zero,
+        compileDetail: compiled?.detail ?? '',
+        diagnostics: diagnostics,
+        reloaded: reloaded,
+        changedPaths: paths,
+      ));
+    } catch (e, st) {
+      _compileDiagnostics = [Diagnostic(source: 'serve', severity: Severity.error, message: 'Rebuild failed: $e\n$st')];
+      _printDiagnostics();
+      _hub.broadcast('errors', {'buildId': buildId, 'diagnostics': [for (final d in diagnostics) d.toJson()]});
+    } finally {
+      _busy = null;
+      gate.complete();
+    }
+  }
+
+  Future<void> _startSsr({required bool restart}) async {
+    final s = ssr!;
+    try {
+      await (restart ? s.restart() : s.start());
+      if (_ssrDiagnostics.isNotEmpty) {
+        _ssrDiagnostics = const [];
+        if (!hasErrors) _hub.broadcast('ok', {'buildId': buildId});
+      }
+    } on SsrStartException catch (e) {
+      if (e.superseded) return;
+      _ssrDiagnostics = e.diagnostics;
+      _printDiagnostics();
+      _hub.broadcast('errors', {'buildId': buildId, 'diagnostics': [for (final d in diagnostics) d.toJson()]});
+    }
+  }
+
+  void _printDiagnostics() {
+    for (final d in diagnostics) {
+      (d.isError ? logger.error : logger.info)(d.format());
+    }
+  }
+
+  Future<void> get _idle => _busy?.future ?? Future<void>.value();
+
+  // ---------------------------------------------------------------------------
+  // HTTP
+
+  Future<void> _handle(HttpRequest req) async {
+    final res = req.response;
+    final path = req.uri.path;
+    if (path == devEventsPath) {
+      await _hub.handle(req, initial: [
+        ('hello', {'buildId': buildId, 'diagnostics': [for (final d in diagnostics) d.toJson()]}),
+      ]);
+      return;
+    }
+    if (path == devClientPath) {
+      return _send(req, CompiledAsset.text(devClientScript, contentType: contentTypeFor('x.js'), etag: '"client-$_instance"'));
+    }
+    if (path == '/__ngx/status') {
+      await _idle;
+      res.headers.contentType = ContentType.json;
+      res.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+      res.write(jsonEncode({
+        'buildId': buildId,
+        'compiler': compiler.name,
+        'diagnostics': [for (final d in diagnostics) d.toJson()],
+      }));
+      await res.close();
+      return;
+    }
+    if (req.uri.pathSegments.any((s) => s == '..' || s.contains(r'\'))) {
+      return _status(req, HttpStatus.badRequest);
+    }
+    final isRead = req.method == 'GET' || req.method == 'HEAD';
+
+    // Compiled output always wins over files in web/.
+    if (path.startsWith('/__ngx/') || path.startsWith(compiler.entryUrlPath)) {
+      await _idle;
+      final asset = await compiler.asset(path);
+      if (asset == null || !isRead) return _status(req, isRead ? HttpStatus.notFound : HttpStatus.methodNotAllowed);
+      return _send(req, asset);
+    }
+
+    final file = _staticFile(path);
+    final isHtmlFile = file != null && file.path.toLowerCase().endsWith('.html');
+    if (file != null && !isHtmlFile && isRead) {
+      return _send(req, CompiledAsset.fromFile(file)!);
+    }
+
+    final ssr = this.ssr;
+    if (ssr != null && (!isRead || _acceptsHtml(req))) {
+      await _idle;
+      if (await _proxySsr(req, ssr)) return;
+      if (!isRead) return _status(req, HttpStatus.badGateway);
+    }
+    if (!isRead) return _status(req, HttpStatus.methodNotAllowed);
+
+    if (isHtmlFile) {
+      await _idle;
+      return _sendHtml(req, file);
+    }
+    // SPA fallback: client-side routes get index.html.
+    final last = req.uri.pathSegments.isEmpty ? '' : req.uri.pathSegments.last;
+    if (_acceptsHtml(req) && !last.contains('.')) {
+      final index = File('${config.webDir}/index.html');
+      if (index.existsSync()) {
+        await _idle;
+        return _sendHtml(req, index);
+      }
+    }
+    return _status(req, HttpStatus.notFound);
+  }
+
+  /// The file in web/ for URL [path] (`/` and directories map to index.html).
+  File? _staticFile(String path) {
+    var rel = Uri.decodeComponent(path);
+    if (rel.endsWith('/')) rel = '${rel}index.html';
+    final f = File('${config.webDir}$rel');
+    final type = FileSystemEntity.typeSync(f.path);
+    if (type == FileSystemEntityType.file) return f;
+    if (type == FileSystemEntityType.directory) {
+      final index = File('${f.path}/index.html');
+      if (index.existsSync()) return index;
+    }
+    return null;
+  }
+
+  static bool _acceptsHtml(HttpRequest req) {
+    final accept = req.headers.value(HttpHeaders.acceptHeader) ?? '';
+    return accept.contains('text/html') || accept.contains('*/*');
+  }
+
+  Future<bool> _proxySsr(HttpRequest req, SsrProcess ssr) async {
+    final Uri target;
+    try {
+      target = await ssr.ready;
+    } on SsrStartException {
+      return false; // Diagnostics are already reported; serve the CSR shell.
+    } on StateError {
+      return false;
+    }
+    try {
+      await proxyRequest(_proxy ??= HttpClient(), req, target, transformHtml: (html) => injectDevClient(html, buildId));
+      return true;
+    } on SocketException catch (e) {
+      _ssrDiagnostics = [Diagnostic(source: 'ssr', severity: Severity.error, message: 'The SSR server is not reachable: ${e.message}')];
+      _printDiagnostics();
+      return false;
+    } on HttpException catch (e) {
+      _ssrDiagnostics = [Diagnostic(source: 'ssr', severity: Severity.error, message: 'SSR proxy error: ${e.message}')];
+      _printDiagnostics();
+      return false;
+    }
+  }
+
+  Future<void> _sendHtml(HttpRequest req, File file) async {
+    final html = injectDevClient(await file.readAsString(), buildId);
+    final bytes = utf8.encode(html);
+    final res = req.response
+      ..statusCode = HttpStatus.ok
+      ..headers.set(HttpHeaders.contentTypeHeader, 'text/html; charset=utf-8')
+      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+      ..headers.contentLength = bytes.length;
+    if (req.method != 'HEAD') res.add(bytes);
+    await res.close();
+  }
+
+  Future<void> _send(HttpRequest req, CompiledAsset asset) async {
+    final res = req.response;
+    res.headers
+      ..set(HttpHeaders.cacheControlHeader, 'no-cache')
+      ..set(HttpHeaders.etagHeader, asset.etag)
+      ..set(HttpHeaders.contentTypeHeader, asset.contentType);
+    final match = req.headers.value(HttpHeaders.ifNoneMatchHeader);
+    if (match != null && match.split(',').map((s) => s.trim()).contains(asset.etag)) {
+      res.statusCode = HttpStatus.notModified;
+      await res.close();
+      return;
+    }
+    final bytes = asset.bytes;
+    if (bytes != null) {
+      res.headers.contentLength = bytes.length;
+      if (req.method != 'HEAD') res.add(bytes);
+      await res.close();
+      return;
+    }
+    final file = asset.file!;
+    res.headers.contentLength = await file.length();
+    if (req.method == 'HEAD') {
+      await res.close();
+    } else {
+      await res.addStream(file.openRead());
+      await res.close();
+    }
+  }
+
+  Future<void> _status(HttpRequest req, int code) async {
+    req.response
+      ..statusCode = code
+      ..headers.contentType = ContentType.text
+      ..write('$code\n');
+    await req.response.close();
+  }
+
+  /// Stops watching, closes browser connections, child processes and the
+  /// HTTP server.
+  Future<void> close() async {
+    await _watcher?.close();
+    await _hub.close();
+    // Forcibly drop open connections (event streams, keep-alive sockets).
+    await _http?.close(force: true);
+    _proxy?.close(force: true);
+    await Future.wait<void>([
+      if (ssr != null) ssr!.stop(),
+      compiler.dispose(),
+      buildStep.dispose(),
+    ]);
+    await _rebuilds.close();
+  }
+}
+
+/// What a build did (for the terminal, tests and benchmarks).
+class RebuildReport {
+  RebuildReport({
+    required this.elapsed,
+    required this.ngxElapsed,
+    required this.compileElapsed,
+    required this.compileDetail,
+    required this.diagnostics,
+    required this.reloaded,
+    this.initial = false,
+    this.changedPaths = const {},
+  });
+
+  final Duration elapsed;
+  final Duration ngxElapsed;
+  final Duration compileElapsed;
+  final String compileDetail;
+  final List<Diagnostic> diagnostics;
+  final bool reloaded;
+  final bool initial;
+  final Set<String> changedPaths;
+}

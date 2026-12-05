@@ -1,0 +1,153 @@
+// `ngx serve`: development server with incremental rebuilds, live reload,
+// CSS hot swap, an error overlay and optional SSR. No build_runner/webdev.
+// See serve/dev_server.dart for the pipeline and serve/ddc_compiler.dart
+// for the compilation strategy.
+import 'dart:async';
+import 'dart:io';
+
+import 'serve/build_step.dart';
+import 'serve/dart2js_compiler.dart';
+import 'serve/ddc_compiler.dart';
+import 'serve/dev_server.dart';
+import 'serve/ngx_build_step.dart';
+import 'serve/options.dart';
+import 'serve/ssr_process.dart';
+import 'serve/web_compiler.dart';
+
+export 'serve/options.dart' show serveUsage;
+
+/// Runs `ngx serve` until Ctrl+C. Returns the exit code.
+Future<int> runServe(List<String> args) async {
+  final ServeOptions o;
+  try {
+    o = ServeOptions.parse(args);
+  } on UsageException catch (e) {
+    stderr.write('$e\n\n$serveUsage');
+    return 64;
+  }
+  if (o.help) {
+    stdout.write(serveUsage);
+    return 0;
+  }
+
+  final rootDir = Directory(o.root).absolute;
+  if (!rootDir.existsSync()) return _fail('Package root "${o.root}" does not exist.');
+  final root = rootDir.resolveSymbolicLinksSync();
+  final packagesFile = '$root/.dart_tool/package_config.json';
+  if (!File(packagesFile).existsSync()) return _fail('No .dart_tool/package_config.json in $root. Run `dart pub get` first.');
+  final webDir = _abs(root, o.webDir);
+  if (!Directory(webDir).existsSync()) return _fail('Web directory $webDir does not exist.');
+  final entry = _abs(root, o.entry ?? '${o.webDir}/main.dart');
+  if (!File(entry).existsSync()) return _fail('Entrypoint $entry does not exist.');
+  final ssrEntry = o.ssr == null ? null : _abs(root, o.ssr!);
+  if (ssrEntry != null && !File(ssrEntry).existsSync()) return _fail('SSR entrypoint $ssrEntry does not exist.');
+
+  final DartSdk sdk;
+  try {
+    sdk = DartSdk.detect(override: o.dartSdk);
+  } on StateError catch (e) {
+    return _fail(e.message);
+  }
+  final outDir = '$root/.dart_tool/ngx/serve';
+  final WebCompiler compiler = switch (o.compiler) {
+    WebCompilerKind.ddc => DdcCompiler(
+        root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile, log: stdout.writeln),
+    WebCompilerKind.dart2js => Dart2JsCompiler(
+        root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+        optimizationLevel: o.optimizationLevel ?? 1),
+    WebCompilerKind.dart2wasm => Dart2WasmCompiler(
+        root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, optimizationLevel: o.optimizationLevel ?? 0),
+  };
+  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose);
+  final ssr = ssrEntry == null
+      ? null
+      : SsrProcess(entry: ssrEntry, root: root, dartExecutable: sdk.dart, packagesFile: packagesFile);
+  final server = DevServer(
+    config: ServeConfig(
+      root: root,
+      webDir: webDir,
+      entry: entry,
+      host: o.host,
+      port: o.port,
+      watchDirs: {
+        '$root/lib',
+        webDir,
+        '$root/bin',
+        if (ssrEntry != null) File(ssrEntry).parent.path,
+      }.toList(),
+    ),
+    buildStep: buildStep,
+    compiler: compiler,
+    ssr: ssr,
+  );
+
+  stdout.writeln('ngx serve: building ${_rel(entry, root)} with ${compiler.name}${ssr == null ? '' : ' (SSR: ${_rel(ssrEntry!, root)})'}...');
+  final Uri url;
+  try {
+    url = await server.start();
+  } on SocketException catch (e) {
+    await server.close();
+    return _fail('Cannot listen on ${o.host}:${o.port}: ${e.osError?.message ?? e.message}. '
+        'Is another server running? Use --port to pick another port.');
+  }
+  stdout
+    ..writeln('')
+    ..writeln('  ngx serve is running at $url')
+    ..writeln('  Watching for changes. Press Ctrl+C to stop.')
+    ..writeln('');
+  if (o.open) unawaited(_openBrowser(url));
+
+  final done = Completer<int>();
+  var stopping = false;
+  void onSignal(ProcessSignal signal) {
+    if (stopping) {
+      // Second Ctrl+C: stop waiting for children.
+      exit(130);
+    }
+    stopping = true;
+    stdout.writeln('\nngx serve: shutting down...');
+    server
+        .close()
+        .timeout(const Duration(seconds: 5))
+        .then((_) => done.complete(0), onError: (Object e) {
+      stderr.writeln('ngx serve: shutdown did not finish cleanly: $e');
+      done.complete(1);
+    });
+  }
+
+  final subs = <StreamSubscription<ProcessSignal>>[
+    ProcessSignal.sigint.watch().listen(onSignal),
+    if (!Platform.isWindows) ProcessSignal.sigterm.watch().listen(onSignal),
+  ];
+  final code = await done.future;
+  for (final s in subs) {
+    await s.cancel();
+  }
+  return code;
+}
+
+int _fail(String message) {
+  stderr.writeln('ngx serve: $message');
+  return 1;
+}
+
+String _abs(String root, String path) {
+  final p = File(path).isAbsolute ? path : '$root/$path';
+  return File(p).absolute.path.replaceAll(RegExp(r'/\./'), '/');
+}
+
+String _rel(String path, String root) => path.startsWith('$root/') ? path.substring(root.length + 1) : path;
+
+Future<void> _openBrowser(Uri url) async {
+  try {
+    if (Platform.isMacOS) {
+      await Process.run('open', [url.toString()]);
+    } else if (Platform.isWindows) {
+      await Process.run('cmd', ['/c', 'start', '', url.toString()]);
+    } else {
+      await Process.run('xdg-open', [url.toString()]);
+    }
+  } on ProcessException catch (e) {
+    stderr.writeln('ngx serve: could not open a browser: ${e.message}');
+  }
+}
