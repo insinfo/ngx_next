@@ -6,15 +6,23 @@ import 'dart:io';
 /// package and `fixture` to the copy.
 Directory setUpFixture(String name) {
   final root = Directory.current;
-  final tmp = Directory.systemTemp.createTempSync('ngx_e2e_');
   final src = Directory('${root.path}/test/compiler/e2e/$name');
-  for (final f in src.listSync(recursive: true).whereType<File>()) {
-    if (f.path.endsWith('.ngx.dart')) continue;
-    final rel = f.path.substring(src.path.length + 1);
+  return setUpPackage({
+    for (final f in src.listSync(recursive: true).whereType<File>())
+      if (!f.path.endsWith('.ngx.dart')) f.path.substring(src.path.length + 1): f.readAsStringSync(),
+  });
+}
+
+/// Writes a `fixture` package made of [files] (relative path → content) to
+/// a temp dir, resolving `ngx_next` to this package.
+Directory setUpPackage(Map<String, String> files) {
+  final root = Directory.current;
+  final tmp = Directory.systemTemp.createTempSync('ngx_e2e_');
+  files.forEach((rel, content) {
     File('${tmp.path}/$rel')
       ..createSync(recursive: true)
-      ..writeAsStringSync(f.readAsStringSync());
-  }
+      ..writeAsStringSync(content);
+  });
   final own = jsonDecode(File('${root.path}/.dart_tool/package_config.json').readAsStringSync()) as Map<String, Object?>;
   final configDir = Uri.directory('${root.path}/.dart_tool/');
   final packages = <Map<String, Object?>>[];

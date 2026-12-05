@@ -335,6 +335,35 @@ class MetadataExtractor {
 
   String _src(LibraryNode lib, ConstExpr e) => lib.source.substring(e.offset, e.end);
 
+  /// Source text of [e], which generated code copies (providers, input
+  /// transforms, query locators, DI tokens). The generated library is a
+  /// separate library, so the text may only name public declarations:
+  /// NGX0002 for private members (`X._y`) and private top-level
+  /// declarations of the library (a private local, such as a closure
+  /// parameter, is fine).
+  String _exported(LibraryNode lib, ConstExpr e, LibraryMeta meta, String className, String what) {
+    final text = _src(lib, e);
+    _checkExported(lib, text, e.offset, meta, className, what);
+    return text;
+  }
+
+  void _checkExported(LibraryNode lib, String text, int offset, LibraryMeta meta, String className, String what) {
+    if (!text.contains('_')) return;
+    final tokens = tokenize(text);
+    final declarations = program.declarationsOf(lib.partOwner ?? lib);
+    for (var i = 0; i < tokens.eofIndex; i++) {
+      if (tokens.kinds[i] != TokenKind.identifier) continue;
+      final name = tokens.lexeme(i);
+      if (!name.startsWith('_') || name.replaceAll('_', '').isEmpty) continue;
+      final member = i > 0 && tokens.lexeme(i - 1) == '.';
+      if (!member && !declarations.containsKey(name)) continue;
+      meta.diagnostics.add(NgxDiagnostic(lib, offset + tokens.starts[i], offset + tokens.ends[i],
+          "'$name' is private to its library and cannot be used in the $what of $className: "
+          'ngx generates the definition of $className in a separate library',
+          code: 'NGX0002'));
+    }
+  }
+
   List<String> _stringList(LibraryNode lib, ConstExpr? e, LibraryMeta meta, String what) {
     if (e == null) return const [];
     if (e is ListLiteral) {
@@ -384,7 +413,7 @@ class MetadataExtractor {
       meta.diagnostics.add(NgxDiagnostic(lib, imports.offset, imports.end, "'imports' must be a list literal"));
     }
     final vp = args?.named['viewProviders'];
-    if (vp != null) m.viewProvidersSource = _src(lib, vp);
+    if (vp != null) m.viewProvidersSource = _exported(lib, vp, meta, c.name, 'viewProviders');
     final cd = args?.named['changeDetection'];
     if (cd != null) m.onPush = _src(lib, cd).endsWith('onPush');
     final enc = args?.named['encapsulation'];
@@ -411,7 +440,7 @@ class MetadataExtractor {
     final exportAs = _namedString(args, 'exportAs');
     if (exportAs != null) m.exportAs = exportAs.split(',').map((s) => s.trim()).toList();
     final providers = args?.named['providers'];
-    if (providers != null) m.providersSource = _src(lib, providers);
+    if (providers != null) m.providersSource = _exported(lib, providers, meta, c.name, 'providers');
     final hd = args?.named['hostDirectives'];
     if (hd is ListLiteral) m.hostDirectives = hd.elements;
     for (final i in c.interfaces) {
@@ -482,7 +511,7 @@ class MetadataExtractor {
             kind: InputKind.signal,
             required: callee!.contains('required'),
             type: typeArgs.isNotEmpty ? typeArgs.first : null,
-            transformSource: transform == null ? null : _src(lib, transform),
+            transformSource: transform == null ? null : _exported(lib, transform, meta, m.name, 'input transform'),
             transformInputType: typeArgs.length > 1 ? typeArgs[1] : null,
           ));
           continue;
@@ -515,7 +544,7 @@ class MetadataExtractor {
         case 'contentChild':
         case 'contentChild.required':
         case 'contentChildren':
-          final q = _signalQuery(lib, f.name, callee!, initArgs, meta, f);
+          final q = _signalQuery(lib, f.name, callee!, initArgs, meta, f, m.name);
           if (q != null) (callee.startsWith('view') ? m.viewQueries : m.contentQueries).add(q);
           continue;
       }
@@ -552,13 +581,13 @@ class MetadataExtractor {
   }
 
   QueryMeta? _signalQuery(
-      LibraryNode lib, String name, String callee, DartArguments? args, LibraryMeta meta, DartField f) {
+      LibraryNode lib, String name, String callee, DartArguments? args, LibraryMeta meta, DartField f, String className) {
     final pred = args != null && args.positional.isNotEmpty ? args.positional.first : null;
     if (pred == null) {
       meta.diagnostics.add(NgxDiagnostic(lib, f.offset, f.end, '$callee requires a locator'));
       return null;
     }
-    final Object predicate = pred is StringLiteral ? [pred.value] : _src(lib, pred);
+    final Object predicate = pred is StringLiteral ? [pred.value] : _exported(lib, pred, meta, className, 'query locator');
     final read = args!.named['read'];
     final desc = args.named['descendants'];
     final isChildren = callee.endsWith('Children');
@@ -568,7 +597,7 @@ class MetadataExtractor {
       first: !isChildren,
       descendants: desc is BoolLiteral ? desc.value : (callee.startsWith('view') || !isChildren),
       isSignal: true,
-      read: read == null ? null : _src(lib, read),
+      read: read == null ? null : _exported(lib, read, meta, className, 'query read token'),
       required: callee.endsWith('.required'),
     );
   }
@@ -584,7 +613,7 @@ class MetadataExtractor {
         String? transform;
         if (pos.isNotEmpty && pos.first is StringLiteral) alias = (pos.first as StringLiteral).value;
         if (pos.length > 1 && pos[1] is BoolLiteral) required = (pos[1] as BoolLiteral).value;
-        if (pos.length > 2) transform = _src(lib, pos[2]);
+        if (pos.length > 2) transform = _exported(lib, pos[2], meta, m.name, 'input transform');
         m.inputs.removeWhere((i) => i.classPropertyName == name);
         m.inputs.add(InputMeta(
             classPropertyName: name,
@@ -629,11 +658,13 @@ class MetadataExtractor {
           final distinct = named['emitDistinctChangesOnly'];
           final query = QueryMeta(
             propertyName: name,
-            predicate: pred is StringLiteral ? pred.value.split(',').map((s) => s.trim()).toList() : _src(lib, pred),
+            predicate: pred is StringLiteral
+                ? pred.value.split(',').map((s) => s.trim()).toList()
+                : _exported(lib, pred, meta, m.name, 'query locator'),
             first: !q.endsWith('Children'),
             descendants: desc is BoolLiteral ? desc.value : q != 'ContentChildren',
             isSignal: false,
-            read: read == null ? null : _src(lib, read),
+            read: read == null ? null : _exported(lib, read, meta, m.name, 'query read token'),
             isStatic: st is BoolLiteral && st.value,
             emitDistinctChangesOnly: distinct is! BoolLiteral || distinct.value,
           );
@@ -680,13 +711,17 @@ class MetadataExtractor {
     final deps = <DependencyMeta>[];
     for (final p in ctor.parameters) {
       String? token = p.type;
+      var injectToken = false;
       var optional = p.type != null && p.type!.endsWith('?');
       var self = false, skipSelf = false, host = false;
       String? attr;
       for (final a in p.annotations) {
         if (_isFrameworkAnnotation(lib, a, 'Inject')) {
           final pos = a.arguments?.positional ?? const <ConstExpr>[];
-          if (pos.isNotEmpty) token = _src(lib, pos.first);
+          if (pos.isNotEmpty) {
+            token = _exported(lib, pos.first, meta, c.name, 'constructor dependencies');
+            injectToken = true;
+          }
         } else if (_isFrameworkAnnotation(lib, a, 'Optional')) {
           optional = true;
         } else if (_isFrameworkAnnotation(lib, a, 'Self')) {
@@ -707,6 +742,10 @@ class MetadataExtractor {
             if (f.name == p.name) token = f.type;
           }
         }
+      }
+      if (token != null && !injectToken && attr == null) {
+        // The type is the token: generated code names it.
+        _checkExported(lib, token, p.offset, meta, c.name, 'constructor dependencies');
       }
       if (token == null && attr == null) {
         if (p.defaultValue != null || (p.isNamed && !p.isRequired)) continue;
