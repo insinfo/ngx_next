@@ -8,6 +8,7 @@ Future<void> main() async {
   final app = await bootstrapServerApplication(doc);
   final ref = app.bootstrap(AppNgDef);
   await app.whenStable();
+  ref.setInput('nope', 1);
   print(doc.body.outerHtml);
   print('---');
   final a = ref.instance;

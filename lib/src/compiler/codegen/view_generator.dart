@@ -1529,7 +1529,7 @@ class _View {
         final io = injectorOverride;
         if (io != null) {
           out.line('@override');
-          out.line('ngx.Injector get injector => declaration.$io;');
+          out.line('ngx.Injector get declarationInjector => declaration.$io;');
         }
       }
       for (final f in fields) {

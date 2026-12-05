@@ -9,7 +9,7 @@ class User {
 
 @Component(
   selector: 'app-root',
-  imports: [Card, Counter, Highlight, Unless, ShoutPipe],
+  imports: [Card, Counter, Highlight, Unless, WithGreeting, Greet, ShoutPipe],
   styles: ['h1 { color: red; }'],
   template: '''
 <div class="unsafe" [innerHTML]="html"></div><a class="link" [href]="link">l</a>
@@ -28,6 +28,7 @@ class User {
 <input #box [value]="title"><em>{{ box.value }}</em><i>{{ ctr.note }}</i>
 <ng-template [xUnless]="hidden()" let-v><i>{{ v }}</i></ng-template>
 <div *xUnless="hidden()">star</div>
+<ng-template withGreeting><x-greet></x-greet></ng-template>
 ''',
 )
 class App {

@@ -65,3 +65,22 @@ class Unless {
     }
   }
 }
+
+const greeting = InjectionToken<String>('greeting');
+
+/// Renders its template with an embedded-view injector providing [greeting].
+@Directive(selector: '[withGreeting]')
+class WithGreeting {
+  WithGreeting() {
+    final vcr = inject<ViewContainerRef>(ViewContainerRef);
+    final tpl = inject<TemplateRef<Object?>>(TemplateRef);
+    vcr.createEmbeddedView(tpl, null,
+        injector: Injector.create(providers: [ValueProvider(greeting, 'hi from embedded')]));
+  }
+}
+
+@Component(selector: 'x-greet', template: '{{ text }}|{{ injectorKind }}')
+class Greet {
+  final String text = inject<String>(greeting);
+  final String injectorKind = inject<Injector>(Injector).runtimeType.toString();
+}

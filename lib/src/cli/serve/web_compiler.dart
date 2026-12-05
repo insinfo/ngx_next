@@ -35,6 +35,16 @@ class DartSdk {
   String get dart => '$root/bin/dart$_exe';
   String get aotRuntime => '$root/bin/dartaotruntime$_exe';
   String snapshot(String name) => '$root/bin/snapshots/$name';
+
+  /// Executable and leading arguments running dart2js the way
+  /// `dart compile js` does: the AOT snapshot under `dartaotruntime` on
+  /// newer SDKs, the JIT snapshot under `dart` on older ones. The
+  /// `--invoker` flag is required since the bare entrypoint is deprecated.
+  List<String> get dart2jsCommand {
+    final aot = snapshot('dart2js_aot.dart.snapshot');
+    if (File(aot).existsSync()) return [aotRuntime, aot, '--invoker=dart_cli'];
+    return [dart, snapshot('dart2js.dart.snapshot'), '--invoker=dart_cli'];
+  }
   String get internal => '$root/lib/_internal';
   String get librariesSpec => '$root/lib/libraries.json';
 
