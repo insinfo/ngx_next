@@ -14,6 +14,7 @@ export 'src/core/sanitization/sanitization_runtime.dart';
 export 'src/core/render/renderer.dart' show Renderer, DomEvent, DomEventTarget, ElementHandle, RendererStyleFlags;
 export 'src/core/view/change_detection_scheduler.dart' show NotificationSource;
 export 'src/core/view/control_flow.dart';
+export 'src/core/defer/defer.dart' show DeferBlock, DeferBlockDetails, DeferBlockState;
 export 'src/core/view/js_semantics.dart';
 export 'src/core/view/list_reconciliation.dart' show TrackByFunction;
 export 'src/core/view/view.dart';

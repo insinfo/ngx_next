@@ -146,18 +146,20 @@ Done or mostly done:
 - [x] Control-flow runtime (`@if`/`@switch`/`@for` with Angular's reconciliation algorithm)
 - [x] SSR: `renderApplication`, `TransferState`, SEO services, allowed hosts
 - [x] ShadowCss style encapsulation
+- [x] View generator (templates → typed Dart view classes), library packages compiled ahead of their users
+- [x] `@angular/common` pipes, directives and locale data
+- [x] Queries (`viewChild`, `contentChildren`, ...)
+- [x] `@defer`: placeholder/loading/error blocks, `minimum`/`after`, all triggers and prefetching
+- [x] Sanitization
+- [x] Router
+- [x] Dev server, language service and VS Code extension, DevTools
 
 In progress or not started:
-- [ ] View generator (templates → typed Dart view classes)
-- [ ] `@angular/common` pipes, directives and locale data
-- [ ] Queries (`viewChild`, `contentChildren`, ...)
-- [ ] `@defer` with deferred imports
-- [ ] Non-destructive hydration and event replay
-- [ ] Sanitization
-- [ ] Router
-- [ ] Forms
-- [ ] i18n
-- [ ] Dev server
+- [ ] `@defer` code splitting through deferred imports (dependencies are loaded eagerly for now)
+- [ ] Non-destructive hydration, incremental hydration and event replay
+- [ ] Forms (classic and signal forms)
+- [ ] i18n in templates (ICU messages, per-locale builds)
+- [ ] Animations
 - [ ] Benchmarks against Angular `ngc` (compile time and memory)
 
 ## Development
