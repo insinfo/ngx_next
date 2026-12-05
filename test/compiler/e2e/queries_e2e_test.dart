@@ -24,7 +24,8 @@ void main() {
       fail('app failed (${run.exitCode}):\n${run.stdout}\n${run.stderr}\n'
           '${gen.existsSync() ? gen.readAsStringSync() : ''}');
     }
-    out = (run.stdout as String).split(RegExp(r'---\r?\n'));
+    // `print` ends lines with CRLF on Windows.
+    out = (run.stdout as String).replaceAll('\r\n', '\n').split('---\n');
   });
 
   tearDownAll(() {
