@@ -9,6 +9,7 @@ import 'debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import 'di/chained_injector.dart';
 import 'di/injector.dart';
 import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
+import 'render/dom_adapter.dart';
 import 'render/renderer.dart';
 import 'view/change_detection_scheduler.dart';
 import 'view/control_flow.dart' show ComponentHostView;
@@ -21,6 +22,24 @@ const InjectionToken<Object> DOCUMENT = InjectionToken<Object>('DocumentToken');
 const InjectionToken<String> PLATFORM_ID = InjectionToken<String>('Platform ID');
 
 const InjectionToken<String> APP_ID = InjectionToken<String>('AppId');
+
+/// The [Content Security Policy](https://web.dev/strict-csp/) nonce applied
+/// to the inline styles and scripts the framework inserts. When not provided,
+/// it is read from the `ngCspNonce` attribute of the application root node
+/// (Angular's `CSP_NONCE`).
+// ignore: constant_identifier_names
+const InjectionToken<String?> CSP_NONCE = InjectionToken<String?>('CSP nonce', factory: _cspNonceFromDocument);
+
+String? _cspNonceFromDocument() {
+  // The token is used by renderers, so it must be available before the root
+  // component exists: look the root node up in the document (a shallow
+  // search, the app is not rendered yet).
+  final dom = inject<DomAdapter?>(DomAdapter, optional: true);
+  if (dom == null) return null;
+  final root = dom.querySelector(dom.body, '[ngCspNonce]');
+  final nonce = root == null ? null : dom.getAttribute(root, 'ngCspNonce');
+  return nonce == null || nonce.isEmpty ? null : nonce;
+}
 
 /// Functions run (and awaited) before the root component is bootstrapped.
 const InjectionToken<List<Object?>> APP_INITIALIZER = InjectionToken<List<Object?>>('Application Initializer');
