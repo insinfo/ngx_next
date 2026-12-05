@@ -50,7 +50,9 @@ void main() {
     final run = await Process.run(Platform.resolvedExecutable, ['run', 'bin/main.dart'], workingDirectory: dir.path);
     if (run.exitCode != 0) {
       final gen = File('${dir.path}/lib/app.ngx.dart');
-      fail('app failed (${run.exitCode}):\n${run.stdout}\n${run.stderr}\n'
+      final listing = dir.listSync(recursive: true).map((f) => f.path).join('\n');
+      fail('app failed (${run.exitCode}):\n${run.stdout}\n${run.stderr}\nfiles:\n$listing\n'
+          '${File('${dir.path}/.dart_tool/package_config.json').readAsStringSync()}\n'
           '${gen.existsSync() ? gen.readAsStringSync() : ''}');
     }
     out = (run.stdout as String).split('---\n');
