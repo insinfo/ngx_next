@@ -101,7 +101,7 @@ class _I18nVisitor extends html.Visitor {
             valueTokens,
             attribute.valueSpan ?? attribute.sourceSpan,
             ctx,
-            attribute.i18n as i18n.I18nMeta?,
+            attribute.i18n,
           );
     return ctx.visitNodeFn(attribute, node);
   }
@@ -112,7 +112,7 @@ class _I18nVisitor extends html.Visitor {
     final node = text.tokens.length == 1
         ? i18n.Text(text.value, text.sourceSpan)
         : _visitTextWithInterpolation(
-            text.tokens, text.sourceSpan, ctx, text.i18n as i18n.I18nMeta?);
+            text.tokens, text.sourceSpan, ctx, text.i18n);
     return ctx.visitNodeFn(text, node);
   }
 

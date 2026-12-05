@@ -11,16 +11,11 @@
 //   (TS: `undefined`).
 // * Interpolation delimiters are fixed to `{{`/`}}` in this version of Angular (there is no
 //   `interpolation` option any more), so there is no such option here either.
-// * The i18n meta passes (`I18nMetaVisitor`) are not ported.
-//   TODO(i18n): run `I18nMetaVisitor` (keepI18nAttrs: !preserveWhitespaces) before whitespace
-//   removal and again afterwards when i18n meta was found, and append its errors; honour
-//   `enableI18nLegacyMessageIdFormat`, `i18nNormalizeLineEndingsInICUs` and
-//   `preserveSignificantWhitespace` for message generation. Until then `i18n`/`i18n-*` attributes
-//   are kept as plain text attributes and ICU expansions produce no `t.Icu` nodes.
 // ignore_for_file: constant_identifier_names
 
 import '../expression_parser/lexer.dart' show Lexer;
 import '../expression_parser/parser.dart' show Parser;
+import '../i18n/meta.dart' show I18nMetaVisitor;
 import '../ml_parser/ast.dart' as html;
 import '../ml_parser/html_parser.dart' show HtmlParser;
 import '../ml_parser/html_whitespaces.dart' show WhitespaceVisitor;
@@ -187,8 +182,6 @@ ParsedTemplate parseTemplate(
   // causing a mismatch when reusing source spans, even if the
   // `preserveSignificantWhitespace` behavior is different between the two
   // parses.
-  // TODO(i18n): pass to the `I18nMetaVisitor` once ported.
-  // ignore: unused_local_variable
   final retainEmptyTokens = !(options.preserveSignificantWhitespace ?? true);
 
   // process i18n meta information (scan attributes, generate ids)
@@ -196,19 +189,30 @@ ParsedTemplate parseTemplate(
   // extraction process (ng extract-i18n) relies on a raw content to generate
   // message ids
   //
-  // TODO(i18n): port `I18nMetaVisitor` (render3/view/i18n/meta.ts) and run it here:
-  //   const i18nMetaVisitor = new I18nMetaVisitor(
-  //     /* keepI18nAttrs */ !preserveWhitespaces,
-  //     enableI18nLegacyMessageIdFormat,
-  //     options.preserveSignificantWhitespace,
-  //     retainEmptyTokens,
-  //   );
-  //   const i18nMetaResult = i18nMetaVisitor.visitAllWithErrors(rootNodes);
-  //   (+ early return with `i18nMetaResult.errors` unless alwaysAttemptHtmlToR3AstConversion)
-  //   rootNodes = i18nMetaResult.rootNodes;
-  final i18nMetaErrors = <ParseError>[];
-  // TODO(i18n): `i18nMetaResult.hasI18nMeta` from the first `I18nMetaVisitor` pass gates the
-  // second pass below.
+  final i18nMetaVisitor = I18nMetaVisitor(
+    keepI18nAttrs: preserveWhitespaces != true,
+    enableI18nLegacyMessageIdFormat: options.enableI18nLegacyMessageIdFormat ?? false,
+    preserveSignificantWhitespace: options.preserveSignificantWhitespace ?? true,
+    retainEmptyTokens: retainEmptyTokens,
+  );
+  final i18nMetaResult = i18nMetaVisitor.visitAllWithErrors(rootNodes);
+
+  if (options.alwaysAttemptHtmlToR3AstConversion != true && i18nMetaResult.errors.isNotEmpty) {
+    final parsedTemplate = ParsedTemplate(
+      preserveWhitespaces: preserveWhitespaces,
+      errors: i18nMetaResult.errors,
+      nodes: [],
+      styleUrls: [],
+      styles: [],
+      ngContentSelectors: [],
+    );
+    if (options.collectCommentNodes == true) {
+      parsedTemplate.commentNodes = [];
+    }
+    return parsedTemplate;
+  }
+  rootNodes = i18nMetaResult.rootNodes;
+  final i18nMetaErrors = i18nMetaResult.errors;
 
   if (preserveWhitespaces != true) {
     // Always preserve significant whitespace here because this is used to generate the `goog.getMsg`
@@ -238,19 +242,19 @@ ParsedTemplate parseTemplate(
     // generated i18n message content) and first pass indicated that i18n content is present in a
     // template. During this pass i18n IDs generated at the first pass will be preserved, so we can
     // mimic existing extraction process (ng extract-i18n)
-    //
-    // TODO(i18n): second `I18nMetaVisitor` pass:
-    //   if (i18nMetaResult.hasI18nMeta) {
-    //     rootNodes = html.visitAll(
-    //       new I18nMetaVisitor(
-    //         /* keepI18nAttrs */ false,
-    //         /* enableI18nLegacyMessageIdFormat */ undefined,
-    //         /* preserveSignificantWhitespace */ true,
-    //         retainEmptyTokens,
-    //       ),
-    //       rootNodes,
-    //     );
-    //   }
+    if (i18nMetaVisitor.hasI18nMeta) {
+      rootNodes = html
+          .visitAll(
+            I18nMetaVisitor(
+              keepI18nAttrs: false,
+              preserveSignificantWhitespace: true,
+              retainEmptyTokens: retainEmptyTokens,
+            ),
+            rootNodes,
+          )
+          .cast<html.Node>()
+          .toList();
+    }
   }
 
   final r3Result = htmlAstToRender3Ast(

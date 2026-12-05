@@ -1,5 +1,6 @@
 // Ported from angular/packages/compiler/src/ml_parser/ast.ts
 
+import '../i18n/i18n_ast.dart' show I18nMeta;
 import '../parse_util.dart';
 import 'tokens.dart';
 
@@ -35,13 +36,11 @@ abstract interface class NodeContainer implements Node {
 abstract class NodeWithI18n extends Node {
   NodeWithI18n(super.sourceSpan, [this.i18n]);
 
-  // TODO(i18n): this is `I18nMeta` (from ../i18n/i18n_ast) in TS. i18n is out
-  // of scope for now, so it is kept as an opaque object.
-  Object? i18n;
+  I18nMeta? i18n;
 }
 
 class Text extends NodeWithI18n {
-  Text(this.value, ParseSourceSpan sourceSpan, this.tokens, [Object? i18n])
+  Text(this.value, ParseSourceSpan sourceSpan, this.tokens, [I18nMeta? i18n])
       : super(sourceSpan, i18n);
 
   String value;
@@ -55,7 +54,7 @@ class Text extends NodeWithI18n {
 class Expansion extends NodeWithI18n {
   Expansion(this.switchValue, this.type, this.cases, ParseSourceSpan sourceSpan,
       this.switchValueSourceSpan,
-      [Object? i18n])
+      [I18nMeta? i18n])
       : super(sourceSpan, i18n);
 
   String switchValue;
@@ -91,7 +90,7 @@ class Attribute extends NodeWithI18n {
     this.keySpan,
     this.valueSpan,
     this.valueTokens,
-    Object? i18n,
+    I18nMeta? i18n,
   ) : super(sourceSpan, i18n);
 
   String name;
@@ -129,7 +128,7 @@ class Element extends NodeWithI18n implements NodeContainer {
     this.startSourceSpan,
     this.endSourceSpan,
     this.isVoid, [
-    Object? i18n,
+    I18nMeta? i18n,
     List<StartTagComment>? comments,
   ])  : comments = comments ?? <StartTagComment>[],
         super(sourceSpan, i18n);
@@ -170,7 +169,7 @@ class Block extends NodeWithI18n implements NodeContainer {
     this.nameSpan,
     this.startSourceSpan, [
     this.endSourceSpan,
-    Object? i18n,
+    I18nMeta? i18n,
   ]) : super(sourceSpan, i18n);
 
   @override

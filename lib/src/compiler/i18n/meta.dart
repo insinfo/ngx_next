@@ -6,8 +6,6 @@
 // found in the LICENSE file at https://angular.dev/license
 //
 // Dart port notes:
-// * The ml_parser AST still types its `i18n` fields as `Object?` (see the report of the i18n
-//   port); values are read with `as i18n.I18nMeta?`.
 // * The TS `I18nMeta` object type of this file is [I18nMetaInfo] (the name `I18nMeta` is taken by
 //   the `Message | Node` union of i18n_ast).
 // * `i18nMetaToJSDoc` (Closure `goog.getMsg` JSDoc) is not ported: ngx only emits `$localize`-style
@@ -122,7 +120,7 @@ class I18nMetaVisitor extends html.Visitor {
   Object? visitExpansion(html.Expansion expansion, Object? context) {
     final currentMessage = context as i18n.Message?;
     i18n.Message message;
-    final meta = expansion.i18n as i18n.I18nMeta?;
+    final meta = expansion.i18n;
     hasI18nMeta = true;
     if (meta is i18n.IcuPlaceholder) {
       // set ICU placeholder name (e.g. "ICU_1"),
@@ -181,7 +179,7 @@ class I18nMetaVisitor extends html.Visitor {
       for (final attr in node.attrs) {
         if (attr.name == I18N_ATTR) {
           // root 'i18n' node attribute
-          final Object i18nMeta = (node.i18n as i18n.I18nMeta?) ?? attr.value;
+          final Object i18nMeta = node.i18n ?? attr.value;
 
           // Generate a new AST with whitespace trimmed, but also generate a map
           // to correlate each new node to its original so we can apply i18n
@@ -232,7 +230,7 @@ class I18nMetaVisitor extends html.Visitor {
           // do not create translation for empty attributes
           if (meta != null && attr.value.isNotEmpty) {
             attr.i18n = _generateI18nMessage(
-                <html.Node>[attr], (attr.i18n as i18n.I18nMeta?) ?? meta);
+                <html.Node>[attr], attr.i18n ?? meta);
           }
         }
       }

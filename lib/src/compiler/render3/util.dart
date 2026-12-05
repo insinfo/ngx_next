@@ -15,10 +15,15 @@
 // ignore_for_file: constant_identifier_names, non_constant_identifier_names
 
 import '../directive_matching.dart' show CssSelector;
+import '../i18n/i18n_ast.dart' as i18n;
 import '../expression_parser/ast.dart' show BindingType;
 import '../ml_parser/tags.dart' show isNgTemplate, splitNsName;
 import '../parse_util.dart' show ParseError, ParseSourceSpan;
 import 'r3_ast.dart' as t;
+
+import '../i18n/i18n_util.dart' show isI18nAttribute;
+
+export '../i18n/i18n_util.dart' show I18N_ATTR, I18N_ATTR_PREFIX, isI18nAttribute, hasI18nAttrs;
 
 // ---------------------------------------------------------------------------------------------
 // render3/util.ts
@@ -231,48 +236,16 @@ final RegExp _URL_WITH_SCHEMA_REGEXP = RegExp(r'^([^:/?#]+):');
 // render3/view/i18n/util.ts
 // ---------------------------------------------------------------------------------------------
 
-/// Name of the i18n attributes *
-const String I18N_ATTR = 'i18n';
-const String I18N_ATTR_PREFIX = 'i18n-';
-
 /// Prefix of var expressions used in ICUs
 const String I18N_ICU_VAR_PREFIX = 'VAR_';
 
-bool isI18nAttribute(String name) {
-  return name == I18N_ATTR || name.startsWith(I18N_ATTR_PREFIX);
-}
 
 // ---------------------------------------------------------------------------------------------
 // template/pipeline/src/ingest.ts
 // ---------------------------------------------------------------------------------------------
 
-/// A placeholder of an i18n message (TS: `MessagePlaceholder` from i18n/i18n_ast.ts).
-///
-/// TODO(i18n): replace with the real `MessagePlaceholder` once i18n/i18n_ast.ts is ported.
-class I18nMessagePlaceholder {
-  I18nMessagePlaceholder(this.text, this.sourceSpan);
-
-  /// The text contents of the placeholder
-  final String text;
-
-  /// The source span of the placeholder
-  final ParseSourceSpan sourceSpan;
-}
-
-/// Minimal stand-in for `i18n.Message` (i18n/i18n_ast.ts): the root i18n meta of a translatable
-/// element or ICU expansion. Only the members needed by the R3 template transform are declared.
-///
-/// TODO(i18n): the real `Message` class must implement (or replace) this interface once the i18n
-/// sub-system (i18n_ast.ts, i18n_parser.ts and render3/view/i18n/meta.ts) is ported.
-abstract interface class I18nRootMessage {
-  /// Maps placeholder names to their contents (TS: `Message.placeholders`).
-  Map<String, I18nMessagePlaceholder> get placeholders;
-}
-
 /// TS: `isI18nRootNode(meta?: i18n.I18nMeta): meta is i18n.Message`.
-bool isI18nRootNode(Object? meta) {
-  return meta is I18nRootMessage;
-}
+bool isI18nRootNode(i18n.I18nMeta? meta) => meta is i18n.Message;
 
 // ---------------------------------------------------------------------------------------------
 // JS string helpers

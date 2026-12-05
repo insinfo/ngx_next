@@ -6,15 +6,12 @@
 // found in the LICENSE file at https://angular.dev/license
 //
 // Dart port notes:
-// * i18n is not ported yet. `isI18nRootNode` recognises i18n meta objects implementing
-//   [I18nRootMessage] (see util.dart). Since nothing produces such objects yet (the
-//   `I18nMetaVisitor` is not ported), `visitExpansion` returns `null` for every ICU, exactly like
-//   TS does for an ICU without i18n meta.
-//   TODO(i18n): ICUs are only converted to `t.Icu` once the i18n meta pass is ported.
 // * `Render3ParseResult.commentNodes` is `null` when comment nodes are not collected (TS:
 //   `undefined`).
 // ignore_for_file: constant_identifier_names
 
+import '../i18n/i18n_ast.dart' as i18n show Message;
+import '../i18n/i18n_ast.dart' show I18nMeta;
 import '../expression_parser/ast.dart'
     show BindingType, EmptyExpr, ParsedEvent, ParsedProperty, ParsedVariable;
 import '../expression_parser/parser.dart' show ExpressionInterpolatedToken;
@@ -41,7 +38,6 @@ import 'r3_deferred_blocks.dart'
 import 'util.dart'
     show
         I18N_ICU_VAR_PREFIX,
-        I18nRootMessage,
         isI18nRootNode,
         isStyleUrlResolvable;
 
@@ -152,7 +148,7 @@ class _PreparedAttributes {
   final bool elementHasInlineTemplate;
   final List<ParsedProperty> parsedProperties;
   final List<ParsedProperty> templateParsedProperties;
-  final Map<String, Object?>? i18nAttrsMeta;
+  final Map<String, I18nMeta?>? i18nAttrsMeta;
 }
 
 class HtmlAstToIvyAst extends html.Visitor {
@@ -367,7 +363,7 @@ class HtmlAstToIvyAst extends html.Visitor {
         'Invalid type "${i18nMeta.runtimeType}" for "i18n" property of ${expansion.sourceSpan}. Expected a "Message"',
       );
     }
-    final message = i18nMeta as I18nRootMessage;
+    final message = i18nMeta as i18n.Message;
     final vars = <String, t.BoundText>{};
     final placeholders = <String, t.Node>{};
     // extract VARs from ICUs - we process them separately while
@@ -575,7 +571,7 @@ class HtmlAstToIvyAst extends html.Visitor {
       _categorizePropertyAttributes(
     String? elementName,
     List<ParsedProperty> properties,
-    Map<String, Object?>? i18nPropsMeta,
+    Map<String, I18nMeta?>? i18nPropsMeta,
   ) {
     final bound = <t.BoundAttribute>[];
     final literal = <t.TextAttribute>[];
@@ -626,7 +622,7 @@ class HtmlAstToIvyAst extends html.Visitor {
     final attributes = <t.TextAttribute>[];
     final templateParsedProperties = <ParsedProperty>[];
     final templateVariables = <t.Variable>[];
-    Map<String, Object?>? i18nAttrsMeta;
+    Map<String, I18nMeta?>? i18nAttrsMeta;
 
     // Whether the element has any *-attribute
     var elementHasInlineTemplate = false;
@@ -648,7 +644,7 @@ class HtmlAstToIvyAst extends html.Visitor {
       var isTemplateBinding = false;
 
       if (attribute.i18n != null) {
-        i18nAttrsMeta ??= <String, Object?>{};
+        i18nAttrsMeta ??= <String, I18nMeta?>{};
         i18nAttrsMeta[attribute.name] = attribute.i18n;
       }
 
@@ -951,7 +947,7 @@ class HtmlAstToIvyAst extends html.Visitor {
     t.Node node,
     List<ParsedProperty> templateProperties,
     List<t.Variable> templateVariables,
-    Map<String, Object?>? i18nAttrsMeta,
+    Map<String, I18nMeta?>? i18nAttrsMeta,
     bool isTemplateElement,
     bool isI18nRootElement,
   ) {
@@ -980,7 +976,7 @@ class HtmlAstToIvyAst extends html.Visitor {
       hoistedOutputs.addAll(node.outputs);
     }
 
-    final Object? nodeI18n;
+    final I18nMeta? nodeI18n;
     final String? name;
     final ParseSourceSpan startSourceSpan;
     final ParseSourceSpan? endSourceSpan;
@@ -1031,7 +1027,7 @@ class HtmlAstToIvyAst extends html.Visitor {
     String value,
     ParseSourceSpan sourceSpan,
     List<ExpressionInterpolatedToken>? interpolatedTokens, [
-    Object? i18n,
+    I18nMeta? i18n,
   ]) {
     final valueNoNgsp = replaceNgsp(value);
     final expr = _bindingParser.parseInterpolation(

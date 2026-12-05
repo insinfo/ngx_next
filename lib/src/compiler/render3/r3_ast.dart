@@ -19,6 +19,7 @@
 //   significant; it is a small class backed by an insertion-ordered map here.
 // * `Icu.vars`/`Icu.placeholders` are insertion-ordered `Map`s (TS: object literals).
 
+import '../i18n/i18n_ast.dart' show I18nMeta;
 import '../core.dart' show SecurityContext;
 import '../expression_parser/ast.dart'
     show
@@ -73,8 +74,7 @@ class BoundText implements Node {
   @override
   ParseSourceSpan sourceSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -103,8 +103,7 @@ class TextAttribute implements Node {
   final ParseSourceSpan? keySpan;
   ParseSourceSpan? valueSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -135,11 +134,10 @@ class BoundAttribute implements Node {
   final ParseSourceSpan keySpan;
   ParseSourceSpan? valueSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   static BoundAttribute fromBoundElementProperty(BoundElementProperty prop,
-      [Object? i18n]) {
+      [I18nMeta? i18n]) {
     final keySpan = prop.keySpan;
     if (keySpan == null) {
       throw StateError(
@@ -242,8 +240,7 @@ class Element implements Node {
   ParseSourceSpan? endSourceSpan;
   final bool isVoid;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -404,8 +401,7 @@ class DeferredBlockPlaceholder extends BlockNode implements Node {
   List<Node> children;
   num? minimumTime;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -429,8 +425,7 @@ class DeferredBlockLoading extends BlockNode implements Node {
   num? afterTime;
   num? minimumTime;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -450,8 +445,7 @@ class DeferredBlockError extends BlockNode implements Node {
 
   List<Node> children;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -475,8 +469,7 @@ class ContentBlock extends BlockNode implements Node {
   List<Variable> variables;
   List<Node> children;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -500,8 +493,7 @@ class BoundaryBlock extends BlockNode implements Node {
   List<BoundaryErrorBlock> errorBlocks;
   ParseSourceSpan mainBlockSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -525,8 +517,7 @@ class BoundaryErrorBlock extends BlockNode implements Node {
   List<Variable> contextVariables;
   AST? expression;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -655,8 +646,7 @@ class DeferredBlock extends BlockNode implements Node {
   ParseSourceSpan mainBlockSpan;
   String? definedName;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -743,8 +733,7 @@ class SwitchBlockCaseGroup extends BlockNode implements Node {
   List<SwitchBlockCase> cases;
   List<Node> children;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -795,8 +784,7 @@ class ForLoopBlock extends BlockNode implements Node {
   ForLoopBlockEmpty? empty;
   ParseSourceSpan mainBlockSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -816,8 +804,7 @@ class ForLoopBlockEmpty extends BlockNode implements Node {
 
   List<Node> children;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -858,8 +845,7 @@ class IfBlockBranch extends BlockNode implements Node {
   List<Node> children;
   Variable? expressionAlias;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -940,8 +926,7 @@ class Template implements Node {
   ParseSourceSpan startSourceSpan;
   ParseSourceSpan? endSourceSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -972,8 +957,7 @@ class Content implements Node {
   ParseSourceSpan startSourceSpan;
   ParseSourceSpan? endSourceSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
@@ -1025,8 +1009,7 @@ class Icu implements Node {
   @override
   ParseSourceSpan sourceSpan;
 
-  // TODO(i18n): I18nMeta
-  Object? i18n;
+  I18nMeta? i18n;
 
   @override
   R visit<R>(Visitor<R> visitor) {
