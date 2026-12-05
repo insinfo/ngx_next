@@ -3,7 +3,7 @@
 // (resolveUrl).
 import '../../../core/di/injector.dart';
 import '../../../core/render/dom_adapter.dart';
-import '../../../platform/server/render.dart' show INITIAL_URL;
+import '../../../platform/server/tokens.dart' show INITIAL_URL;
 import '../errors.dart';
 import '../interceptor.dart';
 import '../request.dart';

@@ -9,25 +9,21 @@ import '../../core/render/dom_adapter.dart';
 import '../../core/render/renderer.dart';
 import '../../core/transfer_state.dart';
 import '../../core/view/view.dart';
+import '../../common/location/injectables.dart' show ensureLocationInjectables;
 import '../../seo/meta.dart';
 import 'dom.dart';
 import 'html_document.dart';
 import 'server_dom_adapter.dart';
 import 'server_renderer.dart';
 import 'inert_html.dart' show provideServerSanitization;
+import 'tokens.dart';
+
+export 'tokens.dart';
 
 /// Callbacks run right before the document is serialized
 /// (Angular's `BEFORE_APP_SERIALIZED`). They may return a Future.
 const InjectionToken<List<Object?>> BEFORE_APP_SERIALIZED = InjectionToken<List<Object?>>('Server.RenderModule.BEFORE_APP_SERIALIZED');
 
-/// Value of the `ng-server-context` attribute (e.g. 'ssr', 'ssg').
-const InjectionToken<String> SERVER_CONTEXT = InjectionToken<String>('SERVER_CONTEXT');
-
-/// The URL being rendered.
-const InjectionToken<String> INITIAL_URL = InjectionToken<String>('INITIAL_URL');
-
-/// Request headers/cookies for the render (optional, set by the server).
-const InjectionToken<Map<String, String>> REQUEST_HEADERS = InjectionToken<Map<String, String>>('REQUEST_HEADERS');
 
 const String _defaultServerContext = 'other';
 
@@ -83,6 +79,9 @@ Future<ApplicationRef> bootstrapServerApplication(
   String url = '/',
   List<Object> providers = const [],
 }) {
+  // `providedIn` defaults of the location services (Location,
+  // LocationStrategy, the server PlatformLocation fed from INITIAL_URL).
+  ensureLocationInjectables();
   final renderer = ServerRenderer(doc);
   final dom = ServerDomAdapter(doc, url: Uri.parse(url));
   return createApplicationRef(

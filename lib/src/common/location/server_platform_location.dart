@@ -6,7 +6,7 @@ import 'dart:async';
 
 import '../../core/di/injector.dart';
 import '../../core/render/dom_adapter.dart';
-import '../../platform/server/render.dart' show INITIAL_URL;
+import '../../platform/server/tokens.dart' show INITIAL_URL;
 import 'platform_location.dart';
 import 'subject.dart';
 import 'url_parts.dart';
