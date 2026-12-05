@@ -15,6 +15,7 @@ import '../di/injector.dart';
 import '../metadata.dart';
 import '../render/renderer.dart';
 import '../signals/signals.dart' show ReactiveNode, ReactiveViewConsumer, setActiveConsumer;
+import '../../common/util/console.dart' show consoleError;
 import 'change_detection_scheduler.dart';
 import 'control_flow.dart' show TemplateRef, ViewContainerRef;
 
@@ -966,15 +967,33 @@ class ComponentRef<C> {
   Type get componentType => def.type;
 
   /// Sets an input by its public name and marks the view for check.
+  ///
+  /// Port of `ComponentRef.setInput`: setting the same value again
+  /// (`Object.is`) does nothing; an unknown input is reported in dev mode
+  /// (NG0303) and ignored.
   void setInput(String name, Object? value) {
+    final previous = _previousInputValues;
+    if (previous != null && previous.containsKey(name) && looseIdentical(previous[name], value)) return;
     final set = def.setInput;
     if (set == null || !def.inputs.containsKey(name)) {
-      throw ArgumentError('NG0303: Can\'t set value of the \'$name\' input on the \'${def.type}\' '
-          'component. Make sure that the \'$name\' property is declared as an input.');
+      if (ngDevModeEnabled) {
+        consoleError("NG0303: Can't set value of the '$name' input on the '${def.type}' component. "
+            "Make sure that the '$name' property is declared as an input using the input() or model() "
+            'function or the @Input() decorator.');
+      }
+      return;
     }
-    set(instance, name, value);
+    (_previousInputValues ??= {})[name] = value;
+    final prevConsumer = setActiveConsumer(null);
+    try {
+      set(instance, name, value);
+    } finally {
+      setActiveConsumer(prevConsumer);
+    }
     markViewDirty(hostView, NotificationSource.setInput);
   }
+
+  Map<String, Object?>? _previousInputValues;
 
   /// Called by generated code after a template input binding of this
   /// component changed (Angular's `markDirtyIfOnPush`): the parent is being
@@ -1159,6 +1178,7 @@ class NodeInjector extends Injector {
 
   Object? _resolveLocal(Object token, Object? notFound) {
     if (token == ElementRef) return ElementRef<Object>(element);
+    if (token == Injector) return this;
     if (token == Renderer) return renderer;
     if (token == TemplateRef) {
       final t = templateRef;
@@ -1196,6 +1216,55 @@ class NodeInjector extends Injector {
   /// Static attribute values of the element, for `@Attribute()` injection
   /// (set by generated code).
   Map<String, String>? attributes;
+}
+
+/// Injector of an embedded view created with an explicit injector (Angular's
+/// `EmbeddedViewInjector` and `lookupTokenUsingEmbeddedInjector`).
+///
+/// Tokens resolve, in order, from the element injectors of the declaration
+/// hierarchy, then from the embedded-view injectors (innermost first), then
+/// from the environment injector.
+final class EmbeddedViewInjector extends Injector {
+  EmbeddedViewInjector(this.declarationInjector, this.embeddedInjector);
+
+  final Injector declarationInjector;
+  final Injector embeddedInjector;
+
+  @override
+  Object? getOrNotFound(Object token, Object? notFound,
+      {bool self = false, bool skipSelf = false, bool host = false}) {
+    // `self` / `host` lookups never leave the element injectors.
+    if (self || host) {
+      return declarationInjector.getOrNotFound(token, notFound, self: self, skipSelf: skipSelf, host: host);
+    }
+    List<Injector>? outer;
+    var current = declarationInjector;
+    var skip = skipSelf;
+    while (true) {
+      if (current is NodeInjector) {
+        if (!skip) {
+          final v = current._resolveLocal(token, _sentinel);
+          if (!identical(v, _sentinel)) return v;
+        }
+        skip = false;
+        current = current.parent;
+      } else if (current is EmbeddedViewInjector) {
+        (outer ??= []).add(current.embeddedInjector);
+        current = current.declarationInjector;
+      } else {
+        break;
+      }
+    }
+    final v = embeddedInjector.getOrNotFound(token, _sentinel);
+    if (!identical(v, _sentinel)) return v;
+    if (outer != null) {
+      for (final e in outer) {
+        final v = e.getOrNotFound(token, _sentinel);
+        if (!identical(v, _sentinel)) return v;
+      }
+    }
+    return current.getOrNotFound(token, notFound);
+  }
 }
 
 /// Port of `ɵɵinjectAttribute`: the value of a static attribute on the host
@@ -1272,8 +1341,20 @@ abstract class EmbeddedView<P extends View> extends View {
     if (i >= 0) _rootNodes.insert(i + 1, node);
   }
 
+  /// Injector of the template's declaration point. Generated views override
+  /// it with the node injector of their `<ng-template>` / block.
+  Injector get declarationInjector => declaration.injector;
+
+  /// Injector passed to `TemplateRef.createEmbeddedView`, set before
+  /// [create]. Consulted after the element injectors and before the
+  /// environment injector (Angular's `EmbeddedViewInjector`).
+  Injector? embeddedInjector;
+
   @override
-  Injector get injector => declaration.injector;
+  late final Injector injector = switch (embeddedInjector) {
+    null => declarationInjector,
+    final embedded => EmbeddedViewInjector(declarationInjector, embedded),
+  };
 
   @override
   late final SanitizationEnvironment sanitization = declaration.sanitization;

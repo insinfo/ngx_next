@@ -82,7 +82,8 @@ class Dart2JsCompiler implements WebCompiler {
     if (batch) {
       out = await _compileInBatch();
     } else {
-      final r = await Process.run(sdk.dart, [sdk.snapshot('dart2js.dart.snapshot'), ..._args], workingDirectory: root);
+      final cmd = sdk.dart2jsCommand;
+      final r = await Process.run(cmd.first, [...cmd.skip(1), ..._args], workingDirectory: root);
       out = ProcessOutput(r.exitCode, r.stdout as String, r.stderr as String);
     }
     final diagnostics = parseCfeDiagnostics('${out.stdout}\n${out.stderr}', source: 'dart2js', root: root);
@@ -96,7 +97,8 @@ class Dart2JsCompiler implements WebCompiler {
   Future<ProcessOutput> _compileInBatch() async {
     var reader = _reader;
     if (reader == null || reader.exited) {
-      final p = await Process.start(sdk.dart, [sdk.snapshot('dart2js.dart.snapshot'), '--batch'], workingDirectory: root);
+      final cmd = sdk.dart2jsCommand;
+      final p = await Process.start(cmd.first, [...cmd.skip(1), '--batch'], workingDirectory: root);
       _process = p;
       reader = _reader = _BatchReader(p);
     }

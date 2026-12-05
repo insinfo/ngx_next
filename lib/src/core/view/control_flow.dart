@@ -185,8 +185,12 @@ class TemplateRef<C> {
   final Injector? injector;
 
   /// Creates a view from this template, not yet attached to any container.
+  ///
+  /// With [injector], the view's directives resolve tokens from it after the
+  /// element injectors and before the environment injector.
   EmbeddedViewRef<C> createEmbeddedView(C context, [Injector? injector]) {
     final view = _factory(context);
+    if (injector != null) view.embeddedInjector = injector;
     view.create();
     return view;
   }

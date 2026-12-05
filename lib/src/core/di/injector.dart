@@ -330,15 +330,22 @@ class EnvironmentInjector extends Injector implements DestroyRef {
   void destroy() {
     if (_destroyed) return;
     _destroyed = true;
-    for (final d in _destroyables) {
-      d.ngOnDestroy();
+    // Port of R3Injector.destroy: hooks may unregister themselves (or others)
+    // while running, so they run from snapshots.
+    try {
+      for (final d in List.of(_destroyables)) {
+        d.ngOnDestroy();
+      }
+      final hooks = List.of(_onDestroy);
+      _onDestroy.clear();
+      for (final cb in hooks) {
+        cb();
+      }
+    } finally {
+      _destroyables.clear();
+      _onDestroy.clear();
+      _records.clear();
     }
-    for (final cb in _onDestroy) {
-      cb();
-    }
-    _destroyables.clear();
-    _onDestroy.clear();
-    _records.clear();
   }
 }
 

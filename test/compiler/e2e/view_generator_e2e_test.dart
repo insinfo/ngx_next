@@ -89,6 +89,14 @@ void main() {
     expect(html, contains('>star</div>'));
   });
 
+  test('embedded views resolve tokens from their embedded injector', () {
+    expect(out[0], contains('hi from embedded|NodeInjector'));
+  });
+
+  test('ComponentRef.setInput reports unknown inputs in dev mode', () {
+    expect(out[0], contains("NG0303: Can't set value of the 'nope' input"));
+  });
+
   test('security-sensitive bindings are sanitized', () {
     final html = out[0];
     expect(html, contains('<b>ok</b><img src="x">'));
