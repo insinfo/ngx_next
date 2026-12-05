@@ -199,6 +199,14 @@ final class PureV<R> {
 /// `[(x)]="sig"` passes its value.
 Object? twoWayValue(Object? value) => value is WritableSignal<Object?> ? value() : value;
 
+/// Casts [value] to the type its context expects: generated code writes
+/// `instance.x = ngx.typedValue(value)` and inference picks `T` from the
+/// assignment, parameter or return type, keeping generated code valid under
+/// `strict-casts`. Without a context type `T` is `dynamic`.
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+T typedValue<T>(Object? value) => value as T;
+
 /// Port of `ɵɵtwoWayBindingSet`: writes [value] into [target] when it is a
 /// writable signal and returns true; otherwise generated code assigns.
 bool twoWaySet(Object? target, Object? value) {

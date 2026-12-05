@@ -64,6 +64,9 @@ class ScopeEntry<M extends ClassMeta> {
   /// source library), so it is nameable even when the component imports it
   /// indirectly (importable arrays).
   String get classRef => '$generatedPrefix${meta.name}';
+
+  /// The class as a type (instantiated to bounds when generic).
+  String get classType => '$generatedPrefix${meta.typeName}';
 }
 
 /// Template scope of a component: the directives and pipes it imports.
@@ -95,7 +98,11 @@ class NgxCompiler {
 
   /// Metadata of [lib] (cached).
   LibraryMeta metaOf(LibraryNode lib) =>
-      _metaCache[lib.uri] ??= mightContainAngularAnnotations(lib.source) ? _extractor.extract(lib) : LibraryMeta(lib);
+      _metaCache[lib.uri] ??= _mightContainAnnotations(lib) ? _extractor.extract(lib) : LibraryMeta(lib);
+
+  bool _mightContainAnnotations(LibraryNode lib) =>
+      mightContainAngularAnnotations(lib.source) ||
+      program.partsOf(lib).any((p) => mightContainAngularAnnotations(p.source));
 
   void invalidate(Uri uri) {
     _metaCache.clear();
@@ -163,6 +170,10 @@ class _LibraryEmitter {
     final up = List.filled(fromSegs.length - i, '..');
     return [...up, ...toSegs.sublist(i)].join('/');
   }
+
+  /// Generic classes whose `NgType` alias is emitted (a class may be both a
+  /// pipe and an injectable).
+  final Set<String> _typeAliases = {};
 
   String emit() {
     final body = CodeWriter();
@@ -282,39 +293,50 @@ class _LibraryEmitter {
     return b.toString();
   }
 
+  /// `typedef <Name>NgType = <Name><instantiated to bounds>;` for a generic
+  /// class ([ClassMeta.typeName]).
+  void _emitTypeAlias(ClassMeta m, CodeWriter w) {
+    if (!m.isGeneric || !_typeAliases.add(m.name)) return;
+    // TODO(ngx): a type parameter list the scanner can't split is aliased raw.
+    w.line('typedef ${m.typeName} = ${m.name}${m.instantiatedTypeArguments ?? ''};');
+  }
+
   void _emitInjectable(InjectableMeta m, CodeWriter w) {
+    _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
-    w.line('const ${m.name}NgInjectable = ngx.InjectableDef<${m.name}>(');
+    w.line('const ${m.name}NgInjectable = ngx.InjectableDef<${m.typeName}>(');
     w.indent(() {
       w.line('token: ${m.name},');
       w.line('factory: _${m.name}\$factory,');
       w.line('providedIn: ${m.providedIn == null ? 'null' : _str(m.providedIn!)},');
     });
     w.line(');');
-    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
+    w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
   }
 
   void _emitPipe(PipeMeta m, CodeWriter w) {
+    _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
-    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
-    w.line('const ${m.name}NgPipe = ngx.PipeDef<${m.name}>(type: ${m.name}, name: ${_str(m.pipeName)}, '
+    w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    w.line('const ${m.name}NgPipe = ngx.PipeDef<${m.typeName}>(type: ${m.name}, name: ${_str(m.pipeName)}, '
         'factory: _${m.name}\$factory, pure: ${m.pure});');
   }
 
   bool _checkPublic(ClassMeta m) {
     if (!m.name.startsWith('_')) return true;
-    diagnostics.add(NgxDiagnostic(lib, m.classInfo.nameOffset, m.classInfo.nameOffset + m.name.length,
+    diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.nameOffset, m.classInfo.nameOffset + m.name.length,
         "'${m.name}' must be a public class: ngx generates its definition in a separate library",
         code: 'NGX0001'));
     return false;
   }
 
   void _emitDirective(DirectiveMeta m, CodeWriter w) {
+    _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
-    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
-    w.line('const ${m.name}NgDef = ngx.DirectiveDef<${m.name}>(');
+    w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    w.line('const ${m.name}NgDef = ngx.DirectiveDef<${m.typeName}>(');
     w.indent(() {
       w.line('type: ${m.name},');
       w.line('selector: ${_str(m.selector ?? '')},');
@@ -347,9 +369,10 @@ class _LibraryEmitter {
   /// accessors of the public instance members, which stand in for the JS
   /// reflection Angular DevTools uses to read and edit component state.
   void _emitDebugInfo(DirectiveMeta m, CodeWriter w) {
-    final line = '\n'.allMatches(lib.source.substring(0, m.classInfo.nameOffset)).length + 1;
+    final unit = m.sourceUnit;
+    final line = '\n'.allMatches(unit.source.substring(0, m.classInfo.nameOffset)).length + 1;
     w.line('const _${m.name}\$debugInfo = ngx.ClassDebugInfo(className: ${_str(m.name)}, '
-        'filePath: ${_str(lib.uri.toString())}, lineNumber: $line, properties: _${m.name}\$debugProps);');
+        'filePath: ${_str(unit.uri.toString())}, lineNumber: $line, properties: _${m.name}\$debugProps);');
     final props = <String, ({bool read, bool write, bool getter})>{};
     void addClass(LibraryNode from, DartClassInfo info, Set<DartClassInfo> seen) {
       if (!seen.add(info)) return;
@@ -386,9 +409,9 @@ class _LibraryEmitter {
         props.forEach((name, p) {
           // TODO(ngx): setter-only members have no readable value to show.
           if (!p.read) return;
-          final write = p.write ? ', write: (o, v) { (o as ${m.name}).$name = v as dynamic; }' : '';
+          final write = p.write ? ', write: (o, v) { (o as ${m.typeName}).$name = ngx.typedValue(v); }' : '';
           final getter = p.getter ? ', isGetter: true' : '';
-          w.line('ngx.DebugProperty(${_str(name)}, (o) => (o as ${m.name}).$name$write$getter),');
+          w.line('ngx.DebugProperty(${_str(name)}, (o) => (o as ${m.typeName}).$name$write$getter),');
         });
       });
       w.line('];');
@@ -407,15 +430,15 @@ class _LibraryEmitter {
 
   void _emitSetInput(DirectiveMeta m, CodeWriter w) {
     if (m.inputs.isEmpty) return;
-    w.block('void _${m.name}\$setInput(${m.name} instance, String name, Object? value)', () {
+    w.block('void _${m.name}\$setInput(${m.typeName} instance, String name, Object? value)', () {
       w.block('switch (name)', () {
         for (final i in m.inputs) {
           w.line('case ${_str(i.bindingPropertyName)}:');
           w.indent(() {
             if (i.isSignal) {
-              w.line('instance.${i.classPropertyName}.applyValue(value as dynamic);');
+              w.line('instance.${i.classPropertyName}.applyValue(ngx.typedValue(value));');
             } else {
-              w.line('instance.${i.classPropertyName} = value as dynamic;');
+              w.line('instance.${i.classPropertyName} = ngx.typedValue(value);');
             }
           });
         }
@@ -424,14 +447,15 @@ class _LibraryEmitter {
   }
 
   void _emitComponent(ComponentMeta m, CodeWriter w) {
+    _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
     final scope = _resolveScope(m);
     final id = componentId(m);
     final compiled = compiler.templates.compileComponent(m, id, scope, w, diagnostics);
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
-    w.line('${m.name} _${m.name}\$factory() => (${_factory(m)})();');
-    w.line('const ${m.name}NgDef = ngx.ComponentDef<${m.name}>(');
+    w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    w.line('const ${m.name}NgDef = ngx.ComponentDef<${m.typeName}>(');
     w.indent(() {
       w.line('type: ${m.name},');
       w.line('selector: ${_str(m.selector ?? 'ng-component')},');
@@ -513,19 +537,21 @@ class _LibraryEmitter {
       }
       if (!found && decl.kind == DeclarationKind.variable) {
         // A top-level const list of imports (Angular's importable arrays).
-        for (final v in decl.library.info.variables) {
-          final init = v.initializerExpression;
-          if (v.name != decl.name || init is! ListLiteral) continue;
-          for (final el in init.elements) {
-            final ref = _identifierOf(el);
-            final inner = ref == null ? null : program.resolve(decl.library, ref.$2, prefix: ref.$1);
-            if (inner != null) addDecl(inner, at);
+        for (final unit in [decl.library, ...program.partsOf(decl.library)]) {
+          for (final v in unit.info.variables) {
+            final init = v.initializerExpression;
+            if (v.name != decl.name || init is! ListLiteral) continue;
+            for (final el in init.elements) {
+              final ref = _identifierOf(el);
+              final inner = ref == null ? null : program.resolve(unit, ref.$2, prefix: ref.$1);
+              if (inner != null) addDecl(inner, at);
+            }
+            found = true;
           }
-          found = true;
         }
       }
       if (!found) {
-        diagnostics.add(NgxDiagnostic(lib, at.offset, at.end,
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, at.offset, at.end,
             "'${decl.name}' is not a component, directive or pipe and cannot be imported by ${m.name}",
             code: 'NG2012'));
       }
@@ -539,12 +565,12 @@ class _LibraryEmitter {
       final prefix = ref?.$1;
       final name = ref?.$2;
       if (name == null) {
-        diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, 'Unsupported entry in imports', code: 'NG2012'));
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, e.offset, e.end, 'Unsupported entry in imports', code: 'NG2012'));
         continue;
       }
       final decl = program.resolve(lib, name, prefix: prefix);
       if (decl == null) {
-        diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, "Cannot resolve '$name' in imports of ${m.name}",
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, e.offset, e.end, "Cannot resolve '$name' in imports of ${m.name}",
             code: 'NG2012'));
         continue;
       }

@@ -147,10 +147,37 @@ class DependencyMeta {
 }
 
 abstract class ClassMeta {
-  ClassMeta(this.library, this.classInfo);
+  /// [unit] is the file declaring the class: its library, or one of the
+  /// library's parts.
+  ClassMeta(LibraryNode unit, this.classInfo)
+      : library = unit.partOwner ?? unit,
+        sourceUnit = unit;
+
+  /// The library declaring the class (the owner of a part): generated code
+  /// is emitted for it and imports it.
   final LibraryNode library;
+
+  /// The file containing the class: offsets of [classInfo] and of its
+  /// annotation arguments are relative to its source, and relative
+  /// resource URLs (templateUrl, styleUrls) resolve against its path.
+  final LibraryNode sourceUnit;
   final DartClassInfo classInfo;
   String get name => classInfo.name;
+
+  /// Whether the class declares type parameters.
+  bool get isGeneric => classInfo.typeParameters != null;
+
+  /// The class as a type in generated code. A generic class is referenced
+  /// through the `<Name>NgType` typedef its generated library declares (see
+  /// [instantiatedTypeArguments]): its bounds may name types only its own
+  /// library imports.
+  String get typeName => isGeneric ? '${name}NgType' : name;
+
+  /// Type arguments of the class instantiated to bounds, as Dart does for a
+  /// raw type (`<T, U extends Iterable<T>>` gives `<dynamic,
+  /// Iterable<dynamic>>`), so generated code names the type explicitly
+  /// (`strict-raw-types`). Null for a non-generic class.
+  late final String? instantiatedTypeArguments = instantiateToBounds(classInfo.typeParameters);
 
   /// Constructor dependencies, or null when the class can't be constructed
   /// by DI (no unnamed generative constructor).
@@ -263,10 +290,19 @@ class MetadataExtractor {
     return null;
   }
 
-  LibraryMeta extract(LibraryNode lib) {
-    final meta = LibraryMeta(lib);
-    final infos = <DartClassInfo>[...lib.info.classes];
-    for (final c in infos) {
+  LibraryMeta extract(LibraryNode library) {
+    final meta = LibraryMeta(library);
+    _extractUnit(library, meta);
+    for (final part in program.partsOf(library)) {
+      _extractUnit(part, meta);
+    }
+    return meta;
+  }
+
+  /// Extracts the classes of [lib], the library itself or one of its parts
+  /// (names resolve in the library's scope, offsets are [lib]'s).
+  void _extractUnit(LibraryNode lib, LibraryMeta meta) {
+    for (final c in lib.info.classes) {
       if (c.kind != DartClassKind.classDecl) continue;
       final cmp = _find(lib, c.annotations, 'Component');
       final dir = cmp == null ? _find(lib, c.annotations, 'Directive') : null;
@@ -285,7 +321,6 @@ class MetadataExtractor {
         meta.injectables.add(m);
       }
     }
-    return meta;
   }
 
   // ---------------------------------------------------------------------------
@@ -699,4 +734,84 @@ class MetadataExtractor {
     }
     return deps;
   }
+}
+
+/// Instantiates a type parameter list (`<T extends B, ...>`, source text) to
+/// bounds: unbounded parameters become `dynamic`, references to parameters in
+/// bounds are replaced by their instantiation, and parameters in a bound
+/// cycle (`T extends Comparable<T>`) by `dynamic`.
+String? instantiateToBounds(String? typeParameters) {
+  if (typeParameters == null) return null;
+  final inner = typeParameters.trim();
+  final body = inner.substring(1, inner.length - 1);
+  final params = <(String, String?)>[];
+  for (var part in _splitTopLevel(body)) {
+    part = part.trim();
+    // Metadata on type parameters (`@A() T`) has no effect on the type.
+    while (part.startsWith('@')) {
+      var i = 1;
+      while (i < part.length && RegExp(r'[\w$.]').hasMatch(part[i])) {
+        i++;
+      }
+      if (i < part.length && part[i] == '(') i = _closing(part, i) + 1;
+      part = part.substring(i).trim();
+    }
+    final m = RegExp(r'^(?:(?:in|out|inout)\s+)?([A-Za-z_$][\w$]*)(?:\s+extends\s+([\s\S]+))?$').firstMatch(part);
+    if (m == null) return null;
+    params.add((m.group(1)!, m.group(2)?.trim()));
+  }
+  final names = [for (final p in params) p.$1];
+  final pattern = RegExp('(?<![\\w\$.])(${names.map(RegExp.escape).join('|')})(?![\\w\$])');
+  final values = <String, String>{for (final p in params) p.$1: p.$2 ?? 'dynamic'};
+  bool refersToParams(String text) => pattern.hasMatch(text);
+  // Resolve parameters whose bounds refer only to resolved ones; what is left
+  // is a cycle, whose references become `dynamic`.
+  final resolved = <String>{for (final e in values.entries) if (!refersToParams(e.value)) e.key};
+  var progress = true;
+  while (progress && resolved.length < names.length) {
+    progress = false;
+    for (final n in names) {
+      if (resolved.contains(n)) continue;
+      final refs = pattern.allMatches(values[n]!).map((m) => m.group(1)!).toSet();
+      if (refs.every(resolved.contains)) {
+        values[n] = values[n]!.replaceAllMapped(pattern, (m) => values[m.group(1)!]!);
+        resolved.add(n);
+        progress = true;
+      }
+    }
+  }
+  for (final n in names) {
+    if (resolved.contains(n)) continue;
+    values[n] = values[n]!.replaceAllMapped(
+        pattern, (m) => resolved.contains(m.group(1)) ? values[m.group(1)!]! : 'dynamic');
+  }
+  return '<${names.map((n) => values[n]).join(', ')}>';
+}
+
+List<String> _splitTopLevel(String text) {
+  final parts = <String>[];
+  var depth = 0;
+  var start = 0;
+  for (var i = 0; i < text.length; i++) {
+    final c = text[i];
+    if (c == '<' || c == '(' || c == '[' || c == '{') {
+      depth++;
+    } else if (c == '>' || c == ')' || c == ']' || c == '}') {
+      depth--;
+    } else if (c == ',' && depth == 0) {
+      parts.add(text.substring(start, i));
+      start = i + 1;
+    }
+  }
+  parts.add(text.substring(start));
+  return parts;
+}
+
+int _closing(String text, int open) {
+  var depth = 0;
+  for (var i = open; i < text.length; i++) {
+    if (text[i] == '(') depth++;
+    if (text[i] == ')' && --depth == 0) return i;
+  }
+  return text.length - 1;
 }

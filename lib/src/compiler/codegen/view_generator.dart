@@ -73,11 +73,11 @@ class ViewGenerator implements TemplateCompiler {
     if (uri.scheme == 'package') {
       path = program.packages.resolve(uri)?.toFilePath();
     } else if (uri.scheme.isEmpty) {
-      path = Uri.file(m.library.path).resolveUri(uri).toFilePath();
+      path = Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
     }
     final text = path == null ? null : program.readFile(path);
     if (text == null) {
-      diagnostics.add(NgxDiagnostic(m.library, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+      diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
           "Could not read ${template ? 'template' : 'style'} '$url' of ${m.name}",
           code: 'NG2008'));
     }
@@ -87,14 +87,14 @@ class ViewGenerator implements TemplateCompiler {
   String? _resourcePath(ComponentMeta m, String url) {
     final uri = Uri.parse(url);
     if (uri.scheme == 'package') return program.packages.resolve(uri)?.toFilePath();
-    return Uri.file(m.library.path).resolveUri(uri).toFilePath();
+    return Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
   }
 
   /// Offset of the first character of an inline template's value.
   int _inlineBase(ComponentMeta m) {
     final off = m.templateOffset;
     if (off == null) return 0;
-    final src = m.library.source;
+    final src = m.sourceUnit.source;
     var i = off;
     if (i < src.length && (src.codeUnitAt(i) == 0x72 || src.codeUnitAt(i) == 0x52)) i++; // r
     if (src.startsWith("'''", i) || src.startsWith('"""', i)) {
@@ -122,7 +122,7 @@ class ViewGenerator implements TemplateCompiler {
       text = _readResource(m, m.templateUrl!, diagnostics, template: true);
       filePath = _resourcePath(m, m.templateUrl!);
     } else {
-      diagnostics.add(NgxDiagnostic(m.library, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+      diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
           'Component ${m.name} is missing a template', code: 'NG2001'));
     }
     if (text == null) return null;
@@ -213,7 +213,7 @@ class ViewGenerator implements TemplateCompiler {
       case Encapsulation.shadowDom:
         // TODO(shadow-dom): attach a shadow root in the renderers and render
         // styles into it (Angular's ShadowDomRenderer).
-        diagnostics.add(NgxDiagnostic(m.library, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
             'ViewEncapsulation.shadowDom is not supported yet; styles are applied globally',
             isError: false, code: 'NGX0002'));
         return nonEmpty;
@@ -299,14 +299,14 @@ class ViewGenerator implements TemplateCompiler {
     final name = '_${meta.name}\$contentQuery';
     for (final q in queries) {
       if (q.propertyName.startsWith('_')) {
-        diagnostics.add(NgxDiagnostic(meta.library, meta.classInfo.offset, meta.classInfo.end,
+        diagnostics.add(NgxDiagnostic(meta.sourceUnit, meta.classInfo.offset, meta.classInfo.end,
             "Query '${q.propertyName}' of ${meta.name} must be a public member: "
             'ngx generates the code assigning it in a separate library',
             code: 'NGX0003'));
       }
     }
     out.block(
-        'ngx.Query<Object?> ${name}Create(int index, ${meta.name} instance, '
+        'ngx.Query<Object?> ${name}Create(int index, ${meta.typeName} instance, '
         'void Function(List<Object?> out) collect, ngx.View view)', () {
       out.block('switch (index)', () {
         for (var i = 0; i < queries.length; i++) {
@@ -322,7 +322,7 @@ class ViewGenerator implements TemplateCompiler {
       });
       out.line("throw RangeError.index(index, const <Object?>[], 'index');");
     });
-    out.block('void ${name}Refresh(int index, ${meta.name} instance, ngx.Query<Object?> query)', () {
+    out.block('void ${name}Refresh(int index, ${meta.typeName} instance, ngx.Query<Object?> query)', () {
       out.block('switch (index)', () {
         for (var i = 0; i < queries.length; i++) {
           final q = queries[i];
@@ -369,7 +369,7 @@ class _Component {
       try {
         matcher.addSelectables(CssSelector.parse(selector), entry);
       } on Object catch (err) {
-        diagnostics.add(NgxDiagnostic(entry.meta.library, entry.meta.classInfo.offset, entry.meta.classInfo.end,
+        diagnostics.add(NgxDiagnostic(entry.meta.sourceUnit, entry.meta.classInfo.offset, entry.meta.classInfo.end,
             'Invalid selector "$selector": $err', code: 'NG2009'));
       }
     }
@@ -415,16 +415,16 @@ class _Component {
 
   String? get contentAttr => meta.encapsulation == Encapsulation.emulated ? '_ngcontent-$id' : null;
 
-  String get className => meta.name;
+  String get className => meta.typeName;
 
   void diagnostic(int start, int end, String message, {bool isError = true, String? code}) {
     final i = info;
     if (i != null && i.filePath != null) {
-      diagnostics.add(NgxDiagnostic(meta.library, start, end, message,
+      diagnostics.add(NgxDiagnostic(meta.sourceUnit, start, end, message,
           isError: isError, code: code, filePath: i.filePath, fileText: i.text));
     } else {
       final base = i?.baseOffset ?? meta.classInfo.offset;
-      diagnostics.add(NgxDiagnostic(meta.library, base + start, base + end, message, isError: isError, code: code));
+      diagnostics.add(NgxDiagnostic(meta.sourceUnit, base + start, base + end, message, isError: isError, code: code));
     }
   }
 
@@ -779,7 +779,9 @@ class _View {
     }
     final component = components.isEmpty ? null : components.first;
     final directives = [for (final m in matched) if (!m.meta.isComponent) m];
-    if (component == null && !comp.gen._registry.hasElement(n.name, const [])) {
+    // Like Angular's TcbDomSchemaCheckerOp, the element itself is checked
+    // only when no directive matches it (`<router-outlet>` is a directive).
+    if (matched.isEmpty && !comp.gen._registry.hasElement(n.name, const [])) {
       comp.errorAt(
           n.startSourceSpan,
           "'${n.name}' is not a known element:\n"
@@ -881,7 +883,7 @@ class _View {
     ];
     if (component != null) {
       final cf = next('_cmp');
-      fields.add('late final ngx.ComponentRef<${component.classRef}> $cf;');
+      fields.add('late final ngx.ComponentRef<${component.classType}> $cf;');
       create.line('$cf = ngx.ComponentRef.create(${component.defRef}, renderer: r, hostElement: $native, '
           'parentInjector: $inj, parentView: this, deferView: true'
           '${attrsCode == null ? '' : ', attributes: $attrsCode'}'
@@ -913,12 +915,12 @@ class _View {
     }
     for (final d in directives) {
       final df = next('_d');
-      fields.add('late final ${d.classRef} $df;');
-      create.line('$df = $injector.directive<${d.classRef}>(${d.classRef});');
+      fields.add('late final ${d.classType} $df;');
+      create.line('$df = $injector.directive<${d.classType}>(${d.classRef});');
       String? refField;
       if (_needsDirectiveRef(d.meta)) {
         refField = next('_dr');
-        fields.add('late final ngx.DirectiveRef<${d.classRef}> $refField;');
+        fields.add('late final ngx.DirectiveRef<${d.classType}> $refField;');
         create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this, ${d.defRef}.hostBindings?.call()));');
       }
       host.directiveFields[d] = (df, refField);
@@ -964,7 +966,7 @@ class _View {
           fields.add('late final ngx.TemplateRef<Object?> $field;');
           create.line('$field = $templateRef;');
         } else if (host.component != null) {
-          fields.add('late final ${host.component!.classRef} $field;');
+          fields.add('late final ${host.component!.classType} $field;');
           create.line('$field = ${host.componentField}.instance;');
         } else if (elementNative != null) {
           fields.add('late final ngx.ElementHandle $field;');
@@ -989,7 +991,7 @@ class _View {
         create.line('$field = null;');
         continue;
       }
-      fields.add('late final ${target.classRef} $field;');
+      fields.add('late final ${target.classType} $field;');
       create.line('$field = ${host.instanceOf(target)};');
     }
   }
@@ -1188,7 +1190,7 @@ class _View {
       if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return '$code()';
       if (ViewGenerator.isPlainMember(comp.meta, target.name)) return code;
     }
-    return '(ngx.twoWayValue($code) as dynamic)';
+    return 'ngx.typedValue(ngx.twoWayValue($code))';
   }
 
   static e.AST _unwrap(e.AST ast) {
@@ -1254,7 +1256,7 @@ class _View {
         if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return ' $code.set(\$event); ';
         if (ViewGenerator.isPlainMember(comp.meta, target.name)) return ' $code = \$event; ';
       }
-      return ' if (!ngx.twoWaySet($code, \$event)) { $code = \$event as dynamic; } ';
+      return ' if (!ngx.twoWaySet($code, \$event)) { $code = ngx.typedValue(\$event); } ';
     }
     final handler = _unwrap(ev.handler);
     if (isDom && handler is! e.Chain && handler is! e.EmptyExpr) {
@@ -2140,7 +2142,7 @@ class _Scope implements ExpressionScope {
     }
     final slot = view.next('_pp');
     view.fields.add('final $slot = ngx.PureSlot();');
-    final params = [for (var i = 0; i < n; i++) 'a[$i] as dynamic'];
+    final params = [for (var i = 0; i < n; i++) 'ngx.typedValue(a[$i])'];
     return 'ngx.pureFunctionV($slot, [${args.join(', ')}], (a) => $p.transform(${params.join(', ')}))';
   }
 
@@ -2198,7 +2200,7 @@ class _HostBindingsCompiler {
   final List<NgxDiagnostic> diagnostics;
 
   void _error(String message) => diagnostics.add(NgxDiagnostic(
-      meta.library, meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
+      meta.sourceUnit, meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
       code: 'NG8000'));
 
   String compile(CodeWriter out) {
@@ -2302,20 +2304,20 @@ class _HostBindingsCompiler {
     }
     fields.addAll(scope.fields);
 
-    out.block('final class $name extends ngx.HostBindings<${meta.name}>', () {
+    out.block('final class $name extends ngx.HostBindings<${meta.typeName}>', () {
       for (final f in fields) {
         out.line(f);
       }
       if (create.toString().isNotEmpty) {
         out.line('@override');
-        out.block('void create(${meta.name} instance, Object hostElement, ngx.View view)', () {
+        out.block('void create(${meta.typeName} instance, Object hostElement, ngx.View view)', () {
           out.line('final r = view.renderer;');
           out.raw(_View._indent(create.toString(), '    '));
         });
       }
       if (update.toString().isNotEmpty) {
         out.line('@override');
-        out.block('void update(${meta.name} instance, Object hostElement, ngx.View view)', () {
+        out.block('void update(${meta.typeName} instance, Object hostElement, ngx.View view)', () {
           out.line('final r = view.renderer;');
           out.raw(_View._indent(update.toString(), '    '));
         });
