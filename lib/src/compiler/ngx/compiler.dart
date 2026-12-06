@@ -407,7 +407,7 @@ class _LibraryEmitter {
           'non_constant_identifier_names, invalid_use_of_internal_member, '
           'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code, '
           'deprecated_member_use, deprecated_member_use_from_same_package, unnecessary_null_comparison, '
-          'invalid_null_aware_operator, invalid_use_of_visible_for_testing_member, '
+          'invalid_null_aware_operator, dead_null_aware_expression, invalid_use_of_visible_for_testing_member, '
           'invalid_use_of_protected_member')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
