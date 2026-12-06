@@ -24,3 +24,7 @@ export 'src/core/di/node_providers.dart' show NodeProviders;
 export 'src/core/di/injector.dart' show InjectionToken, Provider, ValueProvider, FactoryProvider, ExistingProvider, ClassProvider;
 export 'src/core/signals/api.dart' show WritableSignal;
 export 'src/core/signals/primitives/graph.dart' show setActiveConsumer;
+export 'src/core/animation/instructions.dart' show animateEnter, animateEnterListener, animateLeave, animateLeaveListener;
+export 'src/core/animation/interfaces.dart' show AnimationCallbackEvent;
+export 'src/core/animation/legacy_bindings.dart' show listenLegacyAnimation;
+export 'src/animations/animation_event.dart' show AnimationEvent;

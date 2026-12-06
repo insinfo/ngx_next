@@ -2,8 +2,9 @@
 // api_flags.ts. Nodes are opaque `Object`s so the same generated code drives
 // the browser DOM (package:web) and the server DOM (platform/server/dom.dart).
 import '../debug/debug_node.dart' show DebugNodeAdapter;
-import '../di/injector.dart' show Injector;
+import '../di/injector.dart' show InjectionToken, Injector;
 import '../metadata.dart' show ViewEncapsulation;
+import '../../common/errors.dart' show RuntimeError;
 import 'shared_styles_host.dart' show StyleDom;
 
 /// Flags for style operations (Angular's `RendererStyleFlags2`).
@@ -39,7 +40,19 @@ abstract interface class RendererType {
   /// `ComponentDef.getExternalStyles`, set by `ɵɵExternalStylesFeature`), or
   /// null when it has none.
   List<String>? getExternalStyles([String? encapsulationId]);
+
+  /// The legacy animation triggers of the component (Angular's
+  /// `RendererType2.data['animation']`), registered with the animation
+  /// engine by the animation renderer factory; null when the component
+  /// declares no `animations` (then its renderer does not animate).
+  List<Object>? get animations;
 }
+
+/// The platform renderer of an application (Angular's `DomRendererFactory2`
+/// token): the renderer `createApplicationRef` was given, which animation
+/// renderer factories (`provideAnimations()`) wrap. The application renderer
+/// is resolved from the [Renderer] token, so providers can replace it.
+const InjectionToken<Renderer> PLATFORM_RENDERER = InjectionToken<Renderer>('PlatformRenderer');
 
 /// Renderer used by compiled views. Mirrors Angular's `Renderer2`.
 ///
@@ -56,8 +69,17 @@ abstract class Renderer {
   Object createText(String value);
 
   void appendChild(Object parent, Object newChild);
-  void insertBefore(Object parent, Object newChild, Object? refChild);
-  void removeChild(Object? parent, Object oldChild);
+  /// Inserts [newChild] into [parent] before [refChild] (appends when null).
+  /// [isMove] is true when the node is (re)attached as a root node of a view
+  /// inserted in a container, which animation renderers treat as entering
+  /// (Angular's `Renderer2.insertBefore(..., isMove)`).
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]);
+
+  /// Removes [oldChild] from the DOM. [requireSynchronousElementRemoval] is
+  /// set when `animate.leave` animations already ran for the node, so an
+  /// animation renderer must remove it right away instead of running its own
+  /// leave animations.
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]);
 
   /// Finds the root element of the application (or bootstraps into [selectorOrNode]).
   Object selectRootElement(Object selectorOrNode, {bool preserveContent = false});
@@ -82,12 +104,26 @@ abstract class Renderer {
   /// `'document'`, `'body'`). Returns a function that removes the listener.
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback);
 
+  /// Listens to the legacy animation event [eventName] (`@trigger.phase`,
+  /// `@@id:event` for `AnimationBuilder` players) of [target]. Only the
+  /// animation renderers installed by `provideAnimations()` /
+  /// `provideNoopAnimations()` support them; others throw NG05105 (Angular
+  /// routes them through `Renderer2.listen`, ngx through this typed method
+  /// since the event is an `AnimationEvent`, not a DOM event).
+  void Function() listenAnimation(Object target, String eventName, void Function(Object event) callback) {
+    throw syntheticPropError(eventName, 'listener');
+  }
+
   /// Removes all children of [el].
   void clearChildren(Object el);
 
   /// Called when a rendering pass begins/ends (Angular `begin()/end()`).
   void begin() {}
   void end() {}
+
+  /// Completes when the renderer has no pending rendering work, such as
+  /// running animations (Angular's `RendererFactory2.whenRenderingDone`).
+  Future<void> whenRenderingDone() => Future<void>.value();
 
   // ----- renderer factory (Angular's `RendererFactory2`) -----
 
@@ -209,3 +245,18 @@ abstract class ElementHandle implements DomEventTarget {
   void select();
   void scrollIntoView();
 }
+
+/// Angular's `checkNoSyntheticProp`: renderers without animation support
+/// reject synthetic (`@`-prefixed) properties and listeners (NG05105).
+void checkNoSyntheticProp(String name, String nameKind) {
+  if (name.isNotEmpty && name.codeUnitAt(0) == 0x40) throw syntheticPropError(name, nameKind);
+}
+
+/// The NG05105 error of [checkNoSyntheticProp].
+RuntimeError syntheticPropError(String name, String nameKind) => RuntimeError(
+        5105,
+        'Unexpected synthetic $nameKind $name found. Please make sure that:\n'
+        '  - Make sure `provideAnimationsAsync()`, `provideAnimations()` or `provideNoopAnimations()` call was added '
+        'to a list of providers used to bootstrap an application.\n'
+        '  - There is a corresponding animation configuration named `$name` defined in the `animations` field of '
+        'the `@Component` decorator (see https://angular.dev/api/core/Component#animations).');

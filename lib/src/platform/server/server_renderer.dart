@@ -6,6 +6,7 @@ import '../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../core/di/injector.dart' show Injector;
 import '../../core/render/dom_renderer_factory.dart';
 import '../../core/render/renderer.dart';
+import '../../core/view/view.dart' show ngDevModeEnabled;
 import '../../core/render/shared_styles_host.dart';
 import 'dom.dart';
 import 'server_debug_node.dart';
@@ -95,11 +96,11 @@ class ServerRenderer extends Renderer {
   void appendChild(Object parent, Object newChild) => (parent as SParentNode).appendChild(newChild as SNode);
 
   @override
-  void insertBefore(Object parent, Object newChild, Object? refChild) =>
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) =>
       (parent as SParentNode).insertBefore(newChild as SNode, refChild as SNode?);
 
   @override
-  void removeChild(Object? parent, Object oldChild) => (oldChild as SNode).remove();
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) => (oldChild as SNode).remove();
 
   @override
   Object selectRootElement(Object selectorOrNode, {bool preserveContent = false}) {
@@ -157,6 +158,7 @@ class ServerRenderer extends Renderer {
 
   @override
   void setProperty(Object el, String name, Object? value) {
+    if (ngDevModeEnabled) checkNoSyntheticProp(name, 'property');
     final e = el as SElement;
     switch (name) {
       case 'innerHTML':
@@ -282,11 +284,11 @@ class _ShadowDomServerRenderer extends ServerRenderer {
   void appendChild(Object parent, Object newChild) => super.appendChild(_nodeOrShadowRoot(parent), newChild);
 
   @override
-  void insertBefore(Object parent, Object newChild, Object? refChild) =>
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) =>
       super.insertBefore(_nodeOrShadowRoot(parent), newChild, refChild);
 
   @override
-  void removeChild(Object? parent, Object oldChild) => super.removeChild(null, oldChild);
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) => super.removeChild(null, oldChild);
 
   @override
   Object? parentNode(Object node) {
