@@ -13,7 +13,12 @@
 // angular/packages/language-service/src/language_service.ts.
 library;
 
+import 'dart:convert';
+
+import '../cli/paths.dart' show relativePathWithin, toPosixPath;
+import '../cli/serve/diagnostics.dart' show Severity;
 import '../compiler/expression_parser/ast.dart' as e;
+import '../compiler/ngx/fingerprint.dart';
 import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/metadata.dart';
 import '../compiler/ngx/program.dart';
@@ -63,7 +68,7 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
     for (final d in compilerDiagnostics(project, lib)) {
       if (d.filePath != null && normalizePath(d.filePath!) != p) continue;
       out.add(LsDiagnostic(
-        _rangeOfCompilerDiagnostic(d, analyses, lines),
+        _rangeOfCompilerDiagnostic(d, lines),
         d.isError ? LsSeverity.error : LsSeverity.warning,
         d.code ?? 'NGX',
         d.message,
@@ -76,6 +81,7 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
       final a = project.analysisOf(c);
       if (a != null) out.addAll(unusedImportChecks(a));
     }
+    out.addAll(recordedTypeDiagnostics(project, p));
   } else if (isStylesheetPath(p)) {
     // Stylesheets (Sass errors and warnings, located in the file).
     final lines = project.lineIndex(p);
@@ -109,8 +115,43 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
       }
       out.addAll(templateChecks(a));
     }
+    out.addAll(recordedTypeDiagnostics(project, p));
   }
   return _dedupe(out);
+}
+
+/// The type errors of the templates in [path] found by the Dart type
+/// checker through `ngx serve` or `ngx check` (the language service has no
+/// Dart type checker: they map the analyzer's or the compilers' diagnostics
+/// in generated code to the templates, see `cli/template_maps.dart`), while
+/// the file is as it was when they were reported. Their code is the
+/// analyzer's (`argument_type_not_assignable`), or `dart` for the compilers.
+List<LsDiagnostic> recordedTypeDiagnostics(LsProject project, String path) {
+  final recorded = project.recordedTypeDiagnostics;
+  if (recorded.isEmpty) return const [];
+  final rel = toPosixPath(relativePathWithin(path, project.root) ?? path);
+  final mine = [for (final r in recorded) if (r.file == rel) r];
+  if (mine.isEmpty) return const [];
+  final text = project.lineIndex(path).text;
+  final fingerprint = Fingerprint.ofBytes(utf8.encode(text)).toString();
+  return [
+    for (final r in mine)
+      if (r.fingerprint == fingerprint && r.diagnostic.line != null)
+        LsDiagnostic(
+          LsRange(
+            LsPosition(r.diagnostic.line! - 1, (r.diagnostic.column ?? 1) - 1),
+            LsPosition((r.diagnostic.endLine ?? r.diagnostic.line!) - 1,
+                (r.diagnostic.endColumn ?? (r.diagnostic.column ?? 1) + 1) - 1),
+          ),
+          switch (r.diagnostic.severity) {
+            Severity.error => LsSeverity.error,
+            Severity.warning => LsSeverity.warning,
+            Severity.info => LsSeverity.information,
+          },
+          r.diagnostic.code ?? 'dart',
+          r.diagnostic.message,
+        ),
+  ];
 }
 
 List<LsDiagnostic> _dedupe(List<LsDiagnostic> list) {
@@ -121,19 +162,11 @@ List<LsDiagnostic> _dedupe(List<LsDiagnostic> list) {
   ];
 }
 
-LsRange _rangeOfCompilerDiagnostic(NgxDiagnostic d, List<ComponentAnalysis> analyses, LineIndex lines) {
-  for (final a in analyses) {
-    final base = a.compilerBaseOffset;
-    final lit = a.templateLiteral;
-    if (base == null || lit == null) continue;
-    if (d.offset < base || d.offset > lit.end) continue;
-    final len = a.templateText.length;
-    final start = (d.offset - base).clamp(0, len);
-    final end = (d.end - base).clamp(start, len);
-    return a.range(start, end);
-  }
-  return lines.rangeOf(d.offset, d.end < d.offset ? d.offset : d.end);
-}
+/// The compiler reports diagnostics of an inline template at their offsets
+/// in the Dart file (through escapes and adjacent literals, see
+/// `_TemplateInfo.sourceRange` in the view generator).
+LsRange _rangeOfCompilerDiagnostic(NgxDiagnostic d, LineIndex lines) =>
+    lines.rangeOf(d.offset, d.end < d.offset ? d.offset : d.end);
 
 /// The libraries whose compilation reads the stylesheet [path] (directly,
 /// or as a partial / module loaded by Sass).

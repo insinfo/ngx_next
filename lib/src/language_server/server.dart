@@ -37,6 +37,11 @@ abstract final class FileChangeType {
 }
 
 /// Files whose changes recreate the project of their package.
+/// `.dart_tool/ngx/type_diagnostics.json`: the template type errors recorded
+/// by `ngx serve` and `ngx check` (see `recordedTypeDiagnostics`).
+bool _isTypeDiagnostics(String path) =>
+    basename(path) == 'type_diagnostics.json' && basename(dirname(path)) == 'ngx';
+
 bool _isPackageConfiguration(String path) {
   final name = basename(path);
   if (name == 'pubspec.yaml') return true;
@@ -306,6 +311,8 @@ class NgxLanguageServer {
                 {'globPattern': '**/*.{dart,html,css,scss}'},
                 {'globPattern': '**/pubspec.yaml'},
                 {'globPattern': '**/.dart_tool/package_config.json'},
+                // Template type errors recorded by `ngx serve` / `ngx check`.
+                {'globPattern': '**/.dart_tool/ngx/type_diagnostics.json'},
               ],
             },
           },
@@ -435,6 +442,11 @@ class NgxLanguageServer {
     final changedRoots = <String>{};
     var sourcesChanged = false;
     for (final event in events) {
+      if (_isTypeDiagnostics(event.path)) {
+        // Read again by the projects when diagnostics are computed.
+        sourcesChanged = true;
+        continue;
+      }
       if (_isPackageConfiguration(event.path)) {
         configurationChanged = true;
         changedRoots.add(_configurationRoot(event.path));
@@ -568,7 +580,7 @@ class NgxLanguageServer {
     bool relevant(String path) {
       final sep = pathSeparator;
       if (path.contains('$sep.git$sep')) return false;
-      if (path.contains('$sep.dart_tool$sep')) return _isPackageConfiguration(path);
+      if (path.contains('$sep.dart_tool$sep')) return _isPackageConfiguration(path) || _isTypeDiagnostics(path);
       return _isWatchedSource(path) || _isPackageConfiguration(path);
     }
 

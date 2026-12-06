@@ -31,6 +31,7 @@ import '../dart_scanner/dart_scanner.dart'
         ListLiteral,
         PropertyAccess,
         SpreadElement;
+import '../dart_scanner/literal_offsets.dart' show TemplateSourceMap, decodeDartStringLiteral;
 import '../directive_matching.dart';
 import '../expression_parser/expression_parser.dart' as e;
 import '../i18n/compile_time_translation.dart' show CompileTimeTranslator;
@@ -42,6 +43,7 @@ import '../ngx/compat_dialect.dart' show isDomElementType, iterableElementType;
 import '../ngx/compiler.dart';
 import '../ngx/metadata.dart';
 import '../ngx/program.dart';
+import '../ngx/source_spans.dart';
 import '../parse_util.dart';
 import '../render3/r3_ast.dart' as t;
 import '../render3/template.dart' show ParseTemplateOptions, ParsedTemplate, makeBindingParser, parseTemplate;
@@ -83,6 +85,47 @@ class _TemplateInfo {
 
   /// Path of the template file (templateUrl), or null.
   final String? filePath;
+
+  /// Maps template offsets of an inline template to offsets of its Dart
+  /// source (escapes included), for the source as it was last read; null
+  /// when the literal could not be decoded to the template.
+  (String, TemplateSourceMap?)? _literal;
+
+  /// The literal map of [m]'s inline template (see [_literal]).
+  TemplateSourceMap? _literalMap(ComponentMeta m) {
+    final source = m.sourceUnit.source;
+    var literal = _literal;
+    if (literal == null || !identical(literal.$1, source)) {
+      final off = m.templateOffset;
+      final litEnd = m.templateEnd;
+      TemplateSourceMap? map;
+      if (off != null && litEnd != null) {
+        final decoded = decodeDartStringLiteral(source, off, litEnd);
+        if (decoded.value == text) map = decoded.map;
+      }
+      literal = _literal = (source, map);
+    }
+    return literal.$2;
+  }
+
+  /// The offsets in [m]'s Dart source of the range [start, end) of its
+  /// inline template: exact through escapes and adjacent literals when the
+  /// literal decodes to the template, else relative to the start of the
+  /// literal's content.
+  (int, int) sourceRange(ComponentMeta m, int start, int end) {
+    final map = _literalMap(m);
+    if (map == null) return (baseOffset + start, baseOffset + end);
+    return (map.toFile(start), map.toFileEnd(end));
+  }
+
+  /// The file location of the template range [start, end) of [m]'s
+  /// template (see `ngx/source_spans.dart`).
+  SourceSpanTarget spanTarget(ComponentMeta m, int start, int end) {
+    final path = filePath;
+    if (path != null) return SourceSpanTarget(path, start, end, text);
+    final (s, e) = sourceRange(m, start, end);
+    return SourceSpanTarget(m.sourceUnit.path, s, e, m.sourceUnit.source);
+  }
 }
 
 /// The `$event` of a DOM event listener in an AngularDart template: the
@@ -91,8 +134,12 @@ const String compatDomEvent = r'($event.native as dynamic)';
 
 class ViewGenerator implements TemplateCompiler {
   ViewGenerator(this.program,
-      {this.externalRuntimeStyles = false, this.translators = const [], StylesheetCompiler? stylesheets})
-      : stylesheets =
+      {this.externalRuntimeStyles = false,
+      this.translators = const [],
+      StylesheetCompiler? stylesheets,
+      bool recordSourceSpans = true})
+      : sourceSpans = recordSourceSpans ? SourceSpanRecorder() : null,
+        stylesheets =
             stylesheets ??
             StylesheetCompiler(
                 readFile: program.readFile,
@@ -100,6 +147,11 @@ class ViewGenerator implements TemplateCompiler {
                 packageUrlFor: program.packages.canonicalize);
 
   final Program program;
+
+  /// Records the template span of the generated code (see
+  /// `ngx/source_spans.dart`), or null when spans are not recorded.
+  @override
+  final SourceSpanRecorder? sourceSpans;
 
   /// Compiles Sass stylesheets (`.scss` / `.sass` style URLs, and inline
   /// styles per its `inlineStyleLanguage` option). Builds share one across
@@ -743,14 +795,30 @@ class _Component {
     if (i != null && i.filePath != null) {
       diagnostics.add(NgxDiagnostic(meta.sourceUnit, start, end, message,
           isError: isError, code: code, filePath: i.filePath, fileText: i.text));
+    } else if (i != null) {
+      final (s, e) = i.sourceRange(meta, start, end);
+      diagnostics.add(NgxDiagnostic(meta.sourceUnit, s, e, message, isError: isError, code: code));
     } else {
-      final base = i?.baseOffset ?? meta.classInfo.offset;
+      final base = meta.classInfo.offset;
       diagnostics.add(NgxDiagnostic(meta.sourceUnit, base + start, base + end, message, isError: isError, code: code));
     }
   }
 
   void errorAt(ParseSourceSpan span, String message, {String? code}) =>
       diagnostic(span.start.offset, span.end.offset, message, code: code);
+
+  /// [code] annotated with the template range [start, end) it is generated
+  /// from (see `ngx/source_spans.dart`), so that Dart diagnostics in it map
+  /// back to the template.
+  String spanned(String code, int start, int end) {
+    final recorder = gen.sourceSpans;
+    final i = info;
+    if (recorder == null || i == null || end <= start || code.isEmpty) return code;
+    return recorder.wrap(code, i.spanTarget(meta, start, end));
+  }
+
+  /// [code] annotated with [span] (see [spanned]).
+  String spannedAt(String code, ParseSourceSpan span) => spanned(code, span.start.offset, span.end.offset);
 
   /// Directives matching [node], component first, then in scope order
   /// (Angular's directive matching order).
@@ -2014,7 +2082,7 @@ class _View {
         if (d.meta.isCompat && a.value.isEmpty && (type == 'bool' || type == 'bool?')) v = 'true';
         // Angular's `checkTypeOfAttributes`: a text attribute binds a string.
         host.typeCtorSites[d]?.bind(input, v, const {});
-        create.line(_assignInput(target, input, v));
+        create.line(comp.spannedAt(_assignInput(target, input, v), a.sourceSpan));
         final rec = _recordChange(host, d, input, 'null', v);
         if (rec != null) create.line(rec);
       }
@@ -2094,7 +2162,7 @@ class _View {
             final input = d.meta.inputByBinding(b.name)!;
             final rec = _recordChange(host, d, input, prev, v);
             if (rec != null) update.line(rec);
-            update.line(_assignInput(host.instanceOf(d), input, v));
+            update.line(comp.spannedAt(_assignInput(host.instanceOf(d), input, v), b.sourceSpan));
             if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
           }
         }, close: '} finally {');
@@ -2355,8 +2423,12 @@ class _View {
   }
 
   /// Body of a listener: the handler statements, the two-way write, or
-  /// `return false` → preventDefault for DOM events.
-  String _handlerBody(t.BoundEvent ev, String inj, {required bool isDom}) {
+  /// `return false` → preventDefault for DOM events; annotated with the
+  /// event binding's span.
+  String _handlerBody(t.BoundEvent ev, String inj, {required bool isDom}) =>
+      comp.spannedAt(_handlerCode(ev, inj, isDom: isDom), ev.sourceSpan);
+
+  String _handlerCode(t.BoundEvent ev, String inj, {required bool isDom}) {
     // AngularDart: `$event` of a DOM event is the native event, typed
     // `dynamic` so it is passed to `dart:html` and `package:web` parameters
     // alike (ngcompiler casts it to the handler's parameter type).
@@ -3863,6 +3935,9 @@ class _Scope implements ExpressionScope {
   @override
   void error(String message, e.AST ast) =>
       view.comp.diagnostic(ast.sourceSpan.start, ast.sourceSpan.end, message, code: 'NG8000');
+
+  @override
+  String withSourceSpan(String code, int start, int end) => view.comp.spanned(code, start, end);
 }
 
 /// Scope of a `@for` track expression: only the item, `$index` (and its
@@ -4209,6 +4284,12 @@ class _HostScope implements ExpressionScope {
 
   @override
   void error(String message, e.AST ast) => compiler._error(message);
+
+  // TODO(compiler): map host binding expressions to their entries of the
+  // `host:` metadata (their spans are relative to a synthetic file today),
+  // as Angular maps the type-check block of host bindings.
+  @override
+  String withSourceSpan(String code, int start, int end) => code;
 }
 
 /// The `package:web` class of an element `<[tagName]>` (in [namespace]), as
