@@ -8,7 +8,10 @@ import '../compiler/i18n/compile_time_translation.dart';
 import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
+import '../compiler/styles/style_options.dart';
+import '../compiler/styles/stylesheet_compiler.dart';
 import '../localize/tools/diagnostics.dart';
+import 'global_styles.dart';
 
 class BuildOptions {
   BuildOptions(
@@ -18,7 +21,10 @@ class BuildOptions {
       this.printDiagnostics = true,
       this.externalRuntimeStyles = false,
       this.translations = const {},
-      this.missingTranslation = DiagnosticHandlingStrategy.warning});
+      this.missingTranslation = DiagnosticHandlingStrategy.warning,
+      StyleOptions? styles,
+      this.globalStyles = true})
+      : styles = styles ?? StyleOptions();
   final Directory root;
   final List<String> dirs;
   final bool verbose;
@@ -36,6 +42,16 @@ class BuildOptions {
   /// How a message without translation in one of [translations] is reported (Angular CLI
   /// `i18nMissingTranslation`, default `warning`).
   final DiagnosticHandlingStrategy missingTranslation;
+
+  /// Stylesheet preprocessing (Angular CLI `inlineStyleLanguage` and
+  /// `stylePreprocessorOptions`); see [StyleOptions.cacheKey].
+  final StyleOptions styles;
+
+  /// Compiles the global Sass stylesheets of `web/` (every non-partial
+  /// `.scss` / `.sass` file, when [dirs] contains `web`) to `.css` files next
+  /// to them (see `global_styles.dart`). `ngx serve` compiles them on the fly
+  /// instead.
+  final bool globalStyles;
 
   /// Whether [Builder.build] writes diagnostics to stderr (they are always
   /// available in [BuildStats.diagnostics]).
@@ -56,6 +72,10 @@ class BuildStats {
 
   /// Errors and warnings of this build, in report order.
   final List<NgxDiagnostic> diagnostics = [];
+
+  /// Errors and warnings of the global stylesheets (see
+  /// [BuildOptions.globalStyles]).
+  final List<StylesheetDiagnostic> styleDiagnostics = [];
 
   /// Translation errors and warnings of this build (see [BuildOptions.translations]).
   final List<String> translationDiagnostics = [];
@@ -87,13 +107,17 @@ class Builder {
 
   final BuildOptions options;
   Program _program;
+
+  /// Shared by every build, so unchanged stylesheets are not recompiled.
+  late final StylesheetCompiler _stylesheets = StylesheetCompiler(
+      options: options.styles, workspaceRoot: options.root.path, packageResolver: (uri) => _program.packages.resolve(uri));
   List<CompileTimeTranslator> _translators = const [];
   late NgxCompiler _compiler = _newCompiler();
 
   NgxCompiler _newCompiler() {
     _translators = _loadTranslators();
     return NgxCompiler(_program, ViewGenerator(_program,
-        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators));
+        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators, stylesheets: _stylesheets));
   }
 
   /// Loads the translation files of [BuildOptions.translations] (on each full build).
@@ -126,6 +150,7 @@ class Builder {
   BuildStats build({Set<String>? changedPaths}) {
     final sw = Stopwatch()..start();
     final stats = BuildStats();
+    _stylesheets.beginBuild();
     final Set<Uri> affected;
     if (changedPaths != null) {
       final dartChanges = <Uri>[];
@@ -190,6 +215,17 @@ class Builder {
     for (final path in [..._outputs.keys]) {
       if (discovered.contains(path)) continue;
       if (_outputs.remove(path)?.file != null) _deleteGenerated(NgxCompiler.generatedPathFor(path), stats);
+    }
+    if (options.globalStyles && options.dirs.contains('web')) {
+      buildGlobalStyles('${options.root.path}/web', _stylesheets, stats);
+    }
+    for (final d in stats.styleDiagnostics) {
+      if (d.isError) {
+        stats.errors++;
+      } else {
+        stats.warnings++;
+      }
+      if (options.printDiagnostics) stderr.writeln(d);
     }
     for (final d in stats.diagnostics) {
       if (d.isError) {
@@ -259,7 +295,13 @@ class Builder {
     return merged.listen((event) {
       final path = event.path;
       if (path.endsWith('.ngx.dart')) return;
-      if (!(path.endsWith('.dart') || path.endsWith('.html') || path.endsWith('.css'))) return;
+      if (!(path.endsWith('.dart') ||
+          path.endsWith('.html') ||
+          path.endsWith('.css') ||
+          path.endsWith('.scss') ||
+          path.endsWith('.sass'))) {
+        return;
+      }
       pending.add(path);
       debounce?.cancel();
       debounce = Timer(const Duration(milliseconds: 50), () {

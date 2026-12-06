@@ -265,4 +265,85 @@ void main() {
       fullBuildOutputs();
     });
   });
+
+  group('Sass stylesheets', () {
+    late Directory sassDir;
+    late Builder sassBuilder;
+    String spath(String rel) => File('${sassDir.path}/$rel').path;
+    void write(String rel, String content) => File(spath(rel))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(content);
+
+    setUp(() {
+      sassDir = setUpPackage({
+        'lib/a.dart': """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-a', template: 'a', styleUrl: 'a.scss')
+class AComponent {}
+""",
+        'lib/b.dart': """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-b', template: 'b', styleUrl: 'b.scss')
+class BComponent {}
+""",
+        'lib/c.dart': """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-c', template: 'c', styleUrls: ['c.css'])
+class CComponent {}
+""",
+        'lib/a.scss': "@use 'shared/colors';\n.a { color: colors.\$main; }\n",
+        'lib/b.scss': "@use 'shared/sizes';\n.b { width: sizes.\$w; }\n",
+        'lib/c.scss': '.c { color: green; }\n',
+        'lib/shared/_colors.scss': r'$main: red;',
+        'lib/shared/_sizes.scss': r'$w: 1px;',
+      });
+      sassBuilder = Builder(BuildOptions(root: sassDir, dirs: const ['lib'], printDiagnostics: false));
+    });
+    tearDown(() => sassDir.deleteSync(recursive: true));
+
+    test('editing a partial recompiles exactly the components using it', () {
+      expect(sassBuilder.build().errors, 0);
+      write('lib/shared/_colors.scss', r'$main: blue;');
+      final stats = sassBuilder.build(changedPaths: {spath('lib/shared/_colors.scss')});
+      expect(names(stats.recompiledPaths), ['a.dart']);
+      expect(names(stats.writtenPaths), ['a.ngx.dart']);
+      expect(File(spath('lib/a.ngx.dart')).readAsStringSync(), contains('color: blue;'));
+    });
+
+    test('an unchanged stylesheet keeps its CSS when its library recompiles', () {
+      sassBuilder.build();
+      File(spath('lib/a.dart')).writeAsStringSync(
+          File(spath('lib/a.dart')).readAsStringSync().replaceFirst("template: 'a'", "template: 'a2'"));
+      final stats = sassBuilder.build(changedPaths: {spath('lib/a.dart')});
+      expect(names(stats.recompiledPaths), ['a.dart']);
+      expect(File(spath('lib/a.ngx.dart')).readAsStringSync(), contains('color: red;'));
+    });
+
+    test('creating a missing partial fixes the components that failed to load it', () {
+      write('lib/b.scss', "@use 'later';\n.b { width: later.\$w; }\n");
+      final broken = sassBuilder.build(changedPaths: {spath('lib/b.scss')});
+      expect(broken.errors, 1);
+      write('lib/_later.scss', r'$w: 9px;');
+      final fixed = sassBuilder.build(changedPaths: {spath('lib/_later.scss')});
+      expect(names(fixed.recompiledPaths), ['b.dart']);
+      expect(fixed.errors, 0);
+      expect(File(spath('lib/b.ngx.dart')).readAsStringSync(), contains('width: 9px;'));
+    });
+
+    test('sass_builder rule: editing the .scss or creating the real .css recompiles the component', () {
+      sassBuilder.build();
+      expect(File(spath('lib/c.ngx.dart')).readAsStringSync(), contains('color: green;'));
+      write('lib/c.scss', '.c { color: olive; }\n');
+      final edited = sassBuilder.build(changedPaths: {spath('lib/c.scss')});
+      expect(names(edited.recompiledPaths), ['c.dart']);
+      expect(File(spath('lib/c.ngx.dart')).readAsStringSync(), contains('color: olive;'));
+      write('lib/c.css', '.c { color: navy; }');
+      final created = sassBuilder.build(changedPaths: {spath('lib/c.css')});
+      expect(names(created.recompiledPaths), ['c.dart']);
+      expect(File(spath('lib/c.ngx.dart')).readAsStringSync(), contains('navy'));
+    });
+  });
 }
