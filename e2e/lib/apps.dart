@@ -2,8 +2,9 @@
 library;
 
 import 'src/app_spec.dart';
+import 'src/apps/forms.dart';
 import 'src/apps/showcase.dart';
 
 export 'src/app_spec.dart';
 
-final List<AppSpec> allApps = [showcase];
+final List<AppSpec> allApps = [showcase, forms];

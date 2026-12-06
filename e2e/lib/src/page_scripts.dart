@@ -14,8 +14,8 @@
 ///   collapsed and trimmed, whitespace-only text dropped;
 /// * form control state added as pseudo attributes (`:value`, `:checked`,
 ///   `:selected`, `:disabled`), since it lives in properties; the `checked`
-///   and `selected` attributes are dropped (server renderers reflect the
-///   properties to them);
+///   and `selected` attributes, and the `value` attribute of form controls,
+///   are dropped (server renderers reflect the properties to them);
 /// * open shadow roots serialized as `#shadow-root` children.
 const String domSnapshotScript = r'''
 () => {
@@ -55,6 +55,7 @@ const String domSnapshotScript = r'''
         // Form control state is compared through the pseudo attributes below
         // (a server renderer reflects it to attributes, the browser does not).
         if ((a.name === 'checked' || a.name === 'selected') && (tag === 'input' || tag === 'option')) continue;
+        if (a.name === 'value' && (tag === 'input' || tag === 'select' || tag === 'textarea')) continue;
         if ((a.name === 'class' || a.name === 'style') && !v) continue;
         attrs.push(a.name + '=' + JSON.stringify(v));
       }
