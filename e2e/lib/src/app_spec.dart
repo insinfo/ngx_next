@@ -35,10 +35,26 @@ class FlowContext {
 /// intended (documented), not a bug: DOM diff lines matching [line] in the
 /// steps matching [step] are not reported.
 class KnownDifference {
-  const KnownDifference(this.step, this.line, this.reason);
+  const KnownDifference(this.step, this.line, this.reason, {this.bug = false});
   final RegExp step;
   final RegExp line;
   final String reason;
+
+  /// An ngx_next bug with a failing test (reported as such), rather than an
+  /// intended difference.
+  final bool bug;
+}
+
+/// A screenshot difference between a variant and the golden that is
+/// understood: up to [maxRatio] differing pixels are accepted in the steps
+/// matching [step] of [mode], and reported with [reason].
+class KnownVariantDifference {
+  const KnownVariantDifference(this.mode, this.step, this.maxRatio, this.reason, {this.bug = false});
+  final Mode mode;
+  final RegExp step;
+  final double maxRatio;
+  final String reason;
+  final bool bug;
 }
 
 /// An e2e app: `e2e/apps/<name>/` (an ngx_next package) and, optionally,
@@ -55,7 +71,10 @@ class AppSpec {
     this.ngxBuildArgs = const [],
     this.variants,
     this.hydrationAllowedNew = const [],
+    this.knownVariantDifferences = const [],
   });
+
+  final List<KnownVariantDifference> knownVariantDifferences;
 
   final String name;
   final List<Flow> flows;

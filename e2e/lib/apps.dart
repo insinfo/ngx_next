@@ -1,0 +1,9 @@
+/// The e2e apps and their flows.
+library;
+
+import 'src/app_spec.dart';
+import 'src/apps/showcase.dart';
+
+export 'src/app_spec.dart';
+
+final List<AppSpec> allApps = [showcase];

@@ -24,7 +24,7 @@ class FlowFailure implements Exception {
 /// against the Angular reference app, so it only uses selectors and
 /// framework-independent checks.
 class Ui {
-  Ui(this.page, this.origin, {required this.framework});
+  Ui(this.page, this.origin, {required this.framework, this.hydration = false});
 
   final Page page;
   final String origin;
@@ -34,6 +34,14 @@ class Ui {
 
   final List<Snapshot> snapshots = [];
 
+  /// Whether pages are server-rendered and hydrated: the first [goto]
+  /// records [hydrationReport].
+  final bool hydration;
+
+  /// Server nodes the client re-created and client nodes the server did not
+  /// render, right after the first hydration (see `hydrationReportScript`).
+  Map<String, Object?>? hydrationReport;
+
   /// Console messages and page errors (`[type] text`).
   final List<String> console = [];
 
@@ -42,6 +50,9 @@ class Ui {
   Future<void> goto(String path) async {
     await page.goto('$origin$path', timeout: const Duration(seconds: 60));
     await settle();
+    if (hydration && hydrationReport == null) {
+      hydrationReport = (await page.evaluate(hydrationReportScript) as Map<Object?, Object?>).cast<String, Object?>();
+    }
   }
 
   /// Waits until the app rendered: rAF + macrotask, until every running
@@ -98,17 +109,19 @@ class Ui {
     await settle();
   }
 
-  String get path => Uri.parse(page.url).path;
+  String get path => Uri.parse(page.url()).path;
 
-  Future<String> text(String selector) async => (await page.locator(selector).first.textContent(timeout: timeout)) ?? '';
+  Future<String> text(String selector) async => page.locator(selector).first.textContent(timeout: timeout);
 
   Future<int> count(String selector) => page.locator(selector).count();
 
   /// Waits until the trimmed, whitespace-collapsed text of [selector] equals
   /// [expected] (a String) or matches it (a RegExp).
   Future<void> expectText(String selector, Pattern expected) async {
+    // Whitespace (also U+202F, used by CLDR time formats) is collapsed on both sides.
     final deadline = DateTime.now().add(timeout);
     var last = '<missing>';
+    if (expected is String) expected = expected.replaceAll(RegExp(r'\s+'), ' ').trim();
     while (true) {
       if (await count(selector) > 0) {
         last = (await text(selector)).replaceAll(RegExp(r'\s+'), ' ').trim();

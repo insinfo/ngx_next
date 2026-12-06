@@ -1,0 +1,166 @@
+<app-root>
+  <h1>
+    "ngx showcase"
+  <section id="todos">
+    <app-todo-list>
+      <h2>
+        "Todos"
+      <div class="add">
+        <input :value="" id="new-todo" placeholder="What needs to be done?" type="text">
+        <button id="add-todo">
+          "Add"
+      <div class="filters">
+        <button class="active filter">
+          "all"
+        <button class="filter">
+          "active"
+        <button class="filter">
+          "done"
+      <ul class="todos">
+        <li class="even first hl" data-hl="Write the template" style="border-left-color: rgb(199, 210, 254)">
+          <input :checked=false class="toggle" type="checkbox">
+          <span class="text">
+            "1. Write the template"
+          <button class="remove">
+            "x"
+        <li class="done hl" data-hl="Run ngx build" style="border-left-color: rgb(199, 210, 254)">
+          <input :checked=true class="toggle" type="checkbox">
+          <span class="text">
+            "2. Run ngx build"
+          <button class="remove">
+            "x"
+        <li class="even hl last" data-hl="Ship it" style="border-left-color: rgb(199, 210, 254)">
+          <input :checked=false class="toggle" type="checkbox">
+          <span class="text">
+            "3. Ship it"
+          <button class="remove">
+            "x"
+      <p class="summary">
+        <b>
+          "2 items left"
+        "·"
+        <i>
+          "showing all"
+  <section id="counter-panel">
+    <app-counter-panel>
+      <h2>
+        "Counter"
+      <div class="row">
+        <app-counter data-value="8" id="counter" role="group">
+          <button class="dec">
+            "-"
+          <span class="value">
+            "8"
+          <button class="inc">
+            "+"
+          <small>
+            "step 5"
+        <button id="step">
+          "step: 5"
+        <button id="reset">
+          "reset"
+      <p class="info">
+        "count=8 doubled=16 parity=even"
+      <ol class="log">
+        <li>
+          "output: 3"
+        <li>
+          "effect: count is 3"
+        <li>
+          "output: 8"
+        <li>
+          "effect: count is 8"
+  <section id="cards">
+    <h2>
+      "Projection"
+    <div class="cards">
+      <app-card id="card-1">
+        <header>
+          <span card-title="">
+            "First card"
+        <div class="body">
+          <p>
+            "Body of the first card."
+        <footer>
+          <app-card-footer>
+            <small>
+              "footer: one"
+      <app-card id="card-2">
+        <header>
+          <span card-title="">
+            "Second card"
+        <div class="body">
+          <button id="expand">
+            "more"
+        <footer>
+          "No footer."
+  <section id="encapsulation">
+    <app-encapsulation>
+      <h2>
+        "Encapsulation"
+      <div class="row">
+        <app-emulated>
+          <div class="box">
+            "emulated"
+            <span class="global-none-marker">
+              "marker"
+        <app-none>
+          <div class="box">
+            "none"
+        <app-shadow>
+          #shadow-root
+            <div class="box">
+              "shadow"
+              <slot>
+        <div class="box">
+          "outside"
+  <section id="pipes">
+    <app-pipes>
+      <h2>
+        "Pipes"
+      <dl>
+        <dt>
+          "date"
+        <dd id="p-date">
+          "Friday, March 15, 2024 · 13:45:30 · Mar 15, 2024, 1:45:30 PM"
+        <dt>
+          "number"
+        <dd id="p-number">
+          "3.142 · 3.142 · 1,234,568"
+        <dt>
+          "currency"
+        <dd id="p-currency">
+          "$1,234.50 · €1,234.50 · BRL1,234.50"
+        <dt>
+          "percent"
+        <dd id="p-percent">
+          "46% · 45.7%"
+        <dt>
+          "case"
+        <dd id="p-case">
+          "HELLO NGX WORLD · hello ngx world · Hello Ngx World"
+        <dt>
+          "slice"
+        <dd id="p-slice">
+          "[b, c, d] · hello"
+        <dt>
+          "json"
+        <dd>
+          <pre id="p-json">
+            "{ \"b\": 2, \"a\": \"one\", \"c\": true }"
+        <dt>
+          "keyvalue"
+        <dd id="p-keyvalue">
+          <span>
+            "a=one;"
+          <span>
+            "b=2;"
+          <span>
+            "c=true;"
+  <section id="defer">
+    <h2>
+      "Defer"
+    <button id="load-heavy">
+      "Load heavy"
+    <p class="placeholder">
+      "Heavy component not loaded."

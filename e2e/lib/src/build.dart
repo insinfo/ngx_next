@@ -112,7 +112,10 @@ Future<CompileResult> compileApp(Directory app, Variant variant, Directory out, 
     case Compiler.dart2js:
       args = [
         'compile', 'js', ...flags,
-        if (variant.mode == Mode.dev) ...['-O0', '--enable-asserts'] else '-O4',
+        // -O1, not -O0: Dart 3.6's dart2js -O0 miscompiles `late final`
+        // fields with an initializer (`isSentinel` folds to false, so the
+        // getter returns the sentinel; see README.md).
+        if (variant.mode == Mode.dev) ...['-O1', '--enable-asserts'] else '-O4',
         '-o', '${out.path}/main.dart.js', 'web/main.dart',
       ];
       loader = '<script defer src="/main.dart.js"></script>';
@@ -161,7 +164,7 @@ class SsrProcess {
 
   static Future<SsrProcess> start(Directory app, File indexHtml, {List<String> defines = const []}) async {
     // Compile once to a kernel snapshot so startup is fast and errors show.
-    final dill = '${indexHtml.parent.path}/server.dill';
+    final dill = '${indexHtml.parent.parent.path}/server.dill';
     await _run('compile server', ['compile', 'kernel', ...defines.map((d) => '-D$d'), '-o', dill, 'bin/server.dart'],
         cwd: app.path);
     final p = await Process.start(Platform.resolvedExecutable, ['run', dill],
