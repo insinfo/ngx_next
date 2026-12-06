@@ -1325,17 +1325,23 @@ abstract class ComponentView<C> extends View {
     final slots = ref.projectableNodes;
     if (slots == null || index >= slots.length) return null;
     final nodes = slots[index];
-    return nodes.isEmpty ? null : nodes;
+    if (nodes.isEmpty) return null;
+    // The anchor of a container of the declaring view (a template or a
+    // block of the projected content) stands for the container, whose views
+    // move with it (Angular's `applyProjectionRecursive` walks projected
+    // LContainers): views created while the slot was not projected yet are
+    // attached when it is.
+    final declaration = ref.parentView;
+    if (declaration == null || declaration._containers == null) return nodes;
+    return [for (final n in nodes) viewRootItem(declaration, n)];
   }
 
   /// Appends the nodes projected into slot [index] to [parent]
   /// (Angular's `ɵɵprojection`). Returns false if the slot is empty, so
   /// generated code can render `<ng-content>` fallback content.
   bool project(Object parent, int index, [Object? before]) {
-    final slots = ref.projectableNodes;
-    if (slots == null || index >= slots.length) return false;
-    final nodes = slots[index];
-    if (nodes.isEmpty) return false;
+    final nodes = projectedNodes(index);
+    if (nodes == null) return false;
     // Hydration: the projected nodes are already in place.
     final hydration = renderer.hydration;
     if (hydration != null && hydration.projectNodes(this, nodes)) return true;
