@@ -1,7 +1,7 @@
 // Port of angular/packages/common/src/directives/ng_if.ts.
 import '../../core/di/injector.dart';
 import '../../core/metadata.dart';
-import '../../core/view/control_flow.dart' show TemplateRef, ViewContainerRef;
+import '../../core/view/control_flow.dart' show NonNullInTemplate, TemplateRef, ViewContainerRef;
 import '../../core/view/view.dart' show EmbeddedViewRef;
 import '../util/js.dart';
 
@@ -54,6 +54,27 @@ class NgIf<T> {
     _updateView();
   }
 
+  /// Assert the correct type of the expression bound to the `ngIf` input
+  /// within the template.
+  ///
+  /// The presence of this static field is a signal to the template type
+  /// checking of the ngx compiler that when the `NgIf` structural directive
+  /// renders its template, the type of the expression bound to `ngIf` should
+  /// be narrowed in some way. For `NgIf`, the binding expression itself is
+  /// used to narrow its type: references it makes non-null are read with `!`
+  /// in the template (`*ngIf="user"` → `user.name`).
+  static const ngTemplateGuard_ngIf = 'binding';
+
+  /// Asserts the correct type of the context for the template that `NgIf`
+  /// will render (Angular's `ctx is NgIfContext<Exclude<T, ...>>`).
+  ///
+  /// The presence of this method is a signal to the template type checking
+  /// of the ngx compiler that the `NgIf` structural directive renders its
+  /// template with a specific context type; generated views read the
+  /// template's variables from its result, the `NonNullInTemplate` members
+  /// non-null.
+  static NgIfContext<T> ngTemplateContextGuard<T>(NgIf<T> dir, Object? ctx) => ctx as NgIfContext<T>;
+
   void _updateView() {
     if (jsTruthy(_context.$implicit)) {
       if (_thenViewRef == null) {
@@ -80,11 +101,13 @@ class NgIf<T> {
 /// The context for templates rendered by [NgIf].
 ///
 /// Angular initializes both fields with `null!`; they are nullable here and
-/// hold the last value bound to `ngIf`.
+/// hold the last value bound to `ngIf`. The template `NgIf` renders sees
+/// them non-null ([NonNullInTemplate]): it only renders while the value is
+/// truthy.
 class NgIfContext<T> {
   /// The value of the `ngIf` expression (`*ngIf="expr; let v"`).
-  T? $implicit;
+  NonNullInTemplate<T>? $implicit;
 
   /// The value of the `ngIf` expression (`*ngIf="expr as v"`).
-  T? ngIf;
+  NonNullInTemplate<T>? ngIf;
 }

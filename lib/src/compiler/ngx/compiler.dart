@@ -108,6 +108,10 @@ class ScopeEntry<M extends ClassMeta> {
 
   /// The class as a type (instantiated to bounds when generic).
   String get classType => '$generatedPrefix${meta.typeName}';
+
+  /// The type constructor of a generic directive (see
+  /// [DirectiveMeta.typeCtorInputs]).
+  String get typeCtorRef => '$generatedPrefix${meta.name}NgTypeCtor';
 }
 
 /// Template scope of a component: the directives and pipes it imports.
@@ -158,12 +162,18 @@ class NgxCompiler {
   /// libraries whose generated code may differ (see
   /// [Program.invalidateChanged]); metadata of the libraries a change cannot
   /// reach stays cached.
-  Set<Uri> invalidateChanged(Iterable<Uri> changed) {
-    final invalidation = program.invalidateChanged(changed);
-    for (final u in invalidation.stale) {
+  Set<Uri> invalidateChanged(Iterable<Uri> changed, {LibraryGraph? graph}) {
+    final invalidation = program.invalidateChanged(changed, graph: graph);
+    forgetMetadata(invalidation.stale);
+    return invalidation.recompile;
+  }
+
+  /// Drops the cached metadata of [libraries] (after
+  /// [Program.invalidateChanged] made them stale).
+  void forgetMetadata(Iterable<Uri> libraries) {
+    for (final u in libraries) {
       _metaCache.remove(u);
     }
-    return invalidation.recompile;
   }
 
   /// Compiles [lib] into its generated library, or returns null when it
@@ -379,7 +389,7 @@ class _LibraryEmitter {
       ..line('// ignore_for_file: type=lint, unused_import, unnecessary_non_null_assertion, '
           'unnecessary_cast, unused_element, unused_field, prefer_const_constructors, '
           'non_constant_identifier_names, invalid_use_of_internal_member, '
-          'unnecessary_import, duplicate_import, unused_local_variable')
+          'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
@@ -407,7 +417,7 @@ class _LibraryEmitter {
 
   // ---------------------------------------------------------------------------
 
-  String _factory(ClassMeta m) {
+  String _factory(ClassMeta m, {String typeArguments = ''}) {
     final deps = m.deps;
     if (deps == null) return '() => throw StateError(${_str('${m.name} cannot be created by DI')})';
     final positional = <String>[];
@@ -431,7 +441,7 @@ class _LibraryEmitter {
         positional.add(expr);
       }
     }
-    return '() => ${m.name}(${[...positional, ...named].join(', ')})';
+    return '() => ${m.name}$typeArguments(${[...positional, ...named].join(', ')})';
   }
 
   String _str(String s) {
@@ -454,6 +464,42 @@ class _LibraryEmitter {
     if (!m.isGeneric || !_typeAliases.add(m.name)) return;
     // TODO(ngx): a type parameter list the scanner can't split is aliased raw.
     w.line('typedef ${m.typeName} = ${m.name}${m.instantiatedTypeArguments ?? ''};');
+  }
+
+  /// The type constructor of a generic directive or component (Angular's
+  /// inline type constructor, `TcbDirectiveCtorOp` / `type_constructor.ts`):
+  /// a generic function whose parameters are witnesses of the inputs whose
+  /// type mentions the class's type parameters. Generated views call it with
+  /// the expressions bound on an element, in a branch never taken
+  /// (`false ? expr.ngxWitness : null`), so Dart infers the type arguments
+  /// from their static types, and create the directive with the factory it
+  /// returns. A `dynamic` expression constrains nothing (the
+  /// `ngxWitness` extension does not apply to it), like `any` in TypeScript;
+  /// type parameters nothing constrains are instantiated to bounds.
+  /// [viewClass] is the component view class of a component: its type
+  /// constructor also provides the view typed with the inferred arguments.
+  void _emitTypeCtor(DirectiveMeta m, CodeWriter w, {String? viewClass}) {
+    if (!m.hasTypeCtor) return;
+    final params = parseTypeParameters(m.classInfo.typeParameters)!;
+    final typeParams = m.classInfo.typeParameters!.trim();
+    final typeArgs = '<${params.map((p) => p.name).join(', ')}>';
+    final type = '${m.name}$typeArgs';
+    final witnesses = <String>[
+      for (final i in m.typeCtorInputs) ...[
+        'ngx.TypeWitness<${i.type}>? ${i.parameter}',
+        if (i.boundType != null) 'ngx.TypeWitness<${i.boundType}>? ${i.boundParameter}',
+      ],
+    ];
+    w.line('$type _${m.name}\$factoryOf$typeParams() => (${_factory(m, typeArguments: typeArgs)})();');
+    w.line('/// Type constructor of [${m.name}]: infers its type arguments from the bound inputs.');
+    if (viewClass == null) {
+      w.line('$type Function() ${m.name}NgTypeCtor$typeParams({${witnesses.join(', ')}}) => '
+          '_${m.name}\$factoryOf$typeArgs;');
+    } else {
+      w.line('({$type Function() factory, ngx.ComponentView<${m.typeName}> Function(ngx.ComponentRef<${m.typeName}>) '
+          'template}) ${m.name}NgTypeCtor$typeParams({${witnesses.join(', ')}}) => '
+          '(factory: _${m.name}\$factoryOf$typeArgs, template: $viewClass$typeArgs.new);');
+    }
   }
 
   void _emitInjectable(InjectableMeta m, CodeWriter w) {
@@ -499,6 +545,7 @@ class _LibraryEmitter {
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    _emitTypeCtor(m, w);
     w.line('const ${m.name}NgDef = ngx.DirectiveDef<${m.typeName}>(');
     w.indent(() {
       w.line('type: ${m.name},');
@@ -623,6 +670,7 @@ class _LibraryEmitter {
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    _emitTypeCtor(m, w, viewClass: compiled.viewClass);
     w.line('const ${m.name}NgDef = ngx.ComponentDef<${m.typeName}>(');
     w.indent(() {
       w.line('type: ${m.name},');

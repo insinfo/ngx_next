@@ -1388,6 +1388,11 @@ class ComponentRef<C> {
   /// a template before its instance, so that effects created by the
   /// constructor belong to it (Angular's root LView exists before the
   /// component is instantiated).
+  ///
+  /// [factory] and [template] replace [ComponentDef.factory] and
+  /// [ComponentDef.template]: generated views create a generic component,
+  /// and its view, with the type arguments inferred from its bound inputs
+  /// (its type constructor's result).
   static ComponentRef<C> create<C>(
     ComponentDef<C> def, {
     required Renderer renderer,
@@ -1401,6 +1406,8 @@ class ComponentRef<C> {
     Map<String, String>? attributes,
     NodeProviders? nodeProviders,
     void Function(ComponentRef<C> ref)? createRootView,
+    C Function()? factory,
+    ComponentView<C> Function(ComponentRef<C> ref)? template,
   }) {
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
@@ -1428,7 +1435,7 @@ class ComponentRef<C> {
     injector.componentRef = ref;
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
-    ref.hostView = def.template(ref);
+    ref.hostView = (template ?? def.template)(ref);
     createRootView?.call(ref);
     renderer.hydration?.componentCreated(ref);
     // The component sees its own view providers.
@@ -1437,9 +1444,9 @@ class ComponentRef<C> {
     try {
       if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
         ref.instance = di_profiler.runInInjectorProfilerContext(
-            injector, def.type, () => runInInjectionContext(injector, def.factory));
+            injector, def.type, () => runInInjectionContext(injector, factory ?? def.factory));
       } else {
-        ref.instance = runInInjectionContext(injector, def.factory);
+        ref.instance = runInInjectionContext(injector, factory ?? def.factory);
       }
     } finally {
       _includeViewProviders = previousInclude;
@@ -1783,6 +1790,13 @@ class NodeInjector extends Injector {
     (_factories ??= {})[token] = factory;
     if (ngDevModeEnabled && def != null) debug.debugRegisterDirectiveDef(token, def);
   }
+
+  /// [directive] typed by [factory], the factory registered for [token]
+  /// (a generic directive's type constructor result): generated views keep
+  /// the instance with its inferred type arguments.
+  @pragma('vm:prefer-inline')
+  @pragma('dart2js:prefer-inline')
+  T typedDirective<T>(Object token, T Function() factory) => directive<T>(token);
 
   /// Returns the directive registered for [token], instantiating it in this
   /// injector's context if needed.

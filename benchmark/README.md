@@ -56,15 +56,22 @@ That is the form `dart pub global activate` installs; pass `--jit` to use
 `dart run bin/ngx.dart` instead. It then measures, for each size:
 
 - **Cold build:** `ngx build --root <app>` in a new process after
-  `ngx clean`. The script reports the median of 3 runs and the maximum peak
-  RSS. Wall time includes process start. "Reported" is the time `ngx`
-  prints itself, from scanning to the last write.
-- **No-op build:** `ngx build` again, with every output already up to
-  date.
+  `ngx clean` (which also deletes the build cache). The script reports the
+  median of 3 runs and the maximum peak RSS. Wall time includes process
+  start. "Reported" is the time `ngx` prints itself, from scanning to the
+  write of the build cache.
+- **No-op build:** `ngx build` again in a new process, with every output
+  already up to date. It loads the build cache
+  (`.dart_tool/ngx/build_cache.bin`), stats the files the last build
+  depended on and compiles nothing. **No-op `--no-cache`** is the same
+  build without the cache: it re-scans and re-compiles every library and
+  only skips the writes.
 - **Incremental (watch):** what `ngx watch` does after a file changes.
   `incremental_worker.dart` (also AOT) keeps one `Builder`, runs
   `build(changedPaths: {file})` after each edit and reports the median of
-  5 edits. Three kinds of edit are measured:
+  5 edits. A watch-mode build persists the build cache right after it
+  returns (from the event loop, coalesced with the next build), so the
+  times do not include that write. Four kinds of edit are measured:
   - a template edit in a leaf component;
   - a Dart-only edit in a component class;
   - a comment edit of the shared pipes library that every component
@@ -78,22 +85,50 @@ Peak RSS comes from `/usr/bin/time -l` on macOS or `-v` on Linux.
 ### Results
 
 Apple M-series, 10 cores, macOS, Dart 3.6.2, AOT `ngx`
-(`dart run benchmark/compiler/build_bench.dart`):
+(`dart run benchmark/compiler/build_bench.dart --runs 3`, with other
+processes keeping a load average of about 8; cold builds vary by up to
+±20% between runs under such load):
 
-| Components | Source | Cold build (wall / reported) | Cold peak RSS | No-op build | Incremental: template edit | Incremental: class edit | Incremental: shared library edit | Incremental: shared library API edit | Watch peak RSS |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 100 | 106 files, 254 KB | 96 ms / 78 ms | 65 MB | 82 ms | 2.9 ms | 2.6 ms | 0.8 ms | 28 ms | 67 MB |
-| 1,000 | 1,006 files, 2.5 MB | 660 ms / 642 ms | 153 MB | 660 ms | 16 ms | 11 ms | 7.3 ms | 367 ms | 195 MB |
-| 5,000 | 5,006 files, 12.4 MB | 3.08 s / 3.06 s | 540 MB | 2.79 s | 38 ms | 38 ms | 36 ms | 1.37 s | 618 MB |
+| Components | Source | Cold build (wall / reported) | Cold peak RSS | No-op build | No-op `--no-cache` | Incremental: template edit | Incremental: class edit | Incremental: shared library edit | Incremental: shared library API edit | Watch peak RSS |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 106 files, 254 KB | 122 ms / 104 ms | 65 MB | 17 ms | 84 ms | 2.4 ms | 2.2 ms | 0.6 ms | 28 ms | 62 MB |
+| 1,000 | 1,006 files, 2.5 MB | 663 ms / 646 ms | 139 MB | 29 ms | 607 ms | 7.2 ms | 6.6 ms | 4.4 ms | 312 ms | 143 MB |
+| 5,000 | 5,006 files, 12.4 MB | 3.78 s / 3.75 s | 471 MB | 113 ms | 4.57 s | 30 ms | 43 ms | 38 ms | 1.72 s | 479 MB |
 
 What the numbers show:
 
 - **Cold builds scale linearly** with the app.
-- **No-op builds** in a new process cost about 90% of a cold build:
-  `ngx build` re-scans and re-emits every library, then compares the
-  output with the file on disk; only the writes are skipped.
-  `TODO(compiler)`: a persistent on-disk cache keyed by source hashes
-  would make a no-op build cost little more than the scan.
+- **No-op builds** in a new process cost about 3% of a cold build at
+  5,000 components (113 ms wall, 41 MB peak RSS), against about 90%
+  without the build cache (the `--no-cache` column, and 2.79 s for a
+  3.08 s cold build before the cache existed).
+  - Each build records in `.dart_tool/ngx/build_cache.bin` (1.6 MB at
+    5,000 components) what it depended on and produced: every file it read
+    (sources, dependencies and resources) with its stat and content
+    fingerprint, the import/export/part graph with the shape fingerprint
+    of every library, and the generated file, diagnostics and resources of
+    every source.
+  - A new `ngx build` loads it (about 5 ms at 5,000 components), lists the
+    source directories to find created and deleted sources (about 18 ms),
+    and stats the 10k files the last build read or wrote (about 17 ms). A
+    file whose stat changed is hashed to tell an edit from a touch; files
+    modified at or after the cache was written ("racily clean", as in git)
+    are always verified by content.
+  - Nothing changed, so nothing is scanned or compiled; the diagnostics of
+    the last build are restored and printed as a fresh build prints them.
+    When files changed, the build is incremental, with the cached graph
+    and shapes (see below).
+  - Writing the cache costs about 7 ms at 5,000 components. Interleaved
+    runs of `ngx` with and without the cache showed no measurable
+    difference in cold-build CPU time: keeping no generated code in memory
+    offsets the recording, and peak RSS went down (540 MB to 471 MB at
+    5,000 components).
+  - The cache key covers the compiler (the stat of `ngx_next`'s `lib/`
+    when run from source, of the executable or snapshot otherwise), the
+    resolved package configuration and every build option that affects
+    the output (including translation file contents and `SASS_PATH`): any
+    change means a full build. `ngx build --no-cache` neither reads nor
+    writes it; `ngx clean` deletes it.
 - **Incremental rebuilds recompile only what a change can affect.**
   - `Builder.build(changedPaths:)` invalidates the changed libraries and
     every library reaching them through imports, exports or parts
@@ -109,6 +144,10 @@ What the numbers show:
     only the edited library, even when every component imports it.
   - An API edit of a library every component imports still recompiles the
     whole app (the "shared library API edit" column).
+  - A build in a new process (`ngx build`, the first build of `ngx watch`
+    or `ngx serve`) uses the same algorithm from the build cache: the
+    cached graph finds the dependents of a changed library without loading
+    them, and the cached shapes are the "before" shapes.
 
 ### Angular ngc comparison
 
@@ -132,8 +171,9 @@ otherwise.
 
 Same machine, Node v24.21.0, `@angular/compiler-cli` 22.3.2,
 TypeScript 6.0.3 (`dart run benchmark/compiler/ngc_bench.dart --runs 3`),
-next to the `ngx` numbers above (both measured under the same background
-load):
+next to the `ngx` numbers measured at the same time, under the same
+background load, before the build cache (the "ngx no-op" column is the
+current one, from the table above):
 
 | Components | ngc cold | ngx cold | Speed-up | ngc peak RSS | ngx peak RSS | Memory |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -143,9 +183,9 @@ load):
 
 | Components | ngc no-op | ngx no-op | ngc edit (template / class / shared) | ngx watch edit (template / class / shared) |
 |---:|---:|---:|---:|---:|
-| 100 | 1.38 s | 82 ms | 1.90 s / 1.38 s / 1.36 s | 2.9 ms / 2.6 ms / 0.8 ms |
-| 1,000 | 6.43 s | 660 ms | 6.71 s / 6.70 s / 7.07 s | 16 ms / 11 ms / 7.3 ms |
-| 5,000 | 42.9 s | 2.79 s | 61.2 s / 32.1 s / 31.0 s | 38 ms / 38 ms / 36 ms |
+| 100 | 1.38 s | 17 ms | 1.90 s / 1.38 s / 1.36 s | 2.9 ms / 2.6 ms / 0.8 ms |
+| 1,000 | 6.43 s | 29 ms | 6.71 s / 6.70 s / 7.07 s | 16 ms / 11 ms / 7.3 ms |
+| 5,000 | 42.9 s | 113 ms | 61.2 s / 32.1 s / 31.0 s | 38 ms / 38 ms / 36 ms |
 
 - Cold builds: `ngx` is about 10x faster than `ngc` from 1,000
   components up, and needs 7.5–10x less memory.
