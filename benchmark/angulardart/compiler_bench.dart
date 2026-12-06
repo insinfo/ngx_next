@@ -40,7 +40,9 @@
 //   after", or ngc's "Total time" with --diagnostics; the equivalent of the
 //   in-process build time ngx's worker reports) and the wall time from the
 //   file write to the end of the rebuild, which adds the file watcher's
-//   latency and debounce;
+//   latency and debounce. When ngc --watch dies (at 5,000 components it
+//   exceeds Node's default heap; NODE_OPTIONS reaches it from this
+//   process's environment), the compilations it finished are reported;
 // * peak RSS of the whole process tree (see process_tree.dart).
 import 'dart:async';
 import 'dart:convert';
@@ -252,33 +254,62 @@ Future<Map<String, Object?>> _angular(Directory work, int size, int runs, int ed
   }
 
   final pipes = File('${app.path}/src/app/shared/pipes.ts');
-  final watch = await _watch(
-      'node',
-      [...ngcArgs, '--watch', '--diagnostics'],
-      app,
-      [
-        (
-          kind: 'template',
-          file: File(tsComponentPath(app, size - 1)),
-          from: '<footer>',
-          to: (k) => '<footer><i>edit $k</i>'
-        ),
-        (
-          kind: 'class',
-          file: File(tsComponentPath(app, size ~/ 2)),
-          from: '  toggle() {',
-          to: (k) => '  edit$k() { return $k; }\n\n  toggle() {'
-        ),
-        (kind: 'shared', file: pipes, from: "@Pipe({name: 'shout'})", to: (k) => "// edit $k\n@Pipe({name: 'shout'})"),
-        (
-          kind: 'shared API',
-          file: pipes,
-          from: "@Pipe({name: 'shout'})",
-          to: (k) => "export const sharedVersion$k = $k;\n\n@Pipe({name: 'shout'})"
-        ),
-      ],
-      edits,
-      parse);
+  final _WatchResult watch;
+  try {
+    watch = await _watch(
+        'node',
+        [...ngcArgs, '--watch', '--diagnostics'],
+        app,
+        [
+          (
+            kind: 'template',
+            file: File(tsComponentPath(app, size - 1)),
+            from: '<footer>',
+            to: (k) => '<footer><i>edit $k</i>'
+          ),
+          (
+            kind: 'class',
+            file: File(tsComponentPath(app, size ~/ 2)),
+            from: '  toggle() {',
+            to: (k) => '  edit$k() { return $k; }\n\n  toggle() {'
+          ),
+          (
+            kind: 'shared',
+            file: pipes,
+            from: "@Pipe({name: 'shout'})",
+            to: (k) => "// edit $k\n@Pipe({name: 'shout'})"
+          ),
+          (
+            kind: 'shared API',
+            file: pipes,
+            from: "@Pipe({name: 'shout'})",
+            to: (k) => "export const sharedVersion$k = $k;\n\n@Pipe({name: 'shout'})"
+          ),
+        ],
+        edits,
+        parse);
+  } on StateError catch (e) {
+    // At 5,000 components ngc --watch can exceed Node's default heap limit
+    // (raise it with NODE_OPTIONS=--max-old-space-size=...).
+    final message = '$e';
+    final fatal = RegExp(r'FATAL ERROR: .*').firstMatch(message)?.group(0) ?? message.split('\n').first;
+    // The compilations ngc finished before it failed (the initial build
+    // first, then the edits in order: template, class, shared, shared API).
+    final totals = [
+      for (final m in RegExp(r'Total time: ([\d.]+)(ms|s)\b').allMatches(message))
+        double.parse(m.group(1)!) * (m.group(2) == 's' ? 1000 : 1),
+    ];
+    log('  angular   cold ${_ms(median([for (final m in cold) m.wall.inMicroseconds / 1000]))} wall, '
+        'peak RSS ${mb(_max([for (final m in cold) m.peakRssBytes]))}; '
+        'no-op ${_ms(noop.wall.inMicroseconds / 1000)} wall; ngc --watch failed after '
+        '${totals.length} compilations (${totals.map(_ms).join(', ')}): $fatal');
+    return {
+      ..._angularVersions(node, work),
+      ..._angularCold(cold, noop),
+      'watchError': fatal,
+      'watchCompilationMillis': totals,
+    };
+  }
 
   String reported(String kind) => watch.succeeded[kind]!.isEmpty ? 'n/a' : _ms(median(watch.succeeded[kind]!));
   log('  angular   cold ${_ms(median([for (final m in cold) m.wall.inMicroseconds / 1000]))} wall, '
@@ -289,17 +320,22 @@ Future<Map<String, Object?>> _angular(Directory work, int size, int runs, int ed
       '$kind ${reported(kind)} (${_ms(median(watch.wall[kind]!))} wall'
           '${watch.failures[kind]! > 0 ? ', ${watch.failures[kind]} failed' : ''})'
   ].join(', ')}, peak RSS ${mb(watch.peakRss)}');
-  return {
-    'node': node,
-    'angular': installedVersion(work, '@angular/compiler-cli'),
-    'typescript': installedVersion(work, 'typescript'),
-    'cold': [
-      for (final m in cold) {'wallMillis': m.wall.inMicroseconds / 1000, 'peakRssBytes': m.peakRssBytes},
-    ],
-    'noop': {'wallMillis': noop.wall.inMicroseconds / 1000, 'peakRssBytes': noop.peakRssBytes},
-    'watch': watch.toJson(),
-  };
+  return {..._angularVersions(node, work), ..._angularCold(cold, noop), 'watch': watch.toJson()};
 }
+
+Map<String, Object?> _angularVersions(String node, Directory work) => {
+      'node': node,
+      if (Platform.environment['NODE_OPTIONS'] case final options?) 'nodeOptions': options,
+      'angular': installedVersion(work, '@angular/compiler-cli'),
+      'typescript': installedVersion(work, 'typescript'),
+    };
+
+Map<String, Object?> _angularCold(List<TreeMeasurement> cold, TreeMeasurement noop) => {
+      'cold': [
+        for (final m in cold) {'wallMillis': m.wall.inMicroseconds / 1000, 'peakRssBytes': m.peakRssBytes},
+      ],
+      'noop': {'wallMillis': noop.wall.inMicroseconds / 1000, 'peakRssBytes': noop.peakRssBytes},
+    };
 
 /// `dart pub get --offline`, then `dart pub get` if the cache lacks a
 /// package.
@@ -389,11 +425,16 @@ Future<_WatchResult> _watch(String executable, List<String> args, Directory dir,
   void onLine(String line) {
     transcript.writeln(line);
     final build = parse(line, clock.elapsed);
-    if (build != null) results.add(build);
+    if (build != null && !results.isClosed) results.add(build);
   }
 
   process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(onLine);
   process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(onLine);
+  // Fails the session instead of waiting when the watch process dies.
+  unawaited(process.exitCode.then((code) {
+    transcript.writeln('[exit code $code]');
+    results.close();
+  }));
   final next = StreamIterator(results.stream);
   Future<_WatchBuild> nextBuild() async {
     if (!await next.moveNext().timeout(const Duration(minutes: 60))) {
