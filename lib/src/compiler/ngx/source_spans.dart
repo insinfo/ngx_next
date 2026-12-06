@@ -255,6 +255,21 @@ class GeneratedSourceMap {
     return TemplateLocation(sources[s[best + 4]], s[best + 5], s[best + 6], s[best + 7], s[best + 8]);
   }
 
+  /// The template location of the outermost span containing the generated
+  /// position [line]:[column]: the component whose template the code
+  /// belongs to (its class name), or null.
+  TemplateLocation? componentAt(int line, int column) {
+    for (var k = 0; k < spans.length; k += _stride) {
+      final sl = spans[k], sc = spans[k + 1];
+      if (sl > line || (sl == line && sc > column)) break;
+      final el = spans[k + 2], ec = spans[k + 3];
+      if (el < line || (el == line && ec <= column)) continue;
+      final s = spans;
+      return TemplateLocation(sources[s[k + 4]], s[k + 5], s[k + 6], s[k + 7], s[k + 8]);
+    }
+    return null;
+  }
+
   /// The template locations of the spans, in order (for tests and tools).
   Iterable<({int line, int column, int endLine, int endColumn, TemplateLocation template})> get entries sync* {
     for (var k = 0; k < spans.length; k += _stride) {

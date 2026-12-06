@@ -8,6 +8,7 @@ import 'dart:io';
 import '../compiler/styles/style_options.dart';
 import 'paths.dart';
 import 'project_config.dart';
+import 'template_maps.dart';
 import 'serve/build_step.dart';
 import 'serve/dart2js_compiler.dart';
 import 'serve/ddc_compiler.dart';
@@ -99,6 +100,10 @@ Future<int> runServe(List<String> args) async {
     compiler: compiler,
     ssr: ssr,
     stylesheets: DevStylesheets(root: root, webDir: webDir, options: styles),
+    templateDiagnostics: TemplateDiagnosticMapper(root, resolvePackageUri: (uri) {
+      final packages = PackageConfig.load(File(packagesFile));
+      return packages.resolve(uri.pathSegments.first, uri.pathSegments.skip(1).join('/'));
+    }),
   );
 
   stdout.writeln('ngx serve: building ${_rel(entry, root)} with ${compiler.name}${ssr == null ? '' : ' (SSR: ${_rel(ssrEntry!, root)})'}...');
