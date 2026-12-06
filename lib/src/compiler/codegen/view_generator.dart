@@ -3315,8 +3315,12 @@ class _View {
       emptyView = ev;
       emptyContainer = ec;
     }
+    final itemFactory = next('_for');
+    extraMembers.add("@pragma('dart2js:as:trust')\n  static ngx.ForView<ngx.View, Object?> "
+        '$itemFactory${comp.typeParameters}(ngx.View host, Object? item, int i, int n) => '
+        '${view.typeName}(host as $typeName, item, i, n);');
     create.line('addContainer($c = ngx.RepeaterContainer<Object?>(this, $anchor, $trackFn, '
-        '(item, i, n) => ${view.typeName}(this, item, i, n)$emptyArgs));');
+        '${_branchFactoryRef(itemFactory)}$emptyArgs));');
     update.line('$c.update($source);');
     _i18nBuild(view, n.children, parent, n, n.i18n, i18nAnchor);
     queryEntries.add(_QViews('$c.views', [view], register: c));
@@ -3325,13 +3329,13 @@ class _View {
 
   String _trackFunction(t.ForLoopBlock n, String cast, String inj) {
     final track = n.trackBy;
-    if (track == null) return '(i, item) => item';
+    if (track == null) return 'ngx.trackByItem';
     final ast = _unwrap(track);
     if (ast is e.PropertyRead && ast.receiver is e.ImplicitReceiver) {
-      if (ast.name == n.item.name) return '(i, item) => item';
+      if (ast.name == n.item.name) return 'ngx.trackByItem';
       if (ast.name == r'$index' ||
           n.contextVariables.any((v) => v.name == ast.name && v.value == r'$index')) {
-        return '(i, item) => i';
+        return 'ngx.trackByIndex';
       }
     }
     final names = <String, String>{n.item.name: '$cast(\$\$item)', r'$index': r'$$i'};

@@ -60,7 +60,7 @@ final class _CounterView extends ComponentView<CounterComponent> {
     r.appendChild(host, e4);
     final a1 = r.createComment('');
     r.appendChild(e4, a1);
-    addContainer(_c1 = RepeaterContainer<String>(this, a1, (i, item) => item, (item, i, n) => _ForView0(this, item, i, n)));
+    addContainer(_c1 = RepeaterContainer<String>(this, a1, (i, item) => item, (host, item, i, n) => _ForView0(host as _CounterView, item, i, n)));
   }
 
   @override

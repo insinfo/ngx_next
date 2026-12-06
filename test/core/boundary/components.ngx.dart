@@ -1081,6 +1081,8 @@ final class _ForHostBoundary0 extends ngx.EmbeddedView<_ForHostView> {
   ForHost get ctx => declaration.ctx;
   late final _forcast2 = ngx.caster(() => ctx.items());
   late final ngx.RepeaterContainer<Object?> _c3;
+  @pragma('dart2js:as:trust')
+  static ngx.ForView<ngx.View, Object?> _for4(ngx.View host, Object? item, int i, int n) => _ForHostFor1(host as _ForHostBoundary0, item, i, n);
 
   @override
   void createView() {
@@ -1089,7 +1091,7 @@ final class _ForHostBoundary0 extends ngx.EmbeddedView<_ForHostView> {
     final e0 = appendElement(nr, null, 'ul');
     root(e0);
     final a1 = appendAnchor(nr, e0);
-    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, ($$i, $$item) => ctx.trackFn(_forcast2($$item)), (item, i, n) => _ForHostFor1(this, item, i, n)));
+    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, ($$i, $$item) => ctx.trackFn(_forcast2($$item)), _for4));
   }
 
   @override
@@ -4846,6 +4848,8 @@ final class _BoundaryInForHostView extends ngx.ComponentView<BoundaryInForHost> 
 
   late final _forcast1 = ngx.caster(() => ctx.items());
   late final ngx.RepeaterContainer<Object?> _c2;
+  @pragma('dart2js:as:trust')
+  static ngx.ForView<ngx.View, Object?> _for3(ngx.View host, Object? item, int i, int n) => _BoundaryInForHostFor0(host as _BoundaryInForHostView, item, i, n);
 
   @override
   void createView() {
@@ -4853,7 +4857,7 @@ final class _BoundaryInForHostView extends ngx.ComponentView<BoundaryInForHost> 
     final nr = nodeRenderer;
     final host = hostElement;
     final a0 = appendAnchor(nr, host);
-    addContainer(_c2 = ngx.RepeaterContainer<Object?>(this, a0, (i, item) => item, (item, i, n) => _BoundaryInForHostFor0(this, item, i, n)));
+    addContainer(_c2 = ngx.RepeaterContainer<Object?>(this, a0, ngx.trackByItem, _for3));
   }
 
   @override

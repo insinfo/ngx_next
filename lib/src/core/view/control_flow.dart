@@ -108,7 +108,15 @@ abstract class ForView<P extends View, T> extends EmbeddedView<P> implements _Re
 }
 
 /// Creates a `@for` body view for [item] at [index].
-typedef ForViewFactory<T> = ForView<View, T> Function(T item, int index, int count);
+/// Creates the view of an item of a [RepeaterContainer] hosted by [host]
+/// (generated code passes a static function: no closure per container).
+typedef ForViewFactory<T> = ForView<View, T> Function(View host, T item, int index, int count);
+
+/// The track function of `@for (...; track item)`.
+Object? trackByItem(int index, Object? item) => item;
+
+/// The track function of `@for (...; track $index)`.
+Object? trackByIndex(int index, Object? item) => index;
 
 /// What [RepeaterContainer] reads and writes on its item views ([ForView]s),
 /// without their type arguments: in dart2wasm a cast to `ForView<View, T>`
@@ -202,7 +210,7 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
 
   @override
   ForView<View, T> create(int index, T value) =>
-      container.createItem(value, index, container.views.length);
+      container.createItem(container.hostView, value, index, container.views.length);
 
   @override
   void destroy(ForView<View, T> item) => item.destroyInternal();
