@@ -152,10 +152,18 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   T at(int index) => (container.views[index] as ForView<View, T>).$implicit;
 
   @override
-  void attach(int index, ForView<View, T> item) => container.insert(item, index);
+  void attach(int index, ForView<View, T> item) {
+    container.insert(item, index);
+    // Port of `clearDetachAnimationList`.
+    viewNodeAnimations?.clearViewDetach(item);
+  }
 
   @override
-  ForView<View, T> detach(int index) => container.detach(index) as ForView<View, T>;
+  ForView<View, T> detach(int index) {
+    // Port of `maybeInitDetachAnimationList`.
+    viewNodeAnimations?.initViewDetach(container.views[index]);
+    return container.detach(index) as ForView<View, T>;
+  }
 
   @override
   ForView<View, T> create(int index, T value) =>

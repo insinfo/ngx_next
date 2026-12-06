@@ -5,8 +5,9 @@
 //
 // Prints one JSON object: the initial in-process build time, the rebuild
 // times after template edits of a leaf component, after Dart-only edits of
-// a component class, after an edit of the shared pipes library (imported by
-// every component), and the peak RSS of the process.
+// a component class, after a comment edit and after an API edit (a new
+// public declaration) of the shared pipes library (imported by every
+// component), and the peak RSS of the process.
 import 'dart:convert';
 import 'dart:io';
 
@@ -51,11 +52,25 @@ void main(List<String> args) {
     sharedEdits.add(stats.elapsed.inMicroseconds);
   }
 
+  // An edit of the shared library's API (a new public declaration): every
+  // library importing it must be recompiled.
+  final apiEdits = <int>[];
+  for (var k = 0; k < edits; k++) {
+    _edit(pipes, "@Pipe('shout')", "const int sharedVersion$k = $k;\n\n@Pipe('shout')");
+    final stats = builder.build(changedPaths: {pipes.path});
+    _check(stats, 'shared library API edit');
+    if (stats.recompiledPaths.length < count) {
+      throw StateError('shared library API edit recompiled ${stats.recompiledPaths.length} libraries');
+    }
+    apiEdits.add(stats.elapsed.inMicroseconds);
+  }
+
   stdout.writeln(jsonEncode({
     'initialMicros': initial.elapsed.inMicroseconds,
     'templateEditMicros': templateEdits,
     'classEditMicros': classEdits,
     'sharedEditMicros': sharedEdits,
+    'sharedApiEditMicros': apiEdits,
     'peakRssBytes': ProcessInfo.maxRss,
   }));
 }

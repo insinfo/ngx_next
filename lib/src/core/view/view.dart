@@ -10,6 +10,7 @@
 // emits one typed Dart class per template. Nodes and previous binding values
 // are typed fields, so the Dart AOT/JS/Wasm compilers can inline and unbox
 // them, with no array bounds checks or casts on the hot path.
+import '../animation/interfaces.dart' show ViewAnimationData;
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import '../di/injector.dart';
 import '../di/node_providers.dart';
@@ -192,6 +193,10 @@ abstract class View implements ViewRef, DestroyRef {
 
   /// Listener teardowns, pipe/destroy callbacks.
   List<Teardown>? _cleanup;
+
+  /// `animate.enter` / `animate.leave` animations of the nodes of this view
+  /// (Angular's `LView[ANIMATIONS]`), created by the animate instructions.
+  ViewAnimationData? animationData;
 
   // TODO(transplanted-views): Angular marks views declared in an OnPush
   // component but inserted elsewhere for refresh when their declaration view
@@ -1101,6 +1106,7 @@ class ComponentDef<C> implements RendererType {
     this.hostAttrs = const [],
     this.ngxInit,
     this.debugInfo,
+    this.animations,
   });
 
   final Type type;
@@ -1194,6 +1200,11 @@ class ComponentDef<C> implements RendererType {
 
   /// Static host attributes as name/value pairs.
   final List<String> hostAttrs;
+
+  /// Legacy animation triggers (`@Component.animations`), or null when the
+  /// component declares none.
+  @override
+  final List<Object>? animations;
 
   /// Dev-mode debug metadata (class name, source location, member
   /// accessors for DevTools). Only read by dev-mode code.
@@ -1335,24 +1346,20 @@ Iterable<Object> collectNativeNodes(Object item) sync* {
 /// which precede it (Angular's `collectNativeNodes` walks root container
 /// TNodes as LContainers).
 Iterable<Object> viewNativeNodes(View view) sync* {
-  final containers = view._containers;
   for (final n in view.rootNodes) {
-    if (containers != null && n is! ViewContainer) {
-      final container = _containerAnchoredAt(containers, n);
-      if (container != null) {
-        yield* collectNativeNodes(container);
-        continue;
-      }
-    }
-    yield* collectNativeNodes(n);
+    yield* collectNativeNodes(viewRootItem(view, n));
   }
 }
 
-ViewContainer? _containerAnchoredAt(List<ViewContainer> containers, Object node) {
+/// The root item [node] of [view] as a projectable item: the container of
+/// [view] anchored at [node], if any, else [node].
+Object viewRootItem(View view, Object node) {
+  final containers = view._containers;
+  if (containers == null || node is ViewContainer) return node;
   for (final c in containers) {
     if (identical(c.anchor, node)) return c;
   }
-  return null;
+  return node;
 }
 
 /// A root or projected item whose native nodes change over time, such as an
@@ -2237,16 +2244,25 @@ class ViewContainer {
     final parent = renderer.parentNode(anchor);
     if (parent == null) return; // not rendered (e.g. unprojected content)
     final before = index + 1 < views.length ? _firstNode(views[index + 1]) ?? anchor : anchor;
+    // The view's own renderer (Angular's `lView[RENDERER]` in
+    // `addViewToDOM`), which is the one its animations are registered with.
+    final viewRenderer = view.renderer;
     for (final native in viewNativeNodes(view)) {
-      renderer.insertBefore(parent, native, before);
+      viewRenderer.insertBefore(parent, native, before, true);
     }
+    viewNodeAnimations?.viewInserted(view);
   }
 
   Object? _firstNode(View v) => viewNativeNodes(v).firstOrNull;
 
   void _removeNodes(View view) {
+    // Leave animations defer the removal (Angular's `runLeaveAnimations
+    // WithCallback` in `applyToElementOrContainer`).
+    final animations = viewNodeAnimations;
+    if (animations != null) return animations.removeViewNodes(view);
+    final viewRenderer = view.renderer;
     for (final native in viewNativeNodes(view)) {
-      renderer.removeChild(renderer.parentNode(native), native);
+      viewRenderer.removeChild(viewRenderer.parentNode(native), native);
     }
   }
 
@@ -2254,10 +2270,15 @@ class ViewContainer {
     final cur = views.indexOf(view);
     if (cur < 0 || cur == newIndex) return;
     views.removeAt(cur);
+    // A move is a detach followed by an attach: leave animations queued by
+    // the detach are dropped by the attach.
+    final animations = viewNodeAnimations;
+    animations?.initViewDetach(view);
     _removeNodes(view);
     final i = newIndex > views.length ? views.length : newIndex;
     views.insert(i, view);
     _insertNodes(view, i);
+    animations?.clearViewDetach(view);
     _queriesChanged(view);
   }
 
@@ -2305,6 +2326,32 @@ class ViewContainer {
     if (own != null) setQueriesDirty(own);
   }
 }
+
+/// Hooks of the `animate.enter` / `animate.leave` runtime into view
+/// insertion and removal (Angular's `NodeAnimationRuntime` and
+/// `ViewDetachAnimationRuntime` of render3/node_animations.ts).
+abstract class ViewNodeAnimations {
+  /// The root nodes of [view] were inserted into the DOM: re-queues their
+  /// enter animations and cancels leave animations of re-inserted nodes.
+  void viewInserted(View view);
+
+  /// Removes the root nodes of [view] from the DOM once the leave
+  /// animations of the nodes being removed completed.
+  void removeViewNodes(View view);
+
+  /// [view] is detached to be attached again (a move): starts tracking the
+  /// leave animations its detach queues.
+  void initViewDetach(View view);
+
+  /// [view] was attached again: drops the leave animations queued by its
+  /// detach.
+  void clearViewDetach(View view);
+}
+
+/// Installed by the first `animate.enter` / `animate.leave` instruction
+/// (Angular's `enableAnimationRuntimeSupport`); null until then, so
+/// applications without these bindings pay nothing.
+ViewNodeAnimations? viewNodeAnimations;
 
 /// Port of `requiresRefreshOrTraversal`.
 bool requiresRefreshOrTraversal(View view) =>

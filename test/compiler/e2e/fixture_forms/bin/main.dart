@@ -58,6 +58,8 @@ class TestEvent implements DomEvent {
   @override
   num? get clientY => null;
   @override
+  int? get button => null;
+  @override
   void preventDefault() => prevented = true;
   @override
   void stopPropagation() {}

@@ -17,6 +17,9 @@ dart run -Dngx.prod=true benchmark/runtime/vm.dart [--iterations 15] [--warmup 5
 
 # Runtime, headless Chrome, DOM renderer (dart2js -O4 and dart2wasm, prod mode).
 dart run benchmark/runtime/browser.dart [--compilers dart2js,dart2wasm] [--iterations 15] [--warmup 5] [--chrome <path>]
+
+# Sass (the Dart Sass 1.108.2 port): one stylesheet, cold and warm compiles.
+dart run benchmark/sass/compile_bench.dart <bootstrap>/scss/bootstrap.scss [--load-path <dir>] [--runs 10] [--style compressed] [--async]
 ```
 
 ## Compiler benchmark
@@ -64,7 +67,9 @@ That is the form `dart pub global activate` installs; pass `--jit` to use
   5 edits. Three kinds of edit are measured:
   - a template edit in a leaf component;
   - a Dart-only edit in a component class;
-  - an edit to the shared pipes library that every component imports.
+  - a comment edit of the shared pipes library that every component
+    imports (its API does not change);
+  - an API edit of that library (a new public declaration).
 
   Its peak RSS includes the initial build.
 
@@ -75,11 +80,11 @@ Peak RSS comes from `/usr/bin/time -l` on macOS or `-v` on Linux.
 Apple M-series, 10 cores, macOS, Dart 3.6.2, AOT `ngx`
 (`dart run benchmark/compiler/build_bench.dart`):
 
-| Components | Source | Cold build (wall / reported) | Cold peak RSS | No-op build | Incremental: template edit | Incremental: class edit | Incremental: shared library edit | Watch peak RSS |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 100 | 106 files, 254 KB | 86 ms / 70 ms | 64 MB | 76 ms | 2.6 ms | 2.2 ms | 25 ms | 66 MB |
-| 1,000 | 1,006 files, 2.5 MB | 616 ms / 600 ms | 152 MB | 520 ms | 8.6 ms | 8.7 ms | 244 ms | 195 MB |
-| 5,000 | 5,006 files, 12.4 MB | 2.99 s / 2.97 s | 537 MB | 2.75 s | 38 ms | 37 ms | 1.28 s | 607 MB |
+| Components | Source | Cold build (wall / reported) | Cold peak RSS | No-op build | Incremental: template edit | Incremental: class edit | Incremental: shared library edit | Incremental: shared library API edit | Watch peak RSS |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 106 files, 254 KB | 96 ms / 78 ms | 65 MB | 82 ms | 2.9 ms | 2.6 ms | 0.8 ms | 28 ms | 67 MB |
+| 1,000 | 1,006 files, 2.5 MB | 660 ms / 642 ms | 153 MB | 660 ms | 16 ms | 11 ms | 7.3 ms | 367 ms | 195 MB |
+| 5,000 | 5,006 files, 12.4 MB | 3.08 s / 3.06 s | 540 MB | 2.79 s | 38 ms | 38 ms | 36 ms | 1.37 s | 618 MB |
 
 What the numbers show:
 
@@ -96,12 +101,14 @@ What the numbers show:
     invalidates the libraries that read it.
   - The generated code and diagnostics of every other library are reused
     without touching the disk.
-  - A leaf edit therefore recompiles the leaf and its importers. An edit to
-    the shared pipes library, which every component imports, still
-    recompiles the whole app.
-  - `TODO(compiler)`: like ngtsc's semantic dependency graph, skip the
-    dependents of a library whose observable shape did not change (for
-    example an edit inside a function body).
+  - Like ngtsc's semantic dependency graph, the dependents are recompiled
+    only when the *shape* of a changed library changed
+    (`Program.shapeOf`: directives, declarations, signatures, field
+    initializers, annotations; not function bodies, comments or
+    positions). An edit inside a function body, or a comment, recompiles
+    only the edited library, even when every component imports it.
+  - An API edit of a library every component imports still recompiles the
+    whole app (the "shared library API edit" column).
 
 ### Angular ngc comparison
 
@@ -130,18 +137,21 @@ load):
 
 | Components | ngc cold | ngx cold | Speed-up | ngc peak RSS | ngx peak RSS | Memory |
 |---:|---:|---:|---:|---:|---:|---:|
-| 100 | 1.38 s | 86 ms | 16x | 539 MB | 64 MB | 8.4x less |
-| 1,000 | 6.53 s | 616 ms | 10.6x | 1,478 MB | 152 MB | 9.7x less |
-| 5,000 | 31.5 s | 2.99 s | 10.5x | 4,029 MB | 537 MB | 7.5x less |
+| 100 | 1.38 s | 96 ms | 14x | 539 MB | 65 MB | 8.3x less |
+| 1,000 | 6.53 s | 660 ms | 9.9x | 1,478 MB | 153 MB | 9.7x less |
+| 5,000 | 31.5 s | 3.08 s | 10.2x | 4,029 MB | 540 MB | 7.5x less |
 
 | Components | ngc no-op | ngx no-op | ngc edit (template / class / shared) | ngx watch edit (template / class / shared) |
 |---:|---:|---:|---:|---:|
-| 100 | 1.38 s | 76 ms | 1.90 s / 1.38 s / 1.36 s | 2.6 ms / 2.2 ms / 25 ms |
-| 1,000 | 6.43 s | 520 ms | 6.71 s / 6.70 s / 7.07 s | 8.6 ms / 8.7 ms / 244 ms |
-| 5,000 | 42.9 s | 2.75 s | 61.2 s / 32.1 s / 31.0 s | 38 ms / 37 ms / 1.28 s |
+| 100 | 1.38 s | 82 ms | 1.90 s / 1.38 s / 1.36 s | 2.9 ms / 2.6 ms / 0.8 ms |
+| 1,000 | 6.43 s | 660 ms | 6.71 s / 6.70 s / 7.07 s | 16 ms / 11 ms / 7.3 ms |
+| 5,000 | 42.9 s | 2.79 s | 61.2 s / 32.1 s / 31.0 s | 38 ms / 38 ms / 36 ms |
 
 - Cold builds: `ngx` is about 10x faster than `ngc` from 1,000
   components up, and needs 7.5–10x less memory.
+- The shared edit of both benchmarks is a comment in the shared pipes file
+  (no API change), which `ngx watch` handles by recompiling that file
+  only.
 - The ngc edit numbers are new processes reusing `.tsbuildinfo`, not a
   watch session (see above), so they are not directly comparable with
   `ngx watch`. They show that a TypeScript incremental build does not help

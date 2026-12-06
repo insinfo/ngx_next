@@ -95,6 +95,8 @@ class FakeEvent implements DomEvent {
   @override
   num? get clientY => null;
   @override
+  int? get button => null;
+  @override
   void preventDefault() => prevented = true;
   @override
   void stopPropagation() {}
@@ -147,9 +149,9 @@ class FakeRenderer extends Renderer {
   @override
   void appendChild(Object parent, Object newChild) => throw UnimplementedError();
   @override
-  void insertBefore(Object parent, Object newChild, Object? refChild) => throw UnimplementedError();
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) => throw UnimplementedError();
   @override
-  void removeChild(Object? parent, Object oldChild) => throw UnimplementedError();
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) => throw UnimplementedError();
   @override
   Object selectRootElement(Object selectorOrNode, {bool preserveContent = false}) => throw UnimplementedError();
   @override
