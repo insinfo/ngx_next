@@ -60,11 +60,10 @@ export 'src/evaluation_context.dart' show warn;
 /// * Each load path specified in the `SASS_PATH` environment variable, which
 ///   should be semicolon-separated on Windows and colon-separated elsewhere.
 ///
-/// * `package:` resolution using [packageResolver], which is a
-///   [`PackageConfig`][] from the `package_resolver` package. Note that
-///   this is a shorthand for adding a [PackageImporter] to [importers].
-///
-/// [`PackageConfig`]: https://pub.dev/documentation/package_config/latest/package_config.package_config/PackageConfig-class.html
+/// * `package:` resolution using [packageResolver], a [PackageUriResolver].
+///   Note that this is a shorthand for adding a [PackageImporter] to
+///   [importers]. (ngx_next: upstream takes a `PackageConfig` from the
+///   `package_config` package instead.)
 ///
 /// Dart functions that can be called from Sass may be passed using [functions].
 /// Each [Callable] defines a top-level function that will be invoked when the
@@ -164,11 +163,10 @@ CompileResult compileToResult(
 /// * Each load path specified in the `SASS_PATH` environment variable, which
 ///   should be semicolon-separated on Windows and colon-separated elsewhere.
 ///
-/// * `package:` resolution using [packageResolver], which is a
-///   [`PackageConfig`][] from the `package_resolver` package. Note that
-///   this is a shorthand for adding a [PackageImporter] to [importers].
-///
-/// [`PackageConfig`]: https://pub.dev/documentation/package_config/latest/package_config.package_config/PackageConfig-class.html
+/// * `package:` resolution using [packageResolver], a [PackageUriResolver].
+///   Note that this is a shorthand for adding a [PackageImporter] to
+///   [importers]. (ngx_next: upstream takes a `PackageConfig` from the
+///   `package_config` package instead.)
 ///
 /// Dart functions that can be called from Sass may be passed using [functions].
 /// Each [Callable] defines a top-level function that will be invoked when the

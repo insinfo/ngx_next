@@ -88,11 +88,10 @@ final class AsyncImportCache {
   /// * Each load path specified in the `SASS_PATH` environment variable, which
   ///   should be semicolon-separated on Windows and colon-separated elsewhere.
   ///
-  /// * `package:` resolution using [packageResolver]. ngx_next: upstream
-  /// takes a `PackageConfig` from the `package_config` package. Note that
-  ///   this is a shorthand for adding a [PackageImporter] to [importers].
-  ///
-  /// [`PackageConfig`]: https://pub.dev/documentation/package_config/latest/package_config.package_config/PackageConfig-class.html
+  /// * `package:` resolution using [packageResolver], a [PackageUriResolver].
+  ///   Note that this is a shorthand for adding a [PackageImporter] to
+  ///   [importers]. (ngx_next: upstream takes a `PackageConfig` from the
+  ///   `package_config` package instead.)
   AsyncImportCache({
     Iterable<AsyncImporter>? importers,
     Iterable<String>? loadPaths,
