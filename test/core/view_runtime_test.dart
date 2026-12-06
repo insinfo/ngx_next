@@ -79,7 +79,7 @@ final class _CounterView extends ComponentView<CounterComponent> {
     _c1.update(ctx.items());
   }
 
-  View _createIf0(int branch) => branch == 0 ? _IfView0(this, 'big') : _IfView0(this, 'small');
+  View _createIf0(View host, int branch) => branch == 0 ? _IfView0(this, 'big') : _IfView0(this, 'small');
 }
 
 final class _IfView0 extends EmbeddedView<_CounterView> {
@@ -159,7 +159,7 @@ final class _EffectHostView extends ComponentView<EffectHostComponent> {
   }
 
   @override
-  void updateView() => _c0.update(ctx.show() ? 0 : -1, (_) => _EffectIfView(this));
+  void updateView() => _c0.update(ctx.show() ? 0 : -1, (_, __) => _EffectIfView(this));
 }
 
 final class _EffectIfView extends EmbeddedView<_EffectHostView> {

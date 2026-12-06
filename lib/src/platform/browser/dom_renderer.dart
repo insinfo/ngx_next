@@ -201,8 +201,14 @@ class DomRenderer extends Renderer {
   @override
   @pragma('dart2js:as:trust')
   void removeStyle(Object el, String style, [int flags = 0]) {
+    final element = el as web.HTMLElement;
+    // Without a `style` attribute the element has no inline declaration to
+    // remove (CSSOM writes are reflected in the attribute), and
+    // removeProperty is not free even then: a binding to an empty value on
+    // a new element (half of the cells of a striped table) skips it.
+    if (!element.hasAttribute('style')) return;
     if (style.startsWith('--')) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
-    (el as web.HTMLElement).style.removeProperty(style);
+    element.style.removeProperty(style);
   }
 
   @override
@@ -229,9 +235,6 @@ class DomRenderer extends Renderer {
 
   @override
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
-    // Like Zone.js' patched addEventListener: the listener runs in the zone
-    // that registered it (the Angular zone, as an event task).
-    callback = bindEventListenerToZone(callback);
     final web.EventTarget t = target is String
         ? switch (target) {
             'window' => web.window,
@@ -240,21 +243,28 @@ class DomRenderer extends Renderer {
             _ => target as web.EventTarget,
           }
         : target as web.EventTarget;
+    // Like Zone.js' patched addEventListener: the listener runs in the zone
+    // that registered it (the Angular zone, as an event task).
+    final zoned = bindEventListenerToZone(callback);
     final key = parseKeyEventName(eventName);
-    final JSFunction listener;
-    final String domEvent;
-    if (key != null) {
-      domEvent = key.domEventName;
-      listener = ((web.Event e) {
+    // The closures are built by separate functions so that they capture
+    // final parameters only (no shared context object per listener).
+    return key == null
+        ? _addListener(t, eventName, _eventListener(zoned))
+        : _addListener(t, key.domEventName, _keyEventListener(zoned, key.fullKey));
+  }
+
+  static JSFunction _eventListener(void Function(DomEvent event) callback) =>
+      ((web.Event e) => callback(BrowserDomEvent(e))).toJS;
+
+  static JSFunction _keyEventListener(void Function(DomEvent event) callback, String fullKey) => ((web.Event e) {
         final ev = BrowserDomEvent(e);
-        if (matchEventFullKeyCode(ev, key.fullKey)) callback(ev);
+        if (matchEventFullKeyCode(ev, fullKey)) callback(ev);
       }).toJS;
-    } else {
-      domEvent = eventName;
-      listener = ((web.Event e) => callback(BrowserDomEvent(e))).toJS;
-    }
-    t.addEventListener(domEvent, listener);
-    return () => t.removeEventListener(domEvent, listener);
+
+  static void Function() _addListener(web.EventTarget target, String domEvent, JSFunction listener) {
+    target.addEventListener(domEvent, listener);
+    return () => target.removeEventListener(domEvent, listener);
   }
 
   @override
