@@ -20,7 +20,10 @@ starts over from current Angular sources and is designed around a few goals:
   `@defer`/`@let`/`@boundary`, DI, pipes, directives, host bindings, queries, content projection,
   view encapsulation, SSR and hydration.
 - **Faster than Angular TypeScript.** The goal is shorter compile times and lower memory use, both
-  while compiling and at runtime.
+  while compiling and at runtime. Not there yet for compiling: `ngx build` alone is much faster
+  than `ngc`, but it does not type-check, and a cold type-checked build (`ngx build` + `dart analyze`)
+  or a production JavaScript build is still slower than Angular's (see
+  [End-to-end pipelines](benchmark/README.md#end-to-end-pipelines)).
 - **No build_runner, no analyzer.** The `ngx` CLI uses its own lightweight Dart
   scanner and reads only the declarations it needs. It produces plain `*.ngx.dart`
   libraries that `dart run`, `dart compile js` / `wasm` and `dart compile exe` consume directly.
@@ -50,7 +53,11 @@ Instead of Ivy's instruction arrays (`LView`/`TView`), each template compiles to
 **typed Dart class**. Its fields hold the DOM nodes and previous binding values, and it
 has `createView()`/`updateView()` methods. Dart's type inference gives template
 variables (`@for` items, `@if ... as x`, `@let`) their static types, so the
-Dart compiler type-checks templates without a separate type checker.
+Dart tools type-check templates without a separate type checker. `ngx` itself
+checks template structure (syntax, unknown elements, properties and pipes) but
+not types: type errors in template expressions are reported by `dart analyze`,
+the analysis server, `dart compile` or `ngx serve`, in the generated
+`.ngx.dart` file (see [benchmark/README.md](benchmark/README.md#what-each-tool-does)).
 
 The runtime ports Angular's change-detection semantics as they are:
 - the `RefreshView`/`HasChildViewsToRefresh`/`Dirty` flags;
@@ -396,7 +403,6 @@ Done or mostly done:
 
 In progress or not started:
 - [ ] Forms (classic and signal forms)
-- [ ] Benchmark numbers against Angular `ngc` (the script exists; it needs Node.js)
 
 ## Development
 
