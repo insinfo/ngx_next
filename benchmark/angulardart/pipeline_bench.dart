@@ -323,13 +323,14 @@ Future<void> _angular(int size, Set<String> steps, int runs, int edits, Map<Stri
     for (var r = 0; r < runs; r++) {
       if (cliCache.existsSync()) cliCache.deleteSync(recursive: true);
       final serve = await _Session.start('node', [ng, 'serve', '--port', '0', '--no-open'], app);
+      final result = <String, Object?>{};
       try {
         final initial = await serve.waitFor(complete.hasMatch, timeout: const Duration(minutes: 30));
         if (initial.line.contains('failed')) throw StateError('ng serve initial build failed:\n${serve.transcript}');
-        final result = <String, Object?>{
+        result.addAll({
           'initialWallMillis': _millis(initial.time),
           'initialReportedMillis': double.parse(complete.firstMatch(initial.line)!.group(2)!) * 1000,
-        };
+        });
         if (r == 0) {
           result['edits'] = await _edits(serve, _tsEdits(app, size), edits, (l) {
             final m = complete.firstMatch(l);
@@ -344,8 +345,16 @@ Future<void> _angular(int size, Set<String> steps, int runs, int edits, Map<Stri
       } on StateError catch (e) {
         // ng serve can exceed Node's heap at 5,000 components (as ngc --watch).
         final message = '$e';
-        sessions.add({'error': RegExp(r'FATAL ERROR: .*').firstMatch(message)?.group(0) ?? message.split('\n').first});
-        _log('  dev: ng serve failed: ${sessions.last['error']}');
+        final log = File('${_work.path}/ng_serve_${size}_failure.log')..writeAsStringSync(message);
+        await serve.stop();
+        sessions.add({
+          ...result,
+          'error': RegExp(r'FATAL ERROR: .*').firstMatch(message)?.group(0) ?? message.split('\n').first,
+          'transcript': log.path,
+          'peakRssBytes': serve.peakRss,
+        });
+        _log('  dev: ng serve failed: ${sessions.last['error']} (transcript: ${log.path}; before the failure: '
+            '${jsonEncode({...result, 'transcript': null})})');
         break;
       } finally {
         await serve.stop();
