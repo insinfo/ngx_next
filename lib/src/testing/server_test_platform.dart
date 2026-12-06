@@ -218,6 +218,7 @@ class TestDomEvent implements DomEvent {
       this.shiftKey = false,
       this.clientX,
       this.clientY,
+      this.button,
       this.bubbles = true});
 
   @override
@@ -240,6 +241,8 @@ class TestDomEvent implements DomEvent {
   final num? clientX;
   @override
   final num? clientY;
+  @override
+  final int? button;
 
   /// Whether the event propagates to the ancestors of its target.
   final bool bubbles;

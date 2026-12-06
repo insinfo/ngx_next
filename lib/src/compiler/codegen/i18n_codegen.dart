@@ -619,7 +619,7 @@ extension _I18nView on _View {
   String? _i18nAttrMapCode(List<t.TextAttribute> attributes) {
     final attrs = [
       for (final a in attributes)
-        if (!_View._isI18nAttr(a.name)) a,
+        if (!_View._isI18nAttr(a.name) && !_View._isAnimateAttr(a.name)) a,
     ];
     if (attrs.isEmpty) return null;
     final translated = attrs.any((a) => a.i18n is i18n.Message);

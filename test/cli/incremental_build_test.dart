@@ -22,9 +22,31 @@ const _childHtml = '<header><ng-content select="h1"></ng-content></header><ng-co
 
 const _leaf = """
 import 'package:ngx_next/core.dart';
+import 'util.dart';
 
 @Component(selector: 'app-leaf', template: '<i>leaf</i>')
-class LeafComponent {}
+class LeafComponent {
+  String label() {
+    return greet('leaf');
+  }
+}
+""";
+
+/// A plain library every component of the app reaches.
+const _util = """
+part 'util_part.dart';
+
+String greet(String name) {
+  return 'hello ' + name;
+}
+""";
+
+const _utilPart = """
+part of 'util.dart';
+
+int twice(int x) {
+  return x * 2;
+}
 """;
 
 const _app = """
@@ -67,6 +89,8 @@ Directory _setUpPackage() => setUpPackage({
       'lib/child.dart': _child,
       'lib/child.html': _childHtml,
       'lib/leaf.dart': _leaf,
+      'lib/util.dart': _util,
+      'lib/util_part.dart': _utilPart,
       'lib/app.dart': _app,
       'lib/other.dart': _other,
       'lib/waiting.dart': _waiting,
@@ -84,7 +108,7 @@ void main() {
 
   /// Generated outputs of a fresh full build, by file name.
   Map<String, String> fullBuildOutputs() {
-    final b = Builder(BuildOptions(root: dir, dirs: const ['lib'], printDiagnostics: false));
+    final b = Builder(BuildOptions(root: dir, dirs: const ['lib'], printDiagnostics: false, useCache: false));
     final stats = b.build();
     expect(stats.writtenFiles, 0, reason: 'incremental outputs equal a full build: ${stats.writtenPaths}');
     return {
@@ -101,7 +125,8 @@ void main() {
 
   test('a full build compiles every library', () {
     final stats = builder.build();
-    expect(names(stats.recompiledPaths), ['app.dart', 'child.dart', 'leaf.dart', 'other.dart', 'waiting.dart']);
+    expect(names(stats.recompiledPaths),
+        ['app.dart', 'child.dart', 'leaf.dart', 'other.dart', 'util.dart', 'util_part.dart', 'waiting.dart']);
     expect(stats.compiledLibraries, 5);
     expect(stats.diagnostics.map((d) => d.code), isNotEmpty, reason: 'LaterComponent is unresolved');
   });
@@ -180,5 +205,64 @@ void main() {
     expect(names(stats.recompiledPaths), ['app.dart', 'leaf.dart']);
     expect(names(stats.deletedPaths), ['leaf.ngx.dart']);
     expect(stats.diagnostics, isNotEmpty, reason: 'LeafComponent is no longer a component');
+  });
+
+  group('semantic dependencies', () {
+    test('a body edit recompiles only the edited library', () {
+      builder.build();
+      edit('lib/util.dart', (s) => s.replaceFirst("'hello '", "'hi '"));
+      final stats = builder.build(changedPaths: {path('lib/util.dart')});
+      expect(names(stats.recompiledPaths), ['util.dart']);
+      expect(stats.writtenPaths, isEmpty);
+      fullBuildOutputs();
+    });
+
+    test('a body edit in a component recompiles only its library', () {
+      builder.build();
+      edit('lib/leaf.dart', (s) => s.replaceFirst("greet('leaf')", "greet('leaf') + '!'"));
+      final stats = builder.build(changedPaths: {path('lib/leaf.dart')});
+      expect(names(stats.recompiledPaths), ['leaf.dart']);
+      fullBuildOutputs();
+    });
+
+    test('a signature edit recompiles the dependents', () {
+      builder.build();
+      edit('lib/util.dart', (s) => s.replaceFirst('String greet(String name)', 'String greet(Object name)'));
+      final stats = builder.build(changedPaths: {path('lib/util.dart')});
+      expect(names(stats.recompiledPaths), ['app.dart', 'leaf.dart', 'util.dart']);
+      fullBuildOutputs();
+    });
+
+    test('a new top-level declaration recompiles the dependents', () {
+      builder.build();
+      edit('lib/util.dart', (s) => '$s\nconst String extra = "x";\n');
+      final stats = builder.build(changedPaths: {path('lib/util.dart')});
+      expect(names(stats.recompiledPaths), ['app.dart', 'leaf.dart', 'util.dart']);
+    });
+
+    test('a body edit in a part recompiles its library only', () {
+      builder.build();
+      edit('lib/util_part.dart', (s) => s.replaceFirst('x * 2', 'x + x'));
+      final stats = builder.build(changedPaths: {path('lib/util_part.dart')});
+      expect(names(stats.recompiledPaths), ['util.dart', 'util_part.dart']);
+      edit('lib/util_part.dart', (s) => s.replaceFirst('int twice(int x)', 'num twice(num x)'));
+      final changed = builder.build(changedPaths: {path('lib/util_part.dart')});
+      expect(names(changed.recompiledPaths), ['app.dart', 'leaf.dart', 'util.dart', 'util_part.dart']);
+      fullBuildOutputs();
+    });
+
+    test('after a body-only edit, later edits still see the new library', () {
+      builder.build();
+      edit('lib/util.dart', (s) => s.replaceFirst("'hello '", "'hi '"));
+      builder.build(changedPaths: {path('lib/util.dart')});
+      // The dependents' namespaces were refreshed: a later change that
+      // recompiles them resolves the current declarations.
+      edit('lib/leaf.dart', (s) => s.replaceFirst('<i>leaf</i>', '<i>{{ label() }}</i>'));
+      final stats = builder.build(changedPaths: {path('lib/leaf.dart')});
+      expect([for (final d in stats.diagnostics) if (d.library.uri.path.endsWith('leaf.dart')) d], isEmpty);
+      expect(names(stats.recompiledPaths), ['app.dart', 'leaf.dart']);
+      expect(File(path('lib/leaf.ngx.dart')).readAsStringSync(), contains('label()'));
+      fullBuildOutputs();
+    });
   });
 }
