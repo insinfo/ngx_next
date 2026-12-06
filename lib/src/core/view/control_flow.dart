@@ -21,10 +21,22 @@ import 'view.dart';
 /// Generated code calls [update] with the index of the branch that should be
 /// displayed (or -1 for none) and a factory creating that branch's view.
 class ConditionalContainer extends ViewContainer {
-  ConditionalContainer(super.hostView, super.anchor, [this.factory]);
+  ConditionalContainer(super.hostView, super.anchor, [this.factory, this.branchAnchors]);
 
   /// Creates the view of a branch (generated per block).
   final View Function(int branch)? factory;
+
+  /// One anchor per branch, when the branches are rendered at different
+  /// places: the branches of a block inside an i18n message are placed by
+  /// the translation (Angular renders each `@if` / `@case` branch in the
+  /// container of its own template).
+  final List<Object>? branchAnchors;
+
+  @override
+  Object get anchor {
+    final anchors = branchAnchors;
+    return anchors == null || _activeBranch < 0 ? super.anchor : anchors[_activeBranch];
+  }
 
   /// Switches to [branch] using [factory].
   @pragma('vm:prefer-inline')

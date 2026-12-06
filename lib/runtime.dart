@@ -15,10 +15,14 @@ export 'src/core/render/renderer.dart' show Renderer, DomEvent, DomEventTarget, 
 export 'src/core/view/change_detection_scheduler.dart' show NotificationSource;
 export 'src/core/view/control_flow.dart';
 export 'src/core/defer/defer.dart' show DeferBlock, DeferBlockDetails, DeferBlockState;
+export 'src/core/i18n/i18n.dart' show I18nBlock, I18nMessage, I18nTarget, i18nLocale;
+export 'src/core/i18n/i18n_postprocess.dart' show i18nPostprocess;
 export 'src/core/view/js_semantics.dart';
 export 'src/core/view/list_reconciliation.dart' show TrackByFunction;
 export 'src/core/view/view.dart';
 export 'src/core/view/query.dart';
 export 'src/core/di/injector.dart' show InjectionToken, Provider, ValueProvider, FactoryProvider, ExistingProvider, ClassProvider;
 export 'src/core/signals/api.dart' show WritableSignal;
+export 'src/localize/localize.dart' show $localize;
+export 'src/localize/messages.dart' show TemplateStringsArray;
 export 'src/core/signals/primitives/graph.dart' show setActiveConsumer;

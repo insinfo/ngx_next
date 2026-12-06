@@ -32,7 +32,9 @@ abstract final class RuntimeErrorCode {
   static const int invalidToDateConversion = 2311;
 
   // Core codes (packages/core/src/errors.ts) used by the ported core pieces.
+  static const int invalidI18nStructure = 700;
   static const int missingLocaleData = 701;
+  static const int unparsableIcuExpression = 702;
   static const int invalidDifferInput = 900;
   static const int noSupportingDifferFactory = 901;
 }
