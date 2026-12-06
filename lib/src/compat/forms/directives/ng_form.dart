@@ -76,10 +76,6 @@ import 'shared.dart' show setUpControl, setUpControlGroup, composeValidators;
     ExistingProvider(ControlContainer, NgForm),
   ],
   exportAs: 'ngForm',
-  // Inherited from AbstractNgForm / AbstractForm in ngforms (see the
-  // TODO(compat) of AbstractForm).
-  inputs: ['disabled: ngDisabled'],
-  host: {'(submit)': r'onSubmit($event)', '(reset)': r'onReset($event)'},
 )
 class NgForm extends AbstractNgForm<ControlGroup> {
   NgForm(
@@ -88,14 +84,6 @@ class NgForm extends AbstractNgForm<ControlGroup> {
   ) : super(changeDetectorRef) {
     form = ControlGroup({}, composeValidators(validators));
   }
-
-  @override
-  @Output()
-  Stream<ControlGroup> get ngSubmit => super.ngSubmit;
-
-  @override
-  @Output()
-  Stream<ControlGroup> get ngBeforeSubmit => super.ngBeforeSubmit;
 
   @override
   ControlGroup createGroup(NgControlGroup dir) => ControlGroup({});
@@ -115,8 +103,7 @@ abstract class AbstractNgForm<T extends AbstractControlGroup<dynamic>> extends A
   @override
   T? form;
 
-  /// The `ngDisabled` input (declared by the concrete directives, see the
-  /// TODO(compat) of [AbstractForm]).
+  @Input('ngDisabled')
   set disabled(bool? isDisabled) {
     toggleDisabled(isDisabled!);
   }

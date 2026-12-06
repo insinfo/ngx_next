@@ -13,14 +13,6 @@ import 'package:test/test.dart';
 import 'ng_model_test.ngx.dart';
 import 'util.dart';
 
-// TODO(compat): ngx_next creates a component before the other directives of
-// its host element are registered in the element injector, so a component
-// injecting a directive of its own host element (here `NgControl`, provided
-// by `NgModel`) fails with NG0201; Angular and AngularDart resolve such
-// dependencies lazily. Unskip once the view generator registers the sibling
-// directive factories before creating the component.
-const _componentInjectsHostDirective =
-    'ngx_next cannot inject the directives of a component host element into the component yet';
 
 void main() {
   registerTestBedHooks(setUp, tearDown);
@@ -57,7 +49,7 @@ void main() {
     });
   });
 
-  group('NgModelWithNgDisabledTest', skip: _componentInjectsHostDirective, () {
+  group('NgModelWithNgDisabledTest', () {
     late ComponentFixture<NgModelWithNgDisabledTestComponent> fixture;
     late NgModelWithNgDisabledTestComponent component;
 
@@ -109,7 +101,7 @@ void main() {
 
   // ngdart's dev-mode `checkBinding` (`UnstableExpressionError`) is
   // ngx_next's dev-mode checkNoChanges pass (NG0100).
-  test('throws when violating the checkBinding contract', skip: _componentInjectsHostDirective, () async {
+  test('throws when violating the checkBinding contract', () async {
     final fixture = await create(NgModelWithCheckBindingTestNgDef);
     expect(fixture.componentInstance.value, isNull);
 

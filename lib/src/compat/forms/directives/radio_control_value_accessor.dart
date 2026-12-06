@@ -78,9 +78,6 @@ class RadioButtonState {
   providers: [radioValueAccessor],
   host: {
     '(change)': 'changeHandler()',
-    // TODO(compat): inherited from TouchHandler in ngforms; drop once the ngx
-    // compiler merges the member metadata of mixins.
-    '(blur)': 'touchHandler()',
   },
 )
 class RadioControlValueAccessor extends Object

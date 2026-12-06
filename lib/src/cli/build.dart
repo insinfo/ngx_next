@@ -352,11 +352,12 @@ class Builder {
           continue;
         }
         _dirty = true;
-        final (compiled, content) = _compile(lib);
+        final (compiled, content, companion) = _compile(lib);
         output = _outputs[f.path] = compiled;
         stats.recompiledPaths.add(f.path);
         if (content != null) {
           _writeGenerated(compiled, content, stats);
+          _writeCompanion(compiled, companion, stats);
         } else {
           // Remove the generated file of a source that no longer has
           // annotations (detected against the discovered path: the resolved
@@ -496,7 +497,7 @@ class Builder {
 
   /// Compiles [lib], recording the resources it reads and the translation
   /// diagnostics of its messages. Returns its output and generated code.
-  (LibraryOutput, String?) _compile(LibraryNode lib) {
+  (LibraryOutput, String?, String?) _compile(LibraryNode lib) {
     final result = CompileResult();
     final resources = _program.resourceReads = <String>{};
     final GeneratedFile? file;
@@ -515,7 +516,8 @@ class Builder {
     }
     return (
       LibraryOutput(lib.uri, file?.path, null, result.diagnostics, translationDiagnostics, resources),
-      file?.content
+      file?.content,
+      file?.companion
     );
   }
 
@@ -540,6 +542,32 @@ class Builder {
         : FileRecord.unknown;
   }
 
+  /// Writes (or, when [content] is null, deletes) the `.template.dart`
+  /// library generated next to the source of [output] for AngularDart
+  /// compatibility, and records it.
+  static void _writeCompanion(LibraryOutput output, String? content, BuildStats stats) {
+    final path = NgxCompiler.templatePathFor(output.generatedPath!);
+    if (content == null) {
+      output.companion = null;
+      _deleteGenerated(path, stats);
+      return;
+    }
+    final bytes = utf8.encode(content);
+    final out = File(path);
+    final st = out.statSync();
+    if (st.type == FileSystemEntityType.file && st.size == bytes.length && _sameBytes(out.readAsBytesSync(), bytes)) {
+      output.companion = FileRecord(_millis(st), st.size, Fingerprint.ofBytes(bytes));
+      return;
+    }
+    out.writeAsBytesSync(bytes);
+    stats.writtenFiles++;
+    stats.writtenPaths.add(path);
+    final written = out.statSync();
+    output.companion = written.size == bytes.length
+        ? FileRecord(_millis(written), written.size, Fingerprint.ofBytes(bytes))
+        : FileRecord.unknown;
+  }
+
   static bool _sameBytes(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -551,6 +579,7 @@ class Builder {
   static const String _generatedHeader = '// GENERATED CODE - DO NOT MODIFY BY HAND.';
 
   static void _deleteGenerated(String path, BuildStats stats) {
+    if (path.endsWith('.ngx.dart')) _deleteGenerated(NgxCompiler.templatePathFor(path), stats);
     final g = File(path);
     if (_isGenerated(g)) {
       g.deleteSync();
@@ -785,11 +814,19 @@ class Builder {
       if (output.generatedPath case final g?) {
         final record = output.generated;
         final current = record == null ? null : _verify(g, record);
-        if (current == null) {
+        final companion = output.companion;
+        final currentCompanion = companion == null ? null : _verify(NgxCompiler.templatePathFor(g), companion);
+        if (current == null || (companion != null && currentCompanion == null)) {
           forced.add(path);
-        } else if (!identical(current, record)) {
-          output.generated = current;
-          _dirty = true;
+        } else {
+          if (!identical(current, record)) {
+            output.generated = current;
+            _dirty = true;
+          }
+          if (companion != null && !identical(currentCompanion, companion)) {
+            output.companion = currentCompanion;
+            _dirty = true;
+          }
         }
       } else if (_isGenerated(File(NgxCompiler.generatedPathFor(path)))) {
         // A stale generated library a full build would remove.

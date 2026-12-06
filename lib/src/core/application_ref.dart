@@ -249,13 +249,19 @@ class ApplicationRef {
   /// Bootstraps [def] into [hostElement] (or the element matching its
   /// selector), inside the application's `NgZone`. Angular's
   /// `ApplicationRef.bootstrap`.
-  ComponentRef<C> bootstrap<C>(ComponentDef<C> def, {Object? hostElement}) {
+  ///
+  /// The component resolves tokens from [environmentInjector] (default: the
+  /// application's injector), which must be the application's injector or
+  /// one of its descendants (Angular's `ComponentFactory.create` with an
+  /// environment injector; AngularDart's `runApp` creates the user's
+  /// injector under the application's one).
+  ComponentRef<C> bootstrap<C>(ComponentDef<C> def, {Object? hostElement, Injector? environmentInjector}) {
     final ngZone = injector.get<NgZone?>(NgZone, optional: true);
-    if (ngZone == null || ngZone is NoopNgZone) return _bootstrap(def, hostElement);
-    return ngZone.run(() => _bootstrap(def, hostElement));
+    if (ngZone == null || ngZone is NoopNgZone) return _bootstrap(def, hostElement, environmentInjector);
+    return ngZone.run(() => _bootstrap(def, hostElement, environmentInjector));
   }
 
-  ComponentRef<C> _bootstrap<C>(ComponentDef<C> def, Object? hostElement) {
+  ComponentRef<C> _bootstrap<C>(ComponentDef<C> def, Object? hostElement, Injector? environmentInjector) {
     if (ngDevModeEnabled) {
       debug.debugRegisterApplication(this);
       if (profilerEnabled) profiler(ProfilerEvent.bootstrapComponentStart);
@@ -271,7 +277,7 @@ class ApplicationRef {
       // Angular's createRootViewInjector: element-only lookups
       // (ChainedInjector's NOT_FOUND_CHECK_ONLY_ELEMENT_INJECTOR) stop at the
       // root instead of reaching the application's environment injector.
-      parentInjector: ChainedInjector(Injector.nullInjector, injector),
+      parentInjector: ChainedInjector(Injector.nullInjector, environmentInjector ?? injector),
       errorHandler: errorHandler,
       scheduler: scheduler,
     );
