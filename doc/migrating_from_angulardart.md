@@ -180,6 +180,12 @@ Each kind can use the other:
 - As with ngcompiler, the directives of a `<template>` (for example a
   `[foo]` directive on `<template foo>`) get neither their host bindings
   nor their host listeners.
+- The inputs of a directive are set as ngcompiler set them, whatever the
+  template order: one directive after the other, each in the order it
+  declares its inputs (superclasses first, then for each class its fields
+  before its setters), the inputs bound to literals, exports, `final`
+  fields and methods of the component first. `[dataSource]="rows"
+  [labelKey]="'name'"` sets `labelKey` before `dataSource`.
 - Change detection checks bindings as AngularDart did in dev mode: the
   check pass that follows each change detection throws
   `ExpressionChangedAfterItHasBeenCheckedError` only when a primitive

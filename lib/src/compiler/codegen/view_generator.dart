@@ -2003,23 +2003,6 @@ class _View {
   }
 
   void _inputs(t.Node node, List<t.BoundAttribute> inputs, _Host host, String native, {required String tagName}) {
-    if (comp.meta.isCompat) {
-      // AngularDart: ngcompiler writes the immutable bindings of an element
-      // (`addStmtsIfFirstCheck`) before the others, so an input bound to a
-      // literal (`[labelKey]="'name'"`) is set before the inputs bound to
-      // expressions, whatever their order in the template. Their values do
-      // not change after the first check.
-      // TODO(compat): ngcompiler also groups the bindings by directive (all
-      // the inputs of a directive, then those of the next one) and writes
-      // the DOM properties of all the elements of a view after the inputs of
-      // all its directives.
-      inputs = [
-        for (final b in inputs)
-          if (_isImmutable(b.value)) b,
-        for (final b in inputs)
-          if (!_isImmutable(b.value)) b,
-      ];
-    }
     String? elField;
     String element() {
       if (elField == null) {
@@ -2055,6 +2038,74 @@ class _View {
       }
     }
 
+    // Writes the binding [b] to the inputs of [consumers].
+    void directiveInput(t.BoundAttribute b, List<ScopeEntry<DirectiveMeta>> consumers) {
+      late final String code;
+      String? witness;
+      final uses = comp.recordLocals(() {
+        if (b.type == e.BindingType.TwoWay) {
+          (code, witness) = _twoWayValue(b.value, host.injector);
+        } else {
+          code = witness = _i18nBindingValue(b, host.injector ?? 'injector');
+        }
+      });
+      for (final d in consumers) {
+        final site = host.typeCtorSites[d];
+        if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
+      }
+      binding(code, (v, prev) {
+        // Inputs are written untracked (Angular's writeToDirectiveInput):
+        // setters and input signals may read or write signals.
+        update.line('final c$v = ngx.setActiveConsumer(null);');
+        update.block('try', () {
+          for (final d in consumers) {
+            final input = d.meta.inputByBinding(b.name)!;
+            final rec = _recordChange(host, d, input, prev, v);
+            if (rec != null) update.line(rec);
+            update.line(_assignInput(host.instanceOf(d), input, v));
+            if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
+          }
+        }, close: '} finally {');
+        update.indent(() => update.line('ngx.setActiveConsumer(c$v);'));
+        update.line('}');
+      });
+    }
+
+    bool isInput(t.BoundAttribute b) => b.type == e.BindingType.Property || b.type == e.BindingType.TwoWay;
+
+    if (comp.meta.isCompat) {
+      // AngularDart: ngcompiler writes the inputs of each directive in turn
+      // (`bindDirectiveInputs`), in the order the directive declares them
+      // (`_SortInputsVisitor`: superclasses first, then for each class its
+      // fields before its setters), the immutable ones (literals, exports,
+      // final fields and methods of the component: `isImmutable`) first,
+      // whatever the template order: `[dataSource]="rows" [labelKey]="'name'"`
+      // sets labelKey before dataSource.
+      // TODO(compat): ngcompiler writes the DOM properties of a view's
+      // elements after the inputs of all its directives (and the content
+      // checks), not element by element; and an input redeclared by a
+      // subclass keeps the position of the inherited declaration.
+      for (final d in host.all) {
+        final declared = d.meta.inputs;
+        int order(t.BoundAttribute b) {
+          final input = d.meta.inputByBinding(b.name)!;
+          return declared.indexWhere((i) => identical(i, input));
+        }
+
+        final bound = [
+          for (final b in inputs)
+            if (isInput(b) && d.meta.inputByBinding(b.name) != null) b,
+        ];
+        final immutable = [for (final b in bound) if (_isImmutable(b.value)) b]
+          ..sort((a, b) => order(a).compareTo(order(b)));
+        final others = [for (final b in bound) if (!_isImmutable(b.value)) b]
+          ..sort((a, b) => order(a).compareTo(order(b)));
+        for (final b in [...immutable, ...others]) {
+          directiveInput(b, [d]);
+        }
+      }
+    }
+
     for (final b in inputs) {
       switch (b.type) {
         case e.BindingType.Property:
@@ -2064,35 +2115,8 @@ class _View {
               if (d.meta.inputByBinding(b.name) != null) d,
           ];
           if (consumers.isNotEmpty) {
-            late final String code;
-            String? witness;
-            final uses = comp.recordLocals(() {
-              if (b.type == e.BindingType.TwoWay) {
-                (code, witness) = _twoWayValue(b.value, host.injector);
-              } else {
-                code = witness = _i18nBindingValue(b, host.injector ?? 'injector');
-              }
-            });
-            for (final d in consumers) {
-              final site = host.typeCtorSites[d];
-              if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
-            }
-            binding(code, (v, prev) {
-              // Inputs are written untracked (Angular's writeToDirectiveInput):
-              // setters and input signals may read or write signals.
-              update.line('final c$v = ngx.setActiveConsumer(null);');
-              update.block('try', () {
-                for (final d in consumers) {
-                  final input = d.meta.inputByBinding(b.name)!;
-                  final rec = _recordChange(host, d, input, prev, v);
-                  if (rec != null) update.line(rec);
-                  update.line(_assignInput(host.instanceOf(d), input, v));
-                  if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
-                }
-              }, close: '} finally {');
-              update.indent(() => update.line('ngx.setActiveConsumer(c$v);'));
-              update.line('}');
-            });
+            // AngularDart directive inputs are written above.
+            if (!comp.meta.isCompat) directiveInput(b, consumers);
             continue;
           }
           if (b.type == e.BindingType.TwoWay) {

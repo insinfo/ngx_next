@@ -257,26 +257,32 @@ class UnstableBindings {
 
 @Directive(selector: '[keyed]')
 class Keyed {
-  @Input()
-  String? key;
-
   final seen = <String?>[];
 
   @Input()
   set keyed(Map<String, String> value) => seen.add(key == null ? null : value[key]);
+
+  // A field input: written before the setter inputs of the class.
+  @Input()
+  String? key;
+
+  @Input()
+  set later(String? value) => key = value;
 }
 
 @Component(
   selector: 'input-order',
   template: '''
     <i [keyed]="row" [key]="'name'"></i>
-    <i [keyed]="row" [key]="field"></i>
+    <i [keyed]="finalRow" [key]="field"></i>
     <i [keyed]="row" [key]="getter"></i>
+    <i [later]="'id'" [keyed]="row"></i>
   ''',
   directives: [Keyed],
 )
 class InputOrder {
   var row = {'name': 'Ana', 'id': '1'};
+  final finalRow = {'name': 'Ana', 'id': '1'};
   final String field = 'id';
   String get getter => 'name';
 
@@ -603,12 +609,13 @@ void main() {
   });
 
   group('input order', () {
-    test('as in AngularDart: immutable bindings first, then the others in template order', () {
+    test('as in AngularDart: immutable bindings first, each group in declaration order', () {
       final f = TestBed.createComponent(InputOrderNgDef)..detectChanges();
       expect([for (final k in f.componentInstance.keyed) k.seen], [
-        ['Ana'], // a literal
-        ['1'], // a final field
-        [null], // a getter: in template order
+        ['Ana'], // a literal before a mutable field
+        ['1'], // both immutable: the field before the setter
+        ['Ana'], // both mutable: the field before the setter
+        ['1'], // a literal before a mutable field
       ]);
     });
   });

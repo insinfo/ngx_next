@@ -1261,7 +1261,7 @@ const KeyedNgDef = ngx.DirectiveDef<Keyed>(
   type: Keyed,
   selector: '[keyed]',
   factory: _Keyed$factory,
-  inputs: {'key': 'key', 'keyed': 'keyed'},
+  inputs: {'key': 'key', 'keyed': 'keyed', 'later': 'later'},
   setInput: _Keyed$setInput,
   debugInfo: ngx.ngDevModeEnabled ? _Keyed$debugInfo : null,
 );
@@ -1271,13 +1271,15 @@ void _Keyed$setInput(Keyed instance, String name, Object? value) {
       instance.key = ngx.typedValue(value);
     case 'keyed':
       instance.keyed = ngx.typedValue(value);
+    case 'later':
+      instance.later = ngx.typedValue(value);
   }
 }
 const _Keyed$debugInfo = ngx.ClassDebugInfo(className: 'Keyed', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 259, properties: _Keyed$debugProps);
 List<ngx.DebugProperty> _Keyed$debugProps() {
   return [
-    ngx.DebugProperty('key', (o) => (o as Keyed).key, write: (o, v) { (o as Keyed).key = ngx.typedValue(v); }),
     ngx.DebugProperty('seen', (o) => (o as Keyed).seen),
+    ngx.DebugProperty('key', (o) => (o as Keyed).key, write: (o, v) { (o as Keyed).key = ngx.typedValue(v); }),
   ];
 }
 
@@ -1297,10 +1299,15 @@ final class _InputOrderView extends ngx.ComponentView<InputOrder> with ngxc.View
   late final Keyed _d17;
   Object? _b18 = ngx.unset;
   Object? _b20 = ngx.unset;
+  late final ngx.NodeInjector _i23;
+  late final Keyed _d24;
+  Object? _b25 = ngx.unset;
+  Object? _b27 = ngx.unset;
   void _qc0(List<Object?> out) {
     out.add(_d3);
     out.add(_d10);
     out.add(_d17);
+    out.add(_d24);
   }
 
   @override
@@ -1330,6 +1337,13 @@ final class _InputOrderView extends ngx.ComponentView<InputOrder> with ngxc.View
     _i16.localDirectiveTokens = const <Object>{Keyed};
     _i16.registerDirectiveFactory(Keyed, KeyedNgDef.factory, KeyedNgDef);
     _d17 = _i16.directive<Keyed>(Keyed);
+    nr.appendChild(host, nr.createText(' '));
+    final e22 = nr.createElement('i');
+    nr.appendChild(host, e22);
+    _i23 = ngx.NodeInjector(injector, e22, renderer: r, view: this);
+    _i23.localDirectiveTokens = const <Object>{Keyed};
+    _i23.registerDirectiveFactory(Keyed, KeyedNgDef.factory, KeyedNgDef);
+    _d24 = _i23.directive<Keyed>(Keyed);
     _vq0.setDirty();
     if (_vq0.refresh()) ctx.keyed = _vq0.list.toList();
   }
@@ -1368,7 +1382,7 @@ final class _InputOrderView extends ngx.ComponentView<InputOrder> with ngxc.View
       }
       _b11 = v12;
     }
-    final v14 = ctx.row;
+    final v14 = ctx.finalRow;
     if (ngxc.bindingUpdated(_b13, v14)) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
@@ -1378,25 +1392,45 @@ final class _InputOrderView extends ngx.ComponentView<InputOrder> with ngxc.View
       }
       _b13 = v14;
     }
-    final v19 = ctx.row;
+    final v19 = ctx.getter;
     if (ngxc.bindingUpdated(_b18, v19)) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
-        _d17.keyed = v19;
+        _d17.key = v19;
       } finally {
         ngx.setActiveConsumer(cv19);
       }
       _b18 = v19;
     }
-    final v21 = ctx.getter;
+    final v21 = ctx.row;
     if (ngxc.bindingUpdated(_b20, v21)) {
       final cv21 = ngx.setActiveConsumer(null);
       try {
-        _d17.key = v21;
+        _d17.keyed = v21;
       } finally {
         ngx.setActiveConsumer(cv21);
       }
       _b20 = v21;
+    }
+    final v26 = 'id';
+    if (ngxc.bindingUpdated(_b25, v26)) {
+      final cv26 = ngx.setActiveConsumer(null);
+      try {
+        _d24.later = v26;
+      } finally {
+        ngx.setActiveConsumer(cv26);
+      }
+      _b25 = v26;
+    }
+    final v28 = ctx.row;
+    if (ngxc.bindingUpdated(_b27, v28)) {
+      final cv28 = ngx.setActiveConsumer(null);
+      try {
+        _d24.keyed = v28;
+      } finally {
+        ngx.setActiveConsumer(cv28);
+      }
+      _b27 = v28;
     }
   }
 }
@@ -1407,15 +1441,16 @@ const InputOrderNgDef = ngx.ComponentDef<InputOrder>(
   selector: 'input-order',
   factory: _InputOrder$factory,
   template: _InputOrderView.new,
-  id: 'c4049191876',
+  id: 'c505752082',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InputOrder$debugInfo : null,
 );
-const _InputOrder$debugInfo = ngx.ClassDebugInfo(className: 'InputOrder', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 278, properties: _InputOrder$debugProps);
+const _InputOrder$debugInfo = ngx.ClassDebugInfo(className: 'InputOrder', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 283, properties: _InputOrder$debugProps);
 List<ngx.DebugProperty> _InputOrder$debugProps() {
   return [
     ngx.DebugProperty('row', (o) => (o as InputOrder).row, write: (o, v) { (o as InputOrder).row = ngx.typedValue(v); }),
+    ngx.DebugProperty('finalRow', (o) => (o as InputOrder).finalRow),
     ngx.DebugProperty('field', (o) => (o as InputOrder).field),
     ngx.DebugProperty('keyed', (o) => (o as InputOrder).keyed, write: (o, v) { (o as InputOrder).keyed = ngx.typedValue(v); }),
     ngx.DebugProperty('getter', (o) => (o as InputOrder).getter, isGetter: true),
@@ -1429,7 +1464,7 @@ const NeedsParentNgDef = ngx.DirectiveDef<NeedsParent>(
   factory: _NeedsParent$factory,
   debugInfo: ngx.ngDevModeEnabled ? _NeedsParent$debugInfo : null,
 );
-const _NeedsParent$debugInfo = ngx.ClassDebugInfo(className: 'NeedsParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 290, properties: _NeedsParent$debugProps);
+const _NeedsParent$debugInfo = ngx.ClassDebugInfo(className: 'NeedsParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 296, properties: _NeedsParent$debugProps);
 List<ngx.DebugProperty> _NeedsParent$debugProps() {
   return [
     ngx.DebugProperty('local', (o) => (o as NeedsParent).local),
@@ -1478,7 +1513,7 @@ const LocalParentNgDef = ngx.ComponentDef<LocalParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LocalParent$debugInfo : null,
 );
-const _LocalParent$debugInfo = ngx.ClassDebugInfo(className: 'LocalParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 299, properties: _LocalParent$debugProps);
+const _LocalParent$debugInfo = ngx.ClassDebugInfo(className: 'LocalParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 305, properties: _LocalParent$debugProps);
 List<ngx.DebugProperty> _LocalParent$debugProps() {
   return [
     ngx.DebugProperty('inView', (o) => (o as LocalParent).inView, write: (o, v) { (o as LocalParent).inView = ngx.typedValue(v); }),
@@ -1525,7 +1560,7 @@ const AllParentNgDef = ngx.ComponentDef<AllParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AllParent$debugInfo : null,
 );
-const _AllParent$debugInfo = ngx.ClassDebugInfo(className: 'AllParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 310, properties: _AllParent$debugProps);
+const _AllParent$debugInfo = ngx.ClassDebugInfo(className: 'AllParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 316, properties: _AllParent$debugProps);
 List<ngx.DebugProperty> _AllParent$debugProps() {
   return [
     ngx.DebugProperty('inView', (o) => (o as AllParent).inView, write: (o, v) { (o as AllParent).inView = ngx.typedValue(v); }),
@@ -1691,7 +1726,7 @@ const VisibilityCompNgDef = ngx.ComponentDef<VisibilityComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _VisibilityComp$debugInfo : null,
 );
-const _VisibilityComp$debugInfo = ngx.ClassDebugInfo(className: 'VisibilityComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 326, properties: _VisibilityComp$debugProps);
+const _VisibilityComp$debugInfo = ngx.ClassDebugInfo(className: 'VisibilityComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 332, properties: _VisibilityComp$debugProps);
 List<ngx.DebugProperty> _VisibilityComp$debugProps() {
   return [
     ngx.DebugProperty('needs', (o) => (o as VisibilityComp).needs, write: (o, v) { (o as VisibilityComp).needs = ngx.typedValue(v); }),
@@ -1739,7 +1774,7 @@ const DiCompNgDef = ngx.ComponentDef<DiComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DiComp$debugInfo : null,
 );
-const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 363, properties: _DiComp$debugProps);
+const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 369, properties: _DiComp$debugProps);
 List<ngx.DebugProperty> _DiComp$debugProps() {
   return [
     ngx.DebugProperty('greeter', (o) => (o as DiComp).greeter),
@@ -1782,7 +1817,7 @@ const InjectorCompNgDef = ngx.ComponentDef<InjectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectorComp$debugInfo : null,
 );
-const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 414, properties: _InjectorComp$debugProps);
+const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 420, properties: _InjectorComp$debugProps);
 List<ngx.DebugProperty> _InjectorComp$debugProps() {
   return [
     ngx.DebugProperty('optionalParams', (o) => (o as InjectorComp).optionalParams),
@@ -1845,7 +1880,7 @@ const LoadedCompNgDef = ngx.ComponentDef<LoadedComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoadedComp$debugInfo : null,
 );
-const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 441, properties: _LoadedComp$debugProps);
+const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 447, properties: _LoadedComp$debugProps);
 List<ngx.DebugProperty> _LoadedComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as LoadedComp).text, write: (o, v) { (o as LoadedComp).text = ngx.typedValue(v); }),
@@ -1859,7 +1894,7 @@ const LoaderDirNgDef = ngx.DirectiveDef<LoaderDir>(
   factory: _LoaderDir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderDir$debugInfo : null,
 );
-const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 446, properties: _LoaderDir$debugProps);
+const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 452, properties: _LoaderDir$debugProps);
 List<ngx.DebugProperty> _LoaderDir$debugProps() {
   return [
     ngx.DebugProperty('loader', (o) => (o as LoaderDir).loader),
@@ -1906,7 +1941,7 @@ const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
 );
-const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 453, properties: _LoaderHost$debugProps);
+const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 459, properties: _LoaderHost$debugProps);
 List<ngx.DebugProperty> _LoaderHost$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as LoaderHost).dir, write: (o, v) { (o as LoaderHost).dir = ngx.typedValue(v); }),
@@ -1962,7 +1997,7 @@ void _CompatChild$setInput(CompatChild instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 461, properties: _CompatChild$debugProps);
+const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 467, properties: _CompatChild$debugProps);
 List<ngx.DebugProperty> _CompatChild$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as CompatChild).value, write: (o, v) { (o as CompatChild).value = ngx.typedValue(v); }),
@@ -2027,7 +2062,7 @@ const CompatParentNgDef = ngx.ComponentDef<CompatParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatParent$debugInfo : null,
 );
-const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 471, properties: _CompatParent$debugProps);
+const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 477, properties: _CompatParent$debugProps);
 List<ngx.DebugProperty> _CompatParent$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as CompatParent).text, write: (o, v) { (o as CompatParent).text = ngx.typedValue(v); }),
