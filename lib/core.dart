@@ -110,5 +110,7 @@ export 'src/core/view/view.dart'
         PipeDef,
         ErrorHandler,
         ExpressionChangedAfterItHasBeenCheckedError;
+export 'src/core/view/view_errors.dart'
+    show ErrorDetails, BoundaryDetails, ViewErrorCallback, ErrorBoundaryWrappedError, BoundaryError;
 export 'src/core/sanitization/security.dart';
 export 'src/seo/meta.dart';

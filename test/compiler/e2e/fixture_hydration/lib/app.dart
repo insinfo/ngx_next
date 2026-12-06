@@ -128,3 +128,22 @@ class DeferRoot {
   int hits = 0;
   final ready = signal(false);
 }
+
+@Component(
+  selector: 'boundary-root',
+  template: '''
+<div id="bnd-ok">@boundary {<p id="bnd-main">main {{ check() }}</p>} @error (let e) {<p id="bnd-late">late {{ e }}</p>}</div>
+<div id="bnd-fail">@boundary {<p>{{ fail() }}</p>} @error (let e) {<p id="bnd-fallback">fallback {{ e }}</p>}</div>
+<p id="bnd-after">after</p>
+''',
+)
+class BoundaryRoot {
+  final broken = signal(false);
+
+  String check() {
+    if (broken()) throw StateError('broken');
+    return 'ok';
+  }
+
+  String fail() => throw StateError('always');
+}

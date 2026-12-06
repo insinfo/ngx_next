@@ -35,6 +35,7 @@ class Hero {
 <input #box (keyup)="save(1)">
 <span highlight>{{ \$any(title).foo }}</span>
 @defer (on idle) {<i>x</i>} @placeholder {<i>p</i>}
+@boundary {<i>b</i>} @error (let err, retry = \$reset) {<u (click)="retry()">{{ err }} {{ \$error }}</u>}
 ''',
 )
 class App {
@@ -80,6 +81,12 @@ class App {
   test('@if alias is non-nullable', () {
     expect(hover('sel.name').markdown, contains('(variable) sel: Hero'));
     expect(hover('sel.name').markdown, isNot(contains('Hero?')));
+  });
+
+  test('@error context variables', () {
+    expect(hover('{{ err }}', delta: 3).markdown, contains('(variable) err: Object'));
+    expect(hover('retry()').markdown, contains('(variable) retry: void Function()'));
+    expect(hover('error }}').markdown, contains(r'$error: Object'));
   });
 
   test('@let', () {

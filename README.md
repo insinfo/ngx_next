@@ -17,7 +17,7 @@ starts over from current Angular sources and is designed around a few goals:
 
 - **Full Angular parity.** Anything you can do in Angular TypeScript, you should be able
   to do in ngx_next: signals, `input()`/`output()`/`model()`, `@if`/`@for`/`@switch`/
-  `@defer`/`@let`, DI, pipes, directives, host bindings, queries, content projection,
+  `@defer`/`@let`/`@boundary`, DI, pipes, directives, host bindings, queries, content projection,
   view encapsulation, SSR and hydration.
 - **Faster than Angular TypeScript.** The goal is shorter compile times and lower memory use, both
   while compiling and at runtime.
@@ -224,6 +224,9 @@ Done or mostly done:
 - [x] `@angular/common` pipes, directives and locale data
 - [x] Queries (`viewChild`, `contentChildren`, ...)
 - [x] `@defer`: placeholder/loading/error blocks, `minimum`/`after`, all triggers and prefetching
+- [x] Error boundaries: `@boundary`/`@error` blocks (`$error`, `$reset`, `when` conditions), the `onError`
+      option of `createComponent`/`createEmbeddedView` and `ErrorHandler.onViewError`, with SSR, hydration and i18n;
+      `@content` blocks need foreign components, which Angular does not export publicly yet
 - [x] Sanitization
 - [x] Router
 - [x] Dev server, language service and VS Code extension, DevTools

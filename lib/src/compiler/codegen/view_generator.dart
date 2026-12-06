@@ -41,6 +41,7 @@ import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespa
 import 'code_writer.dart';
 import 'expression_translator.dart';
 
+part 'boundary_codegen.dart';
 part 'i18n_codegen.dart';
 
 /// Styles of a component compiled for its effective encapsulation.
@@ -194,6 +195,7 @@ class ViewGenerator implements TemplateCompiler {
     if (n is t.IfBlock) return [for (final b in n.branches) b.children];
     if (n is t.SwitchBlock) return [for (final g in n.groups) g.children];
     if (n is t.ForLoopBlock) return [n.children, if (n.empty != null) n.empty!.children];
+    if (n is t.BoundaryBlock) return [n.children, for (final e in n.errorBlocks) e.children];
     if (n is t.DeferredBlock) {
       return [
         n.children,
@@ -574,7 +576,7 @@ class _Component {
   }
 }
 
-enum _ViewKind { component, embedded, forItem, template }
+enum _ViewKind { component, embedded, forItem, template, boundaryError }
 
 // ---------------------------------------------------------------------------
 // Node parents (where created nodes go)
@@ -716,6 +718,8 @@ class _View {
         return 'ngx.ForView<$p, Object?>';
       case _ViewKind.template:
         return 'ngx.TemplateView<$p, Object?>';
+      case _ViewKind.boundaryError:
+        return 'ngx.BoundaryErrorView<$p>';
     }
   }
 
@@ -728,6 +732,7 @@ class _View {
       case _ViewKind.forItem:
         return '$className(super.declaration, super.\$implicit, super.index, super.count);';
       case _ViewKind.template:
+      case _ViewKind.boundaryError:
         return '$className(super.declaration, super.context);';
     }
   }
@@ -833,9 +838,10 @@ class _View {
       _deferBlock(n, parent, inj);
     } else if (n is t.Icu) {
       _i18nIcu(n, parent, inj);
-    } else if (n is t.ContentBlock || n is t.BoundaryBlock) {
-      // TODO(v22-blocks): @content / @boundary blocks.
-      comp.errorAt(n.sourceSpan, 'This block is not supported by ngx yet', code: 'NGX1002');
+    } else if (n is t.BoundaryBlock) {
+      _boundaryBlock(n, parent, inj);
+    } else if (n is t.ContentBlock) {
+      _contentBlock(n);
     } else if (n is t.Comment || n is t.UnknownBlock) {
       // Comments are dropped; unknown blocks were reported by the parser.
     }
@@ -981,7 +987,7 @@ class _View {
       staticAttrs: n.attributes,
       anchorContainer: true,
     );
-    _references(n.references, host, elementNative: null);
+    _references(n.references, host, elementNative: null, containerAnchor: anchor);
     _staticInputs(n.attributes, host);
     _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
     _outputs(n.outputs, host, anchor, inj);
@@ -1115,7 +1121,8 @@ class _View {
 
   // ----- references ----------------------------------------------------------
 
-  void _references(List<t.Reference> refs, _Host host, {required String? elementNative, String? templateRef}) {
+  void _references(List<t.Reference> refs, _Host host,
+      {required String? elementNative, String? templateRef, String? containerAnchor}) {
     for (final r in refs) {
       final field = _refFields[r] ?? next('_r');
       if (r.value.isEmpty) {
@@ -1131,7 +1138,7 @@ class _View {
         } else {
           // `#ref` on <ng-container>: Angular gives the comment node.
           fields.add('late final Object $field;');
-          create.line('$field = ${host.injector ?? 'null'}!;');
+          create.line('$field = $containerAnchor;');
         }
         continue;
       }
@@ -1678,6 +1685,7 @@ class _View {
     if (node is t.IfBlock && node.branches.isNotEmpty) body = node.branches.first.children;
     if (node is t.ForLoopBlock) body = node.children;
     if (node is t.SwitchBlock && node.groups.isNotEmpty) body = node.groups.first.children;
+    if (node is t.BoundaryBlock) body = node.children;
     if (body != null) {
       final roots = [
         for (final c in body)

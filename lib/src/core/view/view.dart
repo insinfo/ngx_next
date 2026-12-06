@@ -26,6 +26,9 @@ import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import 'change_detection_scheduler.dart';
 import 'control_flow.dart' show TemplateRef, ViewContainerRef;
 import 'query.dart' show Query, setQueriesDirty;
+import 'view_errors.dart';
+
+export 'view_errors.dart';
 
 /// Bit flags kept on every view (Angular's `LViewFlags`).
 abstract final class ViewFlags {
@@ -112,6 +115,14 @@ class ErrorHandler {
     // ignore: avoid_print
     print('ERROR: $error${stackTrace == null ? '' : '\n$stackTrace'}');
   }
+
+  /// Handles an error thrown while rendering a view and caught by an error
+  /// boundary (`@boundary`), with [details] about where it happened and
+  /// which boundary caught it.
+  ///
+  /// Angular's optional `ErrorHandler.onViewError`: handlers that do not
+  /// override it get the error through [handleError].
+  void onViewError(Object error, ErrorDetails details) => handleError(error, details.stackTrace);
 }
 
 /// Anything with a destroy hook that a view owns (pipes, directives, listeners).
@@ -299,7 +310,7 @@ abstract class View implements ViewRef, DestroyRef {
       try {
         handler(event);
       } catch (e, st) {
-        handleViewError(e, st);
+        handleUncaughtError(e, st);
       }
     };
   }
@@ -313,7 +324,7 @@ abstract class View implements ViewRef, DestroyRef {
       try {
         handler(event);
       } catch (e, st) {
-        handleViewError(e, st);
+        handleUncaughtError(e, st);
       } finally {
         if (profiling) profiler(ProfilerEvent.outputEnd, context, debugName ?? 'listener');
       }
@@ -333,11 +344,24 @@ abstract class View implements ViewRef, DestroyRef {
   /// Dev-mode introspection: the reactive consumer of the template.
   ReactiveViewConsumer? get debugReactiveConsumer => _consumer;
 
-  void handleViewError(Object e, StackTrace st) {
+  /// Reports an error that no view intercepts to the application's
+  /// [ErrorHandler] (Angular's `handleUncaughtError`); rethrows it when the
+  /// view tree has none. Event listeners report their errors this way:
+  /// error boundaries only intercept rendering errors.
+  void handleUncaughtError(Object e, StackTrace st) {
     final handler = errorHandler;
     if (handler == null) Error.throwWithStackTrace(e, st);
     handler.handleError(e, st);
   }
+
+  /// Intercepts the errors thrown while rendering this view and its
+  /// descendants (Angular's `LView[ON_ERROR]`), see [handleViewError].
+  ViewErrorCallback? onError;
+
+  /// The instance of the component whose template declares this view
+  /// (Angular's `LView[DECLARATION_COMPONENT_VIEW][CONTEXT]`), for
+  /// [ErrorDetails].
+  Object? get declarationComponent => null;
 
   /// The error handler for this view tree.
   ErrorHandler? get errorHandler => parentView?.errorHandler;
@@ -417,6 +441,10 @@ abstract class View implements ViewRef, DestroyRef {
         final prev = setActiveConsumer(null);
         try {
           _runViewEffects();
+        } catch (e, st) {
+          // A caught error does not stop the traversal of the other dirty
+          // children (Angular's targeted `runEffectsInView` error path).
+          handleViewError(this, e, st, shouldMarkAncestorsForTraversal: true);
         } finally {
           setActiveConsumer(prev);
         }
@@ -487,11 +515,17 @@ abstract class View implements ViewRef, DestroyRef {
         _runViewHooks();
         _markInit(ViewFlags.initPhaseViewDone);
       }
-    } finally {
-      consumer?.leave(prevConsumer);
+      // Only a successful refresh clears the flags (a failed one is retried
+      // by the next change detection reaching the view).
       if (!isInCheckNoChangesPass) {
         _flags &= ~(ViewFlags.dirty | ViewFlags.firstPass);
       }
+    } catch (e, st) {
+      // Route the error to the nearest error interceptor (`@boundary`,
+      // `onError`) of the view tree; rethrown when there is none.
+      handleViewError(this, e, st, shouldMarkAncestorsForTraversal: !isInCheckNoChangesPass);
+    } finally {
+      consumer?.leave(prevConsumer);
       _isRefreshingViews = prevRefreshing;
       renderer.end();
     }
@@ -521,11 +555,9 @@ abstract class View implements ViewRef, DestroyRef {
       for (final effect in List<ViewEffectNode>.of(effects)) {
         if (!effect.dirty || effect.destroyed) continue;
         foundDirtyEffect = true;
-        try {
-          effect.run();
-        } catch (e, st) {
-          handleViewError(e, st);
-        }
+        // Errors propagate to change detection, which routes them to the
+        // view tree's error interceptors (Angular's `runEffectsInView`).
+        effect.run();
         // Stop immediately if the view was destroyed by the effect.
         if (_effects == null) return;
       }
@@ -763,12 +795,59 @@ abstract class View implements ViewRef, DestroyRef {
 /// Port of `markAncestorsForTraversal`: flags all ancestors so a targeted
 /// change-detection pass can reach [view].
 void markAncestorsForTraversal(View view) {
+  view.scheduler?.notify(NotificationSource.markAncestorsForTraversal);
   var parent = view.parentView;
   while (parent != null) {
     if (parent._flags & ViewFlags.hasChildViewsToRefresh != 0) break;
     parent._flags |= ViewFlags.hasChildViewsToRefresh;
     if (parent._flags & ViewFlags.attached == 0) break;
     parent = parent.parentView;
+  }
+}
+
+/// Port of `handleViewError` (change_detection.ts): routes an error thrown
+/// while rendering [view] to the nearest error interceptor ([View.onError])
+/// of [view] and its ancestors. An interceptor that throws passes its own
+/// error on to the next one. Rethrows the error when nothing handles it,
+/// after flagging the ancestors for traversal when
+/// [shouldMarkAncestorsForTraversal] (the failed pass may have left dirty
+/// views unreachable).
+void handleViewError(View view, Object error, StackTrace stackTrace, {bool shouldMarkAncestorsForTraversal = false}) {
+  var handled = false;
+  var errorToHandle = error;
+  var stack = stackTrace;
+  final prevConsumer = setActiveConsumer(null);
+  try {
+    View? current = view;
+    while (current != null) {
+      final onError = current.onError;
+      if (onError != null) {
+        try {
+          final declarationInstance = view.declarationComponent;
+          onError(
+              encapsulateBoundaryError(errorToHandle),
+              ErrorDetails(
+                declarationType: declarationInstance?.runtimeType,
+                declarationInstance: declarationInstance,
+                caughtBy: onError,
+                stackTrace: stack,
+              ));
+          handled = true;
+          break;
+        } catch (e, st) {
+          // The interceptor failed: its error continues up the tree.
+          errorToHandle = e;
+          stack = st;
+        }
+      }
+      current = current.parentView;
+    }
+  } finally {
+    setActiveConsumer(prevConsumer);
+  }
+  if (!handled) {
+    if (shouldMarkAncestorsForTraversal) markAncestorsForTraversal(view);
+    Error.throwWithStackTrace(errorToHandle, stack);
   }
 }
 
@@ -1043,6 +1122,7 @@ class ComponentDef<C> implements RendererType {
     bool deferView = false,
     Map<String, String>? attributes,
     NodeProviders? nodeProviders,
+    void Function(ComponentRef<C> ref)? createRootView,
   }) =>
       ComponentRef.create<C>(this,
           renderer: renderer,
@@ -1054,7 +1134,8 @@ class ComponentDef<C> implements RendererType {
           scheduler: scheduler,
           deferView: deferView,
           attributes: attributes,
-          nodeProviders: nodeProviders);
+          nodeProviders: nodeProviders,
+          createRootView: createRootView);
 
   /// Registers the injectables reachable from this component's library
   /// (generated `ngxInit`). Called before the component is first created.
@@ -1186,6 +1267,9 @@ abstract class ComponentView<C> extends View {
 
   C get ctx => ref.instance;
   Object get hostElement => ref.hostElement;
+
+  @override
+  Object? get declarationComponent => ref.instance;
   Injector get injector => ref.injector;
 
   @override
@@ -1235,9 +1319,7 @@ abstract class ComponentView<C> extends View {
 Iterable<Object> collectNativeNodes(Object item) sync* {
   if (item is ViewContainer) {
     for (final v in item.views) {
-      for (final n in v.rootNodes) {
-        yield* collectNativeNodes(n);
-      }
+      yield* viewNativeNodes(v);
     }
     yield item.anchor;
   } else if (item is DynamicNodeGroup) {
@@ -1245,6 +1327,32 @@ Iterable<Object> collectNativeNodes(Object item) sync* {
   } else {
     yield item;
   }
+}
+
+/// The native nodes of [view] in DOM order: its root nodes, where the
+/// anchor of a container of the view (a block or a `ViewContainerRef` at
+/// the root of an embedded view) brings the nodes of the container's views,
+/// which precede it (Angular's `collectNativeNodes` walks root container
+/// TNodes as LContainers).
+Iterable<Object> viewNativeNodes(View view) sync* {
+  final containers = view._containers;
+  for (final n in view.rootNodes) {
+    if (containers != null && n is! ViewContainer) {
+      final container = _containerAnchoredAt(containers, n);
+      if (container != null) {
+        yield* collectNativeNodes(container);
+        continue;
+      }
+    }
+    yield* collectNativeNodes(n);
+  }
+}
+
+ViewContainer? _containerAnchoredAt(List<ViewContainer> containers, Object node) {
+  for (final c in containers) {
+    if (identical(c.anchor, node)) return c;
+  }
+  return null;
 }
 
 /// A root or projected item whose native nodes change over time, such as an
@@ -1268,6 +1376,11 @@ class ComponentRef<C> {
   /// children can inject them) and call [renderView] at element end, once
   /// the projectable nodes exist (Ivy creates component views after the
   /// parent's creation pass too).
+  ///
+  /// [createRootView] creates the [rootView] of a component created outside
+  /// a template before its instance, so that effects created by the
+  /// constructor belong to it (Angular's root LView exists before the
+  /// component is instantiated).
   static ComponentRef<C> create<C>(
     ComponentDef<C> def, {
     required Renderer renderer,
@@ -1280,6 +1393,7 @@ class ComponentRef<C> {
     bool deferView = false,
     Map<String, String>? attributes,
     NodeProviders? nodeProviders,
+    void Function(ComponentRef<C> ref)? createRootView,
   }) {
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
@@ -1308,6 +1422,7 @@ class ComponentRef<C> {
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = def.template(ref);
+    createRootView?.call(ref);
     renderer.hydration?.componentCreated(ref);
     // The component sees its own view providers.
     final previousInclude = _includeViewProviders;
@@ -2052,6 +2167,9 @@ abstract class EmbeddedView<P extends View> extends View {
 
   @override
   ChangeDetectionScheduler? get scheduler => declaration.scheduler;
+
+  @override
+  Object? get declarationComponent => declaration.declarationComponent;
 }
 
 /// An anchor (comment node) after which views are inserted. Port of the
@@ -2119,25 +2237,16 @@ class ViewContainer {
     final parent = renderer.parentNode(anchor);
     if (parent == null) return; // not rendered (e.g. unprojected content)
     final before = index + 1 < views.length ? _firstNode(views[index + 1]) ?? anchor : anchor;
-    for (final n in view.rootNodes) {
-      for (final native in collectNativeNodes(n)) {
-        renderer.insertBefore(parent, native, before);
-      }
+    for (final native in viewNativeNodes(view)) {
+      renderer.insertBefore(parent, native, before);
     }
   }
 
-  Object? _firstNode(View v) {
-    for (final n in v.rootNodes) {
-      return collectNativeNodes(n).first;
-    }
-    return null;
-  }
+  Object? _firstNode(View v) => viewNativeNodes(v).firstOrNull;
 
   void _removeNodes(View view) {
-    for (final n in view.rootNodes) {
-      for (final native in collectNativeNodes(n)) {
-        renderer.removeChild(renderer.parentNode(native), native);
-      }
+    for (final native in viewNativeNodes(view)) {
+      renderer.removeChild(renderer.parentNode(native), native);
     }
   }
 
