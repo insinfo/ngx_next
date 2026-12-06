@@ -1200,8 +1200,8 @@ abstract class ComponentView<C> extends View {
   }
 }
 
-/// Port of `collectNativeNodes`: expands a projectable item (a native node or
-/// a [ViewContainer]) into native nodes in DOM order.
+/// Port of `collectNativeNodes`: expands a projectable item (a native node,
+/// a [ViewContainer] or a [DynamicNodeGroup]) into native nodes in DOM order.
 Iterable<Object> collectNativeNodes(Object item) sync* {
   if (item is ViewContainer) {
     for (final v in item.views) {
@@ -1210,9 +1210,19 @@ Iterable<Object> collectNativeNodes(Object item) sync* {
       }
     }
     yield item.anchor;
+  } else if (item is DynamicNodeGroup) {
+    yield* item.nativeNodes;
   } else {
     yield item;
   }
+}
+
+/// A root or projected item whose native nodes change over time, such as an
+/// i18n ICU expression (its active case followed by its anchor). Angular
+/// collects them through `TNodeType.Icu` (`icuContainerIterate`).
+abstract interface class DynamicNodeGroup {
+  /// The current native nodes, in DOM order.
+  Iterable<Object> get nativeNodes;
 }
 
 /// Port of Angular's `ComponentRef`.

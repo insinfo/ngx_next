@@ -225,12 +225,13 @@ Done or mostly done:
 - [x] Sanitization
 - [x] Router
 - [x] Dev server, language service and VS Code extension, DevTools
+- [x] i18n in templates: `i18n`/`i18n-<attr>`, ICU messages, runtime (`loadTranslations`) and
+      compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
 
 In progress or not started:
 - [ ] `@defer` code splitting through deferred imports (dependencies are loaded eagerly for now)
 - [ ] Non-destructive hydration, incremental hydration and event replay
 - [ ] Forms (classic and signal forms)
-- [ ] i18n in templates (ICU messages, per-locale builds)
 - [ ] Animations
 - [ ] Benchmarks against Angular `ngc` (compile time and memory)
 
