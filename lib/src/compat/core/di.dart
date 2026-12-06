@@ -48,12 +48,12 @@ class MultiToken<T extends Object> extends OpaqueToken<List<T>> {
 /// The value [value] injected for [token] typed as AngularDart expects: the
 /// `List<T>` of a [MultiToken] (generated code calls it for the
 /// `@Inject(token)` dependencies of the AngularDart dialect).
-T multiValue<T>(Object token, Object? value) => (token is MultiToken ? token._cast(value) : value) as T;
+T multiValue<T>(Object token, Object? value) => _compatValue<T>(token, value);
 
 /// The injector of a `@GenerateInjector` (generated `<name>$Injector`
 /// functions): AngularDart [providers] under [parent].
-Injector generatedInjector(Object? providers, core.Injector parent) =>
-    Injector(core.EnvironmentInjector(compatProviders(providers), parent));
+Injector generatedInjector(Object? providers, Injector parent) =>
+    compatInjector(core.EnvironmentInjector(compatProviders(providers), ngxInjector(parent)));
 
 /// Creates a [Provider] (ngdart `provide`).
 Provider<T> provide<T extends Object>(
@@ -141,29 +141,33 @@ class Module {
 /// `<name>$Injector` functions generated for `@GenerateInjector`).
 typedef InjectorFactory = Injector Function(Injector parent);
 
-/// AngularDart's `Injector` API on an ngx_next injector. As a DI token it is
-/// the ngx_next `Injector` (an extension type is its representation type at
-/// run time).
-extension type Injector(core.Injector _injector) implements core.Injector {
-  /// An injector providing nothing.
-  const Injector.empty() : _injector = core.Injector.nullInjector;
+/// The AngularDart injector (ngdart `Injector`): returns the value of a
+/// token ([get]).
+///
+/// The injectors of an application are ngx_next injectors (`Injector` of
+/// `package:ngx_next/core.dart`): an AngularDart dependency typed
+/// [Injector], `ComponentRef.injector` and the other AngularDart APIs
+/// returning injectors give them as [Injector]s ([compatInjector]). The
+/// AngularDart APIs taking an injector accept any [Injector], including
+/// classes implementing it (test fakes): ngx_next sees those through
+/// [ngxInjector], which asks their [get].
+abstract class Injector {
+  const Injector();
 
-  /// An injector providing the values of [providers], by token.
-  factory Injector.map(Map<Object, Object> providers, [Injector? parent]) => Injector(core.EnvironmentInjector(
+  /// An injector providing nothing.
+  const factory Injector.empty() = _EmptyInjector;
+
+  /// An injector providing the values of [providers], by token, under
+  /// [parent] (ngdart `Injector.map`).
+  factory Injector.map(Map<Object, Object> providers, [Injector? parent]) => compatInjector(core.EnvironmentInjector(
         [for (final e in providers.entries) core.ValueProvider(e.key, e.value)],
-        parent ?? core.Injector.nullInjector,
+        ngxInjector(parent ?? const Injector.empty()),
       ));
 
-  /// The value of [token], or [notFoundValue] when given and nothing
-  /// provides it (ngdart `Injector.get`).
-  dynamic get(Object token, [Object? notFoundValue = _throwIfNotFound]) {
-    final value = _injector.getOrNotFound(token, _notFound);
-    if (identical(value, _notFound)) {
-      if (identical(notFoundValue, _throwIfNotFound)) throw core.NullInjectorError(token);
-      return notFoundValue;
-    }
-    return token is MultiToken ? token._cast(value) : value;
-  }
+  /// The value of [token]; when nothing provides it, [notFoundValue] if
+  /// given, otherwise an error is thrown. The token [Injector] gives this
+  /// injector.
+  dynamic get(Object token, [Object? notFoundValue = throwIfNotFound]);
 
   /// The value of the class token [token].
   T provideType<T extends Object>(Type token) => get(token) as T;
@@ -178,7 +182,9 @@ extension type Injector(core.Injector _injector) implements core.Injector {
   T? provideTokenOptional<T extends Object>(OpaqueToken<T> token) => get(token, null) as T?;
 }
 
-const Object _throwIfNotFound = _Sentinel('throwIfNotFound');
+/// The default `notFoundValue` of [Injector.get]: throw when nothing
+/// provides the token (ngdart `throwIfNotFound`).
+const Object throwIfNotFound = _Sentinel('throwIfNotFound');
 const Object _notFound = _Sentinel('notFound');
 
 class _Sentinel {
@@ -186,6 +192,84 @@ class _Sentinel {
   final String name;
   @override
   String toString() => name;
+}
+
+final Expando<Injector> _compatInjectors = Expando('compatInjector');
+final Expando<core.Injector> _ngxInjectors = Expando('ngxInjector');
+
+/// The AngularDart [Injector] of the ngx_next [injector] (always the same
+/// object for an ngx_next injector).
+Injector compatInjector(core.Injector injector) {
+  if (injector is _NgxInjectorOfCompat) return injector._injector;
+  if (identical(injector, core.Injector.nullInjector)) return const Injector.empty();
+  return _compatInjectors[injector] ??= _CompatInjectorOfNgx(injector);
+}
+
+/// The ngx_next injector of the AngularDart [injector] (always the same
+/// object for an AngularDart injector): the ngx_next injector it views, or
+/// one asking its [Injector.get].
+core.Injector ngxInjector(Injector injector) => switch (injector) {
+      _CompatInjectorOfNgx(:final _injector) => _injector,
+      _EmptyInjector() => core.Injector.nullInjector,
+      _ => _ngxInjectors[injector] ??= _NgxInjectorOfCompat(injector),
+    };
+
+/// The value of an AngularDart dependency on [token] from the value [value]
+/// ngx_next injected for it: the [Injector] of an ngx_next injector, the
+/// `List<T>` of a [MultiToken].
+T _compatValue<T>(Object token, Object? value) {
+  if (value is core.Injector && identical(token, Injector)) return compatInjector(value) as T;
+  return (token is MultiToken ? token._cast(value) : value) as T;
+}
+
+/// An ngx_next injector seen as an AngularDart one.
+final class _CompatInjectorOfNgx extends Injector {
+  _CompatInjectorOfNgx(this._injector);
+
+  final core.Injector _injector;
+
+  @override
+  dynamic get(Object token, [Object? notFoundValue = throwIfNotFound]) {
+    if (identical(token, Injector)) return this;
+    final value = _injector.getOrNotFound(token, _notFound);
+    if (identical(value, _notFound)) {
+      if (identical(notFoundValue, throwIfNotFound)) throw core.NullInjectorError(token);
+      return notFoundValue;
+    }
+    return _compatValue<Object?>(token, value);
+  }
+
+  @override
+  String toString() => 'Injector($_injector)';
+}
+
+/// The injector providing nothing (ngdart `Injector.empty()`).
+final class _EmptyInjector extends Injector {
+  const _EmptyInjector();
+
+  @override
+  dynamic get(Object token, [Object? notFoundValue = throwIfNotFound]) {
+    if (identical(token, Injector)) return this;
+    if (identical(notFoundValue, throwIfNotFound)) throw core.NullInjectorError(token);
+    return notFoundValue;
+  }
+}
+
+/// An AngularDart injector that is not an ngx_next one (a class implementing
+/// [Injector]) seen as an ngx_next injector. It has no hierarchy: `self`,
+/// `skipSelf` and `host` lookups ask it too.
+final class _NgxInjectorOfCompat extends core.Injector {
+  _NgxInjectorOfCompat(this._injector);
+
+  final Injector _injector;
+
+  @override
+  Object? getOrNotFound(Object token, Object? notFound,
+      {bool self = false, bool skipSelf = false, bool host = false}) {
+    if (identical(token, core.Injector)) return this;
+    final value = _injector.get(token, _notFound);
+    return identical(value, _notFound) ? notFound : value;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -229,10 +313,14 @@ Object? Function() _functionFactory(Function function, List<Object>? deps) {
       'FactoryProviders of AngularDart components, directives and @GenerateInjector.');
 }
 
+/// The ngx_next token of the AngularDart token [token]: the ngx_next
+/// injector for [Injector].
+Object _ngxToken(Object token) => identical(token, Injector) ? core.Injector : token;
+
 /// A `deps:` entry: a token, or a list of a token and `Optional()`,
 /// `Self()`, `SkipSelf()`, `Host()` (ngcompiler's `dependencies.dart`).
 Object? Function() _dependency(Object dep) {
-  if (dep is! List) return () => core.inject<Object?>(dep);
+  if (dep is! List) return () => _compatValue<Object?>(dep, core.inject<Object?>(_ngxToken(dep)));
   Object? token;
   var optional = false, self = false, skipSelf = false, host = false;
   for (final o in dep) {
@@ -249,7 +337,9 @@ Object? Function() _dependency(Object dep) {
     }
   }
   final t = token!;
-  return () => core.inject<Object?>(t, optional: optional, self: self, skipSelf: skipSelf, host: host);
+  final ngxToken = _ngxToken(t);
+  return () => _compatValue<Object?>(
+      t, core.inject<Object?>(ngxToken, optional: optional, self: self, skipSelf: skipSelf, host: host));
 }
 
 /// Converts AngularDart providers (lists, [Module]s, [Provider]s, types)

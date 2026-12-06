@@ -212,6 +212,23 @@ class DependencyMeta {
 
 /// AngularDart dependencies resolved by the compiler (ngcompiler's
 /// `provider_parser.dart` built-in tokens).
+/// Whether [type] (a type or a token expression of [lib]) names the
+/// AngularDart `Injector` (`package:ngx_next/src/compat/core/di.dart`).
+bool _isCompatInjector(Program program, LibraryNode lib, String? type) {
+  if (type == null) return false;
+  final (prefix, name) = splitTypeName(type.endsWith('?') ? type.substring(0, type.length - 1) : type);
+  if (name != 'Injector') return false;
+  final Declaration? decl;
+  try {
+    decl = program.resolve(lib, name, prefix: prefix);
+  } on ProgramError {
+    return false;
+  }
+  return decl != null &&
+      MetadataExtractor.isCompatLibrary(decl.library.uri) &&
+      decl.library.uri.path.endsWith('/compat/core/di.dart');
+}
+
 enum CompatDependencyKind {
   /// A parameter typed `Element` / `HtmlElement` (`dart:html`) or
   /// `Element` / `HTMLElement` (`package:web`): the host element.
@@ -220,6 +237,11 @@ enum CompatDependencyKind {
   /// A parameter typed `ComponentLoader`: a loader creating components next
   /// to the host element (its view container).
   componentLoader,
+
+  /// A dependency on the AngularDart `Injector` (its type, or
+  /// `@Inject(Injector)`): the ngx_next injector, seen as an AngularDart
+  /// one.
+  injector,
 }
 
 abstract class ClassMeta {
@@ -1375,7 +1397,9 @@ class MetadataExtractor {
         return null;
       }
       CompatDependencyKind? compatKind;
-      if (compat && attr == null) {
+      if (attr == null && _isCompatInjector(program, lib, injectToken ? token : (p.type ?? token))) {
+        compatKind = CompatDependencyKind.injector;
+      } else if (compat && attr == null) {
         final declared = p.type ?? token;
         if (!injectToken && isHostElementType(program, lib, declared)) {
           // ngcompiler provider_parser.dart: `Element` / `HtmlElement`

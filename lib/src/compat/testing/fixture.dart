@@ -11,7 +11,7 @@ library;
 import '../../core/application_ref.dart' show ApplicationRef;
 import '../../core/render/dom_adapter.dart' show DomAdapter;
 import '../../core/view/view.dart' as core show ComponentRef;
-import '../core/di.dart' show Injector;
+import '../core/di.dart' show compatInjector;
 import '../core/linker.dart' show updateComponent;
 import 'bed.dart';
 import 'stabilizer.dart';
@@ -20,7 +20,7 @@ import 'stabilizer.dart';
 ///
 /// This is for compatibility reasons only and should not be used otherwise.
 T injectFromFixture<T>(NgTestFixture<void> fixture, Object tokenOrType) {
-  return Injector(fixture._rootComponentRef.injector).get(tokenOrType) as T;
+  return compatInjector(fixture._rootComponentRef.injector).get(tokenOrType) as T;
 }
 
 class NgTestFixture<T> {

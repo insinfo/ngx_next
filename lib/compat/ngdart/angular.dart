@@ -24,6 +24,8 @@ export '../../src/compat/core/di.dart'
         OpaqueToken,
         Provider,
         ValueProvider,
+        compatInjector,
+        ngxInjector,
         noValueProvided,
         provide;
 export '../../src/compat/core/directives.dart';

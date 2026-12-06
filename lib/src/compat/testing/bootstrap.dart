@@ -19,7 +19,7 @@ import '../../testing/debug_element.dart' show activeTestRenderer;
 import '../../testing/test_bed.dart' show getTestBed;
 import '../../testing/test_platform.dart' show TestComponentRenderer;
 import '../core/application.dart';
-import '../core/di.dart' show Injector, InjectorFactory;
+import '../core/di.dart' show Injector, InjectorFactory, ngxInjector;
 import '../core/linker.dart';
 import '../core/zone.dart';
 
@@ -157,7 +157,7 @@ Future<ComponentRef<E>> _runAndLoadComponent<E extends Object>(
 }) {
   // ngdart's `componentFactory.create(injector)`: the component is not
   // checked by the application until it is registered.
-  final (componentRef, rootView) = createUnattachedComponent(componentFactory, injector, null);
+  final (componentRef, rootView) = createUnattachedComponent(componentFactory, ngxInjector(injector), null);
 
   Future<ComponentRef<E>> loadComponent() {
     appRef.renderer.appendChild(hostElement, componentRef.location as Object);

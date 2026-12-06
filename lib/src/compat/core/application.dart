@@ -48,7 +48,7 @@ List<Object> compatApplicationProviders({ngzone.NgZone Function()? ngZoneFactory
 /// the application's errors to its `ExceptionHandler`.
 Injector createUserInjector(ApplicationRef app, InjectorFactory createInjector) {
   final zone = app.injector.get<ngzone.NgZone>(ngzone.NgZone);
-  final injector = zone.run(() => createInjector(Injector(app.injector)));
+  final injector = zone.run(() => createInjector(compatInjector(app.injector)));
   final bridge = app.errorHandler;
   if (bridge is _ExceptionHandlerBridge) bridge.injector = injector;
   return injector;

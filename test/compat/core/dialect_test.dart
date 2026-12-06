@@ -3,7 +3,7 @@
 // rendered with ngx_next's TestBed against the server DOM, next to
 // Angular-style (v22) components.
 import 'package:ngx_next/compat/ngdart/angular.dart';
-import 'package:ngx_next/core.dart' as ng show EnvironmentInjector;
+import 'package:ngx_next/core.dart' as ng show EnvironmentInjector, Injector;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
@@ -131,6 +131,43 @@ class DiComp {
   final String suffixValue;
 }
 
+class InjectorUser {
+  InjectorUser(this.injector);
+
+  final Injector injector;
+}
+
+const fromDeps = OpaqueToken<Injector>('fromDeps');
+
+Injector injectorOf(Injector injector) => injector;
+
+@Component(
+  selector: 'injector-comp',
+  template: '',
+  providers: [
+    ValueProvider.forToken(appName, 'injected'),
+    ClassProvider(InjectorUser),
+    FactoryProvider.forToken(fromDeps, injectorOf, deps: [Injector]),
+  ],
+)
+class InjectorComp {
+  InjectorComp(this.injector, @Inject(Injector) this.viaToken, this.user, @fromDeps this.viaDeps);
+
+  final Injector injector;
+  final Object viaToken;
+  final InjectorUser user;
+  final Injector viaDeps;
+}
+
+/// A fake injector, as AngularDart tests write them.
+class FakeInjector implements Injector {
+  @override
+  dynamic get(Object token, [Object? notFoundValue]) => token == appName ? 'fake' : notFoundValue;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 @GenerateInjector([ValueProvider.forToken(appName, 'generated'), ValueProvider.forToken(plugins, 'x'), ClassProvider(Greeter)])
 final InjectorFactory generated = ng_tpl.generated$Injector;
 
@@ -256,8 +293,47 @@ void main() {
       expect(textContentOf(f.nativeElement), 'app');
     });
 
+    test('Injector dependencies are the AngularDart view of the injecting injector', () {
+      final f = TestBed.createComponent(InjectorCompNgDef)..detectChanges();
+      final c = f.componentInstance;
+      expect(c.injector.get(appName), 'injected');
+      expect(c.injector.provideToken(appName), 'injected');
+      expect(c.injector.get(Injector), same(c.injector));
+      expect(c.viaToken, same(c.injector));
+      expect(c.viaDeps.get(appName), 'injected');
+      expect(c.user.injector.get(appName), 'injected');
+      expect(ngxInjector(c.injector), isA<ng.Injector>());
+      expect(compatInjector(ngxInjector(c.injector)), same(c.injector));
+      expect(() => c.injector.get(Greeter), throwsA(isA<Error>()));
+      expect(c.injector.get(Greeter, 'none'), 'none');
+    });
+
+    test('Injector.empty and Injector.map', () {
+      const empty = Injector.empty();
+      expect(empty.get(appName, null), isNull);
+      expect(empty.get(Injector), same(empty));
+      expect(() => empty.get(appName), throwsA(isA<Error>()));
+      final map = Injector.map({appName: 'mapped'}, FakeInjector());
+      expect(map.get(appName), 'mapped');
+      expect(map.get(suffix, 'none'), 'none');
+      expect(Injector.map({}, FakeInjector()).get(appName), 'fake');
+      expect(Injector.map({}).get(appName, 'none'), 'none');
+    });
+
+    test('a class implementing Injector is an injector of AngularDart APIs', () {
+      final fake = FakeInjector();
+      final ngx = ngxInjector(fake);
+      expect(ngx.get<Object?>(appName), 'fake');
+      expect(ngx.get<Object?>(suffix, optional: true), isNull);
+      expect(ngxInjector(fake), same(ngx));
+      expect(compatInjector(ngx), same(fake));
+      final injector = generated(fake);
+      expect(injector.get(appName), 'generated');
+      expect(injector.get(suffix, 'none'), 'none');
+    });
+
     test(r'@GenerateInjector generates <name>$Injector', () {
-      final injector = generated(Injector(TestBed.inject(ng.EnvironmentInjector)));
+      final injector = generated(compatInjector(TestBed.inject(ng.EnvironmentInjector)));
       expect(injector.get(appName), 'generated');
       expect((injector.get(Greeter) as Greeter).name, 'generated');
       expect(injector.provideToken(plugins), ['x']);

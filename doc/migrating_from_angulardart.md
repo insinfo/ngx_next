@@ -207,6 +207,13 @@ Each kind can use the other:
   - `Module(include: ..., provide: ...)` groups providers, as in ngdart;
   - `Injector.map`, `Injector.empty`, `provideType` and `provideToken` are
     available.
+- `Injector` is an abstract class, as in ngdart, so test fakes can
+  implement it (`class FakeInjector implements Injector`). The AngularDart
+  APIs that take an injector accept any `Injector`.
+- Mixing dialects: AngularDart's `Injector` is not the ngx_next `Injector`
+  of `package:ngx_next/core.dart`. `ngxInjector(injector)` gives the
+  ngx_next injector of an AngularDart one, and `compatInjector(injector)`
+  converts the other way.
 - Change detection: when the change detection of a view throws, the error
   goes to the `ExceptionHandler` and to `NgZone.onUncaughtError`. The view
   is then detached, as AngularDart's crash detection did, so a broken
