@@ -19,6 +19,9 @@ analyzer:
     # The DevTools extension is a separate package (analyze it from
     # devtools/ after `dart pub get` and its ngx build).
     - devtools/**
+    # The browser end-to-end harness and its apps are separate packages
+    # (analyze them from e2e/ and from each e2e/apps/<app>/ after its build).
+    - e2e/**
     # Classic AngularDart (ngdart / ngx_dart) app, built and run by
     # benchmark/angulardart/runtime_bench.dart in its own package.
     - benchmark/angulardart/app/**
