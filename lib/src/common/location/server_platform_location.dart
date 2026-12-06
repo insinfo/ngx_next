@@ -25,8 +25,11 @@ class ServerPlatformLocation extends PlatformLocation {
   ServerPlatformLocation({String url = '/', String? baseHref, String origin = defaultServerOrigin})
       : _baseHref = baseHref {
     final originParts = parseUrlParts(origin);
-    _origin = UrlParts(originParts.protocol, originParts.hostname, originParts.port, '/', '', '');
-    _parts = parseUrlParts(url.isEmpty ? '/' : url, base: _origin);
+    final base = UrlParts(originParts.protocol, originParts.hostname, originParts.port, '/', '', '');
+    _parts = parseUrlParts(url.isEmpty ? '/' : url, base: base);
+    // The origin of the page is the requested URL's (an absolute URL brings
+    // its own, as the server document's location does in Angular).
+    _origin = UrlParts(_parts.protocol, _parts.hostname, _parts.port, '/', '', '');
     requestedUrl = _parts.url;
   }
 

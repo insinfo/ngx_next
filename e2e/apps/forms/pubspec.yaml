@@ -1,0 +1,11 @@
+name: e2e_forms
+description: ngx_next e2e app — template-driven, reactive and signal forms.
+publish_to: none
+
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+
+dependencies:
+  ngx_next:
+    path: ../../..
+  web: ^1.1.0

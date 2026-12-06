@@ -111,8 +111,8 @@ final class _IntValueAccessor$HostBindings extends ngx.HostBindings<IntValueAcce
   @override
   void create(IntValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'input', ($event) { instance.onChangeBinding(); });
-    view.listen(hostElement, 'blur', ($event) { instance.touchHandler(); });
+    view.listen(hostElement, 'input', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onChangeBinding()); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.touchHandler()); });
   }
 }
 

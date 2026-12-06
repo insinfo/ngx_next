@@ -15,8 +15,8 @@ final class _CheckboxControlValueAccessor$HostBindings extends ngx.HostBindings<
   @override
   void create(CheckboxControlValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'change', ($event) { instance.handleChange($event.target!.checked); });
-    view.listen(hostElement, 'blur', ($event) { instance.touchHandler(); });
+    view.listen(hostElement, 'change', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleChange($event.target!.checked)); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.touchHandler()); });
   }
 }
 

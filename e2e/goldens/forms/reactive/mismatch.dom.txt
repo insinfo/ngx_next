@@ -1,0 +1,98 @@
+<app-root>
+  <h1>
+    "Forms"
+  <section id="td">
+    <app-template-form>
+      <h2>
+        "Template-driven"
+      <form class="ng-invalid ng-pristine ng-untouched" novalidate="">
+        <label>
+          "Name"
+          <input :value="" class="ng-invalid ng-pristine ng-untouched" id="td-name" minlength="3" name="name" required="">
+        <label>
+          "Email"
+          <input :value="" class="ng-pristine ng-untouched ng-valid" email="" id="td-email" name="email">
+        <div>
+          <label>
+            <input :checked=false class="ng-pristine ng-untouched ng-valid" id="td-news" name="newsletter" type="checkbox">
+            "Newsletter"
+          <label>
+            "Plan"
+            <select :value="free" class="ng-pristine ng-untouched ng-valid" id="td-plan" name="plan">
+              <option :selected value="free">
+                "free"
+              <option value="pro">
+                "pro"
+              <option value="team">
+                "team"
+          <label>
+            <input :checked=true class="ng-pristine ng-untouched ng-valid" id="td-size-s" name="size" type="radio">
+            "S"
+          <label>
+            <input :checked=false class="ng-pristine ng-untouched ng-valid" id="td-size-m" name="size" type="radio">
+            "M"
+        <button disabled="" id="td-submit" type="submit">
+          "Save"
+      <p class="state" id="td-state">
+        "valid=false dirty=false touched=false plan=free"
+  <section id="rf">
+    <app-reactive-form>
+      <h2>
+        "Reactive"
+      <form class="ng-dirty ng-invalid ng-touched" novalidate="">
+        <label>
+          "User"
+          <input :value="bob" class="ng-dirty ng-touched ng-valid" formcontrolname="username" id="rf-user">
+        <label>
+          "Password"
+          <input :value="secret" class="ng-dirty ng-touched ng-valid" formcontrolname="password" id="rf-pass" type="password">
+        <label>
+          "Confirm"
+          <input :value="secreT" class="ng-dirty ng-touched ng-valid" formcontrolname="confirm" id="rf-confirm" type="password">
+        <p class="error" id="rf-mismatch">
+          "Passwords do not match."
+        <div class="ng-dirty ng-touched ng-valid tags" formarrayname="tags">
+          <span class="tag">
+            <input :value="dart" class="ng-pristine ng-untouched ng-valid rf-tag">
+            <button class="rm-tag" type="button">
+              "x"
+          <span class="tag">
+            <input :value="web" class="ng-dirty ng-touched ng-valid rf-tag">
+            <button class="rm-tag" type="button">
+              "x"
+          <span class="tag">
+            <input :value="wasm" class="ng-dirty ng-untouched ng-valid rf-tag">
+            <button class="rm-tag" type="button">
+              "x"
+          <button id="rf-add-tag" type="button">
+            "+ tag"
+        <button disabled="" id="rf-submit" type="submit">
+          "Sign up"
+        <button id="rf-reset" type="button">
+          "Reset"
+      <p class="state" id="rf-state">
+        "status=INVALID pristine=false submits=0"
+      <pre id="rf-value">
+        "{ \"username\": \"bob\", \"password\": \"secret\", \"confirm\": \"secreT\", \"tags\": [ \"dart\", \"web\", \"wasm\" ] }"
+  <section id="sf">
+    <app-signal-form>
+      <h2>
+        "Signal forms"
+      <label>
+        "Name"
+        <input :value="" id="sf-name" minlength="3" name="ng.form0.name" required="">
+      <label>
+        "Email"
+        <input :value="" id="sf-email" name="ng.form0.email" required="">
+      <label>
+        "Age"
+        <input :value="20" id="sf-age" min="18" name="ng.form0.age" type="number">
+      <div class="errors">
+        <p class="error sf-name-error">
+          "name: required"
+        <p class="error sf-email-error">
+          "email: required"
+      <p class="state" id="sf-state">
+        "valid=false touched=false dirty=false"
+      <pre id="sf-value">
+        "{ \"name\": \"\", \"email\": \"\", \"age\": 20 }"

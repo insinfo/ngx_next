@@ -1,0 +1,19 @@
+@use 'sass:color';
+
+// Shared by the global stylesheet and the component stylesheets (@use).
+$brand: #3f51b5;
+$accent: #e91e63;
+$muted: #6b7280;
+$radius: 6px;
+$gap: 12px;
+
+@mixin panel($border: #d1d5db) {
+  border: 1px solid $border;
+  border-radius: $radius;
+  padding: $gap;
+  background: #fff;
+}
+
+@function tint($color, $amount) {
+  @return color.mix(#fff, $color, $amount);
+}

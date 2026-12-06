@@ -1,0 +1,58 @@
+<app-root>
+  <h1>
+    "Extras"
+  <section id="i18n">
+    <app-i18n>
+      <h2>
+        "Internationalisation"
+      <p id="greeting">
+        "Bonjour Marie, bon retour !"
+      <p id="cart">
+        "Votre panier est vide"
+      <p>
+        <button id="add-cart" title="Ajouter un article">
+          "Ajouter"
+      <p id="fr-date">
+        "vendredi 15 mars 2024 · 15/03/2024 13:45"
+      <p id="fr-number">
+        "1 234 567,89 · 1 234,50 €"
+  <section id="animations">
+    <app-animations class="ng-tns-c3529412118-0">
+      <h2>
+        "Animations"
+      <p>
+        <button id="toggle">
+          "toggle"
+        <button id="add-item">
+          "add"
+        <button id="remove-item">
+          "remove"
+        <button id="open">
+          "open"
+      <ul id="items">
+        <li>
+          "alpha"
+        <li>
+          "beta"
+      <div class="ng-trigger ng-trigger-openClose" id="panel" style="background-color: rgb(255, 237, 213); height: 20px">
+        "panel"
+      <p class="muted" id="anim-done">
+        "transitions done: 1"
+  <section id="blocks">
+    <app-blocks>
+      <h2>
+        "Blocks"
+      <div id="timer">
+        <p class="ng-star-inserted" id="timer-content">
+          "loaded after a timer"
+      <div id="when">
+        <app-lazy-panel class="ng-star-inserted" id="lazy">
+          <p class="lazy">
+            "lazy panel (3 items)"
+        <button id="ready">
+          "ready"
+      <div id="boundary">
+        <p class="ng-star-inserted" id="caught">
+          "caught: Bad state: the component broke"
+        <button id="break">
+          "break"

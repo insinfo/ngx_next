@@ -1,0 +1,9 @@
+@use 'theme' as t;
+
+:host {
+  @include t.panel(t.tint(t.$brand, 60%));
+  display: block;
+  width: 220px;
+}
+header { font-weight: bold; color: t.$brand; margin-bottom: 4px; }
+footer { margin-top: 6px; color: t.$muted; font-size: 12px; }
