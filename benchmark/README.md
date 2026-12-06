@@ -89,15 +89,19 @@ What the numbers show:
   one. `ngx build` re-scans and
   re-emits every library, then compares the output with the file on disk.
   Only the writes are skipped.
-- **Incremental rebuilds are also linear** in the app size.
-  - `NgxCompiler.invalidate` clears the whole metadata cache.
-  - `Builder.build(changedPaths:)` then re-analyzes and re-emits every
-    library.
-  - Only the parsed Dart and templates of unchanged files are reused.
-  - `TODO(compiler)`: track dependencies between libraries and recompile
-    only the libraries whose own or transitive metadata changed. That
-    would make an edit to a leaf component cost about as much as one
-    library.
+- **Incremental rebuilds recompile only what a change can affect.**
+  - `Builder.build(changedPaths:)` invalidates the changed libraries and
+    every library reaching them through imports, exports or parts
+    (`Program.invalidateChanged`); a changed template or stylesheet
+    invalidates the libraries that read it.
+  - The generated code and diagnostics of every other library are reused
+    without touching the disk.
+  - A leaf edit therefore recompiles the leaf and its importers. An edit to
+    the shared pipes library, which every component imports, still
+    recompiles the whole app.
+  - `TODO(compiler)`: like ngtsc's semantic dependency graph, skip the
+    dependents of a library whose observable shape did not change (for
+    example an edit inside a function body).
 
 ### Angular ngc comparison
 
