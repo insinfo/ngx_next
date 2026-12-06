@@ -811,12 +811,9 @@ final class _NestedHostBoundary1 extends ngx.EmbeddedView<_NestedHostBoundary0> 
 
   NestedHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _NestedHostIf2(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _NestedHostIf2(host as _NestedHostBoundary1);
   }
 
   @override
@@ -1606,12 +1603,9 @@ final class _ChildViewHostBoundary0 extends ngx.EmbeddedView<_ChildViewHostView>
 
   ChildViewHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _ChildViewHostIf1(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _ChildViewHostIf1(host as _ChildViewHostBoundary0);
   }
 
   @override
@@ -1843,12 +1837,13 @@ final class _ResetHostBoundary0 extends ngx.EmbeddedView<_ResetHostView> {
 
   ResetHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
     switch (branch) {
       case 0:
-        return _ResetHostIf1(this);
+        return _ResetHostIf1(host as _ResetHostBoundary0);
       case 1:
-        return _ResetHostIf2(this);
+        return _ResetHostIf2(host as _ResetHostBoundary0);
     }
     throw StateError('unknown branch $branch');
   }
@@ -1999,12 +1994,13 @@ final class _AliasResetHostBoundary0 extends ngx.EmbeddedView<_AliasResetHostVie
 
   AliasResetHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
     switch (branch) {
       case 0:
-        return _AliasResetHostIf1(this);
+        return _AliasResetHostIf1(host as _AliasResetHostBoundary0);
       case 1:
-        return _AliasResetHostIf2(this);
+        return _AliasResetHostIf2(host as _AliasResetHostBoundary0);
     }
     throw StateError('unknown branch $branch');
   }
@@ -2267,12 +2263,13 @@ final class _DirectErrorHostBoundary0 extends ngx.EmbeddedView<_DirectErrorHostV
 
   DirectErrorHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
     switch (branch) {
       case 0:
-        return _DirectErrorHostIf1(this);
+        return _DirectErrorHostIf1(host as _DirectErrorHostBoundary0);
       case 1:
-        return _DirectErrorHostIf2(this);
+        return _DirectErrorHostIf2(host as _DirectErrorHostBoundary0);
     }
     throw StateError('unknown branch $branch');
   }
@@ -2425,12 +2422,13 @@ final class _MultipleErrorHostBoundary0 extends ngx.EmbeddedView<_MultipleErrorH
 
   MultipleErrorHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
     switch (branch) {
       case 0:
-        return _MultipleErrorHostIf1(this);
+        return _MultipleErrorHostIf1(host as _MultipleErrorHostBoundary0);
       case 1:
-        return _MultipleErrorHostIf2(this);
+        return _MultipleErrorHostIf2(host as _MultipleErrorHostBoundary0);
     }
     throw StateError('unknown branch $branch');
   }
@@ -2619,12 +2617,9 @@ final class _FallThroughHostBoundary0 extends ngx.EmbeddedView<_FallThroughHostV
 
   FallThroughHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _FallThroughHostIf1(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _FallThroughHostIf1(host as _FallThroughHostBoundary0);
   }
 
   @override
@@ -3193,12 +3188,9 @@ final class _SignalWritingAppBoundary0 extends ngx.EmbeddedView<_SignalWritingAp
 
   SignalWritingApp get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _SignalWritingAppIf1(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _SignalWritingAppIf1(host as _SignalWritingAppBoundary0);
   }
 
   @override
@@ -5154,12 +5146,9 @@ final class _ScopedHostBoundaryError1 extends ngx.BoundaryErrorView<_ScopedHostV
 
   ScopedHost get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _ScopedHostIf2(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _ScopedHostIf2(host as _ScopedHostBoundaryError1);
   }
 
   @override

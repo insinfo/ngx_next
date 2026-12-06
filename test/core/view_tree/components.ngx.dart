@@ -12,19 +12,13 @@ final class _NestedBlocksView extends ngx.ComponentView<NestedBlocks> {
 
   late final ngx.ConditionalContainer _c2;
   late final ngx.ConditionalContainer _c7;
-  ngx.View _if3(int branch) {
-    switch (branch) {
-      case 0:
-        return _NestedBlocksIf0(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if3(ngx.View host, int branch) {
+    return _NestedBlocksIf0(host as _NestedBlocksView);
   }
-  ngx.View _sw8(int branch) {
-    switch (branch) {
-      case 0:
-        return _NestedBlocksCase3(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _sw8(ngx.View host, int branch) {
+    return _NestedBlocksCase3(host as _NestedBlocksView);
   }
 
   @override
@@ -77,12 +71,9 @@ final class _NestedBlocksIf0 extends ngx.EmbeddedView<_NestedBlocksView> {
   late final ngx.ConditionalContainer _c1;
   late final _forcast5 = ngx.caster(() => ctx.items());
   late final ngx.RepeaterContainer<Object?> _c6;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _NestedBlocksIf1(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _NestedBlocksIf1(host as _NestedBlocksIf0);
   }
 
   @override
@@ -168,12 +159,9 @@ final class _NestedBlocksCase3 extends ngx.EmbeddedView<_NestedBlocksView> {
 
   NestedBlocks get ctx => declaration.ctx;
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _NestedBlocksIf4(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _NestedBlocksIf4(host as _NestedBlocksCase3);
   }
 
   @override
@@ -272,12 +260,9 @@ final class _RootVcrView extends ngx.ComponentView<RootVcr> {
 
   late final ngx.Query<ViewContainerRef> _vq0;
   late final ngx.ConditionalContainer _c3;
-  ngx.View _if4(int branch) {
-    switch (branch) {
-      case 0:
-        return _RootVcrIf0(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if4(ngx.View host, int branch) {
+    return _RootVcrIf0(host as _RootVcrView);
   }
   void _qc0(List<Object?> out) {
     for (final v in _c3.views) {

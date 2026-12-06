@@ -709,12 +709,9 @@ final class _MyIfCompView extends ngx.ComponentView<MyIfComp> {
   _MyIfCompView(super.ref);
 
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _MyIfCompIf0(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _MyIfCompIf0(host as _MyIfCompView);
   }
 
   @override
