@@ -9,6 +9,7 @@ import 'package:web/web.dart' as web;
 import '../../core/render/key_events.dart';
 import '../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../core/render/renderer.dart';
+import '../../core/zone/ng_zone.dart' show bindEventListenerToZone;
 import 'browser_debug_node.dart';
 
 class DomRenderer extends Renderer {
@@ -149,6 +150,9 @@ class DomRenderer extends Renderer {
 
   @override
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
+    // Like Zone.js' patched addEventListener: the listener runs in the zone
+    // that registered it (the Angular zone, as an event task).
+    callback = bindEventListenerToZone(callback);
     final web.EventTarget t = switch (target) {
       'window' => web.window,
       'document' => document,

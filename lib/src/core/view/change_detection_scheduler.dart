@@ -1,7 +1,10 @@
 // Port of angular/packages/core/src/change_detection/scheduling/
 // zoneless_scheduling.ts + zoneless_scheduling_impl.ts and
-// pending_tasks.ts. Zoneless only: ngx_next has no zone.js equivalent.
+// pending_tasks.ts. Zoneless by default; hybrid with an NgZone
+// (zone/ng_zone_scheduling.dart).
 import 'dart:async';
+
+import '../zone/ng_zone.dart';
 
 enum NotificationSource {
   markAncestorsForTraversal,
@@ -75,11 +78,20 @@ class PendingTasks {
   }
 }
 
-/// Default zoneless scheduler: coalesces notifications into one tick per
-/// microtask (or per animation frame when a [frameScheduler] is supplied,
-/// racing with a timer like Angular's `scheduleCallbackWithRafRace`).
+/// The application's change detection scheduler (Angular's
+/// `ChangeDetectionSchedulerImpl`): coalesces notifications into one tick
+/// per microtask (or per animation frame when a [frameScheduler] is
+/// supplied, racing with a timer like Angular's
+/// `scheduleCallbackWithRafRace`).
+///
+/// With an [NgZone] attached ([attachZone], `provideZoneChangeDetection`)
+/// it runs in hybrid mode: notifications from inside the Angular zone are
+/// left to the zone (which ticks when it has no more microtasks), the others
+/// still schedule a tick; callbacks are scheduled outside the Angular zone
+/// and ticks run inside it. Without a zone none of that costs anything.
 class ZonelessScheduler implements ChangeDetectionScheduler {
-  ZonelessScheduler(this._tick, this._tasks, {this.frameScheduler});
+  ZonelessScheduler(this._tick, this._tasks, {this.frameScheduler, bool Function()? isApplicationTicking})
+      : _isApplicationTicking = isApplicationTicking;
 
   final void Function(NotificationSource source) _tick;
   final PendingTasks _tasks;
@@ -87,13 +99,34 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
   /// Optional frame-based scheduling (browser: requestAnimationFrame).
   final void Function(void Function() callback)? frameScheduler;
 
+  /// Whether the application runs a tick that this scheduler did not start
+  /// (Angular's `appRef._runningTick` check): notifications received then
+  /// are handled by that tick's synchronize loop.
+  // TODO(scheduler): Angular switches to a microtask scheduler for the
+  // notifications received within a microtask of a zoneless tick
+  // (`switchToMicrotaskScheduler`), so they reach the same paint; ticks are
+  // always scheduled with [frameScheduler] here.
+  final bool Function()? _isApplicationTicking;
+
   int? _pendingRenderTaskId;
+  void Function()? _cancelScheduledCallback;
   bool _runningTick = false;
   bool _disabled = false;
   final Set<NotificationSource> _pendingSources = {};
 
+  NgZone? _ngZone;
+  bool _zonelessEnabled = true;
+  bool _scheduleInRootZone = false;
+  StreamSubscription<void>? _onUnstableSubscription;
+
   @override
   bool get runningTick => _runningTick;
+
+  /// False with `provideZoneChangeDetection` (Angular's `ZONELESS_ENABLED`).
+  bool get zonelessEnabled => _zonelessEnabled;
+
+  /// Whether a tick is scheduled and has not run yet.
+  bool get hasScheduledTick => _pendingRenderTaskId != null;
 
   /// Notifications received while ticking that require another pass are
   /// handled by ApplicationRef's synchronize loop.
@@ -103,34 +136,105 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
     return s;
   }
 
+  /// Makes the scheduler work with [ngZone] (the application's `NgZone`
+  /// when it is not a [NoopNgZone]).
+  void attachZone(NgZone ngZone, {required bool zonelessEnabled, required bool scheduleInRootZone}) {
+    _ngZone = ngZone;
+    _zonelessEnabled = zonelessEnabled;
+    _scheduleInRootZone = !zonelessEnabled && scheduleInRootZone;
+    // If the zone becomes unstable while no tick runs (a `zone.run`), it
+    // will stabilize and run change detection itself: drop the scheduled
+    // tick.
+    _onUnstableSubscription = ngZone.runOutsideAngular(() => ngZone.onUnstable.listen((_) {
+          if (!_runningTick) _cleanup();
+        }));
+  }
+
+  /// Called after every application tick in zone mode (Angular's
+  /// `afterTick` subscription): a tick this scheduler did not run (manual
+  /// `ApplicationRef.tick()`, the zone's tick) makes the scheduled one
+  /// redundant.
+  void applicationTicked() {
+    if (!_runningTick) _cleanup();
+  }
+
   @override
   void notify(NotificationSource source) {
     if (_disabled) return;
     _pendingSources.add(source);
     if (_runningTick || _pendingRenderTaskId != null) return;
+    if (_isApplicationTicking?.call() ?? false) return;
+    final zone = _ngZone;
+    // Inside this application's Angular zone: the zone will stabilize
+    // eventually and run change detection.
+    if (zone != null && !_zonelessEnabled && isInNgZone(zone)) return;
     final taskId = _pendingRenderTaskId = _tasks.add();
     var ran = false;
+    Timer? timer;
     void run() {
       if (ran) return;
       ran = true;
+      timer?.cancel();
       _pendingRenderTaskId = null;
+      _cancelScheduledCallback = null;
       _runningTick = true;
       try {
-        _tick(source);
+        if (zone != null) {
+          runSchedulerTick(zone, () => _tick(source));
+        } else {
+          _tick(source);
+        }
       } finally {
         _runningTick = false;
         _tasks.remove(taskId);
       }
     }
 
-    final frame = frameScheduler;
-    if (frame != null) {
-      frame(run);
-      Timer(Duration.zero, run);
+    void schedule() {
+      final frame = frameScheduler;
+      if (frame != null) {
+        frame(run);
+        timer = Timer(Duration.zero, run);
+      } else {
+        scheduleMicrotask(run);
+      }
+    }
+
+    if (zone == null) {
+      schedule();
+      return;
+    }
+    _cancelScheduledCallback = () {
+      ran = true;
+      timer?.cancel();
+    };
+    // Outside the Angular zone: the scheduled callback must not keep the
+    // zone unstable nor make it tick.
+    if (_scheduleInRootZone) {
+      Zone.root.run(schedule);
     } else {
-      scheduleMicrotask(run);
+      zone.runOutsideAngular(schedule);
     }
   }
 
-  void dispose() => _disabled = true;
+  /// Cancels the scheduled tick (Angular's `cleanup`).
+  void _cleanup() {
+    final cancel = _cancelScheduledCallback;
+    _cancelScheduledCallback = null;
+    cancel?.call();
+    // Clear the id before removing the task: if it is the last one, a
+    // stability listener may synchronously notify again.
+    final taskId = _pendingRenderTaskId;
+    if (taskId != null) {
+      _pendingRenderTaskId = null;
+      _tasks.remove(taskId);
+    }
+  }
+
+  void dispose() {
+    _disabled = true;
+    _onUnstableSubscription?.cancel();
+    _onUnstableSubscription = null;
+    if (_ngZone != null) _cleanup();
+  }
 }

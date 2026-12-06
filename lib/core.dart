@@ -40,6 +40,7 @@ export 'src/core/di/injector.dart'
         inject,
         runInInjectionContext,
         assertInInjectionContext;
+export 'src/core/event_emitter.dart' show EventEmitter;
 export 'src/core/defer/defer.dart'
     show DeferBlockState, DeferBlockBehavior, DeferBlockConfig, DEFER_BLOCK_CONFIG, DependencyResolverFn;
 export 'src/core/defer/triggers.dart' show DeferTriggers;
@@ -93,6 +94,8 @@ export 'src/core/view/query.dart'
         ViewChildren,
         ContentChild,
         ContentChildren;
+export 'src/core/zone/ng_zone.dart' show NgZone, NoopNgZone;
+export 'src/core/zone/ng_zone_scheduling.dart' show provideZoneChangeDetection, provideZonelessChangeDetection;
 export 'src/core/view/view.dart'
     show
         ChangeDetectorRef,
