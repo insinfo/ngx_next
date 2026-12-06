@@ -46,9 +46,11 @@ class LocalizeFn {
 
   /// The current locale of the translated messages.
   ///
-  /// The compile-time translation inliner replaces reads of this value with a string literal of the
-  /// current locale.
-  String? locale;
+  /// Angular's compile-time translation inliner replaces reads of this value with a string literal
+  /// of the current locale. ngx inlines the translations of every locale in the generated code and
+  /// selects them with the `ngx.locale` compilation environment variable
+  /// (`dart compile js -Dngx.locale=fr`), which is also the initial value of this property.
+  String? locale = _environmentLocale.isEmpty ? null : _environmentLocale;
 
   /// The translations loaded at runtime, keyed by message id (installed by `loadTranslations()`).
   ///
@@ -125,6 +127,9 @@ class LocalizeFn {
     return message.toString();
   }
 }
+
+/// The locale selected at compile time (`-Dngx.locale=<id>`), or empty.
+const String _environmentLocale = String.fromEnvironment('ngx.locale');
 
 /// Tag a template literal string for localization. See [LocalizeFn.call].
 final LocalizeFn $localize = LocalizeFn();

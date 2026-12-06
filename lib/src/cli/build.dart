@@ -4,19 +4,33 @@ import 'dart:async';
 import 'dart:io';
 
 import '../compiler/codegen/view_generator.dart';
+import '../compiler/i18n/compile_time_translation.dart';
 import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
+import '../localize/tools/diagnostics.dart';
 
 class BuildOptions {
   BuildOptions(
       {required this.root,
       this.dirs = const ['lib', 'web', 'bin', 'test', 'example'],
       this.verbose = false,
-      this.printDiagnostics = true});
+      this.printDiagnostics = true,
+      this.translations = const {},
+      this.missingTranslation = DiagnosticHandlingStrategy.warning});
   final Directory root;
   final List<String> dirs;
   final bool verbose;
+
+  /// Translation files (XLIFF 1.2/2.0, XMB/XTB, JSON or ARB) per target locale, inlined into the
+  /// generated code at build time (Angular CLI `i18n.locales` + `localize`). The generated
+  /// messages select the translation of `-Dngx.locale=<locale>` (folded by the compilers) and fall
+  /// back to `$localize` (runtime translations) for other locales.
+  final Map<String, List<String>> translations;
+
+  /// How a message without translation in one of [translations] is reported (Angular CLI
+  /// `i18nMissingTranslation`, default `warning`).
+  final DiagnosticHandlingStrategy missingTranslation;
 
   /// Whether [Builder.build] writes diagnostics to stderr (they are always
   /// available in [BuildStats.diagnostics]).
@@ -37,6 +51,9 @@ class BuildStats {
 
   /// Errors and warnings of this build, in report order.
   final List<NgxDiagnostic> diagnostics = [];
+
+  /// Translation errors and warnings of this build (see [BuildOptions.translations]).
+  final List<String> translationDiagnostics = [];
 
   /// Generated files written (created or changed) by this build.
   final List<String> writtenPaths = [];
@@ -61,7 +78,27 @@ class Builder {
 
   final BuildOptions options;
   Program _program;
-  late NgxCompiler _compiler = NgxCompiler(_program, ViewGenerator(_program));
+  List<CompileTimeTranslator> _translators = const [];
+  late NgxCompiler _compiler = _newCompiler();
+
+  NgxCompiler _newCompiler() {
+    _translators = _loadTranslators();
+    return NgxCompiler(_program, ViewGenerator(_program, translators: _translators));
+  }
+
+  /// Loads the translation files of [BuildOptions.translations] (on each full build).
+  List<CompileTimeTranslator> _loadTranslators() {
+    final locales = options.translations.keys.toList();
+    if (locales.isEmpty) return const [];
+    String resolve(String p) => File(p).isAbsolute ? p : '${options.root.path}/$p';
+    final bundles = loadTranslationBundles(
+      [for (final l in locales) [for (final p in options.translations[l]!) resolve(p)]],
+      translationFileLocales: locales,
+    );
+    return [
+      for (final b in bundles) CompileTimeTranslator.forBundle(b, missingTranslation: options.missingTranslation),
+    ];
+  }
 
   /// Previously generated files (to remove stale outputs).
   final Set<String> _generated = {};
@@ -75,7 +112,7 @@ class Builder {
       }
     } else {
       _program = Program(PackageResolver.load(options.root));
-      _compiler = NgxCompiler(_program, ViewGenerator(_program));
+      _compiler = _newCompiler();
     }
     final result = CompileResult();
     final sources = Program.discoverSources(options.root, dirs: options.dirs);
@@ -124,6 +161,21 @@ class Builder {
         stats.warnings++;
       }
       if (options.printDiagnostics) stderr.writeln(d);
+    }
+    // Translation diagnostics (missing translations, placeholder mismatches) of the compiled
+    // libraries.
+    for (final tr in _translators) {
+      for (final m in tr.diagnostics.messages) {
+        final error = m.type == DiagnosticType.error;
+        if (error) {
+          stats.errors++;
+        } else {
+          stats.warnings++;
+        }
+        stats.translationDiagnostics.add('${error ? 'error' : 'warning'} [${tr.locale}]: ${m.message}');
+        if (options.printDiagnostics) stderr.writeln(stats.translationDiagnostics.last);
+      }
+      tr.diagnostics.messages.clear();
     }
     stats
       ..scannedFiles = _program.libraries.length
@@ -179,4 +231,25 @@ abstract final class StreamGroupLite {
     );
     return controller.stream;
   }
+}
+
+/// Compiles [entry] (e.g. `web/main.dart`) with dart2js once per locale of
+/// [BuildOptions.translations] into `<outDir>/<locale>/<entry name>.js`, with
+/// `-Dngx.locale=<locale>` so only that locale's inlined translations are kept (Angular CLI
+/// `localize` per-locale output). Returns the exit code of the first failing compilation, else 0.
+Future<int> compileLocales(BuildOptions options, String entry, String outDir, {List<String> extraArgs = const []}) async {
+  final name = entry.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'\.dart$'), '');
+  for (final locale in options.translations.keys) {
+    final out = '$outDir/$locale/$name.js';
+    final args = ['compile', 'js', '-Dngx.locale=$locale', ...extraArgs, '-o', out, entry];
+    stdout.writeln('ngx: dart ${args.join(' ')}');
+    final r = await Process.run(Platform.resolvedExecutable, args, workingDirectory: options.root.path);
+    if (r.exitCode != 0) {
+      stderr
+        ..write(r.stdout)
+        ..write(r.stderr);
+      return r.exitCode;
+    }
+  }
+  return 0;
 }
