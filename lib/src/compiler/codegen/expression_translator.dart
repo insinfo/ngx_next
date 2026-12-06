@@ -29,8 +29,29 @@ abstract class ExpressionScope {
   /// or null when unknown.
   String? memberType(String name);
 
-  /// Emits a pipe transform call and returns the code of its result.
-  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast);
+  /// Emits a pipe transform call and returns the code of its result. [ast]
+  /// is the `BindingPipe` (or, in AngularDart templates, the `$pipe.name()`
+  /// call).
+  String pipe(String name, String valueCode, List<String> argCodes, e.AST ast);
+
+  /// Whether the expression is in an AngularDart template (see
+  /// `lib/src/compiler/ngx/compat_dialect.dart`): `$pipe.name(value, args)`
+  /// calls a pipe and [resolveExport] names `exports`.
+  bool get angularDart => false;
+
+  /// Dart code reading the tear-off of the component method [name], cached
+  /// so it is the same function on every change detection (a JavaScript
+  /// method read is; a Dart tear-off is a new closure, which a binding would
+  /// see as a change), or null when [name] is not a method.
+  String? methodTearOff(String name) => null;
+
+  /// Dart code naming the AngularDart export (`@Component(exports: [...])`)
+  /// or export prefix [name], or null when [name] is not exported.
+  String? resolveExport(String name) => null;
+
+  /// Dart code naming the static member [name] of the component class
+  /// (AngularDart templates read them unqualified), or null when it has none.
+  String? staticMember(String name) => null;
 
   /// Allocates a pure function (Angular's `ɵɵpureFunctionN`) evaluating
   /// [build] over [argCodes] and returns the code calling it. Used for
@@ -378,13 +399,31 @@ class ExpressionTranslator extends e.AstVisitor {
     return b.toString();
   }
 
+  String _arguments(List<e.AST> positional, Map<String, e.AST> named) => [
+        for (final a in positional) _v(a).code,
+        for (final n in named.entries) '${n.key}: ${_v(n.value).code}',
+      ].join(', ');
+
+  /// The receiver of the call being translated (a method called, not torn
+  /// off).
+  e.AST? _callee;
+
   bool _isImplicit(e.AST receiver) => receiver is e.ImplicitReceiver && receiver is! e.ThisReceiver;
 
   @override
   dynamic visitPropertyRead(e.PropertyRead ast, dynamic context) {
     if (_isImplicit(ast.receiver)) {
+      // ngcompiler: exports are resolved before members and locals.
+      final exported = scope.resolveExport(ast.name);
+      if (exported != null) return _Code(exported);
       final local = _localCode(ast.name);
       if (local != null) return _narrowed(ast, _Code(local));
+      final static = scope.staticMember(ast.name);
+      if (static != null) return _Code(static);
+      if (!identical(ast, _callee)) {
+        final tearOff = scope.methodTearOff(ast.name);
+        if (tearOff != null) return _Code(tearOff);
+      }
       final type = scope.memberType(ast.name);
       return _narrowed(ast, _Code('${scope.contextExpr}.${ast.name}', isBool: type == 'bool'));
     }
@@ -620,15 +659,36 @@ class ExpressionTranslator extends e.AstVisitor {
       }
       return _Code('(${_v(ast.args.first).code} as dynamic)');
     }
-    final args = [for (final a in ast.args) _v(a).code].join(', ');
-    final r = _v(recv);
+    if (scope.angularDart &&
+        recv is e.PropertyRead &&
+        recv.receiver is e.PropertyRead &&
+        (recv.receiver as e.PropertyRead).name == r'$pipe' &&
+        _isImplicit((recv.receiver as e.PropertyRead).receiver)) {
+      // AngularDart pipes: `$pipe.name(value, args...)` (ngcompiler
+      // `expression_parser/ast.dart` PipeCall).
+      if (ast.args.isEmpty) {
+        scope.error('\$pipe.${recv.name}() expects the value as its first argument', ast);
+        return const _Code('null');
+      }
+      final codes = [for (final a in ast.args) _v(a).code];
+      return _Code(scope.pipe(recv.name, codes.first, codes.sublist(1), ast));
+    }
+    final args = _arguments(ast.args, ast.namedArgs);
+    final previous = _callee;
+    _callee = recv;
+    final _Code r;
+    try {
+      r = _v(recv);
+    } finally {
+      _callee = previous;
+    }
     final type = recv is e.PropertyRead && _isImplicit(recv.receiver) ? scope.memberType(recv.name) : null;
     return _Code('${r.code}($args)', isBool: type == 'bool' || type == 'Signal<bool>' || type == 'WritableSignal<bool>');
   }
 
   @override
   dynamic visitSafeCall(e.SafeCall ast, dynamic context) {
-    final args = [for (final a in ast.args) _v(a).code].join(', ');
+    final args = _arguments(ast.args, ast.namedArgs);
     return _Code('${_vNullChecked(ast.receiver).code}?.call($args)');
   }
 

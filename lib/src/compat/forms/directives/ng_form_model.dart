@@ -88,10 +88,8 @@ import 'validators.dart' show ValidatorFn;
     ExistingProvider(ControlContainer, NgFormModel),
   ],
   exportAs: 'ngForm',
-  // Inherited from AbstractForm in ngforms (see its TODO(compat)).
-  host: {'(submit)': r'onSubmit($event)', '(reset)': r'onReset($event)'},
 )
-class NgFormModel extends AbstractForm<AbstractControlGroup<dynamic>> implements OnChanges {
+class NgFormModel extends AbstractForm<AbstractControlGroup<dynamic>> implements AfterChangesHook {
   final ValidatorFn? _validator;
 
   bool _formChanged = false;
@@ -113,19 +111,6 @@ class NgFormModel extends AbstractForm<AbstractControlGroup<dynamic>> implements
   ) : _validator = composeValidators(validators);
 
   @override
-  @Output()
-  Stream<AbstractControlGroup<dynamic>> get ngSubmit => super.ngSubmit;
-
-  @override
-  @Output()
-  Stream<AbstractControlGroup<dynamic>> get ngBeforeSubmit => super.ngBeforeSubmit;
-
-  /// AngularDart's `AfterChanges` hook, run by [ngOnChanges].
-  // TODO(compat): implement ngdart's `AfterChanges` instead once the compat
-  // core supports it (same timing: after the inputs of a check changed).
-  @override
-  void ngOnChanges(Map<String, SimpleChange> changes) => ngAfterChanges();
-
   void ngAfterChanges() {
     if (_formChanged) {
       _formChanged = false;

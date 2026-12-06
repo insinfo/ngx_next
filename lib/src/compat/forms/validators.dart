@@ -1,7 +1,7 @@
 // Ported from ngforms 5.0.0-dev.3 `lib/src/validators.dart`.
 // Copyright (c) 2014-2020 Dart Project Authors. MIT license: see the
 // LICENSE file in this directory.
-import '../../core/di/injector.dart' show InjectionToken;
+import '../core/di.dart' show MultiToken;
 import 'directives/validators.dart' show ValidatorFn;
 import 'model.dart' as model_module;
 
@@ -11,14 +11,12 @@ import 'model.dart' as model_module;
 ///
 /// A multi token: every provider of it must be a multi provider (in ngx_next
 /// core terms, `ExistingProvider(ngValidators, MyValidator, multi: true)`).
-// TODO(compat): declare it as `MultiToken<Object>('NgValidators')` once the
-// compat core (lib/compat/ngdart) provides `MultiToken` as a subtype of
-// `InjectionToken<List<T>>`: applications redeclare
-// `const ngValidators = MultiToken<Object>('NgValidators')` and rely on const
-// canonicalization to get this very token. The `List<Object>` type argument
-// keeps it distinct from Angular's `NG_VALIDATORS`
-// (`InjectionToken<List<Object?>>('NgValidators')`, lib/src/forms).
-const InjectionToken<List<Object>> ngValidators = InjectionToken<List<Object>>('NgValidators');
+// Applications redeclare `const ngValidators = MultiToken<Object>('NgValidators')`
+// and rely on const canonicalization to get this very token. The
+// `List<Object>` type argument keeps it distinct from Angular's
+// `NG_VALIDATORS` (`InjectionToken<List<Object?>>('NgValidators')`,
+// lib/src/forms).
+const ngValidators = MultiToken<Object>('NgValidators');
 
 ///  Provides a set of validators used by form controls.
 ///

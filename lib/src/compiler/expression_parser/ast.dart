@@ -470,12 +470,17 @@ class Call extends AST {
     super.sourceSpan,
     this.receiver,
     this.args,
-    this.argumentSpan,
-  );
+    this.argumentSpan, {
+    this.namedArgs = const {},
+  });
 
   AST receiver;
   List<AST> args;
   AbsoluteSourceSpan argumentSpan;
+
+  /// Named arguments (ngx_next extension for AngularDart templates, see
+  /// `Parser.namedArguments`).
+  Map<String, AST> namedArgs;
 
   @override
   dynamic visit(AstVisitor visitor, [dynamic context]) {
@@ -489,12 +494,17 @@ class SafeCall extends AST {
     super.sourceSpan,
     this.receiver,
     this.args,
-    this.argumentSpan,
-  );
+    this.argumentSpan, {
+    this.namedArgs = const {},
+  });
 
   AST receiver;
   List<AST> args;
   AbsoluteSourceSpan argumentSpan;
+
+  /// Named arguments (ngx_next extension for AngularDart templates, see
+  /// `Parser.namedArguments`).
+  Map<String, AST> namedArgs;
 
   @override
   dynamic visit(AstVisitor visitor, [dynamic context]) {
@@ -870,12 +880,14 @@ class RecursiveAstVisitor extends AstVisitor {
   dynamic visitCall(Call ast, dynamic context) {
     visit(ast.receiver, context);
     visitAll(ast.args, context);
+    visitAll(ast.namedArgs.values.toList(), context);
   }
 
   @override
   dynamic visitSafeCall(SafeCall ast, dynamic context) {
     visit(ast.receiver, context);
     visitAll(ast.args, context);
+    visitAll(ast.namedArgs.values.toList(), context);
   }
 
   @override
