@@ -148,10 +148,12 @@ Each kind can use the other:
 - The component class is implicitly exported, and its static members can
   be read unqualified (`{{ maxLength }}` for
   `static const maxLength = 10`).
-- In a library that imports `package:web`, an element reference (`#box`
-  on `<input>`) is typed as the element's `package:web` class
-  (`HTMLInputElement`, `HTMLElement` for unknown tags), as ngcompiler did.
-  In other libraries (`dart:html`), element references are `dynamic`.
+- In a library on `package:web` (it imports `package:web` or the
+  `ngx_dart` / `ngx_forms` / `ngx_router` / `ngx_test` compat libraries),
+  an element reference (`#box` on `<input>`) is typed as the element's
+  `package:web` class (`HTMLInputElement`, `HTMLElement` for unknown tags),
+  as ngx_dart's compiler did. In other libraries (`dart:html`), element
+  references are `dynamic`.
   `let-` variables are `dynamic`, as in AngularDart. A duplicate `#ref` is
   a warning, not an error.
 - `$event`:
