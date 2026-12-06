@@ -1,15 +1,19 @@
-// Compiler benchmark against classic AngularDart: the synthetic apps of
-// benchmark/compiler/synthetic_app.dart (same tree, files, members, pipes
-// and directive) compiled by
+// Compiler benchmark against Angular and classic AngularDart: the
+// synthetic apps of benchmark/compiler/synthetic_app.dart (same tree,
+// files, members, pipes and directive) compiled by
 //
+// * Angular 22's `ngc` (TypeScript flavor, as benchmark/compiler/
+//   ngc_bench.dart; needs node and npm on the PATH, installs in the work
+//   directory);
 // * ngdart 8.0.0-dev.4 (ngcompiler 3.0.0-dev.3) and
-// * ngx_dart 9.0.0-dev.2 (ngx_compiler 9.0.0-dev.2),
+// * ngx_dart 9.0.0-dev.2 (ngx_compiler 9.0.0-dev.2), both through
+//   build_runner,
 //
-// both through build_runner, next to ngx_next's own `ngx build`
-// (benchmark/compiler/build_bench.dart, run in the same session).
+// next to ngx_next's own `ngx build` (benchmark/compiler/build_bench.dart,
+// run in the same session).
 //
 //   dart run benchmark/angulardart/compiler_bench.dart [--sizes 100,1000,5000]
-//       [--frameworks ngx_next,ngdart,ngx_dart] [--runs 3] [--edits 5]
+//       [--frameworks ngx_next,angular,ngdart,ngx_dart] [--runs 3] [--edits 5]
 //       [--work-dir <dir>] [--json] [--json-out <file>]
 //
 // The AngularDart apps are packages with their own pubspec, written to the
@@ -22,18 +26,21 @@
 // the same machine load:
 // * cold build: `dart run build_runner build --delete-conflicting-outputs`
 //   after deleting `.dart_tool/build` (build script, asset graph and the
-//   generated files, which build_runner keeps in its cache). Reported: the
-//   wall time, which includes compiling the build script (a one-time cost
-//   per checkout and dependency change), the build script compile time and
-//   build_runner's own "Succeeded after" time (the build alone);
+//   generated files, which build_runner keeps in its cache), or `ngc -p
+//   tsconfig.json` without its output and `.tsbuildinfo`. For build_runner
+//   the wall time includes compiling the build script (a one-time cost per
+//   checkout and dependency change); the script compile time and
+//   build_runner's own "Succeeded after" time (the build alone) are
+//   reported too;
 // * no-op build: the same command with everything up to date;
-// * incremental: a `build_runner watch` session, with the edits of
-//   benchmark/compiler/incremental_worker.dart (template edit of a leaf,
-//   class edit, comment edit and API edit of the shared pipes library).
-//   Reported: build_runner's "Succeeded after" time of each rebuild (the
-//   equivalent of the in-process build time ngx's worker reports) and the
-//   wall time from the file write to the end of the rebuild, which adds the
-//   file watcher's latency;
+// * incremental: a `build_runner watch` / `ngc --watch` session, with the
+//   edits of benchmark/compiler/incremental_worker.dart (template edit of a
+//   leaf, class edit, comment edit and API edit of the shared pipes
+//   library). Reported: the rebuild time the tool prints ("Succeeded
+//   after", or ngc's "Total time" with --diagnostics; the equivalent of the
+//   in-process build time ngx's worker reports) and the wall time from the
+//   file write to the end of the rebuild, which adds the file watcher's
+//   latency and debounce;
 // * peak RSS of the whole process tree (see process_tree.dart).
 import 'dart:async';
 import 'dart:convert';
@@ -41,6 +48,7 @@ import 'dart:io';
 
 import '../compiler/measure.dart' show median, mb;
 import '../compiler/synthetic_app.dart';
+import 'angular_ts.dart';
 import 'process_tree.dart';
 
 Future<void> main(List<String> args) async {
@@ -50,7 +58,7 @@ Future<void> main(List<String> args) async {
   }
 
   final sizes = (option('--sizes') ?? '100,1000,5000').split(',').map(int.parse).toList();
-  final frameworks = (option('--frameworks') ?? 'ngx_next,ngdart,ngx_dart').split(',');
+  final frameworks = (option('--frameworks') ?? 'ngx_next,angular,ngdart,ngx_dart').split(',');
   final runs = int.parse(option('--runs') ?? '3');
   final edits = int.parse(option('--edits') ?? '5');
   final json = args.contains('--json');
@@ -80,15 +88,18 @@ Future<void> main(List<String> args) async {
           log('  ngx_next  cold ${_ms(median((report['coldWallMicros']! as List<Object?>).cast<num>()) / 1000)} '
               'wall / ${_ms(median((report['coldReportedMillis']! as List<Object?>).cast<num>()))} reported, '
               'peak RSS ${mb(_max(report['coldPeakRssBytes']))}; '
-              'no-op ${_ms((report['noopWallMicros']! as num) / 1000)}; '
+              'no-op ${_ms((report['noopWallMicros']! as num) / 1000)} '
+              '(--no-cache ${_ms(((report['noopNoCacheWallMicros'] as num?) ?? 0) / 1000)}); '
               'watch: template ${inMs('templateEditMicros')}, class ${inMs('classEditMicros')}, '
               'shared ${inMs('sharedEditMicros')}, shared API ${inMs('sharedApiEditMicros')}, '
               'peak RSS ${mb((inc['peakRssBytes']! as num).toInt())}');
+        } else if (framework == 'angular') {
+          report = await _angular(work, size, runs, edits, log);
         } else {
           final flavor = switch (framework) {
             'ngdart' => AngularDartFlavor.ngdart,
             'ngx_dart' => AngularDartFlavor.ngxDart,
-            _ => throw ArgumentError('Unknown framework $framework (ngx_next, ngdart or ngx_dart)'),
+            _ => throw ArgumentError('Unknown framework $framework (ngx_next, angular, ngdart or ngx_dart)'),
           };
           report = await _angularDart(dart, work, flavor, size, runs, edits, log);
         }
@@ -148,7 +159,34 @@ Future<Map<String, Object?>> _angularDart(String dart, Directory work, AngularDa
   final noop = _Build(await runMeasured(dart, buildArgs, workingDirectory: app.path), size);
   if (noop.outputs != 0) log('  warning: the no-op build wrote ${noop.outputs} outputs');
 
-  final watch = await _watch(dart, app, size, edits);
+  final pipes = File('${app.path}/lib/shared/pipes.dart');
+  final watch = await _watch(
+      dart,
+      ['run', 'build_runner', 'watch', '--delete-conflicting-outputs'],
+      app,
+      [
+        (
+          kind: 'template',
+          file: File(dartComponentPath(app, size - 1)),
+          from: '<footer>',
+          to: (k) => '<footer><i>edit $k</i>'
+        ),
+        (
+          kind: 'class',
+          file: File(dartComponentPath(app, size ~/ 2)),
+          from: '  void toggle()',
+          to: (k) => '  int edit$k() => $k;\n\n  void toggle()'
+        ),
+        (kind: 'shared', file: pipes, from: "@Pipe('shout')", to: (k) => "// edit $k\n@Pipe('shout')"),
+        (
+          kind: 'shared API',
+          file: pipes,
+          from: "@Pipe('shout')",
+          to: (k) => "const int sharedVersion$k = $k;\n\n@Pipe('shout')"
+        ),
+      ],
+      edits,
+      _buildRunnerLine);
 
   final name = flavor.package.padRight(8);
   log('  $name  cold ${_ms(median([for (final b in cold) b.wallMillis]))} wall / '
@@ -166,6 +204,99 @@ Future<Map<String, Object?>> _angularDart(String dart, Directory work, AngularDa
     'sourceBytes': sources.fold<int>(0, (sum, f) => sum + f.lengthSync()),
     'cold': [for (final b in cold) b.toJson()],
     'noop': noop.toJson(),
+    'watch': watch.toJson(),
+  };
+}
+
+/// Angular (TypeScript): the same app (synthetic_app.dart's Angular
+/// flavor, as benchmark/compiler/ngc_bench.dart) compiled by `ngc`, cold and
+/// no-op in new processes, and incrementally by `ngc --watch`.
+Future<Map<String, Object?>> _angular(Directory work, int size, int runs, int edits, void Function(String) log) async {
+  final node = await nodeVersion();
+  if (node == null) {
+    log('  angular   skipped (node and npm must be on the PATH)');
+    return {'skipped': true};
+  }
+  // One npm install shared by every app (apps live in subdirectories, so
+  // Node's module resolution finds the packages in the work directory).
+  await npmInstall(work, angularPackageJson('angular-compiler-bench'));
+  final ngc = ngcEntryPoint(work);
+  final app = Directory('${work.path}/angular_$size');
+  if (app.existsSync()) app.deleteSync(recursive: true);
+  writeAngularApp(app, size, angularVersion: angularMajor);
+  final outDir = Directory('${app.path}/out-tsc');
+  final ngcArgs = [ngc, '-p', '${app.path}/tsconfig.json'];
+  final cold = <TreeMeasurement>[];
+  for (var r = 0; r < runs; r++) {
+    if (outDir.existsSync()) outDir.deleteSync(recursive: true);
+    cold.add(await runMeasured('node', ngcArgs, workingDirectory: app.path));
+  }
+  final noop = await runMeasured('node', ngcArgs, workingDirectory: app.path);
+
+  // `--diagnostics` makes ngc print "Total time: <t>" after each compilation
+  // (two significant digits).
+  double? total;
+  _WatchBuild? parse(String line, Duration now) {
+    final t = RegExp(r'Total time: ([\d.]+)(ms|s)\b').firstMatch(line);
+    if (t != null) {
+      total = double.parse(t.group(1)!) * (t.group(2) == 's' ? 1000 : 1);
+      return null;
+    }
+    if (line.contains('Compilation complete. Watching for file changes.') ||
+        line.contains('Compilation failed. Watching for file changes.')) {
+      final millis = total;
+      total = null;
+      return (failed: line.contains('failed'), millis: millis, outputs: 0, end: now);
+    }
+    return null;
+  }
+
+  final pipes = File('${app.path}/src/app/shared/pipes.ts');
+  final watch = await _watch(
+      'node',
+      [...ngcArgs, '--watch', '--diagnostics'],
+      app,
+      [
+        (
+          kind: 'template',
+          file: File(tsComponentPath(app, size - 1)),
+          from: '<footer>',
+          to: (k) => '<footer><i>edit $k</i>'
+        ),
+        (
+          kind: 'class',
+          file: File(tsComponentPath(app, size ~/ 2)),
+          from: '  toggle() {',
+          to: (k) => '  edit$k() { return $k; }\n\n  toggle() {'
+        ),
+        (kind: 'shared', file: pipes, from: "@Pipe({name: 'shout'})", to: (k) => "// edit $k\n@Pipe({name: 'shout'})"),
+        (
+          kind: 'shared API',
+          file: pipes,
+          from: "@Pipe({name: 'shout'})",
+          to: (k) => "export const sharedVersion$k = $k;\n\n@Pipe({name: 'shout'})"
+        ),
+      ],
+      edits,
+      parse);
+
+  String reported(String kind) => watch.succeeded[kind]!.isEmpty ? 'n/a' : _ms(median(watch.succeeded[kind]!));
+  log('  angular   cold ${_ms(median([for (final m in cold) m.wall.inMicroseconds / 1000]))} wall, '
+      'peak RSS ${mb(_max([for (final m in cold) m.peakRssBytes]))}; '
+      'no-op ${_ms(noop.wall.inMicroseconds / 1000)} wall; '
+      'ngc --watch: ${[
+    for (final kind in _editKinds)
+      '$kind ${reported(kind)} (${_ms(median(watch.wall[kind]!))} wall'
+          '${watch.failures[kind]! > 0 ? ', ${watch.failures[kind]} failed' : ''})'
+  ].join(', ')}, peak RSS ${mb(watch.peakRss)}');
+  return {
+    'node': node,
+    'angular': installedVersion(work, '@angular/compiler-cli'),
+    'typescript': installedVersion(work, 'typescript'),
+    'cold': [
+      for (final m in cold) {'wallMillis': m.wall.inMicroseconds / 1000, 'peakRssBytes': m.peakRssBytes},
+    ],
+    'noop': {'wallMillis': noop.wall.inMicroseconds / 1000, 'peakRssBytes': noop.peakRssBytes},
     'watch': watch.toJson(),
   };
 }
@@ -236,96 +367,94 @@ class _WatchResult {
       };
 }
 
-/// One build of a watch session; [millis] is null when it failed.
-typedef _WatchBuild = ({double? millis, int outputs, Duration end});
+/// One build of a watch session: [millis] is the build time the tool
+/// reports (null if it reports none), [end] the time of its last line.
+typedef _WatchBuild = ({bool failed, double? millis, int outputs, Duration end});
 
-/// A `build_runner watch` session: the initial build, then [edits] edits of
-/// each kind (the edits of benchmark/compiler/incremental_worker.dart).
-Future<_WatchResult> _watch(String dart, Directory app, int size, int edits) async {
-  final process = await Process.start(dart, ['run', 'build_runner', 'watch', '--delete-conflicting-outputs'],
-      workingDirectory: app.path);
+/// One kind of edit of a watch session: [from] in [file] is replaced with
+/// `to(k)` for the k-th edit.
+typedef _EditSpec = ({String kind, File file, String from, String Function(int k) to});
+
+/// A watch session of [executable] [args] in [dir]: the initial build, then
+/// [edits] edits of each [specs] kind (the edits of
+/// benchmark/compiler/incremental_worker.dart). [parse] turns an output
+/// line (stdout or stderr) into the end of a build, or null.
+Future<_WatchResult> _watch(String executable, List<String> args, Directory dir, List<_EditSpec> specs, int edits,
+    _WatchBuild? Function(String line, Duration now) parse) async {
+  final process = await Process.start(executable, args, workingDirectory: dir.path);
   final sampler = TreeRssSampler(process.pid)..start();
   final results = StreamController<_WatchBuild>();
   final clock = Stopwatch()..start();
   final transcript = StringBuffer();
-  process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
+  void onLine(String line) {
     transcript.writeln(line);
-    final m = RegExp(r'Succeeded after (.+) with (\d+) outputs').firstMatch(line);
-    if (m != null) {
-      results.add((millis: _parseDuration(m.group(1)!), outputs: int.parse(m.group(2)!), end: clock.elapsed));
-    } else if (line.contains('Failed after')) {
-      results.add((millis: null, outputs: 0, end: clock.elapsed));
-    }
-  });
-  process.stderr.transform(utf8.decoder).listen(transcript.write);
+    final build = parse(line, clock.elapsed);
+    if (build != null) results.add(build);
+  }
+
+  process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(onLine);
+  process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(onLine);
   final next = StreamIterator(results.stream);
   Future<_WatchBuild> nextBuild() async {
     if (!await next.moveNext().timeout(const Duration(minutes: 60))) {
-      throw StateError('build_runner watch exited:\n$transcript');
+      throw StateError('The watch process exited:\n$transcript');
     }
     return next.current;
   }
 
   try {
     final initial = await nextBuild();
-    if (initial.millis == null) throw StateError('The initial watch build failed:\n$transcript');
-    final failures = {for (final k in _editKinds) k: 0};
-    final succeeded = {for (final k in _editKinds) k: <double>[]};
-    final wall = {for (final k in _editKinds) k: <double>[]};
-    final outputs = {for (final k in _editKinds) k: <int>[]};
-    Future<void> run(String kind, File file, String from, String Function(int k) to) async {
+    if (initial.failed) throw StateError('The initial watch build failed:\n$transcript');
+    final failures = {for (final s in specs) s.kind: 0};
+    final succeeded = {for (final s in specs) s.kind: <double>[]};
+    final wall = {for (final s in specs) s.kind: <double>[]};
+    final outputs = {for (final s in specs) s.kind: <int>[]};
+    for (final spec in specs) {
+      final file = spec.file;
       Future<_WatchBuild> edit(String Function(String source) change) async {
         // Let the file watcher settle before the next edit.
         await Future<void>.delayed(const Duration(seconds: 1));
         // Written atomically (a new file renamed over the source, as editors
-        // save): with an in-place write the watcher can see the truncated
-        // file and build_runner then fails to resolve the component.
-        final temp = File('${app.parent.path}/.${app.uri.pathSegments.lastWhere((s) => s.isNotEmpty)}.edit')
+        // save): with in-place writes the watcher can see the file between
+        // truncation and write.
+        final temp = File('${dir.parent.path}/.${dir.uri.pathSegments.lastWhere((s) => s.isNotEmpty)}.edit')
           ..writeAsStringSync(change(file.readAsStringSync()));
         final start = clock.elapsed;
         temp.renameSync(file.path);
         final build = await nextBuild();
-        return (millis: build.millis, outputs: build.outputs, end: build.end - start);
+        return (failed: build.failed, millis: build.millis, outputs: build.outputs, end: build.end - start);
       }
 
       // Until [edits] rebuilds succeeded (failed ones are not measured).
-      for (var k = 0; succeeded[kind]!.length < edits; k++) {
-        if (k >= edits * 3) throw StateError('Too many failed $kind rebuilds:\n$transcript');
+      for (var k = 0; wall[spec.kind]!.length < edits; k++) {
+        if (k >= edits * 3) throw StateError('Too many failed ${spec.kind} rebuilds:\n$transcript');
         final build = await edit((source) {
-          final i = source.indexOf(from);
-          if (i < 0) throw StateError('"$from" not found in ${file.path}');
-          return source.replaceRange(i, i + from.length, to(k));
+          final i = source.indexOf(spec.from);
+          if (i < 0) throw StateError('"${spec.from}" not found in ${file.path}');
+          return source.replaceRange(i, i + spec.from.length, spec.to(k));
         });
-        final millis = build.millis;
-        if (millis == null) {
+        if (build.failed) {
           // build_runner's shared analysis driver sometimes fails to resolve
           // a constant after a change in watch mode ("Invalid constant
           // value"; the same edit succeeds in a new `build_runner build`).
           // Record the failure, then repair the build with an unmeasured
           // whitespace edit before going on.
-          failures[kind] = failures[kind]! + 1;
+          failures[spec.kind] = failures[spec.kind]! + 1;
           var repaired = false;
           for (var attempt = 0; attempt < 3 && !repaired; attempt++) {
-            repaired = (await edit((source) => '$source\n')).millis != null;
+            repaired = !(await edit((source) => '$source\n')).failed;
           }
-          if (!repaired) throw StateError('build_runner watch did not recover from a failed build:\n$transcript');
+          if (!repaired) throw StateError('The watch process did not recover from a failed build:\n$transcript');
           continue;
         }
-        succeeded[kind]!.add(millis);
-        wall[kind]!.add(build.end.inMicroseconds / 1000);
-        outputs[kind]!.add(build.outputs);
+        if (build.millis != null) succeeded[spec.kind]!.add(build.millis!);
+        wall[spec.kind]!.add(build.end.inMicroseconds / 1000);
+        outputs[spec.kind]!.add(build.outputs);
       }
     }
-
-    await run('template', File(_componentPath(app, size - 1)), '<footer>', (k) => '<footer><i>edit $k</i>');
-    await run('class', File(_componentPath(app, size ~/ 2)), '  void toggle()',
-        (k) => '  int edit$k() => $k;\n\n  void toggle()');
-    final pipes = File('${app.path}/lib/shared/pipes.dart');
-    await run('shared', pipes, "@Pipe('shout')", (k) => "// edit $k\n@Pipe('shout')");
-    await run('shared API', pipes, "@Pipe('shout')", (k) => "const int sharedVersion$k = $k;\n\n@Pipe('shout')");
     await _stop(process, sampler);
     return _WatchResult(
-        initial.millis!, succeeded, wall, outputs, failures, sampler.peakBytes == 0 ? null : sampler.peakBytes);
+        initial.millis ?? 0, succeeded, wall, outputs, failures, sampler.peakBytes == 0 ? null : sampler.peakBytes);
   } finally {
     await _stop(process, sampler);
   }
@@ -337,7 +466,13 @@ Future<void> _stop(Process process, TreeRssSampler sampler) async {
   await sampler.stop();
 }
 
-String _componentPath(Directory app, int i) => dartComponentPath(app, i);
+/// Parses `build_runner watch` output.
+_WatchBuild? _buildRunnerLine(String line, Duration now) {
+  final m = RegExp(r'Succeeded after (.+) with (\d+) outputs').firstMatch(line);
+  if (m != null) return (failed: false, millis: _parseDuration(m.group(1)!), outputs: int.parse(m.group(2)!), end: now);
+  if (line.contains('Failed after')) return (failed: true, millis: null, outputs: 0, end: now);
+  return null;
+}
 
 /// build_runner's "Succeeded after <duration> with <n> outputs".
 (double, int) _succeeded(String output) {

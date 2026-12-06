@@ -1,12 +1,13 @@
-// Runtime benchmark against classic AngularDart: the suite of
+// Runtime benchmark against Angular and classic AngularDart: the suite of
 // benchmark/runtime (js-framework-benchmark keyed operations, `tree`,
-// `largetable`) for ngx_next, ngdart 8.0.0-dev.4 and ngx_dart 9.0.0-dev.2,
-// compiled with `dart compile js -O4` (and dart2wasm where the framework
-// supports it), run back to back in headless Chrome. Also reports the
+// `largetable`) for ngx_next, Angular 22 (TypeScript, angular_ts.dart),
+// ngdart 8.0.0-dev.4 and ngx_dart 9.0.0-dev.2, compiled with
+// `dart compile js -O4` (and dart2wasm where the framework supports it) or
+// the Angular CLI, run back to back in headless Chrome. Also reports the
 // bundle size of each app.
 //
 //   dart run benchmark/angulardart/runtime_bench.dart
-//       [--frameworks ngx_next,ngdart,ngx_dart] [--compilers dart2js,dart2wasm]
+//       [--frameworks ngx_next,angular,ngdart,ngx_dart] [--compilers dart2js,dart2wasm]
 //       [--iterations 15] [--warmup 5] [--rounds 1] [--filter <substring>]
 //       [--chrome <path>] [--work-dir <dir>] [--json]
 //
@@ -26,6 +27,7 @@ import 'dart:io';
 import '../compiler/synthetic_app.dart' show AngularDartFlavor, angularDartBuildYaml, angularDartPubspec;
 import '../runtime/browser.dart' show compile, findChrome, packageRoot, runInChrome;
 import '../runtime/suite.dart' show BenchResult;
+import 'angular_ts.dart' show buildAngularApp;
 import 'compiler_bench.dart' show pubGet;
 
 Future<void> main(List<String> args) async {
@@ -34,7 +36,7 @@ Future<void> main(List<String> args) async {
     return i >= 0 && i + 1 < args.length ? args[i + 1] : null;
   }
 
-  final frameworks = (option('--frameworks') ?? 'ngx_next,ngdart,ngx_dart').split(',');
+  final frameworks = (option('--frameworks') ?? 'ngx_next,angular,ngdart,ngx_dart').split(',');
   final compilers = (option('--compilers') ?? 'dart2js,dart2wasm').split(',');
   final iterations = option('--iterations') ?? '15';
   final warmup = option('--warmup') ?? '5';
@@ -62,11 +64,20 @@ Future<void> main(List<String> args) async {
     // Build every (framework, compiler) bundle first.
     final bundles = <_Bundle>[];
     for (final framework in frameworks) {
+      if (framework == 'angular') {
+        final sw = Stopwatch()..start();
+        final out = await buildAngularApp(root, work, log);
+        if (out == null) continue;
+        final bundle = _Bundle(framework, 'esbuild', out);
+        bundles.add(bundle);
+        log('$framework: ng build in ${sw.elapsedMilliseconds} ms, ${bundle.describeSize()}');
+        continue;
+      }
       final flavor = switch (framework) {
         'ngx_next' => null,
         'ngdart' => AngularDartFlavor.ngdart,
         'ngx_dart' => AngularDartFlavor.ngxDart,
-        _ => throw ArgumentError('Unknown framework $framework (ngx_next, ngdart or ngx_dart)'),
+        _ => throw ArgumentError('Unknown framework $framework (ngx_next, angular, ngdart or ngx_dart)'),
       };
       Directory source = root;
       var entry = 'benchmark/runtime/web/main.dart';
@@ -184,7 +195,15 @@ class _Bundle {
       ].join(', ');
 
   static Map<String, int> _sizes(String compiler, Directory dir) {
-    final files = compiler == 'dart2js' ? ['main.dart.js'] : ['main.wasm', 'main.mjs'];
+    final files = switch (compiler) {
+      'dart2js' => ['main.dart.js'],
+      'dart2wasm' => ['main.wasm', 'main.mjs'],
+      // The Angular CLI's output: main.js, plus any lazy chunks.
+      _ => [
+          for (final f in dir.listSync().whereType<File>())
+            if (f.path.endsWith('.js')) f.uri.pathSegments.last,
+        ]..sort(),
+    };
     return {
       for (final f in files) ...{
         f: File('${dir.path}/$f').lengthSync(),
