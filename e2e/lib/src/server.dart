@@ -35,12 +35,16 @@ class AppServer {
 
   final HttpServer _server;
   final Directory dir;
-  final ApiHandler? api;
+  ApiHandler? api;
   final int? ssrPort;
   final HttpClient _client = HttpClient();
 
-  /// Requests served, by path (to check which part files were loaded).
+  /// Requests of the browser, by path (to check which part files were
+  /// loaded).
   final List<String> requests = [];
+
+  /// Requests of the SSR server (its `HttpClient` calls to the API).
+  final List<String> serverRequests = [];
 
   String get origin => 'http://127.0.0.1:${_server.port}';
 
@@ -51,7 +55,9 @@ class AppServer {
 
   Future<void> _handle(HttpRequest request) async {
     final path = request.uri.path;
-    requests.add(path);
+    // dart:io's HttpClient (the SSR server) identifies itself as `Dart/...`.
+    final fromServer = request.headers.value(HttpHeaders.userAgentHeader)?.startsWith('Dart/') ?? false;
+    (fromServer ? serverRequests : requests).add(path);
     final response = request.response;
     try {
       if (path.startsWith('/api/')) {

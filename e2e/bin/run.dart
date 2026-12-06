@@ -1,10 +1,11 @@
 // Browser end-to-end and visual verification of ngx_next (see README.md).
 //
-//   dart run bin/run.dart [--app <name>[,<name>...]] [--compiler dart2js|dart2wasm]
+//   dart run e2e/bin/run.dart [--app <name>[,<name>...]] [--compiler dart2js|dart2wasm]
 //       [--mode prod|dev|ssr] [--flow <substring>] [--update-goldens] [--angular]
 //       [--chrome <path>] [--headful] [--work-dir <dir>] [--tolerance <ratio>]
 //
-// Run from e2e/. Exits with 1 when a flow or a build failed.
+// From the repository root (or `dart run bin/run.dart` from e2e/; paths are
+// resolved from this script). Exits with 1 when a flow or a build failed.
 import 'dart:io';
 
 import 'package:ngx_e2e/apps.dart';
@@ -12,7 +13,7 @@ import 'package:ngx_e2e/src/build.dart';
 import 'package:ngx_e2e/src/runner.dart';
 
 const usage = r'''
-Usage: dart run bin/run.dart [options]
+Usage: dart run e2e/bin/run.dart [options]   (or bin/run.dart from e2e/)
 
   --app <names>        Apps to run, comma separated (default: all: ${appNames})
   --compiler <names>   dart2js, dart2wasm (default: both)
