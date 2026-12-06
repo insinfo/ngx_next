@@ -2523,8 +2523,9 @@ class _View {
   /// `preventDefault()` when it is `false` (Angular's `wrapListener`), or a
   /// block running the handler's statements.
   String _domHandler(t.BoundEvent ev, String inj) {
-    final body = _handlerBody(ev, inj, isDom: true);
-    return body.startsWith(_arrow) ? '(\$event) => ${body.substring(_arrow.length)}' : '(\$event) {$body}';
+    final code = _handlerCode(ev, inj, isDom: true);
+    if (code.startsWith(_arrow)) return '(\$event) => ${comp.spannedAt(code.substring(_arrow.length), ev.sourceSpan)}';
+    return '(\$event) {${comp.spannedAt(code, ev.sourceSpan)}}';
   }
 
   /// Marks a [_handlerBody] that is a single expression whose value decides
