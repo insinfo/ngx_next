@@ -319,7 +319,7 @@ List<Diagnostic> parseAnalyzerMachineOutput(String output, {String? root}) {
     result.add(Diagnostic(
       source: 'analyzer',
       severity: severity,
-      message: fields.sublist(7).join('|'),
+      message: fields.sublist(7).join('|').trim(),
       file: root == null ? fields[3] : relativizePath(fields[3], root),
       line: l,
       column: col,

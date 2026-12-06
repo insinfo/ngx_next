@@ -116,7 +116,7 @@ class Item {
   final String name;
 }
 
-@Pipe(name: 'cut')
+@Pipe('cut')
 class CutPipe {
   String transform(String value, int length) => value.substring(0, length);
 }
