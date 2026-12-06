@@ -14,4 +14,4 @@
 library;
 
 export "ascii.dart";
-export "html_entity.dart" hide $minus, $tilde, $sub;
+// ngx_next: `html_entity.dart` is not ported (the Sass port does not use it).
