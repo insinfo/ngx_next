@@ -18,9 +18,10 @@ final class _GreetingCmpView extends ngx.ComponentView<GreetingCmp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    _t0 = r.createText('');
-    r.appendChild(host, _t0);
+    _t0 = nr.createText('');
+    nr.appendChild(host, _t0);
   }
 
   @override
@@ -61,9 +62,10 @@ final class _HelloWorldView extends ngx.ComponentView<HelloWorld> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('greeting-cmp');
-    r.appendChild(host, e0);
+    final e0 = nr.createElement('greeting-cmp');
+    nr.appendChild(host, e0);
     _cmp1 = ngx.ComponentRef.create(GreetingCmpNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
     _cmp1.renderView();
@@ -95,9 +97,10 @@ final class _CmpWithProvidersView extends ngx.ComponentView<CmpWithProviders> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('hello-world');
-    r.appendChild(host, e0);
+    final e0 = nr.createElement('hello-world');
+    nr.appendChild(host, e0);
     _cmp1 = ngx.ComponentRef.create(HelloWorldNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
     _cmp1.renderView();
@@ -130,10 +133,11 @@ final class _SimpleCmpView extends ngx.ComponentView<SimpleCmp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('b');
-    r.appendChild(host, e0);
-    r.appendChild(e0, r.createText('simple'));
+    final e0 = nr.createElement('b');
+    nr.appendChild(host, e0);
+    nr.appendChild(e0, nr.createText('simple'));
   }
 }
 
@@ -199,17 +203,18 @@ final class _ComponentWithPropBindingsView extends ngx.ComponentView<ComponentWi
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
+    final e0 = nr.createElement('div');
     r.setAttribute(e0, 'hostBindingDir', '');
-    r.appendChild(host, e0);
+    nr.appendChild(host, e0);
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'hostBindingDir': ''};
     _i1.registerDirectiveFactory(HostBindingDir, HostBindingDirNgDef.factory, HostBindingDirNgDef);
     _d2 = _i1.directive<HostBindingDir>(HostBindingDir);
     addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, HostBindingDirNgDef.hostBindings?.call()));
     _e4 = e0;
-    final e9 = r.createElement('p');
-    r.appendChild(host, e9);
+    final e9 = nr.createElement('p');
+    nr.appendChild(host, e9);
     _e10 = e9;
   }
 
@@ -271,6 +276,7 @@ final class _TagSelectorCompView extends ngx.ComponentView<TagSelectorComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -299,6 +305,7 @@ final class _AttributeSelectorCompView extends ngx.ComponentView<AttributeSelect
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -327,6 +334,7 @@ final class _NoSelectorCompView extends ngx.ComponentView<NoSelectorComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -355,6 +363,7 @@ final class _PlainTagCompView extends ngx.ComponentView<PlainTagComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -385,9 +394,10 @@ final class _Thing1View extends ngx.ComponentView<Thing1> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    _t0 = r.createText('');
-    r.appendChild(host, _t0);
+    _t0 = nr.createText('');
+    nr.appendChild(host, _t0);
   }
 
   @override
@@ -427,6 +437,7 @@ final class _MultiTokenCompView extends ngx.ComponentView<MultiTokenComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -456,6 +467,7 @@ final class _ThrowsOnDestroyCompView extends ngx.ComponentView<ThrowsOnDestroyCo
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -484,6 +496,7 @@ final class _UsesThrowingServiceView extends ngx.ComponentView<UsesThrowingServi
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -512,10 +525,11 @@ final class _StyledComp1View extends ngx.ComponentView<StyledComp1> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('span');
-    r.appendChild(host, e0);
-    r.appendChild(e0, r.createText('Hello'));
+    final e0 = nr.createElement('span');
+    nr.appendChild(host, e0);
+    nr.appendChild(e0, nr.createText('Hello'));
   }
 }
 
@@ -544,10 +558,11 @@ final class _StyledComp2View extends ngx.ComponentView<StyledComp2> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    r.appendChild(e0, r.createText('Hello'));
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    nr.appendChild(e0, nr.createText('Hello'));
   }
 }
 
@@ -578,9 +593,10 @@ final class _CountingCompView extends ngx.ComponentView<CountingComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    _t0 = r.createText('');
-    r.appendChild(host, _t0);
+    _t0 = nr.createText('');
+    nr.appendChild(host, _t0);
   }
 
   @override
@@ -619,8 +635,9 @@ final class _OtherCompView extends ngx.ComponentView<OtherComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    r.appendChild(host, r.createText('B'));
+    nr.appendChild(host, nr.createText('B'));
   }
 }
 
@@ -650,11 +667,12 @@ final class _SimpleCompView extends ngx.ComponentView<SimpleComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('span');
-    r.appendChild(host, e0);
-    _t1 = r.createText('');
-    r.appendChild(e0, _t1);
+    final e0 = nr.createElement('span');
+    nr.appendChild(host, e0);
+    _t1 = nr.createText('');
+    nr.appendChild(e0, _t1);
   }
 
   @override
@@ -702,12 +720,13 @@ final class _MyIfCompView extends ngx.ComponentView<MyIfComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    r.appendChild(host, r.createText('MyIf('));
-    final a0 = r.createComment('');
-    r.appendChild(host, a0);
+    nr.appendChild(host, nr.createText('MyIf('));
+    final a0 = nr.createComment('');
+    nr.appendChild(host, a0);
     addContainer(_c1 = ngx.ConditionalContainer(this, a0, _if2));
-    r.appendChild(host, r.createText(')'));
+    nr.appendChild(host, nr.createText(')'));
   }
 
   @override
@@ -733,9 +752,10 @@ final class _MyIfCompIf0 extends ngx.EmbeddedView<_MyIfCompView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('span');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('span');
     root(e0);
-    r.appendChild(e0, r.createText('More'));
+    nr.appendChild(e0, nr.createText('More'));
   }
 }
 
@@ -766,12 +786,13 @@ final class _AutoDetectCompView extends ngx.ComponentView<AutoDetectComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('span');
-    r.appendChild(host, e0);
+    final e0 = nr.createElement('span');
+    nr.appendChild(host, e0);
     listen(e0, 'click', ($event) { ngx.preventDefaultIfFalse($event, () => ctx.click()); });
-    _t1 = r.createText('');
-    r.appendChild(e0, _t1);
+    _t1 = nr.createText('');
+    nr.appendChild(e0, _t1);
   }
 
   @override
@@ -813,12 +834,13 @@ final class _AsyncCompView extends ngx.ComponentView<AsyncComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('span');
-    r.appendChild(host, e0);
+    final e0 = nr.createElement('span');
+    nr.appendChild(host, e0);
     listen(e0, 'click', ($event) { ngx.preventDefaultIfFalse($event, () => ctx.click()); });
-    _t1 = r.createText('');
-    r.appendChild(e0, _t1);
+    _t1 = nr.createText('');
+    nr.appendChild(e0, _t1);
   }
 
   @override
@@ -860,12 +882,13 @@ final class _AsyncFutureCompView extends ngx.ComponentView<AsyncFutureComp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('span');
-    r.appendChild(host, e0);
+    final e0 = nr.createElement('span');
+    nr.appendChild(host, e0);
     listen(e0, 'click', ($event) { ngx.preventDefaultIfFalse($event, () => ctx.click()); });
-    _t1 = r.createText('');
-    r.appendChild(e0, _t1);
+    _t1 = nr.createText('');
+    nr.appendChild(e0, _t1);
   }
 
   @override
@@ -905,6 +928,7 @@ final class _InitThrowsView extends ngx.ComponentView<InitThrows> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -933,6 +957,7 @@ final class _BlankView extends ngx.ComponentView<Blank> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
   }
 }
@@ -961,11 +986,12 @@ final class _ThrowingView extends ngx.ComponentView<Throwing> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('button');
-    r.appendChild(host, e0);
+    final e0 = nr.createElement('button');
+    nr.appendChild(host, e0);
     listen(e0, 'click', ($event) { ngx.preventDefaultIfFalse($event, () => ctx.doThrow()); });
-    r.appendChild(e0, r.createText('a'));
+    nr.appendChild(e0, nr.createText('a'));
   }
 }
 
@@ -995,9 +1021,10 @@ final class _ChangesAfterViewCheckedView extends ngx.ComponentView<ChangesAfterV
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    _t0 = r.createText('');
-    r.appendChild(host, _t0);
+    _t0 = nr.createText('');
+    nr.appendChild(host, _t0);
   }
 
   @override
@@ -1039,9 +1066,10 @@ final class _SignalThingView extends ngx.ComponentView<SignalThing> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    _t0 = r.createText('');
-    r.appendChild(host, _t0);
+    _t0 = nr.createText('');
+    nr.appendChild(host, _t0);
   }
 
   @override
@@ -1081,10 +1109,11 @@ final class _DeferredCmpView extends ngx.ComponentView<DeferredCmp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    r.appendChild(e0, r.createText('Deferred Component'));
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    nr.appendChild(e0, nr.createText('Deferred Component'));
   }
 }
 
@@ -1112,11 +1141,12 @@ final class _SecondDeferredCompView extends ngx.ComponentView<SecondDeferredComp
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
+    final e0 = nr.createElement('div');
     r.setAttribute(e0, 'class', 'more');
-    r.appendChild(host, e0);
-    r.appendChild(e0, r.createText('More Deferred Component'));
+    nr.appendChild(host, e0);
+    nr.appendChild(e0, nr.createText('More Deferred Component'));
   }
 }
 
@@ -1160,15 +1190,16 @@ final class _TwoDeferBlocksView extends ngx.ComponentView<TwoDeferBlocks> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
-    final a5 = r.createComment('');
-    r.appendChild(e0, a5);
+    final a5 = nr.createComment('');
+    nr.appendChild(e0, a5);
     addContainer(_c6 = ngx.DeferBlock(this, a5, _dd8, _df7));
     _c6.onIdle();
   }
@@ -1183,7 +1214,8 @@ final class _TwoDeferBlocksDefer0 extends ngx.EmbeddedView<_TwoDeferBlocksView> 
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(DeferredCmpNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1200,7 +1232,8 @@ final class _TwoDeferBlocksDefer1 extends ngx.EmbeddedView<_TwoDeferBlocksView> 
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1240,11 +1273,12 @@ final class _DeferImmediateView extends ngx.ComponentView<DeferImmediate> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
   }
@@ -1259,7 +1293,8 @@ final class _DeferImmediateDefer0 extends ngx.EmbeddedView<_DeferImmediateView> 
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1299,11 +1334,12 @@ final class _DeferWhenView extends ngx.ComponentView<DeferWhen> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
   }
 
@@ -1324,7 +1360,8 @@ final class _DeferWhenDefer0 extends ngx.EmbeddedView<_DeferWhenView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1365,11 +1402,12 @@ final class _DeferUnstableView extends ngx.ComponentView<DeferUnstable> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
   }
@@ -1384,7 +1422,8 @@ final class _DeferUnstableDefer0 extends ngx.EmbeddedView<_DeferUnstableView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1426,15 +1465,16 @@ final class _DeferWithLocalRefsView extends ngx.ComponentView<DeferWithLocalRefs
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final a1 = r.createComment('');
-    r.appendChild(host, a1);
+    final a1 = nr.createComment('');
+    nr.appendChild(host, a1);
     _tpl2 = ngx.TemplateRef<Object?>(this, (c) => _DeferWithLocalRefsTemplate0(this, c), elementRef: ngx.ElementRef(a1), injector: injector);
     _r0 = _tpl2;
-    final e3 = r.createElement('div');
-    r.appendChild(host, e3);
-    final a4 = r.createComment('');
-    r.appendChild(e3, a4);
+    final e3 = nr.createElement('div');
+    nr.appendChild(host, e3);
+    final a4 = nr.createComment('');
+    nr.appendChild(e3, a4);
     addContainer(_c5 = ngx.DeferBlock(this, a4, _dd7, _df6));
     _c5.onImmediate();
   }
@@ -1448,7 +1488,8 @@ final class _DeferWithLocalRefsTemplate0 extends ngx.TemplateView<_DeferWithLoca
   @override
   void createView() {
     final r = renderer;
-    root(r.createText('Hello'));
+    final nr = nodeRenderer;
+    root(nr.createText('Hello'));
   }
 }
 
@@ -1461,7 +1502,8 @@ final class _DeferWithLocalRefsDefer1 extends ngx.EmbeddedView<_DeferWithLocalRe
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1501,11 +1543,12 @@ final class _DeferPlaceholderView extends ngx.ComponentView<DeferPlaceholder> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
   }
@@ -1520,7 +1563,8 @@ final class _DeferPlaceholderDefer0 extends ngx.EmbeddedView<_DeferPlaceholderVi
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1536,10 +1580,11 @@ final class _DeferPlaceholderDeferPlaceholder1 extends ngx.EmbeddedView<_DeferPl
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('span');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('span');
     r.setAttribute(e0, 'class', 'ph');
     root(e0);
-    r.appendChild(e0, r.createText('This is placeholder content'));
+    nr.appendChild(e0, nr.createText('This is placeholder content'));
   }
 }
 
@@ -1575,14 +1620,15 @@ final class _DeferLoadingView extends ngx.ComponentView<DeferLoading> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
-    r.appendChild(e0, r.createText(' w'));
+    nr.appendChild(e0, nr.createText(' w'));
   }
 }
 
@@ -1595,7 +1641,8 @@ final class _DeferLoadingDefer0 extends ngx.EmbeddedView<_DeferLoadingView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1611,10 +1658,11 @@ final class _DeferLoadingDeferLoading1 extends ngx.EmbeddedView<_DeferLoadingVie
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('span');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('span');
     r.setAttribute(e0, 'class', 'loading');
     root(e0);
-    r.appendChild(e0, r.createText('Loading...'));
+    nr.appendChild(e0, nr.createText('Loading...'));
   }
 }
 
@@ -1650,11 +1698,12 @@ final class _DeferErrorView extends ngx.ComponentView<DeferError> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
   }
@@ -1669,7 +1718,8 @@ final class _DeferErrorDefer0 extends ngx.EmbeddedView<_DeferErrorView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1685,10 +1735,11 @@ final class _DeferErrorDeferError1 extends ngx.EmbeddedView<_DeferErrorView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('span');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('span');
     r.setAttribute(e0, 'class', 'error');
     root(e0);
-    r.appendChild(e0, r.createText('Flagrant Error!'));
+    nr.appendChild(e0, nr.createText('Flagrant Error!'));
   }
 }
 
@@ -1724,11 +1775,12 @@ final class _DeferTimingView extends ngx.ComponentView<DeferTiming> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
   }
@@ -1742,7 +1794,8 @@ final class _DeferTimingDefer0 extends ngx.EmbeddedView<_DeferTimingView> {
   @override
   void createView() {
     final r = renderer;
-    root(r.createText(' Main content '));
+    final nr = nodeRenderer;
+    root(nr.createText(' Main content '));
   }
 }
 
@@ -1754,7 +1807,8 @@ final class _DeferTimingDeferLoading1 extends ngx.EmbeddedView<_DeferTimingView>
   @override
   void createView() {
     final r = renderer;
-    root(r.createText(' Loading '));
+    final nr = nodeRenderer;
+    root(nr.createText(' Loading '));
   }
 }
 
@@ -1766,7 +1820,8 @@ final class _DeferTimingDeferPlaceholder2 extends ngx.EmbeddedView<_DeferTimingV
   @override
   void createView() {
     final r = renderer;
-    root(r.createText(' Placeholder '));
+    final nr = nodeRenderer;
+    root(nr.createText(' Placeholder '));
   }
 }
 
@@ -1802,11 +1857,12 @@ final class _DeferredWithDeferView extends ngx.ComponentView<DeferredWithDefer> 
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
   }
@@ -1821,7 +1877,8 @@ final class _DeferredWithDeferDefer0 extends ngx.EmbeddedView<_DeferredWithDefer
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('second-deferred-cmp');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('second-deferred-cmp');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(SecondDeferredCompNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1861,11 +1918,12 @@ final class _NestedDeferView extends ngx.ComponentView<NestedDefer> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('div');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onImmediate();
   }
@@ -1880,7 +1938,8 @@ final class _NestedDeferDefer0 extends ngx.EmbeddedView<_NestedDeferView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('deferred-with-defer');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('deferred-with-defer');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(DeferredWithDeferNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -1920,9 +1979,10 @@ final class _DeferWithViewContainerRefView extends ngx.ComponentView<DeferWithVi
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final a0 = r.createComment('');
-    r.appendChild(host, a0);
+    final a0 = nr.createComment('');
+    nr.appendChild(host, a0);
     addContainer(_c1 = ngx.DeferBlock(this, a0, _dd3, _df2));
     _c1.onIdle();
   }
@@ -1936,7 +1996,8 @@ final class _DeferWithViewContainerRefDefer0 extends ngx.EmbeddedView<_DeferWith
   @override
   void createView() {
     final r = renderer;
-    root(r.createText('Hello'));
+    final nr = nodeRenderer;
+    root(nr.createText('Hello'));
   }
 }
 
@@ -1973,11 +2034,12 @@ final class _DeferTimerView extends ngx.ComponentView<DeferTimer> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('p');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final e0 = nr.createElement('p');
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c2 = ngx.DeferBlock(this, a1, _dd4, _df3));
     _c2.onTimer(100);
   }
@@ -1991,7 +2053,8 @@ final class _DeferTimerDefer0 extends ngx.EmbeddedView<_DeferTimerView> {
   @override
   void createView() {
     final r = renderer;
-    root(r.createText(' done '));
+    final nr = nodeRenderer;
+    root(nr.createText(' done '));
   }
 }
 
@@ -2003,7 +2066,8 @@ final class _DeferTimerDeferLoading1 extends ngx.EmbeddedView<_DeferTimerView> {
   @override
   void createView() {
     final r = renderer;
-    root(r.createText(' loading '));
+    final nr = nodeRenderer;
+    root(nr.createText(' loading '));
   }
 }
 
@@ -2015,7 +2079,8 @@ final class _DeferTimerDeferPlaceholder2 extends ngx.EmbeddedView<_DeferTimerVie
   @override
   void createView() {
     final r = renderer;
-    root(r.createText(' waiting '));
+    final nr = nodeRenderer;
+    root(nr.createText(' waiting '));
   }
 }
 
@@ -2045,26 +2110,27 @@ final class _EventCmpView extends ngx.ComponentView<EventCmp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('button');
+    final e0 = nr.createElement('button');
     r.setAttribute(e0, 'id', 'b');
-    r.appendChild(host, e0);
+    nr.appendChild(host, e0);
     listen(e0, 'click', ($event) { if (identical(ctx.clicks = (ctx.clicks + 1), false)) $event.preventDefault(); });
-    _t1 = r.createText('');
-    r.appendChild(e0, _t1);
-    final e4 = r.createElement('input');
+    _t1 = nr.createText('');
+    nr.appendChild(e0, _t1);
+    final e4 = nr.createElement('input');
     r.setAttribute(e4, 'id', 'i');
-    r.appendChild(host, e4);
+    nr.appendChild(host, e4);
     listen(e4, 'keyup.enter', ($event) { if (identical(ctx.entered = (ctx.entered + 1), false)) $event.preventDefault(); });
     listen(e4, 'input', ($event) { if (identical(ctx.value = $event.target!.value, false)) $event.preventDefault(); });
-    final e5 = r.createElement('div');
+    final e5 = nr.createElement('div');
     r.setAttribute(e5, 'id', 'outer');
-    r.appendChild(host, e5);
+    nr.appendChild(host, e5);
     listen(e5, 'click', ($event) { if (identical(ctx.outerClicks = (ctx.outerClicks + 1), false)) $event.preventDefault(); });
-    final e6 = r.createElement('span');
+    final e6 = nr.createElement('span');
     r.setAttribute(e6, 'id', 'inner');
-    r.appendChild(e5, e6);
-    r.appendChild(e6, r.createText('x'));
+    nr.appendChild(e5, e6);
+    nr.appendChild(e6, nr.createText('x'));
   }
 
   @override
@@ -2112,17 +2178,18 @@ final class _DebugCmpView extends ngx.ComponentView<DebugCmp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('ul');
+    final e0 = nr.createElement('ul');
     r.setAttribute(e0, 'class', 'list main');
     r.setAttribute(e0, 'style', 'color: red; width: 10px');
-    r.appendChild(host, e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    nr.appendChild(host, e0);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, (i, item) => item, (item, i, n) => _DebugCmpFor0(this, item, i, n)));
-    final e4 = r.createElement('greeting-cmp');
+    final e4 = nr.createElement('greeting-cmp');
     r.setAttribute(e4, 'hostBindingDir', '');
-    r.appendChild(host, e4);
+    nr.appendChild(host, e4);
     _cmp5 = ngx.ComponentRef.create(GreetingCmpNgDef, renderer: r, hostElement: e4, parentInjector: injector, parentView: this, deferView: true, attributes: const {'hostBindingDir': ''});
     addComponent(_cmp5);
     _cmp5.injector.registerDirectiveFactory(HostBindingDir, HostBindingDirNgDef.factory, HostBindingDirNgDef);
@@ -2157,11 +2224,12 @@ final class _DebugCmpFor0 extends ngx.ForView<_DebugCmpView, Object?> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('li');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('li');
     root(e0);
     _e1 = e0;
-    _t6 = r.createText('');
-    r.appendChild(e0, _t6);
+    _t6 = nr.createText('');
+    nr.appendChild(e0, _t6);
   }
 
   @override
@@ -2213,9 +2281,10 @@ final class _TimerCmpView extends ngx.ComponentView<TimerCmp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    _t0 = r.createText('');
-    r.appendChild(host, _t0);
+    _t0 = nr.createText('');
+    nr.appendChild(host, _t0);
   }
 
   @override
@@ -2257,9 +2326,10 @@ final class _HttpCmpView extends ngx.ComponentView<HttpCmp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    _t0 = r.createText('');
-    r.appendChild(host, _t0);
+    _t0 = nr.createText('');
+    nr.appendChild(host, _t0);
   }
 
   @override

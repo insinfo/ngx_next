@@ -6,6 +6,12 @@ import 'dart:async';
 import '../../common/http/server/server_http.dart' show serverHttpProviders;
 import '../../core/application_ref.dart';
 import '../../core/di/injector.dart';
+import '../../core/hydration/annotate.dart' show annotateForHydration, EventTypesToReplay;
+import '../../core/hydration/interfaces.dart' show ssrContentIntegrityMarker;
+import '../../core/hydration/tokens.dart'
+    show IS_EVENT_REPLAY_ENABLED, IS_HYDRATION_DOM_REUSE_ENABLED, IS_INCREMENTAL_HYDRATION_ENABLED;
+import '../../core/primitives/event_dispatch/contract_binary.dart'
+    show buildEventDispatchBootstrapCall, eventDispatchContractScript, eventDispatchScriptId;
 import '../../core/render/dom_adapter.dart';
 import '../../core/render/renderer.dart';
 import '../../core/transfer_state.dart';
@@ -134,6 +140,7 @@ void _serializeTransferState(SDocument doc, Renderer renderer) {
 /// callbacks and serializes the document.
 Future<String> renderInternal(ApplicationRef app, SDocument doc) async {
   if (app.destroyed) return '';
+  _prepareForHydration(app, doc);
   _appendServerContextInfo(app);
   final callbacks = app.injector.get<List<Object?>?>(BEFORE_APP_SERIALIZED, optional: true);
   if (callbacks != null) {
@@ -156,6 +163,64 @@ Future<String> renderInternal(ApplicationRef app, SDocument doc) async {
   }
   if (app.destroyed) return '';
   return doc.serialize();
+}
+
+/// Port of `prepareForHydration`: annotates the DOM for hydration and
+/// inserts the event replay scripts.
+void _prepareForHydration(ApplicationRef app, SDocument doc) {
+  final injector = app.injector;
+  if (!(injector.get<bool?>(IS_HYDRATION_DOM_REUSE_ENABLED, optional: true) ?? false)) {
+    // Hydration is disabled: remove the inline event replay script (if
+    // present).
+    _removeEventDispatchScript(doc);
+    return;
+  }
+  _appendSsrContentIntegrityMarker(doc);
+  final eventTypes = annotateForHydration(app,
+      incrementalHydration: injector.get<bool?>(IS_INCREMENTAL_HYDRATION_ENABLED, optional: true) ?? false,
+      eventReplay: injector.get<bool?>(IS_EVENT_REPLAY_ENABLED, optional: true) ?? false);
+  if (eventTypes.isEmpty) {
+    _removeEventDispatchScript(doc);
+  } else {
+    _insertEventRecordScript(injector.get<String>(APP_ID), doc, eventTypes,
+        injector.get<String?>(CSP_NONCE, optional: true));
+  }
+}
+
+/// Port of `appendSsrContentIntegrityMarker`: a comment as the first child
+/// of `<body>`, checked by the browser before hydrating.
+void _appendSsrContentIntegrityMarker(SDocument doc) {
+  final body = doc.body;
+  body.insertBefore(SComment(ssrContentIntegrityMarker), body.children.isEmpty ? null : body.children.first);
+}
+
+SElement? _findEventDispatchScript(SDocument doc) => doc.querySelector('#$eventDispatchScriptId');
+
+void _removeEventDispatchScript(SDocument doc) => _findEventDispatchScript(doc)?.remove();
+
+/// Port of `insertEventRecordScript`: the early event contract (Angular's
+/// CLI inlines it in `index.html`; ngx inserts it unless the page already
+/// has it) and its bootstrap call, right after the integrity marker so they
+/// run before the content is parsed.
+void _insertEventRecordScript(String appId, SDocument doc, EventTypesToReplay eventTypes, String? nonce) {
+  SElement createScript(String content) {
+    final script = SElement('script');
+    if (nonce != null) script.setAttribute('nonce', nonce);
+    script.appendChild(SText(content));
+    return script;
+  }
+
+  var contract = _findEventDispatchScript(doc);
+  if (contract == null) {
+    contract = createScript(eventDispatchContractScript)
+      ..setAttribute('type', 'text/javascript')
+      ..setAttribute('id', eventDispatchScriptId);
+    final body = doc.body;
+    final marker = body.children.isEmpty ? null : body.children.first;
+    body.insertBefore(contract, marker?.nextSibling);
+  }
+  final replay = createScript(buildEventDispatchBootstrapCall(appId, eventTypes.regular, eventTypes.capture));
+  contract.parent!.insertBefore(replay, contract.nextSibling);
 }
 
 void _appendServerContextInfo(ApplicationRef app) {

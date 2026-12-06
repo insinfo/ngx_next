@@ -873,6 +873,7 @@ final class I18nBlock {
     _icuCases = List<int?>.filled(t.icus.length, null);
     _values = List<Object?>.filled(t.bindingCount, unset, growable: true);
     final r = view.renderer;
+    r.hydration?.i18nBlockCreated(view);
     // TS: `applyCreateOpCodes`
     for (final (slot, text, isComment) in t.create) {
       _nodes[slot] = isComment ? r.createComment(text) : r.createText(text);

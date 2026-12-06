@@ -6,3 +6,4 @@ export 'src/platform/server/html_document.dart' show parseDocument;
 export 'src/platform/server/render.dart' hide serverPlatformProviders;
 export 'src/platform/server/server_dom_adapter.dart';
 export 'src/platform/server/server_renderer.dart';
+export 'src/platform/hydration.dart';
