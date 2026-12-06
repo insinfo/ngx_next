@@ -198,6 +198,8 @@ void main() {
       // Unknown member of a `@for` item: at its name.
       expect(byLocation[loc('nope }}')], contains("'nope'"));
       expect(result.diagnostics, hasLength(8));
+      // Only the messages: not frontend_server's protocol (sources, keys).
+      expect(result.diagnostics.map((d) => d.context), everyElement(isNot(contains('file://'))));
       expect(result.exitCode, 1);
     });
   }
