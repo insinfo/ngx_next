@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ngx_next/src/cli/build.dart';
+import 'package:ngx_next/src/compiler/styles/style_options.dart';
 import 'package:test/test.dart';
 
 import '../compiler/e2e/fixture_support.dart';
@@ -445,5 +446,164 @@ void main() {
     expect(cacheFile().existsSync(), isFalse);
     expect(Builder.deleteCache(dir), isFalse);
     expect(names(build().recompiledPaths), _allSources);
+  });
+
+  group('Sass stylesheets', () {
+    // Components styled by Sass stylesheets loading partials (relative, from
+    // node_modules), a component following the sass_builder `.css` rule, an
+    // inline style in inlineStyleLanguage, and a global stylesheet.
+    late Directory sass;
+    String spath(String rel) => File('${sass.path}/$rel').path;
+    void write(String rel, String contents) => File(spath(rel))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(contents);
+    String generated(String rel) => File(spath(rel)).readAsStringSync();
+
+    String component(String name, String styles) => """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-$name', template: '$name', $styles)
+class ${name.toUpperCase()}Component {}
+""";
+
+    setUp(() {
+      sass = setUpPackage({
+        'lib/a.dart': component('a', "styleUrl: 'a.scss'"),
+        'lib/b.dart': component('b', "styleUrl: 'b.scss'"),
+        'lib/c.dart': component('c', "styleUrl: 'c.scss'"),
+        'lib/d.dart': component('d', "styleUrls: ['d.css']"),
+        'lib/e.dart': component('e', "styles: [r'@use \"shared/colors\"; .e { color: colors.\$main; }']"),
+        'lib/a.scss': "@use 'shared/colors';\n.a { color: colors.\$main; }\n",
+        'lib/b.scss': "@use 'shared/sizes';\n.b { width: sizes.\$w; }\n",
+        'lib/c.scss': "@use 'theme';\n.c { color: theme.\$accent; }\n",
+        'lib/d.scss': '.d { color: green; }\n',
+        'lib/shared/_colors.scss': r'$main: red;',
+        'lib/shared/_sizes.scss': r'$w: 1px;',
+        'node_modules/theme/package.json': '{"name":"theme","exports":{".":{"sass":"./_index.scss"}}}',
+        'node_modules/theme/_index.scss': r'$accent: purple;',
+        'node_modules/theme/_alt.scss': r'$accent: orange;',
+        'web/styles.scss': "@use '../lib/shared/colors';\nbody { color: colors.\$main; }\n",
+        'web/_partial.scss': '.p { a: b; }',
+      });
+    });
+    tearDown(() => sass.deleteSync(recursive: true));
+
+    BuildOptions sassOptions({bool useCache = true, StyleLanguage inline = StyleLanguage.scss, List<String> includePaths = const []}) =>
+        BuildOptions(
+            root: sass,
+            dirs: const ['lib', 'web'],
+            printDiagnostics: false,
+            useCache: useCache,
+            styles: StyleOptions(inlineStyleLanguage: inline, includePaths: includePaths, sassPath: ''));
+
+    /// A build in a new builder (as a new `ngx build` process).
+    BuildStats sassBuild({StyleLanguage inline = StyleLanguage.scss, List<String> includePaths = const []}) =>
+        Builder(sassOptions(inline: inline, includePaths: includePaths)).build();
+
+    /// Checks that [cached] left the outputs of a fresh full build.
+    void expectFullSassBuildResult(BuildStats cached) {
+      final full = Builder(sassOptions(useCache: false)).build();
+      expect(full.writtenPaths, isEmpty, reason: 'the cached build wrote the outputs of a full build');
+      expect(full.deletedPaths, isEmpty);
+      expect(printed(cached), printed(full));
+      expect([for (final d in cached.styleDiagnostics) d.toString()], [for (final d in full.styleDiagnostics) d.toString()]);
+      expect(cached.errors, full.errors);
+      expect(cached.warnings, full.warnings);
+    }
+
+    const sassSources = ['a.dart', 'b.dart', 'c.dart', 'd.dart', 'e.dart'];
+
+    test('a no-op build in a new builder compiles no component nor global stylesheet', () {
+      final first = sassBuild();
+      expect(first.errors, 0, reason: '${first.diagnostics} ${first.styleDiagnostics}');
+      expect(names(first.recompiledPaths), sassSources);
+      expect(names(first.compiledStylesheets), ['styles.scss']);
+      expect(generated('lib/c.ngx.dart'), contains('color: purple;'));
+      expect(generated('lib/d.ngx.dart'), contains('color: green;'));
+      expect(generated('web/styles.css'), contains('color: red;'));
+
+      final noop = sassBuild();
+      expect(noop.recompiledPaths, isEmpty);
+      expect(noop.compiledStylesheets, isEmpty);
+      expect(noop.writtenPaths, isEmpty);
+      expect(noop.unchangedFiles, first.writtenFiles);
+      expectFullSassBuildResult(noop);
+    });
+
+    test('editing a partial recompiles only its users (components and global stylesheets)', () {
+      sassBuild();
+      write('lib/shared/_colors.scss', r'$main: blue;');
+      final stats = sassBuild();
+      expect(names(stats.recompiledPaths), ['a.dart', 'e.dart']);
+      expect(names(stats.compiledStylesheets), ['styles.scss']);
+      expect(names(stats.writtenPaths), ['a.ngx.dart', 'e.ngx.dart', 'styles.css']);
+      expect(generated('lib/a.ngx.dart'), contains('color: blue;'));
+      expect(generated('web/styles.css'), contains('color: blue;'));
+      write('lib/shared/_sizes.scss', r'$w: 2px;');
+      final sizes = sassBuild();
+      expect(names(sizes.recompiledPaths), ['b.dart']);
+      expect(sizes.compiledStylesheets, isEmpty);
+      expectFullSassBuildResult(sizes);
+    });
+
+    test('creating a missing resolution candidate invalidates the stylesheets that probed it', () {
+      sassBuild();
+      // A partial next to c.scss shadows the node_modules package.
+      write('lib/_theme.scss', r'$accent: teal;');
+      final shadowed = sassBuild();
+      expect(names(shadowed.recompiledPaths), ['c.dart']);
+      expect(generated('lib/c.ngx.dart'), contains('color: teal;'));
+      expectFullSassBuildResult(shadowed);
+      // An index file of a directory candidate of a failed load.
+      write('lib/b.scss', "@use 'later';\n.b { width: later.\$w; }\n");
+      final broken = sassBuild();
+      expect(names(broken.recompiledPaths), ['b.dart']);
+      expect(broken.errors, 1);
+      write('lib/later/_index.scss', r'$w: 9px;');
+      final fixed = sassBuild();
+      expect(names(fixed.recompiledPaths), ['b.dart']);
+      expect(fixed.errors, 0);
+      expect(generated('lib/b.ngx.dart'), contains('width: 9px;'));
+      expectFullSassBuildResult(fixed);
+    });
+
+    test('a package.json edit invalidates the stylesheets that resolved through it', () {
+      sassBuild();
+      write('node_modules/theme/package.json', '{"name":"theme","exports":{".":{"sass":"./_alt.scss"}}}');
+      final stats = sassBuild();
+      expect(names(stats.recompiledPaths), ['c.dart']);
+      expect(generated('lib/c.ngx.dart'), contains('color: orange;'));
+      expectFullSassBuildResult(stats);
+    });
+
+    test('sass_builder rule: creating the real .css recompiles the component', () {
+      sassBuild();
+      write('lib/d.css', '.d { color: black; }\n');
+      final stats = sassBuild();
+      expect(names(stats.recompiledPaths), ['d.dart']);
+      expect(generated('lib/d.ngx.dart'), contains('color: black;'));
+      expectFullSassBuildResult(stats);
+    });
+
+    test('global stylesheets: a deleted output is regenerated, a deleted stylesheet removes its output', () {
+      sassBuild();
+      File(spath('web/styles.css')).deleteSync();
+      final regenerated = sassBuild();
+      expect(names(regenerated.compiledStylesheets), ['styles.scss']);
+      expect(names(regenerated.writtenPaths), ['styles.css']);
+      File(spath('web/styles.scss')).deleteSync();
+      final removed = sassBuild();
+      expect(names(removed.deletedPaths), ['styles.css']);
+      expect(File(spath('web/styles.css')).existsSync(), isFalse);
+      expectFullSassBuildResult(removed);
+    });
+
+    test('style options are part of the cache key', () {
+      sassBuild();
+      expect(names(sassBuild(inline: StyleLanguage.css).recompiledPaths), sassSources);
+      expect(sassBuild(inline: StyleLanguage.css).recompiledPaths, isEmpty);
+      expect(names(sassBuild(includePaths: ['lib/shared']).recompiledPaths), sassSources);
+      expect(sassBuild(includePaths: ['lib/shared']).recompiledPaths, isEmpty);
+    });
   });
 }

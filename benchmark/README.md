@@ -18,6 +18,9 @@ dart run -Dngx.prod=true benchmark/runtime/vm.dart [--iterations 15] [--warmup 5
 # Runtime, headless Chrome, DOM renderer (dart2js -O4 and dart2wasm, prod mode).
 dart run benchmark/runtime/browser.dart [--compilers dart2js,dart2wasm] [--iterations 15] [--warmup 5] [--chrome <path>]
 
+# Sass component styles in `ngx build` / `ngx watch`: .css vs .scss styleUrls (in process).
+dart run benchmark/sass/styles_bench.dart [--sizes 100,1000] [--edits 5]
+
 # Sass (the Dart Sass 1.108.2 port): one stylesheet, cold and warm compiles.
 dart run benchmark/sass/compile_bench.dart <bootstrap>/scss/bootstrap.scss [--load-path <dir>] [--runs 10] [--style compressed] [--async]
 ```
@@ -196,6 +199,37 @@ current one, from the table above):
   watch session (see above), so they are not directly comparable with
   `ngx watch`. They show that a TypeScript incremental build does not help
   `ngc` here: every edit costs about as much as a cold build.
+
+## Sass component styles benchmark
+
+`benchmark/sass/styles_bench.dart` builds the synthetic app of the compiler
+benchmark in process, once with every component styled by a `.css`
+styleUrl and once by a `.scss` styleUrl that `@use`s a shared partial
+(variables and a mixin; the same CSS once compiled):
+
+- cold: first build, no build cache (Sass compiles every stylesheet);
+- no-op: a build in a new `Builder` (a new `ngx build` process) with the
+  build cache;
+- no-op `--no-cache`: a build in a new `Builder` without the cache
+  (everything compiled again, Sass included);
+- stylesheet edit, class edit: watch-mode rebuilds after editing one
+  component's stylesheet, or its Dart class;
+- shared partial edit: the partial every component loads changed (every
+  component recompiled).
+
+Results (Dart 3.6.2, JIT, Apple Silicon, median of 5 edits):
+
+| Components | Styles | Cold | No-op | No-op `--no-cache` | Stylesheet edit | Class edit | Shared partial edit |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 100 | `.css` | 146 ms | 5.2 ms | 104 ms | 1.1 ms | 4.7 ms | — |
+| 100 | `.scss` | 151 ms | 3.6 ms | 128 ms | 1.5 ms | 3.4 ms | 72 ms |
+| 1,000 | `.css` | 712 ms | 24 ms | 660 ms | 5.6 ms | 8.1 ms | — |
+| 1,000 | `.scss` | 953 ms | 18 ms | 898 ms | 6.1 ms | 8.7 ms | 534 ms |
+
+- Compiling a component stylesheet with Sass costs about 0.25 ms (cold, 1,000
+  components); a no-op build compiles no Sass (the build cache records every
+  file each compilation read or probed), and an edit recompiles only the
+  components whose stylesheets loaded (or probed) the edited file.
 
 ## Runtime benchmark
 

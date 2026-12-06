@@ -11,8 +11,11 @@ import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/fingerprint.dart';
 import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
+import '../compiler/styles/style_options.dart';
+import '../compiler/styles/stylesheet_compiler.dart';
 import '../localize/tools/diagnostics.dart';
 import 'build_cache.dart';
+import 'global_styles.dart';
 
 /// The options of a build.
 ///
@@ -28,7 +31,10 @@ class BuildOptions {
       this.externalRuntimeStyles = false,
       this.translations = const {},
       this.missingTranslation = DiagnosticHandlingStrategy.warning,
-      this.useCache = true});
+      StyleOptions? styles,
+      this.globalStyles = true,
+      this.useCache = true})
+      : styles = styles ?? StyleOptions();
   final Directory root;
   final List<String> dirs;
   final bool verbose;
@@ -47,6 +53,16 @@ class BuildOptions {
   /// `i18nMissingTranslation`, default `warning`).
   final DiagnosticHandlingStrategy missingTranslation;
 
+  /// Stylesheet preprocessing (Angular CLI `inlineStyleLanguage` and
+  /// `stylePreprocessorOptions`); see [StyleOptions.cacheKey].
+  final StyleOptions styles;
+
+  /// Compiles the global Sass stylesheets of `web/` (every non-partial
+  /// `.scss` / `.sass` file, when [dirs] contains `web`) to `.css` files next
+  /// to them (see `global_styles.dart`). `ngx serve` compiles them on the fly
+  /// instead.
+  final bool globalStyles;
+
   /// Whether [Builder.build] writes diagnostics to stderr (they are always
   /// available in [BuildStats.diagnostics]).
   final bool printDiagnostics;
@@ -62,15 +78,18 @@ class BuildOptions {
   /// environment, besides the sources: part of the build cache key.
   ///
   /// Not included: [root] (the cache lives in it), [verbose],
-  /// [printDiagnostics] and [useCache], which do not change what is built.
+  /// [printDiagnostics] and [useCache], which do not change what is built,
+  /// and [globalStyles], which only selects whether the global stylesheets
+  /// are built (their outputs are recorded separately).
   List<String> cacheKeyInputs() => [
         'dirs ${dirs.join('\x00')}',
         'externalRuntimeStyles $externalRuntimeStyles',
         'missingTranslation ${missingTranslation.name}',
         for (final MapEntry(key: locale, value: paths) in translations.entries)
           for (final p in paths) 'translation $locale ${_fileFingerprint(resolveTranslationPath(p))}',
-        // Read by Dart Sass for its load paths.
-        'SASS_PATH ${Platform.environment['SASS_PATH']}',
+        // inlineStyleLanguage, include paths, deprecation options and the
+        // SASS_PATH load paths (the environment variable when not given).
+        'styles ${styles.cacheKey}',
       ];
 
   static String _fileFingerprint(String path) {
@@ -97,6 +116,14 @@ class BuildStats {
 
   /// Errors and warnings of this build, in report order.
   final List<NgxDiagnostic> diagnostics = [];
+
+  /// Errors and warnings of the global stylesheets (see
+  /// [BuildOptions.globalStyles]).
+  final List<StylesheetDiagnostic> styleDiagnostics = [];
+
+  /// Global stylesheets compiled by this build (the others kept their
+  /// output).
+  final List<String> compiledStylesheets = [];
 
   /// Translation errors and warnings of this build (see [BuildOptions.translations]).
   final List<String> translationDiagnostics = [];
@@ -145,6 +172,15 @@ class Builder {
   final BuildOptions options;
   PackageResolver _packages;
   late Program _program;
+
+  /// Shared by every build, so unchanged stylesheets are not recompiled.
+  /// Every file it reads or probes goes through [Program.readFile] (so the
+  /// build records it, found or missing, see [_readFile]).
+  late final StylesheetCompiler _stylesheets = StylesheetCompiler(
+      options: options.styles,
+      workspaceRoot: options.root.path,
+      packageResolver: (uri) => _packages.resolve(uri),
+      readFile: (path) => _program.readFile(path));
   List<CompileTimeTranslator> _translators = const [];
 
   /// Created on first use: a build that compiles nothing does not load the
@@ -161,7 +197,7 @@ class Builder {
   NgxCompiler _newCompiler() {
     _translators = _loadTranslators();
     return NgxCompiler(_program, ViewGenerator(_program,
-        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators));
+        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators, stylesheets: _stylesheets));
   }
 
   /// Loads the translation files of [BuildOptions.translations] (on each full build).
@@ -193,6 +229,11 @@ class Builder {
   /// discovered path), reused by incremental builds for the libraries a
   /// change cannot affect.
   final Map<String, LibraryOutput> _outputs = {};
+
+  /// What the last build produced for each global stylesheet (by its
+  /// path), reused while none of its inputs changed (see
+  /// [_buildGlobalStyles]).
+  final Map<String, StyleOutput> _styleOutputs = {};
 
   /// The cache key of the state, or null when it is not persisted.
   Fingerprint? _key;
@@ -287,6 +328,7 @@ class Builder {
     }
     _built = true;
 
+    _stylesheets.beginBuild();
     final Set<Uri> affected;
     if (changed != null && changed.isNotEmpty) {
       _dirty = true;
@@ -337,6 +379,15 @@ class Builder {
         _deleteGenerated(NgxCompiler.generatedPathFor(path), stats);
       }
     }
+    if (options.globalStyles && options.dirs.contains('web')) _buildGlobalStyles(changed, stats);
+    for (final d in stats.styleDiagnostics) {
+      if (d.isError) {
+        stats.errors++;
+      } else {
+        stats.warnings++;
+      }
+      if (options.printDiagnostics) stderr.writeln(d);
+    }
     _recordGraph();
     if (_key != null && _dirty) {
       if (changedPaths != null) {
@@ -385,6 +436,7 @@ class Builder {
     _files.clear();
     _graph.clear();
     _outputs.clear();
+    _styleOutputs.clear();
     _key = null;
     _cacheTime = null;
   }
@@ -531,6 +583,133 @@ class Builder {
   }
 
   // ---------------------------------------------------------------------------
+  // Global stylesheets
+  // ---------------------------------------------------------------------------
+
+  /// Compiles the global stylesheets of `web/` (see `global_styles.dart`)
+  /// and writes the `.css` files that changed; removes generated `.css` files
+  /// whose stylesheet was deleted. A stylesheet none of whose inputs is in
+  /// [changed] (the files changed since the last build; null: unknown, there
+  /// is no state) keeps its output, unless its CSS file was edited or
+  /// deleted. Results and diagnostics go to [stats].
+  ///
+  /// The stylesheets are read, and every file their compilation reads or
+  /// probes, through [Program.readFile] (recorded, see [_readFile]).
+  void _buildGlobalStyles(Set<String>? changed, BuildStats stats) {
+    final webDir = '${options.root.path}/web';
+    final outputs = <String>{};
+    final sources = <String>{};
+    for (final source in globalStylesheets(webDir)) {
+      sources.add(source);
+      final output = cssPathFor(source);
+      if (!outputs.add(output)) {
+        stats.styleDiagnostics.add(conflictingStylesheet(source, output));
+        if (_styleOutputs.remove(source) != null) _dirty = true;
+        continue;
+      }
+      final cached = _styleOutputs[source];
+      if (cached != null && changed != null && _reuseGlobalStyle(source, output, cached, changed, stats)) continue;
+      _dirty = true;
+      stats.compiledStylesheets.add(source);
+      _styleOutputs[source] = _compileGlobalStyle(source, output, stats);
+    }
+    for (final source in [..._styleOutputs.keys]) {
+      if (sources.contains(source)) continue;
+      _styleOutputs.remove(source);
+      _dirty = true;
+    }
+    deleteStaleGeneratedCss(webDir, outputs, stats);
+  }
+
+  /// Reports the cached output [o] of [source] again, unless it may have
+  /// changed (false: it is compiled again).
+  bool _reuseGlobalStyle(String source, String output, StyleOutput o, Set<String> changed, BuildStats stats) {
+    if (changed.contains(source) || o.inputs.any(changed.contains)) return false;
+    final diagnostics = o.restored ??= _restoreStyleDiagnostics(o);
+    if (diagnostics == null) return false;
+    if (!o.failed) {
+      final record = o.generated;
+      if (record == null) return false;
+      final current = _verify(output, record);
+      if (current == null) return false;
+      if (!identical(current, record)) {
+        o.generated = current;
+        _dirty = true;
+      }
+      stats.unchangedFiles++;
+    }
+    stats.styleDiagnostics.addAll(diagnostics);
+    return true;
+  }
+
+  /// The diagnostics of a cached global stylesheet output, or null when one
+  /// cannot be restored exactly (its file changed).
+  List<StylesheetDiagnostic>? _restoreStyleDiagnostics(StyleOutput o) {
+    final restored = <StylesheetDiagnostic>[];
+    for (final d in o.diagnostics) {
+      String? text;
+      if (d.path case final path?) {
+        text = _program.readFile(path);
+        if (text == null || Fingerprint.ofString(text) != d.textFingerprint) return null;
+      }
+      restored.add(StylesheetDiagnostic(d.message,
+          isError: d.isError, path: d.path, text: text, offset: d.offset, end: d.end));
+    }
+    return restored;
+  }
+
+  /// Compiles the global stylesheet [source] and writes its CSS to [output].
+  StyleOutput _compileGlobalStyle(String source, String output, BuildStats stats) {
+    final text = _program.readFile(source) ?? '';
+    final result = _stylesheets.compileFile(source, text);
+    final diagnostics = [
+      for (final d in result.diagnostics)
+        d.path != null ? d : StylesheetDiagnostic(d.message, isError: d.isError, path: source, text: text),
+    ];
+    FileRecord? generated;
+    if (result.css case final css?) {
+      generated = _writeGeneratedCss(output, generatedCss(source, css), stats);
+      // Not recorded: the output is not reused while the file stays.
+      if (generated == null) diagnostics.add(handWrittenCss(source, text, output));
+    }
+    stats.styleDiagnostics.addAll(diagnostics);
+    return StyleOutput(
+      result.failed,
+      generated,
+      [
+        for (final d in diagnostics)
+          StyleDiagnosticRecord(d.message, d.isError, d.path, d.offset, d.end,
+              d.text == null ? null : Fingerprint.ofString(d.text!)),
+      ],
+      {source, ...result.inputs},
+    )..restored = diagnostics;
+  }
+
+  /// Writes the generated CSS [content] to [path] unless the file already
+  /// has it; returns the file as written, or null when [path] exists and
+  /// was not generated by ngx (it is left as is).
+  static FileRecord? _writeGeneratedCss(String path, String content, BuildStats stats) {
+    final bytes = utf8.encode(content);
+    final out = File(path);
+    final st = out.statSync();
+    if (st.type == FileSystemEntityType.file) {
+      final existing = out.readAsBytesSync();
+      if (!isGeneratedCss(utf8.decode(existing, allowMalformed: true))) return null;
+      if (_sameBytes(existing, bytes)) {
+        stats.unchangedFiles++;
+        return FileRecord(_millis(st), st.size, Fingerprint.ofBytes(bytes));
+      }
+    }
+    out.writeAsBytesSync(bytes);
+    stats.writtenFiles++;
+    stats.writtenPaths.add(path);
+    final written = out.statSync();
+    return written.size == bytes.length
+        ? FileRecord(_millis(written), written.size, Fingerprint.ofBytes(bytes))
+        : FileRecord.unknown;
+  }
+
+  // ---------------------------------------------------------------------------
   // Persistent build cache
   // ---------------------------------------------------------------------------
 
@@ -570,6 +749,7 @@ class Builder {
     _files.addAll(data.files);
     _graph.addAll(data.libraries);
     _outputs.addAll(data.outputs);
+    _styleOutputs.addAll(data.styles);
     _key = key;
     _cacheTime = _millis(st);
     _dirty = false;
@@ -669,7 +849,12 @@ class Builder {
         files[p] = _files[p] ?? FileRecord.unknown;
       }
     }
-    final bytes = BuildCacheData(_key!, files, reachable, _outputs).encode();
+    for (final o in _styleOutputs.values) {
+      for (final p in o.inputs) {
+        files[p] = _files[p] ?? FileRecord.unknown;
+      }
+    }
+    final bytes = BuildCacheData(_key!, files, reachable, _outputs, _styleOutputs).encode();
     final file = BuildCacheData.cacheFile(options.root);
     final tmp = File('${file.path}.$pid.tmp');
     try {
@@ -712,7 +897,13 @@ class Builder {
     return merged.listen((event) {
       final path = event.path;
       if (path.endsWith('.ngx.dart')) return;
-      if (!(path.endsWith('.dart') || path.endsWith('.html') || path.endsWith('.css'))) return;
+      if (!(path.endsWith('.dart') ||
+          path.endsWith('.html') ||
+          path.endsWith('.css') ||
+          path.endsWith('.scss') ||
+          path.endsWith('.sass'))) {
+        return;
+      }
       pending.add(path);
       debounce?.cancel();
       debounce = Timer(const Duration(milliseconds: 50), () {
