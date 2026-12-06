@@ -48,7 +48,7 @@ String _configurationRoot(String path) =>
     basename(path) == 'pubspec.yaml' ? dirname(path) : dirname(dirname(path));
 
 /// Extensions the language service cares about when they change on disk.
-const _watchedExtensions = {'.dart', '.html', '.css', '.scss'};
+const _watchedExtensions = {'.dart', '.html', '.css', '.scss', '.sass'};
 
 bool _isWatchedSource(String path) {
   final name = basename(path);

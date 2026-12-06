@@ -15,6 +15,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+/// How the synthetic components are styled (see [writeDartApp]).
+enum StyleFlavor { inline, css, scss }
+
 /// Children of component [i] in an app of [count] components.
 List<int> childrenOf(int i, int count) => [
       for (var c = 3 * i + 1; c <= 3 * i + 3; c++)
@@ -86,7 +89,12 @@ String templateOf(int i, int count, {required bool ts}) {
 /// Writes the ngx_next (Dart) app of [count] components to [dir], with a
 /// package config resolving `ngx_next` from [ngxRoot]. Returns the source
 /// files written (excluding the package config).
-List<File> writeDartApp(Directory dir, int count, Directory ngxRoot) {
+///
+/// [styles] selects how each component is styled: inline CSS `styles`
+/// (default), a `.css` styleUrl, or a `.scss` styleUrl using a shared
+/// partial (`lib/shared/_theme.scss`) with variables and a mixin (the same
+/// CSS once compiled).
+List<File> writeDartApp(Directory dir, int count, Directory ngxRoot, {StyleFlavor styles = StyleFlavor.inline}) {
   final files = <File>[];
   void write(String rel, String content) {
     final f = File('${dir.path}/$rel')
@@ -146,6 +154,18 @@ class TooltipDirective {
   void hide() => visible = false;
 }
 ''');
+  if (styles == StyleFlavor.scss) {
+    write('lib/shared/_theme.scss', r'''
+$gap: 4px !default;
+$border: #ccc;
+$accent: #c00;
+
+@mixin card($pad: $gap) {
+  padding: $pad;
+  border: 1px solid $border;
+}
+''');
+  }
   for (var i = 0; i < count; i++) {
     final children = childrenOf(i, count);
     final imports = StringBuffer()
@@ -166,7 +186,11 @@ $imports
   imports: [${[for (final c in children) 'Cmp$c', 'TruncatePipe', 'MoneyPipe', 'ShoutPipe', 'TooltipDirective'].join(', ')}],
   template: \'\'\'
 $template\'\'\',
-  styles: ['.card { padding: 4px; border: 1px solid #ccc; } .active { color: #c00; } .selected { font-weight: bold; }'],
+  ${switch (styles) {
+      StyleFlavor.inline => "styles: ['.card { padding: 4px; border: 1px solid #ccc; } .active { color: #c00; } .selected { font-weight: bold; }'],",
+      StyleFlavor.css => "styleUrl: 'cmp_${_id(i)}.css',",
+      StyleFlavor.scss => "styleUrl: 'cmp_${_id(i)}.scss',",
+    }}
 )
 class Cmp$i {
   final title = input('Component $i');
@@ -195,6 +219,30 @@ class Cmp$i {
   void toggle() => active.update((value) => !value);
 }
 ''');
+    switch (styles) {
+      case StyleFlavor.inline:
+        break;
+      case StyleFlavor.css:
+        write('lib/${featureOf(i)}/cmp_${_id(i)}.css',
+            '.card {\n  padding: 4px;\n  border: 1px solid #ccc;\n}\n\n.active {\n  color: #c00;\n}\n\n'
+            '.selected {\n  font-weight: bold;\n}\n');
+      case StyleFlavor.scss:
+        write('lib/${featureOf(i)}/cmp_${_id(i)}.scss', '''
+@use '../shared/theme';
+
+.card {
+  @include theme.card;
+}
+
+.active {
+  color: theme.\$accent;
+}
+
+.selected {
+  font-weight: bold;
+}
+''');
+    }
   }
   write('lib/app.dart', '''
 import 'package:ngx_next/core.dart';

@@ -18,6 +18,12 @@ Options:
                        dart2wasm (default 0).
   --open               Open the browser.
   --dart-sdk <dir>     Dart SDK to compile with (default: the running one).
+  --inline-style-language <css|scss|sass>
+                       Language of inline component styles (default: css,
+                       or ngx.json's inlineStyleLanguage).
+  --style-include-path <dir>
+                       Extra Sass load path; repeat for more (default:
+                       ngx.json's stylePreprocessorOptions.includePaths).
   -v, --verbose        Verbose output.
 ''';
 
@@ -43,6 +49,8 @@ class ServeOptions {
   String? dartSdk;
   bool verbose = false;
   bool help = false;
+  String? inlineStyleLanguage;
+  final List<String> styleIncludePaths = [];
 
   static ServeOptions parse(List<String> args) {
     final o = ServeOptions();
@@ -98,6 +106,10 @@ class ServeOptions {
           o.open = true;
         case '--dart-sdk':
           o.dartSdk = value();
+        case '--inline-style-language':
+          o.inlineStyleLanguage = value();
+        case '--style-include-path':
+          o.styleIncludePaths.add(value());
         case '-v':
         case '--verbose':
           o.verbose = true;

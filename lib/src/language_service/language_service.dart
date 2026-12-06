@@ -56,6 +56,7 @@ class NgxLanguageServiceImpl implements NgxLanguageService {
       return meta.directives.isNotEmpty || meta.pipes.isNotEmpty;
     }
     if (p.endsWith('.html')) return project.componentsForTemplateFile(p).isNotEmpty;
+    if (diagnostics.isStylesheetPath(p)) return diagnostics.librariesReadingStylesheet(project, p).isNotEmpty;
     return false;
   }
 

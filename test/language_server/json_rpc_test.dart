@@ -88,7 +88,15 @@ void main() {
 
     tearDown(() => connection.close());
 
-    Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
+    /// Waits until [done] holds: a fixed delay races the handlers' timers
+    /// when the machine is loaded.
+    Future<void> until(bool Function() done) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (!done()) {
+        if (DateTime.now().isAfter(deadline)) fail('condition not reached; sent: $sent');
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+    }
 
     test('dispatches requests in order and answers each', () async {
       final order = <String>[];
@@ -108,7 +116,7 @@ void main() {
         ...frame('{"jsonrpc":"2.0","method":"note"}'),
         ...frame('{"jsonrpc":"2.0","id":"two","method":"fast"}'),
       ]);
-      await settle();
+      await until(() => sent.length == 2);
       expect(order, ['slow', 'note', 'fast']);
       expect(sent.map((m) => (m['id'], m['result'])), [(1, 1), ('two', 2)]);
     });
@@ -121,7 +129,7 @@ void main() {
         ...frame('{"jsonrpc":"2.0","id":2,"method":"boom"}'),
         ...frame('[1,2]'),
       ]);
-      await settle();
+      await until(() => sent.length == 4);
       // Malformed messages are answered while parsing, before queued requests.
       expect(sent.map((m) => (m['error']! as Map)['code']), [
         ErrorCodes.parseError,
@@ -138,7 +146,7 @@ void main() {
         ...frame('{"jsonrpc":"2.0","id":7,"method":"work"}'),
         ...frame(r'{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":7}}'),
       ]);
-      await settle();
+      await until(() => sent.isNotEmpty);
       expect(ran, isFalse);
       expect((sent.single['error']! as Map)['code'], ErrorCodes.requestCancelled);
       expect(sent.single['id'], 7);
@@ -154,24 +162,24 @@ void main() {
       input.add(frame('{"jsonrpc":"2.0","id":1,"method":"long"}'));
       await started.future;
       input.add(frame(r'{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":1}}'));
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await until(() => sent.isNotEmpty);
       expect((sent.single['error']! as Map)['code'], ErrorCodes.requestCancelled);
     });
 
     test('server-to-client requests complete with the response, even mid-request', () async {
       connection.onRequest('ask', (p, t) async => await connection.sendRequest('client/question', {'q': 1}));
       input.add(frame('{"jsonrpc":"2.0","id":1,"method":"ask"}'));
-      await settle();
+      await until(() => sent.isNotEmpty);
       final question = sent.single;
       expect(question['method'], 'client/question');
       input.add(frame(jsonEncode({'jsonrpc': '2.0', 'id': question['id'], 'result': 42})));
-      await settle();
+      await until(() => sent.length == 2);
       expect(sent.last, {'jsonrpc': '2.0', 'id': 1, 'result': 42});
     });
 
     test('error responses from the client fail the outgoing request', () async {
       final future = connection.sendRequest('client/thing');
-      await settle();
+      await until(() => sent.isNotEmpty);
       input.add(frame(jsonEncode({
         'jsonrpc': '2.0',
         'id': sent.single['id'],

@@ -1,0 +1,456 @@
+// Copyright 2018 Google Inc. Use of this source code is governed by an
+// MIT-style license that can be found in the LICENSE file or at
+// https://opensource.org/licenses/MIT.
+
+// DO NOT EDIT. This file was generated from async_import_cache.dart.
+// See tool/grind/synchronize.dart for details.
+//
+// Checksum: 65e2109b40fe939b7e49dc1f99729f65965c3359
+//
+// ignore_for_file: unused_import
+
+import 'util/js_platform.dart';
+import '../../collection/collection.dart';
+import '../../meta/meta.dart';
+import '../../path/path.dart' as p;
+
+import 'ast/sass.dart';
+import 'importer.dart';
+import 'importer/canonicalize_context.dart';
+import 'importer/no_op.dart';
+import 'importer/utils.dart';
+import 'io.dart';
+import 'util/map.dart';
+import 'util/nullable.dart';
+import 'utils.dart';
+
+/// A canonicalized URL and the importer that canonicalized it.
+///
+/// This also includes the URL that was originally passed to the importer, which
+/// may be resolved relative to a base URL.
+typedef CanonicalizeResult = (Importer, Uri canonicalUrl, {Uri originalUrl});
+
+/// An in-memory cache of parsed stylesheets that have been imported by Sass.
+///
+/// {@category Dependencies}
+final class ImportCache {
+  /// The importers to use when loading new Sass files.
+  final List<Importer> _importers;
+
+  /// Whether to parse [StyleRule.parsedSelector]s rather than
+  /// [StyleRule.selector]s when loading new Sass files.
+  final bool _parseSelectors;
+
+  /// The canonicalized URLs for each non-canonical URL.
+  ///
+  /// The `forImport` in each key is true when this canonicalization is for an
+  /// `@import` rule. Otherwise, it's for a `@use` or `@forward` rule.
+  ///
+  /// This cache covers loads that go through the entire chain of [_importers],
+  /// but it doesn't cover individual loads or loads in which any importer
+  /// accesses `containingUrl`. See also [_perImporterCanonicalizeCache].
+  final _canonicalizeCache = <(Uri, {bool forImport}), CanonicalizeResult?>{};
+
+  /// Like [_canonicalizeCache] but also includes the specific importer in the
+  /// key.
+  ///
+  /// This is used to cache both relative imports from the base importer and
+  /// individual importer results in the case where some other component of the
+  /// importer chain isn't cacheable.
+  final _perImporterCanonicalizeCache =
+      <(Importer, Uri, {bool forImport}), CanonicalizeResult?>{};
+
+  /// A map from the keys in [_perImporterCanonicalizeCache] that are generated
+  /// for relative URL loads against the base importer to the original relative
+  /// URLs what were loaded.
+  ///
+  /// This is used to invalidate the cache when files are changed.
+  final _nonCanonicalRelativeUrls = <(Importer, Uri, {bool forImport}), Uri>{};
+
+  /// The parsed stylesheets for each canonicalized import URL.
+  final _importCache = <Uri, Stylesheet?>{};
+
+  /// (ngx_next) See [ImportCache.only].
+  SharedStylesheets? _sharedStylesheets;
+
+  /// The import results for each canonicalized import URL.
+  final _resultsCache = <Uri, ImporterResult>{};
+
+  /// A map from canonical URLs to the most recent time at which those URLs were
+  /// loaded from their importers.
+  final _loadTimes = <Uri, DateTime>{};
+
+  /// Creates an import cache that resolves imports using [importers].
+  ///
+  /// Imports are resolved by trying, in order:
+  ///
+  /// * Each importer in [importers].
+  ///
+  /// * Each load path in [loadPaths]. Note that this is a shorthand for adding
+  ///   [FilesystemImporter]s to [importers].
+  ///
+  /// * Each load path specified in the `SASS_PATH` environment variable, which
+  ///   should be semicolon-separated on Windows and colon-separated elsewhere.
+  ///
+  /// * `package:` resolution using [packageResolver], a [PackageUriResolver].
+  ///   Note that this is a shorthand for adding a [PackageImporter] to
+  ///   [importers]. (ngx_next: upstream takes a `PackageConfig` from the
+  ///   `package_config` package instead.)
+  ImportCache({
+    Iterable<Importer>? importers,
+    Iterable<String>? loadPaths,
+    PackageUriResolver? packageResolver,
+    bool parseSelectors = false,
+  }) : _importers = _toImporters(importers, loadPaths, packageResolver),
+       _parseSelectors = parseSelectors;
+
+  /// Creates an import cache without any globally-available importers.
+  ImportCache.none({bool parseSelectors = false})
+    : _importers = const [],
+      _parseSelectors = parseSelectors;
+
+  /// Creates an import cache without any globally-available importers, and only
+  /// the passed in importers.
+  ///
+  /// (ngx_next: [sharedStylesheets], when given, is a parse cache shared
+  /// with other import caches: a stylesheet loaded by an importer is parsed
+  /// once for all the caches that share it (see [SharedStylesheets]).
+  /// Upstream has no equivalent.)
+  ImportCache.only(
+    Iterable<Importer> importers, {
+    bool parseSelectors = false,
+    SharedStylesheets? sharedStylesheets,
+  }) : _importers = List<Importer>.unmodifiable(importers),
+       _parseSelectors = parseSelectors,
+       _sharedStylesheets = sharedStylesheets;
+
+  /// Converts the user's [importers], [loadPaths], and [packageResolver]
+  /// options into a single list of importers.
+  static List<Importer> _toImporters(
+    Iterable<Importer>? importers,
+    Iterable<String>? loadPaths,
+    PackageUriResolver? packageResolver,
+  ) {
+    var sassPath = getEnvironmentVariable('SASS_PATH');
+    if (isBrowser) return [...?importers];
+    return [
+      ...?importers,
+      if (loadPaths != null)
+        for (var path in loadPaths) FilesystemImporter(path),
+      if (sassPath != null)
+        for (var path in sassPath.split(isWindows ? ';' : ':'))
+          FilesystemImporter(path),
+      if (packageResolver != null) PackageImporter(packageResolver),
+    ];
+  }
+
+  /// Canonicalizes [url] according to one of this cache's importers.
+  ///
+  /// The [baseUrl] should be the canonical URL of the stylesheet that contains
+  /// the load, if it exists.
+  ///
+  /// Returns the importer that was used to canonicalize [url], the canonical
+  /// URL, and the URL that was passed to the importer (which may be resolved
+  /// relative to [baseUrl] if it's passed).
+  ///
+  /// If [baseImporter] is non-`null`, this first tries to use [baseImporter] to
+  /// canonicalize [url] (resolved relative to [baseUrl] if it's passed).
+  ///
+  /// If any importers understand [url], returns that importer as well as the
+  /// canonicalized URL and the original URL (resolved relative to [baseUrl] if
+  /// applicable). Otherwise, returns `null`.
+  CanonicalizeResult? canonicalize(
+    Uri url, {
+    Importer? baseImporter,
+    Uri? baseUrl,
+    bool forImport = false,
+  }) {
+    if (isBrowser &&
+        (baseImporter == null || baseImporter is NoOpImporter) &&
+        _importers.isEmpty) {
+      throw "Custom importers are required to load stylesheets when compiling "
+          "in the browser.";
+    }
+
+    if (baseImporter != null && url.scheme == '') {
+      var resolvedUrl = baseUrl?.resolveUri(url) ?? url;
+      var key = (baseImporter, resolvedUrl, forImport: forImport);
+      var relativeResult = _perImporterCanonicalizeCache.putIfAbsent(key, () {
+        var (result, cacheable) = _canonicalize(
+          baseImporter,
+          resolvedUrl,
+          baseUrl,
+          forImport,
+        );
+        assert(
+          cacheable,
+          "Relative loads should always be cacheable because they never "
+          "provide access to the containing URL.",
+        );
+        if (baseUrl != null) _nonCanonicalRelativeUrls[key] = url;
+        return result;
+      });
+      if (relativeResult != null) return relativeResult;
+    }
+
+    var key = (url, forImport: forImport);
+    if (_canonicalizeCache.containsKey(key)) return _canonicalizeCache[key];
+
+    // Each individual call to a `canonicalize()` override may not be cacheable
+    // (specifically, if it has access to `containingUrl` it's too
+    // context-sensitive to usefully cache). We want to cache a given URL across
+    // the _entire_ importer chain, so we use [cacheable] to track whether _all_
+    // `canonicalize()` calls we've attempted are cacheable. Only if they are, do
+    // we store the result in the cache.
+    var cacheable = true;
+    for (var i = 0; i < _importers.length; i++) {
+      var importer = _importers[i];
+      var perImporterKey = (importer, url, forImport: forImport);
+      switch (_perImporterCanonicalizeCache.getOption(perImporterKey)) {
+        case (var result?,):
+          return result;
+        case (null,):
+          continue;
+      }
+
+      switch (_canonicalize(importer, url, baseUrl, forImport)) {
+        case (var result?, true) when cacheable:
+          _canonicalizeCache[key] = result;
+          return result;
+
+        case (var result, true) when !cacheable:
+          _perImporterCanonicalizeCache[perImporterKey] = result;
+          if (result != null) return result;
+
+        case (var result, false):
+          if (cacheable) {
+            // If this is the first uncacheable result, add all previous results
+            // to the per-importer cache so we don't have to re-run them for
+            // future uses of this importer.
+            for (var j = 0; j < i; j++) {
+              _perImporterCanonicalizeCache[(
+                    _importers[j],
+                    url,
+                    forImport: forImport,
+                  )] =
+                  null;
+            }
+            cacheable = false;
+          }
+
+          if (result != null) return result;
+      }
+    }
+
+    if (cacheable) _canonicalizeCache[key] = null;
+    return null;
+  }
+
+  /// Calls [importer.canonicalize] and prints a deprecation warning if it
+  /// returns a relative URL.
+  ///
+  /// This returns both the result of the call to `canonicalize()` and whether
+  /// that result is cacheable at all.
+  (CanonicalizeResult?, bool cacheable) _canonicalize(
+    Importer importer,
+    Uri url,
+    Uri? baseUrl,
+    bool forImport,
+  ) {
+    var passContainingUrl =
+        baseUrl != null &&
+        (url.scheme == '' || importer.isNonCanonicalScheme(url.scheme));
+
+    var canonicalizeContext = CanonicalizeContext(
+      passContainingUrl ? baseUrl : null,
+      forImport,
+    );
+
+    var result = withCanonicalizeContext(
+      canonicalizeContext,
+      () => importer.canonicalize(url),
+    );
+
+    var cacheable =
+        !passContainingUrl || !canonicalizeContext.wasContainingUrlAccessed;
+
+    if (result == null) return (null, cacheable);
+
+    // Relative canonical URLs (empty scheme) should throw an error starting in
+    // Dart Sass 2.0.0, but for now, they only emit a deprecation warning in
+    // the evaluator.
+    if (result.scheme != '' && importer.isNonCanonicalScheme(result.scheme)) {
+      throw "Importer $importer canonicalized $url to $result, which uses a "
+          "scheme declared as non-canonical.";
+    }
+
+    return ((importer, result, originalUrl: url), cacheable);
+  }
+
+  /// Tries to import [url] using one of this cache's importers.
+  ///
+  /// If [baseImporter] is non-`null`, this first tries to use [baseImporter] to
+  /// import [url] (resolved relative to [baseUrl] if it's passed).
+  ///
+  /// If any importers can import [url], returns that importer as well as the
+  /// parsed stylesheet. Otherwise, returns `null`.
+  ///
+  /// Caches the result of the import and uses cached results if possible.
+  (Importer, Stylesheet)? import(
+    Uri url, {
+    Importer? baseImporter,
+    Uri? baseUrl,
+    bool forImport = false,
+  }) {
+    if (canonicalize(
+          url,
+          baseImporter: baseImporter,
+          baseUrl: baseUrl,
+          forImport: forImport,
+        )
+        case (var importer, var canonicalUrl, :var originalUrl)) {
+      return importCanonical(
+        importer,
+        canonicalUrl,
+        originalUrl: originalUrl,
+      ).andThen((stylesheet) => (importer, stylesheet));
+    } else {
+      return null;
+    }
+  }
+
+  /// Tries to load the canonicalized [canonicalUrl] using [importer].
+  ///
+  /// If [importer] can import [canonicalUrl], returns the imported [Stylesheet].
+  /// Otherwise returns `null`.
+  ///
+  /// If passed, the [originalUrl] represents the URL that was canonicalized
+  /// into [canonicalUrl]. It's used to resolve a relative canonical URL, which
+  /// importers may return for legacy reasons.
+  ///
+  /// Caches the result of the import and uses cached results if possible.
+  Stylesheet? importCanonical(
+    Importer importer,
+    Uri canonicalUrl, {
+    Uri? originalUrl,
+  }) {
+    return _importCache.putIfAbsent(canonicalUrl, () {
+      // (ngx_next) A stylesheet parsed by another cache sharing the parses.
+      var shared = _sharedStylesheets;
+      var sharedKey = (importer, canonicalUrl, originalUrl);
+      if (shared != null && shared._entries.containsKey(sharedKey)) {
+        var (result, stylesheet, loadTime) = shared._entries[sharedKey]!;
+        if (result != null) {
+          _loadTimes[canonicalUrl] = loadTime;
+          _resultsCache[canonicalUrl] = result;
+        }
+        return stylesheet;
+      }
+
+      var loadTime = DateTime.now();
+      var result = importer.load(canonicalUrl);
+      if (result == null) {
+        shared?._entries[sharedKey] = (null, null, loadTime);
+        return null;
+      }
+
+      _loadTimes[canonicalUrl] = loadTime;
+      _resultsCache[canonicalUrl] = result;
+      var stylesheet = Stylesheet.parse(
+        result.contents,
+        result.syntax,
+        // For backwards-compatibility, relative canonical URLs are resolved
+        // relative to [originalUrl].
+        url: originalUrl == null
+            ? canonicalUrl
+            : originalUrl.resolveUri(canonicalUrl),
+        parseSelectors: _parseSelectors,
+      );
+      shared?._entries[sharedKey] = (result, stylesheet, loadTime);
+      return stylesheet;
+    });
+  }
+
+  /// Return a human-friendly URL for [canonicalUrl] to use in a stack trace.
+  ///
+  /// Returns [canonicalUrl] as-is if it hasn't been loaded by this cache.
+  Uri humanize(Uri canonicalUrl) =>
+      // If multiple original URLs canonicalize to the same thing, choose the
+      // shortest one.
+      minBy<Uri, int>(
+        _canonicalizeCache.values.nonNulls
+            .where((result) => result.$2 == canonicalUrl)
+            .map((result) => result.originalUrl)
+            // Ignore original URLs that don't have schemes, because these can
+            // be ambiguous with `file:` URLs resolved relative to the current
+            // working directory. See sass/dart-sass#2777 for details.
+            .where((url) => url.hasScheme),
+        (url) => url.path.length,
+      )
+      // Use the canonicalized basename so that we display e.g.
+      // package:example/_example.scss rather than package:example/example
+      // in stack traces.
+      .andThen((url) => url.resolve(p.url.basename(canonicalUrl.path))) ??
+      // If we don't have an original URL cached, display the canonical URL
+      // as-is.
+      canonicalUrl;
+
+  /// Returns the URL to use in the source map to refer to [canonicalUrl].
+  ///
+  /// Returns [canonicalUrl] as-is if it hasn't been loaded by this cache.
+  Uri sourceMapUrl(Uri canonicalUrl) =>
+      _resultsCache[canonicalUrl]?.sourceMapUrl ?? canonicalUrl;
+
+  /// Returns the most recent time the stylesheet at [canonicalUrl] was loaded
+  /// from its importer, or `null` if it has never been loaded.
+  @internal
+  DateTime? loadTime(Uri canonicalUrl) => _loadTimes[canonicalUrl];
+
+  /// Clears all cached canonicalizations that could potentially produce
+  /// [canonicalUrl].
+  ///
+  /// @nodoc
+  @internal
+  void clearCanonicalize(Uri canonicalUrl) {
+    for (var key in [..._canonicalizeCache.keys]) {
+      for (var importer in _importers) {
+        if (importer.couldCanonicalize(key.$1, canonicalUrl)) {
+          _canonicalizeCache.remove(key);
+          break;
+        }
+      }
+    }
+
+    for (var key in [..._perImporterCanonicalizeCache.keys]) {
+      if (key.$1.couldCanonicalize(key.$2, canonicalUrl)) {
+        _perImporterCanonicalizeCache.remove(key);
+      }
+    }
+  }
+
+  /// Clears the cached parse tree for the stylesheet with the given
+  /// [canonicalUrl].
+  ///
+  /// Has no effect if the imported file at [canonicalUrl] has not been cached.
+  ///
+  /// @nodoc
+  @internal
+  void clearImport(Uri canonicalUrl) {
+    _resultsCache.remove(canonicalUrl);
+    _importCache.remove(canonicalUrl);
+  }
+}
+
+/// (ngx_next) A parse cache shared by import caches (see
+/// [ImportCache.only]): the stylesheets loaded by each importer, by
+/// canonical URL. Parsed stylesheets are immutable (their parse-time
+/// warnings are reported by every compilation that uses them), so they can be
+/// shared by compilations whose importers load the same contents for the same
+/// URL; the cache must be dropped when the files may have changed.
+final class SharedStylesheets {
+  final _entries =
+      <(Importer, Uri, Uri?), (ImporterResult?, Stylesheet?, DateTime)>{};
+
+  /// Forgets every parsed stylesheet.
+  void clear() => _entries.clear();
+}

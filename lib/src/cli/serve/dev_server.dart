@@ -3,7 +3,9 @@
 // error overlay, SPA fallback and optional SSR proxying.
 //
 // Pipeline per batch of file changes:
-//   1. CSS in web/  -> `css` event right away (hot swap, no reload);
+//   1. CSS in web/  -> `css` event right away (hot swap, no reload); Sass
+//                      stylesheets served as CSS (stylesheets.dart) that
+//                      read a changed file are recompiled and hot-swapped;
 //   2. ngx build    -> incremental (Dart-only changes) or full;
 //   3. web compiler -> recompile changed sources + generated files;
 //   4. errors       -> `errors` event (overlay) and terminal output;
@@ -22,6 +24,7 @@ import 'diagnostics.dart';
 import 'mime.dart';
 import 'sse.dart';
 import 'ssr_process.dart';
+import 'stylesheets.dart';
 import 'watcher.dart';
 import 'web_compiler.dart';
 
@@ -86,13 +89,17 @@ class DevServer {
     this.ssr,
     this.logger = const ServeLogger(),
     this.watch = true,
-  });
+    DevStylesheets? stylesheets,
+  }) : stylesheets = stylesheets ?? DevStylesheets(root: config.root, webDir: config.webDir);
 
   final ServeConfig config;
   final NgxBuildStep buildStep;
   final WebCompiler compiler;
   final SsrProcess? ssr;
   final ServeLogger logger;
+
+  /// Sass stylesheets served as compiled CSS.
+  final DevStylesheets stylesheets;
 
   /// Watch the file system (tests may drive [onChanges] directly).
   final bool watch;
@@ -116,7 +123,8 @@ class DevServer {
   String get buildId => '$_instance-$_build';
 
   /// Current diagnostics (template compiler, web compiler, SSR).
-  List<Diagnostic> get diagnostics => [..._ngxDiagnostics, ..._compileDiagnostics, ..._ssrDiagnostics];
+  List<Diagnostic> get diagnostics =>
+      [..._ngxDiagnostics, ...stylesheets.diagnostics, ..._compileDiagnostics, ..._ssrDiagnostics];
 
   bool get hasErrors => diagnostics.any((d) => d.isError);
 
@@ -161,6 +169,7 @@ class DevServer {
     final ngx = await buildStep.build();
     _ngxDiagnostics = ngx.diagnostics;
     if (ngx.summary.isNotEmpty) logger.info(ngx.summary);
+    stylesheets.buildGlobal();
     if (ssr != null) unawaited(_startSsr(restart: false));
     final compiled = await compiler.start();
     _compileDiagnostics = compiled.diagnostics;
@@ -209,8 +218,8 @@ class DevServer {
         if (p.endsWith('.css'))
           if (relativePathWithin(p, config.webDir) case final rel? when rel.isNotEmpty) rel,
     ];
-    for (final rel in css) {
-      final urlPath = '/$rel';
+    final swapped = {for (final rel in css) '/${rel.replaceAll(r'\\', '/')}', ...stylesheets.onChanges(paths)};
+    for (final urlPath in swapped) {
       _hub.broadcast('css', {'path': urlPath, 'version': ++_cssVersion});
       logger.info('ngx serve: hot-swapped $urlPath');
     }
@@ -219,7 +228,10 @@ class DevServer {
     try {
       // 2. Template compiler (incremental: templates and styles invalidate
       //    the libraries that read them, as in `ngx watch`).
-      final sources = {for (final p in paths) if (p.endsWith('.dart') || p.endsWith('.html') || p.endsWith('.css')) p};
+      final sources = {
+        for (final p in paths)
+          if (p.endsWith('.dart') || p.endsWith('.html') || _isStylesheet(p)) p
+      };
       var ngx = BuildStepResult();
       if (sources.isNotEmpty) {
         ngx = await buildStep.build(changedPaths: sources);
@@ -233,7 +245,7 @@ class DevServer {
         compiled = await compiler.recompile(dartChanged);
         _compileDiagnostics = compiled.diagnostics;
       }
-      final staticChanged = paths.any((p) => !p.endsWith('.dart') && !p.endsWith('.css') && isWithinPath(p, config.webDir));
+      final staticChanged = paths.any((p) => !p.endsWith('.dart') && !_isStylesheet(p) && isWithinPath(p, config.webDir));
 
       // 4. Report. Only template/web compile errors block the reload and
       //    the SSR restart (a broken SSR server must be restartable).
@@ -256,7 +268,7 @@ class DevServer {
         }
       }
       final what = compiled == null
-          ? (css.isNotEmpty && !reloaded ? 'styles updated' : 'no recompilation needed')
+          ? (swapped.isNotEmpty && !reloaded ? 'styles updated' : 'no recompilation needed')
           : '${compiler.name} ${compiled.elapsed.inMilliseconds} ms${compiled.detail.isEmpty ? '' : ', ${compiled.detail}'}';
       logger.info('ngx serve: ${buildFailed ? 'build failed' : 'rebuilt'} in ${sw.elapsedMilliseconds} ms '
           '(ngx ${ngx.elapsed.inMilliseconds} ms, $what)${reloaded ? ' - reloading' : ''}');
@@ -301,6 +313,9 @@ class DevServer {
     }
   }
 
+  static bool _isStylesheet(String path) =>
+      path.endsWith('.css') || path.endsWith('.scss') || path.endsWith('.sass') || path.endsWith('.less');
+
   Future<void> get _idle => _busy?.future ?? Future<void>.value();
 
   // ---------------------------------------------------------------------------
@@ -343,6 +358,12 @@ class DevServer {
       final asset = await compiler.asset(path);
       if (asset == null || !isRead) return _status(req, isRead ? HttpStatus.notFound : HttpStatus.methodNotAllowed);
       return _send(req, asset);
+    }
+
+    // Sass stylesheets, compiled (they win over generated CSS in web/).
+    if (isRead) {
+      final css = stylesheets.serve(path);
+      if (css != null) return _send(req, css);
     }
 
     final file = _staticFile(path);
