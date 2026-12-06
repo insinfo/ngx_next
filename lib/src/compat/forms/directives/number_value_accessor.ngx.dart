@@ -15,9 +15,9 @@ final class _NumberValueAccessor$HostBindings extends ngx.HostBindings<NumberVal
   @override
   void create(NumberValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'change', ($event) { instance.handleChange($event.target!.value); });
-    view.listen(hostElement, 'input', ($event) { instance.handleChange($event.target!.value); });
-    view.listen(hostElement, 'blur', ($event) { instance.touchHandler(); });
+    view.listen(hostElement, 'change', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleChange($event.target!.value)); });
+    view.listen(hostElement, 'input', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleChange($event.target!.value)); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.touchHandler()); });
   }
 }
 

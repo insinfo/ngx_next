@@ -3849,7 +3849,21 @@ class _HostBindingsCompiler {
         continue;
       }
       final target = ev.targetOrPhase == null ? 'hostElement' : dartString(ev.targetOrPhase!);
-      create.line('view.listen($target, ${dartString(ev.name)}, (\$event) { $body });');
+      // A host listener returning false prevents the default action, as a
+      // template listener does (Angular's `wrapListener`): NgForm's submit,
+      // RouterLink's click.
+      final handler = _View._unwrap(ev.handler);
+      final String domBody;
+      if (handler is e.LiteralPrimitive && handler.value == false) {
+        domBody = r'$event.preventDefault();';
+      } else if (handler is e.Call || handler is e.SafeCall) {
+        domBody = 'ngx.preventDefaultIfFalse(\$event, () => ${tr.actionExpression(handler)});';
+      } else if (handler is e.Binary && e.Binary.isAssignmentOperation(handler.operation)) {
+        domBody = 'if (identical(${tr.actionExpression(handler)}, false)) \$event.preventDefault();';
+      } else {
+        domBody = body;
+      }
+      create.line('view.listen($target, ${dartString(ev.name)}, (\$event) { $domBody });');
     }
 
     String? classStyling;

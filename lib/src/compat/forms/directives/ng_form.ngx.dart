@@ -22,8 +22,8 @@ final class _NgForm$HostBindings extends ngx.HostBindings<NgForm> {
   @override
   void create(NgForm instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'submit', ($event) { instance.onSubmit($event); });
-    view.listen(hostElement, 'reset', ($event) { instance.onReset($event); });
+    view.listen(hostElement, 'submit', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onSubmit($event)); });
+    view.listen(hostElement, 'reset', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onReset($event)); });
   }
 }
 

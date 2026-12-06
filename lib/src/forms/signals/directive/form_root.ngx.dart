@@ -18,7 +18,7 @@ final class _FormRoot$HostBindings extends ngx.HostBindings<FormRoot> {
   void create(FormRoot instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
     r.setAttribute(hostElement, 'novalidate', '');
-    view.listen(hostElement, 'submit', ($event) { instance.onSubmit($event); });
+    view.listen(hostElement, 'submit', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onSubmit($event)); });
   }
 }
 

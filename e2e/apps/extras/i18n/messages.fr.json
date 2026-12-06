@@ -1,0 +1,10 @@
+{
+  "locale": "fr",
+  "translations": {
+    "i18nTitle": "Internationalisation",
+    "greeting": "Bonjour {$INTERPOLATION}, bon retour !",
+    "cart": "{VAR_PLURAL, plural, =0 {Votre panier est vide} =1 {Un article dans votre panier} other {{INTERPOLATION} articles dans votre panier}}",
+    "addTitle": "Ajouter un article",
+    "add": "Ajouter"
+  }
+}

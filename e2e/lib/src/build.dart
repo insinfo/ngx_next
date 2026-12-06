@@ -1,0 +1,195 @@
+import 'dart:io';
+
+/// How an app is compiled and served.
+enum Compiler { dart2js, dart2wasm }
+
+/// Prod: `-Dngx.prod=true`, optimized. Dev: development mode (dev-mode
+/// checks such as `checkNoChanges` and assertions), unoptimized. SSR: the
+/// page is rendered by the app's server (`bin/server.dart`) and hydrated by
+/// a prod client.
+enum Mode { prod, dev, ssr }
+
+class Variant {
+  const Variant(this.compiler, this.mode);
+  final Compiler compiler;
+  final Mode mode;
+
+  String get name => '${compiler.name}-${mode.name}';
+
+  static const all = [
+    Variant(Compiler.dart2js, Mode.prod),
+    Variant(Compiler.dart2js, Mode.dev),
+    Variant(Compiler.dart2wasm, Mode.prod),
+    Variant(Compiler.dart2wasm, Mode.dev),
+    Variant(Compiler.dart2js, Mode.ssr),
+  ];
+
+  /// The variant goldens are taken from; the others must match it.
+  static const reference = Variant(Compiler.dart2js, Mode.prod);
+
+  @override
+  bool operator ==(Object other) => other is Variant && other.compiler == compiler && other.mode == mode;
+
+  @override
+  int get hashCode => Object.hash(compiler, mode);
+
+  @override
+  String toString() => name;
+}
+
+class ProcessFailure implements Exception {
+  ProcessFailure(this.what, this.result);
+  final String what;
+  final ProcessResult result;
+  @override
+  String toString() => '$what failed (exit ${result.exitCode}):\n${result.stdout}\n${result.stderr}';
+}
+
+/// The repository root (e2e/ is in it).
+Directory repoRoot(Directory e2eRoot) => e2eRoot.parent;
+
+Future<ProcessResult> _run(String what, List<String> args, {required String cwd, Map<String, String>? env}) async {
+  final r = await Process.run(Platform.resolvedExecutable, args, workingDirectory: cwd, environment: env);
+  if (r.exitCode != 0) throw ProcessFailure(what, r);
+  return r;
+}
+
+/// `dart pub get` in [app] when its package config is missing or older
+/// than its pubspec (offline first: every dependency is already in the
+/// cache once ngx_next's own `pub get` ran).
+Future<void> pubGet(Directory app) async {
+  final config = File('${app.path}/.dart_tool/package_config.json');
+  final pubspec = File('${app.path}/pubspec.yaml');
+  if (config.existsSync() && config.lastModifiedSync().isAfter(pubspec.lastModifiedSync())) return;
+  final offline = await Process.run(Platform.resolvedExecutable, ['pub', 'get', '--offline'], workingDirectory: app.path);
+  if (offline.exitCode == 0) return;
+  await _run('dart pub get', ['pub', 'get'], cwd: app.path);
+}
+
+class NgxBuildResult {
+  NgxBuildResult(this.elapsed, this.output);
+  final Duration elapsed;
+  final String output;
+}
+
+/// `ngx build` of the app with this checkout's CLI (the app depends on it
+/// by path), plus [extraArgs] (e.g. `--translation fr=...`).
+Future<NgxBuildResult> ngxBuild(Directory repo, Directory app, {List<String> extraArgs = const []}) async {
+  final sw = Stopwatch()..start();
+  final r = await _run('ngx build', ['run', '${repo.path}/bin/ngx.dart', 'build', '--root', app.path, ...extraArgs],
+      cwd: app.path);
+  final out = '${r.stdout}${r.stderr}';
+  if (RegExp(r'[1-9]\d* errors?').hasMatch(out.split('\n').where((l) => l.startsWith('ngx:')).join())) {
+    throw ProcessFailure('ngx build', r);
+  }
+  return NgxBuildResult(sw.elapsed, out);
+}
+
+class CompileResult {
+  CompileResult(this.dir, this.elapsed, this.bytes);
+  final Directory dir;
+  final Duration elapsed;
+
+  /// Size of the compiled code (main script/module and part files).
+  final int bytes;
+}
+
+/// Compiles `web/main.dart` of [app] for [variant] into [out], with the
+/// app's `web/` files (minus Dart and Sass sources) and an `index.html`
+/// whose `<!--e2e:scripts-->` marker is replaced by the loader of the
+/// compiled code. [defines] are added `-D` flags.
+Future<CompileResult> compileApp(Directory app, Variant variant, Directory out, {List<String> defines = const []}) async {
+  if (out.existsSync()) out.deleteSync(recursive: true);
+  out.createSync(recursive: true);
+  final flags = <String>[
+    ...defines.map((d) => '-D$d'),
+    if (variant.mode != Mode.dev) '-Dngx.prod=true',
+    if (variant.mode == Mode.ssr) '-De2e.hydrate=true',
+  ];
+  final List<String> args;
+  final String loader;
+  switch (variant.compiler) {
+    case Compiler.dart2js:
+      args = [
+        'compile', 'js', ...flags,
+        // -O1, not -O0: Dart 3.6's dart2js -O0 miscompiles `late final`
+        // fields with an initializer (`isSentinel` folds to false, so the
+        // getter returns the sentinel; see README.md).
+        if (variant.mode == Mode.dev) ...['-O1', '--enable-asserts'] else '-O4',
+        '-o', '${out.path}/main.dart.js', 'web/main.dart',
+      ];
+      loader = '<script defer src="/main.dart.js"></script>';
+    case Compiler.dart2wasm:
+      args = [
+        'compile', 'wasm', ...flags,
+        if (variant.mode == Mode.dev) ...['-O0', '--enable-asserts'] else '-O2',
+        '-o', '${out.path}/main.wasm', 'web/main.dart',
+      ];
+      loader = '''
+<script type="module">
+  import {compileStreaming} from '/main.mjs';
+  const app = await compileStreaming(fetch('/main.wasm'));
+  const instance = await app.instantiate({});
+  instance.invokeMain();
+</script>''';
+  }
+  final sw = Stopwatch()..start();
+  await _run('${variant.compiler.name} (${variant.mode.name})', args, cwd: app.path);
+  final elapsed = sw.elapsed;
+  final web = Directory('${app.path}/web');
+  for (final f in web.listSync(recursive: true).whereType<File>()) {
+    final rel = f.path.substring(web.path.length + 1);
+    if (rel.endsWith('.dart') || rel.endsWith('.scss') || rel.endsWith('.sass')) continue;
+    final target = File('${out.path}/$rel')..parent.createSync(recursive: true);
+    if (rel == 'index.html') {
+      final html = f.readAsStringSync();
+      if (!html.contains('<!--e2e:scripts-->')) throw StateError('${f.path} has no <!--e2e:scripts--> marker');
+      target.writeAsStringSync(html.replaceFirst('<!--e2e:scripts-->', loader));
+    } else {
+      f.copySync(target.path);
+    }
+  }
+  var bytes = 0;
+  for (final f in out.listSync().whereType<File>()) {
+    final n = f.path.split('/').last;
+    if (n == 'main.dart.js' || n.endsWith('.part.js') || n == 'main.wasm' || n == 'main.mjs') bytes += f.lengthSync();
+  }
+  return CompileResult(out, elapsed, bytes);
+}
+
+/// The SSR process of an app (`dart run bin/server.dart`), rendering with
+/// [indexHtml] as the document.
+class SsrProcess {
+  SsrProcess._(this._process, this.port, this.log);
+
+  static Future<SsrProcess> start(Directory app, File indexHtml, {List<String> defines = const []}) async {
+    // Compile once to a kernel snapshot so startup is fast and errors show.
+    final dill = '${indexHtml.parent.parent.path}/server.dill';
+    await _run('compile server', ['compile', 'kernel', ...defines.map((d) => '-D$d'), '-o', dill, 'bin/server.dart'],
+        cwd: app.path);
+    final p = await Process.start(Platform.resolvedExecutable, ['run', dill],
+        workingDirectory: app.path, environment: {'PORT': '0', 'INDEX_HTML': indexHtml.path});
+    final log = StringBuffer();
+    final out = p.stdout.transform(const SystemEncoding().decoder).asBroadcastStream();
+    out.listen(log.write);
+    p.stderr.transform(const SystemEncoding().decoder).listen(log.write);
+    final match = await out
+        .map((s) => RegExp(r'listening on (\d+)').firstMatch(s))
+        .firstWhere((m) => m != null, orElse: () => null)
+        .timeout(const Duration(seconds: 60));
+    if (match == null) throw StateError('SSR server did not start:\n$log');
+    final port = int.parse(match.group(1)!);
+    return SsrProcess._(p, port, log);
+  }
+
+  final Process _process;
+  final int port;
+
+  /// What the server printed (render errors).
+  final StringBuffer log;
+
+  Future<void> stop() async {
+    _process.kill();
+    await _process.exitCode;
+  }
+}
