@@ -111,6 +111,8 @@ class RepeaterContainer<T> extends ViewContainer {
   bool _needsIndexUpdate = false;
 
   /// Port of `ɵɵrepeater`: reconciles with [collection].
+  // The views of the container are the [ForView]s [createItem] created.
+  @pragma('dart2js:as:trust')
   void update(Iterable<T>? collection) {
     if (ngDevModeEnabled && isInCheckNoChangesMode) {
       // The collection identity may legitimately be the same; reconciliation
@@ -149,6 +151,7 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   int get length => container.views.length;
 
   @override
+  @pragma('dart2js:as:trust')
   T at(int index) => (container.views[index] as ForView<View, T>).$implicit;
 
   @override
@@ -159,6 +162,7 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   ForView<View, T> detach(int index) {
     // Port of `maybeInitDetachAnimationList`.
     viewNodeAnimations?.initViewDetach(container.views[index]);
@@ -173,6 +177,7 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   void destroy(ForView<View, T> item) => item.destroyInternal();
 
   @override
+  @pragma('dart2js:as:trust')
   void updateValue(int index, T value) {
     (container.views[index] as ForView<View, T>)
       ..$implicit = value
@@ -424,7 +429,7 @@ class ComponentHostView extends View {
   ErrorHandler? get errorHandler => ref.errorHandler ?? super.errorHandler;
 
   @override
-  ChangeDetectionScheduler? get scheduler => ref.scheduler ?? super.scheduler;
+  ChangeDetectionScheduler? resolveScheduler() => ref.scheduler ?? super.resolveScheduler();
 
   @override
   void createView() {}

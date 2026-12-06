@@ -39,6 +39,8 @@ String _normalizeKey(String keyName) => keyName == 'esc' ? 'escape' : keyName;
 
 /// Returns null when [eventName] is not a key event with a key filter.
 KeyEventName? parseKeyEventName(String eventName) {
+  // Plain event names (most listeners) have no key filter.
+  if (!eventName.contains('.')) return null;
   final parts = eventName.toLowerCase().split('.');
   final domEventName = parts.removeAt(0);
   if (parts.isEmpty || !(domEventName == 'keydown' || domEventName == 'keyup')) {
