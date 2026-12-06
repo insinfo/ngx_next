@@ -22,7 +22,15 @@
 import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
 import '../core.dart' show SecurityContext;
 import '../dart_scanner/dart_scanner.dart'
-    show ConstExpr, DartMethodKind, Identifier, Instantiation, ListLiteral, PropertyAccess, SpreadElement;
+    show
+        ConstExpr,
+        DartDirectiveKind,
+        DartMethodKind,
+        Identifier,
+        Instantiation,
+        ListLiteral,
+        PropertyAccess,
+        SpreadElement;
 import '../directive_matching.dart';
 import '../expression_parser/expression_parser.dart' as e;
 import '../i18n/compile_time_translation.dart' show CompileTimeTranslator;
@@ -255,7 +263,7 @@ class ViewGenerator implements TemplateCompiler {
     }
     c.emit(out);
     return CompiledTemplate(c.rootView.className, info?.contentSelectors ?? const [], styles.styles,
-        externalStyles: styles.externalStyles, encapsulation: styles.encapsulation);
+        externalStyles: styles.externalStyles, encapsulation: styles.encapsulation, usesWebTypes: c.usesWebTypes);
   }
 
   /// Collects and compiles the styles of [m], as ngtsc's component handler
@@ -636,6 +644,14 @@ class ViewGenerator implements TemplateCompiler {
 // ---------------------------------------------------------------------------
 
 class _Component {
+  /// Whether the library declaring the component imports package:web (an
+  /// AngularDart application on package:web, like ngx_dart's).
+  late final bool usesPackageWeb = meta.library.info.directives
+      .any((d) => d.kind == DartDirectiveKind.import && d.uri.startsWith('package:web/'));
+
+  /// Whether the generated code names `package:web` types (`ngxw.`).
+  bool usesWebTypes = false;
+
   _Component(this.gen, this.meta, this.id, this.scope, this.info, this.diagnostics) {
     for (final entry in scope.directives) {
       final selector = entry.meta.selector;
@@ -1410,7 +1426,7 @@ class _View {
       staticAttrs: n.attributes,
       bindingNames: _bindingNames(n.inputs, n.attributes),
     );
-    _references(n.references, host, elementNative: el);
+    _references(n.references, host, elementNative: el, tagName: local, namespace: ns);
     _staticInputs(n.attributes, host);
     _animations(n, el, host, inj);
     final controlUpdate = _controlCreate(n, host, el);
@@ -1706,7 +1722,11 @@ class _View {
   // ----- references ----------------------------------------------------------
 
   void _references(List<t.Reference> refs, _Host host,
-      {required String? elementNative, String? templateRef, String? containerAnchor}) {
+      {required String? elementNative,
+      String? templateRef,
+      String? containerAnchor,
+      String? tagName,
+      String? namespace}) {
     for (final r in refs) {
       final field = _refFields[r] ?? next('_r');
       if (r.value.isEmpty) {
@@ -1724,12 +1744,17 @@ class _View {
             fields.add('late final ${host.component!.classType} $field;');
             create.line('$field = ${host.componentField}.instance;');
           }
+        } else if (elementNative != null && comp.meta.isCompat && comp.usesPackageWeb) {
+          // AngularDart with package:web (ngx_dart): the DOM element typed as
+          // ngx_compiler types it (`identifierFromTagName`), as members of
+          // JS interop types cannot be read dynamically.
+          final type = 'ngxw.${webElementClass(tagName ?? '', namespace)}';
+          comp.usesWebTypes = true;
+          fields.add('late final $type $field;');
+          create.line('$field = $elementNative as $type;');
         } else if (elementNative != null && comp.meta.isCompat) {
-          // AngularDart: the DOM element, `dynamic` so it is passed to
-          // `dart:html` and `package:web` parameters alike.
-          // TODO(compat): type it as the `package:web` element class in
-          // applications using package:web (ngx_dart), whose members cannot
-          // be read dynamically.
+          // AngularDart with dart:html: the DOM element, `dynamic` (its
+          // members are read dynamically).
           fields.add('late final dynamic $field;');
           create.line('$field = $elementNative;');
         } else if (elementNative != null) {
@@ -3977,3 +4002,52 @@ class _HostScope implements ExpressionScope {
   @override
   void error(String message, e.AST ast) => compiler._error(message);
 }
+
+/// The `package:web` class of an element `<[tagName]>` (in [namespace]), as
+/// ngx_compiler types element references (`identifierFromTagName`): a few
+/// specific classes, `HTMLElement` for the other HTML elements, `Element`
+/// otherwise (custom elements included).
+String webElementClass(String tagName, String? namespace) {
+  final name = tagName.toLowerCase();
+  if (namespace == 'svg') return name == 'svg' ? 'SVGSVGElement' : 'Element';
+  return _webElementClasses[name] ?? (_htmlTagNames.contains(name) ? 'HTMLElement' : 'Element');
+}
+
+/// ngx_compiler's `_tagNameToIdentifier`.
+const Map<String, String> _webElementClasses = {
+  'a': 'HTMLAnchorElement',
+  'area': 'HTMLAreaElement',
+  'audio': 'HTMLAudioElement',
+  'button': 'HTMLButtonElement',
+  'canvas': 'HTMLCanvasElement',
+  'div': 'HTMLDivElement',
+  'form': 'HTMLFormElement',
+  'iframe': 'HTMLIFrameElement',
+  'input': 'HTMLInputElement',
+  'image': 'HTMLImageElement',
+  'media': 'HTMLMediaElement',
+  'menu': 'HTMLMenuElement',
+  'ol': 'HTMLOListElement',
+  'option': 'HTMLOptionElement',
+  'col': 'HTMLTableColElement',
+  'row': 'HTMLTableRowElement',
+  'select': 'HTMLSelectElement',
+  'table': 'HTMLTableElement',
+  'textarea': 'HTMLTextAreaElement',
+  'ul': 'HTMLUListElement',
+  'svg': 'SVGSVGElement',
+};
+
+/// The HTML elements of ngx_compiler (`_htmlTagNames`).
+const Set<String> _htmlTagNames = {
+  'a', 'abbr', 'acronym', 'address', 'applet', 'area', 'article', 'aside', 'audio', 'b', 'base', 'basefont', 'bdi',
+  'bdo', 'bgsound', 'big', 'blockquote', 'body', 'br', 'button', 'canvas', 'caption', 'center', 'cite', 'code',
+  'col', 'colgroup', 'command', 'data', 'datalist', 'dd', 'del', 'details', 'dfn', 'dialog', 'dir', 'div', 'dl',
+  'dt', 'element', 'em', 'embed', 'fieldset', 'figcaption', 'figure', 'font', 'footer', 'form', 'h1', 'h2', 'h3',
+  'h4', 'h5', 'h6', 'head', 'header', 'hr', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'keygen', 'label', 'legend',
+  'li', 'link', 'listing', 'main', 'map', 'mark', 'menu', 'menuitem', 'meta', 'meter', 'nav', 'object', 'ol',
+  'optgroup', 'option', 'output', 'p', 'param', 'picture', 'pre', 'progress', 'q', 'rp', 'rt', 'rtc', 'ruby', 's',
+  'samp', 'script', 'section', 'select', 'shadow', 'small', 'source', 'span', 'strong', 'style', 'sub', 'summary',
+  'sup', 'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'title', 'tr', 'track',
+  'tt', 'u', 'ul', 'var', 'video', 'wbr',
+};

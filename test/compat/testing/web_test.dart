@@ -137,6 +137,20 @@ void main() {
       );
     });
 
+    test('element references are typed as their package:web classes', () async {
+      final fixture = await NgTestBed<TypedRefs>(ng.TypedRefsNgFactory).create();
+      final c = fixture.assertOnlyInstance;
+      expect(c.input, isA<HTMLInputElement>());
+      expect(c.custom, isA<HTMLElement>());
+      await fixture.update((_) {
+        final box = fixture.rootElement.querySelector('input') as HTMLInputElement;
+        box.checked = true;
+        box.dispatchEvent(Event('change'));
+      });
+      expect(c.checked, isTrue);
+      expect(fixture.text, contains('section'));
+    });
+
     test('setHost and fork keep the package:web types', () async {
       final bed = NgTestBed<HelloWorld>(ng.HelloWorldNgFactory).setHost(testRoot).fork();
       final fixture = await bed.create();
@@ -183,5 +197,25 @@ class Counter {
     if (throwOnClick) throw StateError('click');
     events.add(event);
     count++;
+  }
+}
+
+@Component(
+  selector: 'typed-refs',
+  template: '''
+    <input #box type="checkbox" (change)="checked = box.checked">
+    <section #custom>{{ custom.tagName.toLowerCase() }}</section>
+    <span>{{ remember(box, custom) }}</span>
+  ''',
+)
+class TypedRefs {
+  bool checked = false;
+  HTMLInputElement? input;
+  Element? custom;
+
+  String remember(HTMLInputElement input, Element custom) {
+    this.input = input;
+    this.custom = custom;
+    return '';
   }
 }
