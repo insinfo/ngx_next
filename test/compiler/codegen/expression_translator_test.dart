@@ -34,7 +34,18 @@ class _Scope implements ExpressionScope {
 
   @override
   void error(String message, e.AST ast) => errors.add(message);
+
+  /// Narrowed path keys (non-null).
+  final Set<String> narrowed = {};
+  @override
+  bool get narrows => narrowed.isNotEmpty;
+  @override
+  String? localKey(String name) => locals.containsKey(name) ? 'local:$name' : null;
+  @override
+  String? narrow(String key, String code) => narrowed.contains(key) ? '$code!' : null;
 }
+
+e.AST _ast(String src) => _parser.parseBinding(src, _span(src), 0);
 
 final _parser = e.Parser(e.Lexer());
 ParseSourceSpan _span(String s) {
@@ -127,6 +138,61 @@ void main() {
       final s = _Scope();
       action('item = 1', s);
       expect(s.errors.single, contains('read-only'));
+    });
+  });
+
+  group('narrowing (template guards)', () {
+    _Scope narrowed(Set<String> keys) => _Scope()..narrowed.addAll(keys);
+
+    test('narrowed references are read with !', () {
+      final s = narrowed({'ctx.user', 'local:item.owner'});
+      expect(binding('user.name', s), 'ctx.user!.name');
+      expect(binding('user', s), 'ctx.user!');
+      expect(binding('item.owner.name', s), 'v.item.owner!.name');
+      expect(binding('this.user.name', s), 'ctx.user!.name');
+      expect(binding('other.name', s), 'ctx.other.name');
+    });
+
+    test('reads checked for null keep their semantics', () {
+      final s = narrowed({'ctx.user'});
+      expect(binding('user?.name', s), 'ctx.user?.name');
+      expect(binding('user ?? fallback', s), '(ctx.user ?? ctx.fallback)');
+      expect(binding('user == null', s), '(ctx.user == null)');
+      expect(binding('user!.name', s), 'ctx.user!.name');
+      expect(binding('user?.[0]', s), 'ctx.user?[0]');
+    });
+
+    test('arrow function parameters and calls are not narrowed', () {
+      final s = narrowed({'ctx.user'});
+      expect(binding('list.map((user) => user)', s), 'ctx.list.map((user) => user)');
+      expect(binding('load().user.name', s), 'ctx.load().user.name');
+    });
+
+    Set<String> truthy(String src) => ExpressionTranslator(_Scope()).whenTruthy(_ast(src));
+    Set<String> falsy(String src) => ExpressionTranslator(_Scope()).whenFalsy(_ast(src));
+
+    test('paths non-null where the guard is truthy', () {
+      expect(truthy('user'), {'ctx.user'});
+      expect(truthy('user.address.city'), {'ctx.user.address.city'});
+      expect(truthy('user?.address'), {'ctx.user.address', 'ctx.user'});
+      expect(truthy('user?.address.city'), {'ctx.user.address.city', 'ctx.user'});
+      expect(truthy('a && b'), {'ctx.a', 'ctx.b'});
+      expect(truthy('a?.x || a?.y'), {'ctx.a'});
+      expect(truthy('user != null'), {'ctx.user'});
+      expect(truthy('null !== user'), {'ctx.user'});
+      expect(truthy("kind === 'a'"), {'ctx.kind'});
+      expect(truthy('!(user == null)'), {'ctx.user'});
+      expect(truthy('item'), {'local:item'});
+      expect(truthy('user == other'), isEmpty);
+      expect(truthy('load()'), isEmpty);
+      expect(truthy('items.length > 0'), isEmpty);
+    });
+
+    test('paths non-null where the guard is falsy', () {
+      expect(falsy('user == null'), {'ctx.user'});
+      expect(falsy('!user'), {'ctx.user'});
+      expect(falsy('a == null || b == null'), {'ctx.a', 'ctx.b'});
+      expect(falsy('user'), isEmpty);
     });
   });
 

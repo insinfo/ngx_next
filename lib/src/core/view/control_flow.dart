@@ -194,6 +194,22 @@ abstract class TemplateView<P extends View, C> extends EmbeddedView<P> implement
   TemplateRef<Object?>? templateRef;
 }
 
+/// Marks a member of a template context type as non-null in the template a
+/// structural directive renders with it (the `Exclude<T, null | ...>` of
+/// Angular's `NgIf.ngTemplateContextGuard`): the member stores `T`, but
+/// generated views read it with `!`, so a `T?` value is seen as `T` (and a
+/// `dynamic` one stays `dynamic`).
+///
+/// ```dart
+/// class NgIfContext<T> {
+///   NonNullInTemplate<T>? ngIf;
+/// }
+/// ```
+///
+/// Only meaningful on the members of the type returned by a directive's
+/// `static ngTemplateContextGuard(dir, ctx)`.
+typedef NonNullInTemplate<T> = T;
+
 /// A reference to an `<ng-template>` (Angular's `TemplateRef`).
 class TemplateRef<C> {
   TemplateRef(this.declarationView, this._factory, {this.elementRef, this.injector}) {

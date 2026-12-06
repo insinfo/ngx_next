@@ -13,6 +13,7 @@ void main() {
     f = Fixture({
       'lib/widgets.dart': widgetsDart,
       'lib/app.dart': r"""
+import 'package:ngx_next/common.dart';
 import 'package:ngx_next/core.dart';
 
 import 'widgets.dart';
@@ -25,7 +26,7 @@ class Hero {
 
 @Component(
   selector: 'app-root',
-  imports: [Counter, Highlight, ShoutPipe],
+  imports: [Counter, Highlight, ShoutPipe, NgForOf, NgIf],
   template: '''
 <h1 [title]="title">{{ title | shout }}</h1>
 @for (hero of heroes; track hero; let i = \$index) {<p>{{ i }} {{ hero.name }}</p>}
@@ -35,6 +36,9 @@ class Hero {
 <input #box (keyup)="save(1)">
 <span highlight>{{ \$any(title).foo }}</span>
 @defer (on idle) {<i>x</i>} @placeholder {<i>p</i>}
+<ul><li *ngFor="let h of heroes; let n = index">{{ h.name }}{{ n }}</li></ul>
+<ng-template [ngIf]="selected" let-s>{{ s.name }}</ng-template>
+<ng-template let-free>{{ free }}</ng-template>
 ''',
 )
 class App {
@@ -80,6 +84,18 @@ class App {
   test('@if alias is non-nullable', () {
     expect(hover('sel.name').markdown, contains('(variable) sel: Hero'));
     expect(hover('sel.name').markdown, isNot(contains('Hero?')));
+  });
+
+  test('template variables are typed by the context guard', () {
+    // `NgForOf<Hero, List<Hero>>` is inferred from `ngForOf`, and its
+    // `ngTemplateContextGuard` types the context (`NgForOfContext`).
+    expect(hover('h.name', delta: 0).markdown, contains('(variable) h: Hero'));
+    expect(hover('n }}', delta: 0).markdown, contains('(variable) n: int'));
+    // `NgIfContext.\$implicit` is `NonNullInTemplate<T>?`.
+    expect(hover('{{ s.name', delta: 3).markdown, contains('(variable) s: Hero'));
+    expect(hover('{{ s.name', delta: 3).markdown, isNot(contains('Hero?')));
+    // No guarding directive: Angular types the context `any`.
+    expect(hover('free }}', delta: 0).markdown, contains('(variable) free: dynamic'));
   });
 
   test('@let', () {
