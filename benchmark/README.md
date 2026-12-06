@@ -1,0 +1,213 @@
+# Benchmarks
+
+Two suites: the **compiler** (`ngx build` on synthetic apps, with an
+Angular `ngc` comparison) and the **runtime** (js-framework-benchmark
+operations and Angular's `tree` / `largetable` benchmarks, in the VM and in
+the browser).
+
+```sh
+# Compiler: 100, 1k and 5k components (cold, no-op and incremental builds).
+dart run benchmark/compiler/build_bench.dart [--sizes 100,1000,5000] [--runs 3] [--edits 5] [--jit] [--keep] [--json]
+
+# The same apps compiled by Angular's ngc (needs Node.js and npm; skips otherwise).
+dart run benchmark/compiler/ngc_bench.dart [--sizes 100,1000,5000] [--angular-version 22] [--work-dir <dir>]
+
+# Runtime, Dart VM, server renderer.
+dart run -Dngx.prod=true benchmark/runtime/vm.dart [--iterations 15] [--warmup 5] [--filter <name>] [--json]
+
+# Runtime, headless Chrome, DOM renderer (dart2js -O4 and dart2wasm, prod mode).
+dart run benchmark/runtime/browser.dart [--compilers dart2js,dart2wasm] [--iterations 15] [--warmup 5] [--chrome <path>]
+```
+
+## Compiler benchmark
+
+### Methodology
+
+`synthetic_app.dart` writes an ngx_next package of N components, one per
+file, in feature folders of 50. Component *i* renders components
+3i+1..3i+3, so the app is a tree of about log3(N) levels. The package
+config resolves `ngx_next` to this checkout, so no `pub get` is needed.
+
+Every template is about 40 lines and uses:
+
+- control flow: `@if`/`@else`, `@for` with `track`, `$index`, `$last` and
+  `@empty`, `@switch`, `@let`, and `@defer (on idle)` with `@placeholder`
+  in every fifth component;
+- property, attribute, class, style-unit and event bindings, including a
+  key event and a template reference;
+- three app pipes with arguments;
+- a shared attribute directive with host bindings, applied to every
+  component and to every list item.
+
+Each component class has:
+
+- a signal `input`, an `output` and signal state;
+- two `computed` values;
+- a `viewChild` query.
+
+At 20 components, the generated app passes `dart analyze` and compiles with
+dart2js.
+
+`build_bench.dart` AOT-compiles `bin/ngx.dart` with `dart compile exe`.
+That is the form `dart pub global activate` installs; pass `--jit` to use
+`dart run bin/ngx.dart` instead. It then measures, for each size:
+
+- **Cold build:** `ngx build --root <app>` in a new process after
+  `ngx clean`. The script reports the median of 3 runs and the maximum peak
+  RSS. Wall time includes process start. "Reported" is the time `ngx`
+  prints itself, from scanning to the last write.
+- **No-op build:** `ngx build` again, with every output already up to
+  date.
+- **Incremental (watch):** what `ngx watch` does after a file changes.
+  `incremental_worker.dart` (also AOT) keeps one `Builder`, runs
+  `build(changedPaths: {file})` after each edit and reports the median of
+  5 edits. Three kinds of edit are measured:
+  - a template edit in a leaf component;
+  - a Dart-only edit in a component class;
+  - an edit to the shared pipes library that every component imports.
+
+  Its peak RSS includes the initial build.
+
+Peak RSS comes from `/usr/bin/time -l` on macOS or `-v` on Linux.
+
+### Results
+
+Apple M-series, 10 cores, macOS, Dart 3.6.2, AOT `ngx`
+(`dart run benchmark/compiler/build_bench.dart`):
+
+| Components | Source | Cold build (wall / reported) | Cold peak RSS | No-op build | Incremental: template edit | Incremental: class edit | Incremental: shared library edit | Watch peak RSS |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 106 files, 254 KB | 86 ms / 70 ms | 65 MB | 122 ms | 40 ms | 35 ms | 36 ms | 81 MB |
+| 1,000 | 1,006 files, 2.5 MB | 666 ms / 650 ms | 152 MB | 516 ms | 250 ms | 313 ms | 252 ms | 211 MB |
+| 5,000 | 5,006 files, 12.4 MB | 3.45 s / 3.42 s | 535 MB | 2.61 s | 1.24 s | 1.23 s | 1.31 s | 605 MB |
+
+What the numbers show:
+
+- **Cold builds scale linearly** with the app.
+- **No-op builds** cost about 75% of a cold build. At 100 components
+  process start dominates, and the no-op run is within noise of the cold
+  one. `ngx build` re-scans and
+  re-emits every library, then compares the output with the file on disk.
+  Only the writes are skipped.
+- **Incremental rebuilds are also linear** in the app size.
+  - `NgxCompiler.invalidate` clears the whole metadata cache.
+  - `Builder.build(changedPaths:)` then re-analyzes and re-emits every
+    library.
+  - Only the parsed Dart and templates of unchanged files are reused.
+  - `TODO(compiler)`: track dependencies between libraries and recompile
+    only the libraries whose own or transitive metadata changed. That
+    would make an edit to a leaf component cost about as much as one
+    library.
+
+### Angular ngc comparison
+
+`ngc_bench.dart` writes the same app as an Angular project:
+
+- the same templates, apart from `===` in place of `==`;
+- the same classes, in TypeScript;
+- `strictTemplates`.
+
+It then runs `@angular/compiler-cli`'s `ngc -p tsconfig.json`, cold, no-op
+and after the same three edits. The tsconfig enables TypeScript's
+`incremental` mode. Angular keeps its own analysis cache only in-process,
+in the CLI's watch mode. So the ngc "edit" numbers are a new process that
+reuses TypeScript's `.tsbuildinfo`. They are not the equivalent of
+`ngx watch`.
+
+The script needs `node` and `npm` on the PATH and prints a skip message
+otherwise. Node.js was not installed on the machine that produced the
+numbers above, so there are no ngc numbers yet.
+
+## Runtime benchmark
+
+### Methodology
+
+`runtime/components.dart` holds the benchmark components, compiled by
+`ngx build` like any component of the package.
+
+- **`JsBenchmarkApp`:** the keyed Angular implementation of
+  js-framework-benchmark (`frameworks/keyed/angular-cf`), with the same
+  table markup, row data generator and operations.
+- **`TreeComponent`:** Angular's `tree` benchmark, a recursive component
+  rendering a complete binary tree of depth 10 (2047 nodes), with a
+  `[style.background-color]` binding and two `@if`s per node.
+- **`LargeTableComponent`:** Angular's `largetable` benchmark, 200 x 40
+  cells in nested `@for`s, with a style binding and an interpolation per
+  cell.
+
+Like the Angular originals, they use plain fields and default change
+detection.
+
+`runtime/suite.dart` runs every benchmark 5 times to warm up, then 15
+times timed. Each run has these steps:
+
+1. Create a fresh application with the platform's real renderer and
+   bootstrap the component on a new host element.
+2. Run an untimed setup, such as rendering 1k rows before "swap rows".
+3. Time one operation: the state change, then a synchronous
+   `ApplicationRef.tick()`. Zone.js runs that tick after the click
+   handlers of the originals.
+
+What the timing covers:
+
+- It measures the framework's scripting and DOM mutation work.
+- It does not include browser style, layout or paint, which
+  js-framework-benchmark measures through Chrome traces. The browser
+  numbers are therefore lower bounds of the "total" js-framework-benchmark
+  durations, and comparable to its "script" part.
+- Chrome rounds `performance.now()` to 0.1 ms on pages that are not
+  cross-origin isolated, so sub-millisecond browser results are coarse.
+
+The two platforms:
+
+- **`vm.dart`:** Dart VM (JIT), server renderer: the server DOM of
+  `package:ngx_next/server.dart`, as used for SSR. Run it with
+  `-Dngx.prod=true`, since without it the framework runs in dev mode.
+- **`browser.dart`:** compiles `runtime/web/main.dart` with
+  `dart compile js -O4` and `dart compile wasm`, both with
+  `-Dngx.prod=true`. It then:
+  1. serves the output from a local `HttpServer`;
+  2. opens the page in headless Chrome (`--chrome`, `$CHROME_EXECUTABLE`
+     or the usual install paths);
+  3. waits for the page to POST its results back.
+
+### Results
+
+Same machine; medians of 15 runs after 5 warm-up runs, in milliseconds.
+Columns: Dart VM (server renderer), dart2js and dart2wasm (DOM renderer,
+headless Chrome 158).
+
+| Benchmark | VM (server DOM) | dart2js | dart2wasm |
+|---|---:|---:|---:|
+| create 1k rows | 1.62 | 3.5 | 5.4 |
+| replace all 1k rows | 7.69 | 4.0 | 6.4 |
+| partial update (every 10th of 1k) | 0.05 | 0.1 | 0.1 |
+| select row | 0.04 | 0.1 | 0.1 |
+| swap rows | 0.05 | 0.1 | 0.1 |
+| remove row | 0.11 | 0.2 | 0.2 |
+| create 10k rows | 77.56 | 33.3 | 61.3 |
+| append 1k rows to 10k | 16.20 | 3.9 | 7.2 |
+| clear 1k rows | 0.62 | 0.5 | 1.1 |
+| clear 10k rows | 56.59 | 6.3 | 14.2 |
+| tree: create (2047 nodes) | 1.65 | 3.6 | 3.9 |
+| tree: update values | 0.51 | 0.5 | 0.5 |
+| tree: destroy | 0.53 | 0.5 | 0.6 |
+| tree: detect changes (no change) | 0.51 | 0.4 | 0.3 |
+| largetable: create (200 x 40) | 5.26 | 7.0 | 8.3 |
+| largetable: update | 1.24 | 1.9 | 2.6 |
+| largetable: destroy | 0.40 | 1.3 | 0.8 |
+
+What the numbers show:
+
+- **Browser (dart2js and dart2wasm):** costs scale linearly with the number
+  of rows, cells or nodes. dart2js is faster than dart2wasm on every
+  creation benchmark. Each DOM call from Wasm crosses the JS boundary, and
+  the runtime is dominated by DOM calls.
+- **VM server DOM:** clearing 10k rows and appending 1k rows to 10k are
+  quadratic. Clearing 1k rows takes 0.6 ms but clearing 10k takes 57 ms.
+  `SParentNode` stores its children in a `List`, so `removeChild` and
+  `insertBefore` are O(children).
+  - `TODO(server)`: a linked child list, or an index map, would make both
+    O(1).
+  - SSR renders each page once and rarely removes nodes, so this mainly
+    matters for long-lived server-side views.

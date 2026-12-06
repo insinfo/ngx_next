@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 
 import '../../common/location/injectables.dart' show ensureLocationInjectables;
 import '../../core/application_ref.dart';
+import '../../core/render/renderer.dart' show Renderer;
 import '../../core/di/injector.dart';
 import '../../core/render/dom_adapter.dart';
 import '../../core/transfer_state.dart';
@@ -30,24 +31,37 @@ Future<ApplicationRef> createApplication({List<Object> providers = const []}) {
     if (ngxDevToolsEnabled) installDevToolsBackend();
   }
   final renderer = DomRenderer();
-  final dom = BrowserDomAdapter();
   return createApplicationRef(
     renderer: renderer,
     platformId: 'browser',
     document: web.document,
     frameScheduler: _requestAnimationFrame,
     providers: [
-      ValueProvider(DomAdapter, dom),
-      FactoryProvider(TransferState, () => TransferState.fromDocument(dom, inject<String>(APP_ID))),
-      FactoryProvider(Title, () => Title(dom)),
-      FactoryProvider(Meta, () => Meta(dom, renderer)),
-      FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
-      // Before the user's providers, so a custom Sanitizer wins.
-      ...provideBrowserSanitization(),
+      ...browserPlatformProviders(renderer),
       ...providers,
     ],
   );
 }
+
+/// The providers of the browser platform for an application rendering with
+/// [renderer] (also used by the testing library's browser test platform).
+/// Callers must have called `ensureLocationInjectables()`.
+List<Object> browserPlatformProviders(Renderer renderer) {
+  final dom = BrowserDomAdapter();
+  return [
+    ValueProvider(DomAdapter, dom),
+    FactoryProvider(TransferState, () => TransferState.fromDocument(dom, inject<String>(APP_ID))),
+    FactoryProvider(Title, () => Title(dom)),
+    FactoryProvider(Meta, () => Meta(dom, renderer)),
+    FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
+    // Before the user's providers, so a custom Sanitizer wins.
+    ...provideBrowserSanitization(),
+  ];
+}
+
+/// Schedules [callback] on the next animation frame (the browser's frame
+/// scheduler of the zoneless scheduler).
+void requestAnimationFrameScheduler(void Function() callback) => _requestAnimationFrame(callback);
 
 /// Bootstraps [root] into the element matching its selector.
 Future<ComponentRef<C>> bootstrapApplication<C>(ComponentDef<C> root, {List<Object> providers = const []}) async {

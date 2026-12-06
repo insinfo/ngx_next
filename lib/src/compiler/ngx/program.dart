@@ -94,6 +94,23 @@ class PackageResolver {
     return root.resolve(segments.skip(1).join('/'));
   }
 
+  /// The path of [fileUri] relative to the root directory of the package
+  /// containing it (`test/foo.dart`), or null when it is in no package.
+  /// Used for files outside `lib/`, which have no `package:` URI, so that
+  /// generated code does not embed machine-specific absolute paths.
+  String? packageRelativePath(Uri fileUri) {
+    final s = fileUri.toString();
+    String? best;
+    for (final libDir in _roots.values) {
+      final root = libDir.resolve('..').toString();
+      if (s.startsWith(root)) {
+        final rel = s.substring(root.length);
+        if (best == null || rel.length < best.length) best = rel;
+      }
+    }
+    return best;
+  }
+
   /// file URI → `package:` URI when it lives under a package's lib/.
   Uri canonicalize(Uri fileUri) {
     final s = fileUri.toString();
@@ -268,7 +285,7 @@ class Program {
   }
 
   /// Files of the root package that may contain components (lib/, web/, bin/, test/).
-  static List<File> discoverSources(Directory root, {List<String> dirs = const ['lib', 'web', 'bin', 'test', 'example']}) {
+  static List<File> discoverSources(Directory root, {List<String> dirs = const ['lib', 'web', 'bin', 'test', 'example', 'benchmark']}) {
     final out = <File>[];
     for (final d in dirs) {
       final dir = Directory('${root.path}/$d');
