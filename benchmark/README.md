@@ -77,18 +77,18 @@ Apple M-series, 10 cores, macOS, Dart 3.6.2, AOT `ngx`
 
 | Components | Source | Cold build (wall / reported) | Cold peak RSS | No-op build | Incremental: template edit | Incremental: class edit | Incremental: shared library edit | Watch peak RSS |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 100 | 106 files, 254 KB | 86 ms / 70 ms | 65 MB | 122 ms | 40 ms | 35 ms | 36 ms | 81 MB |
-| 1,000 | 1,006 files, 2.5 MB | 666 ms / 650 ms | 152 MB | 516 ms | 250 ms | 313 ms | 252 ms | 211 MB |
-| 5,000 | 5,006 files, 12.4 MB | 3.45 s / 3.42 s | 535 MB | 2.61 s | 1.24 s | 1.23 s | 1.31 s | 605 MB |
+| 100 | 106 files, 254 KB | 86 ms / 70 ms | 64 MB | 76 ms | 2.6 ms | 2.2 ms | 25 ms | 66 MB |
+| 1,000 | 1,006 files, 2.5 MB | 616 ms / 600 ms | 152 MB | 520 ms | 8.6 ms | 8.7 ms | 244 ms | 195 MB |
+| 5,000 | 5,006 files, 12.4 MB | 2.99 s / 2.97 s | 537 MB | 2.75 s | 38 ms | 37 ms | 1.28 s | 607 MB |
 
 What the numbers show:
 
 - **Cold builds scale linearly** with the app.
-- **No-op builds** cost about 75% of a cold build. At 100 components
-  process start dominates, and the no-op run is within noise of the cold
-  one. `ngx build` re-scans and
-  re-emits every library, then compares the output with the file on disk.
-  Only the writes are skipped.
+- **No-op builds** in a new process cost about 90% of a cold build:
+  `ngx build` re-scans and re-emits every library, then compares the
+  output with the file on disk; only the writes are skipped.
+  `TODO(compiler)`: a persistent on-disk cache keyed by source hashes
+  would make a no-op build cost little more than the scan.
 - **Incremental rebuilds recompile only what a change can affect.**
   - `Builder.build(changedPaths:)` invalidates the changed libraries and
     every library reaching them through imports, exports or parts
@@ -119,8 +119,33 @@ reuses TypeScript's `.tsbuildinfo`. They are not the equivalent of
 `ngx watch`.
 
 The script needs `node` and `npm` on the PATH and prints a skip message
-otherwise. Node.js was not installed on the machine that produced the
-numbers above, so there are no ngc numbers yet.
+otherwise.
+
+#### Results
+
+Same machine, Node v24.21.0, `@angular/compiler-cli` 22.3.2,
+TypeScript 6.0.3 (`dart run benchmark/compiler/ngc_bench.dart --runs 3`),
+next to the `ngx` numbers above (both measured under the same background
+load):
+
+| Components | ngc cold | ngx cold | Speed-up | ngc peak RSS | ngx peak RSS | Memory |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 1.38 s | 86 ms | 16x | 539 MB | 64 MB | 8.4x less |
+| 1,000 | 6.53 s | 616 ms | 10.6x | 1,478 MB | 152 MB | 9.7x less |
+| 5,000 | 31.5 s | 2.99 s | 10.5x | 4,029 MB | 537 MB | 7.5x less |
+
+| Components | ngc no-op | ngx no-op | ngc edit (template / class / shared) | ngx watch edit (template / class / shared) |
+|---:|---:|---:|---:|---:|
+| 100 | 1.38 s | 76 ms | 1.90 s / 1.38 s / 1.36 s | 2.6 ms / 2.2 ms / 25 ms |
+| 1,000 | 6.43 s | 520 ms | 6.71 s / 6.70 s / 7.07 s | 8.6 ms / 8.7 ms / 244 ms |
+| 5,000 | 42.9 s | 2.75 s | 61.2 s / 32.1 s / 31.0 s | 38 ms / 37 ms / 1.28 s |
+
+- Cold builds: `ngx` is about 10x faster than `ngc` from 1,000
+  components up, and needs 7.5–10x less memory.
+- The ngc edit numbers are new processes reusing `.tsbuildinfo`, not a
+  watch session (see above), so they are not directly comparable with
+  `ngx watch`. They show that a TypeScript incremental build does not help
+  `ngc` here: every edit costs about as much as a cold build.
 
 ## Runtime benchmark
 
