@@ -121,13 +121,14 @@ class NgxCompiler {
 
   /// Invalidates the libraries whose sources [changed] and returns the
   /// libraries whose generated code may differ (see
-  /// [Program.invalidateChanged]); metadata of the others stays cached.
+  /// [Program.invalidateChanged]); metadata of the libraries a change cannot
+  /// reach stays cached.
   Set<Uri> invalidateChanged(Iterable<Uri> changed) {
-    final affected = program.invalidateChanged(changed);
-    for (final u in affected) {
+    final invalidation = program.invalidateChanged(changed);
+    for (final u in invalidation.stale) {
       _metaCache.remove(u);
     }
-    return affected;
+    return invalidation.recompile;
   }
 
   /// Compiles [lib] into its generated library, or returns null when it
