@@ -22,6 +22,14 @@ import 'dom_renderer.dart';
 Future<ApplicationRef> createApplication({List<Object> providers = const []}) {
   // `providedIn` defaults of the location services (Location,
   // LocationStrategy, BrowserPlatformLocation, ViewportScroller).
+  // TODO(runtime): Angular's `providedIn: 'root'` services are bundled only
+  // when injected (the injector reads `token.ɵprov`). A Dart `Type` token
+  // carries no static metadata, so their defaults are registered here and
+  // every application bundles them: 4.4 KB gzipped for the location
+  // services, 1.3 KB more for the TransferState / Title / Meta / Seo
+  // providers of `browserPlatformProviders` (benchmark app, dart2js -O4).
+  // Making them tree-shakable needs the compiler to register the defaults
+  // of the tokens an application can inject.
   ensureLocationInjectables();
   // Dev mode: publish `window.ng` and start collecting DI debug data before
   // the first injector exists (Angular does this in `createRootComponent` /

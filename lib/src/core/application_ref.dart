@@ -399,8 +399,7 @@ class ApplicationRef {
         // Listener/markForCheck notifications mark views RefreshView|Dirty,
         // so targeted mode reaches them (zoneless semantics).
         if (!useGlobalCheck && !requiresRefreshOrTraversal(view)) continue;
-        detectChangesInViewWhileDirty(
-            view, useGlobalCheck ? ChangeDetectionMode.global : ChangeDetectionMode.targeted);
+        detectChangesInternal(view, useGlobalCheck ? ChangeDetectionMode.global : ChangeDetectionMode.targeted);
         ranDetectChanges = true;
       }
       _dirtyFlags &= ~AppDirtyFlags.viewTreeCheck;

@@ -2493,7 +2493,9 @@ class _View {
     if (a.isNotEmpty) create.line(a);
     final c = next('_c');
     fields.add('late final ngx.ConditionalContainer $c;');
-    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, (_) => ${view.typeName}(this)));');
+    final factory = next('_fb');
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, ${_branchFactoryRef(factory)}));');
+    _branchFactory(factory, [view.typeName]);
     create.line('if (!$has) $c.branch(0);');
     queryEntries.add(_QViews('$c.views', [view], register: c));
   }
@@ -2685,7 +2687,7 @@ class _View {
     final c = next('_c');
     final factory = next('_if');
     fields.add('late final ngx.ConditionalContainer $c;');
-    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory'
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, ${_branchFactoryRef(factory)}'
         '${i18nAnchors == null ? '' : ', [${i18nAnchors.join(', ')}]'}));');
     final branchViews = <String>[];
     final branchViewObjects = <_View>[];
@@ -2936,12 +2938,24 @@ class _View {
         _ => null,
       };
 
+  /// The [BranchFactory] [name] declared by [_branchFactory] (instantiated
+  /// with the type arguments of a generic component).
+  String _branchFactoryRef(String name) => '$name${comp.typeArguments}';
+
+  /// A static [BranchFactory] (no closure per container): [host] is
+  /// always this view, the container's host.
   void _branchFactory(String name, List<String> views) {
-    final b = StringBuffer('ngx.View $name(int branch) {\n    switch (branch) {\n');
-    for (var i = 0; i < views.length; i++) {
-      b.write('      case $i:\n        return ${views[i]}(this);\n');
+    final b = StringBuffer(
+        "@pragma('dart2js:as:trust')\n  static ngx.View $name${comp.typeParameters}(ngx.View host, int branch) {\n");
+    if (views.length == 1) {
+      b.write('    return ${views[0]}(host as $typeName);\n  }');
+    } else {
+      b.write('    switch (branch) {\n');
+      for (var i = 0; i < views.length; i++) {
+        b.write('      case $i:\n        return ${views[i]}(host as $typeName);\n');
+      }
+      b.write("    }\n    throw StateError('unknown branch \$branch');\n  }");
     }
-    b.write("    }\n    throw StateError('unknown branch \$branch');\n  }");
     extraMembers.add(b.toString());
   }
 
@@ -2954,7 +2968,7 @@ class _View {
     final c = next('_c');
     final factory = next('_sw');
     fields.add('late final ngx.ConditionalContainer $c;');
-    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory'
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, ${_branchFactoryRef(factory)}'
         '${i18nAnchors == null ? '' : ', [${i18nAnchors.join(', ')}]'}));');
     final sv = next('sw');
     update.line('final $sv = ${value(n.expression, inj)};');
@@ -3042,9 +3056,9 @@ class _View {
       final ev = comp.newView(this, 'Empty', _ViewKind.embedded);
       ev._inheritInjector(inj);
       fields.add('late final ngx.ConditionalContainer $ec;');
-      create.line('addContainer($ec = ngx.ConditionalContainer(this, $emptyAnchor, $ef));');
-      extraMembers.add('ngx.View $ef(int branch) => ${ev.typeName}(this);');
-      emptyArgs = ', emptyContainer: $ec, createEmpty: $ef';
+      create.line('addContainer($ec = ngx.ConditionalContainer(this, $emptyAnchor, ${_branchFactoryRef(ef)}));');
+      _branchFactory(ef, [ev.typeName]);
+      emptyArgs = ', emptyContainer: $ec, createEmpty: ${_branchFactoryRef(ef)}';
       _i18nBuild(ev, empty.children, parent, n, empty.i18n, i18nEmptyAnchor);
       emptyView = ev;
       emptyContainer = ec;

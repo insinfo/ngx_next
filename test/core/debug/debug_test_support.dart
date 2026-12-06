@@ -74,7 +74,7 @@ final class HelloView extends ComponentView<HelloComponent> {
       _b1 = v1;
       renderer.setValue(_t3, v1);
     }
-    _c0.update(ctx.show() ? 0 : -1, (_) => _IfView(this));
+    _c0.update(ctx.show() ? 0 : -1, (_, __) => _IfView(this));
   }
 }
 
