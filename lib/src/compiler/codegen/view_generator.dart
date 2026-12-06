@@ -981,6 +981,10 @@ abstract class _Parent {
   /// Statement attaching [node].
   String append(String node);
 
+  /// The native node [append] appends children to, when it only does that:
+  /// generated creation instructions then attach the nodes they create.
+  String? get native => null;
+
   /// Expression projecting slot [slot] of the component reached by [cv];
   /// evaluates to true when something was projected.
   String project(String cv, int slot);
@@ -991,6 +995,8 @@ class _HostParent extends _Parent {
   @override
   String append(String node) => 'nr.appendChild(host, $node);';
   @override
+  String get native => 'host';
+  @override
   String project(String cv, int slot) => '$cv.project(host, $slot)';
 }
 
@@ -999,6 +1005,8 @@ class _ElementParent extends _Parent {
   final String element;
   @override
   String append(String node) => 'nr.appendChild($element, $node);';
+  @override
+  String get native => element;
   @override
   String project(String cv, int slot) => '$cv.project($element, $slot)';
 }
@@ -1327,9 +1335,7 @@ class _View {
     } else if (n is t.Text) {
       // Text of an i18n block is part of its message.
       if (parent is _I18nParent) return;
-      final code = 'nr.createText(${dartString(n.value)})';
-      final a = parent.append(code);
-      if (a.isNotEmpty) create.line(a);
+      _createNode(parent, 'appendText', dartString(n.value));
     } else if (n is t.BoundText) {
       if (parent is _I18nParent) {
         _i18nBoundText(n, parent, inj);
@@ -1387,9 +1393,7 @@ class _View {
   void _boundText(t.BoundText n, _Parent parent, String inj) {
     final tf = next('_t');
     fields.add('late final Object $tf;');
-    create.line("$tf = nr.createText('');");
-    final a = parent.append(tf);
-    if (a.isNotEmpty) create.line(a);
+    _createNode(parent, 'appendText', "''", assign: tf);
     var ast = n.value;
     if (ast is e.ASTWithSource) ast = ast.ast;
     final code = ast is e.Interpolation
@@ -1405,6 +1409,21 @@ class _View {
   /// `animate.enter="..."` / `animate.leave="..."`: animation instructions,
   /// not attributes (Angular's `binding_specialization` phase).
   static bool _isAnimateAttr(String name) => name.startsWith('animate.');
+
+  /// The static attributes of an element as a const list of name/value
+  /// pairs (`''` when there are none, Angular's `consts` entry of the
+  /// element), or null when one is namespaced or translated.
+  String? _constStaticAttributes(List<t.TextAttribute> attributes) {
+    final pairs = <String>[];
+    for (final a in attributes) {
+      if (_isI18nAttr(a.name) || a.name == 'ngProjectAs' || _isAnimateAttr(a.name)) continue;
+      if (a.name.startsWith(':') || a.i18n is i18n.Message) return null;
+      pairs
+        ..add(dartString(a.name))
+        ..add(dartString(a.value));
+    }
+    return pairs.isEmpty ? '' : 'const [${pairs.join(', ')}]';
+  }
 
   void _staticAttributes(String el, List<t.TextAttribute> attributes) {
     for (final a in attributes) {
@@ -1442,14 +1461,26 @@ class _View {
     }
 
     final el = next('e');
-    create.line('final $el = nr.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
-    _emitTriggerField(n, el);
-    _staticAttributes(el, n.attributes);
-    final i18nTag = _i18nOpenTag(parent, n, n.i18n);
-    if (i18nTag == null) {
-      final a = parent.append(el);
-      if (a.isNotEmpty) create.line(a);
-    } else if (component == null) {
+    final attrs = ns == null ? _constStaticAttributes(n.attributes) : null;
+    final _I18nTag? i18nTag;
+    if (attrs != null) {
+      // Created, given its static attributes and attached by one instruction.
+      i18nTag = _i18nOpenTag(parent, n, n.i18n);
+      _createNode(i18nTag == null ? parent : null, attrs.isEmpty ? 'appendElement' : 'appendElementWithAttributes',
+          [dartString(local), if (attrs.isNotEmpty) attrs].join(', '),
+          assign: 'final $el');
+      _emitTriggerField(n, el);
+    } else {
+      create.line('final $el = nr.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
+      _emitTriggerField(n, el);
+      _staticAttributes(el, n.attributes);
+      i18nTag = _i18nOpenTag(parent, n, n.i18n);
+      if (i18nTag == null) {
+        final a = parent.append(el);
+        if (a.isNotEmpty) create.line(a);
+      }
+    }
+    if (i18nTag != null && component == null) {
       create.line('${i18nTag.block.field}.element(${i18nTag.index}, $el);');
     }
 
@@ -1658,14 +1689,12 @@ class _View {
         for (final d in directives)
           'i.registerDirectiveFactory(${d.classRef}, ${host.typeCtorSites[d]?.field ?? '${d.defRef}.factory'}, ${d.defRef});',
       ];
-      create.line('$cf = ngx.ComponentRef.create(${component.defRef}, renderer: r, hostElement: $native, '
-          'parentInjector: $inj, parentView: this, deferView: true'
+      create.line('$cf = createChildComponent(${component.defRef}, $native, $inj'
           '${register.isEmpty ? '' : ', registerDirectives: (i) { ${register.join(' ')} }'}'
           '${attrsCode == null ? '' : ', attributes: $attrsCode'}'
           '${providers == null ? '' : ', nodeProviders: $providers'}'
           '${componentSite == null ? '' : ', factory: ${componentSite.field}.factory, '
               'template: ${componentSite.field}.template'});');
-      create.line('addComponent($cf);');
       host
         ..componentField = cf
         ..injector = '$cf.injector';
@@ -2088,6 +2117,15 @@ class _View {
       binding(code, (v, prev) {
         // Inputs are written untracked (Angular's writeToDirectiveInput):
         // setters and input signals may read or write signals.
+        if (consumers.length == 1) {
+          final d = consumers.single;
+          final input = d.meta.inputByBinding(b.name)!;
+          if (input.isSignal && _recordChange(host, d, input, prev, v) == null) {
+            update.line('${host.instanceOf(d)}.${input.classPropertyName}.applyValueUntracked($v);');
+            if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
+            return;
+          }
+        }
         update.line('final c$v = ngx.setActiveConsumer(null);');
         update.block('try', () {
           for (final d in consumers) {
@@ -2343,16 +2381,28 @@ class _View {
             create.line('final $sub = $source.listen(outputListener($native, ${dartString(ev.name)}, (\$event) {$body}));');
             create.line('addCleanup(() { $sub.cancel(); });');
           } else {
-            create.line('addCleanup($source.subscribe(outputListener($native, ${dartString(ev.name)}, (\$event) {$body})).unsubscribe);');
+            create.line('listenOutput($source, $native, ${dartString(ev.name)}, (\$event) {$body});');
           }
         }
         continue;
       }
       final target = ev.target == null ? native : dartString(ev.target!);
-      final body = _handlerBody(ev, listenerInj, isDom: true);
-      create.line('listen($target, ${dartString(ev.name)}, (\$event) {$body});');
+      create.line('listen($target, ${dartString(ev.name)}, ${_domHandler(ev, listenerInj)});');
     }
   }
+
+  /// The handler of a DOM event listener: an arrow function returning the
+  /// value of a single-expression handler, which [View.listen] turns into
+  /// `preventDefault()` when it is `false` (Angular's `wrapListener`), or a
+  /// block running the handler's statements.
+  String _domHandler(t.BoundEvent ev, String inj) {
+    final body = _handlerBody(ev, inj, isDom: true);
+    return body.startsWith(_arrow) ? '(\$event) => ${body.substring(_arrow.length)}' : '(\$event) {$body}';
+  }
+
+  /// Marks a [_handlerBody] that is a single expression whose value decides
+  /// `preventDefault()` (see [_domHandler]).
+  static const _arrow = '=>';
 
   /// Body of a listener: the handler statements, the two-way write, or
   /// `return false` → preventDefault for DOM events.
@@ -2394,18 +2444,11 @@ class _View {
           : type == null || type == 'dynamic'
               ? eventVar
               : '$eventVar as $type';
-      return isDom ? ' ngx.preventDefaultIfFalse(\$event, () => $method($arg)); ' : ' $method($arg); ';
+      return isDom ? '$_arrow$method($arg)' : ' $method($arg); ';
     }
     if (isDom && handler is! e.Chain && handler is! e.EmptyExpr) {
-      if (handler is e.LiteralPrimitive && handler.value == false) return r' $event.preventDefault(); ';
-      final code = tr.actionExpression(handler);
-      if (handler is e.Binary && e.Binary.isAssignmentOperation(handler.operation)) {
-        return ' if (identical($code, false)) \$event.preventDefault(); ';
-      }
-      if (handler is e.Call || handler is e.SafeCall) {
-        return ' ngx.preventDefaultIfFalse(\$event, () => $code); ';
-      }
-      return ' $code; ';
+      // A single expression: its value is returned (see [_domHandler]).
+      return '$_arrow${tr.actionExpression(handler)}';
     }
     return ' ${tr.statements(ev.handler).join(' ')} ';
   }
@@ -2799,10 +2842,31 @@ class _View {
 
   String _anchor(_Parent parent) {
     final anchor = next('a');
-    create.line("final $anchor = nr.createComment('');");
-    final a = parent.append(anchor);
-    if (a.isNotEmpty) create.line(a);
+    _createNode(parent, 'appendAnchor', null, assign: 'final $anchor');
     return anchor;
+  }
+
+  /// Emits the creation instruction [instruction] (a [View] method:
+  /// `appendElement`, `appendText`, `appendAnchor`) of a node attached to
+  /// [parent], with [args] after the parent. The node is assigned to
+  /// [assign] (a declaration or a field) when given.
+  void _createNode(_Parent? parent, String instruction, String? args, {String? assign}) {
+    final native = parent?.native;
+    final call = '$instruction(nr, ${native ?? 'null'}${args == null ? '' : ', $args'})';
+    if (assign == null) {
+      if (native != null || parent == null) {
+        create.line('$call;');
+        return;
+      }
+      final a = parent.append(call);
+      if (a.isNotEmpty) create.line(a);
+      return;
+    }
+    create.line('$assign = $call;');
+    if (native == null && parent != null) {
+      final a = parent.append(assign.startsWith('final ') ? assign.substring(6) : assign);
+      if (a.isNotEmpty) create.line(a);
+    }
   }
 
   void _ifBlock(t.IfBlock n, _Parent parent, String inj) {
@@ -3831,16 +3895,18 @@ class _Scope implements ExpressionScope {
       view.comp.diagnostic(ast.sourceSpan.start, ast.sourceSpan.end, "No pipe found with name '$name'.", code: 'NG8004');
       return 'null';
     }
-    final p = view.next('_p');
-    view.fields.add('late final $p = ngx.instantiatePipe(${entry.defRef}, $injector, this);');
+    final instance = 'ngx.instantiatePipe(${entry.defRef}, $injector, this)';
     final args = [valueCode, ...argCodes];
-    if (!entry.meta.pure) return '$p.transform(${args.join(', ')})';
     final n = args.length;
-    if (n <= 4) {
+    if (entry.meta.pure && n <= 4) {
+      // The pipe is created with its memoizing wrapper, on first use.
       final pf = view.next('_pp');
-      view.fields.add('late final $pf = ngx.Pure$n($p.transform);');
-      return '$pf(${args.join(', ')})';
+      view.fields.add('late final $pf = ngx.Pure$n($instance.transform);');
+      return '$pf.call(${args.join(', ')})';
     }
+    final p = view.next('_p');
+    view.fields.add('late final $p = $instance;');
+    if (!entry.meta.pure) return '$p.transform(${args.join(', ')})';
     final slot = view.next('_pp');
     view.fields.add('final $slot = ngx.PureSlot();');
     final params = [for (var i = 0; i < n; i++) 'ngx.typedValue(a[$i])'];
@@ -3977,17 +4043,10 @@ class _HostBindingsCompiler {
       // template listener does (Angular's `wrapListener`): NgForm's submit,
       // RouterLink's click.
       final handler = _View._unwrap(ev.handler);
-      final String domBody;
-      if (handler is e.LiteralPrimitive && handler.value == false) {
-        domBody = r'$event.preventDefault();';
-      } else if (handler is e.Call || handler is e.SafeCall) {
-        domBody = 'ngx.preventDefaultIfFalse(\$event, () => ${tr.actionExpression(handler)});';
-      } else if (handler is e.Binary && e.Binary.isAssignmentOperation(handler.operation)) {
-        domBody = 'if (identical(${tr.actionExpression(handler)}, false)) \$event.preventDefault();';
-      } else {
-        domBody = body;
-      }
-      create.line('view.listen($target, ${dartString(ev.name)}, (\$event) { $domBody });');
+      final listener = handler is e.Chain || handler is e.EmptyExpr
+          ? '(\$event) { $body }'
+          : '(\$event) => ${tr.actionExpression(handler)}';
+      create.line('view.listen($target, ${dartString(ev.name)}, $listener);');
     }
 
     String? classStyling;
