@@ -5,14 +5,23 @@
 // lib/src/compat/LICENSE.
 library;
 
-import '../../core/sanitization/dom_sanitizer.dart' as core show DomSanitizer;
+import '../../core/sanitization/dom_sanitizer.dart' as core show DomSanitizer, DomSanitizerImpl;
 import '../../core/sanitization/dom_security_schema.dart' show SecurityContext;
+import '../../core/sanitization/html5_inert_body.dart' show Html5InertBodyHelper;
 
 export '../../core/sanitization/bypass.dart' show SafeValue, SafeHtml, SafeStyle, SafeScript, SafeUrl, SafeResourceUrl;
 
 /// AngularDart's sanitizer API on the ngx_next `DomSanitizer` (as a DI
 /// token, the ngx_next `DomSanitizer`, provided by the browser platform).
-extension type DomSanitizationService(core.DomSanitizer _sanitizer) implements core.DomSanitizer {
+extension type DomSanitizationService._(core.DomSanitizer _sanitizer) implements core.DomSanitizer {
+  /// A sanitizer created directly (ngdart's `DomSanitizationService()`;
+  /// applications usually inject the platform's).
+  /// It parses HTML with the platform-neutral HTML5 parser.
+  factory DomSanitizationService() => DomSanitizationService._(core.DomSanitizerImpl(const Html5InertBodyHelper()));
+
+  /// AngularDart's API on [sanitizer].
+  factory DomSanitizationService.of(core.DomSanitizer sanitizer) => DomSanitizationService._(sanitizer);
+
   /// Sanitizes [value] for an HTML context (a `SafeHtml` passes through).
   String? sanitizeHtml(Object? value) => _sanitizer.sanitize(SecurityContext.HTML, value);
 

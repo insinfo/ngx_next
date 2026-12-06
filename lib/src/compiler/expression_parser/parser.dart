@@ -83,9 +83,14 @@ String _getLocation(ParseSourceSpan span) {
 }
 
 class Parser {
-  Parser(this._lexer);
+  Parser(this._lexer, {this.namedArguments = false});
 
   final Lexer _lexer;
+
+  /// Whether calls accept named arguments (`f(a, name: b)`) and a trailing
+  /// comma, as Dart calls: AngularDart templates (ngcompiler's expression
+  /// parser).
+  final bool namedArguments;
 
   ASTWithSource parseAction(
     String input,
@@ -103,8 +108,7 @@ class Parser {
       tokens,
       ParseFlags.Action,
       errors,
-      0,
-    ).parseChain();
+      0, namedArguments: namedArguments).parseChain();
 
     return ASTWithSource(
         ast, input, _getLocation(parseSourceSpan), absoluteOffset, errors);
@@ -169,8 +173,7 @@ class Parser {
       tokens,
       ParseFlags.None,
       errors,
-      0,
-    ).parseChain();
+      0, namedArguments: namedArguments).parseChain();
   }
 
   /// Parse microsyntax template expression and return a list of bindings or
@@ -213,8 +216,7 @@ class Parser {
       tokens,
       ParseFlags.None,
       errors,
-      0 /* relative offset */,
-    );
+      0 /* relative offset */, namedArguments: namedArguments);
     return parser.parseTemplateBindings(
       TemplateBindingIdentifier(
         source: templateKey,
@@ -279,8 +281,7 @@ class Parser {
         tokens,
         ParseFlags.None,
         errors,
-        offsets[i],
-      ).parseChain();
+        offsets[i], namedArguments: namedArguments).parseChain();
       expressionNodes.add(ast);
     }
 
@@ -312,8 +313,7 @@ class Parser {
       tokens,
       ParseFlags.None,
       errors,
-      0,
-    ).parseChain();
+      0, namedArguments: namedArguments).parseChain();
     final strings = ['', '']; // The prefix and suffix strings are both empty
     return _createInterpolationAst(
       strings,
@@ -586,8 +586,13 @@ class _ParseAST {
     this.tokens,
     this.parseFlags,
     this.errors,
-    this.offset,
-  );
+    this.offset, {
+    this.namedArguments = false,
+  });
+
+  /// Whether calls accept named arguments (`f(a, name: b)`, AngularDart
+  /// templates).
+  final bool namedArguments;
 
   final String input;
   final ParseSourceSpan parseSourceSpan;
@@ -1350,7 +1355,8 @@ class _ParseAST {
   AST parseCall(AST receiver, int start, bool isSafe) {
     final argumentStart = inputIndex;
     rparensExpected++;
-    final args = parseCallArguments();
+    final named = <String, AST>{};
+    final args = parseCallArguments(named);
     final argumentSpan =
         span(argumentStart, inputIndex).toAbsolute(absoluteOffset);
     expectCharacter(chars.$RPAREN);
@@ -1358,11 +1364,13 @@ class _ParseAST {
     final span_ = span(start);
     final sourceSpan_ = sourceSpan(start);
     return isSafe
-        ? SafeCall(span_, sourceSpan_, receiver, args, argumentSpan)
-        : Call(span_, sourceSpan_, receiver, args, argumentSpan);
+        ? SafeCall(span_, sourceSpan_, receiver, args, argumentSpan, namedArgs: named)
+        : Call(span_, sourceSpan_, receiver, args, argumentSpan, namedArgs: named);
   }
 
-  List<AST> parseCallArguments() {
+  /// The positional arguments of a call; named arguments (when
+  /// [namedArguments]) go to [named].
+  List<AST> parseCallArguments([Map<String, AST>? named]) {
     if (next.isCharacter(chars.$RPAREN)) {
       return [];
     }
@@ -1370,6 +1378,17 @@ class _ParseAST {
     final positionals = <AST>[];
 
     do {
+      // Dart calls (AngularDart templates) allow a trailing comma.
+      if (namedArguments && next.isCharacter(chars.$RPAREN)) break;
+      if (namedArguments && named != null && next.isIdentifier() && peek(1).isCharacter(chars.$COLON)) {
+        final name = next.strValue;
+        advance();
+        advance();
+        if (named.containsKey(name)) error("Duplicate named argument '$name'");
+        named[name] = parsePipe();
+        continue;
+      }
+      if (named != null && named.isNotEmpty) error('Positional arguments must come before named arguments');
       positionals
           .add(next.isOperator('...') ? parseSpreadElement() : parsePipe());
     } while (consumeOptionalCharacter(chars.$COMMA));

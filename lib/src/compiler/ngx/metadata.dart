@@ -152,9 +152,14 @@ class QueryMeta {
     this.isStatic = false,
     this.required = false,
     this.emitDistinctChangesOnly = true,
+    this.memberType,
   });
 
   final String propertyName;
+
+  /// Declared type of the member a decorator query assigns (field type or
+  /// setter parameter type), possibly of a superclass or mixin.
+  final String? memberType;
 
   /// Either a list of template reference names or a type (source text).
   final Object predicate;
@@ -487,6 +492,9 @@ class InjectorMeta {
   final String providersSource;
 }
 
+/// A `template` element name in a CSS selector.
+final RegExp _templateElementSelector = RegExp(r'(^|[\s,>+~(])template(?![\w-])');
+
 const Set<String> _lifecycleInterfaces = {
   'OnInit', 'OnChanges', 'DoCheck', 'AfterContentInit', 'AfterContentChecked', //
   'AfterViewInit', 'AfterViewChecked', 'OnDestroy', //
@@ -762,6 +770,9 @@ class MetadataExtractor {
   DirectiveMeta _directive(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta, DirectiveMeta m) {
     final args = a.arguments;
     m.selector = _namedString(args, 'selector');
+    // AngularDart's `<template>` is `<ng-template>` (see
+    // `angular_dart_dialect.dart`): so are the element names of selectors.
+    if (m.isCompat) m.selector = m.selector?.replaceAllMapped(_templateElementSelector, (x) => '${x[1]}ng-template');
     if (m.selector == null && !m.isComponent) {
       meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Directive ${c.name} has no selector, please add it!',
           code: 'NG2001'));
@@ -1110,6 +1121,7 @@ class MetadataExtractor {
             isSignal: false,
             read: read == null ? null : _exported(lib, read, meta, m.name, 'query read token'),
             isStatic: st is BoolLiteral && st.value,
+            memberType: type,
             emitDistinctChangesOnly: distinct is! BoolLiteral || distinct.value,
           );
           // A member redeclared by a subclass overrides the inherited query.

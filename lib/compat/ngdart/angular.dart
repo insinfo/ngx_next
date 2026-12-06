@@ -25,7 +25,7 @@ export '../../src/compat/core/di.dart'
         provide;
 export '../../src/compat/core/directives.dart';
 export '../../src/compat/core/linker.dart'
-    show ComponentFactory, ComponentLoader, ComponentRef, EmbeddedViewRef, TemplateRef, ViewContainerRef, ViewRef;
+    show ComponentFactory, ComponentLoader, ComponentRef, ElementRef, EmbeddedViewRef, TemplateRef, ViewContainerRef, ViewRef;
 export '../../src/compat/core/metadata.dart';
 export '../../src/compat/core/pipes.dart';
 export '../../src/compat/core/zone.dart' show ExceptionHandler, NgZone, UncaughtError;
@@ -50,7 +50,7 @@ export '../../src/core/metadata.dart'
         Pipe,
         Self,
         SkipSelf;
-export '../../src/core/view/view.dart' show ChangeDetectorRef, ElementRef;
+export '../../src/core/view/view.dart' show ChangeDetectorRef;
 export '../../src/common/differs/iterable_differs.dart' show TrackByFunction;
 export '../../src/compat/core/errors.dart';
 
