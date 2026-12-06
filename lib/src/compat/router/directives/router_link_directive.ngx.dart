@@ -24,7 +24,7 @@ final class _RouterLink$HostBindings extends ngx.HostBindings<RouterLink> {
   @override
   void create(RouterLink instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'click', ($event) { instance.onClick($event); });
+    view.listen(hostElement, 'click', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onClick($event)); });
   }
   @override
   void update(RouterLink instance, Object hostElement, ngx.View view) {

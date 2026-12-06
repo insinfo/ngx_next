@@ -16,8 +16,8 @@ final class _FormArrayDirective$HostBindings extends ngx.HostBindings<FormArrayD
   @override
   void create(FormArrayDirective instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'submit', ($event) { instance.onSubmit($event); });
-    view.listen(hostElement, 'reset', ($event) { instance.onReset(); });
+    view.listen(hostElement, 'submit', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onSubmit($event)); });
+    view.listen(hostElement, 'reset', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onReset()); });
   }
 }
 

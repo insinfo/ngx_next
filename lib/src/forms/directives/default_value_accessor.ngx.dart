@@ -14,10 +14,10 @@ final class _DefaultValueAccessor$HostBindings extends ngx.HostBindings<DefaultV
   @override
   void create(DefaultValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'input', ($event) { instance.handleInput($event.target?.value); });
-    view.listen(hostElement, 'blur', ($event) { instance.onTouched(); });
-    view.listen(hostElement, 'compositionstart', ($event) { instance.compositionStart(); });
-    view.listen(hostElement, 'compositionend', ($event) { instance.compositionEnd($event.target?.value); });
+    view.listen(hostElement, 'input', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleInput($event.target?.value)); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onTouched()); });
+    view.listen(hostElement, 'compositionstart', ($event) { ngx.preventDefaultIfFalse($event, () => instance.compositionStart()); });
+    view.listen(hostElement, 'compositionend', ($event) { ngx.preventDefaultIfFalse($event, () => instance.compositionEnd($event.target?.value)); });
   }
 }
 

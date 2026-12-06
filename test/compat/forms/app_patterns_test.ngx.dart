@@ -50,9 +50,9 @@ final class _AppNumberValueAccessor$HostBindings extends ngx.HostBindings<AppNum
   @override
   void create(AppNumberValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'blur', ($event) { instance.touchHandler(); });
-    view.listen(hostElement, 'change', ($event) { instance.handleChange($event.target!.value); });
-    view.listen(hostElement, 'input', ($event) { instance.handleChange($event.target!.value); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.touchHandler()); });
+    view.listen(hostElement, 'change', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleChange($event.target!.value)); });
+    view.listen(hostElement, 'input', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleChange($event.target!.value)); });
   }
 }
 

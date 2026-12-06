@@ -18,8 +18,8 @@ final class _SelectControlValueAccessor$HostBindings extends ngx.HostBindings<Se
   @override
   void create(SelectControlValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'change', ($event) { instance.onChange($event.target?.value); });
-    view.listen(hostElement, 'blur', ($event) { instance.onTouched(); });
+    view.listen(hostElement, 'change', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onChange($event.target?.value)); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onTouched()); });
   }
 }
 
