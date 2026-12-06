@@ -11,6 +11,7 @@
 // are typed fields, so the Dart AOT/JS/Wasm compilers can inline and unbox
 // them, with no array bounds checks or casts on the hot path.
 import '../animation/interfaces.dart' show ViewAnimationData;
+import '../authoring.dart' show OutputRef;
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import '../di/injector.dart';
 import '../di/node_providers.dart';
@@ -375,8 +376,11 @@ abstract class View implements ViewRef, DestroyRef {
 
   /// Registers a DOM listener whose handler marks this view dirty (as
   /// Angular's `ɵɵlistener` + `wrapListener`).
-  void listen(Object target, String eventName, void Function(DomEvent event) handler) {
-    final listener = wrapListener(handler, eventName);
+  ///
+  /// When [handler] returns `false` the event's default action is prevented
+  /// (generated handlers of a single expression return its value).
+  void listen(Object target, String eventName, dynamic Function(DomEvent event) handler) {
+    final listener = _wrapDomListener(handler, eventName);
     if (ngDevModeEnabled) debug.debugRecordListener(this, target, eventName, listener, type: 'dom');
     // Event replay stashes the listeners of hydrated elements.
     renderer.hydration?.listen(this, target, eventName, listener);
@@ -405,6 +409,24 @@ abstract class View implements ViewRef, DestroyRef {
       markViewDirty(this, NotificationSource.listener);
       try {
         handler(event);
+      } catch (e, st) {
+        handleUncaughtError(e, st);
+      }
+    };
+  }
+
+  /// [wrapListener] for a DOM event [handler] whose `false` result prevents
+  /// the default action (Angular's `wrapListenerIn_markDirtyAndPreventDefault`).
+  void Function(DomEvent) _wrapDomListener(dynamic Function(DomEvent event) handler, String eventName) {
+    if (ngDevModeEnabled) {
+      return _debugWrapListener<DomEvent>((event) {
+        if (identical(handler(event), false)) event.preventDefault();
+      }, eventName);
+    }
+    return (DomEvent event) {
+      markViewDirty(this, NotificationSource.listener);
+      try {
+        if (identical(handler(event), false)) event.preventDefault();
       } catch (e, st) {
         handleUncaughtError(e, st);
       }
@@ -491,6 +513,90 @@ abstract class View implements ViewRef, DestroyRef {
   Renderer get nodeRenderer {
     final hydration = renderer.hydration;
     return hydration == null ? renderer : hydration.nodeRenderer(this);
+  }
+
+  // ----- creation instructions of generated views ---------------------------
+  //
+  // Shared by every generated `createView` instead of inlined call sequences
+  // (Angular's `ɵɵelementStart`, `ɵɵtext`, `ɵɵcontainer` instructions):
+  // [nr] is the [nodeRenderer] of the pass.
+
+  /// Creates element [name] and appends it to [parent] unless null.
+  Object appendElement(Renderer nr, Object? parent, String name) {
+    final el = nr.createElement(name);
+    if (parent != null) nr.appendChild(parent, el);
+    return el;
+  }
+
+  /// Creates element [name], sets its static attributes [attrs] (name/value
+  /// pairs, set with [renderer] before the element is attached) and appends
+  /// it to [parent] unless null.
+  Object appendElementWithAttributes(Renderer nr, Object? parent, String name, List<String> attrs) {
+    final el = nr.createElement(name);
+    final r = renderer;
+    for (var i = 0; i + 1 < attrs.length; i += 2) {
+      r.setAttribute(el, attrs[i], attrs[i + 1]);
+    }
+    if (parent != null) nr.appendChild(parent, el);
+    return el;
+  }
+
+  /// Creates a text node of [value] and appends it to [parent] unless null.
+  Object appendText(Renderer nr, Object? parent, String value) {
+    final node = nr.createText(value);
+    if (parent != null) nr.appendChild(parent, node);
+    return node;
+  }
+
+  /// Creates an empty comment (a container anchor) and appends it to
+  /// [parent] unless null.
+  Object appendAnchor(Renderer nr, Object? parent) {
+    final node = nr.createComment('');
+    if (parent != null) nr.appendChild(parent, node);
+    return node;
+  }
+
+  /// Creates the component of [def] on [hostElement], an element of this
+  /// view, without its view yet (see [ComponentRef.create]'s `deferView`),
+  /// and adds it to the components of this view.
+  ComponentRef<C> createChildComponent<C>(
+    ComponentDef<C> def,
+    Object hostElement,
+    Injector parentInjector, {
+    Map<String, String>? attributes,
+    NodeProviders? nodeProviders,
+    C Function()? factory,
+    ComponentView<C> Function(ComponentRef<C> ref)? template,
+    void Function(NodeInjector injector)? registerDirectives,
+  }) {
+    final ref = ComponentRef.create(def,
+        renderer: renderer,
+        hostElement: hostElement,
+        parentInjector: parentInjector,
+        parentView: this,
+        deferView: true,
+        attributes: attributes,
+        nodeProviders: nodeProviders,
+        factory: factory,
+        template: template,
+        registerDirectives: registerDirectives);
+    addComponent(ref);
+    return ref;
+  }
+
+  /// Adds the [DirectiveRef] of [instance], a directive of [def] on
+  /// [hostElement] (an element of this view), with its host bindings.
+  DirectiveRef<D> addDirectiveRef<D>(D instance, Object hostElement, DirectiveDef<D> def) {
+    final ref = DirectiveRef<D>(instance, hostElement, this, def.hostBindings?.call());
+    addDirective(ref);
+    return ref;
+  }
+
+  /// Subscribes [handler] to [output] of a directive on [element] for the
+  /// lifetime of this view (Angular's `listenToOutput`; see
+  /// [outputListener]).
+  void listenOutput<E>(OutputRef<E> output, Object element, String outputName, void Function(E event) handler) {
+    addCleanup(output.subscribe(outputListener<E>(element, outputName, handler)).unsubscribe);
   }
 
   /// Runs the creation pass once.
@@ -1847,7 +1953,11 @@ class ComponentRef<C> {
   ChangeDetectionScheduler? scheduler;
   late final SanitizationEnvironment sanitization;
 
+  // Both are assigned by [create] before generated code can read them (the
+  // `ctx` of every binding and listener): dart2js omits their late checks.
+  @pragma('dart2js:late:trust')
   late final C instance;
+  @pragma('dart2js:late:trust')
   late final ComponentView<C> hostView;
 
   /// See [DirectiveRef._hooks].
@@ -2181,6 +2291,14 @@ class NodeInjector extends Injector {
   void registerDirectiveFactory(Object token, Object? Function() factory, [DirectiveDef<Object?>? def]) {
     (_factories ??= {})[token] = factory;
     if (ngDevModeEnabled && def != null) debug.debugRegisterDirectiveDef(token, def);
+  }
+
+  /// Registers the factory of [def] for [token] (its type) and creates the
+  /// directive: [registerDirectiveFactory] then [directive], for the only
+  /// directive of an element.
+  D createDirective<D>(Object token, DirectiveDef<D> def) {
+    registerDirectiveFactory(token, def.factory, def);
+    return directive<D>(token);
   }
 
   /// [directive] typed by [factory], the factory registered for [token]
@@ -2616,6 +2734,23 @@ abstract class EmbeddedView<P extends View> extends View {
 
   @override
   Object? get declarationComponent => declaration.declarationComponent;
+}
+
+/// An embedded view whose template only creates static nodes (elements
+/// with static attributes, text): generated code gives it a creation
+/// function instead of a view class of its own (Angular's template
+/// functions).
+final class StaticEmbeddedView extends EmbeddedView<View> {
+  StaticEmbeddedView(super.declaration, this._create, [this._declarationInjector]);
+
+  final void Function(StaticEmbeddedView view, Renderer nr) _create;
+  final Injector? _declarationInjector;
+
+  @override
+  Injector get declarationInjector => _declarationInjector ?? super.declarationInjector;
+
+  @override
+  void createView() => _create(this, nodeRenderer);
 }
 
 /// An anchor (comment node) after which views are inserted. Port of the
