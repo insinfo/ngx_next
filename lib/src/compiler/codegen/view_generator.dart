@@ -644,10 +644,13 @@ class ViewGenerator implements TemplateCompiler {
 // ---------------------------------------------------------------------------
 
 class _Component {
-  /// Whether the library declaring the component imports package:web (an
-  /// AngularDart application on package:web, like ngx_dart's).
-  late final bool usesPackageWeb = meta.library.info.directives
-      .any((d) => d.kind == DartDirectiveKind.import && d.uri.startsWith('package:web/'));
+  /// Whether the library declaring the component is an AngularDart library
+  /// on package:web: it imports package:web, or the package:web fork of
+  /// AngularDart (ngx_dart, whose compiler typed element references as their
+  /// package:web classes).
+  late final bool usesPackageWeb = meta.library.info.directives.any((d) =>
+      d.kind == DartDirectiveKind.import &&
+      (d.uri.startsWith('package:web/') || d.uri.startsWith('package:ngx_next/compat/ngx_')));
 
   /// Whether the generated code names `package:web` types (`ngxw.`).
   bool usesWebTypes = false;
