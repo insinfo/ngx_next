@@ -8,9 +8,8 @@
 // rewrite.
 import 'package:ngx_next/common.dart';
 import 'package:ngx_next/compat/ngforms/ngforms.dart';
-// The applications import these names with `show`; the generated part
-// re-imports the library and would trip `unused_shown_name`.
-import 'package:ngx_next/compat/ngx_forms/src/directives/control_value_accessor.dart';
+import 'package:ngx_next/compat/ngx_forms/src/directives/control_value_accessor.dart'
+    show ChangeHandler, ControlValueAccessor, ngValueAccessor, TouchHandler;
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
