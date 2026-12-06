@@ -121,4 +121,26 @@ class App {
     f.edit(rel, appWith('<x-counter label="a"></x-counter>{{ title | shout }}'));
     expect(f.service.getDiagnostics(f.path(rel)), isEmpty);
   });
+
+  test('Sass errors and warnings report in the stylesheet (partials included), with ngx.json options', () {
+    f.write('lib/_vars.scss', '\$a: 1px;\n.v {\n  width: \$missing;\n}\n');
+    f.write('lib/styled.scss', "@use 'vars';\n@warn 'heads up';\n");
+    f.write('lib/styled.dart', r"""
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'styled-cmp', template: '-', styleUrl: 'styled.scss', styles: [r'.x { y: $z; }'])
+class Styled {}
+""");
+    f.write('ngx.json', '{"inlineStyleLanguage": "scss"}');
+    f.service.fileChangedOnDisk(f.path('ngx.json'));
+    f.service.fileChangedOnDisk(f.path('lib/styled.dart'));
+    expect(f.service.isAngularFile(f.path('lib/styled.scss')), isTrue);
+    final partial = f.service.getDiagnostics(f.path('lib/_vars.scss'));
+    expect(partial.single.message, 'Undefined variable.');
+    expect(f.textAt('lib/_vars.scss', partial.single.range), r'$missing');
+    expect(partial.single.severity, LsSeverity.error);
+    // The inline style is compiled as SCSS (ngx.json) and its error is in the Dart file.
+    final dart = f.service.getDiagnostics(f.path('lib/styled.dart'));
+    expect(dart.map((d) => d.message), contains('Undefined variable.'));
+  });
 }
