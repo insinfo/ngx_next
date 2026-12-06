@@ -143,6 +143,55 @@ void main() {
     expect(await text(await c.asset('/__ngx/ddc/packages/app/greet.dart.js')), contains('Fixed '));
   });
 
+  // `@defer` code splitting: the generated libraries import the libraries
+  // the blocks load `deferred as`.
+  group('deferred imports', () {
+    const deferredMain = '''
+import 'package:web/web.dart' as web;
+import 'package:app/greet.dart' deferred as g;
+
+Future<void> main() async {
+  await g.loadLibrary();
+  web.document.body!.append(web.HTMLDivElement()..text = g.greet('dev'));
+}
+''';
+
+    test('ddc: the deferred library compiles to its own module', () async {
+      edit('web/main.dart', deferredMain);
+      final c = DdcCompiler(
+        root: root,
+        entry: '$root/web/main.dart',
+        webDir: '$root/web',
+        outDir: '$root/.dart_tool/ngx/serve',
+        sdk: sdk,
+        packagesFile: '$root/.dart_tool/package_config.json',
+        sdkCacheDir: File('.dart_tool/ngx/test_ddc_sdk').absolute.path,
+      );
+      addTearDown(c.dispose);
+      final start = await c.start();
+      expect(start.success, isTrue, reason: '${start.diagnostics}');
+      expect(await text(await c.asset('/__ngx/ddc/web/main.dart.js')), contains('loadLibrary'));
+      expect(await text(await c.asset('/__ngx/ddc/packages/app/greet.dart.lib.js')), contains('Hello, '));
+    });
+
+    test('dart2js: the part file is served next to the entry', () async {
+      edit('web/main.dart', deferredMain);
+      final c = Dart2JsCompiler(
+        root: root,
+        entry: '$root/web/main.dart',
+        webDir: '$root/web',
+        outDir: '$root/.dart_tool/ngx/serve',
+        sdk: sdk,
+        packagesFile: '$root/.dart_tool/package_config.json',
+      );
+      addTearDown(c.dispose);
+      final start = await c.start();
+      expect(start.success, isTrue, reason: '${start.diagnostics}');
+      expect(await text(await c.asset('/main.dart.js')), isNot(contains('Hello, ')));
+      expect(await text(await c.asset('/main.dart.js_1.part.js')), contains('Hello, '));
+    });
+  });
+
   test('dart2js: persistent --batch process', () async {
     final c = Dart2JsCompiler(
       root: root,

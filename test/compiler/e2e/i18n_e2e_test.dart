@@ -98,6 +98,8 @@ void main() {
         expect(_section(states[0], 'if'), '<div>Contenido: antes<span>cero</span>después!</div>');
         expect(_section(states[1], 'if'), '<div>Contenido: antes<div>uno</div>después!</div>');
         expect(_section(states[2], 'if'), '<div>Contenido: antes<button>si no</button>después!</div>');
+        expect(_section(states[0], 'boundary'), '<div>Contenu: avant<span>ok</span>après!</div>');
+        expect(_section(states[1], 'boundary'), '<div>Contenu: avant<b>échec</b>après!</div>');
         expect(_section(states[0], 'switch'), '<div>Contenido: antes<span>cero</span>después</div>');
         expect(_section(states[1], 'switch'), '<div>Contenido: antes<div>uno</div>después</div>');
         expect(_section(states[2], 'switch'), '<div>Contenido: antes<button>si no</button>después</div>');

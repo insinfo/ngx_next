@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../compiler/dart_scanner/dart_scanner.dart';
+import '../compiler/ngx/metadata.dart' show parseTypeParameters;
 import '../compiler/ngx/program.dart';
 
 // ---------------------------------------------------------------------------
@@ -684,6 +685,9 @@ class TypeSystem {
         var body = text.substring(eq + 1).trim();
         if (body.endsWith(';')) body = body.substring(0, body.length - 1);
         result = resolveTypeString(body, ctx);
+        // An alias of its type argument (`NonNullInTemplate<T> = T`) is
+        // shown as the argument.
+        if (params.contains(body.trim())) return nullable ? result.withNullability(true) : result;
       } else {
         // Old-style `typedef R Name(params);`.
         final m = RegExp(r'^\s*typedef\s+(.*?)\b' + RegExp.escape(td.name) + r'\s*(<[^>]*>)?\s*\((.*)\)\s*;?\s*$',
@@ -1145,6 +1149,38 @@ class TypeSystem {
     if (param is FunctionType && arg is FunctionType) {
       _unify(param.returnType, arg.returnType, env);
     }
+  }
+
+  /// Instantiates generic class [c] from `(parameter type, argument type)`
+  /// constraints, the parameter types written in [c]'s library in terms of
+  /// its type parameters (the inputs of a directive's type constructor and
+  /// the types of the expressions bound to them). Type parameters nothing
+  /// constrains are instantiated to their bounds (`dynamic` without one), as
+  /// Dart infers the call of a type constructor.
+  InterfaceType inferInstance(ClassElement c, Iterable<(String, DType)> constraints) {
+    if (c.typeParameters.isEmpty) return InterfaceType(c, const []);
+    final ctx = TypeContext(c.library, {for (final p in c.typeParameters) p: TypeParameterType(p)});
+    final env = <String, DType>{};
+    for (final (param, arg) in constraints) {
+      _unify(resolveTypeString(param, ctx), arg, env);
+    }
+    final declared = parseTypeParameters(c.info.typeParameters) ?? const [];
+    final args = <DType>[];
+    for (final p in c.typeParameters) {
+      var t = env[p];
+      if (t == null) {
+        String? bound;
+        for (final d in declared) {
+          if (d.name == p) bound = d.bound;
+        }
+        t = bound == null
+            ? dynamicType
+            : resolveTypeString(
+                bound, TypeContext(c.library, {for (final q in c.typeParameters) q: env[q] ?? dynamicType}));
+      }
+      args.add(t);
+    }
+    return InterfaceType(c, args);
   }
 
   List<DType> _inferConstructorArgs(ClassElement c, String? ctorName, List<DType> args) {

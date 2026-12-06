@@ -2,6 +2,7 @@ import 'package:ngx_next/common.dart';
 import 'package:ngx_next/core.dart';
 
 import 'app.ngx.dart';
+import 'lazy_panel.dart';
 
 /// Whether the application renders as on the server (the client can render
 /// different content to test mismatches).
@@ -117,14 +118,35 @@ class App {
 
 @Component(
   selector: 'defer-root',
+  imports: [LazyPanel],
   template: '''
 <div id="incr">@defer (hydrate on interaction) {<p id="incr-main" (click)="hits = hits + 1">main {{ hits }}</p>} @placeholder {<i>ph</i>}</div>
 <div id="incr-when">@defer (hydrate when ready()) {<p id="when-main">when</p>} @placeholder {<i>ph</i>}</div>
 <div id="incr-never">@defer (hydrate never) {<p id="never-main">never</p>}</div>
 <div id="regular">@defer (on idle) {<p>loaded</p>} @placeholder {<i id="regular-ph">ph</i>}</div>
+<div id="incr-lazy">@defer (hydrate on interaction) {<lazy-panel id="lazy-main" [n]="hits"></lazy-panel>} @placeholder {<i>ph</i>}</div>
 ''',
 )
 class DeferRoot {
   int hits = 0;
   final ready = signal(false);
+}
+
+@Component(
+  selector: 'boundary-root',
+  template: '''
+<div id="bnd-ok">@boundary {<p id="bnd-main">main {{ check() }}</p>} @error (let e) {<p id="bnd-late">late {{ e }}</p>}</div>
+<div id="bnd-fail">@boundary {<p>{{ fail() }}</p>} @error (let e) {<p id="bnd-fallback">fallback {{ e }}</p>}</div>
+<p id="bnd-after">after</p>
+''',
+)
+class BoundaryRoot {
+  final broken = signal(false);
+
+  String check() {
+    if (broken()) throw StateError('broken');
+    return 'ok';
+  }
+
+  String fail() => throw StateError('always');
 }
