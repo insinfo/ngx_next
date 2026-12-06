@@ -419,6 +419,10 @@ class ComponentMeta extends DirectiveMeta {
   /// Offset of the template string literal in the Dart source (for mapping
   /// template diagnostics back), or null for templateUrl.
   int? templateOffset;
+
+  /// End offset of the template string literal(s) in the Dart source (see
+  /// [templateOffset]).
+  int? templateEnd;
   String? templateUrl;
   final List<String> styles = [];
 
@@ -705,6 +709,7 @@ class MetadataExtractor {
       if (template is StringLiteral && !template.isInterpolated) {
         m.template = template.value;
         m.templateOffset = template.offset;
+        m.templateEnd = template.end;
       } else {
         meta.diagnostics.add(NgxDiagnostic(lib, template.offset, template.end,
             'template must be a string literal without interpolation (use a raw string r\'\'\'...\'\'\' or escape \$)',
