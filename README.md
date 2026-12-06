@@ -62,8 +62,46 @@ The runtime ports Angular's change-detection semantics as they are:
 
 ## Example
 
+The built-in control flow (`@if`, `@for`, `@switch`) needs no imports and no
+`trackBy` method. A static list:
+
 ```dart
 import 'package:ngx_next/core.dart';
+
+class Task {
+  Task(this.id, this.title);
+  final int id;
+  final String title;
+}
+
+@Component(
+  selector: 'task-list',
+  template: '''
+    @for (task of tasks; track task.id) {
+      <li>{{ $index + 1 }} - {{ task.title }}</li>
+    } @empty {
+      <p>No tasks.</p>
+    }
+  ''',
+)
+class TaskList {
+  final tasks = [Task(1, 'Write the template'), Task(2, 'Run ngx build')];
+}
+```
+
+A reactive to-do list with signals. Only the bindings that read a changed
+signal are updated:
+
+```dart
+import 'package:ngx_next/core.dart';
+
+class Todo {
+  const Todo(this.id, this.text, {this.done = false});
+  final int id;
+  final String text;
+  final bool done;
+  Todo toggled() => Todo(id, text, done: !done);
+}
 
 @Component(
   selector: 'todo-list',
@@ -85,6 +123,35 @@ class TodoList {
 
   void add(String text) => todos.update((l) => [...l, Todo(l.length, text)]);
   void toggle(Todo t) => todos.update((l) => [for (final x in l) x == t ? x.toggled() : x]);
+}
+```
+
+Signals are optional. The classic style also works: `*ngIf` / `*ngFor` from
+`package:ngx_next/common.dart` and plain mutable fields. Template event
+handlers mark the view for check, so mutating a field in a handler updates
+the page without zones (as in zoneless Angular). Changes made outside the
+template, such as in a timer or an HTTP callback, need a signal or
+`ChangeDetectorRef.markForCheck()`.
+
+```dart
+import 'package:ngx_next/common.dart';
+import 'package:ngx_next/core.dart';
+
+@Component(
+  selector: 'task-list',
+  imports: [CommonModule],
+  template: '''
+    <ul *ngIf="tasks.isNotEmpty">
+      <li *ngFor="let task of tasks; let i = index">{{ i + 1 }} - {{ task.title }}</li>
+    </ul>
+    <p *ngIf="tasks.isEmpty">No tasks.</p>
+    <button (click)="add('New task')">add</button>
+  ''',
+)
+class TaskList {
+  final tasks = [Task(1, 'Write the template'), Task(2, 'Run ngx build')];
+
+  void add(String title) => tasks.add(Task(tasks.length + 1, title));
 }
 ```
 
