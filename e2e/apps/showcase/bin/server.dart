@@ -19,6 +19,7 @@ Future<void> main() async {
       final html = await renderApplication(AppNgDef,
           document: document,
           url: '$origin${request.uri}',
+          allowedHosts: const ['127.0.0.1'],
           providers: [...appProviders, provideClientHydration([withEventReplay()])]);
       response.headers.contentType = ContentType.html;
       response.write(html);

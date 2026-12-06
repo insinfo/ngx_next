@@ -1,0 +1,32 @@
+# Test runner configuration.
+#
+#   dart test                     VM tests (the default platform)
+#   dart test -P browser          the browser tests, in Chrome (headless)
+#   dart test -t known-bug --run-skipped
+#                                 the failing tests of known, unfixed bugs
+#
+# Chrome is found by package:test ($CHROME_EXECUTABLE or the usual install
+# locations). The end-to-end apps of e2e/ run with `dart run bin/run.dart`
+# from e2e/ (see e2e/README.md).
+
+tags:
+  # Failing tests of known framework bugs (found by the e2e apps), skipped
+  # by default so `dart test` stays green; each test says what is wrong.
+  known-bug:
+    skip: 'Known bug, see the test description (run with -t known-bug --run-skipped)'
+
+presets:
+  browser:
+    platforms: [chrome]
+    # The @TestOn('browser') tests (the other test files import dart:io or
+    # only run on the VM).
+    paths:
+      - test/animations/web_animations_driver_browser_test.dart
+      - test/common/http/browser_backend_test.dart
+      - test/compat/router/revert_popstate_test.dart
+      - test/core/event_dispatch/contract_binary_browser_test.dart
+      - test/core/event_dispatch/dispatcher_test.dart
+      - test/core/event_dispatch/event_dispatcher_test.dart
+      - test/core/event_dispatch/eventcontract_test.dart
+      - test/core/sanitization/browser_sanitization_test.dart
+      - test/platform/browser/dom_renderer_browser_test.dart

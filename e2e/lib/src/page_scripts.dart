@@ -8,12 +8,14 @@
 ///   the framework attributes `_ngcontent-*`, `_nghost-*`, `ng-version`,
 ///   `ng-reflect-*`, `ng-server-context`, `ngh`, `ngskiphydration`,
 ///   `jsaction`, `ngb` and `ng-app-id`;
-/// * attributes sorted; `class` sorted and deduplicated; `style` parsed into
-///   sorted declarations;
+/// * attributes sorted; `class` sorted and deduplicated; `style` serialized
+///   by the CSSOM and its declarations sorted;
 /// * adjacent text nodes (also across dropped comments) merged, whitespace
 ///   collapsed and trimmed, whitespace-only text dropped;
 /// * form control state added as pseudo attributes (`:value`, `:checked`,
-///   `:selected`, `:disabled`), since it lives in properties;
+///   `:selected`, `:disabled`), since it lives in properties; the `checked`
+///   and `selected` attributes are dropped (server renderers reflect the
+///   properties to them);
 /// * open shadow roots serialized as `#shadow-root` children.
 const String domSnapshotScript = r'''
 () => {
@@ -21,7 +23,10 @@ const String domSnapshotScript = r'''
   const DROP = new Set(['ng-version', 'ng-server-context', 'ngh', 'ngskiphydration', 'jsaction', 'ngb', 'ng-app-id']);
   const dropAttr = (n) => DROP.has(n) || n.startsWith('_ngcontent-') || n.startsWith('_nghost-') || n.startsWith('ng-reflect-');
   const norm = (s) => s.replace(/\s+/g, ' ').trim();
-  const styleNorm = (s) => s.split(';').map((d) => d.trim()).filter((d) => d).map((d) => {
+  const probe = document.createElement('div');
+  // Serialized by the CSSOM, so `#c7d2fe` and `rgb(199, 210, 254)` compare equal.
+  const styleNorm = (s) => { probe.setAttribute('style', s); return probe.style.cssText; };
+  const styleSort = (s) => s.split(';').map((d) => d.trim()).filter((d) => d).map((d) => {
     const i = d.indexOf(':');
     return i < 0 ? d : d.slice(0, i).trim().toLowerCase() + ': ' + norm(d.slice(i + 1));
   }).sort().join('; ');
@@ -41,15 +46,18 @@ const String domSnapshotScript = r'''
       if (SKIP.has(n.tagName)) continue;
       flush();
       const attrs = [];
+      const tag = n.tagName.toLowerCase();
       for (const a of n.attributes) {
         if (dropAttr(a.name)) continue;
         let v = a.value;
         if (a.name === 'class') v = [...new Set(v.split(/\s+/).filter((c) => c))].sort().join(' ');
-        if (a.name === 'style') v = styleNorm(v);
+        if (a.name === 'style') v = styleSort(styleNorm(v));
+        // Form control state is compared through the pseudo attributes below
+        // (a server renderer reflects it to attributes, the browser does not).
+        if ((a.name === 'checked' || a.name === 'selected') && (tag === 'input' || tag === 'option')) continue;
         if ((a.name === 'class' || a.name === 'style') && !v) continue;
         attrs.push(a.name + '=' + JSON.stringify(v));
       }
-      const tag = n.tagName.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') {
         if (n.type === 'checkbox' || n.type === 'radio') attrs.push(':checked=' + n.checked);
         else attrs.push(':value=' + JSON.stringify(n.value));
@@ -109,6 +117,8 @@ const String hydrationProbeInitScript = r'''
       nodes.push(n);
     }
     window.__e2eHydration.nodes = nodes;
+    // Nodes in an ngSkipHydration subtree are re-rendered by design.
+    window.__e2eHydration.skipped = new Set(nodes.filter((n) => (n.nodeType === 1 ? n : n.parentElement).closest('[ngskiphydration]') && !(n.nodeType === 1 && n.hasAttribute('ngskiphydration'))));
     window.__e2eHydration.html = document.body.innerHTML;
   });
 })();
@@ -123,15 +133,16 @@ const String hydrationReportScript = r'''
   const describe = (n) => n.nodeType === 3 ? JSON.stringify(n.data.trim().slice(0, 40))
       : '<' + n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : '') + '>';
   const server = new Set(h.nodes);
-  const detached = h.nodes.filter((n) => !n.isConnected).map(describe);
+  const detached = h.nodes.filter((n) => !n.isConnected && !h.skipped.has(n)).map(describe);
+  const inSkipped = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; const host = e && e.closest('[ngskiphydration]'); return host && host !== n; };
   const added = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   for (let n = walker.currentNode; n; n = walker.nextNode()) {
     if (n.nodeType === 3 && !n.data.trim()) continue;
     if (n.nodeType === 1 && (n.tagName === 'SCRIPT' || n.tagName === 'STYLE')) continue;
-    if (!server.has(n)) added.push(describe(n));
+    if (!server.has(n) && !inSkipped(n)) added.push(describe(n));
   }
   const leftovers = [...document.querySelectorAll('[ngh]')].length;
-  return {server: h.nodes.length, detached, added, nghLeft: leftovers};
+  return {server: h.nodes.length, skipped: h.skipped.size, detached, added, nghLeft: leftovers};
 }
 ''';

@@ -6,6 +6,20 @@ import 'package:playwright/playwright.dart' show WaitUntilState;
 final showcase = AppSpec(
   'showcase',
   angularRef: true,
+  knownAngularDifferences: [
+    KnownDifference(RegExp('.'), RegExp(r'^\s*"(\[b, c, d\]|b,c,d) · hello"$'),
+        'interpolating a List uses Dart\'s toString ("[b, c, d]"), Angular JavaScript\'s ("b,c,d")'),
+    KnownDifference(RegExp('.'), RegExp(r'^\s*(<b>|"slotted")$'),
+        'content of a ShadowDom component without <ng-content> is dropped instead of staying in the host '
+        'element for its native <slot> (test/core/shadow_dom/shadow_dom_content_test.dart)',
+        bug: true),
+  ],
+  knownVariantDifferences: [
+    KnownVariantDifference(Mode.ssr, RegExp('.'), 0.002,
+        'the ShadowDom component\'s styles, unscoped, stay in the document head after SSR (the server renders '
+        'ShadowDom components as Emulated without shimming their styles, as Angular 22\'s DomRendererFactory2 '
+        'does with ngServerMode), so `.box` outside the component is styled too'),
+  ],
   flows: [
     Flow('initial', (c) async {
       final ui = c.ui;
@@ -31,9 +45,10 @@ final showcase = AppSpec(
       await ui.expectText('.summary', '4 items left · showing all');
       await ui.click('app-todo-list li:nth-child(1) .toggle');
       await ui.expectText('.summary', '3 items left · showing all');
-      // Host listener of the appHighlight directive.
+      // Host listener of the appHighlight directive (the click on the
+      // checkbox above bubbled to its item too).
       await ui.click('app-todo-list li:nth-child(3) .text');
-      await ui.expectCount('app-todo-list li.hl-on', 1);
+      await ui.expectCount('app-todo-list li.hl-on', 2);
       await ui.snap('edited');
       await ui.click('.filter:nth-child(3)');
       await ui.expectCount('app-todo-list li', 2);

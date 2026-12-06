@@ -70,6 +70,11 @@ class AppServer {
         return;
       }
       final file = File('${dir.path}${isPage ? '/index.html' : Uri.decodeComponent(path)}');
+      if (path == '/favicon.ico' && !file.existsSync()) {
+        response.statusCode = HttpStatus.noContent;
+        await response.close();
+        return;
+      }
       if (path.contains('..') || !file.existsSync()) {
         response.statusCode = HttpStatus.notFound;
         await response.close();
