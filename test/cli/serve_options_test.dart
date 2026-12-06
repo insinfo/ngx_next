@@ -18,6 +18,18 @@ void main() {
       expect(o.open, isFalse);
     });
 
+    test('style configurations and flags', () {
+      final o = ServeOptions.parse(['-c', 'production,local', '--configuration=extra', '--optimization', '--no-source-map']);
+      expect(o.configurations, ['production,local', 'extra']);
+      expect(o.optimization, isTrue);
+      expect(o.sourceMap, isFalse);
+      final d = ServeOptions.parse([]);
+      expect(d.configurations, isEmpty);
+      expect(d.optimization, isNull);
+      expect(d.sourceMap, isNull);
+      expect(ServeOptions.parse(['--no-optimization', '--source-map']).optimization, isFalse);
+    });
+
     test('all options, both spellings', () {
       final o = ServeOptions.parse([
         '--root', 'app', '--port=0', '--host', '0.0.0.0', '--web-dir', 'www', '--entry', 'www/app.dart',

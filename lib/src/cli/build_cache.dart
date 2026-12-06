@@ -14,8 +14,8 @@
 //   libraries: count, then (uri, path + 1 or 0, shape?, deps, parts),
 //   outputs:   count, then (source path, library, generated?, companion?,
 //              diagnostics, translation diagnostics, resources),
-//   styles:    count, then (source path, failed, generated?, diagnostics,
-//              inputs).
+//   styles:    count, then (source path, flags (failed, generated?,
+//              map?), generated?, map?, diagnostics, inputs).
 // Strings are string-table indices; a fingerprint is two little-endian
 // 64-bit words. A cache with another magic, version or key, or that does not
 // decode, is ignored (and replaced by the next build).
@@ -157,13 +157,17 @@ final class StyleDiagnosticRecord {
 /// The output of one global stylesheet (`web/*.scss`, see
 /// `global_styles.dart`) in the last build.
 final class StyleOutput {
-  StyleOutput(this.failed, this.generated, this.diagnostics, this.inputs);
+  StyleOutput(this.failed, this.generated, this.diagnostics, this.inputs, [this.map]);
 
   /// Whether the compilation failed (no CSS file was written).
   final bool failed;
 
   /// The CSS file as the build left it; null when none was written.
   FileRecord? generated;
+
+  /// The source map file (`<css>.map`) as the build left it; null when none
+  /// was written.
+  FileRecord? map;
 
   final List<StyleDiagnosticRecord> diagnostics;
 
@@ -183,7 +187,7 @@ final class BuildCacheData {
   static File cacheFile(Directory root) => File('${root.path}/.dart_tool/ngx/build_cache.bin');
 
   /// Bumped on any change of the format or of what it records.
-  static const int formatVersion = 3;
+  static const int formatVersion = 4;
 
   static const List<int> _magic = [0x4E, 0x47, 0x58, 0x42]; // NGXB
 
@@ -274,8 +278,9 @@ final class BuildCacheData {
     styles.forEach((path, o) {
       body
         ..uint(str(path))
-        ..uint((o.failed ? 1 : 0) | (o.generated != null ? 2 : 0));
+        ..uint((o.failed ? 1 : 0) | (o.generated != null ? 2 : 0) | (o.map != null ? 4 : 0));
       if (o.generated case final g?) body._file(g);
+      if (o.map case final m?) body._file(m);
       body.uint(o.diagnostics.length);
       for (final d in o.diagnostics) {
         body
@@ -370,6 +375,7 @@ final class BuildCacheData {
         final path = strings[r.uint()];
         final flags = r.uint();
         final generated = flags & 2 != 0 ? r.file() : null;
+        final map = flags & 4 != 0 ? r.file() : null;
         final diagnostics = <StyleDiagnosticRecord>[];
         for (var k = r.uint(); k > 0; k--) {
           final message = strings[r.uint()];
@@ -385,7 +391,7 @@ final class BuildCacheData {
           diagnostics.add(StyleDiagnosticRecord(message, dFlags & 1 != 0, file, offset, end, textFingerprint));
         }
         final inputs = {for (var k = r.uint(); k > 0; k--) strings[r.uint()]};
-        styles[path] = StyleOutput(flags & 1 != 0, generated, diagnostics, inputs);
+        styles[path] = StyleOutput(flags & 1 != 0, generated, diagnostics, inputs, map);
       }
       if (!r.atEnd) return null;
       return BuildCacheData(key, files, libraries, outputs, styles);
