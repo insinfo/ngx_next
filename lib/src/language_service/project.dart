@@ -15,6 +15,9 @@ import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/metadata.dart';
 import '../compiler/ngx/program.dart';
 import '../compiler/render3/template.dart' show ParseTemplateOptions, ParsedTemplate, parseTemplate;
+import '../compiler/styles/style_options.dart';
+import '../compiler/styles/stylesheet_compiler.dart';
+import '../cli/project_config.dart' show loadStyleOptions, projectConfigFile;
 import 'source_map.dart';
 import 'template_analysis.dart';
 import 'types.dart';
@@ -123,6 +126,7 @@ class LsProject {
     _analyses.clear();
     _epochCache.clear();
     _lineIndexes.remove(path);
+    if (path == '$root/$projectConfigFile') _styleOptions = null;
     if (path.endsWith('.dart')) {
       program.invalidate(Uri.file(path));
       _templateUrlIndexDirty.add(path);
@@ -157,7 +161,45 @@ class LsProject {
 
   /// A compiler sharing [program] (rebuilt after each change because the
   /// view generator caches parsed templates).
-  NgxCompiler get compiler => _compiler ??= NgxCompiler(program, ViewGenerator(program));
+  NgxCompiler get compiler => _compiler ??= NgxCompiler(
+      program,
+      ViewGenerator(program,
+          stylesheets: StylesheetCompiler(
+              options: styleOptions, workspaceRoot: root, packageResolver: packages.resolve, readFile: _readFile)));
+
+  StyleOptions? _styleOptions;
+
+  /// Stylesheet options of the project (`ngx.json`; defaults when it is
+  /// missing or invalid).
+  StyleOptions get styleOptions {
+    final cached = _styleOptions;
+    if (cached != null) return cached;
+    try {
+      return _styleOptions = loadStyleOptions(root);
+    } on FormatException {
+      return _styleOptions = StyleOptions();
+    }
+  }
+
+  /// Resource files (templates, stylesheets and everything Sass loaded)
+  /// read by the last compilation of each library, by library path.
+  final Map<String, Set<String>> resourcesByLibrary = {};
+
+  /// Libraries of the root package declaring components with styles
+  /// (style URLs or inline styles), which may read stylesheets.
+  List<LibraryNode> librariesWithStyles() => cached('librariesWithStyles', () {
+        final out = <LibraryNode>[];
+        for (final f in sourceFiles) {
+          final text = _readFile(f);
+          if (text == null || !text.contains('style')) continue;
+          final lib = libraryForPath(f);
+          if (lib == null) continue;
+          if (metaOf(lib).directives.any((d) => d is ComponentMeta && (d.styleUrls.isNotEmpty || d.styles.isNotEmpty))) {
+            out.add(lib);
+          }
+        }
+        return out;
+      });
 
   TypeSystem? _types;
   TypeSystem get types => _types ??= TypeSystem(program, sdk);

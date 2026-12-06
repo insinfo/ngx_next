@@ -1,9 +1,10 @@
 // The persistent state of `ngx build` (`.dart_tool/ngx/build_cache.bin`):
 // what the last build read (every library and resource, with its stat and
 // content fingerprint), the import/export/part graph with the library shapes
-// (for `Program.invalidateChanged` without loading the libraries), and the
+// (for `Program.invalidateChanged` without loading the libraries), the
 // output of every discovered source (its generated file, diagnostics and the
-// resources it read). A build in a new process loads it, stats the files and
+// resources it read), and the output of every global stylesheet (its
+// generated CSS file, diagnostics and the files its compilation depends on). A build in a new process loads it, stats the files and
 // recompiles only what changed since (see `Builder`).
 //
 // Binary format (all integers are unsigned LEB128 varints unless noted):
@@ -12,7 +13,9 @@
 //   files:     count, then (path, record) per file,
 //   libraries: count, then (uri, path + 1 or 0, shape?, deps, parts),
 //   outputs:   count, then (source path, library, generated?, diagnostics,
-//              translation diagnostics, resources).
+//              translation diagnostics, resources),
+//   styles:    count, then (source path, failed, generated?, diagnostics,
+//              inputs).
 // Strings are string-table indices; a fingerprint is two little-endian
 // 64-bit words. A cache with another magic, version or key, or that does not
 // decode, is ignored (and replaced by the next build).
@@ -24,6 +27,7 @@ import 'dart:typed_data';
 import '../compiler/ngx/fingerprint.dart';
 import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
+import '../compiler/styles/stylesheet_compiler.dart' show StylesheetDiagnostic;
 
 /// What a build knows of a file: its stat (modification time in
 /// milliseconds, size) and content fingerprint when it was read, or that it
@@ -130,15 +134,51 @@ final class LibraryOutput {
   }
 }
 
+/// A diagnostic of a cached global stylesheet output.
+final class StyleDiagnosticRecord {
+  StyleDiagnosticRecord(this.message, this.isError, this.path, this.offset, this.end, this.textFingerprint);
+
+  final String message;
+  final bool isError;
+
+  /// The file it is located in (with the fingerprint of its text, re-read
+  /// when the diagnostic is restored), or null.
+  final String? path;
+  final int offset;
+  final int end;
+  final Fingerprint? textFingerprint;
+}
+
+/// The output of one global stylesheet (`web/*.scss`, see
+/// `global_styles.dart`) in the last build.
+final class StyleOutput {
+  StyleOutput(this.failed, this.generated, this.diagnostics, this.inputs);
+
+  /// Whether the compilation failed (no CSS file was written).
+  final bool failed;
+
+  /// The CSS file as the build left it; null when none was written.
+  FileRecord? generated;
+
+  final List<StyleDiagnosticRecord> diagnostics;
+
+  /// The files the compilation depends on (`StylesheetResult.inputs`).
+  final Set<String> inputs;
+
+  /// The diagnostics, once compiled or restored from [diagnostics] (not
+  /// persisted).
+  List<StylesheetDiagnostic>? restored;
+}
+
 /// The content of a build cache file.
 final class BuildCacheData {
-  BuildCacheData(this.key, this.files, this.libraries, this.outputs);
+  BuildCacheData(this.key, this.files, this.libraries, this.outputs, this.styles);
 
   /// The build cache file of the package at [root].
   static File cacheFile(Directory root) => File('${root.path}/.dart_tool/ngx/build_cache.bin');
 
   /// Bumped on any change of the format or of what it records.
-  static const int formatVersion = 1;
+  static const int formatVersion = 2;
 
   static const List<int> _magic = [0x4E, 0x47, 0x58, 0x42]; // NGXB
 
@@ -150,6 +190,9 @@ final class BuildCacheData {
 
   /// By discovered source path.
   final Map<String, LibraryOutput> outputs;
+
+  /// By global stylesheet path.
+  final Map<String, StyleOutput> styles;
 
   Uint8List encode() {
     final body = _Writer();
@@ -213,6 +256,30 @@ final class BuildCacheData {
       body.uint(o.resources.length);
       for (final r in o.resources) {
         body.uint(str(r));
+      }
+    });
+    body.uint(styles.length);
+    styles.forEach((path, o) {
+      body
+        ..uint(str(path))
+        ..uint((o.failed ? 1 : 0) | (o.generated != null ? 2 : 0));
+      if (o.generated case final g?) body._file(g);
+      body.uint(o.diagnostics.length);
+      for (final d in o.diagnostics) {
+        body
+          ..uint(str(d.message))
+          ..uint((d.isError ? 1 : 0) | (d.path != null ? 2 : 0))
+          ..uint(d.offset)
+          ..uint(d.end);
+        if (d.path != null) {
+          body
+            ..uint(str(d.path!))
+            .._optionalFingerprint(d.textFingerprint);
+        }
+      }
+      body.uint(o.inputs.length);
+      for (final i in o.inputs) {
+        body.uint(str(i));
       }
     });
 
@@ -285,8 +352,30 @@ final class BuildCacheData {
         outputs[path] =
             LibraryOutput.cached(library, generatedPath, generated, diagnostics, translations, resources);
       }
+      final styles = <String, StyleOutput>{};
+      for (var n = r.uint(); n > 0; n--) {
+        final path = strings[r.uint()];
+        final flags = r.uint();
+        final generated = flags & 2 != 0 ? r.file() : null;
+        final diagnostics = <StyleDiagnosticRecord>[];
+        for (var k = r.uint(); k > 0; k--) {
+          final message = strings[r.uint()];
+          final dFlags = r.uint();
+          final offset = r.uint();
+          final end = r.uint();
+          String? file;
+          Fingerprint? textFingerprint;
+          if (dFlags & 2 != 0) {
+            file = strings[r.uint()];
+            textFingerprint = r.optionalFingerprint();
+          }
+          diagnostics.add(StyleDiagnosticRecord(message, dFlags & 1 != 0, file, offset, end, textFingerprint));
+        }
+        final inputs = {for (var k = r.uint(); k > 0; k--) strings[r.uint()]};
+        styles[path] = StyleOutput(flags & 1 != 0, generated, diagnostics, inputs);
+      }
       if (!r.atEnd) return null;
-      return BuildCacheData(key, files, libraries, outputs);
+      return BuildCacheData(key, files, libraries, outputs, styles);
     } on Object {
       // Truncated or corrupt (RangeError, FormatException, ...).
       return null;

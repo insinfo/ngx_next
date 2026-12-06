@@ -38,6 +38,8 @@ import '../render3/template.dart' show ParseTemplateOptions, ParsedTemplate, mak
 import '../render3/util.dart' show createCssSelectorFromNode;
 import '../schema/dom_element_schema_registry.dart';
 import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespaceCssVariables;
+import '../styles/style_options.dart';
+import '../styles/stylesheet_compiler.dart';
 import 'code_writer.dart';
 import 'defer_usage.dart' as defer_usage;
 import 'expression_translator.dart';
@@ -74,9 +76,17 @@ class _TemplateInfo {
 }
 
 class ViewGenerator implements TemplateCompiler {
-  ViewGenerator(this.program, {this.externalRuntimeStyles = false, this.translators = const []});
+  ViewGenerator(this.program,
+      {this.externalRuntimeStyles = false, this.translators = const [], StylesheetCompiler? stylesheets})
+      : stylesheets =
+            stylesheets ?? StylesheetCompiler(readFile: program.readFile, packageResolver: program.packages.resolve);
 
   final Program program;
+
+  /// Compiles Sass stylesheets (`.scss` / `.sass` style URLs, and inline
+  /// styles per its `inlineStyleLanguage` option). Builds share one across
+  /// incremental builds (it caches compiled stylesheets).
+  final StylesheetCompiler stylesheets;
 
   /// Port of ngtsc's `externalRuntimeStyles` option: `styleUrls` are not
   /// inlined but emitted as URLs the component links at runtime
@@ -125,6 +135,12 @@ class ViewGenerator implements TemplateCompiler {
   int _inlineBase(ComponentMeta m) {
     final off = m.templateOffset;
     if (off == null) return 0;
+    return _literalContentBase(m, off);
+  }
+
+  /// Offset of the first character of the value of the string literal at
+  /// [off] in [m]'s source.
+  static int _literalContentBase(ComponentMeta m, int off) {
     final src = m.sourceUnit.source;
     var i = off;
     if (i < src.length && (src.codeUnitAt(i) == 0x72 || src.codeUnitAt(i) == 0x52)) i++; // r
@@ -249,13 +265,45 @@ class ViewGenerator implements TemplateCompiler {
     for (final url in [...m.styleUrls, ...?info?.parsed.styleUrls]) {
       if (externalRuntimeStyles) {
         externalStyles.add(_externalStyleUrl(m, url));
+        // Sass is still compiled for its diagnostics (the development server
+        // serves the compiled CSS at the URL).
+        _styleUrl(m, url, diagnostics, sassOnly: true);
         continue;
       }
-      final css = _readResource(m, url, diagnostics, template: false);
+      final css = _styleUrl(m, url, diagnostics);
       if (css != null) styles.add(css);
     }
-    styles.addAll(m.styles);
-    if (info != null) styles.addAll(info.parsed.styles);
+    // Inline styles in `inlineStyleLanguage` (Angular CLI: each is
+    // preprocessed with the containing file's directory as base, identified
+    // by class name and order).
+    final language = stylesheets.options.inlineStyleLanguage;
+    for (var i = 0; i < m.styles.length; i++) {
+      final base = i < m.styleOffsets.length ? _literalContentBase(m, m.styleOffsets[i]) : null;
+      final css = _inlineStyle(m, m.styles[i], language, m.sourceUnit.path, i, base, diagnostics);
+      if (css != null) styles.add(css);
+    }
+    if (info != null) {
+      // `<style>` elements of an external template are always CSS; those of
+      // an inline template use `inlineStyleLanguage` (Angular CLI's
+      // `transformStylesheet`).
+      final templateLanguage = info.filePath != null ? StyleLanguage.css : language;
+      var cursor = 0;
+      for (var i = 0; i < info.parsed.styles.length; i++) {
+        final style = info.parsed.styles[i];
+        int? base;
+        if (info.filePath == null) {
+          // `<style>` content is raw text, so it appears verbatim in the template.
+          final at = info.text.indexOf(style, cursor);
+          if (at >= 0) {
+            base = info.baseOffset + at;
+            cursor = at + style.length;
+          }
+        }
+        final css = _inlineStyle(m, style, templateLanguage, info.filePath ?? m.sourceUnit.path,
+            m.styles.length + i, base, diagnostics);
+        if (css != null) styles.add(css);
+      }
+    }
 
     var encapsulation = m.encapsulation;
     if (encapsulation == Encapsulation.shadowDom || encapsulation == Encapsulation.experimentalIsolatedShadowDom) {
@@ -279,6 +327,96 @@ class ViewGenerator implements TemplateCompiler {
       encapsulation = Encapsulation.none;
     }
     return _ComponentStyles(compiled, externalStyles, encapsulation);
+  }
+
+  /// The CSS of the stylesheet at [url] of [m], compiled with Sass for
+  /// `.scss` / `.sass` files (`.less` is reported as unsupported).
+  ///
+  /// sass_builder compatibility rule (AngularDart apps built with
+  /// `sass_builder` reference the CSS it generates next to each non-partial
+  /// Sass file): a `.css` URL whose file does not exist is compiled from the
+  /// sibling `.scss` (or `.sass`) file with the same name. An existing
+  /// `.css` file always wins (unless ngx generated it). Every path probed is recorded as a resource,
+  /// so creating the `.css` file or editing the Sass file invalidates the
+  /// component.
+  ///
+  /// With [sassOnly] (external runtime styles), plain CSS is not read and
+  /// the result is only used for diagnostics.
+  String? _styleUrl(ComponentMeta m, String url, List<NgxDiagnostic> diagnostics, {bool sassOnly = false}) {
+    final uri = Uri.parse(url);
+    String? path;
+    if (uri.scheme == 'package') {
+      path = program.packages.resolve(uri)?.toFilePath();
+    } else if (uri.scheme.isEmpty) {
+      path = Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
+    }
+    if (path == null) return sassOnly ? null : _readResource(m, url, diagnostics, template: false);
+    final language = StyleLanguage.forPath(path);
+    if (language == StyleLanguage.css) {
+      if (sassOnly) {
+        final existing = program.readFile(path);
+        if (existing != null && !isGeneratedCss(existing)) return null;
+      }
+      final text = program.readResource(path);
+      // CSS generated by ngx from a sibling Sass stylesheet (a global
+      // stylesheet in web/) is compiled from its source, which may be newer.
+      if (text != null && !isGeneratedCss(text)) return text;
+      final dot = path.lastIndexOf('.');
+      for (final ext in const ['.scss', '.sass']) {
+        final sassPath = '${path.substring(0, dot)}$ext';
+        final sass = program.readResource(sassPath);
+        if (sass != null) return _compileStylesheet(m, sassPath, sass, diagnostics);
+      }
+      if (!sassOnly) _missingStyle(m, url, diagnostics);
+      return null;
+    }
+    final text = program.readResource(path);
+    if (text == null) {
+      _missingStyle(m, url, diagnostics);
+      return null;
+    }
+    return _compileStylesheet(m, path, text, diagnostics);
+  }
+
+  void _missingStyle(ComponentMeta m, String url, List<NgxDiagnostic> diagnostics) =>
+      diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+          "Could not read style '$url' of ${m.name}",
+          code: 'NG2008'));
+
+  /// Compiles the stylesheet file [path] ([text]), recording what it reads.
+  String? _compileStylesheet(ComponentMeta m, String path, String text, List<NgxDiagnostic> diagnostics) {
+    final result = stylesheets.compileFile(path, text);
+    program.resourceReads?.addAll(result.inputs);
+    for (final d in result.diagnostics) {
+      diagnostics.add(d.hasLocation && d.path != null
+          ? NgxDiagnostic(m.sourceUnit, d.offset, d.end, d.message,
+              isError: d.isError, filePath: d.path, fileText: d.text)
+          : NgxDiagnostic(m.sourceUnit, 0, 0, d.message, isError: d.isError, filePath: path, fileText: text));
+    }
+    return result.css;
+  }
+
+  /// Compiles the inline stylesheet [source] of [m] (the [order]th of its
+  /// inline styles) in [language]; [base] is the offset of [source] in the
+  /// Dart source, when known.
+  String? _inlineStyle(ComponentMeta m, String source, StyleLanguage language, String containingFile, int order,
+      int? base, List<NgxDiagnostic> diagnostics) {
+    if (language == StyleLanguage.css) return source;
+    final result = stylesheets.compileInline(source,
+        containingFile: containingFile, language: language, id: 'class=${m.name}&order=$order');
+    program.resourceReads?.addAll(result.inputs);
+    for (final d in result.diagnostics) {
+      if (d.inSource && base != null) {
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, base + d.offset, base + d.end, d.message, isError: d.isError));
+      } else if (d.path != null) {
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, d.offset, d.end, d.message,
+            isError: d.isError, filePath: d.path, fileText: d.text));
+      } else {
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
+            d.message, isError: d.isError));
+      }
+    }
+    return result.css;
   }
 
   /// The URL a component links for its external stylesheet [url]: resolved

@@ -378,6 +378,10 @@ class ComponentMeta extends DirectiveMeta {
   int? templateOffset;
   String? templateUrl;
   final List<String> styles = [];
+
+  /// Offset of the string literal of each of [styles] in the Dart source
+  /// (for mapping stylesheet diagnostics back).
+  final List<int> styleOffsets = [];
   final List<String> styleUrls = [];
   List<ConstExpr> imports = const [];
   String? viewProvidersSource;
@@ -570,7 +574,15 @@ class MetadataExtractor {
     }
     m.styles.addAll(_stringList(lib, args?.named['styles'], meta, 'styles'));
     final styleSingle = args?.named['styles'];
-    if (styleSingle is StringLiteral) m.styles.add(styleSingle.value);
+    if (styleSingle is ListLiteral) {
+      for (final el in styleSingle.elements) {
+        if (el is StringLiteral && !el.isInterpolated) m.styleOffsets.add(el.offset);
+      }
+    }
+    if (styleSingle is StringLiteral) {
+      m.styles.add(styleSingle.value);
+      m.styleOffsets.add(styleSingle.offset);
+    }
     m.styleUrls.addAll(_stringList(lib, args?.named['styleUrls'], meta, 'styleUrls'));
     final styleUrl = _namedString(args, 'styleUrl');
     if (styleUrl != null) m.styleUrls.add(styleUrl);

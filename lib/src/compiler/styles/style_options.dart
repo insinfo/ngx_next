@@ -1,0 +1,156 @@
+// Stylesheet options of a build: the Angular CLI application builder's
+// `inlineStyleLanguage` and `stylePreprocessorOptions` (`includePaths` and
+// `sass.{silence,fatal,future}Deprecations`).
+import 'dart:convert';
+import 'dart:io';
+
+import '../../sass/sass.dart' show Deprecation, Version;
+
+/// The language of a stylesheet (Angular CLI `inlineStyleLanguage` values).
+enum StyleLanguage {
+  css,
+  scss,
+
+  /// The indented Sass syntax.
+  sass,
+
+  /// Less: recognized so it can be reported as unsupported.
+  ///
+  /// TODO(styles): Less stylesheets (the Angular CLI compiles them with the
+  /// `less` npm package); ngx has no Less compiler.
+  less;
+
+  /// The language named [value] (`css`, `scss`, `sass` or `less`), or null.
+  static StyleLanguage? tryParse(String value) {
+    for (final l in values) {
+      if (l.name == value) return l;
+    }
+    return null;
+  }
+
+  /// The language of a stylesheet file by its extension, as the Angular CLI
+  /// selects the stylesheet plugin (`.scss`, `.sass`, `.less`; anything else
+  /// is CSS).
+  static StyleLanguage forPath(String path) {
+    final dot = path.lastIndexOf('.');
+    final slash = path.lastIndexOf(RegExp(r'[/\\]'));
+    if (dot <= slash + 1) return css;
+    return switch (path.substring(dot + 1).toLowerCase()) {
+      'scss' => scss,
+      'sass' => sass,
+      'less' => less,
+      _ => css,
+    };
+  }
+
+  /// Whether stylesheets of this language are compiled by Sass.
+  bool get isSass => this == scss || this == sass;
+}
+
+/// How component and global stylesheets are preprocessed.
+///
+/// Everything here changes the CSS a build produces, so it is all part of
+/// [cacheKey] (for build caches keyed on the build options).
+class StyleOptions {
+  /// Options with Angular CLI's defaults. [sassPath] defaults to the
+  /// `SASS_PATH` environment variable (see [sassPath]).
+  StyleOptions({
+    this.inlineStyleLanguage = StyleLanguage.css,
+    this.includePaths = const [],
+    this.silenceDeprecations = const [],
+    this.fatalDeprecations = const [],
+    this.futureDeprecations = const [],
+    String? sassPath,
+  }) : sassPath = sassPath ?? Platform.environment['SASS_PATH'] {
+    // Fails early (and in one place) on unknown deprecation ids.
+    _deprecations(silenceDeprecations, 'silenceDeprecations');
+    _deprecations(fatalDeprecations, 'fatalDeprecations', allowVersions: true);
+    _deprecations(futureDeprecations, 'futureDeprecations');
+  }
+
+  /// The language of inline `styles` (and of `<style>` elements of inline
+  /// templates), Angular CLI `inlineStyleLanguage` (default `css`).
+  final StyleLanguage inlineStyleLanguage;
+
+  /// Extra Sass load paths (Angular CLI
+  /// `stylePreprocessorOptions.includePaths`), absolute or relative to the
+  /// package root.
+  final List<String> includePaths;
+
+  /// Sass deprecation ids that are not reported
+  /// (`stylePreprocessorOptions.sass.silenceDeprecations`).
+  final List<String> silenceDeprecations;
+
+  /// Sass deprecation ids (or Dart Sass versions, for every deprecation of
+  /// that version) reported as errors
+  /// (`stylePreprocessorOptions.sass.fatalDeprecations`).
+  final List<String> fatalDeprecations;
+
+  /// Future Sass deprecation ids opted into
+  /// (`stylePreprocessorOptions.sass.futureDeprecations`).
+  final List<String> futureDeprecations;
+
+  /// The `SASS_PATH` load paths (separated by `;` on Windows, `:`
+  /// elsewhere); by default the environment variable when these options were
+  /// created. Dart Sass adds them as load paths after the include paths, as
+  /// it does under the Angular CLI (the compiler does it with an importer
+  /// that reads through its file access instead, see `StylesheetCompiler`).
+  /// Relative directories resolve against the package root, like
+  /// [includePaths] (Dart Sass resolves them against the working directory,
+  /// which is the package root when ngx is run from it).
+  final String? sassPath;
+
+  Set<Deprecation> get silencedDeprecations => _deprecations(silenceDeprecations, 'silenceDeprecations');
+  Set<Deprecation> get fatalDeprecationSet => _deprecations(fatalDeprecations, 'fatalDeprecations', allowVersions: true);
+  Set<Deprecation> get futureDeprecationSet => _deprecations(futureDeprecations, 'futureDeprecations');
+
+  /// A string identifying everything in these options that affects
+  /// compiled CSS.
+  String get cacheKey => jsonEncode({
+        'inlineStyleLanguage': inlineStyleLanguage.name,
+        'includePaths': includePaths,
+        'silenceDeprecations': silenceDeprecations,
+        'fatalDeprecations': fatalDeprecations,
+        'futureDeprecations': futureDeprecations,
+        'SASS_PATH': sassPath,
+      });
+
+  /// A copy with the given fields replaced.
+  StyleOptions copyWith({
+    StyleLanguage? inlineStyleLanguage,
+    List<String>? includePaths,
+    List<String>? silenceDeprecations,
+    List<String>? fatalDeprecations,
+    List<String>? futureDeprecations,
+  }) =>
+      StyleOptions(
+        inlineStyleLanguage: inlineStyleLanguage ?? this.inlineStyleLanguage,
+        includePaths: includePaths ?? this.includePaths,
+        silenceDeprecations: silenceDeprecations ?? this.silenceDeprecations,
+        fatalDeprecations: fatalDeprecations ?? this.fatalDeprecations,
+        futureDeprecations: futureDeprecations ?? this.futureDeprecations,
+        sassPath: sassPath,
+      );
+
+  static Set<Deprecation> _deprecations(List<String> ids, String option, {bool allowVersions = false}) {
+    final out = <Deprecation>{};
+    for (final id in ids) {
+      final d = Deprecation.fromId(id);
+      if (d != null) {
+        out.add(d);
+        continue;
+      }
+      if (allowVersions) {
+        try {
+          out.addAll(Deprecation.forVersion(Version.parse(id)));
+          continue;
+        } on FormatException {
+          // Reported below.
+        }
+      }
+      throw FormatException('Unknown Sass deprecation "$id" in $option '
+          '(see https://sass-lang.com/documentation/js-api/interfaces/deprecations/).');
+    }
+    return out;
+  }
+}

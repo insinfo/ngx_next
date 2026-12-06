@@ -1,6 +1,7 @@
 /// The ngx command line tool.
 ///
 ///   ngx build [--root <dir>] [-v] [--no-cache]  compile templates into *.ngx.dart files
+///     [--inline-style-language css|scss|sass] [--style-include-path <dir>]...
 ///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
 ///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes
@@ -13,10 +14,13 @@
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
+import 'package:ngx_next/src/cli/global_styles.dart' show isGeneratedCss;
 import 'package:ngx_next/src/cli/extract_i18n.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
+import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/cli/serve.dart';
+import 'package:ngx_next/src/compiler/styles/style_options.dart' show StyleOptions;
 import 'package:ngx_next/src/language_server/language_server.dart';
 import 'package:ngx_next/src/localize/tools/diagnostics.dart';
 
@@ -38,6 +42,12 @@ Options:
   -v, --verbose  Verbose output.
   --no-cache     Neither read nor write the build cache (.dart_tool/ngx/build_cache.bin,
                  which lets a build only recompile what changed since the last one).
+
+Styles (build, watch; defaults from ngx.json, see README):
+  --inline-style-language <css|scss|sass>  Language of inline component styles
+                                 (default: css).
+  --style-include-path <dir>     Extra Sass load path (relative to the package root);
+                                 repeat for more.
 
 i18n (build, watch):
   --translation <locale>=<file>  Inline the translations of <file> (XLIFF 1.2/2.0, XTB,
@@ -110,9 +120,16 @@ Future<void> main(List<String> args) async {
     exitCode = 64;
     return;
   }
+  final StyleOptionsOrError styles = _styleOptions(root.path, args);
+  if (styles.error != null) {
+    stderr.writeln('ngx: ${styles.error}');
+    exitCode = 64;
+    return;
+  }
   final options = BuildOptions(
     root: root,
     verbose: verbose,
+    styles: styles.options,
     translations: translations,
     missingTranslation: missingTranslation ?? DiagnosticHandlingStrategy.warning,
     useCache: !args.contains('--no-cache'),
@@ -141,6 +158,12 @@ Future<void> main(List<String> args) async {
             e.deleteSync();
             n++;
           }
+        } else if (e is File && e.path.endsWith('.css') && !e.path.contains('/.dart_tool/') && !e.path.contains('/node_modules/')) {
+          // Global stylesheets compiled from web/**/*.scss.
+          if (isGeneratedCss(e.readAsStringSync())) {
+            e.deleteSync();
+            n++;
+          }
         }
       }
       final cache = Builder.deleteCache(root);
@@ -148,5 +171,22 @@ Future<void> main(List<String> args) async {
     default:
       stderr.write('Unknown command "$command".\n\n$_usage');
       exitCode = 64;
+  }
+}
+
+typedef StyleOptionsOrError = ({StyleOptions? options, String? error});
+
+/// Stylesheet options: ngx.json overridden by the command line.
+StyleOptionsOrError _styleOptions(String root, List<String> args) {
+  final language = _optionValues(args, '--inline-style-language');
+  try {
+    return (
+      options: loadStyleOptions(root,
+          inlineStyleLanguage: language.isEmpty ? null : language.last,
+          includePaths: _optionValues(args, '--style-include-path')),
+      error: null,
+    );
+  } on FormatException catch (e) {
+    return (options: null, error: e.message);
   }
 }
