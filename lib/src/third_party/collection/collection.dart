@@ -1,0 +1,10 @@
+// Copyright (c) 2013, the Dart project authors.  Please see the AUTHORS file
+// for details. All rights reserved. Use of this source code is governed by a
+// BSD-style license that can be found in the LICENSE file.
+
+export 'src/equality.dart';
+export 'src/functions.dart';
+export 'src/iterable_extensions.dart';
+export 'src/queue_list.dart';
+export 'src/unmodifiable_wrappers.dart';
+export 'src/wrappers.dart';
