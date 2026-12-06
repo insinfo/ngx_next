@@ -543,12 +543,25 @@ class Program {
   /// Files of the root package that may contain components (lib/, web/, bin/, test/).
   static List<File> discoverSources(Directory root, {List<String> dirs = const ['lib', 'web', 'bin', 'test', 'example', 'benchmark']}) {
     final out = <File>[];
+    void walk(Directory dir) {
+      for (final e in dir.listSync(followLinks: false)) {
+        final name = e.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+        if (e is Directory) {
+          // Hidden directories (`.dart_tool`) and nested packages (an
+          // `example/` with its own pubspec.yaml, built on its own) are not
+          // part of the package.
+          if (name.startsWith('.') || File('${e.path}/pubspec.yaml').existsSync()) continue;
+          walk(e);
+        } else if (e is File && name.endsWith('.dart') && !name.endsWith('.ngx.dart')) {
+          out.add(e);
+        }
+      }
+    }
+
     for (final d in dirs) {
       final dir = Directory('${root.path}/$d');
-      if (!dir.existsSync()) continue;
-      for (final e in dir.listSync(recursive: true, followLinks: false)) {
-        if (e is File && e.path.endsWith('.dart') && !e.path.endsWith('.ngx.dart')) out.add(e);
-      }
+      if (!dir.existsSync() || File('${dir.path}/pubspec.yaml').existsSync()) continue;
+      walk(dir);
     }
     out.sort((a, b) => a.path.compareTo(b.path));
     return out;
