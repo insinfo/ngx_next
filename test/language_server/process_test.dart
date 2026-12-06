@@ -13,11 +13,25 @@ import 'package:test/test.dart';
 import 'support/lsp_test_client.dart';
 
 /// `dart test` runs from the package root.
-final fakeServer = File('test/language_server/support/fake_server_main.dart').absolute.path;
+final fakeServerSource = File('test/language_server/support/fake_server_main.dart').absolute.path;
 
 void main() {
   late Directory tmp;
   late LspTestClient client;
+
+  // The fake server compiled once to a kernel snapshot: spawning the source
+  // would compile the whole language server in every process (seconds under
+  // load), racing the request timeouts.
+  late Directory snapshotDir;
+  late String fakeServer;
+  setUpAll(() async {
+    snapshotDir = Directory.systemTemp.createTempSync('ngx_ls_snapshot_');
+    fakeServer = '${snapshotDir.path}/fake_server.dill';
+    final compile =
+        await Process.run(Platform.resolvedExecutable, ['compile', 'kernel', fakeServerSource, '-o', fakeServer]);
+    if (compile.exitCode != 0) fail('dart compile kernel failed:\n${compile.stdout}\n${compile.stderr}');
+  });
+  tearDownAll(() => snapshotDir.deleteSync(recursive: true));
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('ngx_ls_process_'));
 

@@ -24,6 +24,8 @@ test/compiler/e2e/fixture_defer/**/*.ngx.dart
 test/compiler/e2e/fixture_i18n/**/*.ngx.dart
 test/compiler/e2e/fixture_hydration/**/*.ngx.dart
 test/compiler/e2e/fixture_animations/**/*.ngx.dart
+test/compiler/e2e/fixture_compat/**/*.ngx.dart
+test/compiler/e2e/fixture_compat/**/*.template.dart
 test/devtools/fixture/**/*.ngx.dart
 
 # VS Code extension (editors/vscode) build output and dependencies

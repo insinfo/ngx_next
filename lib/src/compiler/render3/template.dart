@@ -24,6 +24,7 @@ import '../parse_util.dart' show ParseError;
 import '../schema/dom_element_schema_registry.dart'
     show DomElementSchemaRegistry;
 import '../template_parser/binding_parser.dart' show BindingParser;
+import 'angular_dart_dialect.dart' show angularDartTemplateNodes;
 import 'r3_ast.dart' as t;
 import 'r3_template_transform.dart' show Render3ParseOptions, htmlAstToRender3Ast;
 
@@ -44,6 +45,7 @@ class ParseTemplateOptions {
     this.collectCommentNodes,
     this.enableBlockSyntax,
     this.enableLetSyntax,
+    this.angularDart = false,
   });
 
   /// Include whitespace nodes in the parsed output.
@@ -130,6 +132,12 @@ class ParseTemplateOptions {
 
   /// Whether the `@let` syntax is enabled.
   final bool? enableLetSyntax;
+
+  /// Parses an AngularDart template (ngx_next extension, see
+  /// `angular_dart_dialect.dart`): no blocks, `@let` or ICU expressions,
+  /// `<template>` is `<ng-template>`, and whitespace is minimized as
+  /// AngularDart does unless [preserveWhitespaces].
+  final bool angularDart;
 }
 
 /// Parse a template into render3 `Node`s and additional metadata, with no other dependencies.
@@ -143,7 +151,7 @@ ParsedTemplate parseTemplate(
   ParseTemplateOptions options = const ParseTemplateOptions(),
 ]) {
   final preserveWhitespaces = options.preserveWhitespaces;
-  final bindingParser = makeBindingParser();
+  final bindingParser = makeBindingParser(namedArguments: options.angularDart);
   final htmlParser = HtmlParser();
   final parseResult = htmlParser.parse(
     template,
@@ -154,9 +162,9 @@ ParsedTemplate parseTemplate(
       escapedString: options.escapedString,
       i18nNormalizeLineEndingsInICUs: options.i18nNormalizeLineEndingsInICUs,
       preserveLineEndings: options.preserveLineEndings,
-      tokenizeExpansionForms: true,
-      tokenizeBlocks: options.enableBlockSyntax ?? true,
-      tokenizeLet: options.enableLetSyntax ?? true,
+      tokenizeExpansionForms: !options.angularDart,
+      tokenizeBlocks: !options.angularDart && (options.enableBlockSyntax ?? true),
+      tokenizeLet: !options.angularDart && (options.enableLetSyntax ?? true),
     ),
   );
 
@@ -214,7 +222,9 @@ ParsedTemplate parseTemplate(
   rootNodes = i18nMetaResult.rootNodes;
   final i18nMetaErrors = i18nMetaResult.errors;
 
-  if (preserveWhitespaces != true) {
+  if (options.angularDart) {
+    rootNodes = angularDartTemplateNodes(rootNodes, preserveWhitespace: preserveWhitespaces == true);
+  } else if (preserveWhitespaces != true) {
     // Always preserve significant whitespace here because this is used to generate the `goog.getMsg`
     // and `$localize` calls which should retain significant whitespace in order to render the
     // correct output. We let this diverge from the message IDs generated earlier which might not
@@ -283,8 +293,8 @@ ParsedTemplate parseTemplate(
 final DomElementSchemaRegistry _elementRegistry = DomElementSchemaRegistry();
 
 /// Construct a `BindingParser` with a default configuration.
-BindingParser makeBindingParser() {
-  return BindingParser(Parser(Lexer()), _elementRegistry, []);
+BindingParser makeBindingParser({bool namedArguments = false}) {
+  return BindingParser(Parser(Lexer(), namedArguments: namedArguments), _elementRegistry, []);
 }
 
 /// Information about the template which was extracted during parsing.

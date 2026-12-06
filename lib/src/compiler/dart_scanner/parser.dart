@@ -33,6 +33,8 @@ const List<String> angularAnnotationNames = [
   'Pipe',
   'Injectable',
   'NgModule',
+  // AngularDart: `@GenerateInjector` on top-level variables.
+  'GenerateInjector',
 ];
 
 /// Cheap pre-filter: true if [source] contains `@Component`, `@Directive`,

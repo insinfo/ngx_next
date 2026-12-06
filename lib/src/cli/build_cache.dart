@@ -12,8 +12,8 @@
 //   string table: count, then (byte length, UTF-8 bytes) per string,
 //   files:     count, then (path, record) per file,
 //   libraries: count, then (uri, path + 1 or 0, shape?, deps, parts),
-//   outputs:   count, then (source path, library, generated?, diagnostics,
-//              translation diagnostics, resources),
+//   outputs:   count, then (source path, library, generated?, companion?,
+//              diagnostics, translation diagnostics, resources),
 //   styles:    count, then (source path, flags (failed, generated?,
 //              map?), generated?, map?, diagnostics, inputs).
 // Strings are string-table indices; a fingerprint is two little-endian
@@ -107,6 +107,11 @@ final class LibraryOutput {
   /// The generated file as the build left it (null when it has none).
   FileRecord? generated;
 
+  /// The generated `.template.dart` library of an AngularDart-dialect
+  /// library ([NgxCompiler.templatePathFor]), as the build left it (null
+  /// when it has none).
+  FileRecord? companion;
+
   /// Its diagnostics; null for a cached output until they are restored
   /// from [diagnosticRecords].
   List<NgxDiagnostic>? diagnostics;
@@ -182,7 +187,7 @@ final class BuildCacheData {
   static File cacheFile(Directory root) => File('${root.path}/.dart_tool/ngx/build_cache.bin');
 
   /// Bumped on any change of the format or of what it records.
-  static const int formatVersion = 3;
+  static const int formatVersion = 4;
 
   static const List<int> _magic = [0x4E, 0x47, 0x58, 0x42]; // NGXB
 
@@ -234,6 +239,13 @@ final class BuildCacheData {
         body
           ..uint(str(g) + 1)
           .._file(o.generated ?? FileRecord.unknown);
+        if (o.companion case final c?) {
+          body
+            ..uint(1)
+            .._file(c);
+        } else {
+          body.uint(0);
+        }
       } else {
         body.uint(0);
       }
@@ -335,6 +347,7 @@ final class BuildCacheData {
         final g = r.uint();
         final generatedPath = g == 0 ? null : strings[g - 1];
         final generated = g == 0 ? null : r.file();
+        final companion = g != 0 && r.uint() != 0 ? r.file() : null;
         final diagnostics = <DiagnosticRecord>[];
         for (var k = r.uint(); k > 0; k--) {
           final lib = uri();
@@ -354,8 +367,8 @@ final class BuildCacheData {
         }
         final translations = List<String>.generate(r.uint(), (_) => strings[r.uint()], growable: false);
         final resources = {for (var k = r.uint(); k > 0; k--) strings[r.uint()]};
-        outputs[path] =
-            LibraryOutput.cached(library, generatedPath, generated, diagnostics, translations, resources);
+        outputs[path] = LibraryOutput.cached(library, generatedPath, generated, diagnostics, translations, resources)
+          ..companion = companion;
       }
       final styles = <String, StyleOutput>{};
       for (var n = r.uint(); n > 0; n--) {

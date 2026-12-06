@@ -270,7 +270,10 @@ void main() {
       // Type constructors (Angular's TcbDirectiveCtorOp): witnesses of the
       // bound expressions in a branch never taken.
       expect(generated, contains('_ngx2.NgForOfNgTypeCtor(ngForOf: false ? (ctx.tasks).ngxWitness : null'));
-      expect(generated, contains('ngForTrackBy: false ? (ctx.byId).ngxWitness : null'));
+      // A method read by a binding is a tear-off cached in the view (`_toN`),
+      // the same function on every check.
+      final tearOff = RegExp(r'late final (_to\d+) = ctx\.byId;').firstMatch(generated)!.group(1)!;
+      expect(generated, contains('ngForTrackBy: false ? ($tearOff).ngxWitness : null'));
       expect(out[0], contains('created Repeat<Task>'));
       // A `dynamic` expression constrains nothing: instantiated to bounds.
       expect(out[0], contains('created Repeat<dynamic>'));

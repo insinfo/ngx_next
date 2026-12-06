@@ -329,6 +329,13 @@ the components, directives and pipes, and what only they use. Serve the part fil
 `ngx serve` handles them with dart2js; DDC (development) compiles one module per library, and dart2wasm
 (Dart 3.6) keeps deferred libraries in the main module, loaded with the application.
 
+### Migrating from AngularDart
+
+AngularDart applications (`ngdart`, `ngforms`, `ngrouter` and the `ngx_dart` forks) compile with ngx after an
+import rewrite (`package:ngdart/` → `package:ngx_next/compat/ngdart/`): their components keep AngularDart
+semantics and work next to Angular-style ones. See
+[Migrating from AngularDart](doc/migrating_from_angulardart.md).
+
 ## Project layout
 
 | Path | Contents |
