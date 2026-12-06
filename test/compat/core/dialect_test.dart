@@ -3,7 +3,7 @@
 // rendered with ngx_next's TestBed against the server DOM, next to
 // Angular-style (v22) components.
 import 'package:ngx_next/compat/ngdart/angular.dart';
-import 'package:ngx_next/core.dart' as ng show EnvironmentInjector, Injector;
+import 'package:ngx_next/core.dart' as ng show EnvironmentInjector, ExpressionChangedAfterItHasBeenCheckedError, Injector;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
@@ -195,6 +195,63 @@ class LogChild implements OnDestroy {
   directives: [NgIf, LogDir, LogChild],
 )
 class DestroyOrder {}
+
+// ----- host bindings on <template> -----
+
+@Directive(selector: '[marked]')
+class Marked {
+  Marked() {
+    all.add(this);
+  }
+
+  static final all = <Marked>[];
+
+  int reads = 0;
+
+  @HostBinding('class.marked')
+  bool get marked {
+    reads++;
+    return true;
+  }
+}
+
+@Directive(selector: 'template[marked]')
+class MarkedTemplate {}
+
+@Component(
+  selector: 'template-host-bindings',
+  template: '<template marked></template><div marked></div>',
+  directives: [Marked, MarkedTemplate],
+)
+class TemplateHostBindings {}
+
+// ----- binding checks -----
+
+class Box {
+  Box(this.n);
+  final int n;
+}
+
+@Directive(selector: '[sink]')
+class Sink {
+  @Input()
+  Object? sink;
+}
+
+@Component(
+  selector: 'unstable-bindings',
+  template: '<i [sink]="box"></i><i [sink]="list"></i><b>{{ count }}</b>',
+  directives: [Sink],
+)
+class UnstableBindings {
+  // A new object and a new list at each read.
+  Box get box => Box(1);
+  List<Object> get list => [1, 'a'];
+
+  int _count = 0;
+  bool changeCount = false;
+  int get count => changeCount ? _count++ : _count;
+}
 
 // ----- visibility -----
 
@@ -490,6 +547,27 @@ void main() {
       final f = TestBed.createComponent(DestroyOrderNgDef)..detectChanges();
       f.destroy();
       expect(destroyLog, ['embedded', 'child-view', 'inner', 'child', 'host', 'outer', 'after']);
+    });
+  });
+
+  group('host bindings', () {
+    test('the directives of a <template> have none, as in AngularDart', () {
+      Marked.all.clear();
+      final f = TestBed.createComponent(TemplateHostBindingsNgDef)..detectChanges();
+      expect(Marked.all, hasLength(2));
+      expect(Marked.all.first.reads, 0);
+      expect(Marked.all.last.reads, greaterThan(0));
+      expect(html(f, 'div'), '<div marked="" class="marked"></div>');
+    });
+  });
+
+  group('binding checks', () {
+    test('as in AngularDart dev mode: new objects and equal iterables pass, changed primitives throw', () {
+      final f = TestBed.createComponent(UnstableBindingsNgDef)..detectChanges();
+      f.detectChanges();
+      expect(text(f, 'b'), '0');
+      f.componentInstance.changeCount = true;
+      expect(() => f.detectChanges(), throwsA(isA<ng.ExpressionChangedAfterItHasBeenCheckedError>()));
     });
   });
 

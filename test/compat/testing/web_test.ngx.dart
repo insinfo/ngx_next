@@ -68,7 +68,7 @@ final class _BeforeChangeDetectionView extends ngx.ComponentView<BeforeChangeDet
     final r = renderer;
     final ctx = this.ctx;
     final v2 = 'Hello ${ngx.str(ctx.users.first)}!';
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }
@@ -113,7 +113,7 @@ final class _AngularLifecycleView extends ngx.ComponentView<AngularLifecycle> wi
     final r = renderer;
     final ctx = this.ctx;
     final v2 = ngx.str(ctx.value);
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }
@@ -158,7 +158,7 @@ final class _AngularInjectorView extends ngx.ComponentView<AngularInjector> with
     final r = renderer;
     final ctx = this.ctx;
     final v2 = ngx.str(ctx.value);
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }
@@ -207,7 +207,7 @@ final class _CounterView extends ngx.ComponentView<Counter> with ngxc.ViewCrashD
     final r = renderer;
     final ctx = this.ctx;
     final v4 = ngx.str(ctx.count);
-    if (ngx.bindingUpdated(_b3, v4)) {
+    if (ngxc.bindingUpdated(_b3, v4)) {
       r.setValue(_t2, v4);
       _b3 = v4;
     }
@@ -270,12 +270,12 @@ final class _TypedRefsView extends ngx.ComponentView<TypedRefs> with ngxc.ViewCr
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ngx.str(_r1.tagName.toLowerCase());
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngxc.bindingUpdated(_b5, v6)) {
       r.setValue(_t4, v6);
       _b5 = v6;
     }
     final v10 = ngx.str(ctx.remember(_r0, _r1));
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngxc.bindingUpdated(_b9, v10)) {
       r.setValue(_t8, v10);
       _b9 = v10;
     }

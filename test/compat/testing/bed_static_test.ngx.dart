@@ -33,7 +33,7 @@ final class _ExampleCompView extends ngx.ComponentView<ExampleComp> with ngxc.Vi
     final r = renderer;
     final ctx = this.ctx;
     final v2 = ngx.str(ctx.math.add(ctx.a, ctx.b));
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }

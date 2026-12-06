@@ -176,6 +176,16 @@ Each kind can use the other:
   superclasses and mixins are inherited.
 - A `@HostListener('click')` with no `args` passes the event to a method
   that takes one parameter.
+- As with ngcompiler, the directives of a `<template>` (for example a
+  `[foo]` directive on `<template foo>`) get neither their host bindings
+  nor their host listeners.
+- Change detection checks bindings as AngularDart did in dev mode: the
+  check pass that follows each change detection throws
+  `ExpressionChangedAfterItHasBeenCheckedError` only when a primitive
+  value (`null`, `bool`, `num`, `String`) or an element of an iterable
+  changed. A getter that returns a new object on each read
+  (`[ctx]="context"` with `Context get context => Context(...)`) does not
+  throw.
 - Lifecycle hooks:
   - `AfterChanges` (`ngAfterChanges()`) runs after the inputs of a change
     detection pass are set, before `ngOnInit` and `ngDoCheck`;

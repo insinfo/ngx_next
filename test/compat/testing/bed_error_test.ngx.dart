@@ -262,7 +262,7 @@ final class _CatchInChangeDetectionView extends ngx.ComponentView<CatchInChangeD
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.value;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngxc.bindingUpdated(_b2, v3)) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.trueToError = v3;
@@ -352,7 +352,7 @@ final class _NoExceptionsSwallowedTestView extends ngx.ComponentView<NoException
     final r = renderer;
     final ctx = this.ctx;
     final v3 = 'Hello ${ngx.str(ctx.name)}';
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngxc.bindingUpdated(_b2, v3)) {
       r.setValue(_t1, v3);
       _b2 = v3;
     }

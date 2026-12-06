@@ -64,7 +64,7 @@ final class _BeforeChangeDetectionView extends ngx.ComponentView<BeforeChangeDet
     final r = renderer;
     final ctx = this.ctx;
     final v2 = 'Hello ${ngx.str(ctx.users.first)}!';
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }
