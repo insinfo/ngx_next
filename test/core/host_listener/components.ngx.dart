@@ -178,6 +178,20 @@ final class _HostListenerAppView extends ngx.ComponentView<HostListenerApp> {
     addDirective(_dr30 = ngx.DirectiveRef(_d29, e22, this, _ngx14.FormGroupDirectiveNgDef.hostBindings?.call()));
     final sub33 = _d29.ngSubmit.listen(outputListener(e22, 'ngSubmit', ($event) { ctx.submits = (ctx.submits + 1); }));
     addCleanup(() { sub33.cancel(); });
+    final e34 = appendElementWithAttributes(nr, host, 'button', const ['id', 'tpl-call-false']);
+    listen(e34, 'click', ($event) => ctx.no());
+    final e35 = appendElementWithAttributes(nr, host, 'button', const ['id', 'tpl-literal-false']);
+    listen(e35, 'click', ($event) => false);
+    final e36 = appendElementWithAttributes(nr, host, 'button', const ['id', 'tpl-assign-false']);
+    listen(e36, 'click', ($event) => ctx.flag = false);
+    final e37 = appendElementWithAttributes(nr, host, 'button', const ['id', 'tpl-member-false']);
+    listen(e37, 'click', ($event) => ctx.flag);
+    final e38 = appendElementWithAttributes(nr, host, 'button', const ['id', 'tpl-call-true']);
+    listen(e38, 'click', ($event) => ctx.yes());
+    final e39 = appendElementWithAttributes(nr, host, 'button', const ['id', 'tpl-call-void']);
+    listen(e39, 'click', ($event) => ctx.count());
+    final e40 = appendElementWithAttributes(nr, host, 'button', const ['id', 'tpl-chain']);
+    listen(e40, 'click', ($event) { ctx.count(); ctx.no(); });
   }
 
   @override
@@ -208,15 +222,17 @@ const HostListenerAppNgDef = ngx.ComponentDef<HostListenerApp>(
   selector: 'host-listener-app',
   factory: _HostListenerApp$factory,
   template: _HostListenerAppView.new,
-  id: 'c628496052',
+  id: 'c1302420464',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostListenerApp$debugInfo : null,
 );
-const _HostListenerApp$debugInfo = ngx.ClassDebugInfo(className: 'HostListenerApp', filePath: 'test/core/host_listener/components.dart', lineNumber: 36, properties: _HostListenerApp$debugProps);
+const _HostListenerApp$debugInfo = ngx.ClassDebugInfo(className: 'HostListenerApp', filePath: 'test/core/host_listener/components.dart', lineNumber: 43, properties: _HostListenerApp$debugProps);
 List<ngx.DebugProperty> _HostListenerApp$debugProps() {
   return [
     ngx.DebugProperty('submits', (o) => (o as HostListenerApp).submits, write: (o, v) { (o as HostListenerApp).submits = ngx.typedValue(v); }),
+    ngx.DebugProperty('flag', (o) => (o as HostListenerApp).flag, write: (o, v) { (o as HostListenerApp).flag = ngx.typedValue(v); }),
+    ngx.DebugProperty('clicks', (o) => (o as HostListenerApp).clicks, write: (o, v) { (o as HostListenerApp).clicks = ngx.typedValue(v); }),
     ngx.DebugProperty('group', (o) => (o as HostListenerApp).group),
   ];
 }

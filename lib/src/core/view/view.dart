@@ -2720,6 +2720,23 @@ abstract class EmbeddedView<P extends View> extends View {
   Object? get declarationComponent => declaration.declarationComponent;
 }
 
+/// An embedded view whose template only creates static nodes (elements
+/// with static attributes, text): generated code gives it a creation
+/// function instead of a view class of its own (Angular's template
+/// functions).
+final class StaticEmbeddedView extends EmbeddedView<View> {
+  StaticEmbeddedView(super.declaration, this._create, [this._declarationInjector]);
+
+  final void Function(StaticEmbeddedView view, Renderer nr) _create;
+  final Injector? _declarationInjector;
+
+  @override
+  Injector get declarationInjector => _declarationInjector ?? super.declarationInjector;
+
+  @override
+  void createView() => _create(this, nodeRenderer);
+}
+
 /// An anchor (comment node) after which views are inserted. Port of the
 /// LContainer + ViewContainerRef behaviour.
 class ViewContainer {
