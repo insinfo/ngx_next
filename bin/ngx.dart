@@ -186,7 +186,8 @@ Future<void> main(List<String> args) async {
           checker: checker,
           sdk: sdkDir.isEmpty ? null : DartSdk.detect(override: sdkDir.last),
           fatalWarnings: args.contains('--fatal-warnings'),
-          verbose: verbose);
+          verbose: verbose,
+          analysisCache: _optionValues(args, '--analysis-cache').lastOrNull);
       for (final d in result.diagnostics) {
         (d.isError ? stderr : stdout).writeln(d.format());
       }
