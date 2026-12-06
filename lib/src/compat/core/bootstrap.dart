@@ -7,7 +7,8 @@
 // detection (every task of the Angular zone ends with an application tick),
 // provides `NgZone`, `ApplicationRef`, `ExceptionHandler`, `ComponentLoader`
 // and `appId`, and creates the user's injector (`createInjector`, usually a
-// generated `<name>$Injector`) under the application's injector.
+// generated `<name>$Injector`) under the application's injector (see
+// application.dart).
 library;
 
 import 'dart:async';
@@ -16,16 +17,12 @@ import 'package:web/web.dart' as web;
 
 import '../../common/location/injectables.dart' show ensureLocationInjectables;
 import '../../core/application_ref.dart';
-import '../../core/di/injector.dart' as core;
-import '../../core/view/view.dart' show ErrorHandler;
 import '../../core/zone/ng_zone.dart' as ngzone show NgZone;
-import '../../core/zone/ng_zone_scheduling.dart' show provideZoneChangeDetection;
 import '../../platform/browser/bootstrap.dart' show browserPlatformProviders, requestAnimationFrameScheduler;
 import '../../platform/browser/dom_renderer.dart' show DomRenderer;
-import 'application_tokens.dart';
+import 'application.dart';
 import 'di.dart';
 import 'linker.dart';
-import 'zone.dart';
 
 /// Starts the application: creates the root component of [componentFactory]
 /// in the element matching its selector (appended to `document.body` when
@@ -46,7 +43,7 @@ Future<ComponentRef<T>> runAppAsync<T extends Object>(
   final app = _createApplication();
   final zone = app.injector.get<ngzone.NgZone>(ngzone.NgZone);
   return zone.run(() {
-    final injector = _userInjector(app, createInjector);
+    final injector = createUserInjector(app, createInjector);
     return beforeComponentCreated(injector).then((_) => zone.run(() => _create(app, componentFactory, injector)));
   });
 }
@@ -63,26 +60,14 @@ ApplicationRef _createApplication() {
     frameScheduler: requestAnimationFrameScheduler,
     providers: [
       ...browserPlatformProviders(renderer),
-      provideZoneChangeDetection(),
-      // ngdart's `minimalApp()` (bootstrap/modules.dart).
-      core.ValueProvider(appId, _randomAppId()),
-      const core.ValueProvider(ComponentLoader, ComponentLoader()),
-      const core.ValueProvider(ExceptionHandler, ExceptionHandler()),
-      core.FactoryProvider(ErrorHandler, () => _ExceptionHandlerBridge()),
+      ...compatApplicationProviders(),
     ],
   );
 }
 
 ComponentRef<T> _bootstrap<T extends Object>(
         ApplicationRef app, ComponentFactory<T> factory, InjectorFactory createInjector) =>
-    _create(app, factory, _userInjector(app, createInjector));
-
-Injector _userInjector(ApplicationRef app, InjectorFactory createInjector) {
-  final injector = createInjector(Injector(app.injector));
-  final bridge = app.errorHandler;
-  if (bridge is _ExceptionHandlerBridge) bridge.injector = injector;
-  return injector;
-}
+    _create(app, factory, createUserInjector(app, createInjector));
 
 ComponentRef<T> _create<T extends Object>(ApplicationRef app, ComponentFactory<T> factory, Injector injector) {
   // ngdart's `ApplicationRef.bootstrap` replaces the element matching the
@@ -94,24 +79,6 @@ ComponentRef<T> _create<T extends Object>(ApplicationRef app, ComponentFactory<T
     web.document.body!.append(host as web.Node);
   }
   return ComponentRef<T>(app.bootstrap<T>(factory.def, hostElement: host, environmentInjector: injector));
-}
-
-/// The ngx_next `ErrorHandler` of AngularDart applications: reports to the
-/// `ExceptionHandler` of the user's injector (which may replace it).
-class _ExceptionHandlerBridge extends ErrorHandler {
-  Injector? injector;
-
-  @override
-  void handleError(Object error, [StackTrace? stackTrace]) {
-    final handler = injector?.get(ExceptionHandler, null) as ExceptionHandler? ?? const ExceptionHandler();
-    handler(error, stackTrace);
-  }
-}
-
-String _randomAppId() {
-  final random = DateTime.now().microsecondsSinceEpoch;
-  final codes = [for (var i = 0; i < 3; i++) 97 + (random >> (i * 5)) % 26];
-  return String.fromCharCodes(codes);
 }
 
 String _tagFromSelector(String selector) {
