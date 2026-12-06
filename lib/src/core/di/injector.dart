@@ -187,12 +187,28 @@ class _Marker {
 
 /// Port of Angular's `R3Injector`: a module-level ("environment") injector.
 class EnvironmentInjector extends Injector implements DestroyRef {
-  EnvironmentInjector(List<Object> providers, this.parent, {this.name, this.scopes = const {}}) {
+  /// When [runEnvironmentInitializers] is false the [EnvironmentInitializer]s
+  /// run on [resolveInjectorInitializers] instead (applications run them
+  /// inside their `NgZone`, which the injector itself provides).
+  EnvironmentInjector(List<Object> providers, this.parent,
+      {this.name, this.scopes = const {}, bool runEnvironmentInitializers = true}) {
     _records[EnvironmentInjector] = _Record(null)..value = this;
     _records[Injector] = _Record(null)..value = this;
     _records[DestroyRef] = _Record(null)..value = this;
     final initializers = <EnvironmentInitializer>[];
     _processProviders(providers, initializers);
+    _initializers = initializers;
+    if (runEnvironmentInitializers) resolveInjectorInitializers();
+  }
+
+  List<EnvironmentInitializer>? _initializers;
+
+  /// Runs the [EnvironmentInitializer]s once (Angular's
+  /// `R3Injector.resolveInjectorInitializers`).
+  void resolveInjectorInitializers() {
+    final initializers = _initializers;
+    if (initializers == null) return;
+    _initializers = null;
     final previous = setCurrentInjector(this);
     try {
       for (final init in initializers) {
