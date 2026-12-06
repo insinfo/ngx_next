@@ -143,6 +143,8 @@ class FakeEvent implements DomEvent {
 
   @override
   num? get clientY => null;
+  @override
+  int? get button => null;
 
   bool _defaultPrevented = false;
 

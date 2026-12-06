@@ -5,6 +5,7 @@ import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/signals/signals.dart';
 import 'package:ngx_next/src/core/view/view.dart';
 import 'package:ngx_next/src/router/router_library.dart';
+import 'package:ngx_next/src/testing/server_test_platform.dart' show TestDomEvent;
 import 'package:test/test.dart';
 
 import 'helpers.dart';
@@ -38,6 +39,24 @@ void main() {
       await t.advance();
       expect(t.location.path(), '/team/33/simple');
       expect(t.text, 'linksimple');
+      t.destroy();
+    });
+
+    test('handleClick reads the mouse button of the click event', () async {
+      final t = await createTestApp([
+        Route(path: 'a', component: linkCmp([LinkPart('link', configure: (l, c) => l.routerLink = '/b')])),
+        Route(path: 'b', component: simpleCmp),
+      ]);
+      await t.navigateByUrl('/a');
+      final link = (t.rootCmp.outlets.single.component! as TCmp).links.single;
+      // A middle click keeps the browser's default (open in a new tab).
+      expect(link.handleClick(TestDomEvent('click', button: 1)), isTrue);
+      await t.advance();
+      expect(t.location.path(), '/a');
+      // A main-button click (or a synthetic click without a button) navigates.
+      expect(link.handleClick(TestDomEvent('click', button: 0)), isFalse);
+      await t.advance();
+      expect(t.location.path(), '/b');
       t.destroy();
     });
 
