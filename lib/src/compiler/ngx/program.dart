@@ -203,44 +203,183 @@ class Program {
   }
 
   /// Invalidates the libraries whose sources [changed] (created, edited or
-  /// deleted) and returns every loaded library that can observe the change:
-  /// those reaching a changed library through imports, exports or parts.
-  /// Only their derived namespaces are dropped; the rest of the program
-  /// (and its scanned sources) is kept.
+  /// deleted) and returns what the change can affect.
+  ///
+  /// Every loaded library reaching a changed library through imports,
+  /// exports or parts loses its derived namespaces ([Invalidation.stale]);
+  /// the rest of the program (and its scanned sources) is kept.
   ///
   /// Everything the compiler derives for a library (namespaces, metadata,
-  /// generated code) only depends on the libraries it reaches through its
-  /// directives, so the returned set is exactly what must be recompiled.
-  ///
-  /// TODO(compiler): like ngtsc's semantic dependency graph, skip the
-  /// dependents of a library whose observable shape (declarations, members,
-  /// annotations, directives) did not change, e.g. after an edit inside a
-  /// function body of a library every component imports.
-  Set<Uri> invalidateChanged(Iterable<Uri> changed) {
+  /// generated code) only depends on its own source and on the *shape* of
+  /// the libraries it reaches ([shapeOf]: directives, declarations,
+  /// signatures, field initializers, annotations — not function bodies).
+  /// Like ngtsc's semantic dependency graph, a changed library whose shape
+  /// is unchanged (an edit inside a function body) therefore only needs to
+  /// be recompiled itself; its dependents are recompiled only when the
+  /// shape changed ([Invalidation.recompile]).
+  Invalidation invalidateChanged(Iterable<Uri> changed) {
     final dependents = <Uri, List<Uri>>{};
+    final partOwners = <Uri, List<Uri>>{};
     for (final lib in libraries) {
-      for (final dep in directDependencies(lib)) {
-        (dependents[dep] ??= []).add(lib.uri);
+      for (final d in lib.info.directives) {
+        if (d.kind == DartDirectiveKind.library || d.kind == DartDirectiveKind.partOf) continue;
+        final targets = [
+          canonicalize(resolveDirective(lib, d.uri)),
+          for (final c in d.configurations) canonicalize(resolveDirective(lib, c.uri)),
+        ];
+        for (final t in targets) {
+          (dependents[t] ??= []).add(lib.uri);
+          if (d.kind == DartDirectiveKind.part) (partOwners[t] ??= []).add(lib.uri);
+        }
       }
     }
-    final affected = <Uri>{};
-    final queue = [for (final u in changed) canonicalize(u)];
-    while (queue.isNotEmpty) {
-      final u = queue.removeLast();
-      if (!affected.add(u)) continue;
-      final ds = dependents[u];
-      if (ds != null) queue.addAll(ds);
+    final changedUris = {for (final u in changed) canonicalize(u)};
+
+    // The units whose source changed: a part's changes are its library's.
+    final units = <Uri>{};
+    for (final u in changedUris) {
+      final owners = partOwners[u];
+      if (owners != null && owners.isNotEmpty) {
+        units.addAll(owners);
+      } else {
+        units.add(u);
+      }
     }
-    for (final u in changed) {
+    final before = <Uri, String?>{for (final u in units) u: _unitShape(u)};
+
+    Set<Uri> reachingAny(Iterable<Uri> roots) {
+      final out = <Uri>{};
+      final queue = [...roots];
+      while (queue.isNotEmpty) {
+        final u = queue.removeLast();
+        if (!out.add(u)) continue;
+        final ds = dependents[u];
+        if (ds != null) queue.addAll(ds);
+      }
+      return out;
+    }
+
+    final stale = reachingAny(changedUris);
+    for (final u in changedUris) {
       _libraries.remove(canonicalize(u));
     }
-    for (final u in affected) {
+    for (final u in stale) {
       final l = _libraries[u];
       if (l == null) continue;
       l._declarations = null;
       l._exportNamespace = null;
     }
-    return affected;
+
+    final recompile = <Uri>{...changedUris, ...units};
+    final shapeChanged = [
+      for (final u in units)
+        if (before[u] == null || before[u] != _unitShape(u)) u,
+    ];
+    recompile.addAll(reachingAny(shapeChanged));
+    return Invalidation(stale, recompile);
+  }
+
+  /// The shape of the library [uri] with its parts, or null when it does not
+  /// exist (loading it if needed).
+  String? _unitShape(Uri uri) {
+    final lib = load(uri);
+    if (lib == null) return null;
+    final b = StringBuffer(shapeOf(lib));
+    if (!lib.isPart) {
+      for (final part in partsOf(lib)) {
+        b
+          ..write('\x00part\x00')
+          ..write(shapeOf(part));
+      }
+    }
+    return b.toString();
+  }
+
+  /// What other libraries can observe of [lib]: its directives, top-level
+  /// declarations, class headers, members and signatures, field and
+  /// variable initializers, annotations, doc comments and scan errors —
+  /// everything except function and method bodies and source positions.
+  static String shapeOf(LibraryNode lib) {
+    final src = lib.source;
+    final info = lib.info;
+    final b = StringBuffer();
+    void text(int start, int end) {
+      b
+        ..write(src.substring(start, end))
+        ..write('\x00');
+    }
+
+    void annotations(List<DartAnnotation> list) {
+      for (final a in list) {
+        text(a.offset, a.end);
+      }
+    }
+
+    void parameters(List<DartParameter> list) {
+      b.write('(');
+      for (final p in list) {
+        annotations(p.annotations);
+        text(p.offset, p.end);
+        b.write(p.isNamed
+            ? 'n'
+            : p.isOptionalPositional
+                ? 'o'
+                : 'p');
+      }
+      b.write(')');
+    }
+
+    void method(String? doc, List<DartAnnotation> anns, String kind, bool isStatic, bool isAbstract, bool isExternal,
+        String? returnType, String name, String? typeParameters, List<DartParameter> params, String? asyncModifier) {
+      b.write('$doc\x00');
+      annotations(anns);
+      b.write('$kind $isStatic $isAbstract $isExternal $returnType $name $typeParameters');
+      parameters(params);
+      b.write('$asyncModifier\x00');
+    }
+
+    b.write('library ${info.libraryName}\x00');
+    for (final d in info.directives) {
+      annotations(d.annotations);
+      text(d.offset, d.end);
+    }
+    for (final c in info.classes) {
+      b.write('class ${c.docComment}\x00');
+      annotations(c.annotations);
+      text(c.offset, c.bodyOffset);
+      for (final v in c.enumValues) {
+        text(v.offset, v.end);
+      }
+      for (final f in c.fields) {
+        b.write('${f.docComment}\x00');
+        text(f.offset, f.end);
+      }
+      for (final k in c.constructors) {
+        // Constructors are kept whole: initializer lists and redirections
+        // are part of what const evaluation and DI factories observe.
+        b.write('${k.docComment}\x00');
+        text(k.offset, k.end);
+      }
+      for (final m in c.methods) {
+        method(m.docComment, m.annotations, m.kind.name, m.isStatic, m.isAbstract, m.isExternal, m.returnType, m.name,
+            m.typeParameters, m.parameters, m.asyncModifier);
+      }
+    }
+    for (final v in info.variables) {
+      b.write('${v.docComment}\x00');
+      text(v.offset, v.end);
+    }
+    for (final f in info.functions) {
+      method(f.docComment, f.annotations, f.kind.name, false, false, f.isExternal, f.returnType, f.name,
+          f.typeParameters, f.parameters, f.asyncModifier);
+    }
+    for (final t in info.typedefs) {
+      text(t.offset, t.end);
+    }
+    for (final e in info.errors) {
+      b.write('error ${e.message}\x00');
+    }
+    return b.toString();
   }
 
   Uri resolveDirective(LibraryNode from, String uri) {
@@ -368,4 +507,17 @@ class Program {
     out.sort((a, b) => a.path.compareTo(b.path));
     return out;
   }
+}
+
+/// The result of [Program.invalidateChanged].
+class Invalidation {
+  Invalidation(this.stale, this.recompile);
+
+  /// Libraries whose derived data (namespaces, metadata) was dropped: every
+  /// library reaching a changed one.
+  final Set<Uri> stale;
+
+  /// Libraries whose generated code may differ: the changed ones, plus the
+  /// libraries reaching a changed library whose shape changed.
+  final Set<Uri> recompile;
 }
