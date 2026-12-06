@@ -261,9 +261,10 @@ class TemplateTypes {
       return dynamicType;
     }
     if (owner is t.BoundaryErrorBlock) {
-      // TODO(ngx): type `@boundary` error context variables once ngx
-      // generates typed error contexts for them.
-      return dynamicType;
+      // The generated `@error` views read them from `BoundaryErrorContext`:
+      // `$error` is the caught `Object` (Angular types it `Error`; Dart can
+      // throw any non-null value), `$reset` a `void Function()`.
+      return v.value == r'$reset' ? const FunctionType(voidType, []) : ts.coreType('Object');
     }
     if (owner is t.Template) return _templateVariableType(owner, v);
     return dynamicType;

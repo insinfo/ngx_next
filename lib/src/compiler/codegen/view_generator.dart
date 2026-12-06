@@ -39,8 +39,10 @@ import '../render3/util.dart' show createCssSelectorFromNode;
 import '../schema/dom_element_schema_registry.dart';
 import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespaceCssVariables;
 import 'code_writer.dart';
+import 'defer_usage.dart' as defer_usage;
 import 'expression_translator.dart';
 
+part 'boundary_codegen.dart';
 part 'i18n_codegen.dart';
 
 /// Styles of a component compiled for its effective encapsulation.
@@ -194,6 +196,7 @@ class ViewGenerator implements TemplateCompiler {
     if (n is t.IfBlock) return [for (final b in n.branches) b.children];
     if (n is t.SwitchBlock) return [for (final g in n.groups) g.children];
     if (n is t.ForLoopBlock) return [n.children, if (n.empty != null) n.empty!.children];
+    if (n is t.BoundaryBlock) return [n.children, for (final e in n.errorBlocks) e.children];
     if (n is t.DeferredBlock) {
       return [
         n.children,
@@ -303,6 +306,13 @@ class ViewGenerator implements TemplateCompiler {
       return 'Selector of a component that uses ViewEncapsulation.ShadowDom must contain a hyphen.';
     }
     return null;
+  }
+
+  @override
+  DeferUsage? analyzeDeferUsage(ComponentMeta meta, CompilationScope scope) {
+    final info = _template(meta, <NgxDiagnostic>[]);
+    if (info == null || !info.text.contains('@defer')) return null;
+    return defer_usage.analyzeDeferUsage(info.parsed.nodes, scope);
   }
 
   /// `<ng-content>` selectors of [m], for slot assignment in parents.
@@ -659,7 +669,7 @@ class _Component {
   }
 }
 
-enum _ViewKind { component, embedded, forItem, template }
+enum _ViewKind { component, embedded, forItem, template, boundaryError }
 
 /// A template-local name (reference, template variable, `@let`, `@if`
 /// alias, `@for` item) declared by a view.
@@ -931,6 +941,8 @@ class _View {
         return 'ngx.ForView<$p, Object?>';
       case _ViewKind.template:
         return 'ngx.TemplateView<$p, Object?>';
+      case _ViewKind.boundaryError:
+        return 'ngx.BoundaryErrorView<$p>';
     }
   }
 
@@ -943,6 +955,7 @@ class _View {
       case _ViewKind.forItem:
         return '$className(super.declaration, super.\$implicit, super.index, super.count);';
       case _ViewKind.template:
+      case _ViewKind.boundaryError:
         return '$className(super.declaration, super.context);';
     }
   }
@@ -1048,9 +1061,10 @@ class _View {
       _deferBlock(n, parent, inj);
     } else if (n is t.Icu) {
       _i18nIcu(n, parent, inj);
-    } else if (n is t.ContentBlock || n is t.BoundaryBlock) {
-      // TODO(v22-blocks): @content / @boundary blocks.
-      comp.errorAt(n.sourceSpan, 'This block is not supported by ngx yet', code: 'NGX1002');
+    } else if (n is t.BoundaryBlock) {
+      _boundaryBlock(n, parent, inj);
+    } else if (n is t.ContentBlock) {
+      _contentBlock(n);
     } else if (n is t.Comment || n is t.UnknownBlock) {
       // Comments are dropped; unknown blocks were reported by the parser.
     }
@@ -1203,7 +1217,7 @@ class _View {
       anchorContainer: true,
       bindingNames: _bindingNames(n.inputs, n.attributes),
     );
-    _references(n.references, host, elementNative: null);
+    _references(n.references, host, elementNative: null, containerAnchor: anchor);
     _staticInputs(n.attributes, host);
     _animations(n, anchor, host, inj);
     _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
@@ -1420,7 +1434,8 @@ class _View {
 
   // ----- references ----------------------------------------------------------
 
-  void _references(List<t.Reference> refs, _Host host, {required String? elementNative, String? templateRef}) {
+  void _references(List<t.Reference> refs, _Host host,
+      {required String? elementNative, String? templateRef, String? containerAnchor}) {
     for (final r in refs) {
       final field = _refFields[r] ?? next('_r');
       if (r.value.isEmpty) {
@@ -1442,7 +1457,7 @@ class _View {
         } else {
           // `#ref` on <ng-container>: Angular gives the comment node.
           fields.add('late final Object $field;');
-          create.line('$field = ${host.injector ?? 'null'}!;');
+          create.line('$field = $containerAnchor;');
         }
         continue;
       }
@@ -2032,6 +2047,7 @@ class _View {
     if (node is t.IfBlock && node.branches.isNotEmpty) body = node.branches.first.children;
     if (node is t.ForLoopBlock) body = node.children;
     if (node is t.SwitchBlock && node.groups.isNotEmpty) body = node.groups.first.children;
+    if (node is t.BoundaryBlock) body = node.children;
     if (body != null) {
       final roots = [
         for (final c in body)
@@ -2329,11 +2345,9 @@ class _View {
   /// trigger target resolution (`resolveDeferTargetNames`), emitting a
   /// `ngx.DeferBlock` and its trigger instructions.
   ///
-  /// TODO(defer): code splitting. Directives imported through
-  /// `import ... deferred as` should only be loaded by the block (Angular's
-  /// dependency function); dependencies are eager for now, with the full
-  /// trigger / placeholder / loading semantics.
-  /// TODO(hydration): `hydrate` triggers (incremental hydration).
+  /// The dependencies only `@defer` blocks use are loaded by the block's
+  /// dependency function (`deferred as` imports, see
+  /// `ngx/deferred_dependencies.dart`).
   void _deferBlock(t.DeferredBlock n, _Parent parent, String inj) {
     final anchor = _anchor(parent);
     final c = next('_c');
@@ -2407,6 +2421,8 @@ class _View {
       if (n.loading?.minimumTime != null) 'loadingMinimumTime: ${n.loading!.minimumTime!.round()}',
       if (n.loading?.afterTime != null) 'loadingAfterTime: ${n.loading!.afterTime!.round()}',
       if (n.hydrateTriggers.keys.isNotEmpty) 'hasHydrateTriggers: true',
+      if (comp.scope.deferBlockDependencies[n] case final libraries?)
+        'dependencyResolverFn: ${defer_usage.deferDependencyResolver(libraries)}',
       'componentName: ${dartString(comp.meta.name)}',
     ];
     extraMembers.add('static final $details = ngx.DeferBlockDetails(${args.join(', ')});');

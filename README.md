@@ -17,7 +17,7 @@ starts over from current Angular sources and is designed around a few goals:
 
 - **Full Angular parity.** Anything you can do in Angular TypeScript, you should be able
   to do in ngx_next: signals, `input()`/`output()`/`model()`, `@if`/`@for`/`@switch`/
-  `@defer`/`@let`, DI, pipes, directives, host bindings, queries, content projection,
+  `@defer`/`@let`/`@boundary`, DI, pipes, directives, host bindings, queries, content projection,
   view encapsulation, SSR and hydration.
 - **Faster than Angular TypeScript.** The goal is shorter compile times and lower memory use, both
   while compiling and at runtime.
@@ -190,6 +190,42 @@ Future<String> handle(String url) => renderApplication(
     );
 ```
 
+### Code splitting with `@defer`
+
+As in Angular, the dependencies of a `@defer` block are loaded when the block triggers
+(or prefetches) instead of with the application, when all of these hold:
+
+- the component lists them directly in its `imports` (not through an importable array) and they are
+  declared in another library;
+- the template uses them only in `@defer` main blocks (not outside of them, nor in their
+  `@placeholder` / `@loading` / `@error` blocks);
+- the import directive bringing them into the component's library is used for nothing else: none of the
+  names it imports (its prefix, for a prefixed import) appears elsewhere in the library or its parts, in
+  code, type annotations or string interpolations alike. Use a dedicated import, e.g. `import 'chart.dart'
+  show Chart;`, for a dependency that should be split.
+
+```dart
+import 'chart.dart' show Chart; // only `@defer` uses Chart: loaded with the block
+
+@Component(
+  selector: 'app-root',
+  imports: [Chart],
+  template: '@defer (on viewport) { <app-chart /> } @placeholder { <p>chart</p> }',
+)
+class App {}
+```
+
+The generated library then imports the dependency's generated library `deferred as`, and the block's
+dependency function calls its `loadLibrary()` and registers its injectables before rendering the main
+content (Angular's dynamic `import()`). With incremental hydration, the server loads it before rendering
+the main content of a block with `hydrate` triggers, and the client before hydrating the block.
+
+Bundle size: dart2js emits one part file (`main.dart.js_1.part.js`, ...) per set of deferred libraries,
+next to `main.dart.js`, with the code only reachable through them: the views, definitions and classes of
+the components, directives and pipes, and what only they use. Serve the part files with the main script.
+`ngx serve` handles them with dart2js; DDC (development) compiles one module per library, and dart2wasm
+(Dart 3.6) keeps deferred libraries in the main module, loaded with the application.
+
 ## Project layout
 
 | Path | Contents |
@@ -226,7 +262,11 @@ Done or mostly done:
 - [x] View generator (templates → typed Dart view classes), library packages compiled ahead of their users
 - [x] `@angular/common` pipes, directives and locale data
 - [x] Queries (`viewChild`, `contentChildren`, ...)
-- [x] `@defer`: placeholder/loading/error blocks, `minimum`/`after`, all triggers and prefetching
+- [x] `@defer`: placeholder/loading/error blocks, `minimum`/`after`, all triggers and prefetching, code
+      splitting of the block dependencies with deferred imports (see [Code splitting with `@defer`](#code-splitting-with-defer))
+- [x] Error boundaries: `@boundary`/`@error` blocks (`$error`, `$reset`, `when` conditions), the `onError`
+      option of `createComponent`/`createEmbeddedView` and `ErrorHandler.onViewError`, with SSR, hydration and i18n;
+      `@content` blocks need foreign components, which Angular does not export publicly yet
 - [x] Sanitization
 - [x] Router
 - [x] Dev server, language service and VS Code extension, DevTools
@@ -241,7 +281,6 @@ Done or mostly done:
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
-- [ ] `@defer` code splitting through deferred imports (dependencies are loaded eagerly for now)
 - [ ] Forms (classic and signal forms)
 - [ ] Benchmark numbers against Angular `ngc` (the script exists; it needs Node.js)
 
