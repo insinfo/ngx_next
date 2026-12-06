@@ -97,6 +97,75 @@ class HostComp {
   FlagDir? flag;
 }
 
+// ----- static queries -----
+
+@Directive(selector: '[marker]')
+class Marker {}
+
+@Component(
+  selector: 'content-reader',
+  template: '<ng-content></ng-content>',
+)
+class ContentReader implements OnInit {
+  @ContentChild(Marker)
+  Marker? marker;
+
+  @ContentChildren(Marker)
+  List<Marker>? markers;
+
+  bool markerInInit = false;
+  int? markersInInit;
+
+  @override
+  void ngOnInit() {
+    markerInInit = marker != null;
+    markersInInit = markers?.length;
+  }
+}
+
+@Component(
+  selector: 'static-queries',
+  template: '''
+    <template #tpl>text</template>
+    <span #direct></span>
+    <template [ngIf]="show"><span #nested></span></template>
+    <content-reader id="static"><i marker></i><i marker></i></content-reader>
+    <content-reader id="dynamic"><i *ngIf="show" marker></i></content-reader>
+    {{ templateInFirstCheck }}
+  ''',
+  directives: [NgIf, Marker, ContentReader],
+)
+class StaticQueries implements OnInit {
+  @ViewChild('tpl')
+  TemplateRef? tpl;
+
+  @ViewChild('direct')
+  ElementRef? direct;
+
+  @ViewChild('nested')
+  ElementRef? nested;
+
+  @ViewChildren(ContentReader)
+  List<ContentReader>? readers;
+
+  bool show = true;
+  bool tplInInit = false;
+  bool directInInit = false;
+  bool nestedInInit = false;
+  int? readersInInit;
+
+  /// Read by the first change detection of the template.
+  bool get templateInFirstCheck => tpl != null;
+
+  @override
+  void ngOnInit() {
+    tplInInit = tpl != null;
+    directInInit = direct != null;
+    nestedInInit = nested != null;
+    readersInInit = readers?.length;
+  }
+}
+
 // ----- dependency injection -----
 
 const appName = OpaqueToken<String>('appName');
@@ -279,6 +348,32 @@ void main() {
 
     test('ElementRef.nativeElement is the host element', () {
       expect(f.componentInstance.flag!.element.nativeElement, same(querySelector(f.nativeElement, '#flag')));
+    });
+  });
+
+  group('queries', () {
+    test('queries without results in nested views are set before the first change detection', () {
+      final f = TestBed.createComponent(StaticQueriesNgDef)..detectChanges();
+      final c = f.componentInstance;
+      expect(c.tplInInit, isTrue);
+      expect(c.directInInit, isTrue);
+      expect(c.readersInInit, 2);
+      expect(textContentOf(f.nativeElement), contains('true'));
+      // A result in a nested view is set by change detection.
+      expect(c.nestedInInit, isFalse);
+      expect(c.nested, isNotNull);
+      final readers = c.readers!;
+      expect(readers[0].markerInInit, isTrue);
+      expect(readers[0].markersInInit, 2);
+      expect(readers[1].markerInInit, isFalse);
+      expect(readers[1].marker, isNotNull);
+      expect(readers[1].markers, hasLength(1));
+
+      c.show = false;
+      f.detectChanges();
+      expect(c.nested, isNull);
+      expect(readers[1].marker, isNull);
+      expect(c.tpl, isNotNull);
     });
   });
 

@@ -178,7 +178,11 @@ Each kind can use the other:
 - Queries:
   - `@ViewChild` and `@ContentChild` declared with a DOM element type
     (`HTMLElement`, `Element`, ...) read the native element;
-  - `List<T>` queries are assigned a list.
+  - `List<T>` queries are assigned a list;
+  - as with ngcompiler, a query none of whose results can be in a nested
+    view (`<template>`, `*ngIf`, `*ngFor`...) is set when the view is
+    created, before the first change detection and `ngOnInit`. The other
+    queries are set by change detection.
 - Injection:
   - `ElementRef` gives the host element as `dynamic nativeElement`;
   - `Element` and `HTMLElement` dependencies are the host element;

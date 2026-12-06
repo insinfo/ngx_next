@@ -69,10 +69,6 @@ final class _NgAfterChangesInitOrderView extends ngx.ComponentView<NgAfterChange
   void _qc0(List<Object?> out) {
     out.add(_cmp2.instance);
   }
-  @override
-  void refreshViewQueries() {
-    if (_vq0.refresh()) ctx.child = _vq0.list.firstOrNull;
-  }
 
   @override
   void createView() {
@@ -87,6 +83,7 @@ final class _NgAfterChangesInitOrderView extends ngx.ComponentView<NgAfterChange
     addComponent(_cmp2);
     _cmp2.renderView();
     _vq0.setDirty();
+    if (_vq0.refresh()) ctx.child = _vq0.list.firstOrNull;
   }
 
   @override

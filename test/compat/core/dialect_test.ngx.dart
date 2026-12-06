@@ -324,10 +324,6 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
   void _qc0(List<Object?> out) {
     out.add(_d3);
   }
-  @override
-  void refreshViewQueries() {
-    if (_vq0.refresh()) ctx.flag = _vq0.list.firstOrNull;
-  }
 
   @override
   void createView() {
@@ -348,6 +344,7 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
     _d3.disabled = true;
     _dr4.recordChange('disabled', null, true);
     _vq0.setDirty();
+    if (_vq0.refresh()) ctx.flag = _vq0.list.firstOrNull;
   }
 
   @override
@@ -385,6 +382,380 @@ List<ngx.DebugProperty> _HostComp$debugProps() {
   return [
     ngx.DebugProperty('label', (o) => (o as HostComp).label, write: (o, v) { (o as HostComp).label = ngx.typedValue(v); }),
     ngx.DebugProperty('flag', (o) => (o as HostComp).flag, write: (o, v) { (o as HostComp).flag = ngx.typedValue(v); }),
+  ];
+}
+
+Marker _Marker$factory() => (() => Marker())();
+const MarkerNgDef = ngx.DirectiveDef<Marker>(
+  type: Marker,
+  selector: '[marker]',
+  factory: _Marker$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _Marker$debugInfo : null,
+);
+const _Marker$debugInfo = ngx.ClassDebugInfo(className: 'Marker', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 103, properties: _Marker$debugProps);
+List<ngx.DebugProperty> _Marker$debugProps() {
+  return [
+  ];
+}
+
+final class _ContentReaderView extends ngx.ComponentView<ContentReader> with ngxc.ViewCrashDetection {
+  _ContentReaderView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    this.project(host, 0);
+  }
+}
+
+ngx.Query<Object?> _ContentReader$contentQueryCreate(int index, ContentReader instance, void Function(List<Object?> out) collect, ngx.View view) {
+  switch (index) {
+    case 0:
+      final q = ngx.Query<Marker>(collect);
+      return q;
+    case 1:
+      final q = ngx.Query<Marker>(collect);
+      return q;
+  }
+  throw RangeError.index(index, const <Object?>[], 'index');
+}
+void _ContentReader$contentQueryRefresh(int index, ContentReader instance, ngx.Query<Object?> query) {
+  switch (index) {
+    case 0:
+      final q = query as ngx.Query<Marker>;
+      if (q.refresh()) instance.marker = q.list.firstOrNull;
+    case 1:
+      final q = query as ngx.Query<Marker>;
+      if (q.refresh()) instance.markers = q.list.toList();
+  }
+}
+
+ContentReader _ContentReader$factory() => (() => ContentReader())();
+const ContentReaderNgDef = ngx.ComponentDef<ContentReader>(
+  type: ContentReader,
+  selector: 'content-reader',
+  factory: _ContentReader$factory,
+  template: _ContentReaderView.new,
+  id: 'c2344953970',
+  ngContentSelectors: ['*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  createContentQuery: _ContentReader$contentQueryCreate,
+  refreshContentQuery: _ContentReader$contentQueryRefresh,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _ContentReader$debugInfo : null,
+);
+const _ContentReader$debugInfo = ngx.ClassDebugInfo(className: 'ContentReader', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 109, properties: _ContentReader$debugProps);
+List<ngx.DebugProperty> _ContentReader$debugProps() {
+  return [
+    ngx.DebugProperty('marker', (o) => (o as ContentReader).marker, write: (o, v) { (o as ContentReader).marker = ngx.typedValue(v); }),
+    ngx.DebugProperty('markers', (o) => (o as ContentReader).markers, write: (o, v) { (o as ContentReader).markers = ngx.typedValue(v); }),
+    ngx.DebugProperty('markerInInit', (o) => (o as ContentReader).markerInInit, write: (o, v) { (o as ContentReader).markerInInit = ngx.typedValue(v); }),
+    ngx.DebugProperty('markersInInit', (o) => (o as ContentReader).markersInInit, write: (o, v) { (o as ContentReader).markersInInit = ngx.typedValue(v); }),
+  ];
+}
+
+final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngxc.ViewCrashDetection {
+  _StaticQueriesView(super.ref);
+
+  late final ngx.Query<TemplateRef> _vq0;
+  late final ngx.Query<ElementRef> _vq1;
+  late final ngx.Query<ElementRef> _vq2;
+  late final ngx.Query<ContentReader> _vq3;
+  late final ngx.TemplateRef<Object?> _tpl7;
+  late final dynamic _r4;
+  late final dynamic _r5;
+  late final Object _qn9;
+  late final ngx.TemplateRef<Object?> _tpl11;
+  late final ngx.NodeInjector _i13;
+  late final ngx.ViewContainer _vc14;
+  late final _d15 = _i13.typedDirective(_ngx0.NgIf, _tc12);
+  Object? _b16 = ngx.unset;
+  late final ngx.ComponentRef<ContentReader> _cmp19;
+  late final ngx.Query<Object?> _cq20;
+  late final ngx.Query<Object?> _cq21;
+  late final ngx.NodeInjector _i24;
+  late final Marker _d25;
+  late final ngx.NodeInjector _i27;
+  late final Marker _d28;
+  late final ngx.ComponentRef<ContentReader> _cmp30;
+  late final ngx.Query<Object?> _cq31;
+  late final ngx.Query<Object?> _cq32;
+  late final ngx.TemplateRef<Object?> _tpl35;
+  late final ngx.NodeInjector _i37;
+  late final ngx.ViewContainer _vc38;
+  late final _d39 = _i37.typedDirective(_ngx0.NgIf, _tc36);
+  Object? _b40 = ngx.unset;
+  late final Object _t42;
+  Object? _b43 = ngx.unset;
+  late final _tc12 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  late final _tc36 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  void _qc0(List<Object?> out) {
+    out.add(_tpl7);
+  }
+  void _qc1(List<Object?> out) {
+    out.add(ngx.ElementRef<Object>(_qn9));
+  }
+  void _qc2(List<Object?> out) {
+    for (final v in _tpl11.attachedViews) {
+      if (v is _StaticQueriesTemplate1) v._qc2(out);
+    }
+  }
+  void _qc3(List<Object?> out) {
+    out.add(_cmp19.instance);
+    out.add(_cmp30.instance);
+  }
+  void _qc4(List<Object?> out) {
+    out.add(_d25);
+    out.add(_d28);
+  }
+  void _qc5(List<Object?> out) {
+    out.add(_d25);
+    out.add(_d28);
+  }
+  void _qc6(List<Object?> out) {
+    for (final v in _tpl35.attachedViews) {
+      if (v is _StaticQueriesTemplate2) v._qc6(out);
+    }
+  }
+  void _qc7(List<Object?> out) {
+    for (final v in _tpl35.attachedViews) {
+      if (v is _StaticQueriesTemplate2) v._qc7(out);
+    }
+  }
+  @override
+  void refreshContentQueries() {
+    ContentReaderNgDef.refreshContentQuery!(0, _cmp30.instance, _cq31);
+    ContentReaderNgDef.refreshContentQuery!(1, _cmp30.instance, _cq32);
+  }
+  @override
+  void refreshViewQueries() {
+    if (_vq2.refresh()) ctx.nested = _vq2.list.firstOrNull;
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<TemplateRef>(_qc0);
+    addCleanup(_vq0.destroy);
+    _vq1 = ngx.Query<ElementRef>(_qc1);
+    addCleanup(_vq1.destroy);
+    _vq2 = ngx.Query<ElementRef>(_qc2);
+    addCleanup(_vq2.destroy);
+    _vq3 = ngx.Query<ContentReader>(_qc3);
+    addCleanup(_vq3.destroy);
+    final a6 = nr.createComment('');
+    nr.appendChild(host, a6);
+    _tpl7 = ngx.TemplateRef<Object?>(this, (c) => _StaticQueriesTemplate0(this, c), elementRef: ngx.ElementRef(a6), injector: injector);
+    _r4 = _tpl7;
+    nr.appendChild(host, nr.createText(' '));
+    final e8 = nr.createElement('span');
+    nr.appendChild(host, e8);
+    _r5 = e8;
+    _qn9 = e8;
+    nr.appendChild(host, nr.createText(' '));
+    final a10 = nr.createComment('');
+    nr.appendChild(host, a10);
+    _i13 = ngx.NodeInjector(injector, a10, renderer: r, view: this);
+    addContainer(_vc14 = ngx.ViewContainer(this, a10));
+    _i13.viewContainer = _vc14;
+    _tpl11 = ngx.TemplateRef<Object?>(this, (c) => _StaticQueriesTemplate1(this, c), elementRef: ngx.ElementRef(a10), injector: _i13);
+    _i13.templateRef = _tpl11;
+    _tpl11.declarationContainer = _i13.viewContainer;
+    _i13.registerDirectiveFactory(_ngx0.NgIf, _tc12, _ngx0.NgIfNgDef);
+    _d15;
+    final e18 = nr.createElement('content-reader');
+    r.setAttribute(e18, 'id', 'static');
+    nr.appendChild(host, e18);
+    _cmp19 = ngx.ComponentRef.create(ContentReaderNgDef, renderer: r, hostElement: e18, parentInjector: injector, parentView: this, deferView: true, attributes: const {'id': 'static'});
+    addComponent(_cmp19);
+    _cq20 = ContentReaderNgDef.createContentQuery!(0, _cmp19.instance, _qc4, this);
+    addCleanup(_cq20.destroy);
+    _cq21 = ContentReaderNgDef.createContentQuery!(1, _cmp19.instance, _qc5, this);
+    addCleanup(_cq21.destroy);
+    final s22 = <Object>[];
+    final e23 = nr.createElement('i');
+    r.setAttribute(e23, 'marker', '');
+    s22.add(e23);
+    _i24 = ngx.NodeInjector(_cmp19.injector, e23, renderer: r, view: this)..attributes = const {'marker': ''};
+    _i24.registerDirectiveFactory(Marker, MarkerNgDef.factory, MarkerNgDef);
+    _d25 = _i24.directive<Marker>(Marker);
+    final e26 = nr.createElement('i');
+    r.setAttribute(e26, 'marker', '');
+    s22.add(e26);
+    _i27 = ngx.NodeInjector(_cmp19.injector, e26, renderer: r, view: this)..attributes = const {'marker': ''};
+    _i27.registerDirectiveFactory(Marker, MarkerNgDef.factory, MarkerNgDef);
+    _d28 = _i27.directive<Marker>(Marker);
+    _cmp19.renderView([s22]);
+    final e29 = nr.createElement('content-reader');
+    r.setAttribute(e29, 'id', 'dynamic');
+    nr.appendChild(host, e29);
+    _cmp30 = ngx.ComponentRef.create(ContentReaderNgDef, renderer: r, hostElement: e29, parentInjector: injector, parentView: this, deferView: true, attributes: const {'id': 'dynamic'});
+    addComponent(_cmp30);
+    _cq31 = ContentReaderNgDef.createContentQuery!(0, _cmp30.instance, _qc6, this);
+    addCleanup(_cq31.destroy);
+    _cq32 = ContentReaderNgDef.createContentQuery!(1, _cmp30.instance, _qc7, this);
+    addCleanup(_cq32.destroy);
+    final s33 = <Object>[];
+    final a34 = nr.createComment('');
+    s33.add(a34);
+    _i37 = ngx.NodeInjector(_cmp30.injector, a34, renderer: r, view: this);
+    addContainer(_vc38 = ngx.ViewContainer(this, a34));
+    _i37.viewContainer = _vc38;
+    _tpl35 = ngx.TemplateRef<Object?>(this, (c) => _StaticQueriesTemplate2(this, c), elementRef: ngx.ElementRef(a34), injector: _i37);
+    _i37.templateRef = _tpl35;
+    _tpl35.declarationContainer = _i37.viewContainer;
+    _i37.registerDirectiveFactory(_ngx0.NgIf, _tc36, _ngx0.NgIfNgDef);
+    _d39;
+    _cmp30.renderView([s33]);
+    _t42 = nr.createText('');
+    nr.appendChild(host, _t42);
+    _tpl11.queries = [_vq2];
+    _tpl35.queries = [_cq31, _cq32];
+    _vq0.setDirty();
+    _vq1.setDirty();
+    _vq2.setDirty();
+    _vq3.setDirty();
+    _cq20.setDirty();
+    _cq21.setDirty();
+    _cq31.setDirty();
+    _cq32.setDirty();
+    ContentReaderNgDef.refreshContentQuery!(0, _cmp19.instance, _cq20);
+    ContentReaderNgDef.refreshContentQuery!(1, _cmp19.instance, _cq21);
+    if (_vq0.refresh()) ctx.tpl = _vq0.list.firstOrNull;
+    if (_vq1.refresh()) ctx.direct = _vq1.list.firstOrNull;
+    if (_vq3.refresh()) ctx.readers = _vq3.list.toList();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v17 = ctx.show;
+    if (ngx.bindingUpdated(_b16, v17)) {
+      final cv17 = ngx.setActiveConsumer(null);
+      try {
+        _d15.ngIf = v17;
+      } finally {
+        ngx.setActiveConsumer(cv17);
+      }
+      _b16 = v17;
+    }
+    _cmp19.ngDoCheckHooks();
+    _cmp30.ngDoCheckHooks();
+    final v41 = ctx.show;
+    if (ngx.bindingUpdated(_b40, v41)) {
+      final cv41 = ngx.setActiveConsumer(null);
+      try {
+        _d39.ngIf = v41;
+      } finally {
+        ngx.setActiveConsumer(cv41);
+      }
+      _b40 = v41;
+    }
+    final v44 = ngx.str(ctx.templateInFirstCheck);
+    if (ngx.bindingUpdated(_b43, v44)) {
+      r.setValue(_t42, v44);
+      _b43 = v44;
+    }
+  }
+}
+
+final class _StaticQueriesTemplate0 extends ngx.TemplateView<_StaticQueriesView, Object?> with ngxc.ViewCrashDetection {
+  _StaticQueriesTemplate0(super.declaration, super.context);
+
+  StaticQueries get ctx => declaration.ctx;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    root(nr.createText('text'));
+  }
+}
+
+final class _StaticQueriesTemplate1 extends ngx.TemplateView<_StaticQueriesView, Object?> with ngxc.ViewCrashDetection {
+  _StaticQueriesTemplate1(super.declaration, super.context);
+
+  StaticQueries get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i13;
+  late final dynamic _r0;
+  late final Object _qn2;
+  void _qc2(List<Object?> out) {
+    out.add(ngx.ElementRef<Object>(_qn2));
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e1 = nr.createElement('span');
+    root(e1);
+    _r0 = e1;
+    _qn2 = e1;
+    declaration._vq2.setDirty();
+  }
+}
+
+final class _StaticQueriesTemplate2 extends ngx.TemplateView<_StaticQueriesView, Object?> with ngxc.ViewCrashDetection {
+  _StaticQueriesTemplate2(super.declaration, super.context);
+
+  StaticQueries get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i37;
+  late final ngx.NodeInjector _i1;
+  late final Marker _d2;
+  void _qc6(List<Object?> out) {
+    out.add(_d2);
+  }
+  void _qc7(List<Object?> out) {
+    out.add(_d2);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('i');
+    r.setAttribute(e0, 'marker', '');
+    root(e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'marker': ''};
+    _i1.registerDirectiveFactory(Marker, MarkerNgDef.factory, MarkerNgDef);
+    _d2 = _i1.directive<Marker>(Marker);
+    declaration._cq31.setDirty();
+    declaration._cq32.setDirty();
+  }
+}
+
+StaticQueries _StaticQueries$factory() => (() => StaticQueries())();
+const StaticQueriesNgDef = ngx.ComponentDef<StaticQueries>(
+  type: StaticQueries,
+  selector: 'static-queries',
+  factory: _StaticQueries$factory,
+  template: _StaticQueriesView.new,
+  id: 'c1893859533',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _StaticQueries$debugInfo : null,
+);
+const _StaticQueries$debugInfo = ngx.ClassDebugInfo(className: 'StaticQueries', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 138, properties: _StaticQueries$debugProps);
+List<ngx.DebugProperty> _StaticQueries$debugProps() {
+  return [
+    ngx.DebugProperty('tpl', (o) => (o as StaticQueries).tpl, write: (o, v) { (o as StaticQueries).tpl = ngx.typedValue(v); }),
+    ngx.DebugProperty('direct', (o) => (o as StaticQueries).direct, write: (o, v) { (o as StaticQueries).direct = ngx.typedValue(v); }),
+    ngx.DebugProperty('nested', (o) => (o as StaticQueries).nested, write: (o, v) { (o as StaticQueries).nested = ngx.typedValue(v); }),
+    ngx.DebugProperty('readers', (o) => (o as StaticQueries).readers, write: (o, v) { (o as StaticQueries).readers = ngx.typedValue(v); }),
+    ngx.DebugProperty('show', (o) => (o as StaticQueries).show, write: (o, v) { (o as StaticQueries).show = ngx.typedValue(v); }),
+    ngx.DebugProperty('tplInInit', (o) => (o as StaticQueries).tplInInit, write: (o, v) { (o as StaticQueries).tplInInit = ngx.typedValue(v); }),
+    ngx.DebugProperty('directInInit', (o) => (o as StaticQueries).directInInit, write: (o, v) { (o as StaticQueries).directInInit = ngx.typedValue(v); }),
+    ngx.DebugProperty('nestedInInit', (o) => (o as StaticQueries).nestedInInit, write: (o, v) { (o as StaticQueries).nestedInInit = ngx.typedValue(v); }),
+    ngx.DebugProperty('readersInInit', (o) => (o as StaticQueries).readersInInit, write: (o, v) { (o as StaticQueries).readersInInit = ngx.typedValue(v); }),
+    ngx.DebugProperty('templateInFirstCheck', (o) => (o as StaticQueries).templateInFirstCheck, isGetter: true),
   ];
 }
 
@@ -427,7 +798,7 @@ const DiCompNgDef = ngx.ComponentDef<DiComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DiComp$debugInfo : null,
 );
-const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 126, properties: _DiComp$debugProps);
+const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 195, properties: _DiComp$debugProps);
 List<ngx.DebugProperty> _DiComp$debugProps() {
   return [
     ngx.DebugProperty('greeter', (o) => (o as DiComp).greeter),
@@ -470,7 +841,7 @@ const InjectorCompNgDef = ngx.ComponentDef<InjectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectorComp$debugInfo : null,
 );
-const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 153, properties: _InjectorComp$debugProps);
+const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 222, properties: _InjectorComp$debugProps);
 List<ngx.DebugProperty> _InjectorComp$debugProps() {
   return [
     ngx.DebugProperty('injector', (o) => (o as InjectorComp).injector),
@@ -529,7 +900,7 @@ const LoadedCompNgDef = ngx.ComponentDef<LoadedComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoadedComp$debugInfo : null,
 );
-const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 177, properties: _LoadedComp$debugProps);
+const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 246, properties: _LoadedComp$debugProps);
 List<ngx.DebugProperty> _LoadedComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as LoadedComp).text, write: (o, v) { (o as LoadedComp).text = ngx.typedValue(v); }),
@@ -543,7 +914,7 @@ const LoaderDirNgDef = ngx.DirectiveDef<LoaderDir>(
   factory: _LoaderDir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderDir$debugInfo : null,
 );
-const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 182, properties: _LoaderDir$debugProps);
+const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 251, properties: _LoaderDir$debugProps);
 List<ngx.DebugProperty> _LoaderDir$debugProps() {
   return [
     ngx.DebugProperty('loader', (o) => (o as LoaderDir).loader),
@@ -558,10 +929,6 @@ final class _LoaderHostView extends ngx.ComponentView<LoaderHost> with ngxc.View
   late final LoaderDir _d3;
   void _qc0(List<Object?> out) {
     out.add(_d3);
-  }
-  @override
-  void refreshViewQueries() {
-    if (_vq0.refresh()) ctx.dir = _vq0.list.firstOrNull;
   }
 
   @override
@@ -578,6 +945,7 @@ final class _LoaderHostView extends ngx.ComponentView<LoaderHost> with ngxc.View
     _i2.registerDirectiveFactory(LoaderDir, LoaderDirNgDef.factory, LoaderDirNgDef);
     _d3 = _i2.directive<LoaderDir>(LoaderDir);
     _vq0.setDirty();
+    if (_vq0.refresh()) ctx.dir = _vq0.list.firstOrNull;
   }
 }
 
@@ -592,7 +960,7 @@ const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
 );
-const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 189, properties: _LoaderHost$debugProps);
+const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 258, properties: _LoaderHost$debugProps);
 List<ngx.DebugProperty> _LoaderHost$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as LoaderHost).dir, write: (o, v) { (o as LoaderHost).dir = ngx.typedValue(v); }),
@@ -648,7 +1016,7 @@ void _CompatChild$setInput(CompatChild instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 197, properties: _CompatChild$debugProps);
+const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 266, properties: _CompatChild$debugProps);
 List<ngx.DebugProperty> _CompatChild$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as CompatChild).value, write: (o, v) { (o as CompatChild).value = ngx.typedValue(v); }),
@@ -702,7 +1070,7 @@ const CompatParentNgDef = ngx.ComponentDef<CompatParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatParent$debugInfo : null,
 );
-const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 207, properties: _CompatParent$debugProps);
+const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 276, properties: _CompatParent$debugProps);
 List<ngx.DebugProperty> _CompatParent$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as CompatParent).text, write: (o, v) { (o as CompatParent).text = ngx.typedValue(v); }),
@@ -720,6 +1088,12 @@ const ExprCompNgFactory = ngxc.ComponentFactory<ExprComp>(ExprCompNgDef);
 
 /// The AngularDart factory of [HostComp].
 const HostCompNgFactory = ngxc.ComponentFactory<HostComp>(HostCompNgDef);
+
+/// The AngularDart factory of [ContentReader].
+const ContentReaderNgFactory = ngxc.ComponentFactory<ContentReader>(ContentReaderNgDef);
+
+/// The AngularDart factory of [StaticQueries].
+const StaticQueriesNgFactory = ngxc.ComponentFactory<StaticQueries>(StaticQueriesNgDef);
 
 /// The AngularDart factory of [DiComp].
 const DiCompNgFactory = ngxc.ComponentFactory<DiComp>(DiCompNgDef);
