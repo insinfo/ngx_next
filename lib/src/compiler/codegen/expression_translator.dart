@@ -29,8 +29,19 @@ abstract class ExpressionScope {
   /// or null when unknown.
   String? memberType(String name);
 
-  /// Emits a pipe transform call and returns the code of its result.
-  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast);
+  /// Emits a pipe transform call and returns the code of its result. [ast]
+  /// is the `BindingPipe` (or, in AngularDart templates, the `$pipe.name()`
+  /// call).
+  String pipe(String name, String valueCode, List<String> argCodes, e.AST ast);
+
+  /// Whether the expression is in an AngularDart template (see
+  /// `lib/src/compiler/ngx/compat_dialect.dart`): `$pipe.name(value, args)`
+  /// calls a pipe and [resolveExport] names `exports`.
+  bool get angularDart => false;
+
+  /// Dart code naming the AngularDart export (`@Component(exports: [...])`)
+  /// or export prefix [name], or null when [name] is not exported.
+  String? resolveExport(String name) => null;
 
   /// Allocates a pure function (Angular's `ɵɵpureFunctionN`) evaluating
   /// [build] over [argCodes] and returns the code calling it. Used for
@@ -383,6 +394,9 @@ class ExpressionTranslator extends e.AstVisitor {
   @override
   dynamic visitPropertyRead(e.PropertyRead ast, dynamic context) {
     if (_isImplicit(ast.receiver)) {
+      // ngcompiler: exports are resolved before members and locals.
+      final exported = scope.resolveExport(ast.name);
+      if (exported != null) return _Code(exported);
       final local = _localCode(ast.name);
       if (local != null) return _narrowed(ast, _Code(local));
       final type = scope.memberType(ast.name);
@@ -619,6 +633,20 @@ class ExpressionTranslator extends e.AstVisitor {
         return const _Code('null');
       }
       return _Code('(${_v(ast.args.first).code} as dynamic)');
+    }
+    if (scope.angularDart &&
+        recv is e.PropertyRead &&
+        recv.receiver is e.PropertyRead &&
+        (recv.receiver as e.PropertyRead).name == r'$pipe' &&
+        _isImplicit((recv.receiver as e.PropertyRead).receiver)) {
+      // AngularDart pipes: `$pipe.name(value, args...)` (ngcompiler
+      // `expression_parser/ast.dart` PipeCall).
+      if (ast.args.isEmpty) {
+        scope.error('\$pipe.${recv.name}() expects the value as its first argument', ast);
+        return const _Code('null');
+      }
+      final codes = [for (final a in ast.args) _v(a).code];
+      return _Code(scope.pipe(recv.name, codes.first, codes.sublist(1), ast));
     }
     final args = [for (final a in ast.args) _v(a).code].join(', ');
     final r = _v(recv);
