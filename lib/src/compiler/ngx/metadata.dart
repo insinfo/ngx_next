@@ -218,7 +218,8 @@ class DirectiveMeta extends ClassMeta {
   }
 }
 
-enum Encapsulation { emulated, none, shadowDom }
+/// `ViewEncapsulation` of a component, as declared in its metadata.
+enum Encapsulation { emulated, none, shadowDom, experimentalIsolatedShadowDom }
 
 class ComponentMeta extends DirectiveMeta {
   ComponentMeta(LibraryNode library, DartClassInfo classInfo) : super(library, classInfo, isComponent: true);
@@ -419,11 +420,13 @@ class MetadataExtractor {
     final enc = args?.named['encapsulation'];
     if (enc != null) {
       final s = _src(lib, enc);
-      m.encapsulation = s.endsWith('none')
-          ? Encapsulation.none
-          : s.endsWith('shadowDom')
-              ? Encapsulation.shadowDom
-              : Encapsulation.emulated;
+      m.encapsulation = s.endsWith('experimentalIsolatedShadowDom')
+          ? Encapsulation.experimentalIsolatedShadowDom
+          : s.endsWith('none')
+              ? Encapsulation.none
+              : s.endsWith('shadowDom')
+                  ? Encapsulation.shadowDom
+                  : Encapsulation.emulated;
     }
     final pw = args?.named['preserveWhitespaces'];
     if (pw is BoolLiteral) m.preserveWhitespaces = pw.value;

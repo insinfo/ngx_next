@@ -76,7 +76,7 @@ void main() {
 
   test('ViewContainerRef read by a query renders a queried TemplateRef', () {
     final r = out[2];
-    expect(r, matches(RegExp(r'<div [^>]*></div><b [^>]*>stamped</b>')));
+    expect(r, matches(RegExp(r'<div[^>]*></div><b[^>]*>stamped</b>')));
     // Views from a foreign container do not change the queries.
     expect(r, contains('items: s1,y,z,w,t1,t2,nested\n'));
     expect(r, contains('changes: 1\n'));
