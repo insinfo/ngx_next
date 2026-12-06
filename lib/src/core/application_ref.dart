@@ -228,7 +228,11 @@ class ApplicationRef {
       debug.debugRegisterApplication(this);
       if (profilerEnabled) profiler(ProfilerEvent.bootstrapComponentStart);
     }
-    final host = renderer.selectRootElement(hostElement ?? def.selector);
+    // With hydration, the server-rendered content of the host is kept and
+    // claimed by the component's views (Angular's `shouldClearHostElement`).
+    final hydration = renderer.hydration;
+    final host = renderer.selectRootElement(hostElement ?? def.selector, preserveContent: hydration != null);
+    hydration?.prepareRoot(host);
     final ref = def.create(
       renderer: renderer,
       hostElement: host,

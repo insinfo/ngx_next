@@ -52,8 +52,9 @@ Future<ApplicationRef> createApplication({List<Object> providers = const []}) {
 /// Bootstraps [root] into the element matching its selector.
 Future<ComponentRef<C>> bootstrapApplication<C>(ComponentDef<C> root, {List<Object> providers = const []}) async {
   final app = await createApplication(providers: providers);
-  // TODO(hydration): non-destructive hydration of server-rendered DOM. Until
-  // it lands, the server-rendered content of the root element is replaced.
+  // With `provideClientHydration()` in [providers], the root component
+  // hydrates the server-rendered content of its host element; otherwise the
+  // content is replaced.
   return app.bootstrap(root);
 }
 
