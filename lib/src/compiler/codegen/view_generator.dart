@@ -2184,6 +2184,19 @@ class _View {
       return ' if (!ngx.twoWaySet($code, \$event)) { $code = ngx.typedValue(\$event); } ';
     }
     final handler = _unwrap(ev.handler);
+    final tearOff = comp.meta.isCompat ? _compatTearOff(handler) : null;
+    if (tearOff != null) {
+      // ngcompiler's `rewriteTearOff`: `onClick()` or `onClick($event)`,
+      // $event cast to the parameter's type.
+      final method = tr.actionExpression(handler);
+      final type = tearOff.eventType;
+      final arg = !tearOff.takesEvent
+          ? ''
+          : type == null || type == 'dynamic'
+              ? eventVar
+              : '$eventVar as $type';
+      return isDom ? ' ngx.preventDefaultIfFalse(\$event, () => $method($arg)); ' : ' $method($arg); ';
+    }
     if (isDom && handler is! e.Chain && handler is! e.EmptyExpr) {
       if (handler is e.LiteralPrimitive && handler.value == false) return r' $event.preventDefault(); ';
       final code = tr.actionExpression(handler);
@@ -2196,6 +2209,17 @@ class _View {
       return ' $code; ';
     }
     return ' ${tr.statements(ev.handler).join(' ')} ';
+  }
+
+  /// AngularDart dialect (ngcompiler's `rewriteTearOff`): whether the event
+  /// [handler] names a method of the component (`(click)="onClick"`), which
+  /// is then called, with `$event` when it has positional parameters. Null
+  /// for other handlers.
+  ({bool takesEvent, String? eventType})? _compatTearOff(e.AST handler) {
+    if (handler is! e.PropertyRead || handler.receiver is! e.ImplicitReceiver) return null;
+    final method = comp.meta.instanceMethods[handler.name];
+    if (method == null || resolve(handler.name) != null) return null;
+    return method;
   }
 
   // ----- content projection --------------------------------------------------
@@ -3235,7 +3259,10 @@ class _View {
   // ----- emission ------------------------------------------------------------
 
   void emit(CodeWriter out) {
-    out.block('final class $className${comp.typeParameters} extends $baseClass', () {
+    // AngularDart: ngdart's crash detection (see
+    // lib/src/compat/core/crash_detection.dart).
+    final mixins = comp.meta.isCompat && kind != _ViewKind.boundaryError ? ' with ngxc.ViewCrashDetection' : '';
+    out.block('final class $className${comp.typeParameters} extends $baseClass$mixins', () {
       out.line(constructor);
       out.blank();
       if (kind == _ViewKind.component && comp.typeArguments.isNotEmpty) {

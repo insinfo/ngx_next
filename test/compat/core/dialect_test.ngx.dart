@@ -19,7 +19,7 @@ import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx4;
 import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;
 export 'dialect_test.dart';
 
-final class _WhitespaceCompView extends ngx.ComponentView<WhitespaceComp> {
+final class _WhitespaceCompView extends ngx.ComponentView<WhitespaceComp> with ngxc.ViewCrashDetection {
   _WhitespaceCompView(super.ref);
 
 
@@ -75,7 +75,7 @@ const WhitespaceCompNgDef = ngx.ComponentDef<WhitespaceComp>(
   selector: 'ws-comp',
   factory: _WhitespaceComp$factory,
   template: _WhitespaceCompView.new,
-  id: 'c709548438',
+  id: 'c2006546055',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WhitespaceComp$debugInfo : null,
@@ -86,7 +86,7 @@ List<ngx.DebugProperty> _WhitespaceComp$debugProps() {
   ];
 }
 
-final class _PreserveWhitespaceCompView extends ngx.ComponentView<PreserveWhitespaceComp> {
+final class _PreserveWhitespaceCompView extends ngx.ComponentView<PreserveWhitespaceComp> with ngxc.ViewCrashDetection {
   _PreserveWhitespaceCompView(super.ref);
 
 
@@ -112,7 +112,7 @@ const PreserveWhitespaceCompNgDef = ngx.ComponentDef<PreserveWhitespaceComp>(
   selector: 'ws-kept',
   factory: _PreserveWhitespaceComp$factory,
   template: _PreserveWhitespaceCompView.new,
-  id: 'c2042145073',
+  id: 'c3000203470',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PreserveWhitespaceComp$debugInfo : null,
@@ -123,7 +123,7 @@ List<ngx.DebugProperty> _PreserveWhitespaceComp$debugProps() {
   ];
 }
 
-final class _ExprCompView extends ngx.ComponentView<ExprComp> {
+final class _ExprCompView extends ngx.ComponentView<ExprComp> with ngxc.ViewCrashDetection {
   _ExprCompView(super.ref);
 
   late final ngx.TemplateRef<Object?> _tpl1;
@@ -239,7 +239,7 @@ final class _ExprCompView extends ngx.ComponentView<ExprComp> {
   }
 }
 
-final class _ExprCompTemplate0 extends ngx.TemplateView<_ExprCompView, Object?> {
+final class _ExprCompTemplate0 extends ngx.TemplateView<_ExprCompView, Object?> with ngxc.ViewCrashDetection {
   _ExprCompTemplate0(super.declaration, super.context);
 
   ExprComp get ctx => declaration.ctx;
@@ -263,7 +263,7 @@ const ExprCompNgDef = ngx.ComponentDef<ExprComp>(
   selector: 'expr-comp',
   factory: _ExprComp$factory,
   template: _ExprCompView.new,
-  id: 'c574162024',
+  id: 'c327185937',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ExprComp$debugInfo : null,
@@ -313,7 +313,7 @@ List<ngx.DebugProperty> _FlagDir$debugProps() {
   ];
 }
 
-final class _HostCompView extends ngx.ComponentView<HostComp> {
+final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCrashDetection {
   _HostCompView(super.ref);
 
   late final ngx.Query<FlagDir> _vq0;
@@ -375,7 +375,7 @@ const HostCompNgDef = ngx.ComponentDef<HostComp>(
   selector: 'host-comp',
   factory: _HostComp$factory,
   template: _HostCompView.new,
-  id: 'c920692219',
+  id: 'c1326477655',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostComp$debugInfo : null,
@@ -388,7 +388,7 @@ List<ngx.DebugProperty> _HostComp$debugProps() {
   ];
 }
 
-final class _DiCompView extends ngx.ComponentView<DiComp> {
+final class _DiCompView extends ngx.ComponentView<DiComp> with ngxc.ViewCrashDetection {
   _DiCompView(super.ref);
 
   late final Object _t0;
@@ -421,7 +421,7 @@ const DiCompNgDef = ngx.ComponentDef<DiComp>(
   selector: 'di-comp',
   factory: _DiComp$factory,
   template: _DiCompView.new,
-  id: 'c319713752',
+  id: 'c1350342993',
   encapsulation: ngx.ViewEncapsulation.none,
   providers: _DiComp$providers,
   ngxInit: ngxInit,
@@ -446,7 +446,7 @@ List<Object> _DiComp$providers() {
   ]);
 }
 
-final class _LoadedCompView extends ngx.ComponentView<LoadedComp> {
+final class _LoadedCompView extends ngx.ComponentView<LoadedComp> with ngxc.ViewCrashDetection {
   _LoadedCompView(super.ref);
 
   late final Object _t1;
@@ -482,7 +482,7 @@ const LoadedCompNgDef = ngx.ComponentDef<LoadedComp>(
   selector: 'loaded-comp',
   factory: _LoadedComp$factory,
   template: _LoadedCompView.new,
-  id: 'c2059159307',
+  id: 'c558455364',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoadedComp$debugInfo : null,
@@ -508,7 +508,7 @@ List<ngx.DebugProperty> _LoaderDir$debugProps() {
   ];
 }
 
-final class _LoaderHostView extends ngx.ComponentView<LoaderHost> {
+final class _LoaderHostView extends ngx.ComponentView<LoaderHost> with ngxc.ViewCrashDetection {
   _LoaderHostView(super.ref);
 
   late final ngx.Query<LoaderDir> _vq0;
@@ -545,7 +545,7 @@ const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
   selector: 'loader-host',
   factory: _LoaderHost$factory,
   template: _LoaderHostView.new,
-  id: 'c2625127729',
+  id: 'c379721105',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
@@ -557,7 +557,7 @@ List<ngx.DebugProperty> _LoaderHost$debugProps() {
   ];
 }
 
-final class _CompatChildView extends ngx.ComponentView<CompatChild> {
+final class _CompatChildView extends ngx.ComponentView<CompatChild> with ngxc.ViewCrashDetection {
   _CompatChildView(super.ref);
 
   late final Object _t1;
@@ -593,7 +593,7 @@ const CompatChildNgDef = ngx.ComponentDef<CompatChild>(
   selector: 'compat-child',
   factory: _CompatChild$factory,
   template: _CompatChildView.new,
-  id: 'c2946793086',
+  id: 'c1647440727',
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'value': 'value'},
   setInput: _CompatChild$setInput,
@@ -613,7 +613,7 @@ List<ngx.DebugProperty> _CompatChild$debugProps() {
   ];
 }
 
-final class _CompatParentView extends ngx.ComponentView<CompatParent> {
+final class _CompatParentView extends ngx.ComponentView<CompatParent> with ngxc.ViewCrashDetection {
   _CompatParentView(super.ref);
 
   late final ngx.ComponentRef<_ngx2.V22Child> _cmp1;
@@ -655,7 +655,7 @@ const CompatParentNgDef = ngx.ComponentDef<CompatParent>(
   selector: 'compat-parent',
   factory: _CompatParent$factory,
   template: _CompatParentView.new,
-  id: 'c1574124073',
+  id: 'c2289265530',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatParent$debugInfo : null,
