@@ -3,6 +3,7 @@ import '../cookie.dart';
 import '../../core/application_ref.dart' show PLATFORM_ID, isPlatformServer;
 import '../../core/di/injector.dart';
 import '../../core/render/dom_adapter.dart';
+import '../location/platform_location.dart';
 import '../util/root_injectables.dart';
 import 'backend.dart';
 import 'interceptor.dart';
@@ -101,8 +102,7 @@ Stream<HttpEvent<Object?>> xsrfInterceptorFn(HttpRequest<Object?> req, HttpHandl
   }
 
   try {
-    final locationHref = inject<String? Function()>(HTTP_LOCATION_HREF)();
-    if (locationHref == null) return next(req);
+    final locationHref = inject<PlatformLocation>(PlatformLocation).href;
     final locationOrigin = urlOrigin(parseWhatwgUrl(locationHref));
     if (locationOrigin == 'null') return next(req);
     // Resolving against the origin normalizes `//host` and similar URLs for

@@ -26,8 +26,5 @@ List<Object> xhrBackendProviders() => _unsupported('HttpXhrBackend');
 /// Providers of the JSONP backend.
 List<Object> jsonpBackendProviders() => _unsupported('JsonpClientBackend');
 
-/// The URL of the current page, if any.
-String? locationHref() => null;
-
 /// Creates a blob for the platform (a DOM Blob in the browser).
 HttpBlob createPlatformBlob(Uint8List bytes, String type) => BytesHttpBlob(bytes, type: type);

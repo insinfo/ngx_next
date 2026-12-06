@@ -58,7 +58,5 @@ List<Object> jsonpBackendProviders() => const [
       ClassProvider(JsonpClientBackend, BrowserJsonpClientBackend.new),
     ];
 
-String? locationHref() => web.window.location.href;
-
 HttpBlob createPlatformBlob(Uint8List bytes, String type) =>
     JsHttpBlob(web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: type)));
