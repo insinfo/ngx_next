@@ -113,8 +113,13 @@ class DevServer {
 
   /// The web compiler's [diagnostics], those in generated code located at
   /// the template they come from.
-  List<Diagnostic> _mapCompileDiagnostics(List<Diagnostic> diagnostics) =>
-      templateDiagnostics.mapAll(diagnostics, templateErrors: _ngxDiagnostics);
+  /// They are also recorded for the language server
+  /// (`writeTypeDiagnostics`).
+  List<Diagnostic> _mapCompileDiagnostics(List<Diagnostic> diagnostics) {
+    final mapped = templateDiagnostics.mapAll(diagnostics, templateErrors: _ngxDiagnostics);
+    writeTypeDiagnostics(config.root, mapped);
+    return mapped;
+  }
 
   final SseHub _hub = SseHub();
   final String _instance = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
