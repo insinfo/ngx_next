@@ -24,6 +24,7 @@ presets:
     paths:
       - test/animations/web_animations_driver_browser_test.dart
       - test/common/http/browser_backend_test.dart
+      - test/common/util/browser_console_test.dart
       - test/compat/router/revert_popstate_test.dart
       - test/core/event_dispatch/contract_binary_browser_test.dart
       - test/core/event_dispatch/dispatcher_test.dart
