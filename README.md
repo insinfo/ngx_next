@@ -197,6 +197,9 @@ Future<String> handle(String url) => renderApplication(
 | `lib/core.dart` | Public API: annotations, DI, signals, authoring (`input`/`output`/`model`), `ApplicationRef`, `TransferState`, SEO |
 | `lib/browser.dart` | Browser platform: `DomRenderer` (via `package:web`), `bootstrapApplication` |
 | `lib/server.dart` | Server platform: lightweight server DOM, `renderApplication` |
+| `lib/animations.dart` | Legacy animation DSL (`trigger`, `state`, `transition`, ...), players, `AnimationBuilder` |
+| `lib/animations_browser.dart` | Animation engine, drivers and `provideAnimations()` / `provideAnimationsAsync()` / `provideNoopAnimations()` |
+| `lib/animations_testing.dart` | `MockAnimationDriver` and `MockNativeAnimationPlatform` for tests |
 | `lib/runtime.dart` | Internal API used by generated code |
 | `lib/src/core/` | DI (R3Injector port), signals, view runtime and change detection, list reconciliation, scheduler |
 | `lib/src/compiler/` | Ported Angular compiler: markup and expression parsers, schema, render3 transform, ShadowCss, directive matching |
@@ -225,13 +228,15 @@ Done or mostly done:
 - [x] Sanitization
 - [x] Router
 - [x] Dev server, language service and VS Code extension, DevTools
+- [x] Animations: `animate.enter` / `animate.leave` (removal deferred until leave animations end), and legacy
+      `@angular/animations` triggers (`[@trigger]`, `(@trigger.done)`, `[@.disabled]`, `AnimationBuilder`) with
+      `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
 - [ ] `@defer` code splitting through deferred imports (dependencies are loaded eagerly for now)
 - [ ] Non-destructive hydration, incremental hydration and event replay
 - [ ] Forms (classic and signal forms)
 - [ ] i18n in templates (ICU messages, per-locale builds)
-- [ ] Animations
 - [ ] Benchmarks against Angular `ngc` (compile time and memory)
 
 ## Development
