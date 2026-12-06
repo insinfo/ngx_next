@@ -148,8 +148,12 @@ Each kind can use the other:
 - The component class is implicitly exported, and its static members can
   be read unqualified (`{{ maxLength }}` for
   `static const maxLength = 10`).
-- Template references (`#ref`) and `let-` variables are `dynamic`, as in
-  AngularDart. A duplicate `#ref` is a warning, not an error.
+- In a library that imports `package:web`, an element reference (`#box`
+  on `<input>`) is typed as the element's `package:web` class
+  (`HTMLInputElement`, `HTMLElement` for unknown tags), as ngcompiler did.
+  In other libraries (`dart:html`), element references are `dynamic`.
+  `let-` variables are `dynamic`, as in AngularDart. A duplicate `#ref` is
+  a warning, not an error.
 - `$event`:
   - for DOM events, it is the native event, typed `dynamic`;
   - for component outputs, it is the emitted value.
@@ -332,7 +336,7 @@ Each of these gaps is also marked `TODO(compat)` in the sources.
   directives are instantiated to their bounds.
 - **Generic component factories:** `create<Name>Factory<T>()` for generic
   components is not generated.
-- **Typed template references:** element references and the DOM `$event`
-  are `dynamic`. They are not typed as their `package:web` classes.
+- **Typed DOM `$event`:** the `$event` of a DOM event is `dynamic`, not the
+  `package:web` event class of the event.
 - **Formatting pipes:** pipes format with ngx_next's locale data, not with
   `package:intl`'s `Intl.defaultLocale`.

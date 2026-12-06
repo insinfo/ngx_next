@@ -55,7 +55,10 @@ class DeferUsage {
 /// Result of compiling a component's template and styles.
 class CompiledTemplate {
   CompiledTemplate(this.viewClass, this.ngContentSelectors, this.styles,
-      {this.externalStyles = const [], this.encapsulation});
+      {this.externalStyles = const [], this.encapsulation, this.usesWebTypes = false});
+
+  /// Whether the view code names `package:web` types (prefix `ngxw`).
+  final bool usesWebTypes;
 
   /// Name of the component view class.
   final String viewClass;
@@ -426,6 +429,9 @@ class _LibraryEmitter {
       out.line("import '${g.key}' deferred as ${g.value};");
     }
     if (_usesCompat) out.line("import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;");
+    // AngularDart on package:web: typed element references (the library
+    // imports package:web itself).
+    if (_usesWebTypes) out.line("import 'package:web/web.dart' as ngxw;");
     for (final g in _scopeImports.entries) {
       out.line("import '${g.key}' as ${g.value};");
     }
@@ -502,6 +508,9 @@ class _LibraryEmitter {
 
   /// Whether the generated library imports the AngularDart runtime.
   bool _usesCompat = false;
+
+  /// Whether the generated code names `package:web` types (prefix `ngxw`).
+  bool _usesWebTypes = false;
 
   /// Prefix of the AngularDart runtime (`package:ngx_next/src/compat/core/runtime.dart`).
   String get _ngxc {
@@ -966,6 +975,7 @@ class _LibraryEmitter {
     final scope = _scopeOf(m);
     final id = componentId(m);
     final compiled = compiler.templates.compileComponent(m, id, scope, w, diagnostics);
+    if (compiled.usesWebTypes) _usesWebTypes = true;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
