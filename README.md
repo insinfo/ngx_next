@@ -131,7 +131,10 @@ Signals are optional. The classic style also works: `*ngIf` / `*ngFor` from
 handlers mark the view for check, so mutating a field in a handler updates
 the page without zones (as in zoneless Angular). Changes made outside the
 template, such as in a timer or an HTTP callback, need a signal or
-`ChangeDetectorRef.markForCheck()`.
+`ChangeDetectorRef.markForCheck()`, unless the application opts into
+zone-based change detection with `provideZoneChangeDetection()`: an `NgZone`
+built on Dart zones then runs change detection whenever a callback that
+started in the application (timer, future, stream, event listener) finishes.
 
 ```dart
 import 'package:ngx_next/common.dart';
@@ -210,6 +213,7 @@ Done or mostly done:
 - [x] Dart scanner, program model, metadata extraction, incremental build and watch
 - [x] DI, signals, `input`/`output`/`model`, lifecycle hooks
 - [x] Change detection runtime: OnPush/eager, zoneless scheduler, `checkNoChanges`, after-render hooks
+- [x] `NgZone` on Dart zones and `provideZoneChangeDetection()` (hybrid scheduling, coalescing, zone stability)
 - [x] Control-flow runtime (`@if`/`@switch`/`@for` with Angular's reconciliation algorithm)
 - [x] SSR: `renderApplication`, `TransferState`, SEO services, allowed hosts
 - [x] ShadowCss style encapsulation
