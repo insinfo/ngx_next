@@ -249,6 +249,9 @@ class ComponentMeta extends DirectiveMeta {
   final List<String> styleUrls = [];
   List<ConstExpr> imports = const [];
   String? viewProvidersSource;
+
+  /// Source of `animations: [...]`, copied into the definition.
+  String? animationsSource;
   bool onPush = false;
   Encapsulation encapsulation = Encapsulation.emulated;
   bool preserveWhitespaces = false;
@@ -447,6 +450,8 @@ class MetadataExtractor {
     }
     final vp = args?.named['viewProviders'];
     if (vp != null) m.viewProvidersSource = _exported(lib, vp, meta, c.name, 'viewProviders');
+    final animations = args?.named['animations'];
+    if (animations != null) m.animationsSource = _exported(lib, animations, meta, c.name, 'animations');
     final cd = args?.named['changeDetection'];
     if (cd != null) m.onPush = _src(lib, cd).endsWith('onPush');
     final enc = args?.named['encapsulation'];

@@ -197,6 +197,9 @@ Future<String> handle(String url) => renderApplication(
 | `lib/core.dart` | Public API: annotations, DI, signals, authoring (`input`/`output`/`model`), `ApplicationRef`, `TransferState`, SEO |
 | `lib/browser.dart` | Browser platform: `DomRenderer` (via `package:web`), `bootstrapApplication` |
 | `lib/server.dart` | Server platform: lightweight server DOM, `renderApplication` |
+| `lib/animations.dart` | Legacy animation DSL (`trigger`, `state`, `transition`, ...), players, `AnimationBuilder` |
+| `lib/animations_browser.dart` | Animation engine, drivers and `provideAnimations()` / `provideAnimationsAsync()` / `provideNoopAnimations()` |
+| `lib/animations_testing.dart` | `MockAnimationDriver` and `MockNativeAnimationPlatform` for tests |
 | `lib/testing.dart` | Testing library: `TestBed`, `ComponentFixture`, `DebugElement`/`By`, `fakeAsync`, `DeferBlockFixture` (VM and browser) |
 | `lib/runtime.dart` | Internal API used by generated code |
 | `lib/src/core/` | DI (R3Injector port), signals, view runtime and change detection, list reconciliation, scheduler |
@@ -233,11 +236,13 @@ Done or mostly done:
 - [x] Compiler and runtime benchmarks ([benchmark/README.md](benchmark/README.md))
 - [x] Non-destructive hydration (`provideClientHydration()`), incremental hydration (`hydrate` triggers of
       `@defer`) and event replay (`withEventReplay()`); i18n hydration and dart2wasm are not supported yet
+- [x] Animations: `animate.enter` / `animate.leave` (removal deferred until leave animations end), and legacy
+      `@angular/animations` triggers (`[@trigger]`, `(@trigger.done)`, `[@.disabled]`, `AnimationBuilder`) with
+      `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
 - [ ] `@defer` code splitting through deferred imports (dependencies are loaded eagerly for now)
 - [ ] Forms (classic and signal forms)
-- [ ] Animations
 - [ ] Benchmark numbers against Angular `ngc` (the script exists; it needs Node.js)
 
 ## Development

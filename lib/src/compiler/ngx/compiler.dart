@@ -530,6 +530,7 @@ class _LibraryEmitter {
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
       if (m.viewProvidersSource != null) w.line('viewProviders: _${m.name}\$viewProviders,');
+      if (m.animationsSource != null) w.line('animations: ${m.animationsSource},');
       w.line('ngxInit: ngxInit,');
       _emitDebugInfoRef(m, w);
     });

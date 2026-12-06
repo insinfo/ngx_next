@@ -26,10 +26,11 @@ abstract class DelegatingRenderer extends Renderer {
   @override
   void appendChild(Object parent, Object newChild) => delegate.appendChild(parent, newChild);
   @override
-  void insertBefore(Object parent, Object newChild, Object? refChild) =>
-      delegate.insertBefore(parent, newChild, refChild);
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) =>
+      delegate.insertBefore(parent, newChild, refChild, isMove);
   @override
-  void removeChild(Object? parent, Object oldChild) => delegate.removeChild(parent, oldChild);
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) =>
+      delegate.removeChild(parent, oldChild, requireSynchronousElementRemoval);
   @override
   Object selectRootElement(Object selectorOrNode, {bool preserveContent = false}) =>
       delegate.selectRootElement(selectorOrNode, preserveContent: preserveContent);
@@ -58,11 +59,16 @@ abstract class DelegatingRenderer extends Renderer {
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) =>
       delegate.listen(target, eventName, callback);
   @override
+  void Function() listenAnimation(Object target, String eventName, void Function(Object event) callback) =>
+      delegate.listenAnimation(target, eventName, callback);
+  @override
   void clearChildren(Object el) => delegate.clearChildren(el);
   @override
   void begin() => delegate.begin();
   @override
   void end() => delegate.end();
+  @override
+  Future<void> whenRenderingDone() => delegate.whenRenderingDone();
   @override
   Renderer createRenderer(Object? hostElement, RendererType? type) => delegate.createRenderer(hostElement, type);
   @override
