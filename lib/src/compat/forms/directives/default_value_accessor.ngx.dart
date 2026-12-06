@@ -16,8 +16,8 @@ final class _DefaultValueAccessor$HostBindings extends ngx.HostBindings<DefaultV
   @override
   void create(DefaultValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'input', ($event) { instance.handleChange($event.target!.value); });
-    view.listen(hostElement, 'blur', ($event) { instance.touchHandler(); });
+    view.listen(hostElement, 'input', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleChange($event.target!.value)); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.touchHandler()); });
   }
 }
 

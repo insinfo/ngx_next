@@ -1,0 +1,25 @@
+<app-root>
+  <nav>
+    <a href="/" id="nav-home" routerlink="/" routerlinkactive="active">
+      "Heroes"
+    <a href="/search?q=ma" id="nav-search" routerlink="/search" routerlinkactive="active">
+      "Search \"ma\""
+    <a href="/admin" id="nav-admin" routerlink="/admin" routerlinkactive="active">
+      "Admin"
+    <a href="/missing" id="nav-missing" routerlink="/missing" routerlinkactive="active">
+      "Missing"
+    <span class="auth">
+      "guest"
+  <main>
+    <router-outlet>
+    <app-hero-detail>
+      <h1 id="hero-name">
+        "BOMBASTO"
+      <p id="hero-power">
+        "Power: bombs"
+      <p>
+        <input :value="Bombasto" id="hero-edit">
+        <button id="hero-save">
+          "Save"
+      <button id="back">
+        "Back"
