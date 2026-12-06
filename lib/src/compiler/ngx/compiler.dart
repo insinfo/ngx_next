@@ -857,6 +857,8 @@ class _LibraryEmitter {
     _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
+    // The host bindings of AngularDart directives use the AngularDart runtime.
+    if (hostBindings != null && m.isCompat) _usesCompat = true;
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
     _emitTypeCtor(m, w);

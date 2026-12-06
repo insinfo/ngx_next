@@ -1343,7 +1343,8 @@ class _View {
     fields.add('Object? $b = ngx.unset;');
     final v = next('v');
     update.line('final $v = $valueCode;');
-    update.block('if (ngx.bindingUpdated($b, $v))', () {
+    final check = comp.meta.isCompat ? 'ngxc' : 'ngx';
+    update.block('if ($check.bindingUpdated($b, $v))', () {
       apply(v, b);
       update.line('$b = $v;');
     });
@@ -1575,6 +1576,7 @@ class _View {
     required String inj,
     required List<t.TextAttribute> staticAttrs,
     bool anchorContainer = false,
+    bool embeddedTemplate = false,
     void Function(String? injector)? beforeDirectives,
     Set<String> bindingNames = const {},
   }) {
@@ -1682,7 +1684,12 @@ class _View {
       if (_needsDirectiveRef(d.meta)) {
         refField = next('_dr');
         fields.add('late final ngx.DirectiveRef<${d.classType}> $refField;');
-        create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this, ${d.defRef}.hostBindings?.call()));');
+        // AngularDart: the directives of a <template> have no host bindings
+        // nor host listeners (ngcompiler binds neither on embedded
+        // templates).
+        final hostBindings =
+            embeddedTemplate && comp.meta.isCompat ? '' : ', ${d.defRef}.hostBindings?.call()';
+        create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this$hostBindings));');
       }
       host.directiveFields[d] = (df, refField);
     }
@@ -2502,6 +2509,7 @@ class _View {
       inj: inj,
       staticAttrs: staticAttrs,
       anchorContainer: true,
+      embeddedTemplate: true,
       bindingNames: _bindingNames(boundInputs, staticAttrs),
       // The TemplateRef exists before the template's directives are created
       // (they inject it).
@@ -3796,7 +3804,8 @@ class _HostBindingsCompiler {
         fields.add('Object? $b = ngx.unset;');
         final v = 'v${n++}';
         update.line('final $v = $code;');
-        update.block('if (ngx.bindingUpdated($b, $v))', () {
+        // AngularDart directives compare as ngdart (ngxc.bindingUpdated).
+        update.block('if (${meta.isCompat ? 'ngxc' : 'ngx'}.bindingUpdated($b, $v))', () {
           update.line(apply(v));
           update.line('$b = $v;');
         });

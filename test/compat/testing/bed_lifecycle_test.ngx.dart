@@ -35,7 +35,7 @@ final class _AngularLifecycleView extends ngx.ComponentView<AngularLifecycle> wi
     final r = renderer;
     final ctx = this.ctx;
     final v2 = ngx.str(ctx.value);
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }
@@ -102,7 +102,7 @@ final class _NgAfterChangesInitOrderView extends ngx.ComponentView<NgAfterChange
     final r = renderer;
     final ctx = this.ctx;
     final v4 = ctx.name;
-    if (ngx.bindingUpdated(_b3, v4)) {
+    if (ngxc.bindingUpdated(_b3, v4)) {
       final cv4 = ngx.setActiveConsumer(null);
       try {
         _cmp2.recordChange('name', _b3, v4);

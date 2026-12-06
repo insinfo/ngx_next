@@ -33,7 +33,7 @@ final class _ViewComponentView extends ngx.ComponentView<ViewComponent> with ngx
     final r = renderer;
     final ctx = this.ctx;
     final v2 = ngx.str(ctx.value);
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }

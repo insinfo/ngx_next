@@ -5,7 +5,7 @@
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'dialect_test.dart';
 import 'package:ngx_next/compat/ngdart/angular.dart';
-import 'package:ngx_next/core.dart' as ng show EnvironmentInjector, Injector;
+import 'package:ngx_next/core.dart' as ng show EnvironmentInjector, ExpressionChangedAfterItHasBeenCheckedError, Injector;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'dialect_test.ngx.dart';
@@ -202,7 +202,7 @@ final class _ExprCompView extends ngx.ComponentView<ExprComp> with ngxc.ViewCras
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.show;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngxc.bindingUpdated(_b6, v7)) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d5.ngIf = v7;
@@ -212,27 +212,27 @@ final class _ExprCompView extends ngx.ComponentView<ExprComp> with ngxc.ViewCras
       _b6 = v7;
     }
     final v11 = ngx.str(ctx.join('a', 'b', sep: '-'));
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngxc.bindingUpdated(_b10, v11)) {
       r.setValue(_t9, v11);
       _b10 = v11;
     }
     final v17 = ngx.str(_pp15(ctx.name));
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngxc.bindingUpdated(_b16, v17)) {
       r.setValue(_t13, v17);
       _b16 = v17;
     }
     final v21 = ngx.str(ExprComp.label);
-    if (ngx.bindingUpdated(_b20, v21)) {
+    if (ngxc.bindingUpdated(_b20, v21)) {
       r.setValue(_t19, v21);
       _b20 = v21;
     }
     final v25 = ngx.str(ExprComp.label);
-    if (ngx.bindingUpdated(_b24, v25)) {
+    if (ngxc.bindingUpdated(_b24, v25)) {
       r.setValue(_t23, v25);
       _b24 = v25;
     }
     final v29 = ngx.str(shout(greeting, suffix: '?'));
-    if (ngx.bindingUpdated(_b28, v29)) {
+    if (ngxc.bindingUpdated(_b28, v29)) {
       r.setValue(_t27, v29);
       _b28 = v29;
     }
@@ -363,7 +363,7 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.label;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngxc.bindingUpdated(_b5, v6)) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('label', _b5, v6);
@@ -662,7 +662,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
     final r = renderer;
     final ctx = this.ctx;
     final v17 = ctx.show;
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngxc.bindingUpdated(_b16, v17)) {
       final cv17 = ngx.setActiveConsumer(null);
       try {
         _d15.ngIf = v17;
@@ -674,7 +674,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
     _cmp19.ngDoCheckHooks();
     _cmp30.ngDoCheckHooks();
     final v41 = ctx.show;
-    if (ngx.bindingUpdated(_b40, v41)) {
+    if (ngxc.bindingUpdated(_b40, v41)) {
       final cv41 = ngx.setActiveConsumer(null);
       try {
         _d39.ngIf = v41;
@@ -684,7 +684,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
       _b40 = v41;
     }
     final v44 = ngx.str(ctx.templateInFirstCheck);
-    if (ngx.bindingUpdated(_b43, v44)) {
+    if (ngxc.bindingUpdated(_b43, v44)) {
       r.setValue(_t42, v44);
       _b43 = v44;
     }
@@ -954,7 +954,7 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
     final r = renderer;
     final ctx = this.ctx;
     final v19 = true;
-    if (ngx.bindingUpdated(_b18, v19)) {
+    if (ngxc.bindingUpdated(_b18, v19)) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
         _d17.ngIf = v19;
@@ -1019,6 +1019,243 @@ List<ngx.DebugProperty> _DestroyOrder$debugProps() {
   ];
 }
 
+final class _Marked$HostBindings extends ngx.HostBindings<Marked> {
+  Object? _b0 = ngx.unset;
+  @override
+  void update(Marked instance, Object hostElement, ngx.View view) {
+    final r = view.renderer;
+    final v1 = instance.marked;
+    if (ngxc.bindingUpdated(_b0, v1)) {
+      if (v1) { r.addClass(hostElement, 'marked'); } else { r.removeClass(hostElement, 'marked'); }
+      _b0 = v1;
+    }
+  }
+}
+
+Marked _Marked$factory() => (() => Marked())();
+const MarkedNgDef = ngx.DirectiveDef<Marked>(
+  type: Marked,
+  selector: '[marked]',
+  factory: _Marked$factory,
+  hostBindings: _Marked$HostBindings.new,
+  debugInfo: ngx.ngDevModeEnabled ? _Marked$debugInfo : null,
+);
+const _Marked$debugInfo = ngx.ClassDebugInfo(className: 'Marked', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 202, properties: _Marked$debugProps);
+List<ngx.DebugProperty> _Marked$debugProps() {
+  return [
+    ngx.DebugProperty('reads', (o) => (o as Marked).reads, write: (o, v) { (o as Marked).reads = ngx.typedValue(v); }),
+    ngx.DebugProperty('marked', (o) => (o as Marked).marked, isGetter: true),
+  ];
+}
+
+MarkedTemplate _MarkedTemplate$factory() => (() => MarkedTemplate())();
+const MarkedTemplateNgDef = ngx.DirectiveDef<MarkedTemplate>(
+  type: MarkedTemplate,
+  selector: 'ng-template[marked]',
+  factory: _MarkedTemplate$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _MarkedTemplate$debugInfo : null,
+);
+const _MarkedTemplate$debugInfo = ngx.ClassDebugInfo(className: 'MarkedTemplate', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 219, properties: _MarkedTemplate$debugProps);
+List<ngx.DebugProperty> _MarkedTemplate$debugProps() {
+  return [
+  ];
+}
+
+final class _TemplateHostBindingsView extends ngx.ComponentView<TemplateHostBindings> with ngxc.ViewCrashDetection {
+  _TemplateHostBindingsView(super.ref);
+
+  late final ngx.TemplateRef<Object?> _tpl1;
+  late final ngx.NodeInjector _i2;
+  late final ngx.ViewContainer _vc3;
+  late final Marked _d4;
+  late final ngx.DirectiveRef<Marked> _dr5;
+  late final MarkedTemplate _d6;
+  late final ngx.NodeInjector _i8;
+  late final Marked _d9;
+  late final ngx.DirectiveRef<Marked> _dr10;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final a0 = nr.createComment('');
+    nr.appendChild(host, a0);
+    _i2 = ngx.NodeInjector(injector, a0, renderer: r, view: this)..attributes = const {'marked': ''};
+    addContainer(_vc3 = ngx.ViewContainer(this, a0));
+    _i2.viewContainer = _vc3;
+    _tpl1 = ngx.TemplateRef<Object?>(this, (c) => _TemplateHostBindingsTemplate0(this, c), elementRef: ngx.ElementRef(a0), injector: _i2);
+    _i2.templateRef = _tpl1;
+    _tpl1.declarationContainer = _i2.viewContainer;
+    _i2.localDirectiveTokens = const <Object>{Marked, MarkedTemplate};
+    _i2.registerDirectiveFactory(Marked, MarkedNgDef.factory, MarkedNgDef);
+    _i2.registerDirectiveFactory(MarkedTemplate, MarkedTemplateNgDef.factory, MarkedTemplateNgDef);
+    _d4 = _i2.directive<Marked>(Marked);
+    addDirective(_dr5 = ngx.DirectiveRef(_d4, a0, this));
+    _d6 = _i2.directive<MarkedTemplate>(MarkedTemplate);
+    final e7 = nr.createElement('div');
+    r.setAttribute(e7, 'marked', '');
+    nr.appendChild(host, e7);
+    _i8 = ngx.NodeInjector(injector, e7, renderer: r, view: this)..attributes = const {'marked': ''};
+    _i8.localDirectiveTokens = const <Object>{Marked};
+    _i8.registerDirectiveFactory(Marked, MarkedNgDef.factory, MarkedNgDef);
+    _d9 = _i8.directive<Marked>(Marked);
+    addDirective(_dr10 = ngx.DirectiveRef(_d9, e7, this, MarkedNgDef.hostBindings?.call()));
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _dr5.destroy();
+      _dr10.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+}
+
+final class _TemplateHostBindingsTemplate0 extends ngx.TemplateView<_TemplateHostBindingsView, Object?> with ngxc.ViewCrashDetection {
+  _TemplateHostBindingsTemplate0(super.declaration, super.context);
+
+  TemplateHostBindings get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i2;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+  }
+}
+
+TemplateHostBindings _TemplateHostBindings$factory() => (() => TemplateHostBindings())();
+const TemplateHostBindingsNgDef = ngx.ComponentDef<TemplateHostBindings>(
+  type: TemplateHostBindings,
+  selector: 'template-host-bindings',
+  factory: _TemplateHostBindings$factory,
+  template: _TemplateHostBindingsView.new,
+  id: 'c3383568803',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _TemplateHostBindings$debugInfo : null,
+);
+const _TemplateHostBindings$debugInfo = ngx.ClassDebugInfo(className: 'TemplateHostBindings', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 226, properties: _TemplateHostBindings$debugProps);
+List<ngx.DebugProperty> _TemplateHostBindings$debugProps() {
+  return [
+  ];
+}
+
+Sink _Sink$factory() => (() => Sink())();
+const SinkNgDef = ngx.DirectiveDef<Sink>(
+  type: Sink,
+  selector: '[sink]',
+  factory: _Sink$factory,
+  inputs: {'sink': 'sink'},
+  setInput: _Sink$setInput,
+  debugInfo: ngx.ngDevModeEnabled ? _Sink$debugInfo : null,
+);
+void _Sink$setInput(Sink instance, String name, Object? value) {
+  switch (name) {
+    case 'sink':
+      instance.sink = ngx.typedValue(value);
+  }
+}
+const _Sink$debugInfo = ngx.ClassDebugInfo(className: 'Sink', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 236, properties: _Sink$debugProps);
+List<ngx.DebugProperty> _Sink$debugProps() {
+  return [
+    ngx.DebugProperty('sink', (o) => (o as Sink).sink, write: (o, v) { (o as Sink).sink = ngx.typedValue(v); }),
+  ];
+}
+
+final class _UnstableBindingsView extends ngx.ComponentView<UnstableBindings> with ngxc.ViewCrashDetection {
+  _UnstableBindingsView(super.ref);
+
+  late final ngx.NodeInjector _i1;
+  late final Sink _d2;
+  Object? _b3 = ngx.unset;
+  late final ngx.NodeInjector _i6;
+  late final Sink _d7;
+  Object? _b8 = ngx.unset;
+  late final Object _t11;
+  Object? _b12 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = nr.createElement('i');
+    nr.appendChild(host, e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
+    _i1.localDirectiveTokens = const <Object>{Sink};
+    _i1.registerDirectiveFactory(Sink, SinkNgDef.factory, SinkNgDef);
+    _d2 = _i1.directive<Sink>(Sink);
+    final e5 = nr.createElement('i');
+    nr.appendChild(host, e5);
+    _i6 = ngx.NodeInjector(injector, e5, renderer: r, view: this);
+    _i6.localDirectiveTokens = const <Object>{Sink};
+    _i6.registerDirectiveFactory(Sink, SinkNgDef.factory, SinkNgDef);
+    _d7 = _i6.directive<Sink>(Sink);
+    final e10 = nr.createElement('b');
+    nr.appendChild(host, e10);
+    _t11 = nr.createText('');
+    nr.appendChild(e10, _t11);
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v4 = ctx.box;
+    if (ngxc.bindingUpdated(_b3, v4)) {
+      final cv4 = ngx.setActiveConsumer(null);
+      try {
+        _d2.sink = v4;
+      } finally {
+        ngx.setActiveConsumer(cv4);
+      }
+      _b3 = v4;
+    }
+    final v9 = ctx.list;
+    if (ngxc.bindingUpdated(_b8, v9)) {
+      final cv9 = ngx.setActiveConsumer(null);
+      try {
+        _d7.sink = v9;
+      } finally {
+        ngx.setActiveConsumer(cv9);
+      }
+      _b8 = v9;
+    }
+    final v13 = ngx.str(ctx.count);
+    if (ngxc.bindingUpdated(_b12, v13)) {
+      r.setValue(_t11, v13);
+      _b12 = v13;
+    }
+  }
+}
+
+UnstableBindings _UnstableBindings$factory() => (() => UnstableBindings())();
+const UnstableBindingsNgDef = ngx.ComponentDef<UnstableBindings>(
+  type: UnstableBindings,
+  selector: 'unstable-bindings',
+  factory: _UnstableBindings$factory,
+  template: _UnstableBindingsView.new,
+  id: 'c3194743947',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _UnstableBindings$debugInfo : null,
+);
+const _UnstableBindings$debugInfo = ngx.ClassDebugInfo(className: 'UnstableBindings', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 246, properties: _UnstableBindings$debugProps);
+List<ngx.DebugProperty> _UnstableBindings$debugProps() {
+  return [
+    ngx.DebugProperty('changeCount', (o) => (o as UnstableBindings).changeCount, write: (o, v) { (o as UnstableBindings).changeCount = ngx.typedValue(v); }),
+    ngx.DebugProperty('box', (o) => (o as UnstableBindings).box, isGetter: true),
+    ngx.DebugProperty('list', (o) => (o as UnstableBindings).list, isGetter: true),
+    ngx.DebugProperty('count', (o) => (o as UnstableBindings).count, isGetter: true),
+  ];
+}
+
 NeedsParent _NeedsParent$factory() => (() => NeedsParent(ngx.inject(LocalParent, optional: true), ngx.inject(AllParent, optional: true), ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector))))();
 const NeedsParentNgDef = ngx.DirectiveDef<NeedsParent>(
   type: NeedsParent,
@@ -1026,7 +1263,7 @@ const NeedsParentNgDef = ngx.DirectiveDef<NeedsParent>(
   factory: _NeedsParent$factory,
   debugInfo: ngx.ngDevModeEnabled ? _NeedsParent$debugInfo : null,
 );
-const _NeedsParent$debugInfo = ngx.ClassDebugInfo(className: 'NeedsParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 202, properties: _NeedsParent$debugProps);
+const _NeedsParent$debugInfo = ngx.ClassDebugInfo(className: 'NeedsParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 259, properties: _NeedsParent$debugProps);
 List<ngx.DebugProperty> _NeedsParent$debugProps() {
   return [
     ngx.DebugProperty('local', (o) => (o as NeedsParent).local),
@@ -1075,7 +1312,7 @@ const LocalParentNgDef = ngx.ComponentDef<LocalParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LocalParent$debugInfo : null,
 );
-const _LocalParent$debugInfo = ngx.ClassDebugInfo(className: 'LocalParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 211, properties: _LocalParent$debugProps);
+const _LocalParent$debugInfo = ngx.ClassDebugInfo(className: 'LocalParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 268, properties: _LocalParent$debugProps);
 List<ngx.DebugProperty> _LocalParent$debugProps() {
   return [
     ngx.DebugProperty('inView', (o) => (o as LocalParent).inView, write: (o, v) { (o as LocalParent).inView = ngx.typedValue(v); }),
@@ -1122,7 +1359,7 @@ const AllParentNgDef = ngx.ComponentDef<AllParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AllParent$debugInfo : null,
 );
-const _AllParent$debugInfo = ngx.ClassDebugInfo(className: 'AllParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 222, properties: _AllParent$debugProps);
+const _AllParent$debugInfo = ngx.ClassDebugInfo(className: 'AllParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 279, properties: _AllParent$debugProps);
 List<ngx.DebugProperty> _AllParent$debugProps() {
   return [
     ngx.DebugProperty('inView', (o) => (o as AllParent).inView, write: (o, v) { (o as AllParent).inView = ngx.typedValue(v); }),
@@ -1238,7 +1475,7 @@ final class _VisibilityCompView extends ngx.ComponentView<VisibilityComp> with n
     final r = renderer;
     final ctx = this.ctx;
     final v16 = true;
-    if (ngx.bindingUpdated(_b15, v16)) {
+    if (ngxc.bindingUpdated(_b15, v16)) {
       final cv16 = ngx.setActiveConsumer(null);
       try {
         _d14.ngIf = v16;
@@ -1288,7 +1525,7 @@ const VisibilityCompNgDef = ngx.ComponentDef<VisibilityComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _VisibilityComp$debugInfo : null,
 );
-const _VisibilityComp$debugInfo = ngx.ClassDebugInfo(className: 'VisibilityComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 238, properties: _VisibilityComp$debugProps);
+const _VisibilityComp$debugInfo = ngx.ClassDebugInfo(className: 'VisibilityComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 295, properties: _VisibilityComp$debugProps);
 List<ngx.DebugProperty> _VisibilityComp$debugProps() {
   return [
     ngx.DebugProperty('needs', (o) => (o as VisibilityComp).needs, write: (o, v) { (o as VisibilityComp).needs = ngx.typedValue(v); }),
@@ -1317,7 +1554,7 @@ final class _DiCompView extends ngx.ComponentView<DiComp> with ngxc.ViewCrashDet
     final r = renderer;
     final ctx = this.ctx;
     final v2 = ngx.str(ctx.greeter.name);
-    if (ngx.bindingUpdated(_b1, v2)) {
+    if (ngxc.bindingUpdated(_b1, v2)) {
       r.setValue(_t0, v2);
       _b1 = v2;
     }
@@ -1336,7 +1573,7 @@ const DiCompNgDef = ngx.ComponentDef<DiComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DiComp$debugInfo : null,
 );
-const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 275, properties: _DiComp$debugProps);
+const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 332, properties: _DiComp$debugProps);
 List<ngx.DebugProperty> _DiComp$debugProps() {
   return [
     ngx.DebugProperty('greeter', (o) => (o as DiComp).greeter),
@@ -1379,7 +1616,7 @@ const InjectorCompNgDef = ngx.ComponentDef<InjectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectorComp$debugInfo : null,
 );
-const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 326, properties: _InjectorComp$debugProps);
+const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 383, properties: _InjectorComp$debugProps);
 List<ngx.DebugProperty> _InjectorComp$debugProps() {
   return [
     ngx.DebugProperty('optionalParams', (o) => (o as InjectorComp).optionalParams),
@@ -1424,7 +1661,7 @@ final class _LoadedCompView extends ngx.ComponentView<LoadedComp> with ngxc.View
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ngx.str(ctx.text);
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngxc.bindingUpdated(_b2, v3)) {
       r.setValue(_t1, v3);
       _b2 = v3;
     }
@@ -1442,7 +1679,7 @@ const LoadedCompNgDef = ngx.ComponentDef<LoadedComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoadedComp$debugInfo : null,
 );
-const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 353, properties: _LoadedComp$debugProps);
+const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 410, properties: _LoadedComp$debugProps);
 List<ngx.DebugProperty> _LoadedComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as LoadedComp).text, write: (o, v) { (o as LoadedComp).text = ngx.typedValue(v); }),
@@ -1456,7 +1693,7 @@ const LoaderDirNgDef = ngx.DirectiveDef<LoaderDir>(
   factory: _LoaderDir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderDir$debugInfo : null,
 );
-const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 358, properties: _LoaderDir$debugProps);
+const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 415, properties: _LoaderDir$debugProps);
 List<ngx.DebugProperty> _LoaderDir$debugProps() {
   return [
     ngx.DebugProperty('loader', (o) => (o as LoaderDir).loader),
@@ -1503,7 +1740,7 @@ const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
 );
-const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 365, properties: _LoaderHost$debugProps);
+const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 422, properties: _LoaderHost$debugProps);
 List<ngx.DebugProperty> _LoaderHost$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as LoaderHost).dir, write: (o, v) { (o as LoaderHost).dir = ngx.typedValue(v); }),
@@ -1533,7 +1770,7 @@ final class _CompatChildView extends ngx.ComponentView<CompatChild> with ngxc.Vi
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ngx.str(ctx.value);
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngxc.bindingUpdated(_b2, v3)) {
       r.setValue(_t1, v3);
       _b2 = v3;
     }
@@ -1559,7 +1796,7 @@ void _CompatChild$setInput(CompatChild instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 373, properties: _CompatChild$debugProps);
+const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 430, properties: _CompatChild$debugProps);
 List<ngx.DebugProperty> _CompatChild$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as CompatChild).value, write: (o, v) { (o as CompatChild).value = ngx.typedValue(v); }),
@@ -1600,7 +1837,7 @@ final class _CompatParentView extends ngx.ComponentView<CompatParent> with ngxc.
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.text;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngxc.bindingUpdated(_b2, v3)) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.value.applyValue(v3);
@@ -1624,7 +1861,7 @@ const CompatParentNgDef = ngx.ComponentDef<CompatParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatParent$debugInfo : null,
 );
-const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 383, properties: _CompatParent$debugProps);
+const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 440, properties: _CompatParent$debugProps);
 List<ngx.DebugProperty> _CompatParent$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as CompatParent).text, write: (o, v) { (o as CompatParent).text = ngx.typedValue(v); }),
@@ -1661,6 +1898,12 @@ const LogChildNgFactory = ngxc.ComponentFactory<LogChild>(LogChildNgDef);
 
 /// The AngularDart factory of [DestroyOrder].
 const DestroyOrderNgFactory = ngxc.ComponentFactory<DestroyOrder>(DestroyOrderNgDef);
+
+/// The AngularDart factory of [TemplateHostBindings].
+const TemplateHostBindingsNgFactory = ngxc.ComponentFactory<TemplateHostBindings>(TemplateHostBindingsNgDef);
+
+/// The AngularDart factory of [UnstableBindings].
+const UnstableBindingsNgFactory = ngxc.ComponentFactory<UnstableBindings>(UnstableBindingsNgDef);
 
 /// The AngularDart factory of [LocalParent].
 const LocalParentNgFactory = ngxc.ComponentFactory<LocalParent>(LocalParentNgDef);
