@@ -108,7 +108,7 @@ void main() {
 
   /// Generated outputs of a fresh full build, by file name.
   Map<String, String> fullBuildOutputs() {
-    final b = Builder(BuildOptions(root: dir, dirs: const ['lib'], printDiagnostics: false));
+    final b = Builder(BuildOptions(root: dir, dirs: const ['lib'], printDiagnostics: false, useCache: false));
     final stats = b.build();
     expect(stats.writtenFiles, 0, reason: 'incremental outputs equal a full build: ${stats.writtenPaths}');
     return {

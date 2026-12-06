@@ -1,11 +1,11 @@
 /// The ngx command line tool.
 ///
-///   ngx build [--root <dir>] [-v]   compile templates into *.ngx.dart files
+///   ngx build [--root <dir>] [-v] [--no-cache]  compile templates into *.ngx.dart files
 ///     [--inline-style-language css|scss|sass] [--style-include-path <dir>]...
 ///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
 ///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes
-///   ngx clean [--root <dir>]        delete generated *.ngx.dart files
+///   ngx clean [--root <dir>]        delete generated *.ngx.dart files and the build cache
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
 ///   ngx new <name> [options]        create an app (ngx new --help)
@@ -30,7 +30,7 @@ Usage: ngx <command> [options]
 Commands:
   build    Compile components, directives, pipes and injectables.
   watch    Build, then rebuild incrementally when sources change.
-  clean    Remove generated *.ngx.dart files.
+  clean    Remove generated *.ngx.dart files and the build cache.
   extract-i18n  Extract i18n messages (ngx extract-i18n --help).
   serve    Serve the app with live reload, rebuilding on changes.
   new      Create a new app.
@@ -40,6 +40,8 @@ Commands:
 Options:
   --root <dir>   Package root (default: current directory).
   -v, --verbose  Verbose output.
+  --no-cache     Neither read nor write the build cache (.dart_tool/ngx/build_cache.bin,
+                 which lets a build only recompile what changed since the last one).
 
 Styles (build, watch; defaults from ngx.json, see README):
   --inline-style-language <css|scss|sass>  Language of inline component styles
@@ -130,6 +132,7 @@ Future<void> main(List<String> args) async {
     styles: styles.options,
     translations: translations,
     missingTranslation: missingTranslation ?? DiagnosticHandlingStrategy.warning,
+    useCache: !args.contains('--no-cache'),
   );
 
   switch (command) {
@@ -163,7 +166,8 @@ Future<void> main(List<String> args) async {
           }
         }
       }
-      stdout.writeln('ngx: removed $n generated files');
+      final cache = Builder.deleteCache(root);
+      stdout.writeln('ngx: removed $n generated files${cache ? ' and the build cache' : ''}');
     default:
       stderr.write('Unknown command "$command".\n\n$_usage');
       exitCode = 64;

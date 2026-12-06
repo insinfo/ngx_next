@@ -62,12 +62,15 @@ void main() {
       final r = compileFile(c, 'lib/cmp/cmp.scss');
       expect(r.diagnostics, isEmpty);
       expect(r.css, '.theme {\n  color: green;\n}\n\n:host {\n  color: red;\n  padding: 8px;\n}');
-      expect(r.inputs.map(rel), unorderedEquals([
+      // The files loaded, and the resolution candidates found missing
+      // (creating one could change the resolution).
+      expect(r.inputs.map(rel).where((i) => File(path(i)).existsSync()), unorderedEquals([
         'lib/cmp/cmp.scss',
         'lib/shared/_vars.scss',
         'lib/shared/mixins/_index.scss',
         'lib/shared/_theme.sass',
       ]));
+      expect(r.inputs.map(rel), containsAll(['lib/shared/vars.scss', 'lib/shared/_mixins.scss', 'lib/shared/mixins/index.scss']));
     });
 
     test('indented .sass entry', () {
@@ -175,6 +178,50 @@ $name: 'star.svg';
       expect(r.inputs.map(rel), containsAll(['lib/_later.scss', 'lib/later.scss', 'lib/later/_index.scss']));
     });
 
+    test('every file access goes through readFile (an in-memory file system)', () {
+      final files = {
+        '/ws/lib/a.scss': "@use 'shared/vars';\n@use 'dep';\n@use 'more/sub';\n.a { color: vars.\$c; }\n",
+        '/ws/lib/shared/_vars.scss': r'$c: red;',
+        '/ws/node_modules/dep/package.json': '{"name":"dep","exports":{".":{"sass":"./_index.scss"}}}',
+        '/ws/node_modules/dep/_index.scss': '.dep { a: b; }',
+        '/ws/node_modules/more/package.json': '{"name":"more"}',
+        '/ws/node_modules/more/_sub.scss': '.sub { c: d; }',
+      };
+      String norm(String path) => path.replaceAll(r'\', '/');
+      final reads = <String>[];
+      final c = StylesheetCompiler(
+          options: StyleOptions(sassPath: ''),
+          workspaceRoot: p.absolute('/ws'),
+          readFile: (path) {
+            reads.add(norm(path));
+            return files[norm(path).replaceFirst(RegExp('^[A-Za-z]:'), '')];
+          },
+          realPath: (path) => path);
+      final entry = p.absolute('/ws/lib/a.scss');
+      final r = c.compileFile(entry, files['/ws/lib/a.scss']!);
+      expect(r.diagnostics, isEmpty);
+      expect(r.css, '.dep {\n  a: b;\n}\n\n.sub {\n  c: d;\n}\n\n.a {\n  color: red;\n}');
+      String unroot(String path) => norm(path).replaceFirst(RegExp('^[A-Za-z]:'), '');
+      final inputs = r.inputs.map(unroot).toSet();
+      // Loaded stylesheets, package.json files read to resolve modules, and
+      // missing candidates (a partial created next to the entry would shadow
+      // the package).
+      expect(inputs, containsAll([
+        '/ws/lib/a.scss',
+        '/ws/lib/shared/_vars.scss',
+        '/ws/node_modules/dep/package.json',
+        '/ws/node_modules/dep/_index.scss',
+        '/ws/node_modules/more/package.json',
+        '/ws/node_modules/more/_sub.scss',
+        '/ws/lib/_dep.scss',
+        '/ws/lib/dep/_index.scss',
+      ]));
+      expect(inputs.where(files.containsKey), hasLength(files.length));
+      // Every probe is a read (memoized within a build).
+      expect(reads.toSet().length, reads.length);
+      expect(reads.map(unroot), containsAll(inputs));
+    });
+
     test('warnings: @warn, @debug, deprecations; quietDeps for modules; silenced deprecations', () {
       write('node_modules/dep/package.json', '{"name":"dep","sass":"_index.scss"}');
       write('node_modules/dep/_index.scss', '@import "inner";\n');
@@ -217,7 +264,8 @@ $name: 'star.svg';
       final ok = c.compileInline("@use 'vars';\n.a { color: vars.\$c; }",
           containingFile: path('lib/cmp.dart'), language: StyleLanguage.scss, id: 'Cmp#0');
       expect(ok.css, '.a {\n  color: teal;\n}');
-      expect(ok.inputs.map(rel), ['lib/_vars.scss'], reason: 'the Dart file is not an input');
+      expect(ok.inputs.map(rel), contains('lib/_vars.scss'));
+      expect(ok.inputs.map(rel), isNot(contains('lib/cmp.dart')), reason: 'the Dart file is not an input');
 
       const source = '.a {\n  color: \$nope;\n}';
       final bad = c.compileInline(source, containingFile: path('lib/cmp.dart'), language: StyleLanguage.scss, id: 'Cmp#1');

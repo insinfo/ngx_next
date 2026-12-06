@@ -11,19 +11,25 @@
 //   rebasing_importer.dart), then modules (Dart `package:` URLs through the
 //   compiler's package resolution; `node_modules` packages and `pkg:` URLs as
 //   the CLI resolves them with esbuild, including its package deep-import
-//   fallback), then the include paths, then Dart Sass's own `SASS_PATH`
-//   load paths.
-// * Every stylesheet a compilation reads is reported in
-//   [StylesheetResult.inputs] (after a failure, also the resolution
-//   candidates that did not exist), so builds can record them and invalidate
-//   the right outputs when one changes.
+//   fallback), then the include paths, then the `SASS_PATH` load paths (as
+//   Dart Sass adds them, without `url()` rebasing).
+// * Every file access goes through the compiler's `readFile` (in builds,
+//   `Program.readFile`, which records what was read, found or missing):
+//   stylesheets, and also the resolution probes (partial, extension and index
+//   candidates, node_modules package.json files and entries). Nothing is
+//   listed or stat'ed directly.
+// * The files a result depends on are reported in [StylesheetResult.inputs]
+//   (see there), so builds can record them and invalidate the right outputs
+//   when one changes or a missing one is created.
 //
 // Caching: a compiled stylesheet is reused (across builds) while its source
-// and the contents of all its inputs are unchanged. Within a build (between
-// two [StylesheetCompiler.beginBuild] calls) file contents, directory
-// listings, module resolutions and parsed stylesheets (one Sass import cache
-// per entry directory, since rebased contents depend on it) are shared by all
-// compilations, like the CLI's per-rebuild Sass caches.
+// and the contents of all its inputs are unchanged (missing inputs still
+// missing). Within a build (between two [StylesheetCompiler.beginBuild]
+// calls) file contents and probes are shared by all compilations, and module
+// resolutions and parsed stylesheets by the compilations of the entry
+// stylesheets of one directory (one Sass import cache per entry directory,
+// since rebased contents depend on it), like the CLI's per-rebuild Sass
+// caches.
 //
 // TODO(styles): style source maps (the CLI inlines them when `sourceMap.styles`
 // is set) and minification (`optimization.styles`, done by esbuild in the CLI).
@@ -37,7 +43,7 @@ import '../../sass/sass.dart'
     show Deprecation, FileSpan, Importer, OutputStyle, SassException, SourceSpan, Syntax, Trace;
 import '../../third_party/path/path.dart' as p;
 import '../../third_party/sass/src/compile.dart' as c;
-import '../../third_party/sass/src/import_cache.dart' show ImportCache;
+import '../../third_party/sass/src/import_cache.dart' show ImportCache, SharedStylesheets;
 import '../../third_party/sass/src/logger.dart' show LoggerWithDeprecationType;
 import 'node_module_resolver.dart';
 import 'rebasing_importer.dart';
@@ -104,10 +110,15 @@ class StylesheetResult {
   final String? css;
   final List<StylesheetDiagnostic> diagnostics;
 
-  /// Absolute paths of the files the compilation read (the entry file, its
-  /// partials, modules and package stylesheets); after a failure, also the
-  /// resolution candidates that did not exist. A change to any of them can
-  /// change the result.
+  /// Absolute paths of the files the result depends on: a change to any of
+  /// them (or the creation of a missing one) can change it. They are the
+  /// entry file, the stylesheets it loaded (partials, modules, package
+  /// stylesheets), the files read to resolve modules (package.json files,
+  /// symbolic links), and the resolution candidates found missing by the
+  /// compilations of the entry stylesheets of the same directory in the same
+  /// build (Sass caches resolutions across them, so which compilation probed
+  /// a candidate is not known; this may include candidates of another
+  /// stylesheet of the directory). After a failure, every file probed.
   final List<String> inputs;
 
   bool get failed => css == null;
@@ -118,17 +129,25 @@ class StylesheetCompiler {
   /// [workspaceRoot] is the package root: relative include paths resolve
   /// against it, and it scopes cached module resolutions (as the CLI's
   /// working directory). [packageResolver] maps Dart `package:` URLs to
-  /// `file:` URLs. [readFile] reads stylesheets (default: from disk).
+  /// `file:` URLs. [readFile] reads every file (null: missing or not a
+  /// file; default: from disk); [realPath] resolves symbolic links of
+  /// node_modules resolutions (default: from the file system).
   StylesheetCompiler({
     StyleOptions? options,
     String? workspaceRoot,
     Uri? Function(Uri packageUrl)? packageResolver,
     String? Function(String path)? readFile,
+    String Function(String path)? realPath,
   })  : options = options ?? StyleOptions(),
         workspaceRoot = p.normalize(p.absolute(workspaceRoot ?? Directory.current.path)),
         _packageResolver = packageResolver,
-        _readFile = readFile ?? _readFromDisk {
+        _readFile = readFile ?? _readFromDisk,
+        _nodeModules = NodeModuleResolver(realPath: realPath) {
     _includePaths = [for (final path in this.options.includePaths) p.normalize(p.join(this.workspaceRoot, path))];
+    _sassPath = [
+      for (final path in (this.options.sassPath ?? '').split(Platform.isWindows ? ';' : ':'))
+        if (path.isNotEmpty) p.normalize(p.join(this.workspaceRoot, path)),
+    ];
     _silence = this.options.silencedDeprecations;
     _fatal = this.options.fatalDeprecationSet;
     _future = this.options.futureDeprecationSet;
@@ -139,6 +158,7 @@ class StylesheetCompiler {
   final Uri? Function(Uri)? _packageResolver;
   final String? Function(String) _readFile;
   late final List<String> _includePaths;
+  late final List<String> _sassPath;
   late final Set<Deprecation> _silence;
   late final Set<Deprecation> _fatal;
   late final Set<Deprecation> _future;
@@ -154,11 +174,9 @@ class StylesheetCompiler {
 
   // Per build.
   final Map<String, String?> _contents = {};
-  final Map<String, DirectoryEntry?> _directories = {};
   final Map<String, _Context> _contexts = {};
-  final Map<String, Uri?> _resolutions = {};
-  final Map<String, String?> _packageRoots = {};
-  final NodeModuleResolver _nodeModules = NodeModuleResolver();
+
+  final NodeModuleResolver _nodeModules;
 
   // Across builds.
   final Map<String, _CacheEntry> _cache = {};
@@ -171,11 +189,7 @@ class StylesheetCompiler {
   /// stay cached; they are revalidated against their inputs.
   void beginBuild() {
     _contents.clear();
-    _directories.clear();
     _contexts.clear();
-    _resolutions.clear();
-    _packageRoots.clear();
-    _nodeModules.clear();
   }
 
   String? _read(String path) {
@@ -246,6 +260,12 @@ class StylesheetCompiler {
     final context = _contexts[entryDirectory] ??= _Context(this, entryDirectory);
     final logger = _CollectingLogger(this, entryUrl, source, inline: inline);
     final inputs = <String>{if (!inline) entryPath};
+    final probes = context.probes = _Probes();
+    // What a successful result depends on besides the stylesheets it loaded
+    // (see [StylesheetResult.inputs]).
+    void addResolution() => inputs
+      ..addAll(probes.dependencies)
+      ..addAll(probes.misses);
     void addLoaded(Iterable<Uri> urls) {
       for (final url in urls) {
         if (url.scheme == 'file' && url != entryUrl) inputs.add(p.fromUri(url));
@@ -257,7 +277,11 @@ class StylesheetCompiler {
         source,
         syntax: syntax,
         logger: logger,
-        importCache: context.importCache,
+        // A new import cache per compilation (as each compilation of the
+        // CLI), so that every load is resolved again, through [_Context.read]
+        // into [probes]; the resolutions are memoized by the importers and
+        // the parsed stylesheets shared through [_Context.parses].
+        importCache: ImportCache.only(context.importers, sharedStylesheets: context.parses),
         importer: context.relative,
         url: entryUrl,
         style: OutputStyle.expanded,
@@ -269,14 +293,17 @@ class StylesheetCompiler {
         futureDeprecations: _future,
       );
       addLoaded(result.loadedUrls);
+      addResolution();
       return StylesheetResult(result.css, logger.diagnostics, inputs.toList());
     } on SassException catch (e) {
       addLoaded(e.loadedUrls);
       final span = e.span;
       if (span.sourceUrl case final url? when url.scheme == 'file' && url != entryUrl) inputs.add(p.fromUri(url));
       // A load that could not be resolved may succeed once one of the
-      // candidates exists.
-      inputs.addAll(context.misses);
+      // candidates exists; an ambiguous one once one of the candidates is
+      // removed.
+      addResolution();
+      inputs.addAll(probes.probed);
       logger.diagnostics.add(logger.locate(e.message, span.sourceUrl, span.start.line, span.start.column,
           span.end.line, span.end.column, fallbackText: span.file.getText(0), isError: true));
       return StylesheetResult(null, logger.diagnostics, inputs.toList());
@@ -285,7 +312,7 @@ class StylesheetCompiler {
 
   /// Finds a module specifier (upstream's `findFileUrl` of the CLI's Sass
   /// language plugin), plus Dart `package:` URLs.
-  Uri? _findModule(Uri url, Uri? containingUrl) {
+  Uri? _findModule(Uri url, Uri? containingUrl, _Context context) {
     if (url.scheme == 'package') return _packageResolver?.call(url);
     final specifier = url.toString();
     final containingPath = containingUrl?.scheme == 'file' ? p.fromUri(containingUrl) : null;
@@ -293,10 +320,9 @@ class StylesheetCompiler {
     final isPackage = _isPackageUrl(specifier);
     final scope = _packageScope(containingPath);
     final cacheKey = isPackage ? '$scope:$specifier' : '${containingUrl ?? ''}:$specifier';
-    if (_resolutions.containsKey(cacheKey)) return _resolutions[cacheKey];
-    return _resolutions[cacheKey] = () {
+    return context.resolve('module $cacheKey', () {
       final path = specifier.startsWith('pkg:') ? specifier.substring(4) : specifier;
-      final result = _nodeModules.resolve(path, resolveDir);
+      final result = _nodeModules.resolve(path, resolveDir, context);
       if (result != null) return p.toUri(result);
       // Check for package deep imports
       if (!isPackage) return null;
@@ -304,19 +330,20 @@ class StylesheetCompiler {
       // Caching package root locations is particularly beneficial for
       // `@material/*` packages which extensively use deep imports.
       final rootKey = '$scope:$packageName';
-      final packageRoot = _packageRoots.containsKey(rootKey)
-          ? _packageRoots[rootKey]
-          : _packageRoots[rootKey] = () {
-              // Use the required presence of a package root `package.json` file to resolve the location
-              final packageJson = _nodeModules.resolve('$packageName/package.json', resolveDir);
-              return packageJson == null ? null : p.dirname(packageJson);
-            }();
+      final packageRoot = context.resolve('package root $rootKey', () {
+        // Use the required presence of a package root `package.json` file to resolve the location
+        final packageJson = _nodeModules.resolve('$packageName/package.json', resolveDir, context);
+        if (packageJson == null) return null;
+        // The root depends on it (it is not a loaded stylesheet).
+        context.readDependency(packageJson);
+        return p.dirname(packageJson);
+      });
       // Package not found could be because of an error or the specifier is
       // intended to be found via a later stage of the resolution process
       // (`loadPaths`, etc.).
       if (packageRoot != null) return p.toUri(p.joinAll([packageRoot, ...pathSegments]));
       return null;
-    }();
+    });
   }
 
   /// Upstream's `isPackageUrl`.
@@ -365,31 +392,87 @@ class _CacheEntry {
   final StylesheetResult result;
 }
 
-/// The importers and the Sass import cache shared by the compilations of
-/// the entry stylesheets of one directory during a build (rebased contents
-/// depend on the entry directory).
+/// The files a compilation probed, those found missing, and the
+/// non-stylesheet files its resolutions depend on.
+class _Probes {
+  final Set<String> probed = {};
+  final Set<String> misses = {};
+  final Set<String> dependencies = {};
+
+  void addAll(_Probes other) {
+    probed.addAll(other.probed);
+    misses.addAll(other.misses);
+    dependencies.addAll(other.dependencies);
+  }
+}
+
+/// The importers, module resolutions and parsed stylesheets shared by the
+/// compilations of the entry stylesheets of one directory during a build
+/// (rebased contents depend on the entry directory). Module resolutions are
+/// cached by upstream for a whole rebuild; here per directory, with the files
+/// each resolution probed, which are added to the probes of every
+/// compilation that uses it.
 class _Context implements StylesheetFiles {
   _Context(this.compiler, String entryDirectory) {
-    relative = RelativeUrlRebasingImporter(entryDirectory, this, compiler._directories);
-    importCache = ImportCache(importers: <Importer>[
-      ModuleUrlRebasingImporter(entryDirectory, this, compiler._directories, compiler._findModule),
+    relative = RelativeUrlRebasingImporter(entryDirectory, this);
+    // Not the importers `ImportCache(importers:)` adds for `SASS_PATH`
+    // (Dart Sass filesystem importers, which would read the file system
+    // directly): the same load paths, read through [read].
+    importers = <Importer>[
+      ModuleUrlRebasingImporter(entryDirectory, this, (url, containingUrl) => compiler._findModule(url, containingUrl, this)),
       if (compiler._includePaths.isNotEmpty)
-        LoadPathsUrlRebasingImporter(entryDirectory, this, compiler._directories, compiler._includePaths),
-    ]);
+        LoadPathsUrlRebasingImporter(entryDirectory, this, compiler._includePaths),
+      if (compiler._sassPath.isNotEmpty)
+        LoadPathsUrlRebasingImporter(entryDirectory, this, compiler._sassPath, rebase: false),
+    ];
   }
 
   final StylesheetCompiler compiler;
   late final RelativeUrlRebasingImporter relative;
-  late final ImportCache importCache;
+  late final List<Importer> importers;
+  final SharedStylesheets parses = SharedStylesheets();
 
-  /// Resolution candidates found missing in this build.
-  final Set<String> misses = {};
+  /// Module resolutions (upstream's `scope:url` / `containingUrl:url` keys,
+  /// and the package roots of the deep import fallback), with their probes.
+  final Map<String, (Object?, _Probes)> _resolutions = {};
+
+  /// The probes of the running compilation.
+  _Probes probes = _Probes();
+
+  /// The resolution of [key], computed by [resolve] once.
+  T resolve<T>(String key, T Function() resolve) {
+    final outer = probes;
+    final cached = _resolutions[key];
+    if (cached != null) {
+      outer.addAll(cached.$2);
+      return cached.$1 as T;
+    }
+    final own = probes = _Probes();
+    final T result;
+    try {
+      result = resolve();
+    } finally {
+      probes = outer;
+    }
+    _resolutions[key] = (result, own);
+    outer.addAll(own);
+    return result;
+  }
 
   @override
-  String? read(String path) => compiler._read(path);
+  String? read(String path) {
+    final contents = compiler._read(path);
+    probes.probed.add(path);
+    if (contents == null) probes.misses.add(path);
+    return contents;
+  }
 
   @override
-  void missing(String path) => misses.add(path);
+  String? readDependency(String path) {
+    final contents = read(path);
+    if (contents != null) probes.dependencies.add(path);
+    return contents;
+  }
 }
 
 /// Collects Sass warnings and `@debug` messages as diagnostics (upstream's

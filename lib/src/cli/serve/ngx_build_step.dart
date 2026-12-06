@@ -104,9 +104,10 @@ void _workerMain(List<Object?> args) {
     try {
       final fresh = builder == null;
       final b = builder ??= Builder(options);
-      // The constructor just loaded the program: the first build can
-      // reuse it instead of reloading it (`{}` = nothing invalidated).
-      final stats = b.build(changedPaths: fresh ? <String>{} : changed);
+      // The first build of a builder finds what changed since the last
+      // build through the build cache (a restarted `ngx serve` only
+      // recompiles what changed); later ones get the watched changes.
+      final stats = b.build(changedPaths: fresh ? null : changed);
       summary = stats.toString();
       // Same text as `ngx build` prints, parsed by parseNgxOutput.
       output = stats.diagnostics.map((d) => '$d\n').join();

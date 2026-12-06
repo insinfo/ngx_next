@@ -15,21 +15,30 @@
 // is added (Sass partial / extension / index resolution happens afterwards,
 // in the rebasing importer).
 //
+// Files are probed and read through [StylesheetFiles] (so builds record
+// every probe, found or missing): a directory is never stat'ed, it is
+// recognized by the files probed in it (its package.json, its `index`), which
+// resolves the same files. Symbolic links are resolved (esbuild's
+// `preserveSymlinks: false`) with [NodeModuleResolver.realPath]; the result
+// then depends on the link, recorded with [StylesheetFiles.readDependency].
+//
 // TODO(styles): esbuild also applies the package.json `browser` field
 // remapping, `imports` (`#name` specifiers) and package self-references; and
 // the Angular CLI adds the `production` or `development` condition depending
 // on the `optimization` option, which ngx's build model (one generated output
 // for development and production) has no equivalent for.
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' show File, FileSystemException, Platform;
 
 import '../../third_party/path/path.dart' as p;
+import 'rebasing_importer.dart' show StylesheetFiles;
 
 class NodeModuleResolver {
   NodeModuleResolver({
     this.conditions = const {'default', 'browser', 'style', 'sass'},
     this.mainFields = const ['style', 'sass'],
-  });
+    String Function(String path)? realPath,
+  }) : realPath = realPath ?? _resolveSymbolicLinks;
 
   /// Active `exports` conditions (esbuild: `default`, the platform
   /// condition and the configured ones).
@@ -38,19 +47,23 @@ class NodeModuleResolver {
   /// package.json fields naming the entry of a package without `exports`.
   final List<String> mainFields;
 
-  final Map<String, Object?> _packageJson = {};
-  final Map<String, FileSystemEntityType> _types = {};
+  /// The path of the file [path] with symbolic links resolved (default:
+  /// from the file system).
+  final String Function(String path) realPath;
 
-  /// Forgets cached file system state (between builds).
-  void clear() {
-    _packageJson.clear();
-    _types.clear();
-  }
+  /// Decoded package.json files, by path, with the text they were decoded
+  /// from (reused while it is unchanged).
+  final Map<String, (String, Map<String, Object?>?)> _packageJson = {};
 
-  /// Resolves [specifier] from [resolveDir], returning an absolute,
-  /// symlink-resolved file path or null when it cannot be resolved.
-  String? resolve(String specifier, String resolveDir) {
+  /// The files of the resolution being run.
+  late StylesheetFiles _files;
+
+  /// Resolves [specifier] from [resolveDir], reading through [files];
+  /// returns an absolute, symlink-resolved file path or null when it cannot
+  /// be resolved.
+  String? resolve(String specifier, String resolveDir, StylesheetFiles files) {
     if (specifier.isEmpty) return null;
+    _files = files;
     final isPackagePath = _isPackagePath(specifier);
     // esbuild checks both relative and package paths for imports from CSS,
     // relative paths first (to match Webpack).
@@ -71,10 +84,7 @@ class NodeModuleResolver {
       path != '..' &&
       !(Platform.isWindows && (path.startsWith(r'.\') || path.startsWith(r'..\')));
 
-  FileSystemEntityType _type(String path) =>
-      _types[path] ??= FileSystemEntity.typeSync(path, followLinks: true);
-
-  String _realPath(String path) {
+  static String _resolveSymbolicLinks(String path) {
     try {
       return File(path).resolveSymbolicLinksSync();
     } on FileSystemException {
@@ -82,29 +92,39 @@ class NodeModuleResolver {
     }
   }
 
+  bool _isFile(String path) => _files.read(path) != null;
+
+  String _realPath(String path) {
+    final real = realPath(path);
+    // The resolution follows the link: it changes when the link does (its
+    // target's contents, read through the link).
+    if (real != path) _files.readDependency(path);
+    return real;
+  }
+
   /// The decoded package.json of [dir], or null.
   Map<String, Object?>? _packageJsonOf(String dir) {
     final path = p.join(dir, 'package.json');
-    if (_packageJson.containsKey(path)) return _packageJson[path] as Map<String, Object?>?;
+    final text = _files.readDependency(path);
+    if (text == null) return null;
+    final cached = _packageJson[path];
+    if (cached != null && cached.$1 == text) return cached.$2;
     Map<String, Object?>? json;
-    if (_type(path) == FileSystemEntityType.file) {
-      try {
-        final decoded = jsonDecode(File(path).readAsStringSync());
-        if (decoded is Map<String, Object?>) json = decoded;
-      } on FormatException {
-        // An invalid package.json is ignored, as a missing one.
-      } on FileSystemException {
-        // Same.
-      }
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map<String, Object?>) json = decoded;
+    } on FormatException {
+      // An invalid package.json is ignored, as a missing one.
     }
-    _packageJson[path] = json;
+    _packageJson[path] = (text, json);
     return json;
   }
 
+  /// esbuild's `loadAsFileOrDirectory` without resolve extensions: [path]
+  /// itself, or the directory [path] through its package.json main fields or
+  /// its `index` file.
   String? _loadAsFileOrDirectory(String path) {
-    final type = _type(path);
-    if (type == FileSystemEntityType.file) return path;
-    if (type != FileSystemEntityType.directory) return null;
+    if (_isFile(path)) return path;
     // Main fields of the directory's package.json.
     final json = _packageJsonOf(path);
     if (json != null) {
@@ -112,17 +132,15 @@ class NodeModuleResolver {
         final value = json[field];
         if (value is! String || value.isEmpty) continue;
         final target = p.normalize(p.join(path, value));
-        if (_type(target) == FileSystemEntityType.file) return target;
+        if (_isFile(target)) return target;
         // A main field may name a directory with an index (with no resolve
         // extensions, only a file named `index`).
-        if (_type(target) == FileSystemEntityType.directory) {
-          final index = p.join(target, 'index');
-          if (_type(index) == FileSystemEntityType.file) return index;
-        }
+        final index = p.join(target, 'index');
+        if (_isFile(index)) return index;
       }
     }
     final index = p.join(path, 'index');
-    if (_type(index) == FileSystemEntityType.file) return index;
+    if (_isFile(index)) return index;
     return null;
   }
 
@@ -134,22 +152,17 @@ class NodeModuleResolver {
     var dir = p.normalize(p.absolute(resolveDir));
     while (true) {
       if (p.basename(dir) != 'node_modules') {
-        final modules = p.join(dir, 'node_modules');
-        if (_type(modules) == FileSystemEntityType.directory) {
-          final packageDir = p.join(modules, name);
-          if (_type(packageDir) == FileSystemEntityType.directory) {
-            final json = _packageJsonOf(packageDir);
-            final exports = json?['exports'];
-            if (json != null && json.containsKey('exports') && exports != null) {
-              // Packages with `exports` only expose what it maps.
-              final target = _resolveExports(packageDir, exports, subpath.isEmpty ? '.' : './$subpath');
-              if (target == null) return null;
-              return _type(target) == FileSystemEntityType.file ? target : null;
-            }
-            final found = _loadAsFileOrDirectory(subpath.isEmpty ? packageDir : p.join(packageDir, subpath));
-            if (found != null) return found;
-          }
+        final packageDir = p.join(dir, 'node_modules', name);
+        final json = _packageJsonOf(packageDir);
+        final exports = json?['exports'];
+        if (json != null && json.containsKey('exports') && exports != null) {
+          // Packages with `exports` only expose what it maps.
+          final target = _resolveExports(packageDir, exports, subpath.isEmpty ? '.' : './$subpath');
+          if (target == null) return null;
+          return _isFile(target) ? target : null;
         }
+        final found = _loadAsFileOrDirectory(subpath.isEmpty ? packageDir : p.join(packageDir, subpath));
+        if (found != null) return found;
       }
       final parent = p.dirname(dir);
       if (parent == dir) return null;
