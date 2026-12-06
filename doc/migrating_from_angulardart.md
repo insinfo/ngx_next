@@ -259,7 +259,10 @@ Each kind can use the other:
 - `runApp(factory, createInjector: ...)` and
   `runAppAsync(..., beforeComponentCreated: ...)` start the application in
   the browser. They provide:
-  - zone-based change detection;
+  - zone-based change detection. As in ngdart, only the zone runs it:
+    `markForCheck()` and other changes made outside the Angular zone are
+    rendered by the next zone turn, not by a tick of their own (ngx_next
+    applications schedule one);
   - `NgZone`, `ApplicationRef`, `ExceptionHandler` and `ComponentLoader`;
   - `appId`.
 

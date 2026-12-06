@@ -45,6 +45,16 @@ const InjectionToken<bool> SCHEDULE_IN_ROOT_ZONE = InjectionToken<bool>('run cha
 /// Angular's `SCHEDULE_IN_ROOT_ZONE_DEFAULT`.
 const bool scheduleInRootZoneDefault = false;
 
+/// Whether only the [NgZone] runs change detection: notifications from
+/// outside the Angular zone (`markForCheck` from a timer outside the zone,
+/// a view attached by code outside the zone) do not schedule a tick.
+///
+/// Not an Angular option: AngularDart applications (lib/src/compat) set it,
+/// since ngdart checked the application only when its zone stabilized.
+// ignore: constant_identifier_names
+const InjectionToken<bool> ZONE_ONLY_CHANGE_DETECTION =
+    InjectionToken<bool>('change detection by the zone only', factory: _false);
+
 bool _true() => true;
 bool _false() => false;
 
