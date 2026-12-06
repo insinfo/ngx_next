@@ -9,7 +9,7 @@ import 'dart:async';
 import 'package:ngx_next/src/common/pipes/async_pipe.dart';
 import 'package:ngx_next/src/core/authoring.dart' show OutputRef, OutputRefSubscription;
 import 'package:ngx_next/src/core/signals/signals.dart' show computed, signal;
-import 'package:ngx_next/src/core/view/view.dart' show ChangeDetectorRef, ErrorHandler;
+import 'package:ngx_next/src/core/view/view.dart' show ChangeDetectorRef, ErrorDetails, ErrorHandler;
 import 'package:test/test.dart';
 
 /// `jasmine.createSpyObj('ChangeDetectorRef', ['markForCheck'])`.
@@ -34,6 +34,9 @@ class _SpyErrorHandler implements ErrorHandler {
 
   @override
   void handleError(Object error, [StackTrace? stackTrace]) => errors.add(error);
+
+  @override
+  void onViewError(Object error, ErrorDetails details) => errors.add(error);
 }
 
 class _Subscription implements OutputRefSubscription {
