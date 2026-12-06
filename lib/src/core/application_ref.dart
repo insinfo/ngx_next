@@ -10,7 +10,9 @@ import 'di/chained_injector.dart';
 import 'di/injector.dart';
 import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
 import 'render/dom_adapter.dart';
+import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
+import 'render/shared_styles_host.dart';
 import 'view/change_detection_scheduler.dart';
 import 'view/control_flow.dart' show ComponentHostView;
 import 'view/view.dart';
@@ -393,6 +395,7 @@ Future<ApplicationRef> createApplicationRef({
 }) async {
   if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationStart);
   _installEffectResolvers();
+  ensureRendererInjectables();
   final tasks = PendingTasks();
   late ApplicationRef app;
   late final _AppEffectScheduler effects = _AppEffectScheduler(() => app);
@@ -406,12 +409,17 @@ Future<ApplicationRef> createApplicationRef({
       FactoryProvider(ApplicationRef, () => app),
       FactoryProvider(ChangeDetectionScheduler, () => app.scheduler),
       FactoryProvider(EffectScheduler, () => effects),
+      // Angular's SHARED_STYLES_HOST: destroyed (removing its styles) with
+      // the application.
+      FactoryProvider(SharedStylesHost, () => _createSharedStylesHost(renderer, platformId)),
       ...providers,
     ],
     Injector.nullInjector,
     name: 'Environment Injector',
     scopes: const {'root', 'platform'},
   );
+  // The renderer is the application's renderer factory.
+  renderer.attachApplication(injector);
   final errorHandler = injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
   app = ApplicationRef._(injector, renderer, tasks, errorHandler);
   app._afterRender.errorHandler = errorHandler;
@@ -431,6 +439,13 @@ Future<ApplicationRef> createApplicationRef({
   }
   if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationEnd);
   return app;
+}
+
+SharedStylesHost? _createSharedStylesHost(Renderer renderer, String platformId) {
+  final dom = renderer.styleDom;
+  if (dom == null) return null;
+  return SharedStylesHost(dom, inject<String>(APP_ID),
+      nonce: inject<String?>(CSP_NONCE, optional: true), serverMode: isPlatformServer(platformId));
 }
 
 class _NotifyingScheduler extends ZonelessScheduler {

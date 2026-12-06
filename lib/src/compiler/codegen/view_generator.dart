@@ -32,9 +32,17 @@ import '../render3/r3_ast.dart' as t;
 import '../render3/template.dart' show ParseTemplateOptions, ParsedTemplate, makeBindingParser, parseTemplate;
 import '../render3/util.dart' show createCssSelectorFromNode;
 import '../schema/dom_element_schema_registry.dart';
-import '../shadow_css.dart' show compileStyles;
+import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespaceCssVariables;
 import 'code_writer.dart';
 import 'expression_translator.dart';
+
+/// Styles of a component compiled for its effective encapsulation.
+class _ComponentStyles {
+  _ComponentStyles(this.styles, this.externalStyles, this.encapsulation);
+  final List<String> styles;
+  final List<String> externalStyles;
+  final Encapsulation encapsulation;
+}
 
 /// Parsed template of a component, cached per component.
 class _TemplateInfo {
@@ -57,9 +65,20 @@ class _TemplateInfo {
 }
 
 class ViewGenerator implements TemplateCompiler {
-  ViewGenerator(this.program);
+  ViewGenerator(this.program, {this.externalRuntimeStyles = false});
 
   final Program program;
+
+  /// Port of ngtsc's `externalRuntimeStyles` option: `styleUrls` are not
+  /// inlined but emitted as URLs the component links at runtime
+  /// (`<link rel="stylesheet">`, Angular's `ɵɵExternalStylesFeature`), for
+  /// development servers that hot-swap stylesheets.
+  ///
+  /// TODO(dev-server): `ngx serve` does not encapsulate the stylesheets it
+  /// serves yet (Angular's dev server shims requests carrying the `ngcomp`
+  /// and `e` search parameters with `encapsulateStyle`), so emulated
+  /// components linking external styles are not scoped.
+  final bool externalRuntimeStyles;
   final DomElementSchemaRegistry _registry = DomElementSchemaRegistry();
   final Map<String, _TemplateInfo> _templates = {};
 
@@ -182,7 +201,7 @@ class ViewGenerator implements TemplateCompiler {
   CompiledTemplate compileComponent(
       ComponentMeta meta, String componentId, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics) {
     final info = _template(meta, diagnostics);
-    final styles = _styles(meta, componentId, info, diagnostics);
+    final styles = _styles(meta, info, diagnostics);
     final c = _Component(this, meta, componentId, scope, info, diagnostics);
     if (info != null) {
       for (final err in info.parsed.errors ?? const <ParseError>[]) {
@@ -193,31 +212,85 @@ class ViewGenerator implements TemplateCompiler {
       c.compile(const []);
     }
     c.emit(out);
-    return CompiledTemplate(c.rootView.className, info?.contentSelectors ?? const [], styles);
+    return CompiledTemplate(c.rootView.className, info?.contentSelectors ?? const [], styles.styles,
+        externalStyles: styles.externalStyles, encapsulation: styles.encapsulation);
   }
 
-  List<String> _styles(ComponentMeta m, String id, _TemplateInfo? info, List<NgxDiagnostic> diagnostics) {
-    final raw = <String>[...m.styles];
-    for (final url in m.styleUrls) {
+  /// Collects and compiles the styles of [m], as ngtsc's component handler
+  /// (`resolve`) and `compileComponentFromMetadata` do:
+  ///
+  /// * order: `styleUrls` (decorator, then `<link rel="stylesheet">` of the
+  ///   template) precede inline `styles`, then the template's `<style>`s;
+  /// * CSS variables get the `%NS%` namespace placeholder
+  ///   (`namespaceCssVariables`);
+  /// * emulated styles are scoped with ShadowCss for the `%COMP%`
+  ///   placeholder attributes, replaced at runtime with
+  ///   `<appId>-<componentId>`;
+  /// * an emulated component without styles is compiled with no
+  ///   encapsulation (no attributes are added to its elements).
+  _ComponentStyles _styles(ComponentMeta m, _TemplateInfo? info, List<NgxDiagnostic> diagnostics) {
+    final styles = <String>[];
+    final externalStyles = <String>[];
+    for (final url in [...m.styleUrls, ...?info?.parsed.styleUrls]) {
+      if (externalRuntimeStyles) {
+        externalStyles.add(_externalStyleUrl(m, url));
+        continue;
+      }
       final css = _readResource(m, url, diagnostics, template: false);
-      if (css != null) raw.add(css);
+      if (css != null) styles.add(css);
     }
-    if (info != null) raw.addAll(info.parsed.styles);
-    final nonEmpty = [for (final s in raw) if (s.trim().isNotEmpty) s];
-    if (nonEmpty.isEmpty) return const [];
-    switch (m.encapsulation) {
-      case Encapsulation.emulated:
-        return compileStyles(nonEmpty, '_ngcontent-$id', '_nghost-$id');
-      case Encapsulation.none:
-        return nonEmpty;
-      case Encapsulation.shadowDom:
-        // TODO(shadow-dom): attach a shadow root in the renderers and render
-        // styles into it (Angular's ShadowDomRenderer).
-        diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
-            'ViewEncapsulation.shadowDom is not supported yet; styles are applied globally',
-            isError: false, code: 'NGX0002'));
-        return nonEmpty;
+    styles.addAll(m.styles);
+    if (info != null) styles.addAll(info.parsed.styles);
+
+    var encapsulation = m.encapsulation;
+    if (encapsulation == Encapsulation.shadowDom || encapsulation == Encapsulation.experimentalIsolatedShadowDom) {
+      final selector = m.selector;
+      final error = selector == null ? null : _checkCustomElementSelectorForErrors(selector);
+      if (error != null) {
+        diagnostics.add(NgxDiagnostic(
+            m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length, error,
+            code: 'NG2009'));
+      }
     }
+    var compiled = const <String>[];
+    if (styles.isNotEmpty) {
+      final namespaced = [for (final s in styles) namespaceCssVariables(s)];
+      final values =
+          encapsulation == Encapsulation.emulated ? compileStyles(namespaced, CONTENT_ATTR, HOST_ATTR) : namespaced;
+      compiled = [for (final s in values) if (s.trim().isNotEmpty) s];
+    }
+    if (compiled.isEmpty && externalStyles.isEmpty && encapsulation == Encapsulation.emulated) {
+      // No styles: no CSS selectors on the elements.
+      encapsulation = Encapsulation.none;
+    }
+    return _ComponentStyles(compiled, externalStyles, encapsulation);
+  }
+
+  /// The URL a component links for its external stylesheet [url]: resolved
+  /// against the component's library, `package:` URIs mapped to the
+  /// `packages/` path development servers serve them at.
+  String _externalStyleUrl(ComponentMeta m, String url) {
+    final resolved = m.library.uri.resolve(url);
+    if (resolved.scheme == 'package') return 'packages/${resolved.path}';
+    return url;
+  }
+
+  /// Port of ngtsc's `checkCustomElementSelectorForErrors`: shadow DOM
+  /// components need a valid custom element name as selector.
+  static String? _checkCustomElementSelectorForErrors(String selector) {
+    // Attribute and class selectors are not checked (not bulletproof, like
+    // Angular: `foo[]bar` passes).
+    if (selector.contains('.') || (selector.contains('[') && selector.contains(']'))) return null;
+    if (!RegExp('^[a-z]').hasMatch(selector)) {
+      return 'Selector of a ShadowDom-encapsulated component must start with a lower case letter.';
+    }
+    if (RegExp('[A-Z]').hasMatch(selector)) {
+      return 'Selector of a ShadowDom-encapsulated component must all be in lower case.';
+    }
+    if (!selector.contains('-')) {
+      return 'Selector of a component that uses ViewEncapsulation.ShadowDom must contain a hyphen.';
+    }
+    return null;
   }
 
   /// `<ng-content>` selectors of [m], for slot assignment in parents.
@@ -412,8 +485,6 @@ class _Component {
     queries.add(q);
     return q;
   }
-
-  String? get contentAttr => meta.encapsulation == Encapsulation.emulated ? '_ngcontent-$id' : null;
 
   String get className => meta.typeName;
 
@@ -835,8 +906,6 @@ class _View {
     create.line('final $el = r.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
     _emitTriggerField(n, el);
     _staticAttributes(el, n.attributes);
-    final contentAttr = comp.contentAttr;
-    if (contentAttr != null) create.line("r.setAttribute($el, '$contentAttr', '');");
     final a = parent.append(el);
     if (a.isNotEmpty) create.line(a);
 

@@ -166,6 +166,17 @@ class SElement extends SParentNode {
   /// Values of IDL properties that have no attribute reflection.
   final Map<String, Object?> properties = {};
 
+  /// The shadow root attached with [attachShadow], if any.
+  SShadowRoot? shadowRoot;
+
+  /// Attaches an open shadow root (`element.attachShadow({mode: 'open'})`).
+  SShadowRoot attachShadow() {
+    if (shadowRoot != null) {
+      throw StateError('NotSupportedError: Unable to attach a shadow root to <$tagName>: it already hosts one.');
+    }
+    return shadowRoot = SShadowRoot(this);
+  }
+
   @override
   int get nodeType => 1;
   @override
@@ -255,6 +266,7 @@ class SElement extends SParentNode {
     });
     out.write('>');
     if (voidElements.contains(tagName)) return;
+    shadowRoot?.writeHtml(out);
     if (innerHtml != null) {
       out.write(innerHtml);
     } else if (rawTextElements.contains(tagName)) {
@@ -268,6 +280,26 @@ class SElement extends SParentNode {
       ..write('</')
       ..write(tagName)
       ..write('>');
+  }
+}
+
+/// An open shadow root of [host], serialized as a declarative shadow root
+/// (`<template shadowrootmode="open">`) at the start of the host's content.
+class SShadowRoot extends SParentNode {
+  SShadowRoot(this.host);
+
+  final SElement host;
+
+  @override
+  int get nodeType => 11;
+  @override
+  String get nodeName => '#document-fragment';
+
+  @override
+  void writeHtml(StringBuffer out) {
+    out.write('<template shadowrootmode="open">');
+    writeChildren(out);
+    out.write('</template>');
   }
 }
 
