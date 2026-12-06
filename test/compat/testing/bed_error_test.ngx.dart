@@ -244,6 +244,17 @@ final class _CatchInChangeDetectionView extends ngx.ComponentView<CatchInChangeD
     _cmp1 = ngx.ComponentRef.create(ChildChangeDetectionErrorNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{ChildChangeDetectionError}; });
     addComponent(_cmp1);
     _cmp1.renderView();
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _cmp1.hostView.destroyInternal();
+      _cmp1.destroy();
+    }
+    super.destroyComponentsAndDirectives();
   }
 
   @override

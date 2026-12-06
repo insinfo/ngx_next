@@ -82,6 +82,17 @@ final class _TestViewComponentView extends ngx.ComponentView<TestViewComponent> 
     addComponent(_cmp2);
     _d3 = _cmp2.injector.directive<OverrideDirective>(OverrideDirective);
     _cmp2.renderView();
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _cmp2.hostView.destroyInternal();
+      _cmp2.destroy();
+    }
+    super.destroyComponentsAndDirectives();
   }
 
   @override

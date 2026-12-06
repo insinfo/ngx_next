@@ -166,6 +166,36 @@ class StaticQueries implements OnInit {
   }
 }
 
+// ----- destroy order -----
+
+final destroyLog = <String>[];
+
+@Directive(selector: '[log]')
+class LogDir implements OnDestroy {
+  @Input()
+  String log = '';
+
+  @override
+  void ngOnDestroy() => destroyLog.add(log);
+}
+
+@Component(selector: 'log-child', template: '<i log="child-view"></i>', directives: [LogDir])
+class LogChild implements OnDestroy {
+  @override
+  void ngOnDestroy() => destroyLog.add('child');
+}
+
+@Component(
+  selector: 'destroy-order',
+  template: '''
+    <div log="outer"><span log="inner"></span><log-child log="host"></log-child></div>
+    <template [ngIf]="true"><b log="embedded"></b></template>
+    <p log="after"></p>
+  ''',
+  directives: [NgIf, LogDir, LogChild],
+)
+class DestroyOrder {}
+
 // ----- visibility -----
 
 @Directive(selector: '[needs-parent]')
@@ -451,6 +481,15 @@ void main() {
       expect(c.nested, isNull);
       expect(readers[1].marker, isNull);
       expect(c.tpl, isNotNull);
+    });
+  });
+
+  group('destroy order', () {
+    test('as in AngularDart: nested views, component views, then ngOnDestroy of descendants first', () {
+      destroyLog.clear();
+      final f = TestBed.createComponent(DestroyOrderNgDef)..detectChanges();
+      f.destroy();
+      expect(destroyLog, ['embedded', 'child-view', 'inner', 'child', 'host', 'outer', 'after']);
     });
   });
 

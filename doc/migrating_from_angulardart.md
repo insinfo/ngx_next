@@ -174,7 +174,11 @@ Each kind can use the other:
   - `AfterChanges` (`ngAfterChanges()`) runs after the inputs of a change
     detection pass are set, before `ngOnInit` and `ngDoCheck`;
   - `OnInit`, `DoCheck`, `AfterContentInit`, `AfterViewInit`, `OnDestroy`
-    and the others work as before.
+    and the others work as before;
+  - destruction follows AngularDart's order. In each view, the views of
+    `<template>`s are destroyed first, then the views of child components,
+    then `ngOnDestroy` runs for the directives and components, descendant
+    elements before their ancestors.
 - Queries:
   - `@ViewChild` and `@ContentChild` declared with a DOM element type
     (`HTMLElement`, `Element`, ...) read the native element;
@@ -326,11 +330,6 @@ Each of these gaps is also marked `TODO(compat)` in the sources.
 - **`directiveTypes`:** the explicit type arguments in
   `directiveTypes: [Typed<Foo<int>>()]` are not applied. Generic
   directives are instantiated to their bounds.
-- **Destruction order:** within a view, `ngOnDestroy` runs in Angular's
-  order: the directives of an element run it before those of its
-  descendant elements. AngularDart ran the descendants first. Adapt
-  `ngOnDestroy` code that relies on a descendant having been destroyed
-  first.
 - **Generic component factories:** `create<Name>Factory<T>()` for generic
   components is not generated.
 - **Typed template references:** element references and the DOM `$event`
