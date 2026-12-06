@@ -70,6 +70,9 @@ final class ImportCache {
   /// The parsed stylesheets for each canonicalized import URL.
   final _importCache = <Uri, Stylesheet?>{};
 
+  /// (ngx_next) See [ImportCache.only].
+  SharedStylesheets? _sharedStylesheets;
+
   /// The import results for each canonicalized import URL.
   final _resultsCache = <Uri, ImporterResult>{};
 
@@ -108,9 +111,18 @@ final class ImportCache {
 
   /// Creates an import cache without any globally-available importers, and only
   /// the passed in importers.
-  ImportCache.only(Iterable<Importer> importers, {bool parseSelectors = false})
-    : _importers = List<Importer>.unmodifiable(importers),
-      _parseSelectors = parseSelectors;
+  ///
+  /// (ngx_next: [sharedStylesheets], when given, is a parse cache shared
+  /// with other import caches: a stylesheet loaded by an importer is parsed
+  /// once for all the caches that share it (see [SharedStylesheets]).
+  /// Upstream has no equivalent.)
+  ImportCache.only(
+    Iterable<Importer> importers, {
+    bool parseSelectors = false,
+    SharedStylesheets? sharedStylesheets,
+  }) : _importers = List<Importer>.unmodifiable(importers),
+       _parseSelectors = parseSelectors,
+       _sharedStylesheets = sharedStylesheets;
 
   /// Converts the user's [importers], [loadPaths], and [packageResolver]
   /// options into a single list of importers.
@@ -323,13 +335,28 @@ final class ImportCache {
     Uri? originalUrl,
   }) {
     return _importCache.putIfAbsent(canonicalUrl, () {
+      // (ngx_next) A stylesheet parsed by another cache sharing the parses.
+      var shared = _sharedStylesheets;
+      var sharedKey = (importer, canonicalUrl, originalUrl);
+      if (shared != null && shared._entries.containsKey(sharedKey)) {
+        var (result, stylesheet, loadTime) = shared._entries[sharedKey]!;
+        if (result != null) {
+          _loadTimes[canonicalUrl] = loadTime;
+          _resultsCache[canonicalUrl] = result;
+        }
+        return stylesheet;
+      }
+
       var loadTime = DateTime.now();
       var result = importer.load(canonicalUrl);
-      if (result == null) return null;
+      if (result == null) {
+        shared?._entries[sharedKey] = (null, null, loadTime);
+        return null;
+      }
 
       _loadTimes[canonicalUrl] = loadTime;
       _resultsCache[canonicalUrl] = result;
-      return Stylesheet.parse(
+      var stylesheet = Stylesheet.parse(
         result.contents,
         result.syntax,
         // For backwards-compatibility, relative canonical URLs are resolved
@@ -339,6 +366,8 @@ final class ImportCache {
             : originalUrl.resolveUri(canonicalUrl),
         parseSelectors: _parseSelectors,
       );
+      shared?._entries[sharedKey] = (result, stylesheet, loadTime);
+      return stylesheet;
     });
   }
 
@@ -410,4 +439,18 @@ final class ImportCache {
     _resultsCache.remove(canonicalUrl);
     _importCache.remove(canonicalUrl);
   }
+}
+
+/// (ngx_next) A parse cache shared by import caches (see
+/// [ImportCache.only]): the stylesheets loaded by each importer, by
+/// canonical URL. Parsed stylesheets are immutable (their parse-time
+/// warnings are reported by every compilation that uses them), so they can be
+/// shared by compilations whose importers load the same contents for the same
+/// URL; the cache must be dropped when the files may have changed.
+final class SharedStylesheets {
+  final _entries =
+      <(Importer, Uri, Uri?), (ImporterResult?, Stylesheet?, DateTime)>{};
+
+  /// Forgets every parsed stylesheet.
+  void clear() => _entries.clear();
 }
