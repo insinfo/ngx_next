@@ -84,21 +84,12 @@ Future<ApplicationRef> bootstrapServerApplication(
   // LocationStrategy, the server PlatformLocation fed from INITIAL_URL).
   ensureLocationInjectables();
   final renderer = ServerRenderer(doc);
-  final dom = ServerDomAdapter(doc, url: Uri.parse(url));
   return createApplicationRef(
     renderer: renderer,
     platformId: 'server',
     document: doc,
     providers: [
-      ValueProvider(DomAdapter, dom),
-      ValueProvider(INITIAL_URL, url),
-      FactoryProvider(TransferState, TransferState.new),
-      FactoryProvider(Title, () => Title(dom)),
-      FactoryProvider(Meta, () => Meta(dom, renderer)),
-      FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
-      FactoryProvider(BEFORE_APP_SERIALIZED, () => () => _serializeTransferState(doc, renderer), multi: true),
-      // Before the user's providers, so a custom Sanitizer wins.
-      ...provideServerSanitization(),
+      ...serverPlatformProviders(doc, renderer, url: url),
       ...providers,
       // Relative HttpClient URLs resolve against the rendered URL. After the
       // application's providers, as Angular merges the server config
@@ -107,6 +98,24 @@ Future<ApplicationRef> bootstrapServerApplication(
       ...serverHttpProviders,
     ],
   );
+}
+
+/// The providers of the server platform for an application rendering into
+/// [doc] with [renderer] (also used by the testing library's server test
+/// platform). Callers must have called `ensureLocationInjectables()`.
+List<Object> serverPlatformProviders(SDocument doc, Renderer renderer, {String url = '/'}) {
+  final dom = ServerDomAdapter(doc, url: Uri.parse(url));
+  return [
+    ValueProvider(DomAdapter, dom),
+    ValueProvider(INITIAL_URL, url),
+    FactoryProvider(TransferState, TransferState.new),
+    FactoryProvider(Title, () => Title(dom)),
+    FactoryProvider(Meta, () => Meta(dom, renderer)),
+    FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
+    FactoryProvider(BEFORE_APP_SERIALIZED, () => () => _serializeTransferState(doc, renderer), multi: true),
+    // Before the user's providers, so a custom Sanitizer wins.
+    ...provideServerSanitization(),
+  ];
 }
 
 void _serializeTransferState(SDocument doc, Renderer renderer) {

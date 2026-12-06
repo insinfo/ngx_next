@@ -59,6 +59,13 @@ const InjectionToken<List<Object?>> APP_INITIALIZER = InjectionToken<List<Object
 /// Called with the root ComponentRef after bootstrap.
 const InjectionToken<List<Object?>> APP_BOOTSTRAP_LISTENER = InjectionToken<List<Object?>>('appBootstrapListener');
 
+/// How errors of the application (change detection, listeners of root
+/// components) are reported (Angular's `INTERNAL_APPLICATION_ERROR_HANDLER`).
+/// Defaults to the [ErrorHandler]; TestBed provides one that rethrows.
+// ignore: constant_identifier_names
+const InjectionToken<void Function(Object error, StackTrace? stackTrace)> INTERNAL_APPLICATION_ERROR_HANDLER =
+    InjectionToken<void Function(Object error, StackTrace? stackTrace)>('internal error handler');
+
 bool isPlatformBrowser(String platformId) => platformId == 'browser';
 bool isPlatformServer(String platformId) => platformId == 'server';
 
@@ -163,6 +170,30 @@ class ApplicationRef {
   final AfterRenderManager _afterRender = AfterRenderManager();
 
   final List<View> _views = [];
+
+  /// Root views of test fixtures (Angular's `allTestViews`): checked by
+  /// [tick] while [includeAllTestViews] is set (`ComponentFixture
+  /// .detectChanges`, `TestBed.tick`). Only used by `package:ngx_next/testing.dart`.
+  final Set<View> allTestViews = {};
+
+  /// Root views of fixtures with automatic change detection (Angular's
+  /// `autoDetectTestViews`): checked by every tick, like attached views.
+  final Set<View> autoDetectTestViews = {};
+
+  /// See [allTestViews].
+  bool includeAllTestViews = false;
+
+  /// Test views whose dev-mode `checkNoChanges` pass is skipped by the
+  /// current tick (`ComponentFixture.detectChanges(checkNoChanges: false)`).
+  Set<View>? skipCheckNoChangesViews;
+
+  /// The views checked by a tick (Angular's `allViews`).
+  List<View> _viewsToCheck() {
+    final tests = includeAllTestViews ? allTestViews : autoDetectTestViews;
+    if (tests.isEmpty) return List<View>.of(_views);
+    return [...tests, ..._views];
+  }
+
   final List<ComponentRef<Object?>> components = [];
   final List<Type> componentTypes = [];
 
@@ -279,11 +310,7 @@ class ApplicationRef {
       // Explicit tick() is a global check.
       _dirtyFlags |= AppDirtyFlags.viewTreeGlobal;
       _synchronize();
-      if (ngDevModeEnabled) {
-        for (final v in _views) {
-          v.checkNoChanges();
-        }
-      }
+      if (ngDevModeEnabled) _checkNoChanges();
     } catch (e, st) {
       errorHandler.handleError(e, st);
     } finally {
@@ -305,17 +332,21 @@ class ApplicationRef {
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
     try {
       _synchronize();
-      if (ngDevModeEnabled) {
-        for (final v in _views) {
-          v.checkNoChanges();
-        }
-      }
+      if (ngDevModeEnabled) _checkNoChanges();
     } catch (e, st) {
       errorHandler.handleError(e, st);
     } finally {
       _runningTick = false;
       _afterTick.add(null);
       if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
+    }
+  }
+
+  void _checkNoChanges() {
+    final skip = skipCheckNoChangesViews;
+    for (final v in _viewsToCheck()) {
+      if (skip != null && skip.contains(v)) continue;
+      v.checkNoChanges();
     }
   }
 
@@ -353,7 +384,7 @@ class ApplicationRef {
       final useGlobalCheck = _dirtyFlags & AppDirtyFlags.viewTreeGlobal != 0;
       _dirtyFlags &= ~AppDirtyFlags.viewTreeAny;
       _dirtyFlags |= AppDirtyFlags.afterRender;
-      for (final view in List<View>.of(_views)) {
+      for (final view in _viewsToCheck()) {
         // Listener/markForCheck notifications mark views RefreshView|Dirty,
         // so targeted mode reaches them (zoneless semantics).
         if (!useGlobalCheck && !requiresRefreshOrTraversal(view)) continue;
@@ -380,7 +411,7 @@ class ApplicationRef {
   }
 
   void _syncDirtyFlagsWithViews() {
-    for (final v in _views) {
+    for (final v in _viewsToCheck()) {
       if (requiresRefreshOrTraversal(v)) {
         _dirtyFlags |= AppDirtyFlags.viewTreeTraversal;
         return;
@@ -419,6 +450,30 @@ Future<ApplicationRef> createApplicationRef({
   void Function(void Function())? frameScheduler,
 }) async {
   if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationStart);
+  final app = createApplicationRefSync(
+      renderer: renderer,
+      platformId: platformId,
+      document: document,
+      providers: providers,
+      frameScheduler: frameScheduler);
+  // In the application's zone, like the rest of Angular's `bootstrap`.
+  final initializing = app.injector.get<NgZone>(NgZone).run(() => runApplicationInitializers(app));
+  if (initializing != null) await initializing;
+  if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationEnd);
+  return app;
+}
+
+/// Creates an application synchronously, without running its
+/// [APP_INITIALIZER]s (see [runApplicationInitializers]). Used by
+/// [createApplicationRef] and by TestBed, whose test module is created
+/// synchronously (Angular's `TestBedCompiler.finalize`).
+ApplicationRef createApplicationRefSync({
+  required Renderer renderer,
+  required String platformId,
+  required Object document,
+  List<Object> providers = const [],
+  void Function(void Function())? frameScheduler,
+}) {
   _installEffectResolvers();
   ensureRendererInjectables();
   final tasks = PendingTasks();
@@ -451,10 +506,15 @@ Future<ApplicationRef> createApplicationRef({
   );
   final ngZone = injector.get<NgZone>(NgZone);
   // Angular's `bootstrap`: the application is initialized in its zone.
-  return ngZone.run(() async {
+  return ngZone.run(() {
     // The renderer is the application's renderer factory.
     renderer.attachApplication(injector);
-    final errorHandler = injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
+    final internalErrorHandler = injector.get<void Function(Object, StackTrace?)?>(
+        INTERNAL_APPLICATION_ERROR_HANDLER,
+        optional: true);
+    final errorHandler = internalErrorHandler != null
+        ? _InternalErrorHandler(internalErrorHandler)
+        : injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
     app = ApplicationRef._(injector, renderer, tasks, errorHandler);
     app._afterRender.errorHandler = errorHandler;
     // `notify` updates the app dirty flags before scheduling a tick.
@@ -462,18 +522,13 @@ Future<ApplicationRef> createApplicationRef({
     app.rootEffectFlusher = effects.flush;
     app.hasDirtyRootEffects = () => effects.hasPendingEffects;
     if (ngZone is! NoopNgZone) _connectNgZone(app, ngZone, scheduler);
-
+    // A tick the scheduler did not run (manual `ApplicationRef.tick()`, the
+    // zone's tick) makes a scheduled one redundant (Angular's scheduler
+    // subscribes to `afterTick` in zoneless and zone mode alike). Outside
+    // the zone: Dart stream listeners run in the zone they subscribed in.
+    final tickSubscription = ngZone.runOutsideAngular(() => app.afterTick.listen((_) => scheduler.applicationTicked()));
+    injector.onDestroy(tickSubscription.cancel);
     injector.resolveInjectorInitializers();
-    final initializers = injector.get<List<Object?>?>(APP_INITIALIZER, optional: true);
-    if (initializers != null) {
-      final futures = <Future<void>>[];
-      for (final init in initializers) {
-        final r = injector.runInContext(() => (init! as FutureOr<void> Function())());
-        if (r is Future<void>) futures.add(r);
-      }
-      await Future.wait(futures);
-    }
-    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationEnd);
     return app;
   });
 }
@@ -510,15 +565,10 @@ void _connectNgZone(ApplicationRef app, NgZone ngZone, ZonelessScheduler schedul
     print('NG0408: Both provideZoneChangeDetection and provideZonelessChangeDetection are provided. '
         'This is likely a mistake. Update the application providers to use only one of the two.');
   }
-  // Outside the zone: these listeners must not re-enter it (Dart stream
-  // listeners run in the zone they subscribed in).
-  final tickSubscription = ngZone.runOutsideAngular(() => app.afterTick.listen((_) => scheduler.applicationTicked()));
+  // Outside the zone: the listener must not re-enter it.
   final removeErrorListener =
       ngZone.runOutsideAngular(() => listenToNgZoneErrors(ngZone, app.errorHandler.handleError));
-  injector.onDestroy(() {
-    tickSubscription.cancel();
-    removeErrorListener();
-  });
+  injector.onDestroy(removeErrorListener);
 }
 
 SharedStylesHost? _createSharedStylesHost(Renderer renderer, String platformId) {
@@ -526,6 +576,31 @@ SharedStylesHost? _createSharedStylesHost(Renderer renderer, String platformId) 
   if (dom == null) return null;
   return SharedStylesHost(dom, inject<String>(APP_ID),
       nonce: inject<String?>(CSP_NONCE, optional: true), serverMode: isPlatformServer(platformId));
+}
+
+/// Runs the [APP_INITIALIZER]s of [app] (Angular's
+/// `ApplicationInitStatus.runInitializers`). Returns a future completing
+/// when the asynchronous ones are done, or null when all of them were
+/// synchronous.
+Future<void>? runApplicationInitializers(ApplicationRef app) {
+  final injector = app.injector;
+  final initializers = injector.get<List<Object?>?>(APP_INITIALIZER, optional: true);
+  if (initializers == null) return null;
+  final futures = <Future<void>>[];
+  for (final init in initializers) {
+    final r = injector.runInContext(() => (init! as FutureOr<void> Function())());
+    if (r is Future<void>) futures.add(r);
+  }
+  return futures.isEmpty ? null : Future.wait(futures);
+}
+
+/// Adapts [INTERNAL_APPLICATION_ERROR_HANDLER] to an [ErrorHandler].
+class _InternalErrorHandler extends ErrorHandler {
+  _InternalErrorHandler(this._handle);
+  final void Function(Object error, StackTrace? stackTrace) _handle;
+
+  @override
+  void handleError(Object error, [StackTrace? stackTrace]) => _handle(error, stackTrace);
 }
 
 class _NotifyingScheduler extends ZonelessScheduler {

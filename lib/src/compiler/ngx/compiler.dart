@@ -403,8 +403,13 @@ class _LibraryEmitter {
   void _emitDebugInfo(DirectiveMeta m, CodeWriter w) {
     final unit = m.sourceUnit;
     final line = '\n'.allMatches(unit.source.substring(0, m.classInfo.nameOffset)).length + 1;
+    // `package:` URIs for lib/; files elsewhere (test/, benchmark/, bin/)
+    // are relative to their package root: no absolute local paths.
+    final filePath = unit.uri.scheme == 'file'
+        ? program.packages.packageRelativePath(unit.uri) ?? unit.uri.pathSegments.last
+        : unit.uri.toString();
     w.line('const _${m.name}\$debugInfo = ngx.ClassDebugInfo(className: ${_str(m.name)}, '
-        'filePath: ${_str(unit.uri.toString())}, lineNumber: $line, properties: _${m.name}\$debugProps);');
+        'filePath: ${_str(filePath)}, lineNumber: $line, properties: _${m.name}\$debugProps);');
     final props = <String, ({bool read, bool write, bool getter})>{};
     void addClass(LibraryNode from, DartClassInfo info, Set<DartClassInfo> seen) {
       if (!seen.add(info)) return;

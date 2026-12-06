@@ -197,6 +197,7 @@ Future<String> handle(String url) => renderApplication(
 | `lib/core.dart` | Public API: annotations, DI, signals, authoring (`input`/`output`/`model`), `ApplicationRef`, `TransferState`, SEO |
 | `lib/browser.dart` | Browser platform: `DomRenderer` (via `package:web`), `bootstrapApplication` |
 | `lib/server.dart` | Server platform: lightweight server DOM, `renderApplication` |
+| `lib/testing.dart` | Testing library: `TestBed`, `ComponentFixture`, `DebugElement`/`By`, `fakeAsync`, `DeferBlockFixture` (VM and browser) |
 | `lib/runtime.dart` | Internal API used by generated code |
 | `lib/src/core/` | DI (R3Injector port), signals, view runtime and change detection, list reconciliation, scheduler |
 | `lib/src/compiler/` | Ported Angular compiler: markup and expression parsers, schema, render3 transform, ShadowCss, directive matching |
@@ -205,6 +206,7 @@ Future<String> handle(String url) => renderApplication(
 | `lib/src/compiler/codegen/` | Template expression translator and view generator |
 | `lib/src/common/` | `@angular/common` port: pipes, directives, i18n locale data |
 | `bin/ngx.dart` | The `ngx` CLI |
+| `benchmark/` | Compiler (`ngx build`, `ngc` comparison) and runtime benchmarks, see [benchmark/README.md](benchmark/README.md) |
 
 ## Roadmap
 
@@ -227,13 +229,15 @@ Done or mostly done:
 - [x] Dev server, language service and VS Code extension, DevTools
 - [x] i18n in templates: `i18n`/`i18n-<attr>`, ICU messages, runtime (`loadTranslations`) and
       compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
+- [x] Testing library (`TestBed`, `ComponentFixture`, `DebugElement`, `fakeAsync`, `DeferBlockFixture`)
+- [x] Compiler and runtime benchmarks ([benchmark/README.md](benchmark/README.md))
 
 In progress or not started:
 - [ ] `@defer` code splitting through deferred imports (dependencies are loaded eagerly for now)
 - [ ] Non-destructive hydration, incremental hydration and event replay
 - [ ] Forms (classic and signal forms)
 - [ ] Animations
-- [ ] Benchmarks against Angular `ngc` (compile time and memory)
+- [ ] Benchmark numbers against Angular `ngc` (the script exists; it needs Node.js)
 
 ## Development
 

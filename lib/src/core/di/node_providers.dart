@@ -148,6 +148,19 @@ final class NodeProviders {
         factory = f;
         multi = false;
         destroyHook = true;
+      case Type():
+        // A type provider written as the class: its generated definition
+        // (registered before the component is created), as in
+        // EnvironmentInjector.
+        final def = injectableRegistry[provider];
+        if (def == null) {
+          throw ArgumentError('Invalid provider for an element injector: $provider is not an @Injectable class with '
+              'a registered definition (provide its generated `${provider}NgInjectable` instead).');
+        }
+        token = provider;
+        factory = def.factory;
+        multi = false;
+        destroyHook = true;
       case EnvironmentProviders():
       case EnvironmentInitializer():
         throw ArgumentError('NG0207: Environment providers (${provider.runtimeType}) cannot be used in the providers '

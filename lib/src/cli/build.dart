@@ -13,7 +13,7 @@ import '../localize/tools/diagnostics.dart';
 class BuildOptions {
   BuildOptions(
       {required this.root,
-      this.dirs = const ['lib', 'web', 'bin', 'test', 'example'],
+      this.dirs = const ['lib', 'web', 'bin', 'test', 'example', 'benchmark'],
       this.verbose = false,
       this.printDiagnostics = true,
       this.externalRuntimeStyles = false,

@@ -37,6 +37,20 @@ class InjectableDef<T> {
   final String? providedIn;
 }
 
+/// Provider overrides applied to every injector created while set, in dev
+/// mode (installed by TestBed's `overrideProvider`; Angular patches the
+/// provider lists of the overridden definitions instead).
+Map<Object, Provider>? debugProviderOverrides;
+
+/// The factory creating the value of [p], in the injection context of the
+/// injector resolving it.
+Object? Function() providerFactory(Provider p) => switch (p) {
+      ValueProvider(:final useValue) => () => useValue,
+      FactoryProvider(:final useFactory) => useFactory,
+      ClassProvider(:final useClass) => useClass,
+      ExistingProvider(:final useExisting) => () => inject<Object?>(useExisting),
+    };
+
 /// Registry of `providedIn: 'root'` injectables, filled by generated code via
 /// [registerInjectable].
 final Map<Object, InjectableDef<Object?>> injectableRegistry = {};
@@ -197,6 +211,10 @@ class EnvironmentInjector extends Injector implements DestroyRef {
     _records[DestroyRef] = _Record(null)..value = this;
     final initializers = <EnvironmentInitializer>[];
     _processProviders(providers, initializers);
+    if (ngDevModeEnabled) {
+      final overrides = debugProviderOverrides;
+      if (overrides != null) _applyProviderOverrides(overrides);
+    }
     _initializers = initializers;
     if (runEnvironmentInitializers) resolveInjectorInitializers();
   }
@@ -246,9 +264,35 @@ class EnvironmentInjector extends Injector implements DestroyRef {
       } else if (p is InjectableDef) {
         _records[p.token] = _Record(p.factory);
         if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) _debugProviderConfigured(p);
+      } else if (p is Type) {
+        // A class provider written as the class (Angular's `TypeProvider`):
+        // the class must be an @Injectable whose generated definition is
+        // registered (generated code registers the injectables reachable
+        // from a component before creating it).
+        final def = injectableRegistry[p];
+        if (def == null) {
+          throw ArgumentError('Invalid provider: $p is not an @Injectable class with a registered definition '
+              '(provide its generated `${p}NgInjectable` instead).');
+        }
+        _records[p] = _Record(def.factory);
+        if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) _debugProviderConfigured(def);
       } else {
         throw ArgumentError('Invalid provider: $p');
       }
+    }
+  }
+
+  /// Replaces the providers of this injector whose token is overridden
+  /// (TestBed's `overrideProvider` reaching component and directive
+  /// providers, as Angular patches their definitions).
+  void _applyProviderOverrides(Map<Object, Provider> overrides) {
+    for (final entry in overrides.entries) {
+      final existing = _records[entry.key];
+      // Records without a factory are the injector's own (Injector,
+      // EnvironmentInjector, DestroyRef).
+      if (existing == null || (existing.factory == null && existing.multi == null)) continue;
+      _records.remove(entry.key);
+      _addProvider(entry.value);
     }
   }
 
@@ -256,12 +300,7 @@ class EnvironmentInjector extends Injector implements DestroyRef {
       di_profiler.runInInjectorProfilerContext<void>(this, null, () => di_profiler.emitProviderConfiguredEvent(provider));
 
   void _addProvider(Provider p) {
-    final Object? Function() factory = switch (p) {
-      ValueProvider(:final useValue) => () => useValue,
-      FactoryProvider(:final useFactory) => useFactory,
-      ClassProvider(:final useClass) => useClass,
-      ExistingProvider(:final useExisting) => () => inject<Object?>(useExisting),
-    };
+    final factory = providerFactory(p);
     if (p.multi) {
       final existing = _records[p.provide];
       if (existing != null && existing.multi == null) {
