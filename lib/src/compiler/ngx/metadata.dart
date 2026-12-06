@@ -184,7 +184,7 @@ class DependencyMeta {
     this.host = false,
     this.attributeName,
     this.compatKind,
-    this.listElementType,
+    this.tokenValue = false,
   });
 
   /// Source text of the token (type name or `@Inject(TOKEN)` expression).
@@ -203,9 +203,11 @@ class DependencyMeta {
   /// not looked up as is (see [CompatDependencyKind]).
   final CompatDependencyKind? compatKind;
 
-  /// AngularDart dialect: `X` of a dependency declared `List<X>` (the value
-  /// of a `MultiToken`, a `List<Object?>` in ngx_next injectors).
-  final String? listElementType;
+  /// AngularDart dialect: the dependency is injected with an `@Inject(token)`
+  /// (or token annotation) whose value may be the `List<T>` of a
+  /// `MultiToken` (a `List<Object?>` in ngx_next injectors), see
+  /// `multiValue`.
+  final bool tokenValue;
 }
 
 /// AngularDart dependencies resolved by the compiler (ngcompiler's
@@ -518,6 +520,38 @@ class MetadataExtractor {
     final uri = decl.library.uri;
     return uri.scheme == 'package' && uri.pathSegments.first == _frameworkPackage;
   }
+
+  /// Whether [a] names a top-level constant created by the AngularDart
+  /// `OpaqueToken` / `MultiToken` constructors.
+  bool _isTokenConstant(LibraryNode lib, DartAnnotation a) {
+    Declaration? decl;
+    try {
+      decl = program.resolve(lib, a.name, prefix: a.prefix);
+    } on ProgramError {
+      return false;
+    }
+    if (decl == null || decl.kind != DeclarationKind.variable) return false;
+    for (final v in decl.library.info.variables) {
+      if (v.name != a.name || !v.isConst) continue;
+      final callee = v.initializerCallee ?? v.type?.split('<').first.trim();
+      if (callee == null) return false;
+      final parts = callee.split('.');
+      // `OpaqueToken(...)`, `ng.OpaqueToken(...)`, `OpaqueToken<T>(...)`.
+      final name = parts.length > 1 && !_startsUpper(parts.first) ? parts[1] : parts.first;
+      final prefix = parts.length > 1 && !_startsUpper(parts.first) ? parts.first : null;
+      if (name != 'OpaqueToken' && name != 'MultiToken') return false;
+      Declaration? cls;
+      try {
+        cls = program.resolve(decl.library, name, prefix: prefix);
+      } on ProgramError {
+        return false;
+      }
+      return cls != null && isCompatLibrary(cls.library.uri);
+    }
+    return false;
+  }
+
+  static bool _startsUpper(String s) => s.isNotEmpty && s[0].toUpperCase() == s[0] && s[0].toLowerCase() != s[0];
 
   /// Whether [a] is declared by the AngularDart compatibility layer
   /// (`package:ngx_next/src/compat/...`): the class it annotates compiles
@@ -1283,6 +1317,12 @@ class MetadataExtractor {
         } else if (_isFrameworkAnnotation(lib, a, 'Attribute')) {
           final pos = a.arguments?.positional ?? const <ConstExpr>[];
           if (pos.isNotEmpty && pos.first is StringLiteral) attr = (pos.first as StringLiteral).value;
+        } else if (compat && a.arguments == null && a.constructorName == null && _isTokenConstant(lib, a)) {
+          // ngdart: an `OpaqueToken` / `MultiToken` constant used as an
+          // annotation is `@Inject(token)`.
+          token = a.prefix == null ? a.name : '${a.prefix}.${a.name}';
+          _checkExported(lib, token, a.offset, meta, ownerName, 'constructor dependencies');
+          injectToken = true;
         }
       }
       if (p.isInitializingFormal || p.isSuperFormal) {
@@ -1310,7 +1350,6 @@ class MetadataExtractor {
         return null;
       }
       CompatDependencyKind? compatKind;
-      String? listElementType;
       if (compat && attr == null) {
         final declared = p.type ?? token;
         if (!injectToken && isHostElementType(program, lib, declared)) {
@@ -1324,9 +1363,6 @@ class MetadataExtractor {
           final decl = program.resolve(lib, name, prefix: prefix);
           if (decl != null && isCompatLibrary(decl.library.uri)) compatKind = CompatDependencyKind.componentLoader;
         }
-        // The value of a MultiToken is a `List<T>`; ngx_next injectors
-        // collect multi providers into a `List<Object?>`.
-        if (injectToken && declared != null) listElementType = iterableElementType(declared);
       }
       if (token != null && token.endsWith('?')) token = token.substring(0, token.length - 1);
       if (token != null) {
@@ -1343,7 +1379,7 @@ class MetadataExtractor {
         host: host,
         attributeName: attr,
         compatKind: compatKind,
-        listElementType: listElementType,
+        tokenValue: compat && injectToken && attr == null,
       ));
     }
     return deps;

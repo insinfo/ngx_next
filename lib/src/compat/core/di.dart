@@ -45,10 +45,10 @@ class MultiToken<T extends Object> extends OpaqueToken<List<T>> {
   List<T>? _cast(Object? value) => value == null ? null : (value is List<T> ? value : (value as List).cast<T>());
 }
 
-/// The value [value] injected for [token] typed as the parameter expects:
-/// the `List<T>` of a [MultiToken] (generated code calls it for dependencies
-/// declared `List<X>`).
-dynamic multiValue(Object token, Object? value) => token is MultiToken ? token._cast(value) : value;
+/// The value [value] injected for [token] typed as AngularDart expects: the
+/// `List<T>` of a [MultiToken] (generated code calls it for the
+/// `@Inject(token)` dependencies of the AngularDart dialect).
+T multiValue<T>(Object token, Object? value) => (token is MultiToken ? token._cast(value) : value) as T;
 
 /// The injector of a `@GenerateInjector` (generated `<name>$Injector`
 /// functions): AngularDart [providers] under [parent].
@@ -162,7 +162,7 @@ extension type Injector(core.Injector _injector) implements core.Injector {
       if (identical(notFoundValue, _throwIfNotFound)) throw core.NullInjectorError(token);
       return notFoundValue;
     }
-    return value;
+    return token is MultiToken ? token._cast(value) : value;
   }
 
   /// The value of the class token [token].

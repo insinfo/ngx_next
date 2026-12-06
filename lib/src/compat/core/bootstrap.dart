@@ -22,13 +22,10 @@ import '../../core/zone/ng_zone.dart' as ngzone show NgZone;
 import '../../core/zone/ng_zone_scheduling.dart' show provideZoneChangeDetection;
 import '../../platform/browser/bootstrap.dart' show browserPlatformProviders, requestAnimationFrameScheduler;
 import '../../platform/browser/dom_renderer.dart' show DomRenderer;
+import 'application_tokens.dart';
 import 'di.dart';
 import 'linker.dart';
 import 'zone.dart';
-
-/// A random 3 letter application id (ngdart `appId`), used to scope the
-/// styles of the application.
-const appId = core.InjectionToken<String>('appId');
 
 /// Starts the application: creates the root component of [componentFactory]
 /// in the element matching its selector (appended to `document.body` when

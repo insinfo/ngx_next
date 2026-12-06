@@ -1,0 +1,297 @@
+// The AngularDart dialect at run time: components annotated with the compat
+// `@Component` / `@Directive` (package:ngx_next/compat/ngdart/angular.dart)
+// rendered with ngx_next's TestBed against the server DOM, next to
+// Angular-style (v22) components.
+import 'package:ngx_next/compat/ngdart/angular.dart';
+import 'package:ngx_next/core.dart' as ng show EnvironmentInjector;
+import 'package:ngx_next/testing.dart';
+import 'package:test/test.dart';
+
+import 'dialect_test.ngx.dart';
+import 'dialect_test.template.dart' as ng_tpl;
+import 'v22_components.ngx.dart';
+
+// ----- whitespace -----
+
+@Component(
+  selector: 'ws-comp',
+  template: '''
+<div id="inline">
+  <span>a</span>   <b>b</b>
+</div>
+<div id="block">
+  <p>x</p>
+  <p>y</p>
+</div>
+<pre id="pre">  keep  </pre>
+<div id="ngsp">a&ngsp;<p>b</p></div>
+<div id="preserved" @preserveWhitespace> <p>z</p> </div>
+''',
+)
+class WhitespaceComp {}
+
+@Component(selector: 'ws-kept', template: '<div id="kept">\n  <p>x</p>\n</div>', preserveWhitespace: true)
+class PreserveWhitespaceComp {}
+
+// ----- expressions -----
+
+String shout(String s, {String suffix = '!'}) => '${s.toUpperCase()}$suffix';
+
+const greeting = 'hi';
+
+@Component(
+  selector: 'expr-comp',
+  template: '''
+<template [ngIf]="show"><span id="tpl">shown</span></template>
+<span id="named">{{ join('a', 'b', sep: '-', ) }}</span>
+<span id="pipe">{{ \$pipe.uppercase(name) }}</span>
+<span id="static">{{ label }}</span>
+<span id="qualified">{{ ExprComp.label }}</span>
+<span id="export">{{ shout(greeting, suffix: '?') }}</span>
+<span id="if-block">@if (show) { not a block }</span>
+''',
+  directives: [NgIf],
+  pipes: [UpperCasePipe],
+  exports: [shout, greeting],
+)
+class ExprComp {
+  static const label = 'static';
+  bool show = true;
+  String name = 'ngx';
+  String join(String a, String b, {String sep = ','}) => '$a$sep$b';
+}
+
+// ----- inputs, host listeners, AfterChanges -----
+
+@Directive(selector: '[flag-dir]')
+class FlagDir implements AfterChanges {
+  FlagDir(this.element);
+
+  final ElementRef element;
+
+  @Input()
+  bool disabled = false;
+
+  @Input()
+  String? label;
+
+  int afterChanges = 0;
+  Object? lastEvent;
+
+  @override
+  void ngAfterChanges() => afterChanges++;
+
+  @HostListener('click')
+  void onClick(Object? event) => lastEvent = event;
+}
+
+@Component(
+  selector: 'host-comp',
+  template: '<div id="flag" flag-dir disabled [label]="label"></div>',
+  directives: [FlagDir],
+)
+class HostComp {
+  String label = 'a';
+
+  @ViewChild(FlagDir)
+  FlagDir? flag;
+}
+
+// ----- dependency injection -----
+
+const appName = OpaqueToken<String>('appName');
+const plugins = MultiToken<String>('plugins');
+
+class Greeter {
+  Greeter(@appName this.name);
+
+  final String name;
+}
+
+String suffixFactory(@appName String name) => '$name!';
+
+const suffix = OpaqueToken<String>('suffix');
+
+@Component(
+  selector: 'di-comp',
+  template: '{{ greeter.name }}',
+  providers: [
+    ValueProvider.forToken(appName, 'app'),
+    ValueProvider.forToken(plugins, 'a'),
+    ValueProvider.forToken(plugins, 'b'),
+    FactoryProvider.forToken(suffix, suffixFactory),
+    ClassProvider(Greeter),
+  ],
+)
+class DiComp {
+  DiComp(this.greeter, @plugins this.pluginList, @Inject(suffix) this.suffixValue);
+
+  final Greeter greeter;
+  final List<String> pluginList;
+  final String suffixValue;
+}
+
+@GenerateInjector([ValueProvider.forToken(appName, 'generated'), ValueProvider.forToken(plugins, 'x'), ClassProvider(Greeter)])
+final InjectorFactory generated = ng_tpl.generated$Injector;
+
+// ----- ComponentLoader -----
+
+@Component(selector: 'loaded-comp', template: '<span class="loaded">{{ text }}</span>')
+class LoadedComp {
+  String text = 'loaded';
+}
+
+@Directive(selector: '[loader-dir]')
+class LoaderDir {
+  LoaderDir(this.loader);
+
+  final ComponentLoader loader;
+}
+
+@Component(selector: 'loader-host', template: '<div loader-dir></div>', directives: [LoaderDir])
+class LoaderHost {
+  @ViewChild(LoaderDir)
+  LoaderDir? dir;
+}
+
+// ----- AngularDart and Angular (v22) components together -----
+
+@Component(selector: 'compat-child', template: '<b class="compat">{{ value }}</b>')
+class CompatChild {
+  @Input()
+  String value = '';
+}
+
+@Component(
+  selector: 'compat-parent',
+  template: '<v22-child [value]="text"></v22-child>',
+  directives: [V22Child],
+)
+class CompatParent {
+  String text = 'from compat';
+}
+
+void main() {
+  registerTestBedHooks(setUp, tearDown);
+
+  String html(ComponentFixture<Object?> f, String selector) => outerHtmlOf(querySelector(f.nativeElement, selector)!);
+  String text(ComponentFixture<Object?> f, String selector) => textContentOf(querySelector(f.nativeElement, selector)!);
+
+  group('whitespace', () {
+    test('is minimized like ngast: one space between inline elements, none around blocks', () {
+      final f = TestBed.createComponent(WhitespaceCompNgDef)..detectChanges();
+      expect(html(f, '#inline'), '<div id="inline"><span>a</span> <b>b</b></div>');
+      expect(html(f, '#block'), '<div id="block"><p>x</p><p>y</p></div>');
+    });
+
+    test('is kept in <pre>, with @preserveWhitespace and &ngsp;', () {
+      final f = TestBed.createComponent(WhitespaceCompNgDef)..detectChanges();
+      expect(text(f, '#pre'), '  keep  ');
+      expect(text(f, '#ngsp'), 'a b');
+      expect(html(f, '#preserved'), '<div id="preserved"> <p>z</p> </div>');
+    });
+
+    test('is kept with preserveWhitespace: true', () {
+      final f = TestBed.createComponent(PreserveWhitespaceCompNgDef)..detectChanges();
+      expect(html(f, '#kept'), '<div id="kept">\n  <p>x</p>\n</div>');
+    });
+  });
+
+  group('expressions', () {
+    late ComponentFixture<ExprComp> f;
+    setUp(() => f = TestBed.createComponent(ExprCompNgDef)..detectChanges());
+
+    test('<template> is <ng-template>', () {
+      expect(text(f, '#tpl'), 'shown');
+      f.componentInstance.show = false;
+      f.detectChanges();
+      expect(querySelector(f.nativeElement, '#tpl'), isNull);
+    });
+
+    test('calls take named arguments and a trailing comma', () => expect(text(f, '#named'), 'a-b'));
+    test(r'$pipe.name(value) calls a pipe', () => expect(text(f, '#pipe'), 'NGX'));
+    test('static members of the component class are read unqualified', () {
+      expect(text(f, '#static'), 'static');
+      expect(text(f, '#qualified'), 'static');
+    });
+    test('exports name top-level functions and constants', () => expect(text(f, '#export'), 'HI?'));
+    test('blocks are text', () => expect(text(f, '#if-block'), '@if (show) { not a block }'));
+  });
+
+  group('directives', () {
+    late ComponentFixture<HostComp> f;
+    setUp(() => f = TestBed.createComponent(HostCompNgDef)..detectChanges());
+
+    test('an empty attribute sets a bool input to true', () => expect(f.componentInstance.flag!.disabled, isTrue));
+
+    test('ngAfterChanges runs once per change detection that changed inputs', () {
+      final flag = f.componentInstance.flag!;
+      expect(flag.afterChanges, 1);
+      f.detectChanges();
+      expect(flag.afterChanges, 1);
+      f.componentInstance.label = 'b';
+      f.detectChanges();
+      expect(flag.afterChanges, 2);
+    });
+
+    test('@HostListener without arguments passes the event to a one-parameter method', () {
+      final flag = f.componentInstance.flag!;
+      dispatchEvent(querySelector(f.nativeElement, '#flag')!, 'click');
+      expect(flag.lastEvent, isNotNull);
+    });
+
+    test('ElementRef.nativeElement is the host element', () {
+      expect(f.componentInstance.flag!.element.nativeElement, same(querySelector(f.nativeElement, '#flag')));
+    });
+  });
+
+  group('dependency injection', () {
+    test('OpaqueToken annotations, MultiToken lists, factory and class providers', () {
+      final f = TestBed.createComponent(DiCompNgDef)..detectChanges();
+      final c = f.componentInstance;
+      expect(c.greeter.name, 'app');
+      expect(c.pluginList, ['a', 'b']);
+      expect(c.pluginList, isA<List<String>>());
+      expect(c.suffixValue, 'app!');
+      expect(textContentOf(f.nativeElement), 'app');
+    });
+
+    test(r'@GenerateInjector generates <name>$Injector', () {
+      final injector = generated(Injector(TestBed.inject(ng.EnvironmentInjector)));
+      expect(injector.get(appName), 'generated');
+      expect((injector.get(Greeter) as Greeter).name, 'generated');
+      expect(injector.provideToken(plugins), ['x']);
+    });
+  });
+
+  group('.template.dart', () {
+    test('exports <Name>NgFactory', () {
+      expect(ng_tpl.LoadedCompNgFactory.selector, 'loaded-comp');
+      expect(ng_tpl.LoadedCompNgFactory, ComponentFactory<LoadedComp>(LoadedCompNgDef));
+    });
+  });
+
+  group('ComponentLoader', () {
+    test('loadNextTo inserts a component next to the injecting directive', () {
+      final f = TestBed.createComponent(LoaderHostNgDef)..detectChanges();
+      final ref = f.componentInstance.dir!.loader.loadNextTo(ng_tpl.LoadedCompNgFactory);
+      ref.changeDetectorRef.detectChanges();
+      expect(ref.instance.text, 'loaded');
+      expect(text(f, '.loaded'), 'loaded');
+      ref.destroy();
+      expect(querySelector(f.nativeElement, '.loaded'), isNull);
+    });
+  });
+
+  group('AngularDart and Angular components together', () {
+    test('an AngularDart component uses an Angular component', () {
+      final f = TestBed.createComponent(CompatParentNgDef)..detectChanges();
+      expect(text(f, '.v22'), 'from compat');
+    });
+
+    test('an Angular component uses an AngularDart component', () {
+      final f = TestBed.createComponent(V22ParentNgDef)..detectChanges();
+      expect(text(f, '.compat'), 'from v22');
+    });
+  });
+}

@@ -13,6 +13,7 @@ analyzer:
     - test/compiler/e2e/fixture_animations/**
     - test/compiler/e2e/fixture_hydration/**
     - test/compiler/e2e/fixture_i18n/**
+    - test/compiler/e2e/fixture_compat/**
     # Compiled and run by test/devtools/compiled_app_test.dart.
     - test/devtools/fixture/**
     # The DevTools extension is a separate package (analyze it from

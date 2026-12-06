@@ -404,7 +404,8 @@ class _LibraryEmitter {
           'non_constant_identifier_names, invalid_use_of_internal_member, '
           'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code, '
           'deprecated_member_use, deprecated_member_use_from_same_package, unnecessary_null_comparison, '
-          'invalid_null_aware_operator')
+          'invalid_null_aware_operator, invalid_use_of_visible_for_testing_member, '
+          'invalid_use_of_protected_member')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
@@ -485,8 +486,8 @@ class _LibraryEmitter {
     }
     final token = scoped(d.token);
     final inject = 'ngx.inject($token${opts.isEmpty ? '' : ', ${opts.join(', ')}'})';
-    // A `List<X>` dependency on a MultiToken (see `multiValue`).
-    if (d.listElementType != null) return '$_ngxc.multiValue($token, $inject)';
+    // The token may be a MultiToken, whose value is typed by `multiValue`.
+    if (d.tokenValue) return '$_ngxc.multiValue($token, $inject)';
     return inject;
   }
 
