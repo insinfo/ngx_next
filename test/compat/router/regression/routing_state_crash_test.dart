@@ -73,7 +73,7 @@ class ServiceThatThrows {
 }
 
 /// A custom [ErrorHandler] that writes to the top-level [_logs] field.
-class LoggingExceptionHandler implements ErrorHandler {
+class LoggingExceptionHandler extends ErrorHandler {
   LoggingExceptionHandler() {
     _logs.clear();
   }
