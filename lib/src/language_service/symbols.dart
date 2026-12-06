@@ -228,7 +228,7 @@ class TemplateTypes {
     final target = bound.getReferenceTarget(ref);
     if (target is t2.DirectiveReferenceTarget) {
       final d = target.directive;
-      if (d is ScopeDirective) return classType(d.meta);
+      if (d is ScopeDirective) return directiveInstanceType(d.meta, target.node);
       return dynamicType;
     }
     if (target is t.Template) return templateRefType;
@@ -266,11 +266,66 @@ class TemplateTypes {
       // throw any non-null value), `$reset` a `void Function()`.
       return v.value == r'$reset' ? const FunctionType(voidType, []) : ts.coreType('Object');
     }
-    // TODO(ngx): `let-x` variables of `<ng-template>` and structural
-    // directives are `dynamic` in generated views; type them from the
-    // directive's context type (Angular's `ngTemplateContextGuard`) once the
-    // view generator emits typed template contexts.
+    if (owner is t.Template) return _templateVariableType(owner, v);
     return dynamicType;
+  }
+
+  /// The type of a `let-x` variable of [template], as generated views type
+  /// it: the member of the context type declared by the first directive with
+  /// a `ngTemplateContextGuard` (Angular's template context guard), the
+  /// directive instantiated with the type arguments inferred from its bound
+  /// inputs (Angular's type constructor). `dynamic` without a guard
+  /// (Angular types such contexts `any`).
+  DType _templateVariableType(t.Template template, t.Variable v) {
+    // TODO(typed-templates): Angular intersects the context types of several
+    // guarding directives; the first one types the context (as in the view
+    // generator).
+    ScopeDirective? guarded;
+    for (final d in bound.getDirectivesOfNode(template) ?? const <ScopeDirective>[]) {
+      if (d.meta.contextGuard != null) {
+        guarded = d;
+        break;
+      }
+    }
+    if (guarded == null) return dynamicType;
+    final meta = guarded.meta;
+    final name = v.value.isEmpty ? r'$implicit' : v.value;
+    final c = ts.classElement(meta.library, meta.classInfo);
+    final guard = ts.lookupStatic(c, 'ngTemplateContextGuard')?.type;
+    if (guard is! FunctionType) return dynamicType;
+    final directive = directiveInstanceType(meta, template);
+    final context = ts.instantiateCall(guard, const [], [directive, dynamicType], const {}).returnType;
+    final member = ts.lookupMember(context.nonNullable, name);
+    if (member == null) return dynamicType;
+    final type = member.valueType;
+    return meta.contextGuard!.nonNullMembers.contains(name) ? type.nonNullable : type;
+  }
+
+  /// The type of the instance of [meta] on [node]: a generic directive is
+  /// instantiated with the type arguments inferred from the expressions
+  /// bound to its inputs (see [DirectiveMeta.typeCtorInputs]).
+  InterfaceType directiveInstanceType(DirectiveMeta meta, t.Node node) {
+    final c = ts.classElement(meta.library, meta.classInfo);
+    if (!meta.hasTypeCtor) return classType(meta);
+    final bindings = <String, e.AST>{
+      if (node is t.Template)
+        for (final a in node.templateAttrs)
+          if (a is t.BoundAttribute) a.name: a.value,
+      if (node is t.Template)
+        for (final a in node.inputs) a.name: a.value,
+      if (node is t.Element)
+        for (final a in node.inputs) a.name: a.value,
+    };
+    final constraints = <(String, DType)>[];
+    for (final i in meta.typeCtorInputs) {
+      final value = bindings[i.input.bindingPropertyName];
+      if (value == null) continue;
+      final type = typeOf(value);
+      constraints.add((i.type, type));
+      final boundType = i.boundType;
+      if (boundType != null) constraints.add((boundType, type));
+    }
+    return ts.inferInstance(c, constraints);
   }
 
   // ----- members ---------------------------------------------------------------

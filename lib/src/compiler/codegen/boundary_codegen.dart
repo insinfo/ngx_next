@@ -37,7 +37,7 @@ extension _BoundaryCodegen on _View {
       final view = comp.newView(this, 'BoundaryError', _ViewKind.boundaryError);
       view._inheritInjector(inj);
       for (final v in block.contextVariables) {
-        view.locals[v.name] = v.value == r'$error' ? r'context.$error' : r'context.$reset';
+        view.locals[v.name] = _Local(v.value == r'$error' ? r'context.$error' : r'context.$reset');
       }
       final expression = block.expression;
       if (expression == null) {
@@ -72,10 +72,10 @@ extension _BoundaryCodegen on _View {
   /// aliases them to `boundary.error` in the host view) and its `$reset`
   /// variables the boundary's reset.
   String _boundaryCondition(t.BoundaryErrorBlock block, e.AST expression, String c, String inj) {
-    final saved = <String, String?>{};
+    final saved = <String, _Local?>{};
     for (final v in block.contextVariables) {
       saved.putIfAbsent(v.name, () => locals[v.name]);
-      locals[v.name] = v.value == r'$error' ? '$c.caughtError' : '$c.reset';
+      locals[v.name] = _Local(v.value == r'$error' ? '$c.caughtError' : '$c.reset');
     }
     try {
       return condition(expression, inj);

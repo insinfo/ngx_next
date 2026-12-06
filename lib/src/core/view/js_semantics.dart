@@ -58,3 +58,21 @@ Null voidOf(Object? v) => null;
 T Function(Object?) caster<T>(Iterable<T>? Function() source) => _castTo<T>;
 
 T _castTo<T>(Object? v) => v as T;
+
+/// The static type of an expression, for type inference only (generated
+/// code never creates one at runtime). See [TypeWitnessOf].
+final class TypeWitness<T> {
+  const TypeWitness._();
+}
+
+/// `expr.ngxWitness` has the type `TypeWitness<S>` for an expression of
+/// static type `S`. Generated views pass witnesses of the expressions bound
+/// to a generic directive's inputs to its type constructor, in a branch
+/// never taken (`false ? expr.ngxWitness : null`), so Dart infers the
+/// directive's type arguments from them (Angular's inline type
+/// constructors). Extensions do not apply to `dynamic` receivers: a
+/// `dynamic` expression gives a `dynamic` witness, which constrains nothing,
+/// like `any` in TypeScript.
+extension TypeWitnessOf<T> on T {
+  TypeWitness<T> get ngxWitness => const TypeWitness._();
+}
