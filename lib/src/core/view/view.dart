@@ -64,13 +64,25 @@ bool _checkNoChangesMode = false;
 bool get isInCheckNoChangesMode => _checkNoChangesMode;
 
 class ExpressionChangedAfterItHasBeenCheckedError extends Error {
-  ExpressionChangedAfterItHasBeenCheckedError(this.oldValue, this.newValue, [this.location]);
+  ExpressionChangedAfterItHasBeenCheckedError(this.oldValue, this.newValue, [this.location])
+      : creationMode = false;
+
+  /// The error of a binding checked by checkNoChanges before change
+  /// detection ever ran on its view (Angular's `throwErrorIfNoChangesMode`
+  /// with `creationMode`).
+  ExpressionChangedAfterItHasBeenCheckedError.creation(this.oldValue, this.newValue)
+      : creationMode = true,
+        location = null;
+
   final Object? oldValue;
   final Object? newValue;
   final String? location;
+  final bool creationMode;
   @override
   String toString() => 'NG0100: ExpressionChangedAfterItHasBeenCheckedError: Expression has changed '
       "after it was checked. Previous value: '$oldValue'. Current value: '$newValue'."
+      '${creationMode ? ' It seems like the view has been created after its parent and its children have been '
+          'dirty checked. Has it been created in a change detection hook?' : ''}'
       '${location == null ? '' : ' Expression location: $location.'}';
 }
 
@@ -86,19 +98,65 @@ bool looseIdentical(Object? a, Object? b) {
 }
 
 /// Returns true when [newValue] differs from [oldValue] (the generated code
-/// then stores it and updates the DOM). Throws in the dev-mode
-/// checkNoChanges pass.
+/// then stores it and updates the DOM). In the dev-mode checkNoChanges pass
+/// it returns false, after throwing if the values differ for
+/// [devModeEqual] (Angular's `bindingUpdated`).
 @pragma('vm:prefer-inline')
 @pragma('dart2js:prefer-inline')
 bool bindingUpdated(Object? oldValue, Object? newValue) {
   if (looseIdentical(oldValue, newValue)) return false;
   if (ngDevModeEnabled && _checkNoChangesMode) {
-    if (!identical(oldValue, unset)) {
-      throw ExpressionChangedAfterItHasBeenCheckedError(oldValue, newValue);
-    }
+    checkNoChangesBinding(oldValue, newValue);
+    // A change exempted by devModeEqual: reported as no change, so that the
+    // new value is not stored (it is then seen as a change by the next
+    // change detection).
+    return false;
   }
   return true;
 }
+
+/// The dev-mode check of a binding whose value is not identical to the one
+/// of the last change detection: throws NG0100 unless the values are
+/// [devModeEqual]. A binding never updated ([unset]) compares as null (JS
+/// `undefined`).
+@pragma('dart2js:noInline')
+@pragma('vm:never-inline')
+void checkNoChangesBinding(Object? oldValue, Object? newValue) {
+  final creationMode = identical(oldValue, unset);
+  final oldValueToCompare = creationMode ? null : oldValue;
+  if (!devModeEqual(oldValueToCompare, newValue)) {
+    throw creationMode
+        ? ExpressionChangedAfterItHasBeenCheckedError.creation(oldValueToCompare, newValue)
+        : ExpressionChangedAfterItHasBeenCheckedError(oldValueToCompare, newValue);
+  }
+}
+
+/// Port of Angular's `devModeEqual` (util/comparison.ts): iterables are
+/// equal when their items are, two other objects are always equal, and
+/// primitives (null, booleans, numbers, strings) compare like
+/// [looseIdentical]. Dev mode only.
+bool devModeEqual(Object? a, Object? b) {
+  final isListLikeIterableA = a is Iterable;
+  final isListLikeIterableB = b is Iterable;
+  if (isListLikeIterableA && isListLikeIterableB) {
+    // `areIterablesEqual`.
+    final iterator1 = a.iterator;
+    final iterator2 = b.iterator;
+    while (true) {
+      final done1 = !iterator1.moveNext();
+      final done2 = !iterator2.moveNext();
+      if (done1 && done2) return true;
+      if (done1 || done2) return false;
+      if (!devModeEqual(iterator1.current, iterator2.current)) return false;
+    }
+  }
+  if (!isListLikeIterableA && _isJsObject(a) && !isListLikeIterableB && _isJsObject(b)) return true;
+  return looseIdentical(a, b);
+}
+
+/// Whether [v] is a JS object or function (`v && (typeof v === 'object' ||
+/// typeof v === 'function')`): not null nor a primitive.
+bool _isJsObject(Object? v) => v != null && v is! bool && v is! num && v is! String;
 
 /// Set to false in production builds: `dart compile js -Dngx.prod=true`.
 const bool ngDevModeEnabled = !bool.fromEnvironment('ngx.prod');

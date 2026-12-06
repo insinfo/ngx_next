@@ -479,7 +479,8 @@ class DeferBlock extends ViewContainer {
     if (identical(previous, _unset)) return true;
     if (looseIdentical(previous, value)) return false;
     if (ngDevModeEnabled && isInCheckNoChangesMode) {
-      throw ExpressionChangedAfterItHasBeenCheckedError(previous, value);
+      checkNoChangesBinding(previous, value);
+      return false;
     }
     return true;
   }
