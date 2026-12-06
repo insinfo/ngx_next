@@ -12,7 +12,11 @@
 // Steps (each framework runs those that apply):
 // * check: type-checked, cold.
 //   - ngx_next: `ngx build`, then `dart analyze` of the whole package with a
-//     new analysis cache (cold), then once more with that cache (warm).
+//     new analysis cache (cold), then once more with that cache (warm);
+//     then `ngx check` (the same, in one command, with the template type
+//     errors reported at the template) after `ngx clean` with a new analysis
+//     cache (cold) and once more (warm), and `ngx check --checker cfe` (the
+//     Dart front end over the generated libraries) after `ngx clean`.
 //   - Angular: `ngc -p` (type check including templates, and JS emit),
 //     `ngc -p` with `noEmit`, and TypeScript's `tsc -p` with `noEmit` (no
 //     template type checking).
@@ -153,13 +157,33 @@ Future<void> _ngxNext(String ngx, int size, Set<String> steps, int runs, int edi
       analyzeCold.add(await _analyze(app, cache));
     }
     final analyzeWarm = await _analyze(app, cache);
+    // `ngx check`: the build, then the type checker, with the template type
+    // errors reported at the template (cold: a new analysis cache and a
+    // build from scratch; warm: both cached, nothing changed).
+    final checkCold = <TreeMeasurement>[];
+    final checkCfe = <TreeMeasurement>[];
+    for (var r = 0; r < runs; r++) {
+      await Process.run(ngx, ['clean', '--root', app.path]);
+      cache = _newAnalysisCache('ngx_next_check_$size');
+      checkCold.add(await _ngxCheck(ngx, app, ['--analysis-cache', cache.path]));
+    }
+    final checkWarm = await _ngxCheck(ngx, app, ['--analysis-cache', cache.path]);
+    for (var r = 0; r < runs; r++) {
+      await Process.run(ngx, ['clean', '--root', app.path]);
+      checkCfe.add(await _ngxCheck(ngx, app, ['--checker', 'cfe']));
+    }
     report['check'] = {
       'build': _runs(builds),
       'analyzeCold': _runs(analyzeCold),
       'analyzeWarm': _runs([analyzeWarm]),
+      'ngxCheckCold': _runs(checkCold),
+      'ngxCheckWarm': _runs([checkWarm]),
+      'ngxCheckCfe': _runs(checkCfe),
     };
     _log('  check: ngx build ${_med(builds)}, dart analyze cold ${_med(analyzeCold)} / warm ${_med([analyzeWarm])}, '
         'peak RSS ${mb(_peak([...builds, ...analyzeCold]))}');
+    _log('  check: ngx check cold ${_med(checkCold)} / warm ${_med([checkWarm])}, '
+        'ngx check --checker cfe ${_med(checkCfe)}, peak RSS ${mb(_peak([...checkCold, ...checkCfe]))}');
   }
   if (steps.contains('js')) {
     final b = await build();
@@ -904,6 +928,11 @@ Directory _newAnalysisCache(String name) {
   if (dir.existsSync()) dir.deleteSync(recursive: true);
   return dir..createSync(recursive: true);
 }
+
+/// `ngx check` of [app] with [args]; fails on errors.
+Future<TreeMeasurement> _ngxCheck(String ngx, Directory app, List<String> args) =>
+    runMeasured(ngx, ['check', '--root', app.path, '--dart-sdk', File(_dart).parent.parent.path, ...args],
+        workingDirectory: app.path);
 
 /// `dart analyze` of the whole package with the analysis cache [cache];
 /// fails on errors (warnings and infos are allowed).

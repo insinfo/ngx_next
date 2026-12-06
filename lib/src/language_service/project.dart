@@ -18,6 +18,7 @@ import '../compiler/render3/template.dart' show ParseTemplateOptions, ParsedTemp
 import '../compiler/styles/style_options.dart';
 import '../compiler/styles/stylesheet_compiler.dart';
 import '../cli/project_config.dart' show loadStyleOptions, projectConfigFile;
+import '../cli/template_maps.dart' show RecordedTypeDiagnostic, readTypeDiagnostics, typeDiagnosticsFile;
 import 'source_map.dart';
 import 'template_analysis.dart';
 import 'types.dart';
@@ -155,6 +156,21 @@ class LsProject {
     final v = compute();
     _epochCache[key] = v;
     return v;
+  }
+
+  (String, List<RecordedTypeDiagnostic>)? _typeDiagnostics;
+
+  /// The template type errors the Dart type checker found through
+  /// `ngx serve` or `ngx check` (`cli/template_maps.dart`), re-read when
+  /// their file changes.
+  List<RecordedTypeDiagnostic> get recordedTypeDiagnostics {
+    final st = FileStat.statSync('$root/$typeDiagnosticsFile');
+    final key = '${st.type} ${st.modified.microsecondsSinceEpoch} ${st.size}';
+    final cached = _typeDiagnostics;
+    if (cached != null && cached.$1 == key) return cached.$2;
+    final read = st.type == FileSystemEntityType.file ? readTypeDiagnostics(root) : const <RecordedTypeDiagnostic>[];
+    _typeDiagnostics = (key, read);
+    return read;
   }
 
   NgxCompiler? _compiler;

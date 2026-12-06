@@ -6,6 +6,8 @@
 ///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
 ///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes (-c development by default)
+///   ngx check [--root <dir>] [--checker analyzer|cfe]  build, then type-check templates
+///     with the Dart SDK, errors reported at the template (ngx check --help)
 ///   ngx clean [--root <dir>]        delete generated *.ngx.dart files and the build cache
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
@@ -16,6 +18,7 @@
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
+import 'package:ngx_next/src/cli/check.dart';
 import 'package:ngx_next/src/cli/global_styles.dart' show isGeneratedCss;
 import 'package:ngx_next/src/cli/extract_i18n.dart';
 import 'package:ngx_next/src/cli/migrate.dart';
@@ -23,6 +26,8 @@ import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
 import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/cli/serve.dart';
+import 'package:ngx_next/src/cli/serve/web_compiler.dart' show DartSdk;
+import 'package:ngx_next/src/cli/template_maps.dart' show templateMapsDir;
 import 'package:ngx_next/src/compiler/styles/style_options.dart' show StyleOptions;
 import 'package:ngx_next/src/language_server/language_server.dart';
 import 'package:ngx_next/src/localize/tools/diagnostics.dart';
@@ -33,6 +38,8 @@ Usage: ngx <command> [options]
 Commands:
   build    Compile components, directives, pipes and injectables.
   watch    Build, then rebuild incrementally when sources change.
+  check    Build, then type-check the package and its templates with the Dart SDK;
+           template type errors are reported at the template (ngx check --help).
   clean    Remove generated *.ngx.dart files and the build cache.
   extract-i18n  Extract i18n messages (ngx extract-i18n --help).
   serve    Serve the app with live reload, rebuilding on changes.
@@ -106,6 +113,10 @@ Future<void> main(List<String> args) async {
     await Future.wait([stdout.flush(), stderr.flush()]);
     exit(code);
   }
+  if (args.length > 1 && args.first == 'check' && (args.contains('-h') || args.contains('--help'))) {
+    stdout.write(checkUsage);
+    return;
+  }
   if (args.isEmpty || args.contains('-h') || args.contains('--help')) {
     stdout.write(_usage);
     return;
@@ -148,6 +159,8 @@ Future<void> main(List<String> args) async {
     translations: translations,
     missingTranslation: missingTranslation ?? DiagnosticHandlingStrategy.warning,
     useCache: !args.contains('--no-cache'),
+    // `ngx check` reports the build's diagnostics with the type checker's.
+    printDiagnostics: command != 'check',
   );
 
   switch (command) {
@@ -160,6 +173,35 @@ Future<void> main(List<String> args) async {
         final out = _optionValues(args, '--output-path');
         exitCode = await compileLocales(options, entry.last, out.isEmpty ? 'build/i18n' : out.last);
       }
+    case 'check':
+      final checkers = _optionValues(args, '--checker');
+      final checker = TypeChecker.values.where((c) => checkers.isEmpty || c.name == checkers.last).firstOrNull;
+      if (checker == null) {
+        stderr.writeln('ngx: --checker must be analyzer or cfe.');
+        exitCode = 64;
+        return;
+      }
+      final DartSdk sdk;
+      try {
+        sdk = DartSdk.detect(override: _optionValues(args, '--dart-sdk').lastOrNull);
+      } on StateError catch (e) {
+        stderr.writeln(e.message);
+        exitCode = 2;
+        return;
+      }
+      final result = await runCheck(options,
+          checker: checker,
+          sdk: sdk,
+          fatalWarnings: args.contains('--fatal-warnings'),
+          verbose: verbose,
+          analysisCache: _optionValues(args, '--analysis-cache').lastOrNull);
+      for (final d in result.diagnostics) {
+        (d.isError ? stderr : stdout).writeln(d.format());
+      }
+      stdout.writeln('ngx check: ${result.errors} errors, ${result.warnings} warnings '
+          '(ngx build ${result.buildElapsed.inMilliseconds} ms, '
+          '${checker == TypeChecker.analyzer ? 'dart analyze' : 'Dart front end'} ${result.checkElapsed.inMilliseconds} ms)');
+      exitCode = result.exitCode;
     case 'watch':
       final builder = Builder(options);
       stdout.writeln(builder.build());
@@ -186,6 +228,8 @@ Future<void> main(List<String> args) async {
           }
         }
       }
+      final maps = Directory('${root.path}/$templateMapsDir');
+      if (maps.existsSync()) maps.deleteSync(recursive: true);
       final cache = Builder.deleteCache(root);
       stdout.writeln('ngx: removed $n generated files${cache ? ' and the build cache' : ''}');
     default:
