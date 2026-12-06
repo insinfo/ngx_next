@@ -57,6 +57,9 @@ Null voidOf(Object? v) => null;
 @pragma('vm:prefer-inline')
 T Function(Object?) caster<T>(Iterable<T>? Function() source) => _castTo<T>;
 
+// The values come from the iterable the type was inferred from: the cast
+// cannot fail, dart2js need not check it.
+@pragma('dart2js:as:trust')
 T _castTo<T>(Object? v) => v as T;
 
 /// The static type of an expression, for type inference only (generated

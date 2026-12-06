@@ -159,19 +159,13 @@ final class _TreeComponentView extends ngx.ComponentView<TreeComponent> {
   Object? _b5 = ngx.unset;
   late final ngx.ConditionalContainer _c8;
   late final ngx.ConditionalContainer _c12;
-  ngx.View _if9(int branch) {
-    switch (branch) {
-      case 0:
-        return _TreeComponentIf0(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if9(ngx.View host, int branch) {
+    return _TreeComponentIf0(host as _TreeComponentView);
   }
-  ngx.View _if13(int branch) {
-    switch (branch) {
-      case 0:
-        return _TreeComponentIf1(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if13(ngx.View host, int branch) {
+    return _TreeComponentIf1(host as _TreeComponentView);
   }
 
   @override
@@ -327,12 +321,9 @@ final class _TreeRootView extends ngx.ComponentView<TreeRoot> {
   _TreeRootView(super.ref);
 
   late final ngx.ConditionalContainer _c1;
-  ngx.View _if2(int branch) {
-    switch (branch) {
-      case 0:
-        return _TreeRootIf0(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _TreeRootIf0(host as _TreeRootView);
   }
 
   @override
