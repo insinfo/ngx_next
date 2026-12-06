@@ -11,6 +11,7 @@
 import '../dart_scanner/dart_scanner.dart';
 import '../codegen/code_writer.dart';
 import 'component_id.dart' show computeComponentId;
+import 'deferred_dependencies.dart';
 import 'metadata.dart';
 import 'program.dart';
 
@@ -29,6 +30,25 @@ abstract class TemplateCompiler {
   /// (`<name>Create` / `<name>Refresh`) and returns `<name>`, or null when
   /// it declares no content queries.
   String? compileContentQueries(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics);
+
+  /// Which entries of [scope] the template of [meta] uses outside of
+  /// `@defer` main blocks and in each block, or null when it has no `@defer`
+  /// block (ngtsc's `resolveComponentDependencies`). Template problems are
+  /// reported by [compileComponent].
+  DeferUsage? analyzeDeferUsage(ComponentMeta meta, CompilationScope scope);
+}
+
+/// Usage of a component's template dependencies by its `@defer` blocks.
+class DeferUsage {
+  DeferUsage(this.eager, this.blocks);
+
+  /// Entries used outside of every `@defer` main block (the placeholder,
+  /// loading and error blocks are eager).
+  final Set<ScopeEntry<ClassMeta>> eager;
+
+  /// Per `@defer` block (its template node), the entries used by its main
+  /// content, nested `@defer` blocks excluded.
+  final Map<Object, Set<ScopeEntry<ClassMeta>>> blocks;
 }
 
 /// Result of compiling a component's template and styles.
@@ -57,7 +77,7 @@ class CompiledTemplate {
 /// A directive/component/pipe visible from a component's template, with the
 /// Dart expression prefix to reach it from the generated library.
 class ScopeEntry<M extends ClassMeta> {
-  ScopeEntry(this.meta, this.generatedPrefix, this.sourcePrefix);
+  ScopeEntry(this.meta, this.generatedPrefix, this.sourcePrefix, {this.importExpr});
   final M meta;
 
   /// Prefix of the import of the generated library defining its NgDef
@@ -68,7 +88,18 @@ class ScopeEntry<M extends ClassMeta> {
   /// without prefix or declared in the same library).
   final String sourcePrefix;
 
-  String get defRef => '$generatedPrefix${meta.name}${meta is PipeMeta ? 'NgPipe' : 'NgDef'}';
+  /// The entry of the component's own `imports` list naming the class
+  /// (null for entries of importable arrays, entries listed more than once
+  /// and the component itself).
+  ConstExpr? importExpr;
+
+  /// Prefix of the `deferred as` import of the generated library defining
+  /// its NgDef, when only `@defer` blocks use it (code splitting, see
+  /// `deferred_dependencies.dart`). Its definition is then reachable once
+  /// the blocks loaded the library; its class stays a type of [generatedPrefix].
+  String? deferredPrefix;
+
+  String get defRef => '${deferredPrefix ?? generatedPrefix}${meta.name}${meta is PipeMeta ? 'NgPipe' : 'NgDef'}';
 
   /// The class, reached through the generated library (which re-exports its
   /// source library), so it is nameable even when the component imports it
@@ -77,12 +108,20 @@ class ScopeEntry<M extends ClassMeta> {
 
   /// The class as a type (instantiated to bounds when generic).
   String get classType => '$generatedPrefix${meta.typeName}';
+
+  /// The type constructor of a generic directive (see
+  /// [DirectiveMeta.typeCtorInputs]).
+  String get typeCtorRef => '$generatedPrefix${meta.name}NgTypeCtor';
 }
 
 /// Template scope of a component: the directives and pipes it imports.
 class CompilationScope {
   final List<ScopeEntry<DirectiveMeta>> directives = [];
   final Map<String, ScopeEntry<PipeMeta>> pipes = {};
+
+  /// Per `@defer` block (its template node), the prefixes of the deferred
+  /// generated libraries its dependency function loads.
+  final Map<Object, List<String>> deferBlockDependencies = {};
 }
 
 class GeneratedFile {
@@ -203,9 +242,88 @@ class _LibraryEmitter {
   /// pipe and an injectable).
   final Set<String> _typeAliases = {};
 
+  /// Generated libraries imported `deferred as` for `@defer` blocks: uri →
+  /// prefix.
+  final Map<String, String> _deferredImports = {};
+
+  /// Import directives of the source library whose names only `@defer`
+  /// blocks use (their generated libraries are loaded by the blocks).
+  final Set<DartDirective> _deferredImportDirectives = Set.identity();
+
+  /// Compilation scopes of the components, resolved once.
+  final Map<ComponentMeta, CompilationScope> _scopes = Map.identity();
+
+  CompilationScope _scopeOf(ComponentMeta m) => _scopes[m] ??= _resolveScope(m);
+
+  String _deferredPrefixFor(LibraryNode declaring) {
+    final uri = NgxCompiler.generatedUriFor(_importUriFor(declaring));
+    return _deferredImports.putIfAbsent(uri, () => '_ngxd${_deferredImports.length}');
+  }
+
+  /// Decides which dependencies of the components are loaded by their
+  /// `@defer` blocks (see `deferred_dependencies.dart`): sets
+  /// [ScopeEntry.deferredPrefix] and [CompilationScope.deferBlockDependencies].
+  void _resolveDeferredDependencies() {
+    DeferredSymbolTracker? tracker;
+    final candidates = <(ComponentMeta, ScopeEntry<ClassMeta>, DartDirective)>[];
+    final usages = <ComponentMeta, DeferUsage>{};
+    for (final m in meta.directives) {
+      if (m is! ComponentMeta || m.name.startsWith('_')) continue;
+      final scope = _scopeOf(m);
+      final entries = <ScopeEntry<ClassMeta>>[
+        for (final e in [...scope.directives, ...scope.pipes.values])
+          if (e.importExpr != null && e.meta.library.uri != lib.uri) e,
+      ];
+      if (entries.isEmpty) continue;
+      final usage = compiler.templates.analyzeDeferUsage(m, scope);
+      if (usage == null) continue;
+      usages[m] = usage;
+      final deferred = {for (final used in usage.blocks.values) ...used};
+      for (final entry in entries) {
+        // Used by `@defer` blocks only.
+        if (!deferred.contains(entry) || usage.eager.contains(entry)) continue;
+        final expr = entry.importExpr!;
+        final (prefix, name) = switch (expr) {
+          Identifier(:final prefix, :final name) => (prefix, name),
+          PropertyAccess(target: Identifier(name: final prefix), :final name) => (prefix, name),
+          _ => (null, ''),
+        };
+        if (name.isEmpty) continue;
+        final t = tracker ??= DeferredSymbolTracker(program, lib);
+        final import = t.importOf(name, prefix: prefix);
+        if (import == null) continue;
+        t.markAsDeferrableCandidate(m.sourceUnit, expr, import);
+        candidates.add((m, entry, import));
+      }
+    }
+    if (tracker == null) return;
+    for (final (_, entry, import) in candidates) {
+      if (!tracker.canDefer(import)) continue;
+      entry.deferredPrefix = '${_deferredPrefixFor(entry.meta.library)}.';
+      _deferredImportDirectives.add(import);
+    }
+    usages.forEach((m, usage) {
+      final scope = _scopeOf(m);
+      usage.blocks.forEach((block, used) {
+        final prefixes = <String>{
+          for (final entry in used)
+            if (entry.deferredPrefix case final prefix?) prefix.substring(0, prefix.length - 1),
+        };
+        if (prefixes.isNotEmpty) scope.deferBlockDependencies[block] = prefixes.toList()..sort();
+      });
+    });
+  }
+
   String emit() {
     final body = CodeWriter();
     final initCalls = <String>{};
+
+    // Scopes first (in declaration order, which numbers the generated
+    // imports), then the dependencies the `@defer` blocks load.
+    for (final d in meta.directives) {
+      if (d is ComponentMeta && !d.name.startsWith('_')) _scopeOf(d);
+    }
+    _resolveDeferredDependencies();
 
     // Directives & components.
     for (final d in meta.directives) {
@@ -246,6 +364,8 @@ class _LibraryEmitter {
 
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.import && d.kind != DartDirectiveKind.export) continue;
+      // The `@defer` blocks register the libraries they load.
+      if (_deferredImportDirectives.contains(d)) continue;
       addInit(program.load(program.resolveDirective(lib, d.uri)));
     }
     body
@@ -269,7 +389,7 @@ class _LibraryEmitter {
       ..line('// ignore_for_file: type=lint, unused_import, unnecessary_non_null_assertion, '
           'unnecessary_cast, unused_element, unused_field, prefer_const_constructors, '
           'non_constant_identifier_names, invalid_use_of_internal_member, '
-          'unnecessary_import, duplicate_import, unused_local_variable')
+          'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
@@ -283,6 +403,9 @@ class _LibraryEmitter {
     for (final g in gen) {
       out.line("import '${g.key}' as ${g.value};");
     }
+    for (final g in _deferredImports.entries) {
+      out.line("import '${g.key}' deferred as ${g.value};");
+    }
     // Re-export the source so other generated libraries reach its classes
     // through the prefix they already use for its definitions.
     out.line("export '${Uri.file(lib.path).pathSegments.last}';");
@@ -294,7 +417,7 @@ class _LibraryEmitter {
 
   // ---------------------------------------------------------------------------
 
-  String _factory(ClassMeta m) {
+  String _factory(ClassMeta m, {String typeArguments = ''}) {
     final deps = m.deps;
     if (deps == null) return '() => throw StateError(${_str('${m.name} cannot be created by DI')})';
     final positional = <String>[];
@@ -318,7 +441,7 @@ class _LibraryEmitter {
         positional.add(expr);
       }
     }
-    return '() => ${m.name}(${[...positional, ...named].join(', ')})';
+    return '() => ${m.name}$typeArguments(${[...positional, ...named].join(', ')})';
   }
 
   String _str(String s) {
@@ -341,6 +464,42 @@ class _LibraryEmitter {
     if (!m.isGeneric || !_typeAliases.add(m.name)) return;
     // TODO(ngx): a type parameter list the scanner can't split is aliased raw.
     w.line('typedef ${m.typeName} = ${m.name}${m.instantiatedTypeArguments ?? ''};');
+  }
+
+  /// The type constructor of a generic directive or component (Angular's
+  /// inline type constructor, `TcbDirectiveCtorOp` / `type_constructor.ts`):
+  /// a generic function whose parameters are witnesses of the inputs whose
+  /// type mentions the class's type parameters. Generated views call it with
+  /// the expressions bound on an element, in a branch never taken
+  /// (`false ? expr.ngxWitness : null`), so Dart infers the type arguments
+  /// from their static types, and create the directive with the factory it
+  /// returns. A `dynamic` expression constrains nothing (the
+  /// `ngxWitness` extension does not apply to it), like `any` in TypeScript;
+  /// type parameters nothing constrains are instantiated to bounds.
+  /// [viewClass] is the component view class of a component: its type
+  /// constructor also provides the view typed with the inferred arguments.
+  void _emitTypeCtor(DirectiveMeta m, CodeWriter w, {String? viewClass}) {
+    if (!m.hasTypeCtor) return;
+    final params = parseTypeParameters(m.classInfo.typeParameters)!;
+    final typeParams = m.classInfo.typeParameters!.trim();
+    final typeArgs = '<${params.map((p) => p.name).join(', ')}>';
+    final type = '${m.name}$typeArgs';
+    final witnesses = <String>[
+      for (final i in m.typeCtorInputs) ...[
+        'ngx.TypeWitness<${i.type}>? ${i.parameter}',
+        if (i.boundType != null) 'ngx.TypeWitness<${i.boundType}>? ${i.boundParameter}',
+      ],
+    ];
+    w.line('$type _${m.name}\$factoryOf$typeParams() => (${_factory(m, typeArguments: typeArgs)})();');
+    w.line('/// Type constructor of [${m.name}]: infers its type arguments from the bound inputs.');
+    if (viewClass == null) {
+      w.line('$type Function() ${m.name}NgTypeCtor$typeParams({${witnesses.join(', ')}}) => '
+          '_${m.name}\$factoryOf$typeArgs;');
+    } else {
+      w.line('({$type Function() factory, ngx.ComponentView<${m.typeName}> Function(ngx.ComponentRef<${m.typeName}>) '
+          'template}) ${m.name}NgTypeCtor$typeParams({${witnesses.join(', ')}}) => '
+          '(factory: _${m.name}\$factoryOf$typeArgs, template: $viewClass$typeArgs.new);');
+    }
   }
 
   void _emitInjectable(InjectableMeta m, CodeWriter w) {
@@ -386,6 +545,7 @@ class _LibraryEmitter {
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    _emitTypeCtor(m, w);
     w.line('const ${m.name}NgDef = ngx.DirectiveDef<${m.typeName}>(');
     w.indent(() {
       w.line('type: ${m.name},');
@@ -504,12 +664,13 @@ class _LibraryEmitter {
   void _emitComponent(ComponentMeta m, CodeWriter w) {
     _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
-    final scope = _resolveScope(m);
+    final scope = _scopeOf(m);
     final id = componentId(m);
     final compiled = compiler.templates.compileComponent(m, id, scope, w, diagnostics);
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    _emitTypeCtor(m, w, viewClass: compiled.viewClass);
     w.line('const ${m.name}NgDef = ngx.ComponentDef<${m.typeName}>(');
     w.indent(() {
       w.line('type: ${m.name},');
@@ -572,7 +733,7 @@ class _LibraryEmitter {
     final included = <DirectiveMeta>{m};
     late void Function(LibraryNode unit, ConstExpr e, ConstExpr at) addElement;
 
-    void addDecl(Declaration decl, ConstExpr at) {
+    void addDecl(Declaration decl, ConstExpr at, ConstExpr? direct) {
       final declMeta = compiler.metaOf(decl.library);
       // The generated library is imported only when it declares the
       // directive or pipe (not for a library that only holds a const list).
@@ -584,14 +745,22 @@ class _LibraryEmitter {
           // A directive imported more than once (itself, or through two
           // lists) is in the scope once, as Angular deduplicates imports.
           if (included.add(d)) {
-            scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp));
+            scope.directives
+                .add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp, importExpr: direct));
+          } else {
+            // Also reached through another entry: not a deferrable candidate.
+            for (final e in scope.directives) {
+              if (identical(e.meta, d)) e.importExpr = null;
+            }
           }
           found = true;
         }
       }
       for (final p in declMeta.pipes) {
         if (p.name == decl.name) {
-          scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp ??= _generatedPrefixFor(decl.library), sp);
+          final previous = scope.pipes[p.pipeName];
+          scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp ??= _generatedPrefixFor(decl.library), sp,
+              importExpr: previous != null && identical(previous.meta, p) ? null : direct);
           found = true;
         }
       }
@@ -645,7 +814,9 @@ class _LibraryEmitter {
             code: 'NG2012'));
         return;
       }
-      addDecl(decl, report);
+      // An identifier of the component's own `imports` list (Angular only
+      // defers those: `registerDeferrableCandidate`).
+      addDecl(decl, report, identical(unit, lib) && identical(e, at) ? e : null);
     };
 
     // The component itself is always in its own scope (recursive templates).

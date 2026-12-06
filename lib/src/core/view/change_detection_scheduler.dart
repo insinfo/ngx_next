@@ -60,6 +60,12 @@ class PendingTasks {
 
   /// Runs [fn] and keeps the application unstable until its future completes
   /// (Angular's `PendingTasks.run`).
+  ///
+  /// TODO(scheduler): Angular's public `PendingTasks` (`add()` and `run`)
+  /// notifies the scheduler (`PendingTaskRemoved`) before removing a task,
+  /// so stability holds until the next tick checks what the task's
+  /// completion changed; this class is `PendingTasksInternal` too and does
+  /// not (`@defer` dependency loading notifies itself).
   Future<T> run<T>(Future<T> Function() fn) async {
     final id = add();
     try {

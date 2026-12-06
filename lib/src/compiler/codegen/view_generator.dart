@@ -41,8 +41,10 @@ import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespa
 import '../styles/style_options.dart';
 import '../styles/stylesheet_compiler.dart';
 import 'code_writer.dart';
+import 'defer_usage.dart' as defer_usage;
 import 'expression_translator.dart';
 
+part 'boundary_codegen.dart';
 part 'i18n_codegen.dart';
 
 /// Styles of a component compiled for its effective encapsulation.
@@ -210,6 +212,7 @@ class ViewGenerator implements TemplateCompiler {
     if (n is t.IfBlock) return [for (final b in n.branches) b.children];
     if (n is t.SwitchBlock) return [for (final g in n.groups) g.children];
     if (n is t.ForLoopBlock) return [n.children, if (n.empty != null) n.empty!.children];
+    if (n is t.BoundaryBlock) return [n.children, for (final e in n.errorBlocks) e.children];
     if (n is t.DeferredBlock) {
       return [
         n.children,
@@ -443,6 +446,13 @@ class ViewGenerator implements TemplateCompiler {
     return null;
   }
 
+  @override
+  DeferUsage? analyzeDeferUsage(ComponentMeta meta, CompilationScope scope) {
+    final info = _template(meta, <NgxDiagnostic>[]);
+    if (info == null || !info.text.contains('@defer')) return null;
+    return defer_usage.analyzeDeferUsage(info.parsed.nodes, scope);
+  }
+
   /// `<ng-content>` selectors of [m], for slot assignment in parents.
   ///
   /// Problems with [m]'s own template are reported when [m] itself is
@@ -639,6 +649,19 @@ class _Component {
 
   String get className => meta.typeName;
 
+  /// Type parameters of a generic component (`<T extends Object>`), declared
+  /// by every view of its template, as Angular's type-check block is generic
+  /// over them: the views read the instance with the type arguments it was
+  /// created with (see the component's type constructor). Empty otherwise.
+  late final String typeParameters = meta.classInfo.typeParameters?.trim() ?? '';
+
+  /// Type arguments matching [typeParameters] (`<T>`), empty when not generic.
+  late final String typeArguments =
+      typeParameters.isEmpty ? '' : '<${parseTypeParameters(typeParameters)!.map((p) => p.name).join(', ')}>';
+
+  /// Static type of the component instance in its views.
+  String get ctxType => typeArguments.isEmpty ? className : '${meta.name}$typeArguments';
+
   void diagnostic(int start, int end, String message, {bool isError = true, String? code}) {
     final i = info;
     if (i != null && i.filePath != null) {
@@ -674,7 +697,79 @@ class _Component {
     views.add(rootView);
     rootView._declareViewQueries();
     rootView.build(nodes, _HostParent());
+    _emitTypeCtors();
     _i18nEmit();
+  }
+
+  // ----- type inference (Angular's type constructors) -----
+
+  /// Locals resolved while translating, innermost recording last.
+  final List<Set<_Local>> _localUses = [];
+
+  /// Runs [translate] and returns the template locals it resolved.
+  Set<_Local> recordLocals(void Function() translate) {
+    final uses = <_Local>{};
+    _localUses.add(uses);
+    try {
+      translate();
+    } finally {
+      _localUses.removeLast();
+    }
+    return uses;
+  }
+
+  /// Generic directives and components of the template whose type
+  /// arguments are inferred, in creation order.
+  final List<_TypeCtorSite> typeCtorSites = [];
+
+  /// The sites whose inferred type the type of [local] depends on.
+  Set<_TypeCtorSite> _localDeps(_Local local, [Set<_Local>? visiting]) {
+    final cached = local._deps;
+    if (cached != null) return cached;
+    final seen = visiting ?? <_Local>{};
+    if (!seen.add(local)) return const {};
+    final deps = <_TypeCtorSite>{if (local.site != null) local.site!};
+    for (final u in local.uses) {
+      deps.addAll(_localDeps(u, seen));
+    }
+    return local._deps = deps;
+  }
+
+  /// Emits the type constructor call of every site (`late final _tcN =
+  /// Dir.NgTypeCtor(input: false ? expr.ngxWitness : null, ...)`).
+  ///
+  /// An expression whose type depends on the directive being inferred
+  /// (`<cmp #ref [a]="ref.x">`, directly or through other inferred
+  /// directives, `@let`s and template variables) would make Dart's inference
+  /// of the generated fields circular: like Angular's
+  /// `TcbDirectiveCtorCircularFallbackOp`, which infers such references with
+  /// the directive's widest type, the type constructor then ignores that
+  /// expression (it is still type-checked where it is assigned).
+  void _emitTypeCtors() {
+    Set<_TypeCtorSite> argDeps(_TypeCtorArg a) => {for (final l in a.uses) ..._localDeps(l)};
+    bool reaches(Set<_TypeCtorSite> from, _TypeCtorSite target) {
+      final seen = <_TypeCtorSite>{};
+      final stack = [...from];
+      while (stack.isNotEmpty) {
+        final s = stack.removeLast();
+        if (identical(s, target)) return true;
+        if (!seen.add(s)) continue;
+        for (final a in s.args.values) {
+          stack.addAll(argDeps(a));
+        }
+      }
+      return false;
+    }
+
+    for (final site in typeCtorSites) {
+      site.args.removeWhere((_, a) => reaches(argDeps(a), site));
+    }
+    for (final site in typeCtorSites) {
+      final args = [
+        for (final e in site.args.entries) '${e.key}: false ? (${e.value.code}).ngxWitness : null',
+      ];
+      site.view.fields.add('late final ${site.field} = ${site.entry.typeCtorRef}(${args.join(', ')});');
+    }
   }
 
   int _viewCounter = 0;
@@ -712,7 +807,95 @@ class _Component {
   }
 }
 
-enum _ViewKind { component, embedded, forItem, template }
+enum _ViewKind { component, embedded, forItem, template, boundaryError }
+
+/// A template-local name (reference, template variable, `@let`, `@if`
+/// alias, `@for` item) declared by a view.
+class _Local {
+  _Local(this.code, {this.relocate, this.site});
+
+  /// Code reading it from the declaring view.
+  final String code;
+
+  /// Builds the code reading it from another view, given the path to the
+  /// declaring view (`declaration.` repeated), for code that is not a
+  /// member of the declaring view; null: the path followed by [code].
+  final String Function(String path)? relocate;
+
+  /// The inferred directive whose type this local's type is (a reference
+  /// to it) or depends on (a variable of its template context).
+  _TypeCtorSite? site;
+
+  /// Locals of the expression this local's type is inferred from (`@let`,
+  /// `@if` alias, `@for` item).
+  final Set<_Local> uses = {};
+
+  Set<_TypeCtorSite>? _deps;
+
+  String at(String path) => relocate == null ? '$path$code' : relocate!(path);
+}
+
+/// How a template guard narrows the reads of a path in a template.
+sealed class _Narrowing {
+  const _Narrowing();
+
+  /// [code] (reading the path from [view]) narrowed.
+  String apply(String code, _View view);
+}
+
+/// `'binding'` guards and `@if`: the path is non-null.
+final class _NonNullNarrowing extends _Narrowing {
+  const _NonNullNarrowing();
+  @override
+  String apply(String code, _View view) => '$code!';
+}
+
+/// `ngTemplateGuard_<input>(dir, value)`: the path has the guard's return
+/// type.
+final class _GuardNarrowing extends _Narrowing {
+  const _GuardNarrowing(this.guard, this.owner, this.directiveField);
+
+  /// `<Directive>.ngTemplateGuard_<input>`.
+  final String guard;
+
+  /// The view holding the directive instance in [directiveField].
+  final _View owner;
+  final String directiveField;
+
+  @override
+  String apply(String code, _View view) => '$guard(${view.pathTo(owner)}$directiveField, $code)';
+}
+
+/// A generic directive or component instance whose type arguments are
+/// inferred from the expressions bound to its inputs.
+class _TypeCtorSite {
+  _TypeCtorSite(this.view, this.entry, this.field);
+  final _View view;
+  final ScopeEntry<DirectiveMeta> entry;
+
+  /// Field holding the type constructor's result: the factory creating the
+  /// instance with the inferred type arguments.
+  final String field;
+
+  /// Type constructor parameter → witness expression.
+  final Map<String, _TypeCtorArg> args = {};
+
+  /// Records [code], bound to input [input] (locals [uses]); the first
+  /// binding of an input wins (Angular's `genericInputs`).
+  void bind(InputMeta input, String code, Set<_Local> uses) {
+    for (final p in entry.meta.typeCtorInputs) {
+      if (!identical(p.input, input)) continue;
+      args.putIfAbsent(p.parameter, () => _TypeCtorArg(code, uses));
+      if (p.boundType != null) args.putIfAbsent(p.boundParameter, () => _TypeCtorArg(code, uses));
+    }
+  }
+}
+
+class _TypeCtorArg {
+  _TypeCtorArg(this.code, this.uses);
+  final String code;
+  final Set<_Local> uses;
+}
 
 // ---------------------------------------------------------------------------
 // Node parents (where created nodes go)
@@ -782,13 +965,46 @@ class _View {
   final _View? parent;
   final _ViewKind kind;
 
+  /// The view class with the component's type arguments (see
+  /// [_Component.typeParameters]).
+  String get typeName => '$className${comp.typeArguments}';
+
   final List<String> fields = [];
   final CodeWriter create = CodeWriter();
   final CodeWriter update = CodeWriter();
   final List<String> extraMembers = [];
 
   /// Template names visible in this view → code relative to `this`.
-  final Map<String, String> locals = {};
+  final Map<String, _Local> locals = {};
+
+  /// Template guards narrowing reads in this view and the views it declares
+  /// (path key, see [ExpressionTranslator.pathKey] → narrowing).
+  final Map<String, _Narrowing> narrowings = {};
+
+  /// The narrowing of [key] in effect in this view.
+  _Narrowing? narrowingOf(String key) {
+    for (_View? v = this; v != null; v = v.parent) {
+      final n = v.narrowings[key];
+      if (n != null) return n;
+    }
+    return null;
+  }
+
+  bool get hasNarrowings {
+    for (_View? v = this; v != null; v = v.parent) {
+      if (v.narrowings.isNotEmpty) return true;
+    }
+    return false;
+  }
+
+  /// `declaration.` repeated to reach [owner] (an ancestor) from this view.
+  String pathTo(_View owner) {
+    final b = StringBuffer();
+    for (var v = this; !identical(v, owner); v = v.parent!) {
+      b.write('declaration.');
+    }
+    return b.toString();
+  }
 
   /// Code (relative to the declaration view) of the injector embedded views
   /// of this view use, when not the declaration's own `injector`.
@@ -831,12 +1047,21 @@ class _View {
   }
 
   /// Resolves a template name visible from this view.
-  String? resolve(String name) {
+  String? resolve(String name) => lookup(name)?.code;
+
+  /// The local [name] visible from this view: its declaration, the view
+  /// declaring it and the code reading it from this view. Records the use
+  /// (see [_Component.recordLocals]).
+  ({_Local local, _View owner, String code})? lookup(String name) {
     var prefix = '';
     _View? v = this;
     while (v != null) {
-      final code = v.locals[name];
-      if (code != null) return prefix.isEmpty ? code : '$prefix$code';
+      final local = v.locals[name];
+      if (local != null) {
+        final uses = comp._localUses;
+        if (uses.isNotEmpty) uses.last.add(local);
+        return (local: local, owner: v, code: local.at(prefix));
+      }
       prefix = '${prefix}declaration.';
       v = v.parent;
     }
@@ -844,7 +1069,7 @@ class _View {
   }
 
   String get baseClass {
-    final p = parent?.className;
+    final p = parent?.typeName;
     switch (kind) {
       case _ViewKind.component:
         return 'ngx.ComponentView<${comp.className}>';
@@ -854,6 +1079,8 @@ class _View {
         return 'ngx.ForView<$p, Object?>';
       case _ViewKind.template:
         return 'ngx.TemplateView<$p, Object?>';
+      case _ViewKind.boundaryError:
+        return 'ngx.BoundaryErrorView<$p>';
     }
   }
 
@@ -866,6 +1093,7 @@ class _View {
       case _ViewKind.forItem:
         return '$className(super.declaration, super.\$implicit, super.index, super.count);';
       case _ViewKind.template:
+      case _ViewKind.boundaryError:
         return '$className(super.declaration, super.context);';
     }
   }
@@ -922,7 +1150,7 @@ class _View {
             comp.errorAt(r.sourceSpan, 'Cannot have duplicate references with the same name "${r.name}"',
                 code: 'NG8017');
           }
-          locals[r.name] = field;
+          locals[r.name] = _Local(field);
         }
       }
       _hoistReferences(children);
@@ -971,9 +1199,10 @@ class _View {
       _deferBlock(n, parent, inj);
     } else if (n is t.Icu) {
       _i18nIcu(n, parent, inj);
-    } else if (n is t.ContentBlock || n is t.BoundaryBlock) {
-      // TODO(v22-blocks): @content / @boundary blocks.
-      comp.errorAt(n.sourceSpan, 'This block is not supported by ngx yet', code: 'NGX1002');
+    } else if (n is t.BoundaryBlock) {
+      _boundaryBlock(n, parent, inj);
+    } else if (n is t.ContentBlock) {
+      _contentBlock(n);
     } else if (n is t.Comment || n is t.UnknownBlock) {
       // Comments are dropped; unknown blocks were reported by the parser.
     }
@@ -1077,6 +1306,7 @@ class _View {
       directives: directives,
       inj: inj,
       staticAttrs: n.attributes,
+      bindingNames: _bindingNames(n.inputs, n.attributes),
     );
     _references(n.references, host, elementNative: el);
     _staticInputs(n.attributes, host);
@@ -1123,8 +1353,9 @@ class _View {
       inj: inj,
       staticAttrs: n.attributes,
       anchorContainer: true,
+      bindingNames: _bindingNames(n.inputs, n.attributes),
     );
-    _references(n.references, host, elementNative: null);
+    _references(n.references, host, elementNative: null, containerAnchor: anchor);
     _staticInputs(n.attributes, host);
     _animations(n, anchor, host, inj);
     _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
@@ -1146,6 +1377,14 @@ class _View {
       if (a.isNotEmpty) create.line(a);
     }
   }
+
+  /// Names of the inputs and attributes of a node that can bind directive
+  /// inputs.
+  static Set<String> _bindingNames(List<t.BoundAttribute> inputs, List<t.TextAttribute> attributes) => {
+        for (final b in inputs)
+          if (b.type == e.BindingType.Property || b.type == e.BindingType.TwoWay) b.name,
+        for (final a in attributes) a.name,
+      };
 
   /// `animate.enter` / `animate.leave` on an element: static classes,
   /// bound values (evaluated when the animation runs) and listeners, in the
@@ -1203,11 +1442,22 @@ class _View {
     required List<t.TextAttribute> staticAttrs,
     bool anchorContainer = false,
     void Function(String? injector)? beforeDirectives,
+    Set<String> bindingNames = const {},
   }) {
     final host = _Host(component, directives);
     if (component == null && directives.isEmpty) {
       beforeDirectives?.call(null);
       return host;
+    }
+    // Generic directives binding an input whose type mentions their type
+    // parameters get their type arguments inferred (Angular's
+    // `TcbDirectiveCtorOp`); the others are instantiated to bounds.
+    for (final d in host.all) {
+      if (!d.meta.hasTypeCtor) continue;
+      if (!d.meta.typeCtorInputs.any((i) => bindingNames.contains(i.input.bindingPropertyName))) continue;
+      final site = _TypeCtorSite(this, d, next('_tc'));
+      host.typeCtorSites[d] = site;
+      comp.typeCtorSites.add(site);
     }
     final attrsCode = _i18nAttrMapCode(staticAttrs);
     // Providers of the element, resolved once per element site (Angular
@@ -1230,15 +1480,23 @@ class _View {
     }
     if (component != null) {
       final cf = next('_cmp');
+      final componentSite = host.typeCtorSites[component];
       fields.add('late final ngx.ComponentRef<${component.classType}> $cf;');
       create.line('$cf = ngx.ComponentRef.create(${component.defRef}, renderer: r, hostElement: $native, '
           'parentInjector: $inj, parentView: this, deferView: true'
           '${attrsCode == null ? '' : ', attributes: $attrsCode'}'
-          '${providers == null ? '' : ', nodeProviders: $providers'});');
+          '${providers == null ? '' : ', nodeProviders: $providers'}'
+          '${componentSite == null ? '' : ', factory: ${componentSite.field}.factory, '
+              'template: ${componentSite.field}.template'});');
       create.line('addComponent($cf);');
       host
         ..componentField = cf
         ..injector = '$cf.injector';
+      if (componentSite != null) {
+        final ci = next('_ci');
+        fields.add('late final $ci = ngx.typedInstance($cf.instance, ${componentSite.field}.factory);');
+        host.typedComponentField = ci;
+      }
     } else {
       final i = next('_i');
       fields.add('late final ngx.NodeInjector $i;');
@@ -1258,12 +1516,21 @@ class _View {
     final injector = host.injector!;
     beforeDirectives?.call(injector);
     for (final d in directives) {
-      create.line('$injector.registerDirectiveFactory(${d.classRef}, ${d.defRef}.factory, ${d.defRef});');
+      final factory = host.typeCtorSites[d]?.field ?? '${d.defRef}.factory';
+      create.line('$injector.registerDirectiveFactory(${d.classRef}, $factory, ${d.defRef});');
     }
     for (final d in directives) {
       final df = next('_d');
-      fields.add('late final ${d.classType} $df;');
-      create.line('$df = $injector.directive<${d.classType}>(${d.classRef});');
+      final site = host.typeCtorSites[d];
+      if (site == null) {
+        fields.add('late final ${d.classType} $df;');
+        create.line('$df = $injector.directive<${d.classType}>(${d.classRef});');
+      } else {
+        // Typed by the type constructor's factory; created here, in
+        // matching order.
+        fields.add('late final $df = $injector.typedDirective(${d.classRef}, ${site.field});');
+        create.line('$df;');
+      }
       String? refField;
       if (_needsDirectiveRef(d.meta)) {
         refField = next('_dr');
@@ -1305,7 +1572,8 @@ class _View {
 
   // ----- references ----------------------------------------------------------
 
-  void _references(List<t.Reference> refs, _Host host, {required String? elementNative, String? templateRef}) {
+  void _references(List<t.Reference> refs, _Host host,
+      {required String? elementNative, String? templateRef, String? containerAnchor}) {
     for (final r in refs) {
       final field = _refFields[r] ?? next('_r');
       if (r.value.isEmpty) {
@@ -1313,15 +1581,21 @@ class _View {
           fields.add('late final ngx.TemplateRef<Object?> $field;');
           create.line('$field = $templateRef;');
         } else if (host.component != null) {
-          fields.add('late final ${host.component!.classType} $field;');
-          create.line('$field = ${host.componentField}.instance;');
+          final site = host.typeCtorSites[host.component!];
+          if (site != null) {
+            fields.add('late final $field = ${host.instanceOf(host.component!)};');
+            _refLocal(r)?.site = site;
+          } else {
+            fields.add('late final ${host.component!.classType} $field;');
+            create.line('$field = ${host.componentField}.instance;');
+          }
         } else if (elementNative != null) {
           fields.add('late final ngx.ElementHandle $field;');
           create.line('$field = r.elementHandle($elementNative);');
         } else {
           // `#ref` on <ng-container>: Angular gives the comment node.
           fields.add('late final Object $field;');
-          create.line('$field = ${host.injector ?? 'null'}!;');
+          create.line('$field = $containerAnchor;');
         }
         continue;
       }
@@ -1338,10 +1612,20 @@ class _View {
         create.line('$field = null;');
         continue;
       }
-      fields.add('late final ${target.classType} $field;');
-      create.line('$field = ${host.instanceOf(target)};');
+      final site = host.typeCtorSites[target];
+      if (site != null) {
+        // Typed like the instance it refers to.
+        fields.add('late final $field = ${host.instanceOf(target)};');
+        _refLocal(r)?.site = site;
+      } else {
+        fields.add('late final ${target.classType} $field;');
+        create.line('$field = ${host.instanceOf(target)};');
+      }
     }
   }
+
+  /// The local declared by reference [r] (hoisted in this view).
+  _Local? _refLocal(t.Reference r) => locals[r.name];
 
   // ----- control directives ------------------------------------------------
 
@@ -1514,6 +1798,8 @@ class _View {
         if (input == null) continue;
         final target = host.instanceOf(d);
         final v = _i18nAttrValue(a);
+        // Angular's `checkTypeOfAttributes`: a text attribute binds a string.
+        host.typeCtorSites[d]?.bind(input, v, const {});
         create.line(_assignInput(target, input, v));
         final rec = _recordChange(host, d, input, 'null', v);
         if (rec != null) create.line(rec);
@@ -1579,7 +1865,19 @@ class _View {
               if (d.meta.inputByBinding(b.name) != null) d,
           ];
           if (consumers.isNotEmpty) {
-            final code = b.type == e.BindingType.TwoWay ? _twoWayValue(b.value, host.injector) : _i18nBindingValue(b, host.injector ?? 'injector');
+            late final String code;
+            String? witness;
+            final uses = comp.recordLocals(() {
+              if (b.type == e.BindingType.TwoWay) {
+                (code, witness) = _twoWayValue(b.value, host.injector);
+              } else {
+                code = witness = _i18nBindingValue(b, host.injector ?? 'injector');
+              }
+            });
+            for (final d in consumers) {
+              final site = host.typeCtorSites[d];
+              if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
+            }
             binding(code, (v, prev) {
               // Inputs are written untracked (Angular's writeToDirectiveInput):
               // setters and input signals may read or write signals.
@@ -1699,14 +1997,20 @@ class _View {
 
   /// Value of a two-way binding's property side: signals are unwrapped
   /// (`ɵɵtwoWayProperty`).
-  String _twoWayValue(e.AST ast, String? inj) {
+  /// The value written to the input of a two-way binding, and the
+  /// expression typing it for type inference (null when its type is unknown:
+  /// a writable signal is unwrapped at runtime).
+  (String, String?) _twoWayValue(e.AST ast, String? inj) {
     final target = _unwrap(ast);
     final code = value(ast, inj ?? 'injector');
     if (target is e.PropertyRead && target.receiver is e.ImplicitReceiver && resolve(target.name) == null) {
-      if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return '$code()';
-      if (ViewGenerator.isPlainMember(comp.meta, target.name)) return code;
+      if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return ('$code()', '$code()');
+      if (ViewGenerator.isPlainMember(comp.meta, target.name)) return (code, code);
     }
-    return 'ngx.typedValue(ngx.twoWayValue($code))';
+    // TODO(typed-templates): the value type of a two-way binding to a
+    // template local or a member of unknown type (Angular unwraps
+    // `WritableSignal<T>` statically).
+    return ('ngx.typedValue(ngx.twoWayValue($code))', null);
   }
 
   static e.AST _unwrap(e.AST ast) {
@@ -1881,6 +2185,7 @@ class _View {
     if (node is t.IfBlock && node.branches.isNotEmpty) body = node.branches.first.children;
     if (node is t.ForLoopBlock) body = node.children;
     if (node is t.SwitchBlock && node.groups.isNotEmpty) body = node.groups.first.children;
+    if (node is t.BoundaryBlock) body = node.children;
     if (body != null) {
       final roots = [
         for (final c in body)
@@ -1923,7 +2228,7 @@ class _View {
     if (a.isNotEmpty) create.line(a);
     final c = next('_c');
     fields.add('late final ngx.ConditionalContainer $c;');
-    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, (_) => ${view.className}(this)));');
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, (_) => ${view.typeName}(this)));');
     create.line('if (!$has) $c.branch(0);');
     queryEntries.add(_QViews('$c.views', [view], register: c));
   }
@@ -1963,7 +2268,18 @@ class _View {
       tplRef = next('_tpl');
       fields.add('late final ngx.TemplateRef<Object?> $tplRef;');
     }
-    final staticAttrs = isInline ? [for (final x in n.templateAttrs) if (x is t.TextAttribute) x] : n.attributes;
+    final staticAttrs = isInline
+        ? [
+            for (final x in n.templateAttrs)
+              if (x is t.TextAttribute) x
+          ]
+        : n.attributes;
+    final boundInputs = isInline
+        ? [
+            for (final x in n.templateAttrs)
+              if (x is t.BoundAttribute) x
+          ]
+        : n.inputs;
     final host = _instantiate(
       node: n,
       native: anchor,
@@ -1972,11 +2288,12 @@ class _View {
       inj: inj,
       staticAttrs: staticAttrs,
       anchorContainer: true,
+      bindingNames: _bindingNames(boundInputs, staticAttrs),
       // The TemplateRef exists before the template's directives are created
       // (they inject it).
       beforeDirectives: (nodeInjector) {
         if (tplRef == null) return;
-        create.line('$tplRef = ngx.TemplateRef<Object?>(this, (c) => ${view.className}(this, c), '
+        create.line('$tplRef = ngx.TemplateRef<Object?>(this, (c) => ${view.typeName}(this, c), '
             'elementRef: ngx.ElementRef($anchor), injector: ${nodeInjector ?? inj});');
         if (nodeInjector != null) {
           create.line('$nodeInjector.templateRef = $tplRef;');
@@ -1985,21 +2302,15 @@ class _View {
       },
     );
     view._inheritInjector(host.injector ?? inj);
-    // Template variables (`let-x="name"`) read from the context.
-    for (final v in n.variables) {
-      final name = v.value.isEmpty ? r'$implicit' : v.value;
-      final field = 'v\$${v.name}';
-      final read = _isIdentifier(name)
-          ? '(dynamic c) => c.$name'
-          : '(dynamic c) => null';
-      view.extraMembers.add('dynamic get $field => ngx.contextRead(context, ${dartString(name)}, $read);');
-      view.locals[v.name] = field;
-    }
+    _templateVariables(n, view, host, directives);
+    _templateGuards(view, host, directives, boundInputs, inj);
     _references(n.references, host, elementNative: null, templateRef: tplRef);
     _staticInputs(staticAttrs, host);
-    final boundInputs = isInline ? [for (final x in n.templateAttrs) if (x is t.BoundAttribute) x] : n.inputs;
     _inputs(n, boundInputs, host, anchor, tagName: 'ng-template');
-    _outputs(n.outputs, host, anchor, inj);
+    // The outputs of a structural template are those of its element, hoisted
+    // for directive matching only: the element listens to them (Angular's
+    // `ingestTemplateBindings` creates listeners for `<ng-template>` only).
+    if (!isInline) _outputs(n.outputs, host, anchor, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, tplRef: tplRef, transparent: true);
     final isPlain = splitNsName(n.tagName ?? '').$2 == 'ng-template';
@@ -2015,6 +2326,77 @@ class _View {
     }
     _leaveQueryNode(hostQueries);
     if (tplRef != null) queryEntries.add(_QViews('$tplRef.attachedViews', [view], register: tplRef));
+  }
+
+  /// Template variables (`let-x="name"`) of [n], read from the context of
+  /// [view].
+  ///
+  /// When a directive on the template declares `ngTemplateContextGuard`
+  /// (Angular's template context guard, which narrows the TCB's `ctx`), the
+  /// variables are read, typed, from the guard's result:
+  /// `NgForOf.ngTemplateContextGuard(declaration._d1, context).$implicit`,
+  /// with `!` for members declared `NonNullInTemplate<T>`. Otherwise the
+  /// context is unknown (an object, or a map from `[ngTemplateOutletContext]`)
+  /// and they are read dynamically.
+  void _templateVariables(t.Template n, _View view, _Host host, List<ScopeEntry<DirectiveMeta>> directives) {
+    // TODO(typed-templates): Angular intersects the context types of several
+    // guarding directives; the first one types the context here.
+    ScopeEntry<DirectiveMeta>? guarded;
+    for (final d in directives) {
+      if (d.meta.contextGuard != null) {
+        guarded = d;
+        break;
+      }
+    }
+    for (final v in n.variables) {
+      final name = v.value.isEmpty ? r'$implicit' : v.value;
+      final field = 'v\$${v.name}';
+      if (guarded != null && _isIdentifier(name)) {
+        final guard = guarded.meta.contextGuard!;
+        final dir = host.directiveFields[guarded]!.$1;
+        final read = '.$name${guard.nonNullMembers.contains(name) ? '!' : ''}';
+        final ref = '${guarded.classRef}.ngTemplateContextGuard';
+        view.locals[v.name] = _Local(field,
+            relocate: (path) => '$ref(${path}declaration.$dir, ${path}context)$read',
+            site: host.typeCtorSites[guarded]);
+        continue;
+      }
+      final read = _isIdentifier(name) ? '(dynamic c) => c.$name' : '(dynamic c) => null';
+      view.extraMembers.add('dynamic get $field => ngx.contextRead(context, ${dartString(name)}, $read);');
+      view.locals[v.name] = _Local(field);
+    }
+  }
+
+  /// Template guards of the directives on a template (Angular's
+  /// `TcbTemplateBodyOp.addDirectiveGuards`): `ngTemplateGuard_<input>`
+  /// narrows the expression bound to `<input>` in the template's body.
+  void _templateGuards(
+      _View view, _Host host, List<ScopeEntry<DirectiveMeta>> directives, List<t.BoundAttribute> inputs, String inj) {
+    for (final d in directives) {
+      d.meta.templateGuards.forEach((inputName, kind) {
+        t.BoundAttribute? bound;
+        for (final b in inputs) {
+          if (b.name == inputName && (b.type == e.BindingType.Property || b.type == e.BindingType.TwoWay)) {
+            bound = b;
+            break;
+          }
+        }
+        if (bound == null) return;
+        final tr = ExpressionTranslator(scope(inj));
+        switch (kind) {
+          case TemplateGuardKind.binding:
+            for (final key in tr.whenTruthy(bound.value)) {
+              view.narrowings[key] = const _NonNullNarrowing();
+            }
+          case TemplateGuardKind.invocation:
+            final key = tr.pathKey(bound.value);
+            if (key != null) {
+              view.narrowings[key] =
+                  _GuardNarrowing('${d.classRef}.ngTemplateGuard_$inputName', this, host.directiveFields[d]!.$1);
+            }
+        }
+      });
+    }
   }
 
   static final RegExp _identifierRe = RegExp(r'^[A-Za-z_$][A-Za-z0-9_$]*$');
@@ -2044,11 +2426,20 @@ class _View {
     update.line('final int $b;');
     var first = true;
     var hasElse = false;
+    // Like Angular's `TcbIfBlockOp` guards: a branch is narrowed by its own
+    // expression being truthy and by the preceding ones being falsy.
+    final narrowing = ExpressionTranslator(scope(inj));
+    final previousFalsy = <String>{};
     for (var i = 0; i < n.branches.length; i++) {
       final br = n.branches[i];
       final view = comp.newView(this, 'If', _ViewKind.embedded);
       view._inheritInjector(inj);
-      branchViews.add(view.className);
+      final branchExpression = br.expression;
+      for (final key in {...previousFalsy, if (branchExpression != null) ...narrowing.whenTruthy(branchExpression)}) {
+        view.narrowings[key] = const _NonNullNarrowing();
+      }
+      if (branchExpression != null) previousFalsy.addAll(narrowing.whenFalsy(branchExpression));
+      branchViews.add(view.typeName);
       branchViewObjects.add(view);
       final expr = br.expression;
       if (expr == null) {
@@ -2059,12 +2450,13 @@ class _View {
         final alias = br.expressionAlias;
         if (alias != null) {
           final f = next('_ifv');
-          final code = value(expr, inj);
+          late final String code;
+          final uses = comp.recordLocals(() => code = value(expr, inj));
           fields.add('late var $f = $code;');
           cond = 'ngx.truthy($f = $code)';
           view.fields.add('late var v\$${alias.name} = declaration.$f!;');
           view.updatePrologue.add('v\$${alias.name} = declaration.$f!;');
-          view.locals[alias.name] = 'v\$${alias.name}';
+          view.locals[alias.name] = _Local('v\$${alias.name}')..uses.addAll(uses);
         } else {
           cond = condition(expr, inj);
         }
@@ -2091,11 +2483,9 @@ class _View {
   /// trigger target resolution (`resolveDeferTargetNames`), emitting a
   /// `ngx.DeferBlock` and its trigger instructions.
   ///
-  /// TODO(defer): code splitting. Directives imported through
-  /// `import ... deferred as` should only be loaded by the block (Angular's
-  /// dependency function); dependencies are eager for now, with the full
-  /// trigger / placeholder / loading semantics.
-  /// TODO(hydration): `hydrate` triggers (incremental hydration).
+  /// The dependencies only `@defer` blocks use are loaded by the block's
+  /// dependency function (`deferred as` imports, see
+  /// `ngx/deferred_dependencies.dart`).
   void _deferBlock(t.DeferredBlock n, _Parent parent, String inj) {
     final anchor = _anchor(parent);
     final c = next('_c');
@@ -2169,10 +2559,12 @@ class _View {
       if (n.loading?.minimumTime != null) 'loadingMinimumTime: ${n.loading!.minimumTime!.round()}',
       if (n.loading?.afterTime != null) 'loadingAfterTime: ${n.loading!.afterTime!.round()}',
       if (n.hydrateTriggers.keys.isNotEmpty) 'hasHydrateTriggers: true',
+      if (comp.scope.deferBlockDependencies[n] case final libraries?)
+        'dependencyResolverFn: ${defer_usage.deferDependencyResolver(libraries)}',
       'componentName: ${dartString(comp.meta.name)}',
     ];
     extraMembers.add('static final $details = ngx.DeferBlockDetails(${args.join(', ')});');
-    String viewOf(_View? v) => v == null ? 'null' : '${v.className}(this)';
+    String viewOf(_View? v) => v == null ? 'null' : '${v.typeName}(this)';
     extraMembers.add('ngx.View? $factory(ngx.DeferBlockState state) => switch (state) {\n'
         '        ngx.DeferBlockState.placeholder => ${viewOf(placeholder)},\n'
         '        ngx.DeferBlockState.loading => ${viewOf(loading)},\n'
@@ -2192,14 +2584,14 @@ class _View {
         final field = placeholderRoot == null ? null : placeholder!._triggerFields[placeholderRoot];
         // Invalid placeholder (reported above): the trigger never resolves.
         if (field == null) return '() => null, hasReference: false';
-        return '() => ($c.placeholderView as ${placeholder!.className}?)?.$field, hasReference: false, inPlaceholder: true';
+        return '() => ($c.placeholderView as ${placeholder!.typeName}?)?.$field, hasReference: false, inPlaceholder: true';
       }
       // The placeholder's root view first, then this view and its parents
       // (Angular's `resolveDeferTargetNames`).
       final inPlaceholder = placeholder?._triggerTargets[reference];
       if (inPlaceholder != null) {
         final field = placeholder!._triggerFields[inPlaceholder];
-        return '() => ($c.placeholderView as ${placeholder.className}?)?.$field$named, inPlaceholder: true';
+        return '() => ($c.placeholderView as ${placeholder.typeName}?)?.$field$named, inPlaceholder: true';
       }
       var prefix = '';
       _View? v = this;
@@ -2287,6 +2679,9 @@ class _View {
   }
 
   void _switchBlock(t.SwitchBlock n, _Parent parent, String inj) {
+    // TODO(typed-templates): Angular's TCB narrows the switch expression in
+    // each case (`x === case`), e.g. `@case (null)` makes it non-null in the
+    // following cases and `@default`; only `@if` narrows here.
     final i18nAnchors = _i18nBranchAnchors(parent, [for (final g in n.groups) g.i18n]);
     final anchor = i18nAnchors?.first ?? _anchor(parent);
     final c = next('_c');
@@ -2306,7 +2701,7 @@ class _View {
       final g = n.groups[i];
       final view = comp.newView(this, 'Case', _ViewKind.embedded);
       view._inheritInjector(inj);
-      views.add(view.className);
+      views.add(view.typeName);
       viewObjects.add(view);
       final conds = <String>[];
       for (final cs in g.cases) {
@@ -2346,7 +2741,8 @@ class _View {
     final i18nAnchor = _i18nBlockAnchor(parent, n.i18n);
     final anchor = i18nAnchor ?? _anchor(parent);
     final cast = next('_forcast');
-    final source = value(n.expression, inj);
+    late final String source;
+    final sourceUses = comp.recordLocals(() => source = value(n.expression, inj));
     fields.add('late final $cast = ngx.caster(() => $source);');
     final c = next('_c');
     fields.add('late final ngx.RepeaterContainer<Object?> $c;');
@@ -2356,11 +2752,11 @@ class _View {
     final item = 'v\$${n.item.name}';
     view.fields.add('late var $item = declaration.$cast(\$implicit);');
     view.implicitChanged.add('$item = declaration.$cast(\$implicit);');
-    view.locals[n.item.name] = item;
-    _forContext.forEach((k, v) => view.locals[k] = v);
+    view.locals[n.item.name] = _Local(item)..uses.addAll(sourceUses);
+    _forContext.forEach((k, v) => view.locals[k] = _Local(v));
     for (final v in n.contextVariables) {
       final mapped = _forContext[v.value];
-      if (mapped != null) view.locals[v.name] = mapped;
+      if (mapped != null) view.locals[v.name] = _Local(mapped);
     }
 
     // Track function: may read the item, $index (and its aliases) and the
@@ -2380,14 +2776,14 @@ class _View {
       ev._inheritInjector(inj);
       fields.add('late final ngx.ConditionalContainer $ec;');
       create.line('addContainer($ec = ngx.ConditionalContainer(this, $emptyAnchor, $ef));');
-      extraMembers.add('ngx.View $ef(int branch) => ${ev.className}(this);');
+      extraMembers.add('ngx.View $ef(int branch) => ${ev.typeName}(this);');
       emptyArgs = ', emptyContainer: $ec, createEmpty: $ef';
       _i18nBuild(ev, empty.children, parent, n, empty.i18n, i18nEmptyAnchor);
       emptyView = ev;
       emptyContainer = ec;
     }
     create.line('addContainer($c = ngx.RepeaterContainer<Object?>(this, $anchor, $trackFn, '
-        '(item, i, n) => ${view.className}(this, item, i, n)$emptyArgs));');
+        '(item, i, n) => ${view.typeName}(this, item, i, n)$emptyArgs));');
     update.line('$c.update($source);');
     _i18nBuild(view, n.children, parent, n, n.i18n, i18nAnchor);
     queryEntries.add(_QViews('$c.views', [view], register: c));
@@ -2420,8 +2816,9 @@ class _View {
       comp.errorAt(n.sourceSpan, 'Cannot declare @let called \'${n.name}\' as there is another symbol in the template with the same name.',
           code: 'NG8017');
     }
-    final code = value(n.value, inj);
-    locals[n.name] = field;
+    late final String code;
+    final uses = comp.recordLocals(() => code = value(n.value, inj));
+    locals[n.name] = _Local(field)..uses.addAll(uses);
     fields.add('late var $field = $code;');
     update.line('$field = $code;');
   }
@@ -2651,7 +3048,7 @@ class _View {
               if (vs.isEmpty) continue;
               out.block('for (final v in ${e.loop})', () {
                 for (var i = 0; i < vs.length; i++) {
-                  out.line('${i == 0 ? 'if' : 'else if'} (v is ${vs[i].className}) v._qc${q.id}(out);');
+                  out.line('${i == 0 ? 'if' : 'else if'} (v is ${vs[i].typeName}) v._qc${q.id}(out);');
                 }
               });
           }
@@ -2699,11 +3096,17 @@ class _View {
   // ----- emission ------------------------------------------------------------
 
   void emit(CodeWriter out) {
-    out.block('final class $className extends $baseClass', () {
+    out.block('final class $className${comp.typeParameters} extends $baseClass', () {
       out.line(constructor);
       out.blank();
+      if (kind == _ViewKind.component && comp.typeArguments.isNotEmpty) {
+        // The view exists before the instance (see ComponentRef.create): the
+        // typed instance is read once, on first use.
+        out.line('@override');
+        out.line('late final ${comp.ctxType} ctx = ref.instance as ${comp.ctxType};');
+      }
       if (kind != _ViewKind.component) {
-        out.line('${comp.className} get ctx => declaration.ctx;');
+        out.line('${comp.ctxType} get ctx => declaration.ctx;');
         final io = injectorOverride;
         if (io != null) {
           out.line('@override');
@@ -2778,13 +3181,21 @@ class _Host {
   /// Directive → (instance field, DirectiveRef field).
   final Map<ScopeEntry<DirectiveMeta>, (String, String?)> directiveFields = {};
 
+  /// Generic directives (and component) of the node whose type arguments
+  /// are inferred.
+  final Map<ScopeEntry<DirectiveMeta>, _TypeCtorSite> typeCtorSites = {};
+
+  /// Field holding the component instance with its inferred type (generic
+  /// components with a type constructor site).
+  String? typedComponentField;
+
   Iterable<ScopeEntry<DirectiveMeta>> get all sync* {
     if (component != null) yield component!;
     yield* directives;
   }
 
   String instanceOf(ScopeEntry<DirectiveMeta> d) =>
-      identical(d, component) ? '$componentField.instance' : directiveFields[d]!.$1;
+      identical(d, component) ? typedComponentField ?? '$componentField.instance' : directiveFields[d]!.$1;
 }
 
 // ---------------------------------------------------------------------------
@@ -2877,6 +3288,18 @@ class _Scope implements ExpressionScope {
 
   @override
   String? resolveLocal(String name) => view.resolve(name);
+
+  @override
+  late final bool narrows = view.hasNarrowings;
+
+  @override
+  String? localKey(String name) {
+    final found = view.lookup(name);
+    return found == null ? null : '${found.owner.className}#$name';
+  }
+
+  @override
+  String? narrow(String key, String code) => view.narrowingOf(key)?.apply(code, view);
 
   @override
   String? memberType(String name) => ViewGenerator.memberType(view.comp.meta, name);
@@ -3094,6 +3517,11 @@ class _HostBindingsCompiler {
     }
     fields.addAll(scope.fields);
 
+    // TODO(typed-templates): host bindings (and content query functions) of
+    // a generic directive read the instance instantiated to bounds; make
+    // them generic over its type parameters like its views (reads of
+    // members whose type uses a type parameter contravariantly fail the
+    // runtime covariance check otherwise).
     out.block('final class $name extends ngx.HostBindings<${meta.typeName}>', () {
       for (final f in fields) {
         out.line(f);
@@ -3198,6 +3626,15 @@ class _HostScope implements ExpressionScope {
 
   @override
   String? resolveLocal(String name) => null;
+
+  @override
+  bool get narrows => false;
+
+  @override
+  String? localKey(String name) => null;
+
+  @override
+  String? narrow(String key, String code) => null;
 
   @override
   String? memberType(String name) => ViewGenerator.memberType(compiler.meta, name);
