@@ -17,7 +17,7 @@ import '../util/event_emitter.dart';
 import '../validators.dart';
 import 'abstract_form_group_directive.dart';
 import 'control_container.dart';
-import 'control_directive_host.dart';
+import '../../core/view/control.dart' show ControlDirectiveHost;
 import 'control_value_accessor.dart';
 import 'ng_control.dart';
 import 'ng_form.dart';

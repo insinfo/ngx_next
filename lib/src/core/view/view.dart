@@ -12,9 +12,11 @@
 // them, with no array bounds checks or casts on the hot path.
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import '../di/injector.dart';
+import '../di/node_providers.dart';
 import '../metadata.dart';
 import '../render/renderer.dart';
-import '../signals/signals.dart' show ReactiveNode, ReactiveViewConsumer, setActiveConsumer;
+import '../signals/signals.dart'
+    show EffectCleanupRegisterFn, ReactiveNode, ReactiveViewConsumer, ViewEffectNode, setActiveConsumer;
 import '../../common/util/console.dart' show consoleError;
 import '../debug/class_debug_info.dart' show ClassDebugInfo;
 import '../debug/debug_registry.dart' as debug;
@@ -240,9 +242,10 @@ abstract class View implements ViewRef, DestroyRef {
   /// root node of this view.
   void insertRootNodeAfter(Object reference, Object node) {}
 
-  /// Effects registered with this view (Angular's view effects), run before
-  /// the view's template on refresh.
-  List<void Function()>? _viewEffects;
+  /// Effects created in the injection context of an element of this view
+  /// (Angular's `LView[EFFECTS]`), run by change detection after the
+  /// template update (see [createViewEffect]).
+  Set<ViewEffectNode>? _effects;
 
   // ----- registration API used by generated code -----
 
@@ -381,7 +384,15 @@ abstract class View implements ViewRef, DestroyRef {
     if (shouldRefreshView) {
       refreshView();
     } else if (flags & ViewFlags.hasChildViewsToRefresh != 0) {
-      if (!isInCheckNoChangesPass) _runViewEffects();
+      if (!isInCheckNoChangesPass) {
+        // Avoid inheriting an improper reactive context.
+        final prev = setActiveConsumer(null);
+        try {
+          _runViewEffects();
+        } finally {
+          setActiveConsumer(prev);
+        }
+      }
       _detectChangesInEmbeddedViews(ChangeDetectionMode.targeted);
       _detectChangesInChildComponents(ChangeDetectionMode.targeted);
     }
@@ -397,8 +408,6 @@ abstract class View implements ViewRef, DestroyRef {
     ReactiveViewConsumer? consumer;
     ReactiveNode? prevConsumer;
     try {
-      if (!isInCheckNoChangesPass) _runViewEffects();
-
       // The view's reactive consumer tracks the template and host bindings
       // (Angular's consumerBeforeComputation/AfterComputation around the
       // body of refreshView). Hooks and input writes run untracked.
@@ -414,6 +423,18 @@ abstract class View implements ViewRef, DestroyRef {
       // components are invoked by the generated update code in template
       // order, through DirectiveRef.ngDoCheckHooks().
       if (!isInCheckNoChangesPass) _markInit(ViewFlags.initPhaseOnInitDone);
+
+      // View effects run after the template update and the pre-order hooks,
+      // so they see the inputs of this pass (Angular's `runEffectsInView`).
+      // Untracked: effects are their own reactive consumers.
+      if (!isInCheckNoChangesPass) {
+        final prev = setActiveConsumer(null);
+        try {
+          _runViewEffects();
+        } finally {
+          setActiveConsumer(prev);
+        }
+      }
 
       _detectChangesInEmbeddedViews(ChangeDetectionMode.global);
 
@@ -460,19 +481,50 @@ abstract class View implements ViewRef, DestroyRef {
 
   void _markInit(int bit) => _flags |= bit;
 
+  /// Port of `runEffectsInView`: runs the dirty effects of this view, in a
+  /// loop while running them dirties other effects of the view.
   void _runViewEffects() {
-    final effects = _viewEffects;
-    if (effects == null) return;
-    for (var i = 0; i < effects.length; i++) {
-      try {
-        effects[i]();
-      } catch (e, st) {
-        handleViewError(e, st);
+    if (_effects == null) return;
+    var tryFlushEffects = true;
+    while (tryFlushEffects) {
+      var foundDirtyEffect = false;
+      final effects = _effects;
+      if (effects == null) return;
+      for (final effect in List<ViewEffectNode>.of(effects)) {
+        if (!effect.dirty || effect.destroyed) continue;
+        foundDirtyEffect = true;
+        try {
+          effect.run();
+        } catch (e, st) {
+          handleViewError(e, st);
+        }
+        // Stop immediately if the view was destroyed by the effect.
+        if (_effects == null) return;
       }
+      // An effect may have dirtied another one (which flagged this view for
+      // traversal again).
+      tryFlushEffects = foundDirtyEffect && _flags & ViewFlags.hasChildViewsToRefresh != 0;
     }
   }
 
-  void registerViewEffect(void Function() run) => (_viewEffects ??= []).add(run);
+  /// Creates an effect attached to this view (Angular's `createViewEffect`):
+  /// it runs during change detection of this view, after the template
+  /// update, and is destroyed with the view. `effect()` creates one when
+  /// called in the injection context of an element of this view.
+  ViewEffectNode createViewEffect(void Function(EffectCleanupRegisterFn onCleanup) fn) {
+    final node = ViewEffectNode(fn, onDirty: _onViewEffectDirty, onDestroy: _onViewEffectDestroyed);
+    (_effects ??= <ViewEffectNode>{}).add(node);
+    node.consumerMarkedDirty();
+    return node;
+  }
+
+  void _onViewEffectDirty(ViewEffectNode node) {
+    _flags |= ViewFlags.hasChildViewsToRefresh;
+    markAncestorsForTraversal(this);
+    scheduler?.notify(NotificationSource.viewEffect);
+  }
+
+  void _onViewEffectDestroyed(ViewEffectNode node) => _effects?.remove(node);
 
   void _detectChangesInEmbeddedViews(ChangeDetectionMode mode) {
     final containers = _containers;
@@ -663,6 +715,15 @@ abstract class View implements ViewRef, DestroyRef {
           cb();
         }
       }
+      // Effects registered to the view; many were destroyed by the destroy
+      // callbacks above.
+      final effects = _effects;
+      _effects = null;
+      if (effects != null) {
+        for (final e in effects) {
+          e.destroy();
+        }
+      }
       _cleanup = null;
       _containers = null;
       _components = null;
@@ -780,13 +841,14 @@ class DirectiveRef<D> {
   bool _initialized = false;
   bool _destroyed = false;
 
-  /// Records an input change for `ngOnChanges`. Called by generated code
+  /// Records an input change for `ngOnChanges`, keyed by the input's
+  /// declared property name (not its public alias). Called by generated code
   /// when an input binding changes.
-  void recordChange(String publicName, Object? previous, Object? current) {
+  void recordChange(String propertyName, Object? previous, Object? current) {
     if (instance is! OnChanges) return;
     final changes = _pendingChanges ??= {};
-    final existing = changes[publicName];
-    changes[publicName] = SimpleChange(
+    final existing = changes[propertyName];
+    changes[propertyName] = SimpleChange(
       existing != null ? existing.previousValue : (identical(previous, unset) ? null : previous),
       current,
       !_initialized,
@@ -951,7 +1013,7 @@ class ComponentDef<C> {
     ChangeDetectionScheduler? scheduler,
     bool deferView = false,
     Map<String, String>? attributes,
-    List<Object>? hostProviders,
+    NodeProviders? nodeProviders,
   }) =>
       ComponentRef.create<C>(this,
           renderer: renderer,
@@ -963,7 +1025,7 @@ class ComponentDef<C> {
           scheduler: scheduler,
           deferView: deferView,
           attributes: attributes,
-          hostProviders: hostProviders);
+          nodeProviders: nodeProviders);
 
   /// Registers the injectables reachable from this component's library
   /// (generated `ngxInit`). Called before the component is first created.
@@ -1150,16 +1212,14 @@ class ComponentRef<C> {
     ChangeDetectionScheduler? scheduler,
     bool deferView = false,
     Map<String, String>? attributes,
-    List<Object>? hostProviders,
+    NodeProviders? nodeProviders,
   }) {
     def.ngxInit?.call();
-    final providers = def.providers?.call();
-    final viewProviders = def.viewProviders?.call();
-    // Providers of directives on the host element share the element's
-    // injector with the component (Angular's single node injector per
-    // element).
+    // [nodeProviders] (generated for hosts with directives declaring
+    // providers) includes the component's own providers: the component and
+    // the directives of the host element share the element's injector.
     final injector = NodeInjector(parentInjector, hostElement,
-        providers: [...?hostProviders, ...?providers, ...?viewProviders], renderer: renderer, view: parentView)
+        providers: nodeProviders ?? componentNodeProviders(def), renderer: renderer, view: parentView)
       ..attributes = attributes;
     final ref = ComponentRef<C>._(def, renderer, hostElement, parentView, injector, projectableNodes)
       ..errorHandler = errorHandler
@@ -1178,11 +1238,18 @@ class ComponentRef<C> {
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = def.template(ref);
-    if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
-      ref.instance = di_profiler.runInInjectorProfilerContext(
-          injector, def.type, () => runInInjectionContext(injector, def.factory));
-    } else {
-      ref.instance = runInInjectionContext(injector, def.factory);
+    // The component sees its own view providers.
+    final previousInclude = _includeViewProviders;
+    _includeViewProviders = true;
+    try {
+      if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+        ref.instance = di_profiler.runInInjectorProfilerContext(
+            injector, def.type, () => runInInjectionContext(injector, def.factory));
+      } else {
+        ref.instance = runInInjectionContext(injector, def.factory);
+      }
+    } finally {
+      _includeViewProviders = previousInclude;
     }
     if (ngDevModeEnabled) debug.debugRegisterComponent(ref);
     final hb = def.hostBindings;
@@ -1250,8 +1317,8 @@ class ComponentRef<C> {
     try {
       set(instance, name, value);
       // Like the NgOnChangesFeature input setters: a SimpleChange for the
-      // next ngOnChanges.
-      recordChange(name, prev, value);
+      // next ngOnChanges, keyed by the declared property name.
+      recordChange(def.inputs[name]!, prev, value);
     } finally {
       setActiveConsumer(prevConsumer);
     }
@@ -1268,11 +1335,11 @@ class ComponentRef<C> {
     hostView._flags |= ViewFlags.dirty;
   }
 
-  void recordChange(String publicName, Object? previous, Object? current) {
+  void recordChange(String propertyName, Object? previous, Object? current) {
     if (instance is! OnChanges) return;
     final changes = _pendingChanges ??= {};
-    final existing = changes[publicName];
-    changes[publicName] = SimpleChange(
+    final existing = changes[propertyName];
+    changes[propertyName] = SimpleChange(
       existing != null ? existing.previousValue : (identical(previous, unset) ? null : previous),
       current,
       !_initialized,
@@ -1405,14 +1472,31 @@ class ComponentRef<C> {
 // ---------------------------------------------------------------------------
 
 /// Element-level injector (Angular's `NodeInjector`): resolves framework
-/// tokens of the element, directive instances on it, providers declared by
-/// components/directives, then delegates to its parent.
+/// tokens of the element, the providers declared by its component and
+/// directives ([NodeProviders]), its directive instances, then delegates to
+/// its parent.
+///
+/// Port of the element-injector lookup of render3/di.ts
+/// (`lookupTokenUsingNodeInjector`, `searchTokensOnInjector`,
+/// `locateDirectiveOrProvider`, `getNodeInjectable`) with Angular's
+/// visibility rules:
+///  * `viewProviders` of a component are visible to the component itself, to
+///    its view providers and to lookups coming from the component's view; not
+///    to the other directives of the host element nor to content children;
+///  * `host: true` lookups stop at the host element of the component view the
+///    lookup starts in, where only the view providers and the component are
+///    visible, and never reach the environment injector;
+///  * providers of the element are resolved in the element's injection
+///    context, so `ExistingProvider(NG_VALUE_ACCESSOR, DefaultValueAccessor,
+///    multi: true)` resolves the directive instance of the same element.
 class NodeInjector extends Injector {
-  NodeInjector(this.parent, this.element, {List<Object> providers = const [], required this.renderer, this.view}) {
-    if (providers.isNotEmpty) {
-      _local = EnvironmentInjector(providers, const _StopInjector(), name: 'NodeInjector');
+  NodeInjector(this.parent, this.element, {NodeProviders? providers, required this.renderer, this.view})
+      : _providers = providers == null || providers.isEmpty ? null : providers {
+    if (ngDevModeEnabled) {
+      debug.debugRegisterNodeInjector(this);
+      final p = _providers;
+      if (p != null && di_profiler.injectorProfilerEnabled) _debugProvidersConfigured(p);
     }
-    if (ngDevModeEnabled) debug.debugRegisterNodeInjector(this);
   }
 
   final Injector parent;
@@ -1422,8 +1506,17 @@ class NodeInjector extends Injector {
   /// The view declaring the element (provides ChangeDetectorRef/DestroyRef
   /// for directives; components get their own view).
   final View? view;
-  EnvironmentInjector? _local;
   ComponentRef<Object?>? componentRef;
+
+  /// The providers of the element's component and directives.
+  final NodeProviders? _providers;
+
+  /// Instances of [_providers], created on first injection (Angular keeps
+  /// `NodeInjectorFactory`s in the LView until then).
+  List<Object?>? _providerValues;
+
+  /// Provider instances whose `ngOnDestroy` runs on [destroy].
+  List<OnDestroy>? _providerDestroyables;
 
   /// Directive instances on this element, by type (filled by generated code).
   Map<Object, Object?>? _directives;
@@ -1435,6 +1528,19 @@ class NodeInjector extends Injector {
   /// created on demand for elements (see [View.createElementContainer]).
   ViewContainer? viewContainer;
   ViewContainerRef? _viewContainerRef;
+
+  /// The node injector of the host element of the component view declaring
+  /// this element (Angular's `lView[DECLARATION_COMPONENT_VIEW][T_HOST]`),
+  /// or null for elements outside any component view.
+  late final NodeInjector? _declarationHost = _computeDeclarationHost();
+
+  NodeInjector? _computeDeclarationHost() {
+    var v = view;
+    while (v is EmbeddedView<View>) {
+      v = v.declaration;
+    }
+    return v is ComponentView<Object?> ? v.ref.injector : null;
+  }
 
   ViewContainerRef? _containerRef() {
     final existing = _viewContainerRef;
@@ -1457,9 +1563,9 @@ class NodeInjector extends Injector {
   /// (the component, if any, is [componentRef]).
   Iterable<Object?> get debugDirectiveInstances => _directives?.values ?? const [];
 
-  /// Dev-mode introspection: the injector holding the providers declared
-  /// by the component/directives of this element.
-  EnvironmentInjector? get debugLocalInjector => _local;
+  /// Dev-mode introspection: the providers declared by the component and
+  /// directives of this element.
+  NodeProviders? get debugProviders => _providers;
 
   /// Directive factories not instantiated yet. Directives of an element are
   /// created on first request, so they can inject each other regardless of
@@ -1492,6 +1598,10 @@ class NodeInjector extends Injector {
     if (!resolving.add(token)) {
       throw StateError('NG0200: Circular dependency in DI detected for $token.');
     }
+    // Directives do not see the view providers of their host component
+    // (`NodeInjectorFactory.canSeeViewProviders` is false for directives).
+    final previousInclude = _includeViewProviders;
+    _includeViewProviders = false;
     try {
       final Object? instance;
       if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
@@ -1504,62 +1614,219 @@ class NodeInjector extends Injector {
       if (ngDevModeEnabled) debug.debugRegisterDirectiveInstance(this, token, instance);
       return instance;
     } finally {
+      _includeViewProviders = previousInclude;
       resolving.remove(token);
+    }
+  }
+
+  /// Port of `getNodeInjectable` for the provider slot [index]: returns the
+  /// instance, creating it in this element's injection context on first use.
+  Object? _provider(int index) {
+    final values = _providerValues ??= List<Object?>.filled(_providers!.length, _notCreated);
+    final existing = values[index];
+    if (!identical(existing, _notCreated)) {
+      if (identical(existing, _creating)) {
+        throw CyclicDependencyError(_providers!.tokens[index]);
+      }
+      return existing;
+    }
+    values[index] = _creating;
+    final record = _providers!.records[index];
+    final previousInclude = _includeViewProviders;
+    _includeViewProviders = record.isViewProvider;
+    // Factories never run in a reactive context (`getNodeInjectable`).
+    final previousConsumer = setActiveConsumer(null);
+    final previousInjector = setCurrentInjector(this);
+    try {
+      final Object? value;
+      if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+        value = di_profiler.runInInjectorProfilerContext(
+            this, _providers.tokens[index], () => _debugCreateProvider(record, index));
+      } else {
+        value = _createProvider(record);
+      }
+      values[index] = value;
+      return value;
+    } catch (_) {
+      values[index] = _notCreated;
+      rethrow;
+    } finally {
+      setCurrentInjector(previousInjector);
+      setActiveConsumer(previousConsumer);
+      _includeViewProviders = previousInclude;
+    }
+  }
+
+  Object? _debugCreateProvider(NodeProviderRecord record, int index) {
+    di_profiler.emitInjectorToCreateInstanceEvent(_providers!.tokens[index]);
+    final value = _createProvider(record);
+    di_profiler.emitInstanceCreatedByInjectorEvent(value);
+    return value;
+  }
+
+  Object? _createProvider(NodeProviderRecord record) {
+    final multi = record.multi;
+    if (multi == null) {
+      final value = record.factory!();
+      if (record.destroyHook && value is OnDestroy) (_providerDestroyables ??= []).add(value);
+      return value;
+    }
+    final result = <Object?>[];
+    final linked = record.providerIndex;
+    if (record.isViewProvider && linked >= 0) {
+      // Port of `multiViewProvidersFactoryResolver`: the component's
+      // providers, the view providers, then the other directives' providers.
+      final providers = _provider(linked) as List<Object?>;
+      final componentCount = _providers!.records[linked].componentProviders;
+      result.addAll(providers.take(componentCount));
+      _createMulti(record, result);
+      result.addAll(providers.skip(componentCount));
+    } else {
+      _createMulti(record, result);
+    }
+    return result;
+  }
+
+  void _createMulti(NodeProviderRecord record, List<Object?> result) {
+    final factories = record.multi!;
+    final hooks = record.multiDestroyHooks!;
+    for (var i = 0; i < factories.length; i++) {
+      final value = factories[i]();
+      if (hooks[i] && value is OnDestroy) (_providerDestroyables ??= []).add(value);
+      result.add(value);
+    }
+  }
+
+  void _debugProvidersConfigured(NodeProviders providers) {
+    for (final (provider, isViewProvider) in providers.declared) {
+      di_profiler.runInInjectorProfilerContext<void>(this, null,
+          () => di_profiler.emitProviderConfiguredEvent(provider, isViewProvider: isViewProvider));
     }
   }
 
   @override
   Object? getOrNotFound(Object token, Object? notFound,
-      {bool self = false, bool skipSelf = false, bool host = false}) {
-    if (!skipSelf) {
-      final local = _resolveLocal(token, notFound);
-      if (!identical(local, notFound)) return local;
-    }
-    if (self) return notFound;
-    if (host && componentRef != null) return notFound;
-    return parent.getOrNotFound(token, notFound, host: host);
-  }
+          {bool self = false, bool skipSelf = false, bool host = false}) =>
+      _lookupFromElement(this, token, notFound, self: self, skipSelf: skipSelf, host: host);
 
-  Object? _resolveLocal(Object token, Object? notFound) {
-    if (token == ElementRef) return ElementRef<Object>(element);
-    if (token == Injector) return this;
-    if (token == Renderer) return renderer;
-    if (token == TemplateRef) {
-      final t = templateRef;
-      if (t != null) return t;
-    }
-    if (token == ViewContainerRef) {
-      final c = _containerRef();
-      if (c != null) return c;
-    }
+  /// Resolves [token] on this element only (Angular's
+  /// `searchTokensOnInjector` for one TNode).
+  ///
+  /// [canSeeViewProviders]: whether the component's `viewProviders` are
+  /// visible. [hostOnly]: the `@Host` special case, on the host element of
+  /// the component view where the lookup started: only the view providers
+  /// and the component are visible.
+  Object? _resolveLocal(Object token, Object? notFound, {required bool canSeeViewProviders, bool hostOnly = false}) {
     final cmp = componentRef;
-    if (cmp != null) {
-      if (token == ChangeDetectorRef || token == ViewRef) return cmp.hostView;
-      if (token == DestroyRef) return cmp.hostView;
-      if (token == cmp.def.type) return cmp.instance;
-    } else {
-      final v = view;
-      if (v != null && (token == ChangeDetectorRef || token == ViewRef || token == DestroyRef)) return v;
+    if (!hostOnly) {
+      if (token == ElementRef) return ElementRef<Object>(element);
+      if (token == Injector) return this;
+      if (token == Renderer) return renderer;
+      if (token == TemplateRef) {
+        final t = templateRef;
+        if (t != null) return t;
+      }
+      if (token == ViewContainerRef) {
+        final c = _containerRef();
+        if (c != null) return c;
+      }
+      if (cmp != null) {
+        if (token == ChangeDetectorRef || token == ViewRef) return cmp.hostView;
+        if (token == DestroyRef) return cmp.hostView;
+      } else {
+        final v = view;
+        if (v != null && (token == ChangeDetectorRef || token == ViewRef || token == DestroyRef)) return v;
+      }
     }
+    final providers = _providers;
+    if (providers != null) {
+      final view = providers.viewProvidersCount;
+      final i = providers.indexOf(token, canSeeViewProviders ? 0 : view, hostOnly ? view : providers.length);
+      if (i >= 0) return _provider(i);
+    }
+    if (cmp != null && token == cmp.def.type) return cmp.instance;
+    if (hostOnly) return notFound;
     final dirs = _directives;
     if (dirs != null && dirs.containsKey(token)) return dirs[token];
     if (_factories != null) {
       final created = _instantiate(token, _sentinel);
       if (!identical(created, _sentinel)) return created;
     }
-    final local = _local;
-    if (local != null) {
-      final v = local.getOrNotFound(token, _sentinel, self: true);
-      if (!identical(v, _sentinel)) return v;
-    }
     return notFound;
   }
 
-  void destroy() => _local?.destroy();
+  /// Runs the `ngOnDestroy` of the provider instances created by this
+  /// element (class and type providers).
+  void destroy() {
+    final destroyables = _providerDestroyables;
+    if (destroyables == null) return;
+    _providerDestroyables = null;
+    for (final d in destroyables) {
+      d.ngOnDestroy();
+    }
+  }
 
   /// Static attribute values of the element, for `@Attribute()` injection
   /// (set by generated code).
   Map<String, String>? attributes;
+}
+
+/// Whether a lookup starting on a component host can see the component's
+/// `viewProviders` (Angular's `includeViewProviders`): true while the
+/// component or one of its view providers is created, false while a
+/// directive or a provider is created.
+bool _includeViewProviders = true;
+
+/// Walks the element injectors from [start] (a [NodeInjector] or an
+/// [EmbeddedViewInjector]), then the embedded-view injectors and the
+/// environment injector (Angular's `getOrCreateInjectable`).
+Object? _lookupFromElement(Injector start, Object token, Object? notFound,
+    {required bool self, required bool skipSelf, required bool host}) {
+  NodeInjector? previous;
+  NodeInjector? hostBoundary;
+  var boundaryKnown = false;
+  List<Injector>? embedded;
+  var current = start;
+  var skip = skipSelf;
+  while (true) {
+    if (current is NodeInjector) {
+      if (host && !boundaryKnown) {
+        boundaryKnown = true;
+        hostBoundary = current._declarationHost;
+      }
+      if (!skip) {
+        // View providers are visible when the lookup starts on a component
+        // host that may see them, or when it comes from the component's view.
+        final canSeeViewProviders = previous == null
+            ? current.componentRef != null && _includeViewProviders
+            : identical(previous._declarationHost, current);
+        final hostOnly = host && identical(current, hostBoundary);
+        final v = current._resolveLocal(token, _sentinel, canSeeViewProviders: canSeeViewProviders, hostOnly: hostOnly);
+        if (!identical(v, _sentinel)) return v;
+        if (self || hostOnly) return notFound;
+      } else if (self) {
+        return notFound;
+      }
+      skip = false;
+      previous = current;
+      current = current.parent;
+    } else if (current is EmbeddedViewInjector) {
+      if (!self && !host) (embedded ??= []).add(current.embeddedInjector);
+      current = current.declarationInjector;
+    } else {
+      break;
+    }
+  }
+  // `self` and `host` lookups never reach the environment (Angular's
+  // `lookupTokenUsingModuleInjector`).
+  if (self || host) return notFound;
+  if (embedded != null) {
+    for (final e in embedded) {
+      final v = e.getOrNotFound(token, _sentinel);
+      if (!identical(v, _sentinel)) return v;
+    }
+  }
+  return current.getOrNotFound(token, notFound);
 }
 
 /// Injector of an embedded view created with an explicit injector (Angular's
@@ -1576,39 +1843,8 @@ final class EmbeddedViewInjector extends Injector {
 
   @override
   Object? getOrNotFound(Object token, Object? notFound,
-      {bool self = false, bool skipSelf = false, bool host = false}) {
-    // `self` / `host` lookups never leave the element injectors.
-    if (self || host) {
-      return declarationInjector.getOrNotFound(token, notFound, self: self, skipSelf: skipSelf, host: host);
-    }
-    List<Injector>? outer;
-    var current = declarationInjector;
-    var skip = skipSelf;
-    while (true) {
-      if (current is NodeInjector) {
-        if (!skip) {
-          final v = current._resolveLocal(token, _sentinel);
-          if (!identical(v, _sentinel)) return v;
-        }
-        skip = false;
-        current = current.parent;
-      } else if (current is EmbeddedViewInjector) {
-        (outer ??= []).add(current.embeddedInjector);
-        current = current.declarationInjector;
-      } else {
-        break;
-      }
-    }
-    final v = embeddedInjector.getOrNotFound(token, _sentinel);
-    if (!identical(v, _sentinel)) return v;
-    if (outer != null) {
-      for (final e in outer) {
-        final v = e.getOrNotFound(token, _sentinel);
-        if (!identical(v, _sentinel)) return v;
-      }
-    }
-    return current.getOrNotFound(token, notFound);
-  }
+          {bool self = false, bool skipSelf = false, bool host = false}) =>
+      _lookupFromElement(this, token, notFound, self: self, skipSelf: skipSelf, host: host);
 }
 
 /// Port of `ɵɵinjectAttribute`: the value of a static attribute on the host
@@ -1617,6 +1853,17 @@ String? injectAttribute(String name) {
   final injector = getCurrentInjector();
   if (injector is NodeInjector) return injector.attributes?[name];
   return null;
+}
+
+final Expando<NodeProviders> _componentProviders = Expando<NodeProviders>('ngxComponentProviders');
+
+/// The resolved `viewProviders` and `providers` of [def] alone (a component
+/// host without directives declaring providers), computed once per
+/// definition. Null when the component declares none.
+NodeProviders? componentNodeProviders(ComponentDef<Object?> def) {
+  if (def.providers == null && def.viewProviders == null) return null;
+  return _componentProviders[def] ??=
+      NodeProviders.resolve(viewProviders: def.viewProviders?.call(), componentProviders: def.providers?.call());
 }
 
 /// Flattens nested provider lists, turning bare `@Injectable` defs into
@@ -1638,12 +1885,14 @@ List<Object> flattenProviders(List<Object?> providers) {
 
 const Object _sentinel = Object();
 
-class _StopInjector extends Injector {
-  const _StopInjector();
+const Object _notCreated = _ProviderMarker('NOT_CREATED');
+const Object _creating = _ProviderMarker('CREATING');
+
+class _ProviderMarker {
+  const _ProviderMarker(this.name);
+  final String name;
   @override
-  Object? getOrNotFound(Object token, Object? notFound,
-          {bool self = false, bool skipSelf = false, bool host = false}) =>
-      notFound;
+  String toString() => name;
 }
 
 // ---------------------------------------------------------------------------

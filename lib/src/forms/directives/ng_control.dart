@@ -9,7 +9,7 @@ import '../../core/view/view.dart' show ChangeDetectorRef;
 import '../model/model.dart';
 import 'abstract_control_directive.dart';
 import 'control_container.dart';
-import 'control_directive_host.dart';
+import '../../core/view/control.dart' show ControlDirectiveHost;
 import 'control_value_accessor.dart';
 import 'native.dart';
 import 'reactive_validation_error.dart';
@@ -98,7 +98,10 @@ abstract class NgControl extends AbstractControlDirective {
       }
     }
     _injector?.get<DestroyRef?>(DestroyRef, optional: true)?.onDestroy(() {
-      removeParseErrorsValidator(control);
+      // `control` is only read when there is a validator to remove: the
+      // required `form` input of a reactive directive may never have been
+      // bound (Angular reads `undefined` there).
+      if (parseErrorsValidator != null) removeParseErrorsValidator(control);
       _subscription?.unsubscribe();
     });
   }
@@ -249,11 +252,9 @@ abstract class NgControl extends AbstractControlDirective {
   }
 
   /// Control directive creation lifecycle hook (Angular's
-  /// `ɵngControlCreate`).
-  ///
-  /// TODO(forms): needs compiler support: the ngx compiler must recognize
-  /// control directives and call this hook once with the element's
-  /// [ControlDirectiveHost] (Angular's `ɵɵControlFeature`/`ɵcontrolCreate`).
+  /// `ɵngControlCreate`): the ngx compiler calls it once, after the
+  /// directives of the element are created, with the element's
+  /// [ControlDirectiveHost] (see core/view/control.dart).
   void ngControlCreate(ControlDirectiveHost host) {
     final renderer = _renderer;
     final hasNgNoCva = renderer != null && renderer.elementHandle(host.nativeElement).hasAttribute('ngNoCva');
@@ -372,9 +373,8 @@ abstract class NgControl extends AbstractControlDirective {
   }
 
   /// Control directive update lifecycle hook (Angular's
-  /// `ɵngControlUpdate`), run on every update pass of the element.
-  ///
-  /// TODO(forms): needs compiler support (see [ngControlCreate]).
+  /// `ɵngControlUpdate`), run on every update pass of the element, after
+  /// its input bindings.
   void ngControlUpdate(ControlDirectiveHost host) {
     if (!isCustomControlBased) {
       return;

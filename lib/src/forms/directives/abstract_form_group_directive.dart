@@ -23,9 +23,10 @@ class AbstractFormGroupDirective extends ControlContainer implements OnInit, OnD
     formDirective?.removeFormGroup(this);
   }
 
-  /// The `FormGroup` bound to this directive.
+  /// The `FormGroup` bound to this directive, or null while it is not
+  /// registered in the form yet.
   @override
-  FormGroup get control => formDirective!.getFormGroup(this);
+  FormGroup? get control => formDirective!.getFormGroup(this);
 
   /// The path to this group from the top-level directive.
   @override

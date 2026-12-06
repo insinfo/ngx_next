@@ -163,7 +163,7 @@ formGroup expects a FormGroup instance. Please pass one in.
   /// Retrieves the `FormGroup` for a provided `FormGroupName` directive
   /// instance.
   @override
-  FormGroup getFormGroup(covariant FormGroupName dir) => form!.get(dir.path) as FormGroup;
+  FormGroup? getFormGroup(covariant FormGroupName dir) => form!.get(dir.path) as FormGroup?;
 
   /// Retrieves the `FormArray` for a provided `FormArrayName` directive
   /// instance.
