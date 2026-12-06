@@ -1,4 +1,5 @@
 // Port of angular/packages/common/http/src/xsrf.ts.
+import '../cookie.dart';
 import '../../core/application_ref.dart' show PLATFORM_ID, isPlatformServer;
 import '../../core/di/injector.dart';
 import '../../core/render/dom_adapter.dart';
@@ -44,8 +45,9 @@ abstract class HttpXsrfTokenExtractor {
   String? getToken();
 }
 
-/// [HttpXsrfTokenExtractor] which retrieves the token from a cookie (through
-/// the platform `DomAdapter.getCookie`). Always null on the server.
+/// [HttpXsrfTokenExtractor] which retrieves the token from a cookie of the
+/// document (through the platform `DomAdapter.cookie`). Always null on the
+/// server.
 class HttpXsrfCookieExtractor implements HttpXsrfTokenExtractor {
   HttpXsrfCookieExtractor()
       : _cookieName = inject<String>(XSRF_COOKIE_NAME),
@@ -56,7 +58,10 @@ class HttpXsrfCookieExtractor implements HttpXsrfTokenExtractor {
   final DomAdapter? _dom;
   final bool _isServer;
 
-  /// Number of cookie reads (for testing).
+  String? _lastCookieString;
+  String? _lastToken;
+
+  /// Number of cookie parses (for testing).
   int parseCount = 0;
 
   @override
@@ -64,13 +69,14 @@ class HttpXsrfCookieExtractor implements HttpXsrfTokenExtractor {
     if (_isServer) return null;
     final dom = _dom;
     if (dom == null) return null;
-    // TODO(http): Angular parses `document.cookie` with `parseCookieValue`
-    // (tolerant percent-decoding, DQUOTE stripping) and re-parses only when
-    // the cookie string changed. `DomAdapter.getCookie` (core) should follow
-    // `parseCookieValue`, and expose the raw cookie string so the parse can
-    // be cached; until then every call reads the cookie.
-    parseCount++;
-    return dom.getCookie(_cookieName);
+    // Re-parse only when the cookie string changed.
+    final cookieString = dom.cookie;
+    if (cookieString != _lastCookieString) {
+      parseCount++;
+      _lastToken = parseCookieValue(cookieString, _cookieName);
+      _lastCookieString = cookieString;
+    }
+    return _lastToken;
   }
 }
 
