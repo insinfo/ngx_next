@@ -108,18 +108,23 @@ class DomRenderer extends Renderer {
   @pragma('dart2js:prefer-inline')
   @pragma('dart2js:as:trust')
   web.Node _templateContent(web.Node node) {
-    // `'content' in node` first: a property lookup that never calls into
-    // the DOM for the other elements (`<meta>` has a `content` property
-    // too, hence the name check). The constant receiver makes dart2js
-    // compare the name with `===`. dart2wasm converts strings between Dart
-    // and JS: the property name is converted once, and `nodeName` only for
-    // the few elements having a `content` property. (A type test such as
-    // `isA<HTMLTemplateElement>()` looks the constructor up by name on each
-    // call, and fails for nodes of another window.)
-    final has = _isWasm ? (node as JSObject).hasProperty(_contentProperty).toDart : (node as JSObject).has('content');
-    if (has && 'TEMPLATE' == node.nodeName) {
-      return (node as web.HTMLTemplateElement).content;
+    // Angular's `isTemplateNode`. A type test such as
+    // `isA<HTMLTemplateElement>()` would look the constructor up by name on
+    // each call, and fail for nodes of another window.
+    if (_isWasm) {
+      // dart2wasm converts strings between Dart and JS: `'content' in node`
+      // with the property name converted once, then `nodeName` only for
+      // the few elements having a `content` property (`<meta>` has one).
+      if ((node as JSObject).hasProperty(_contentProperty).toDart && 'TEMPLATE' == node.nodeName) {
+        return (node as web.HTMLTemplateElement).content;
+      }
+      return node;
     }
+    // dart2js: the constant receiver makes it compare with `===`. Cheaper
+    // than `'content' in node`, which misses through the whole prototype
+    // chain of every other element type (16 vs 44 ns per call in Chrome
+    // with a mix of element types).
+    if ('TEMPLATE' == node.nodeName) return (node as web.HTMLTemplateElement).content;
     return node;
   }
 
