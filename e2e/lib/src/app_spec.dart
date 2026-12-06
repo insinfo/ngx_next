@@ -1,0 +1,79 @@
+import 'build.dart';
+import 'server.dart';
+import 'ui.dart';
+
+/// A scripted user flow. Each flow runs in a fresh browser context.
+class Flow {
+  const Flow(this.name, this.run, {this.modes, this.angular = true});
+
+  final String name;
+  final Future<void> Function(FlowContext ctx) run;
+
+  /// The modes the flow runs in (null: all).
+  final Set<Mode>? modes;
+
+  /// Whether the flow also runs against the Angular reference app.
+  final bool angular;
+}
+
+/// What a flow gets: the [Ui], and what it needs to check the build.
+class FlowContext {
+  FlowContext(this.ui, {required this.variant, required this.requests});
+
+  final Ui ui;
+
+  /// Null for the Angular reference app.
+  final Variant? variant;
+
+  /// Paths the app server has served so far.
+  final List<String> Function() requests;
+
+  bool get isAngular => variant == null;
+}
+
+/// A difference between the ngx_next and the Angular rendering that is
+/// intended (documented), not a bug: DOM diff lines matching [line] in the
+/// steps matching [step] are not reported.
+class KnownDifference {
+  const KnownDifference(this.step, this.line, this.reason);
+  final RegExp step;
+  final RegExp line;
+  final String reason;
+}
+
+/// An e2e app: `e2e/apps/<name>/` (an ngx_next package) and, optionally,
+/// `e2e/angular_ref/<name>/` (the same app in Angular).
+class AppSpec {
+  const AppSpec(
+    this.name, {
+    required this.flows,
+    this.api,
+    this.angularRef = false,
+    this.knownAngularDifferences = const [],
+    this.expectedConsole = const [],
+    this.defines = const [],
+    this.ngxBuildArgs = const [],
+    this.variants,
+    this.hydrationAllowedNew = const [],
+  });
+
+  final String name;
+  final List<Flow> flows;
+  final ApiHandler? api;
+  final bool angularRef;
+  final List<KnownDifference> knownAngularDifferences;
+
+  /// Console messages the app logs on purpose (e.g. an HTTP error it shows).
+  final List<RegExp> expectedConsole;
+
+  /// `-D` defines of every compilation (e.g. `ngx.locale=fr`).
+  final List<String> defines;
+  final List<String> ngxBuildArgs;
+
+  /// The variants the app supports (null: all).
+  final List<Variant>? variants;
+
+  /// Nodes (as described by the hydration report) a hydrated page may
+  /// create, e.g. client-only content.
+  final List<RegExp> hydrationAllowedNew;
+}
