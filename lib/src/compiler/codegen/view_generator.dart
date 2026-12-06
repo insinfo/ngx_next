@@ -877,7 +877,11 @@ class _Component {
 
   void emit(CodeWriter out) {
     for (final v in views) {
-      v.emit(out);
+      if (v.isStatic) {
+        v._emitStatic(out);
+      } else {
+        v.emit(out);
+      }
       out.blank();
     }
   }
@@ -1093,6 +1097,51 @@ class _View {
   final CodeWriter create = CodeWriter();
   final CodeWriter update = CodeWriter();
   final List<String> extraMembers = [];
+
+  /// Members written at emission, once every view is built.
+  final List<String Function()> lateMembers = [];
+
+  /// Whether this view is only created by branch factories
+  /// ([_branchFactory]).
+  bool _branchFactoryView = false;
+
+  /// The body of `createView()`.
+  late final String _createBody = () {
+    final out = CodeWriter()..raw(create.toString());
+    _emitQueryCreationEpilogue(out);
+    return out.toString();
+  }();
+
+  /// Creation statements a static view may contain (see [isStatic]).
+  static final _staticLine = RegExp(r'^(final e\d+ = )?(appendElement|appendElementWithAttributes|appendText)\(nr, |^root\(e\d+\);$');
+
+  /// Whether this view only creates static nodes (elements with static
+  /// attributes and text): it is then a [StaticEmbeddedView] running a
+  /// creation function instead of a class of its own (Angular's template
+  /// functions), as the `@else` / `@empty` / `@case` blocks of static
+  /// content often are.
+  late final bool isStatic = kind == _ViewKind.embedded &&
+      _branchFactoryView &&
+      !comp.meta.isCompat &&
+      fields.isEmpty &&
+      extraMembers.isEmpty &&
+      lateMembers.isEmpty &&
+      implicitChanged.isEmpty &&
+      updatePrologue.isEmpty &&
+      _compatDestroyOrder.isEmpty &&
+      update.toString().trim().isEmpty &&
+      _createBody.split('\n').where((l) => l.trim().isNotEmpty).every((l) => _staticLine.hasMatch(l.trim()));
+
+  /// Emits the creation function of a static view (see [isStatic]).
+  void _emitStatic(CodeWriter out) {
+    out.block('void $className(ngx.StaticEmbeddedView view, ngx.Renderer nr)', () {
+      for (final l in _createBody.split('\n')) {
+        final line = l.trim();
+        if (line.isEmpty) continue;
+        out.line(line.startsWith('final ') ? line.replaceFirst(' = ', ' = view.') : 'view.$line');
+      }
+    });
+  }
 
   /// Template names visible in this view → code relative to `this`.
   final Map<String, _Local> locals = {};
@@ -2662,7 +2711,7 @@ class _View {
     fields.add('late final ngx.ConditionalContainer $c;');
     final factory = next('_fb');
     create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, ${_branchFactoryRef(factory)}));');
-    _branchFactory(factory, [view.typeName]);
+    _branchFactory(factory, [view]);
     create.line('if (!$has) $c.branch(0);');
     queryEntries.add(_QViews('$c.views', [view], register: c));
   }
@@ -2930,7 +2979,7 @@ class _View {
       }
     }
     update.line('$c.branch($b);');
-    _branchFactory(factory, branchViews);
+    _branchFactory(factory, branchViewObjects);
     queryEntries.add(_QViews('$c.views', branchViewObjects, register: c));
   }
 
@@ -3132,19 +3181,34 @@ class _View {
 
   /// A static [BranchFactory] (no closure per container): [host] is
   /// always this view, the container's host.
-  void _branchFactory(String name, List<String> views) {
-    final b = StringBuffer(
-        "@pragma('dart2js:as:trust')\n  static ngx.View $name${comp.typeParameters}(ngx.View host, int branch) {\n");
-    if (views.length == 1) {
-      b.write('    return ${views[0]}(host as $typeName);\n  }');
-    } else {
-      b.write('    switch (branch) {\n');
-      for (var i = 0; i < views.length; i++) {
-        b.write('      case $i:\n        return ${views[i]}(host as $typeName);\n');
-      }
-      b.write("    }\n    throw StateError('unknown branch \$branch');\n  }");
+  void _branchFactory(String name, List<_View> views) {
+    for (final v in views) {
+      v._branchFactoryView = true;
     }
-    extraMembers.add(b.toString());
+    // Written once the views are built: static views (see [_View.isStatic])
+    // have no class.
+    lateMembers.add(() {
+      final b = StringBuffer(
+          "@pragma('dart2js:as:trust')\n  static ngx.View $name${comp.typeParameters}(ngx.View host, int branch) {\n");
+      if (views.length == 1) {
+        b.write('    return ${_newBranchView(views[0])};\n  }');
+      } else {
+        b.write('    switch (branch) {\n');
+        for (var i = 0; i < views.length; i++) {
+          b.write('      case $i:\n        return ${_newBranchView(views[i])};\n');
+        }
+        b.write("    }\n    throw StateError('unknown branch \$branch');\n  }");
+      }
+      return b.toString();
+    });
+  }
+
+  /// Creates [view] (a view of a branch of a container of this view) in a
+  /// branch factory, whose `host` is this view.
+  String _newBranchView(_View view) {
+    if (!view.isStatic) return '${view.typeName}(host as $typeName)';
+    final io = view.injectorOverride;
+    return 'ngx.StaticEmbeddedView(host, ${view.className}${io == null ? '' : ', (host as $typeName).$io'})';
   }
 
   void _switchBlock(t.SwitchBlock n, _Parent parent, String inj) {
@@ -3193,7 +3257,7 @@ class _View {
       update.block('else', () => update.line('$b = $defaultIndex;'));
     }
     update.line('$c.branch($b);');
-    _branchFactory(factory, views);
+    _branchFactory(factory, viewObjects);
     queryEntries.add(_QViews('$c.views', viewObjects, register: c));
   }
 
@@ -3245,7 +3309,7 @@ class _View {
       ev._inheritInjector(inj);
       fields.add('late final ngx.ConditionalContainer $ec;');
       create.line('addContainer($ec = ngx.ConditionalContainer(this, $emptyAnchor, ${_branchFactoryRef(ef)}));');
-      _branchFactory(ef, [ev.typeName]);
+      _branchFactory(ef, [ev]);
       emptyArgs = ', emptyContainer: $ec, createEmpty: ${_branchFactoryRef(ef)}';
       _i18nBuild(ev, empty.children, parent, n, empty.i18n, i18nEmptyAnchor);
       emptyView = ev;
@@ -3634,6 +3698,9 @@ class _View {
       for (final m in extraMembers) {
         out.line(m);
       }
+      for (final m in lateMembers) {
+        out.line(m());
+      }
       _emitQueries(out);
       if (implicitChanged.isNotEmpty) {
         out.line('@override');
@@ -3651,8 +3718,7 @@ class _View {
         // the hydration runtime's while the view claims server-rendered nodes.
         out.line('final nr = nodeRenderer;');
         if (kind == _ViewKind.component) out.line('final host = hostElement;');
-        out.raw(_indent(create.toString(), '    '));
-        _emitQueryCreationEpilogue(out);
+        out.raw(_indent(_createBody, '    '));
         if (_compatDestroyOrder.isNotEmpty) out.line('_ngxCreated = true;');
       });
       if (_compatDestroyOrder.isNotEmpty) _emitCompatDestroy(out);

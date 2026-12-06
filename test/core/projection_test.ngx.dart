@@ -202,11 +202,11 @@ final class _LazyUserView extends ngx.ComponentView<LazyUser> {
   late final _tc25 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
   @pragma('dart2js:as:trust')
   static ngx.View _if17(ngx.View host, int branch) {
-    return _LazyUserIf1(host as _LazyUserView);
+    return ngx.StaticEmbeddedView(host, _LazyUserIf1, (host as _LazyUserView)._cmp5.injector);
   }
   @pragma('dart2js:as:trust')
   static ngx.View _if33(ngx.View host, int branch) {
-    return _LazyUserIf3(host as _LazyUserView);
+    return ngx.StaticEmbeddedView(host, _LazyUserIf3, (host as _LazyUserView)._cmp21.injector);
   }
   void _qc0(List<Object?> out) {
     out.add(_cmp5.instance);
@@ -335,21 +335,10 @@ final class _LazyUserTemplate0 extends ngx.TemplateView<_LazyUserView, Object?> 
   }
 }
 
-final class _LazyUserIf1 extends ngx.EmbeddedView<_LazyUserView> {
-  _LazyUserIf1(super.declaration);
-
-  LazyUser get ctx => declaration.ctx;
-  @override
-  ngx.Injector get declarationInjector => declaration._cmp5.injector;
-
-  @override
-  void createView() {
-    final r = renderer;
-    final nr = nodeRenderer;
-    final e0 = appendElement(nr, null, 'u');
-    root(e0);
-    appendText(nr, e0, 'b');
-  }
+void _LazyUserIf1(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElement(nr, null, 'u');
+  view.root(e0);
+  view.appendText(nr, e0, 'b');
 }
 
 final class _LazyUserTemplate2 extends ngx.TemplateView<_LazyUserView, Object?> {
@@ -369,21 +358,10 @@ final class _LazyUserTemplate2 extends ngx.TemplateView<_LazyUserView, Object?> 
   }
 }
 
-final class _LazyUserIf3 extends ngx.EmbeddedView<_LazyUserView> {
-  _LazyUserIf3(super.declaration);
-
-  LazyUser get ctx => declaration.ctx;
-  @override
-  ngx.Injector get declarationInjector => declaration._cmp21.injector;
-
-  @override
-  void createView() {
-    final r = renderer;
-    final nr = nodeRenderer;
-    final e0 = appendElement(nr, null, 'u');
-    root(e0);
-    appendText(nr, e0, 'b');
-  }
+void _LazyUserIf3(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElement(nr, null, 'u');
+  view.root(e0);
+  view.appendText(nr, e0, 'b');
 }
 
 LazyUser _LazyUser$factory() => (() => LazyUser())();

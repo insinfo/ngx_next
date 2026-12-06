@@ -70,7 +70,7 @@ final class _NestedBlocksIf0 extends ngx.EmbeddedView<_NestedBlocksView> {
   late final ngx.RepeaterContainer<Object?> _c6;
   @pragma('dart2js:as:trust')
   static ngx.View _if2(ngx.View host, int branch) {
-    return _NestedBlocksIf1(host as _NestedBlocksIf0);
+    return ngx.StaticEmbeddedView(host, _NestedBlocksIf1);
   }
 
   @override
@@ -102,19 +102,10 @@ final class _NestedBlocksIf0 extends ngx.EmbeddedView<_NestedBlocksView> {
   }
 }
 
-final class _NestedBlocksIf1 extends ngx.EmbeddedView<_NestedBlocksIf0> {
-  _NestedBlocksIf1(super.declaration);
-
-  NestedBlocks get ctx => declaration.ctx;
-
-  @override
-  void createView() {
-    final r = renderer;
-    final nr = nodeRenderer;
-    final e0 = appendElement(nr, null, 'b');
-    root(e0);
-    appendText(nr, e0, 'B');
-  }
+void _NestedBlocksIf1(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElement(nr, null, 'b');
+  view.root(e0);
+  view.appendText(nr, e0, 'B');
 }
 
 final class _NestedBlocksFor2 extends ngx.ForView<_NestedBlocksIf0, Object?> {
@@ -157,7 +148,7 @@ final class _NestedBlocksCase3 extends ngx.EmbeddedView<_NestedBlocksView> {
   late final ngx.ConditionalContainer _c1;
   @pragma('dart2js:as:trust')
   static ngx.View _if2(ngx.View host, int branch) {
-    return _NestedBlocksIf4(host as _NestedBlocksCase3);
+    return ngx.StaticEmbeddedView(host, _NestedBlocksIf4);
   }
 
   @override
@@ -184,19 +175,10 @@ final class _NestedBlocksCase3 extends ngx.EmbeddedView<_NestedBlocksView> {
   }
 }
 
-final class _NestedBlocksIf4 extends ngx.EmbeddedView<_NestedBlocksCase3> {
-  _NestedBlocksIf4(super.declaration);
-
-  NestedBlocks get ctx => declaration.ctx;
-
-  @override
-  void createView() {
-    final r = renderer;
-    final nr = nodeRenderer;
-    final e0 = appendElement(nr, null, 'b');
-    root(e0);
-    appendText(nr, e0, 'S');
-  }
+void _NestedBlocksIf4(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElement(nr, null, 'b');
+  view.root(e0);
+  view.appendText(nr, e0, 'S');
 }
 
 NestedBlocks _NestedBlocks$factory() => (() => NestedBlocks())();

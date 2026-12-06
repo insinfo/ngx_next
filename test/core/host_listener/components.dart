@@ -31,9 +31,21 @@ class HostTrue {
 <button id="host-true" hostTrue></button>
 <form id="ng-form" (ngSubmit)="submits = submits + 1"></form>
 <form id="group-form" [formGroup]="group" (ngSubmit)="submits = submits + 1"></form>
+<button id="tpl-call-false" (click)="no()"></button>
+<button id="tpl-literal-false" (click)="false"></button>
+<button id="tpl-assign-false" (click)="flag = false"></button>
+<button id="tpl-member-false" (click)="flag"></button>
+<button id="tpl-call-true" (click)="yes()"></button>
+<button id="tpl-call-void" (click)="count()"></button>
+<button id="tpl-chain" (click)="count(); no()"></button>
 ''',
 )
 class HostListenerApp {
   int submits = 0;
+  bool flag = true;
+  int clicks = 0;
+  bool no() => false;
+  bool yes() => true;
+  void count() => clicks++;
   final group = FormGroup({});
 }

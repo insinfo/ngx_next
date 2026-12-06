@@ -699,7 +699,7 @@ final class _MyIfCompView extends ngx.ComponentView<MyIfComp> {
   late final ngx.ConditionalContainer _c1;
   @pragma('dart2js:as:trust')
   static ngx.View _if2(ngx.View host, int branch) {
-    return _MyIfCompIf0(host as _MyIfCompView);
+    return ngx.StaticEmbeddedView(host, _MyIfCompIf0);
   }
 
   @override
@@ -728,19 +728,10 @@ final class _MyIfCompView extends ngx.ComponentView<MyIfComp> {
   }
 }
 
-final class _MyIfCompIf0 extends ngx.EmbeddedView<_MyIfCompView> {
-  _MyIfCompIf0(super.declaration);
-
-  MyIfComp get ctx => declaration.ctx;
-
-  @override
-  void createView() {
-    final r = renderer;
-    final nr = nodeRenderer;
-    final e0 = appendElement(nr, null, 'span');
-    root(e0);
-    appendText(nr, e0, 'More');
-  }
+void _MyIfCompIf0(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElement(nr, null, 'span');
+  view.root(e0);
+  view.appendText(nr, e0, 'More');
 }
 
 MyIfComp _MyIfComp$factory() => (() => MyIfComp())();

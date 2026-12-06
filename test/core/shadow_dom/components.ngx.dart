@@ -153,12 +153,12 @@ final class _ShadowDynamicHostView extends ngx.ComponentView<ShadowDynamicHost> 
   late final ngx.I18nBlock _ib14;
   late final ngx.ComponentRef<MixedShadow> _cmp17;
   late final ngx.I18nBlock _ib18;
-  @pragma('dart2js:as:trust')
-  static ngx.View _if4(ngx.View host, int branch) {
-    return _ShadowDynamicHostIf0(host as _ShadowDynamicHostView);
-  }
   static final ngx.I18nMessage _i18n0 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟b07b86ec260f752143d104b8d61db90ea1a03940␟2733931501341426152:Hello ', ':START_BOLD_TEXT:b', ':CLOSE_BOLD_TEXT:'], <String>[':␟b07b86ec260f752143d104b8d61db90ea1a03940␟2733931501341426152:Hello ', ':START_BOLD_TEXT:b', ':CLOSE_BOLD_TEXT:']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD']));
   static final ngx.I18nMessage _i18n1 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟fac8e13d8f54aad2b9c8f57536e511a99d23fb3b␟8409597831615489226:', ':START_ITALIC_TEXT:h', ':CLOSE_ITALIC_TEXT: and ', ':START_UNDERLINED_TEXT:rest', ':CLOSE_UNDERLINED_TEXT:'], <String>[':␟fac8e13d8f54aad2b9c8f57536e511a99d23fb3b␟8409597831615489226:', ':START_ITALIC_TEXT:h', ':CLOSE_ITALIC_TEXT: and ', ':START_UNDERLINED_TEXT:rest', ':CLOSE_UNDERLINED_TEXT:']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD', '\uFFFD#1\uFFFD', '\uFFFD/#1\uFFFD']));
+  @pragma('dart2js:as:trust')
+  static ngx.View _if4(ngx.View host, int branch) {
+    return ngx.StaticEmbeddedView(host, _ShadowDynamicHostIf0, (host as _ShadowDynamicHostView)._cmp1.injector);
+  }
 
   @override
   void createView() {
@@ -216,21 +216,10 @@ final class _ShadowDynamicHostView extends ngx.ComponentView<ShadowDynamicHost> 
   }
 }
 
-final class _ShadowDynamicHostIf0 extends ngx.EmbeddedView<_ShadowDynamicHostView> {
-  _ShadowDynamicHostIf0(super.declaration);
-
-  ShadowDynamicHost get ctx => declaration.ctx;
-  @override
-  ngx.Injector get declarationInjector => declaration._cmp1.injector;
-
-  @override
-  void createView() {
-    final r = renderer;
-    final nr = nodeRenderer;
-    final e0 = appendElementWithAttributes(nr, null, 'em', const ['id', 'cond']);
-    root(e0);
-    appendText(nr, e0, 'c');
-  }
+void _ShadowDynamicHostIf0(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElementWithAttributes(nr, null, 'em', const ['id', 'cond']);
+  view.root(e0);
+  view.appendText(nr, e0, 'c');
 }
 
 ShadowDynamicHost _ShadowDynamicHost$factory() => (() => ShadowDynamicHost())();
