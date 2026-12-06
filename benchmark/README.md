@@ -645,7 +645,7 @@ sessions, and its peak RSS was higher (4.2 GB at 5,000 components).
 | Reads the sources | Its own structural Dart scanner: imports, exports, declarations, members and annotation arguments. Function bodies are skipped (matched brackets), no Dart expression outside metadata is parsed. | The whole TypeScript program: every source file and the `.d.ts` files of the libraries it uses. | package:analyzer: each library with a component is resolved to the analyzer's element model, with summaries of everything it imports. |
 | Resolves the program's types | No. It only resolves names through the import/export graph (which class `Cmp4` or `TruncatePipe` in `imports:` is). | Yes: a full TypeScript type check of every file (`strict`). | Yes, to read the metadata (types of inputs and members), but it does not report Dart type errors. |
 | Template structure (syntax, unknown elements, properties, inputs and pipes, `exportAs`, control-flow and `@defer` rules) | Checked (DOM schema and the directives in scope), errors at the template. | Checked, errors at the template. | Checked, errors at the template. |
-| Types in template expressions (members, operands, input and `$event` types, nullability, arguments) | Not checked. Templates become typed Dart (inferred template variables, type constructors for generic directives); the Dart tools check that code later, and report errors in the generated `.ngx.dart` file. | Checked: a type-check block per template (`strictTemplates`), errors at the template. | Unknown members are reported by the build. The rest becomes Dart and is checked later in the generated `.template.dart`; `$event` types and some nullable accesses are not checked at all. |
+| Types in template expressions (members, operands, input and `$event` types, nullability, arguments) | Not checked. Templates become typed Dart (inferred template variables, type constructors for generic directives); the Dart tools check that code later, and report errors in the generated `.ngx.dart` file. | Checked: a type-check block per template (`strictTemplates`), errors at the template. | Not checked by the build either. Templates become Dart, checked later in the generated `.template.dart`; `$event` types and some nullable accesses are not checked at all. |
 | Output | `*.ngx.dart` (Dart source) | One `.js` file per source file (ES2022, not bundled) | `*.template.dart` (Dart source) |
 | Type checking and JavaScript, after it | `dart analyze` (type check, lints), `dart compile js` (dart2js), `ngx serve` (DDC through frontend_server; both run the Dart front end, which type-checks) | Done (`ng build` / `ng serve` bundle with esbuild, and run `ngc`'s compilation themselves) | `dart analyze`; dart2js or DDC (build_web_compilers, `webdev serve`) |
 
@@ -672,7 +672,7 @@ failed (the later tools are not meaningful).
 | Injected error | `ngx build` | ngx_next: `dart analyze`, `dart compile js` | ngx_next: `ngx serve` (DDC) | Angular: `ngc -p` | ngdart: `build_runner build` | ngdart: `dart analyze`, `dart compile js` |
 |---|---|---|---|---|---|---|
 | expression syntax (`{{ title( }}`) | template | build fails | template | template | template | build fails |
-| unknown component member (`{{ missingMember() }}`) | – | `.ngx.dart` | `.ngx.dart` | template | template | build fails |
+| unknown component member (`{{ missingMember() }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
 | unknown property of a `@for` item (`{{ item.missing }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
 | wrong operand type (`{{ title() - 1 }}`, a string) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
 | access through a nullable value (`{{ list().nativeElement }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | – |
@@ -704,10 +704,200 @@ What this shows:
   `TODO(compiler)`: map Dart diagnostics in generated code back to the
   template (Angular maps type-check block diagnostics with source
   spans in the generated code).
-- ngdart misses some type errors entirely (`$event` types, a nullable
-  access), since its generated code is less precisely typed.
+- ngdart's `build_runner build` checks the same template structure as
+  `ngx build` and no types either: its type errors are also reported in
+  generated code (`.template.dart`), and it misses some entirely
+  (`$event` types, a nullable access), since its generated code is less
+  precisely typed.
 
-<!-- end-to-end pipelines -->
+#### End-to-end pipelines
+
+`pipeline_bench.dart` takes the synthetic apps (the ngx_next, Angular and
+ngdart flavors above) to the same end point with each framework's usual
+tools:
+
+- **Type-checked, cold** (`check`):
+  - ngx_next: `ngx build`, then `dart analyze` of the whole package with
+    a new, empty analysis cache (`--cache`). "Warm" is `dart analyze`
+    again with that cache, as on a developer machine or a CI run that
+    keeps the cache.
+  - Angular: `ngc -p tsconfig.json` (type check and JavaScript emit), the
+    same with `noEmit` (type check only; templates are still checked: an
+    injected template error still fails it), and TypeScript's `tsc -p`
+    with `noEmit` (no template type checking). No `.tsbuildinfo`.
+  - ngdart: `build_runner build` (build script already compiled; asset
+    graph and generated files deleted; the generated files written to the
+    source tree, so the analyzer sees them), then `dart analyze` with an
+    empty cache, and warm.
+- **JavaScript for production, cold** (`js`): ngx_next and ngdart run
+  their build, then `dart compile js -O4 web/main.dart`; Angular runs
+  `ng build` (application builder, production configuration:
+  optimization, no source maps; the Angular CLI's disk cache deleted
+  first). Sizes count every `.js` file of the output (gzip: level 9).
+- **Development server** (`dev`): a cold start, then the four edits of
+  the compiler benchmark (template edit of a leaf component, class edit,
+  comment edit and API edit of the shared pipes library), 3 of each:
+  - ngx_next: `ngx serve` with its default compiler, DDC: `ngx build` in
+    process, then a resident Dart SDK frontend_server
+    (`--target dartdevc`, incremental; its front end type-checks the
+    program like every Dart compiler) that keeps the AMD modules in
+    memory. The DDC SDK module, compiled once per SDK version and cached
+    in `.dart_tool/ngx/serve`, is copied in before each cold start (its
+    first compile is not measured). Measured with `ngx serve`'s own log:
+    `initial ddc build done in …` and `rebuilt in … (ngx …, ddc …)`,
+    printed when the new modules are in memory, ready to serve.
+  - Angular: `ng serve` (development configuration, the CLI's disk cache
+    deleted before each cold start), to `Application bundle generation
+    complete.`
+  - ngdart: `build_runner watch` with build_web_compilers 4.1.1 and the
+    framework's own builder (the standard AngularDart setup, what
+    `webdev serve` runs; DDC modules), to `Succeeded after`.
+
+  The cell is the wall time from the (atomic) file write to that line,
+  which includes the file watcher's latency and debounce; in
+  parentheses, the build time the tool prints. Cold start: median of the
+  sessions (3; 2 at 5,000 components); edits: median of 3, in the first
+  session.
+- **Type-checked editor loop** (`ide`, Dart only): the builder in watch
+  mode (`ngx watch`, or `build_runner watch` writing to the source tree)
+  next to the Dart analysis server (`dart language-server
+  --protocol=analyzer`, the package as analysis root, an empty cache), as
+  an editor runs them. Per edit: the wall time from the file write to the
+  end of the rebuild, and to the end of the analysis server's
+  re-analysis after it (the last `server.status` with
+  `isAnalyzing: false` after the generated file was written, once the
+  server has been idle for 1.5 s). Angular's editor loop (the language
+  service) is not measured.
+
+Peak RSS is the peak of the whole process tree of each command
+(`TreeRssSampler`), the largest over the commands of a pipeline. In the
+editor loop the builder and the analysis server run at the same time;
+their peaks are given separately.
+
+##### Results
+
+Same machine (Apple M-series, 10 cores, 16 GB of RAM), Dart 3.6.2, Node
+v24.21.0, @angular/compiler-cli 22.3.2, @angular/build 22.3.0, TypeScript
+6.0.3, ngdart 8.0.0-dev.4 with build_runner 2.4.15 and
+build_web_compilers 4.1.1, after merging `main` at 714da9e. Two sessions,
+each running the three frameworks back to back, size by size:
+
+- 100 and 1,000 components: `--runs 3` (load average 4–20 from other
+  worktrees' builds and tests);
+- 5,000 components: `--runs 2`, without the `js` step (load average
+  5–13). The machine has 16 GB; at this size the analysis server,
+  build_runner, frontend_server and the analyzer reach 3–8 GB and macOS used swap,
+  so the 5,000-component rows are less precise than the others (two cold
+  starts of `ngx serve` took 135 s and 246 s, for example).
+
+The `js` step is not measured at 5,000 components: dart2js needed 3.6 GB
+at 1,000 components (and 77 s), and grows with the program.
+
+`ng serve` failed at 5,000 components (see the note under the table).
+
+Type-checked, cold (median wall time; for two-step pipelines, the sum of
+the medians):
+
+| Components | Pipeline | Time | Peak RSS |
+|---:|---|---:|---:|
+| 100 | ngx_next: `ngx build` + `dart analyze`, empty cache | 126 ms + 5.64 s = **5.76 s** | 1,019 MB |
+| 100 | ngx_next: `ngx build` + `dart analyze`, warm cache | 126 ms + 830 ms = **956 ms** | 288 MB |
+| 100 | Angular: `ngc -p` (type check + JS emit) | **1.81 s** | 536 MB |
+| 100 | Angular: `ngc -p`, `noEmit` (type check only) | **1.35 s** | 504 MB |
+| 100 | Angular: `tsc -p`, `noEmit` (no template type checking) | 457 ms | 297 MB |
+| 100 | ngdart: `build_runner build` + `dart analyze`, empty cache | 6.53 s + 4.95 s = **11.5 s** | 1,049 MB |
+| 100 | ngdart: `build_runner build` + `dart analyze`, warm cache | 6.53 s + 898 ms = **7.43 s** | 508 MB |
+| 1,000 | ngx_next: `ngx build` + `dart analyze`, empty cache | 728 ms + 20.3 s = **21.0 s** | 1,551 MB |
+| 1,000 | ngx_next: `ngx build` + `dart analyze`, warm cache | 728 ms + 1.40 s = **2.13 s** | 408 MB |
+| 1,000 | Angular: `ngc -p` (type check + JS emit) | **8.05 s** | 1,495 MB |
+| 1,000 | Angular: `ngc -p`, `noEmit` (type check only) | **4.68 s** | 1,048 MB |
+| 1,000 | Angular: `tsc -p`, `noEmit` (no template type checking) | 993 ms | 431 MB |
+| 1,000 | ngdart: `build_runner build` + `dart analyze`, empty cache | 18.4 s + 19.9 s = **38.4 s** | 1,673 MB |
+| 1,000 | ngdart: `build_runner build` + `dart analyze`, warm cache | 18.4 s + 2.05 s = **20.5 s** | 686 MB |
+| 5,000 | ngx_next: `ngx build` + `dart analyze`, empty cache | 4.47 s + 115.2 s = **119.7 s** | 4,669 MB |
+| 5,000 | ngx_next: `ngx build` + `dart analyze`, warm cache | 4.47 s + 9.74 s = **14.2 s** | 846 MB |
+| 5,000 | Angular: `ngc -p` (type check + JS emit) | **32.1 s** | 4,025 MB |
+| 5,000 | Angular: `ngc -p`, `noEmit` (type check only) | **17.2 s** | 3,234 MB |
+| 5,000 | Angular: `tsc -p`, `noEmit` (no template type checking) | 2.75 s | 856 MB |
+| 5,000 | ngdart: `build_runner build` + `dart analyze`, empty cache | 58.8 s + 82.1 s = **140.9 s** | 6,067 MB |
+| 5,000 | ngdart: `build_runner build` + `dart analyze`, warm cache | 58.8 s + 13.7 s = **72.5 s** | 1,592 MB |
+
+- "Warm" means nothing changed since the analysis cache was written, the
+  best case of the analyzer's cache. `ngc`'s equivalent, a new process
+  with an up-to-date `.tsbuildinfo`, was not faster than a cold build in
+  the template compiler comparison above.
+- `tsc` alone (no templates) takes 0.5–2.8 s: most of `ngc`'s time is
+  Angular's own work, the template type-check blocks included.
+- The empty-cache `dart analyze` first builds summaries of the Dart SDK
+  and of ngx_next, then analyzes the sources and the generated
+  `.ngx.dart` files (about 7x the size of the sources: 1.8 MB for the
+  254 KB of the 100-component app).
+
+JavaScript for production, cold:
+
+| Components | Pipeline | Time | Peak RSS | JavaScript (gzip) |
+|---:|---|---:|---:|---:|
+| 100 | ngx_next: `ngx build` + `dart compile js -O4` | 117 ms + 11.1 s = **11.2 s** | 857 MB | 1,274 KB (197 KB) |
+| 100 | Angular: `ng build` (production) | **2.56 s** | 825 MB | 466 KB (70 KB) |
+| 100 | ngdart: `build_runner build` + `dart compile js -O4` | 6.42 s + 6.95 s = **13.4 s** | 698 MB | 987 KB (94 KB) |
+| 1,000 | ngx_next: `ngx build` + `dart compile js -O4` | 690 ms + 76.4 s = **77.1 s** | 3,562 MB | 7,659 KB (727 KB) |
+| 1,000 | Angular: `ng build` (production) | **9.35 s** | 2,168 MB | 3,414 KB (265 KB) |
+| 1,000 | ngdart: `build_runner build` + `dart compile js -O4` | 18.7 s + 55.5 s = **74.1 s** | 2,893 MB | 8,773 KB (505 KB) |
+
+- dart2js is a whole-program optimizing compiler; `ng build` is
+  TypeScript's per-file emit plus esbuild. The ngx_next bundle is about
+  2.8x Angular's gzipped size and 1.4–2.1x ngdart's for the same
+  templates (`TODO(compiler)`: the generated view code is large; per
+  component it is also slower for dart2js than ngdart's).
+
+Development server (wall time from the file write to the rebuilt output;
+in parentheses, the build time the tool reports):
+
+| Components | Dev server | Cold start | Template edit | Class edit | Shared library comment edit | Shared library API edit | Peak RSS |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 100 | ngx_next: `ngx serve` (DDC) | 2.43 s | 245 ms (111 ms) | 259 ms (112 ms) | 165 ms (10 ms) | 1.93 s (1.88 s) | 673 MB |
+| 100 | Angular: `ng serve` | 2.22 s | 228 ms (112 ms) | 222 ms (106 ms) | 907 ms (790 ms) | 1.21 s (1.09 s) | 1,355 MB |
+| 100 | ngdart: `build_runner watch` + build_web_compilers (DDC) | 23.7 s | 1.08 s (760 ms) | 1.13 s (850 ms) | 2.85 s (2.50 s) | 4.00 s (3.70 s) | 1,034 MB |
+| 1,000 | ngx_next: `ngx serve` (DDC) | 20.7 s | 296 ms (140 ms) | 307 ms (151 ms) | 189 ms (32 ms) | 18.3 s (18.1 s) | 3,474 MB |
+| 1,000 | Angular: `ng serve` | 8.68 s | 588 ms (469 ms) | 582 ms (461 ms) | 6.61 s (6.49 s) | 9.60 s (9.48 s) | 4,512 MB |
+| 1,000 | ngdart: `build_runner watch` + build_web_compilers (DDC) | 57.4 s | 4.15 s (3.80 s) | 4.25 s (3.90 s) | 19.9 s (19.5 s) | 33.6 s (33.3 s) | 2,103 MB |
+| 5,000 | ngx_next: `ngx serve` (DDC) | 190.5 s | 687 ms (590 ms) | 602 ms (539 ms) | 530 ms (412 ms) | 196.6 s (196.4 s) | 8,325 MB |
+| 5,000 | Angular: `ng serve` | 39.0 s | (3.31 s) ¹ | (3.17 s) ¹ | failed ¹ | not measured ¹ | 6,581 MB |
+| 5,000 | ngdart: `build_runner watch` + build_web_compilers (DDC) | 281.5 s | 70.5 s (70.0 s) | 145.7 s (145.0 s) | 157.2 s (156.0 s) | 318.4 s (318.0 s) | 4,825 MB |
+
+¹ At 5,000 components `ng serve` (Node's default heap) started in 39 s
+and rebuilt each template and class edit in 3.1–3.4 s (the reported
+time; this session's wall times were lost with the failure). The first
+shared library edit then ended with `Application bundle generation
+failed.` after 39 s, without a diagnostic, and the session stopped
+(peak RSS 6.6 GB; `ngc --watch` ran out of memory at this size too, see
+above). The earlier 5,000-component session also stopped on a failed
+rebuild.
+
+- `ngx serve`'s cold start is `ngx build` plus a full DDC compile of
+  every library to its own module (10,344 modules at 5,000 components:
+  `ngx` 5–10 s, DDC 130–236 s in the two runs). An API change of a
+  library that every component imports recompiles all of its dependents
+  in frontend_server, which is why that column grows with the app.
+- A comment (or function body) edit of that library recompiles one
+  library in `ngx` (its shape did not change) and one module in
+  frontend_server; `ng serve` and build_runner rebuild every dependent
+  component.
+
+Type-checked editor loop (per edit: wall time to the end of the rebuild /
+to the end of the analysis server's re-analysis):
+
+| Components | Loop | Initial analysis | Template edit | Class edit | Shared library comment edit | Shared library API edit | Peak RSS (builder + analysis server) |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 100 | ngx_next: `ngx watch` + analysis server | 6.12 s | 171 ms / 326 ms | 69 ms / 209 ms | 152 ms / 204 ms | 214 ms / 2.12 s | 70 MB + 807 MB |
+| 100 | ngdart: `build_runner watch` + analysis server | 5.11 s | 434 ms / 698 ms | 493 ms / 542 ms | 2.40 s / 2.57 s | 3.00 s / 3.57 s | 547 MB + 968 MB |
+| 1,000 | ngx_next: `ngx watch` + analysis server | 22.7 s | 85 ms / 263 ms | 174 ms / 343 ms | 166 ms / 211 ms | 623 ms / 15.1 s | 171 MB + 1,472 MB |
+| 1,000 | ngdart: `build_runner watch` + analysis server | 21.6 s | 547 ms / 759 ms | 530 ms / 624 ms | 9.40 s / 9.99 s | 12.8 s / 16.4 s | 1,110 MB + 1,651 MB |
+| 5,000 | ngx_next: `ngx watch` + analysis server | 102.7 s | 206 ms / 1.14 s | 200 ms / 983 ms | 192 ms / 421 ms | 3.58 s / 85.1 s | 552 MB + 4,785 MB |
+| 5,000 | ngdart: `build_runner watch` + analysis server | 96.7 s | 1.03 s / 1.98 s | 736 ms / 1.12 s | 48.8 s / 53.6 s | 72.0 s / 106.4 s | 3,052 MB + 5,272 MB |
+
+- The analysis server is most of the time and memory of this loop:
+  `ngx watch` itself stays at 70–552 MB.
 
 ### Runtime
 
@@ -829,7 +1019,9 @@ has no lazy chunks):
 
 ### What the numbers show
 
-Compiler:
+Compiler, template compiler only (`compiler_bench.dart`; what each tool
+costs by itself, not how long it takes to get a type-checked or runnable
+app, see [End-to-end pipelines](#end-to-end-pipelines)):
 
 - **Cold builds:** ngx_next is 15–19x faster than Angular's `ngc` in wall
   time (97 ms vs 1.82 s at 100 components, 3.96 s vs 69.6 s at 5,000).
@@ -864,6 +1056,68 @@ Compiler:
 - **ngdart and ngx_dart** compile at about the same speed. ngx_dart's
   `package:web` dependency is larger to analyze, and its watch sessions use
   more memory.
+
+Compiler, end to end ([End-to-end pipelines](#end-to-end-pipelines): the
+same result for every framework; the gap of the template compiler alone
+does not carry over):
+
+- **Type-checked, cold:** `ngx build` + `dart analyze` with an empty
+  analysis cache (a fresh CI machine) is 2.6–3.7x *slower* than `ngc -p`
+  (5.8 s vs 1.8 s at 100 components, 21 s vs 8.1 s at 1,000, 120 s vs
+  32 s at 5,000). `ngx build` is 2–4% of that time; the rest is the Dart
+  analyzer, which also re-reads the SDK and ngx_next and checks the
+  generated code. With a warm analysis cache and nothing changed it is
+  faster than `ngc`, even with `noEmit` (0.96 s vs 1.35 s, 2.1 s vs
+  4.7 s, 14 s vs 17 s), because the analyzer's cache works where a new
+  `ngc` process with `.tsbuildinfo` does not. Against ngdart it is faster
+  in every case: build_runner alone takes 6.5–59 s.
+- **Production JavaScript:** dart2js dominates, and the ngx_next pipeline
+  is 4.4x (100 components) to 8.2x (1,000) *slower* than `ng build`
+  (11.2 s vs 2.6 s, 77 s vs 9.4 s), needs more memory (3.6 GB vs 2.2 GB at
+  1,000) and produces 2.8x Angular's gzipped JavaScript. At 1,000
+  components it takes as long as ngdart's pipeline (74 s), whose
+  build_runner step is slower but whose generated code dart2js compiles
+  faster.
+- **Development server:** `ngx serve` (DDC, type-checked by the Dart front
+  end) starts about as fast as `ng serve` at 100 components (2.4 s vs
+  2.2 s) and 2.4x slower at 1,000 (20.7 s vs 8.7 s; 190 s vs 39 s at
+  5,000), since DDC compiles every library to its own module. After that
+  it is as fast or faster for most edits: template and class edits take
+  the same time as Angular's at 100 components (0.25 s), half of it at
+  1,000 (0.3 s vs 0.59 s) and about a fifth at 5,000 (0.6–0.7 s vs
+  3.2–3.3 s reported); a comment or function-body edit of a library
+  that every component imports is ready in 0.17–0.53 s, against
+  0.9–6.6 s for `ng serve`, because
+  `ngx` and frontend_server recompile only that library. A real API
+  change of that library is 1.6–1.9x slower than `ng serve` (18 s vs
+  9.6 s at 1,000 components; 197 s at 5,000, where `ng serve` failed),
+  as frontend_server recompiles every dependent library. It uses less
+  memory than `ng serve` up to 1,000 components (0.7 GB vs 1.4 GB, 3.5 GB
+  vs 4.5 GB) and 8.3 GB at 5,000. ngdart's build_runner and
+  build_web_compilers are slower than both at every size.
+- **Editor loop:** with `ngx watch` and the Dart analysis server running,
+  a template or class edit is type-checked 0.2–0.35 s after the save up
+  to 1,000 components (about 1 s at 5,000), and a comment edit of the
+  shared library 0.2–0.4 s (ngdart: 2.6–54 s). An API edit of the shared
+  library takes the analysis server 2–85 s; `ngx watch`'s own part is
+  0.2–3.6 s.
+- **Memory:** `ngx build`'s 7–10x lower memory does not carry over to the
+  pipelines: the Dart tools around it peak at 1–4.7 GB (`dart analyze`),
+  3.6 GB at 1,000 components (dart2js), 3.5–8.3 GB (frontend_server in
+  `ngx serve`) and 0.8–4.8 GB (analysis server), the same range as
+  Angular's (0.5–4.5 GB, 6.6 GB for `ng serve` at 5,000).
+- **Errors:** the Dart tools report every template error `ngc` reports,
+  but type errors in templates point into the generated `.ngx.dart`, and
+  `ngx build` alone reports only structural errors, no type errors (see
+  [the error matrix](#template-errors-which-tool-reports-them)).
+
+So ngx_next is fast where it does its own work (template compilation,
+and incremental rebuilds that recompile only libraries whose shape
+changed), and where the Dart tools behind it are incremental too (the
+editor loop, `ngx serve` after the cold start). Cold type checking,
+production JavaScript and cold starts of the dev server are bound by the
+Dart analyzer, dart2js and DDC, and there ngx_next is slower than Angular
+today.
 
 Runtime:
 
