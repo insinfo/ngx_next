@@ -12,14 +12,17 @@ import 'package:test/test.dart';
 import '../e2e/fixture_support.dart';
 
 /// Compiles every library of the package at [root]; generated path → file.
-Map<String, GeneratedFile> compileAll(Directory root, {bool spans = true}) {
+Map<String, GeneratedFile> compileAll(Directory root, {bool spans = true, List<String>? diagnostics}) {
+  diagnostics ??= [];
   final program = Program(PackageResolver.load(root));
   final compiler = NgxCompiler(program, ViewGenerator(program, recordSourceSpans: spans));
   final out = <String, GeneratedFile>{};
   for (final f in Program.discoverSources(root)) {
     final lib = program.load(f.absolute.uri);
     if (lib == null) continue;
-    final file = compiler.compileLibrary(lib, CompileResult());
+    final result = CompileResult();
+    final file = compiler.compileLibrary(lib, result);
+    diagnostics.addAll(result.diagnostics.map((d) => '$d'));
     if (file != null) out[file.path] = file;
   }
   return out;
@@ -128,9 +131,9 @@ class ChildCmp {
 @Component(
   selector: 'app-cmp',
   imports: [ChildCmp, CutPipe],
-  template: '<p title="a\$b">{{ $any(name) }} {{ name | cut:\'x\' }}</p>\n'
-      '<child-cmp [title]="42" (picked)="search(\$event)"></child-cmp>'
-      '<button (click)="toggle(1)">{{ missing() }}</button>',
+  template: """
+<p title="\x41\$b">{{ \$any(name) }} {{ name | cut:'x' }}</p>
+<child-cmp [title]="42" (picked)="search(\$event)"></child-cmp><button (click)="toggle(1)">{{ missing() }}</button>""",
 )
 class AppCmp {
   String name = 'n';
@@ -145,7 +148,9 @@ class UrlCmp {
 ''';
       html = '<ul>\n  @for (item of items; track item.id) {\n    <li>{{ item.missing }}</li>\n  }\n</ul>\n';
       root = setUpPackage({'lib/app.dart': source, 'lib/url_cmp.html': html});
-      files = compileAll(root);
+      final diagnostics = <String>[];
+      files = compileAll(root, diagnostics: diagnostics);
+      expect(diagnostics, isEmpty);
     });
     tearDownAll(() => root.deleteSync(recursive: true));
 
@@ -157,7 +162,7 @@ class UrlCmp {
       // The `cut` pipe argument: Dart reports a wrong argument type at it.
       final arg = locate(file, "'x')")!;
       expect(arg.path, endsWith('lib/app.dart'));
-      expect('${arg.line}:${arg.column}', at(source, r"\'x\'"));
+      expect('${arg.line}:${arg.column}', at(source, "'x'"));
       // `$event` (written `\$event` in the literal).
       final event = locate(file, r'ctx.search($event)', delta: 'ctx.search('.length)!;
       expect('${event.line}:${event.column}', at(source, r'\$event)"'));
@@ -176,7 +181,7 @@ class UrlCmp {
 
     test('input assignments map to their binding', () {
       final file = app();
-      final assign = locate(file, '.title = ')!;
+      final assign = locate(file, '.instance.title = ')!;
       expect('${assign.line}:${assign.column}', at(source, '[title]="42"'));
     });
 
@@ -194,6 +199,31 @@ class UrlCmp {
       // Outside of the views (definitions, factories): no span.
       expect(locate(file, 'AppCmpNgDef = '), isNull);
     });
+  });
+
+  test('AngularDart templates map too', () {
+    const source = r'''
+import 'package:ngx_next/compat/ngdart/angular.dart';
+
+@Component(selector: 'legacy-cmp', template: '<p (click)="toggle(1)">{{ \$pipe.uppercase(name) }}</p>', pipes: [UpperCasePipe])
+class LegacyCmp {
+  String name = 'n';
+  void toggle() {}
+}
+''';
+    final root = setUpPackage({'lib/legacy.dart': source});
+    try {
+      final diagnostics = <String>[];
+      final file = compileAll(root, diagnostics: diagnostics).values.single;
+      expect(diagnostics, isEmpty);
+      final toggle = locate(file, 'ctx.toggle(1)', delta: 'ctx.toggle'.length)!;
+      expect(toggle.path, endsWith('lib/legacy.dart'));
+      expect('${toggle.line}:${toggle.column}', at(source, 'toggle(1)'));
+      final name = locate(file, 'ctx.name', delta: 'ctx.'.length)!;
+      expect('${name.line}:${name.column}', at(source, 'name) }}'));
+    } finally {
+      root.deleteSync(recursive: true);
+    }
   });
 
   test('recording spans does not change the generated code', () {
