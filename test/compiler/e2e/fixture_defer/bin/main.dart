@@ -1,6 +1,8 @@
 import 'package:fixture/app.ngx.dart';
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/src/core/application_ref.dart' show createApplicationRef;
+import 'package:ngx_next/src/core/defer/defer.dart'
+    show DEFER_BLOCK_DEPENDENCY_INTERCEPTOR, DeferBlockDependencyInterceptor;
 import 'package:ngx_next/src/platform/server/dom.dart';
 import 'package:ngx_next/src/platform/server/render.dart';
 import 'package:ngx_next/src/platform/server/server_renderer.dart';
@@ -46,6 +48,23 @@ class TestTriggers extends DeferTriggers {
       ].join(' ');
 }
 
+/// Counts the calls of the dependency functions of the blocks with
+/// deferred dependencies (the others have none).
+class LoadCounter implements DeferBlockDependencyInterceptor {
+  int loads = 0;
+
+  @override
+  DependencyResolverFn? intercept(DependencyResolverFn? dependencyFn) => dependencyFn == null
+      ? null
+      : () {
+          loads++;
+          return dependencyFn();
+        };
+
+  @override
+  void setInterceptor(DependencyResolverFn? Function(DependencyResolverFn?) interceptorFn) {}
+}
+
 String body(SDocument doc) => doc.body.outerHtml
     .replaceAll('<!---->', '')
     .replaceAll(RegExp(r' _ng(host|content)-[\w-]+=""'), '');
@@ -54,21 +73,26 @@ Future<void> main() async {
   // Server: placeholders only, no trigger fires.
   final serverDoc = SDocument();
   serverDoc.body.appendChild(SElement('app-root'));
-  final server = await bootstrapServerApplication(serverDoc);
+  final serverLoads = LoadCounter();
+  final server = await bootstrapServerApplication(serverDoc,
+      providers: [ValueProvider(DEFER_BLOCK_DEPENDENCY_INTERCEPTOR, serverLoads)]);
   server.bootstrap(AppNgDef);
   await server.whenStable();
   print(body(serverDoc));
+  print('loads=${serverLoads.loads}');
   print('---');
 
   // Browser semantics with recorded triggers.
   final triggers = TestTriggers();
+  final loads = LoadCounter();
   final doc = SDocument();
   doc.body.appendChild(SElement('app-root'));
-  final app = await createBrowserLikeApp(doc, triggers);
+  final app = await createBrowserLikeApp(doc, triggers, loads);
   final ref = app.bootstrap(AppNgDef);
   await app.whenStable();
   print(body(doc));
   print(triggers.describe());
+  print('loads=${loads.loads}');
   print('---');
 
   ref.instance.ready.set(true);
@@ -81,6 +105,7 @@ Future<void> main() async {
   await app.whenStable();
   print(body(doc));
   print(triggers.describe());
+  print('loads=${loads.loads}');
   print('---');
 
   await Future<void>.delayed(const Duration(milliseconds: 80));
@@ -89,9 +114,10 @@ Future<void> main() async {
 }
 
 /// The browser platform over the server DOM.
-Future<ApplicationRef> createBrowserLikeApp(SDocument doc, DeferTriggers triggers) => createApplicationRef(
+Future<ApplicationRef> createBrowserLikeApp(SDocument doc, DeferTriggers triggers, LoadCounter loads) =>
+    createApplicationRef(
       renderer: ServerRenderer(doc),
       platformId: 'browser',
       document: doc,
-      providers: [ValueProvider(DeferTriggers, triggers)],
+      providers: [ValueProvider(DeferTriggers, triggers), ValueProvider(DEFER_BLOCK_DEPENDENCY_INTERCEPTOR, loads)],
     );
