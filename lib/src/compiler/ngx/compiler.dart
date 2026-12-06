@@ -125,13 +125,20 @@ class NgxCompiler {
 
   /// Invalidates the libraries whose sources [changed] and returns the
   /// libraries whose generated code may differ (see
-  /// [Program.invalidateChanged]); metadata of the others stays cached.
-  Set<Uri> invalidateChanged(Iterable<Uri> changed) {
-    final affected = program.invalidateChanged(changed);
-    for (final u in affected) {
+  /// [Program.invalidateChanged]); metadata of the libraries a change cannot
+  /// reach stays cached.
+  Set<Uri> invalidateChanged(Iterable<Uri> changed, {LibraryGraph? graph}) {
+    final invalidation = program.invalidateChanged(changed, graph: graph);
+    forgetMetadata(invalidation.stale);
+    return invalidation.recompile;
+  }
+
+  /// Drops the cached metadata of [libraries] (after
+  /// [Program.invalidateChanged] made them stale).
+  void forgetMetadata(Iterable<Uri> libraries) {
+    for (final u in libraries) {
       _metaCache.remove(u);
     }
-    return affected;
   }
 
   /// Compiles [lib] into its generated library, or returns null when it
@@ -572,6 +579,7 @@ class _LibraryEmitter {
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
       if (m.viewProvidersSource != null) w.line('viewProviders: _${m.name}\$viewProviders,');
+      if (m.animationsSource != null) w.line('animations: ${m.animationsSource},');
       w.line('ngxInit: ngxInit,');
       _emitDebugInfoRef(m, w);
     });

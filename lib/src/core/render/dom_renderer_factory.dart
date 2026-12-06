@@ -12,6 +12,7 @@
 // shared, so both platforms encapsulate and manage styles identically.
 //
 // ignore_for_file: constant_identifier_names
+import '../animation/longest_animation.dart' show allLeavingAnimations;
 import '../application_ref.dart' show APP_ID, CSP_NONCE, PLATFORM_ID;
 import '../di/injector.dart';
 import '../hydration/hooks.dart' show HydrationHooks;
@@ -150,10 +151,9 @@ final class ComponentStyles {
   /// is enabled.
   void release() {
     if (!_removeOnDestroy) return;
-    // TODO(animations): Angular keeps the styles while leave animations run
-    // (`allLeavingAnimations.size === 0`); check the leaving animations once
-    // the animations runtime is ported.
-    _host.removeStyles(styles, urls);
+    // Styles are kept while leave animations run: the leaving elements
+    // still need them.
+    if (allLeavingAnimations.isEmpty) _host.removeStyles(styles, urls);
   }
 }
 

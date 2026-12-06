@@ -240,7 +240,7 @@ class RouterLink implements OnChanges, OnDestroy {
   /// when the router handled the click.
   @HostListener('click', [r'$event'])
   bool handleClick(DomEvent event) =>
-      onClick(mouseButtonOf(event), event.ctrlKey, event.shiftKey, event.altKey, event.metaKey);
+      onClick(event.button ?? 0, event.ctrlKey, event.shiftKey, event.altKey, event.metaKey);
 
   /// Navigates to the link target unless the click is a modified click on an
   /// anchor. Returns whether the browser should perform the default action.

@@ -14,6 +14,7 @@ import '../../core/render/dom_renderer_factory.dart';
 import '../../core/render/key_events.dart';
 import '../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../core/render/renderer.dart';
+import '../../core/view/view.dart' show ngDevModeEnabled;
 import '../../core/render/shared_styles_host.dart';
 import '../../core/zone/ng_zone.dart' show bindEventListenerToZone;
 import '../../core/hydration/dom.dart' show HydrationDom;
@@ -88,7 +89,7 @@ class DomRenderer extends Renderer {
   }
 
   @override
-  void insertBefore(Object parent, Object newChild, Object? refChild) {
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) {
     _templateContent(parent as web.Node).insertBefore(newChild as web.Node, refChild as web.Node?);
   }
 
@@ -100,7 +101,7 @@ class DomRenderer extends Renderer {
   }
 
   @override
-  void removeChild(Object? parent, Object oldChild) {
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) {
     final node = oldChild as web.Node;
     node.parentNode?.removeChild(node);
   }
@@ -177,6 +178,7 @@ class DomRenderer extends Renderer {
 
   @override
   void setProperty(Object el, String name, Object? value) {
+    if (ngDevModeEnabled) checkNoSyntheticProp(name, 'property');
     (el as JSObject).setProperty(name.toJS, _toJs(value));
   }
 
@@ -297,11 +299,11 @@ class _ShadowDomRenderer extends DomRenderer {
   void appendChild(Object parent, Object newChild) => super.appendChild(_nodeOrShadowRoot(parent), newChild);
 
   @override
-  void insertBefore(Object parent, Object newChild, Object? refChild) =>
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) =>
       super.insertBefore(_nodeOrShadowRoot(parent), newChild, refChild);
 
   @override
-  void removeChild(Object? parent, Object oldChild) => super.removeChild(null, oldChild);
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) => super.removeChild(null, oldChild);
 
   @override
   Object? parentNode(Object node) {
@@ -435,6 +437,8 @@ class BrowserDomEvent implements DomEvent {
   num? get clientX => event.has('clientX') ? (event as web.MouseEvent).clientX : null;
   @override
   num? get clientY => event.has('clientY') ? (event as web.MouseEvent).clientY : null;
+  @override
+  int? get button => event.isA<web.MouseEvent>() ? (event as web.MouseEvent).button : null;
 
   @override
   void preventDefault() => event.preventDefault();

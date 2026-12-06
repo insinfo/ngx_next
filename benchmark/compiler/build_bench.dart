@@ -9,7 +9,10 @@
 //   (AOT-compiled `ngx`, as installed with `dart pub global activate`;
 //   --jit runs `dart run bin/ngx.dart` instead), wall time, the build time
 //   reported by ngx itself and the peak RSS of the process;
-// * no-op build: `ngx build` again with all outputs up to date;
+// * no-op build: `ngx build` again with all outputs up to date (a new
+//   process: it finds what changed through the build cache), and the same
+//   with `--no-cache` (re-scans and re-compiles everything, skipping the
+//   writes);
 // * incremental rebuilds: what `ngx watch` does after an edit, in a
 //   long-lived builder (incremental_worker.dart): a template edit of a leaf
 //   component, a Dart-only edit of a component class, and an edit of the
@@ -71,6 +74,8 @@ Future<void> main(List<String> args) async {
       }
       final noop = await measure(ngx.$1, [...ngx.$2, 'build', '--root', app.path]);
       _checkBuildOutput(noop.stdout, size, written: 0);
+      final noopNoCache = await measure(ngx.$1, [...ngx.$2, 'build', '--no-cache', '--root', app.path]);
+      _checkBuildOutput(noopNoCache.stdout, size, written: 0);
 
       final worker = await Process.run(workerExe, [app.path, '$size', '$edits']);
       if (worker.exitCode != 0) throw StateError('incremental worker failed:\n${worker.stdout}\n${worker.stderr}');
@@ -84,9 +89,13 @@ Future<void> main(List<String> args) async {
           'reported by ngx, peak RSS ${mb(coldRss)} (median of $runs)');
       log('  no-op build        ${ms(noop.wall.inMicroseconds).padLeft(10)} wall, '
           '${'${_reportedMillis(noop.stdout)} ms'.padLeft(8)} reported by ngx, peak RSS ${mb(noop.peakRssBytes)}');
+      log('  no-op --no-cache   ${ms(noopNoCache.wall.inMicroseconds).padLeft(10)} wall, '
+          '${'${_reportedMillis(noopNoCache.stdout)} ms'.padLeft(8)} reported by ngx, '
+          'peak RSS ${mb(noopNoCache.peakRssBytes)}');
       log('  incremental (watch): template edit ${ms(median(micros('templateEditMicros')))}, '
           'class edit ${ms(median(micros('classEditMicros')))}, '
-          'shared library edit ${ms(median(micros('sharedEditMicros')))} '
+          'shared library edit ${ms(median(micros('sharedEditMicros')))}, '
+          'shared library API edit ${ms(median(micros('sharedApiEditMicros')))} '
           '(median of $edits; peak RSS ${mb((inc['peakRssBytes']! as num).toInt())})');
       reports.add({
         'components': size,
@@ -97,6 +106,8 @@ Future<void> main(List<String> args) async {
         'coldPeakRssBytes': [for (final m in cold) m.peakRssBytes],
         'noopWallMicros': noop.wall.inMicroseconds,
         'noopPeakRssBytes': noop.peakRssBytes,
+        'noopNoCacheWallMicros': noopNoCache.wall.inMicroseconds,
+        'noopNoCachePeakRssBytes': noopNoCache.peakRssBytes,
         'incremental': inc,
       });
       if (!keep) app.deleteSync(recursive: true);
