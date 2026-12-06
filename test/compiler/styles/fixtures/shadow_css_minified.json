@@ -1,0 +1,422 @@
+[
+ {
+  "name": "custom properties (minified)",
+  "input": ":root{--brand: #FF0000;--space: 4px 8px ;--empty: ;--json: { \"a\": [1, 2] };--Mixed-Case: .5}a{color:var( --brand , #ff0000 );margin:var(--space)}\n",
+  "expected": "[_ngcontent-%COMP%]:root{--brand: #FF0000;--space: 4px 8px ;--empty: ;--json[_ngcontent-%COMP%]: { \"a\": [1, 2] };--Mixed-Case: .5}a[_ngcontent-%COMP%]{color:var( --brand , #ff0000 );margin:var(--space)}"
+ },
+ {
+  "name": "custom properties (development)",
+  "input": "/* lib/x.scss */\n:root {\n  --brand: #FF0000;\n  --space: 4px 8px ;\n  --empty: ;\n  --json: { \"a\": [1, 2] };\n  --Mixed-Case: 0.50;\n}\na {\n  color: var( --brand , #ff0000 );\n  margin: var(--space);\n}\n",
+  "expected": "\n[_ngcontent-%COMP%]:root {\n  --brand: #FF0000;\n  --space: 4px 8px ;\n  --empty: ;\n  --json[_ngcontent-%COMP%]: { \"a\": [1, 2] };\n  --Mixed-Case: 0.50;\n}\na[_ngcontent-%COMP%] {\n  color: var( --brand , #ff0000 );\n  margin: var(--space);\n}"
+ },
+ {
+  "name": "calc and var (minified)",
+  "input": "a{width:calc(100% - 20px);height:3px;left:calc(var(--x) * 2 + 0px);top:3px;min-width:min(10px,5vw,6px);padding:clamp(1rem,2.5vw,2rem)}\n",
+  "expected": "a[_ngcontent-%COMP%]{width:calc(100% - 20px);height:3px;left:calc(var(--x) * 2 + 0px);top:3px;min-width:min(10px,5vw,6px);padding:clamp(1rem,2.5vw,2rem)}"
+ },
+ {
+  "name": "calc and var (development)",
+  "input": "/* lib/x.scss */\na {\n  width: calc(100% - (2 * 10px));\n  height: calc(1px + 2px);\n  left: calc(var(--x) * 2 + 0px);\n  top: calc(1px - -2px);\n  min-width: min(10px, 5vw, calc(2 * 3px));\n  padding: clamp(1rem, 2.5vw, 2rem);\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  width: calc(100% - (2 * 10px));\n  height: calc(1px + 2px);\n  left: calc(var(--x) * 2 + 0px);\n  top: calc(1px - -2px);\n  min-width: min(10px, 5vw, calc(2 * 3px));\n  padding: clamp(1rem, 2.5vw, 2rem);\n}"
+ },
+ {
+  "name": "supports and media (minified)",
+  "input": "@supports (display: grid) and (not (display: inline-grid)){a{display:grid}}@media screen and (min-width:768px),print and (orientation:landscape){a{color:red}}@media(width>=600px)and (width<=900px){b{color:#00f}}@media not all and (monochrome){c{color:green}}\n",
+  "expected": "@supports (display: grid) and (not (display: inline-grid)){a[_ngcontent-%COMP%]{display:grid}}@media screen and (min-width:768px),print and (orientation:landscape){a[_ngcontent-%COMP%]{color:red}}@media(width>=600px)and (width<=900px){b[_ngcontent-%COMP%]{color:#00f}}@media not all and (monochrome){c[_ngcontent-%COMP%]{color:green}}"
+ },
+ {
+  "name": "supports and media (development)",
+  "input": "/* lib/x.scss */\n@supports (display: grid) and (not (display: inline-grid)) {\n  a {\n    display: grid;\n  }\n}\n@media screen and (min-width: 768px), print and (orientation: landscape) {\n  a {\n    color: red;\n  }\n}\n@media (width >= 600px) and (width <= 900px) {\n  b {\n    color: blue;\n  }\n}\n@media not all and (monochrome) {\n  c {\n    color: green;\n  }\n}\n@media (min-width: 0) {\n}\n",
+  "expected": "\n@supports (display: grid) and (not (display: inline-grid)) {\n  a[_ngcontent-%COMP%] {\n    display: grid;\n  }\n}\n@media screen and (min-width: 768px), print and (orientation: landscape) {\n  a[_ngcontent-%COMP%] {\n    color: red;\n  }\n}\n@media (width >= 600px) and (width <= 900px) {\n  b[_ngcontent-%COMP%] {\n    color: blue;\n  }\n}\n@media not all and (monochrome) {\n  c[_ngcontent-%COMP%] {\n    color: green;\n  }\n}\n@media (min-width: 0) {\n}"
+ },
+ {
+  "name": "container and layer (minified)",
+  "input": "@layer base,components;@layer base{html{color:#000}}@layer components.buttons{.btn{padding:0}}@container sidebar (min-width: 400px){.card{display:grid}}.sidebar{container:sidebar / inline-size;container-name:sidebar}@layer empty;\n",
+  "expected": "@layer base,components;@layer base{html[_ngcontent-%COMP%]{color:#000}}@layer components.buttons{.btn[_ngcontent-%COMP%]{padding:0}}@container sidebar (min-width: 400px){.card[_ngcontent-%COMP%]{display:grid}}.sidebar[_ngcontent-%COMP%]{container:sidebar / inline-size;container-name:sidebar}@layer empty;"
+ },
+ {
+  "name": "container and layer (development)",
+  "input": "/* lib/x.scss */\n@layer base, components;\n@layer base {\n  html {\n    color: black;\n  }\n}\n@layer components {\n  @layer buttons {\n    .btn {\n      padding: 0;\n    }\n  }\n}\n@container sidebar (min-width: 400px) {\n  .card {\n    display: grid;\n  }\n}\n.sidebar {\n  container: sidebar / inline-size;\n  container-name: sidebar;\n}\n@layer empty {\n}\n",
+  "expected": "\n@layer base, components;\n@layer base {\n  html[_ngcontent-%COMP%] {\n    color: black;\n  }\n}\n@layer components {\n  @layer buttons {\n    .btn[_ngcontent-%COMP%] {\n      padding: 0;\n    }\n  }\n}\n@container sidebar (min-width: 400px) {\n  .card[_ngcontent-%COMP%] {\n    display: grid;\n  }\n}\n.sidebar[_ngcontent-%COMP%] {\n  container: sidebar / inline-size;\n  container-name: sidebar;\n}\n@layer empty {\n}"
+ },
+ {
+  "name": "nesting (minified)",
+  "input": ".parent{color:#00f;>.child{color:red}&:hover{color:green}.x &{color:#000}@media(min-width:100px){padding:1px}margin:0}\n",
+  "expected": ".parent[_ngcontent-%COMP%]{color:#00f; > .child[_ngcontent-%COMP%]{color:red}&[_ngcontent-%COMP%]:hover{color:green}.x[_ngcontent-%COMP%]   &{color:#000}@media(min-width:100px){padding:1px}margin:0}"
+ },
+ {
+  "name": "nesting (development)",
+  "input": "/* lib/x.scss */\n.parent {\n  color: blue;\n  & > .child {\n    color: red;\n  }\n  &:hover {\n    color: green;\n  }\n  .x & {\n    color: black;\n  }\n  & {\n    margin: 0;\n  }\n  @media (min-width: 100px) {\n    padding: 1px;\n  }\n}\n",
+  "expected": "\n.parent[_ngcontent-%COMP%] {\n  color: blue;\n  &    > .child[_ngcontent-%COMP%] {\n    color: red;\n  }\n  &[_ngcontent-%COMP%]:hover {\n    color: green;\n  }\n  .x[_ngcontent-%COMP%]   & {\n    color: black;\n  }\n  & {\n    margin: 0;\n  }\n  @media (min-width: 100px) {\n    padding: 1px;\n  }\n}"
+ },
+ {
+  "name": "is and where (minified)",
+  "input": ":is(h1,h2) :where(.a,.b){margin:0}:where(.x):not(.y,.z){color:#00f}li:nth-child(odd of.item){color:red}li:nth-child(2n),li:nth-of-type(1),li:nth-last-child(n){color:#00f}\n",
+  "expected": ":is(h1[_ngcontent-%COMP%], h2[_ngcontent-%COMP%])   :where(.a[_ngcontent-%COMP%], .b[_ngcontent-%COMP%]){margin:0}[_ngcontent-%COMP%]:where(.x):not(.y,.z){color:#00f}li[_ngcontent-%COMP%]:nth-child(odd of.item){color:red}li[_ngcontent-%COMP%]:nth-child(2n), li[_ngcontent-%COMP%]:nth-of-type(1), li[_ngcontent-%COMP%]:nth-last-child(n){color:#00f}"
+ },
+ {
+  "name": "is and where (development)",
+  "input": "/* lib/x.scss */\n:is(h1, h2, h1) :where(.a, .b) {\n  margin: 0;\n}\n:is() {\n  color: red;\n}\n:where(.x):not(.y, .z) {\n  color: blue;\n}\nli:nth-child(2n+1 of .item) {\n  color: red;\n}\nli:nth-child(even),\nli:nth-of-type(0n+1),\nli:nth-last-child(n+0) {\n  color: blue;\n}\n",
+  "expected": "\n:is(h1[_ngcontent-%COMP%], h2[_ngcontent-%COMP%], h1[_ngcontent-%COMP%])   :where(.a[_ngcontent-%COMP%], .b[_ngcontent-%COMP%]) {\n  margin: 0;\n}\n:is() {\n  color: red;\n}\n[_ngcontent-%COMP%]:where(.x):not(.y, .z) {\n  color: blue;\n}\nli[_ngcontent-%COMP%]:nth-child(2n+1 of .item) {\n  color: red;\n}\nli[_ngcontent-%COMP%]:nth-child(even), \nli[_ngcontent-%COMP%]:nth-of-type(0n+1), \nli[_ngcontent-%COMP%]:nth-last-child(n+0) {\n  color: blue;\n}"
+ },
+ {
+  "name": "unicode-range and font-face (minified)",
+  "input": "@font-face{font-family:Open Sans;src:url(/fonts/OpenSans.woff2) format(\"woff2\"),url(/fonts/OpenSans.woff) format(\"woff\");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC;font-weight:700;font-display:swap}a{font-family:Helvetica Neue,Arial,\"sans-serif\",sans-serif;font:italic 700 12px/30px Georgia,serif}\n",
+  "expected": "@font-face{font-family:Open Sans;src:url(/fonts/OpenSans.woff2) format(\"woff2\"),url(/fonts/OpenSans.woff) format(\"woff\");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC;font-weight:700;font-display:swap}a[_ngcontent-%COMP%]{font-family:Helvetica Neue,Arial,\"sans-serif\",sans-serif;font:italic 700 12px/30px Georgia,serif}"
+ },
+ {
+  "name": "unicode-range and font-face (development)",
+  "input": "/* lib/x.scss */\n@font-face {\n  font-family: \"Open Sans\";\n  src: url(/fonts/OpenSans.woff2) format(\"woff2\"), url(/fonts/OpenSans.woff) format(\"woff\");\n  unicode-range:\n    U+0000-00FF,\n    U+0131,\n    U+0152-0153,\n    U+02BB-02BC;\n  font-weight: bold;\n  font-display: swap;\n}\na {\n  font-family:\n    \"Helvetica Neue\",\n    Arial,\n    \"sans-serif\",\n    sans-serif;\n  font: italic bold 12px/30px Georgia, serif;\n}\n",
+  "expected": "\n@font-face {\n  font-family: \"Open Sans\";\n  src: url(/fonts/OpenSans.woff2) format(\"woff2\"), url(/fonts/OpenSans.woff) format(\"woff\");\n  unicode-range:\n    U+0000-00FF,\n    U+0131,\n    U+0152-0153,\n    U+02BB-02BC;\n  font-weight: bold;\n  font-display: swap;\n}\na[_ngcontent-%COMP%] {\n  font-family:\n    \"Helvetica Neue\",\n    Arial,\n    \"sans-serif\",\n    sans-serif;\n  font: italic bold 12px/30px Georgia, serif;\n}"
+ },
+ {
+  "name": "ie hacks (minified)",
+  "input": "a{*zoom: 1;_height:1px;color:red\\\t;filter:progid:DXImageTransform.Microsoft.gradient(startColorstr=\"#80000000\",endColorstr=\"#80000000\");-ms-filter:\"progid:DXImageTransform.Microsoft.Alpha(Opacity=50)\"}* html .x{height:1%}\n",
+  "expected": "a[_ngcontent-%COMP%]{*zoom: 1;_height:1px;color:red\\\t;filter:progid:DXImageTransform.Microsoft.gradient(startColorstr=\"#80000000\",endColorstr=\"#80000000\");-ms-filter:\"progid:DXImageTransform.Microsoft.Alpha(Opacity=50)\"}*[_ngcontent-%COMP%]   html[_ngcontent-%COMP%]   .x[_ngcontent-%COMP%]{height:1%}"
+ },
+ {
+  "name": "ie hacks (development)",
+  "input": "/* lib/x.scss */\na {\n  *zoom: 1;\n  _height: 1px;\n  color: red\\\t;\n  filter: progid:DXImageTransform.Microsoft.gradient(startColorstr=\"#80000000\", endColorstr=\"#80000000\");\n  -ms-filter: \"progid:DXImageTransform.Microsoft.Alpha(Opacity=50)\";\n}\n* html .x {\n  height: 1%;\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  *zoom: 1;\n  _height: 1px;\n  color: red\\\t;\n  filter: progid:DXImageTransform.Microsoft.gradient(startColorstr=\"#80000000\", endColorstr=\"#80000000\");\n  -ms-filter: \"progid:DXImageTransform.Microsoft.Alpha(Opacity=50)\";\n}\n*[_ngcontent-%COMP%]   html[_ngcontent-%COMP%]   .x[_ngcontent-%COMP%] {\n  height: 1%;\n}"
+ },
+ {
+  "name": "strings urls escapes (minified)",
+  "input": "a:before{content:\"\\201c\"}b:after{content:'it\\'s \"quoted\"'}c{background:url(image.png) no-repeat,url(data:image/png;base64,iVBORw0KGgo=),url(a\\ b.png)}.\\31 23{color:red}.a\\:hover\\:b:hover{color:#00f}d{content:\"\\e9t\\e9\";quotes:\"\\ab\" \"\\bb\"}e{content:\"<\\/style>\"}\n",
+  "expected": "a[_ngcontent-%COMP%]:before{content:\"\\201c\"}b[_ngcontent-%COMP%]:after{content:'it\\'s \"quoted\"'}c[_ngcontent-%COMP%]{background:url(image.png) no-repeat,url(data:image/png;base64,iVBORw0KGgo=),url(a\\ b.png)}.\\31 23[_ngcontent-%COMP%]{color:red}.a\\:hover\\:b[_ngcontent-%COMP%]:hover{color:#00f}d[_ngcontent-%COMP%]{content:\"\\e9t\\e9\";quotes:\"\\ab\" \"\\bb\"}e[_ngcontent-%COMP%]{content:\"<\\/style>\"}"
+ },
+ {
+  "name": "strings urls escapes (development)",
+  "input": "/* lib/x.scss */\na::before {\n  content: \"\\201c\";\n}\nb::after {\n  content: 'it\\'s \"quoted\"';\n}\nc {\n  background:\n    url(image.png) no-repeat,\n    url(data:image/png;base64,iVBORw0KGgo=),\n    url(a\\ b.png);\n}\n.\\31 23 {\n  color: red;\n}\n.a\\:hover\\:b:hover {\n  color: blue;\n}\nd {\n  content: \"\\e9t\\e9\";\n  quotes: \"\\ab\" \"\\bb\";\n}\ne {\n  content: \"<\\/style>\";\n}\n",
+  "expected": "\na[_ngcontent-%COMP%]::before {\n  content: \"\\201c\";\n}\nb[_ngcontent-%COMP%]::after {\n  content: 'it\\'s \"quoted\"';\n}\nc[_ngcontent-%COMP%] {\n  background:\n    url(image.png) no-repeat,\n    url(data:image/png;base64,iVBORw0KGgo=),\n    url(a\\ b.png);\n}\n.\\31 23[_ngcontent-%COMP%] {\n  color: red;\n}\n.a\\:hover\\:b[_ngcontent-%COMP%]:hover {\n  color: blue;\n}\nd[_ngcontent-%COMP%] {\n  content: \"\\e9t\\e9\";\n  quotes: \"\\ab\" \"\\bb\";\n}\ne[_ngcontent-%COMP%] {\n  content: \"<\\/style>\";\n}"
+ },
+ {
+  "name": "colors (minified)",
+  "input": "a{color:#fff;background-color:#ff000080;border-color:#0080ff7f;outline-color:#0f0;caret-color:transparent;fill:#bf5700;stroke:#40b1b7;text-decoration-color:#abcd;box-shadow:0 0 0 1px #0000001a,inset 0 1px 2px #000}\n",
+  "expected": "a[_ngcontent-%COMP%]{color:#fff;background-color:#ff000080;border-color:#0080ff7f;outline-color:#0f0;caret-color:transparent;fill:#bf5700;stroke:#40b1b7;text-decoration-color:#abcd;box-shadow:0 0 0 1px #0000001a,inset 0 1px 2px #000}"
+ },
+ {
+  "name": "colors (development)",
+  "input": "/* lib/x.scss */\na {\n  color: #FFFFFF;\n  background-color: rgba(255, 0, 0, 0.5);\n  border-color: rgb(0 128 255 / 50%);\n  outline-color: hsl(120deg 100% 50%);\n  caret-color: transparent;\n  fill: lab(50% 40 59.5);\n  stroke: oklch(70% 0.1 200);\n  text-decoration-color: #aabbccdd;\n  box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), inset 0px 1px 2px #000000;\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  color: #FFFFFF;\n  background-color: rgba(255, 0, 0, 0.5);\n  border-color: rgb(0 128 255 / 50%);\n  outline-color: hsl(120deg 100% 50%);\n  caret-color: transparent;\n  fill: lab(50% 40 59.5);\n  stroke: oklch(70% 0.1 200);\n  text-decoration-color: #aabbccdd;\n  box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), inset 0px 1px 2px #000000;\n}"
+ },
+ {
+  "name": "gradients (minified)",
+  "input": "a{background-image:linear-gradient(to bottom,#fff,#000)}b{background:linear-gradient(90deg,red 0% 50%,#00f 50% 100%),radial-gradient(circle at center,red,#00f)}\n",
+  "expected": "a[_ngcontent-%COMP%]{background-image:linear-gradient(to bottom,#fff,#000)}b[_ngcontent-%COMP%]{background:linear-gradient(90deg,red 0% 50%,#00f 50% 100%),radial-gradient(circle at center,red,#00f)}"
+ },
+ {
+  "name": "gradients (development)",
+  "input": "/* lib/x.scss */\na {\n  background-image:\n    linear-gradient(\n      to bottom,\n      #fff 0%,\n      #000 100%);\n}\nb {\n  background:\n    linear-gradient(\n      90deg,\n      red 0%,\n      red 50%,\n      blue 50%,\n      blue 100%),\n    radial-gradient(\n      circle at center,\n      #ff0000,\n      #0000ff);\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  background-image:\n    linear-gradient(\n      to bottom,\n      #fff 0%,\n      #000 100%);\n}\nb[_ngcontent-%COMP%] {\n  background:\n    linear-gradient(\n      90deg,\n      red 0%,\n      red 50%,\n      blue 50%,\n      blue 100%),\n    radial-gradient(\n      circle at center,\n      #ff0000,\n      #0000ff);\n}"
+ },
+ {
+  "name": "numbers and units (minified)",
+  "input": "a{margin:0;padding:10px 20px;transition:opacity .3s ease-in-out,transform .5s;line-height:1.5;opacity:.8;width:+.5em;height:-0px;z-index:010;transform:translate(0) scale(1) rotate(0);font-weight:400}\n",
+  "expected": "a[_ngcontent-%COMP%]{margin:0;padding:10px 20px;transition:opacity .3s ease-in-out,transform .5s;line-height:1.5;opacity:.8;width:+.5em;height:-0px;z-index:010;transform:translate(0) scale(1) rotate(0);font-weight:400}"
+ },
+ {
+  "name": "numbers and units (development)",
+  "input": "/* lib/x.scss */\na {\n  margin: 0px 0px 0px 0px;\n  padding: 10px 20px 10px 20px;\n  transition: opacity 300ms ease-in-out, transform .5s;\n  line-height: 1.50;\n  opacity: 0.80;\n  width: +.5em;\n  height: -0.0px;\n  z-index: 010;\n  transform: translate(0px, 0px) scale(1, 1) rotate(0deg);\n  font-weight: normal;\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  margin: 0px 0px 0px 0px;\n  padding: 10px 20px 10px 20px;\n  transition: opacity 300ms ease-in-out, transform .5s;\n  line-height: 1.50;\n  opacity: 0.80;\n  width: +.5em;\n  height: -0.0px;\n  z-index: 010;\n  transform: translate(0px, 0px) scale(1, 1) rotate(0deg);\n  font-weight: normal;\n}"
+ },
+ {
+  "name": "keyframes (minified)",
+  "input": "@keyframes spin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}@keyframes fade{0%{opacity:0}to{opacity:1}}@-webkit-keyframes quoted{0%{opacity:0}}a{animation:spin 1s linear infinite;animation-name:fade}\n",
+  "expected": "@keyframes _ngcontent-%COMP%_spin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}@keyframes _ngcontent-%COMP%_fade{0%{opacity:0}to{opacity:1}}@-webkit-keyframes _ngcontent-%COMP%_quoted{0%{opacity:0}}a[_ngcontent-%COMP%]{animation:_ngcontent-%COMP%_spin 1s linear infinite;animation-name:_ngcontent-%COMP%_fade}"
+ },
+ {
+  "name": "keyframes (development)",
+  "input": "/* lib/x.scss */\n@keyframes spin {\n  from {\n    transform: rotate(0deg);\n  }\n  to {\n    transform: rotate(360deg);\n  }\n}\n@keyframes fade {\n  0% {\n    opacity: 0;\n  }\n  50% {\n  }\n  100% {\n    opacity: 1;\n  }\n}\n@-webkit-keyframes quoted {\n  from {\n    opacity: 0;\n  }\n}\na {\n  animation: spin 1s linear infinite;\n  animation-name: fade;\n}\n",
+  "expected": "\n@keyframes _ngcontent-%COMP%_spin {\n  from {\n    transform: rotate(0deg);\n  }\n  to {\n    transform: rotate(360deg);\n  }\n}\n@keyframes _ngcontent-%COMP%_fade {\n  0% {\n    opacity: 0;\n  }\n  50% {\n  }\n  100% {\n    opacity: 1;\n  }\n}\n@-webkit-keyframes _ngcontent-%COMP%_quoted {\n  from {\n    opacity: 0;\n  }\n}\na[_ngcontent-%COMP%] {\n  animation: _ngcontent-%COMP%_spin 1s linear infinite;\n  animation-name: _ngcontent-%COMP%_fade;\n}"
+ },
+ {
+  "name": "merging and dedupe (minified)",
+  "input": "a,b{color:red}c::-moz-placeholder{color:red}d{color:#00f}.x{margin:1px}.y{color:red;color:red!important}\n",
+  "expected": "a[_ngcontent-%COMP%], b[_ngcontent-%COMP%]{color:red}c[_ngcontent-%COMP%]::-moz-placeholder{color:red}d[_ngcontent-%COMP%]{color:#00f}.x[_ngcontent-%COMP%]{margin:1px}.y[_ngcontent-%COMP%]{color:red;color:red!important}"
+ },
+ {
+  "name": "merging and dedupe (development)",
+  "input": "/* lib/x.scss */\na {\n  color: red;\n}\nb {\n  color: red;\n}\nc::-moz-placeholder {\n  color: red;\n}\nd {\n  color: blue;\n}\nd {\n  color: blue;\n}\n.x {\n  margin: 0;\n  margin: 1px;\n}\n.y {\n  color: red;\n  color: red !important;\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  color: red;\n}\nb[_ngcontent-%COMP%] {\n  color: red;\n}\nc[_ngcontent-%COMP%]::-moz-placeholder {\n  color: red;\n}\nd[_ngcontent-%COMP%] {\n  color: blue;\n}\nd[_ngcontent-%COMP%] {\n  color: blue;\n}\n.x[_ngcontent-%COMP%] {\n  margin: 0;\n  margin: 1px;\n}\n.y[_ngcontent-%COMP%] {\n  color: red;\n  color: red !important;\n}"
+ },
+ {
+  "name": "angular selectors (minified)",
+  "input": ":host{display:block}:host(.active) .item{color:red}:host-context(.dark) h1{color:#fff}::ng-deep .mat-button{padding:0}:host ::ng-deep .x>.y{margin:0}[_ngcontent-%COMP%]{color:red}\n",
+  "expected": "[_nghost-%COMP%]{display:block}.active[_nghost-%COMP%]   .item[_ngcontent-%COMP%]{color:red}.dark[_nghost-%COMP%]   h1[_ngcontent-%COMP%], .dark   [_nghost-%COMP%]   h1[_ngcontent-%COMP%]{color:#fff}  .mat-button{padding:0}[_nghost-%COMP%]     .x>.y{margin:0}[_ngcontent-%COMP%][_ngcontent-%COMP%]{color:red}"
+ },
+ {
+  "name": "angular selectors (development)",
+  "input": "/* lib/x.scss */\n:host {\n  display: block;\n}\n:host(.active) .item {\n  color: red;\n}\n:host-context(.dark) h1 {\n  color: white;\n}\n::ng-deep .mat-button {\n  padding: 0;\n}\n:host ::ng-deep .x > .y {\n  margin: 0;\n}\n[_ngcontent-%COMP%] {\n  color: red;\n}\n",
+  "expected": "\n[_nghost-%COMP%] {\n  display: block;\n}\n.active[_nghost-%COMP%]   .item[_ngcontent-%COMP%] {\n  color: red;\n}\n.dark[_nghost-%COMP%]   h1[_ngcontent-%COMP%], .dark   [_nghost-%COMP%]   h1[_ngcontent-%COMP%] {\n  color: white;\n}\n  .mat-button {\n  padding: 0;\n}\n[_nghost-%COMP%]     .x > .y {\n  margin: 0;\n}\n[_ngcontent-%COMP%][_ngcontent-%COMP%] {\n  color: red;\n}"
+ },
+ {
+  "name": "comments (minified)",
+  "input": "a{color:red}\n/*! license: keep me */\n/** @license MIT */\n",
+  "expected": "a[_ngcontent-%COMP%]{color:red}\n\n"
+ },
+ {
+  "name": "comments (development)",
+  "input": "/* lib/x.scss */\na {\n  color: red;\n}\n/*! license: keep me */\n/** @license MIT */\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  color: red;\n}\n\n"
+ },
+ {
+  "name": "charset and import (minified)",
+  "input": "@charset \"UTF-8\";@import\"https://fonts.googleapis.com/css?family=Roboto\";@import\"theme.css\"screen;a{content:\"\\e9\"}\n",
+  "expected": "@charset \"UTF-8\";@import\"https://fonts.googleapis.com/css?family=Roboto\";@import\"theme.css\"screen;a[_ngcontent-%COMP%]{content:\"\\e9\"}"
+ },
+ {
+  "name": "charset and import (development)",
+  "input": "@charset \"UTF-8\";\n@import \"https://fonts.googleapis.com/css?family=Roboto\";\n@import \"theme.css\" screen;\n\n/* lib/x.scss */\na {\n  content: \"\\e9\";\n}\n",
+  "expected": "@charset \"UTF-8\";\n@import \"https://fonts.googleapis.com/css?family=Roboto\";\n@import \"theme.css\" screen;\n\n\na[_ngcontent-%COMP%] {\n  content: \"\\e9\";\n}"
+ },
+ {
+  "name": "attribute selectors (minified)",
+  "input": "a[href^=http],a[target=_blank i],[data-x=\"a b\"],[data-y=\"1\"]{color:red}input[type=checkbox]:checked+label:before{content:\"\"}\n",
+  "expected": "a[href^=http][_ngcontent-%COMP%], a[target=_blank i][_ngcontent-%COMP%], [data-x=\"a b\"][_ngcontent-%COMP%], [data-y=\"1\"][_ngcontent-%COMP%]{color:red}input[type=checkbox][_ngcontent-%COMP%]:checked + label[_ngcontent-%COMP%]:before{content:\"\"}"
+ },
+ {
+  "name": "attribute selectors (development)",
+  "input": "/* lib/x.scss */\na[href^=http],\na[target=_blank i],\n[data-x=\"a b\"],\n[data-y=\"1\"] {\n  color: red;\n}\ninput[type=checkbox]:checked + label::before {\n  content: \"\";\n}\n",
+  "expected": "\na[href^=http][_ngcontent-%COMP%], \na[target=_blank i][_ngcontent-%COMP%], \n[data-x=\"a b\"][_ngcontent-%COMP%], \n[data-y=\"1\"][_ngcontent-%COMP%] {\n  color: red;\n}\ninput[type=checkbox][_ngcontent-%COMP%]:checked    + label[_ngcontent-%COMP%]::before {\n  content: \"\";\n}"
+ },
+ {
+  "name": "empty and important (minified)",
+  "input": "b{color:red!important;margin:0!important}@page :first{margin:1in}\n",
+  "expected": "b[_ngcontent-%COMP%]{color:red!important;margin:0!important}@page :first{margin:1in}"
+ },
+ {
+  "name": "empty and important (development)",
+  "input": "/* lib/x.scss */\na {\n}\nb {\n  color: red !important;\n  margin: 0 !important;\n}\n@media print {\n  c {\n  }\n}\n@page :first {\n  margin: 1in;\n}\n@font-face {\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n}\nb[_ngcontent-%COMP%] {\n  color: red !important;\n  margin: 0 !important;\n}\n@media print {\n  c[_ngcontent-%COMP%] {\n  }\n}\n@page :first {\n  margin: 1in;\n}\n@font-face {\n}"
+ },
+ {
+  "name": "whitespace in values (minified)",
+  "input": "a{grid-template-areas:\"header header\" \"sidebar main\";grid-template-columns:repeat(2,1fr);font-family:Times New Roman,serif;margin:-1px -2px;width:calc(100% - var(--a, 10px))}\n",
+  "expected": "a[_ngcontent-%COMP%]{grid-template-areas:\"header header\" \"sidebar main\";grid-template-columns:repeat(2,1fr);font-family:Times New Roman,serif;margin:-1px -2px;width:calc(100% - var(--a, 10px))}"
+ },
+ {
+  "name": "whitespace in values (development)",
+  "input": "/* lib/x.scss */\na {\n  grid-template-areas: \"header header\" \"sidebar main\";\n  grid-template-columns: repeat(2, 1fr);\n  font-family: Times New Roman, serif;\n  margin: -1px -2px;\n  width: calc(100% - var(--a, 10px));\n}\n",
+  "expected": "\na[_ngcontent-%COMP%] {\n  grid-template-areas: \"header header\" \"sidebar main\";\n  grid-template-columns: repeat(2, 1fr);\n  font-family: Times New Roman, serif;\n  margin: -1px -2px;\n  width: calc(100% - var(--a, 10px));\n}"
+ },
+ {
+  "name": "angular 1 (minified)",
+  "input": ":host{display:block}\n",
+  "expected": "[_nghost-%COMP%]{display:block}"
+ },
+ {
+  "name": "angular 1 (development)",
+  "input": "/* lib/x.scss */\n:host {\n  display: block;\n}\n",
+  "expected": "\n[_nghost-%COMP%] {\n  display: block;\n}"
+ },
+ {
+  "name": "angular 2 (minified)",
+  "input": ":host(.active)>.item:hover,:host-context(.dark) .x{color:red}\n",
+  "expected": ".active[_nghost-%COMP%] > .item[_ngcontent-%COMP%]:hover, .dark[_nghost-%COMP%]   .x[_ngcontent-%COMP%], .dark   [_nghost-%COMP%]   .x[_ngcontent-%COMP%]{color:red}"
+ },
+ {
+  "name": "angular 2 (development)",
+  "input": "/* lib/x.scss */\n:host(.active) > .item:hover,\n:host-context(.dark) .x {\n  color: rgb(255, 0, 0);\n}\n",
+  "expected": "\n.active[_nghost-%COMP%]    > .item[_ngcontent-%COMP%]:hover, \n.dark[_nghost-%COMP%]   .x[_ngcontent-%COMP%], .dark   [_nghost-%COMP%]   .x[_ngcontent-%COMP%] {\n  color: rgb(255, 0, 0);\n}"
+ },
+ {
+  "name": "angular 3 (minified)",
+  "input": ":host ::ng-deep .inner{margin:0}\n",
+  "expected": "[_nghost-%COMP%]     .inner{margin:0}"
+ },
+ {
+  "name": "angular 3 (development)",
+  "input": "/* lib/x.scss */\n:host ::ng-deep .inner {\n  margin: 0px 0px 0px 0px;\n}\n",
+  "expected": "\n[_nghost-%COMP%]     .inner {\n  margin: 0px 0px 0px 0px;\n}"
+ },
+ {
+  "name": "angular 4 (minified)",
+  "input": "::ng-deep body .x{padding:0}\n",
+  "expected": "body .x{padding:0}"
+ },
+ {
+  "name": "angular 4 (development)",
+  "input": "/* lib/x.scss */\n::ng-deep body .x {\n  padding: 0;\n}\n",
+  "expected": "\n  body .x {\n  padding: 0;\n}"
+ },
+ {
+  "name": "angular 5 (minified)",
+  "input": ":host-context(.a,.b){color:#00f}\n",
+  "expected": ".a[_nghost-%COMP%], .a   [_nghost-%COMP%], .b[_nghost-%COMP%], .b   [_nghost-%COMP%]{color:#00f}"
+ },
+ {
+  "name": "angular 5 (development)",
+  "input": "/* lib/x.scss */\n:host-context(.a, .b) {\n  color: blue;\n}\n",
+  "expected": "\n.a[_nghost-%COMP%], .a   [_nghost-%COMP%], .b[_nghost-%COMP%], .b   [_nghost-%COMP%] {\n  color: blue;\n}"
+ },
+ {
+  "name": "angular 6 (minified)",
+  "input": "@media(min-width:100px){:host .a+.b~.c{color:red}}\n",
+  "expected": "@media(min-width:100px){[_nghost-%COMP%]   .a[_ngcontent-%COMP%] + .b[_ngcontent-%COMP%] ~ .c[_ngcontent-%COMP%]{color:red}}"
+ },
+ {
+  "name": "angular 6 (development)",
+  "input": "/* lib/x.scss */\n@media (min-width: 100px) {\n  :host .a + .b ~ .c {\n    color: #ff0000;\n  }\n}\n",
+  "expected": "\n@media (min-width: 100px) {\n  [_nghost-%COMP%]   .a[_ngcontent-%COMP%]    + .b[_ngcontent-%COMP%]    ~ .c[_ngcontent-%COMP%] {\n    color: #ff0000;\n  }\n}"
+ },
+ {
+  "name": "angular 7 (minified)",
+  "input": "@supports (display: grid){.grid>*{display:grid}}\n",
+  "expected": "@supports (display: grid){.grid[_ngcontent-%COMP%] > *[_ngcontent-%COMP%]{display:grid}}"
+ },
+ {
+  "name": "angular 7 (development)",
+  "input": "/* lib/x.scss */\n@supports (display: grid) {\n  .grid > * {\n    display: grid;\n  }\n}\n",
+  "expected": "\n@supports (display: grid) {\n  .grid[_ngcontent-%COMP%]    > *[_ngcontent-%COMP%] {\n    display: grid;\n  }\n}"
+ },
+ {
+  "name": "angular 8 (minified)",
+  "input": "@keyframes spin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}\n",
+  "expected": "@keyframes _ngcontent-%COMP%_spin{0%{transform:rotate(0)}to{transform:rotate(360deg)}}"
+ },
+ {
+  "name": "angular 8 (development)",
+  "input": "/* lib/x.scss */\n@keyframes spin {\n  from {\n    transform: rotate(0deg);\n  }\n  to {\n    transform: rotate(360deg);\n  }\n}\n",
+  "expected": "\n@keyframes _ngcontent-%COMP%_spin {\n  from {\n    transform: rotate(0deg);\n  }\n  to {\n    transform: rotate(360deg);\n  }\n}"
+ },
+ {
+  "name": "angular 9 (minified)",
+  "input": ".a:before{content:\"a, b { }\"}\n",
+  "expected": ".a[_ngcontent-%COMP%]:before{content:\"a, b { }\"}"
+ },
+ {
+  "name": "angular 9 (development)",
+  "input": "/* lib/x.scss */\n.a::before {\n  content: \"a, b { }\";\n}\n",
+  "expected": "\n.a[_ngcontent-%COMP%]::before {\n  content: \"a, b { }\";\n}"
+ },
+ {
+  "name": "angular 10 (minified)",
+  "input": ".list li:not(.x):nth-child(odd){color:red}\n",
+  "expected": ".list[_ngcontent-%COMP%]   li[_ngcontent-%COMP%]:not(.x):nth-child(odd){color:red}"
+ },
+ {
+  "name": "angular 10 (development)",
+  "input": "/* lib/x.scss */\n.list li:not(.x):nth-child(2n+1) {\n  color: red;\n}\n",
+  "expected": "\n.list[_ngcontent-%COMP%]   li[_ngcontent-%COMP%]:not(.x):nth-child(2n+1) {\n  color: red;\n}"
+ },
+ {
+  "name": "angular 11 (minified)",
+  "input": ":where(.a,.b) :is(.c,.d){color:red}\n",
+  "expected": ":where(.a[_ngcontent-%COMP%], .b[_ngcontent-%COMP%])   :is(.c[_ngcontent-%COMP%], .d[_ngcontent-%COMP%]){color:red}"
+ },
+ {
+  "name": "angular 11 (development)",
+  "input": "/* lib/x.scss */\n:where(.a, .b) :is(.c, .d) {\n  color: red;\n}\n",
+  "expected": "\n:where(.a[_ngcontent-%COMP%], .b[_ngcontent-%COMP%])   :is(.c[_ngcontent-%COMP%], .d[_ngcontent-%COMP%]) {\n  color: red;\n}"
+ },
+ {
+  "name": "angular 12 (minified)",
+  "input": "[dir=rtl] .x[data-a=\"b c\"]{color:red}\n",
+  "expected": "[dir=rtl][_ngcontent-%COMP%]   .x[data-a=\"b c\"][_ngcontent-%COMP%]{color:red}"
+ },
+ {
+  "name": "angular 12 (development)",
+  "input": "/* lib/x.scss */\n[dir=rtl] .x[data-a=\"b c\"] {\n  color: red;\n}\n",
+  "expected": "\n[dir=rtl][_ngcontent-%COMP%]   .x[data-a=\"b c\"][_ngcontent-%COMP%] {\n  color: red;\n}"
+ },
+ {
+  "name": "angular 13 (minified)",
+  "input": "@layer base{.a{color:red}}\n",
+  "expected": "@layer base{.a[_ngcontent-%COMP%]{color:red}}"
+ },
+ {
+  "name": "angular 13 (development)",
+  "input": "/* lib/x.scss */\n@layer base {\n  .a {\n    color: red;\n  }\n}\n",
+  "expected": "\n@layer base {\n  .a[_ngcontent-%COMP%] {\n    color: red;\n  }\n}"
+ },
+ {
+  "name": "angular 14 (minified)",
+  "input": "@container (min-width: 400px){.card{display:flex}}\n",
+  "expected": "@container (min-width: 400px){.card[_ngcontent-%COMP%]{display:flex}}"
+ },
+ {
+  "name": "angular 14 (development)",
+  "input": "/* lib/x.scss */\n@container (min-width: 400px) {\n  .card {\n    display: flex;\n  }\n}\n",
+  "expected": "\n@container (min-width: 400px) {\n  .card[_ngcontent-%COMP%] {\n    display: flex;\n  }\n}"
+ },
+ {
+  "name": "angular 15 (minified)",
+  "input": ".a{.b{color:red}&:hover{color:#00f}}\n",
+  "expected": ".a[_ngcontent-%COMP%]{.b[_ngcontent-%COMP%]{color:red}&[_ngcontent-%COMP%]:hover{color:#00f}}"
+ },
+ {
+  "name": "angular 15 (development)",
+  "input": "/* lib/x.scss */\n.a {\n  & .b {\n    color: red;\n  }\n  &:hover {\n    color: blue;\n  }\n}\n",
+  "expected": "\n.a[_ngcontent-%COMP%] {\n  &   .b[_ngcontent-%COMP%] {\n    color: red;\n  }\n  &[_ngcontent-%COMP%]:hover {\n    color: blue;\n  }\n}"
+ },
+ {
+  "name": "angular 16 (minified)",
+  "input": "@font-face{font-family:X;src:url(x.woff2) format(\"woff2\");unicode-range:U+0000-00FF}\n",
+  "expected": "@font-face{font-family:X;src:url(x.woff2) format(\"woff2\");unicode-range:U+0000-00FF}"
+ },
+ {
+  "name": "angular 16 (development)",
+  "input": "/* lib/x.scss */\n@font-face {\n  font-family: \"X\";\n  src: url(x.woff2) format(\"woff2\");\n  unicode-range: U+0000-00FF;\n}\n",
+  "expected": "\n@font-face {\n  font-family: \"X\";\n  src: url(x.woff2) format(\"woff2\");\n  unicode-range: U+0000-00FF;\n}"
+ },
+ {
+  "name": "angular 17 (minified)",
+  "input": ".a>.b~.c+.d .e{color:red}\n",
+  "expected": ".a[_ngcontent-%COMP%] > .b[_ngcontent-%COMP%] ~ .c[_ngcontent-%COMP%] + .d[_ngcontent-%COMP%]   .e[_ngcontent-%COMP%]{color:red}"
+ },
+ {
+  "name": "angular 17 (development)",
+  "input": "/* lib/x.scss */\n.a > .b ~ .c + .d .e {\n  color: red;\n}\n",
+  "expected": "\n.a[_ngcontent-%COMP%]    > .b[_ngcontent-%COMP%]    ~ .c[_ngcontent-%COMP%]    + .d[_ngcontent-%COMP%]   .e[_ngcontent-%COMP%] {\n  color: red;\n}"
+ },
+ {
+  "name": "angular 18 (minified)",
+  "input": ":host:hover{color:red}\n",
+  "expected": "[_nghost-%COMP%]:hover{color:red}"
+ },
+ {
+  "name": "angular 18 (development)",
+  "input": "/* lib/x.scss */\n:host:hover {\n  color: red;\n}\n",
+  "expected": "\n[_nghost-%COMP%]:hover {\n  color: red;\n}"
+ },
+ {
+  "name": "angular 19 (minified)",
+  "input": ":host(:not(.x)) .y{color:red}\n",
+  "expected": "[_nghost-%COMP%]:not(.x)   .y[_ngcontent-%COMP%]{color:red}"
+ },
+ {
+  "name": "angular 19 (development)",
+  "input": "/* lib/x.scss */\n:host(:not(.x)) .y {\n  color: red;\n}\n",
+  "expected": "\n[_nghost-%COMP%]:not(.x)   .y[_ngcontent-%COMP%] {\n  color: red;\n}"
+ },
+ {
+  "name": "angular 20 (minified)",
+  "input": "@scope(.card)to (.content){img{border:1px solid black}}\n",
+  "expected": "@scope(.card)to (.content){img[_ngcontent-%COMP%]{border:1px solid black}}"
+ },
+ {
+  "name": "angular 20 (development)",
+  "input": "/* lib/x.scss */\n@scope (.card) to (.content) {\n  img {\n    border: 1px solid black;\n  }\n}\n",
+  "expected": "\n@scope (.card) to (.content) {\n  img[_ngcontent-%COMP%] {\n    border: 1px solid black;\n  }\n}"
+ },
+ {
+  "name": "angular 21 (minified)",
+  "input": "@page :first{margin:1in}\n",
+  "expected": "@page :first{margin:1in}"
+ },
+ {
+  "name": "angular 21 (development)",
+  "input": "/* lib/x.scss */\n@page :first {\n  margin: 1in;\n}\n",
+  "expected": "\n@page :first {\n  margin: 1in;\n}"
+ },
+ {
+  "name": "angular 22 (minified)",
+  "input": ".x{--foo: { a: b };color:var(--foo, red)}\n",
+  "expected": ".x[_ngcontent-%COMP%]{--foo[_ngcontent-%COMP%]: { a: b };color:var(--foo, red)}"
+ },
+ {
+  "name": "angular 22 (development)",
+  "input": "/* lib/x.scss */\n.x {\n  --foo: { a: b };\n  color: var(--foo, red);\n}\n",
+  "expected": "\n.x[_ngcontent-%COMP%] {\n  --foo[_ngcontent-%COMP%]: { a: b };\n  color: var(--foo, red);\n}"
+ }
+]
