@@ -48,8 +48,15 @@ Future<int> runServe(List<String> args) async {
 
   final StyleOptions styles;
   try {
+    final configurations = parseConfigurations(o.configurations);
     styles = loadStyleOptions(root,
-        inlineStyleLanguage: o.inlineStyleLanguage, includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths);
+        inlineStyleLanguage: o.inlineStyleLanguage,
+        includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths,
+        // Like `ng serve`, which builds with the `development` configuration
+        // by default.
+        configurations: configurations.isEmpty ? const ['development'] : configurations,
+        optimization: o.optimization,
+        sourceMap: o.sourceMap);
   } on FormatException catch (e) {
     return _fail(e.message);
   }

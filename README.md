@@ -163,7 +163,8 @@ class TaskList {
 ```sh
 dart pub global activate --source path .   # or add ngx_next as a dev dependency
 ngx build            # compile all components into *.ngx.dart
-ngx watch            # incremental rebuilds
+ngx build -c production   # minified stylesheets (see Styles)
+ngx watch            # incremental rebuilds (development configuration: stylesheet source maps)
 ngx clean            # remove generated files
 ```
 
@@ -223,6 +224,51 @@ Options go in `ngx.json` at the package root (names of the CLI's `angular.json` 
 ```
 
 `ngx new my_app --style scss` (or `sass`) creates a project set up this way.
+
+#### Minification and source maps
+
+Stylesheets can be minified and source-mapped as the Angular CLI does with esbuild, by an in-process port of
+esbuild 0.28.2's CSS pipeline ([lib/src/third_party/esbuild_css](lib/src/third_party/esbuild_css/README.md); its
+output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material themes). The options are the CLI's:
+
+```json
+{
+  "optimization": { "styles": { "minify": true, "removeSpecialComments": true, "inlineCritical": false } },
+  "sourceMap": { "styles": true, "hidden": false, "vendor": false, "sourcesContent": true },
+  "configurations": {
+    "production": { "optimization": true, "sourceMap": false },
+    "development": { "optimization": false, "sourceMap": true }
+  }
+}
+```
+
+- `optimization` is `true`/`false` or an object (`styles` is `true`/`false` or `{minify, removeSpecialComments,
+  inlineCritical}`; `scripts` and `fonts` are accepted and ignored), `sourceMap` is `true`/`false` or
+  `{styles, hidden, vendor, sourcesContent}` (`scripts` is ignored); both default to `false`, so a plain `ngx build`
+  writes the stylesheets as compiled. (The CLI defaults `optimization` to `true`.)
+- Configurations: `ngx build|watch|serve -c production` (or `--configuration=a,b`, applied in order) apply
+  `configurations.<name>` over the top-level options, like `angular.json` target configurations. `production`
+  (minified, no source maps) and `development` (source maps, not minified) are built in unless `ngx.json` defines
+  them. `ngx watch` and `ngx serve` use `development` by default, `ngx build` no configuration.
+  `--[no-]optimization` and `--[no-]source-map` override everything.
+- **Minification** (`minify`) applies to component stylesheets before view encapsulation (ShadowCss handles the
+  minified CSS exactly like Angular's) and to global stylesheets. Legal comments (`/*! ... */`, `@license`) move to
+  the end of component stylesheets; in global stylesheets they stay in place, or are removed with
+  `removeSpecialComments`, as in the CLI. CSS syntax warnings of the minifier are reported.
+- **Source maps** (`sourceMap.styles`): component stylesheets get an inline `data:` URL map (they are inlined into
+  the generated code; the CLI links a file), global stylesheets a `web/styles.css.map` file linked by a
+  `sourceMappingURL` comment, which `ngx serve` serves at `/styles.css.map`. Maps go through Sass (`@use`
+  partials, modules) to the sources, which are package-relative (`lib/card.scss`, `web/styles.scss`, inline styles
+  as `lib/card.dart?class=Card&order=0`, other Dart packages as `packages/<name>/...`; never absolute paths), with
+  their contents unless `sourcesContent: false`. `hidden` drops the comment of global stylesheets and the maps of
+  component stylesheets (as the CLI does). `vendor`: third-party stylesheets (in `node_modules` or other Dart
+  packages) are mapped through their own `sourceMappingURL` maps only with `vendor: true`, and are otherwise listed
+  in the map's `x_google_ignoreList` (the CLI applies `vendor` to script maps only).
+- Not minifying, the stylesheets are printed like the CLI's development builds (esbuild's formatting, with a
+  `/* lib/card.scss */` file comment).
+- `inlineCritical` is accepted but has no effect yet: critical CSS inlining (Beasties) needs a generated
+  `index.html`, which ngx does not produce.
+- Processed stylesheets are cached like compiled ones: a no-op build processes nothing.
 
 ### Bootstrap in the browser
 
@@ -335,6 +381,8 @@ Done or mostly done:
       `@defer`) and event replay (`withEventReplay()`); i18n hydration and dart2wasm are not supported yet
 - [x] SCSS / Sass component and global stylesheets (Angular CLI importers, `inlineStyleLanguage`,
       `stylePreprocessorOptions`), compiled in process by a Dart Sass port
+- [x] Stylesheet minification and source maps (`optimization.styles`, `sourceMap`, `-c production|development`) by
+      a port of esbuild's CSS minifier; critical CSS inlining is not supported yet
 - [x] Animations: `animate.enter` / `animate.leave` (removal deferred until leave animations end), and legacy
       `@angular/animations` triggers (`[@trigger]`, `(@trigger.done)`, `[@.disabled]`, `AnimationBuilder`) with
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`

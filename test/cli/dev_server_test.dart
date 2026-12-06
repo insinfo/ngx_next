@@ -7,6 +7,8 @@ import 'package:ngx_next/src/cli/serve/build_step.dart';
 import 'package:ngx_next/src/cli/serve/client_script.dart';
 import 'package:ngx_next/src/cli/serve/dev_server.dart';
 import 'package:ngx_next/src/cli/serve/diagnostics.dart';
+import 'package:ngx_next/src/cli/serve/stylesheets.dart';
+import 'package:ngx_next/src/compiler/styles/style_options.dart';
 import 'package:test/test.dart';
 
 import 'serve_test_utils.dart';
@@ -23,13 +25,14 @@ void main() {
   /// the file watcher spell it (platform separators).
   String p(String rel) => normalizePath('$root/$rel');
 
-  Future<void> startServer({bool watch = false}) async {
+  Future<void> startServer({bool watch = false, StyleOptions? styles}) async {
     server = DevServer(
       config: ServeConfig(root: root, webDir: p('web'), entry: p('web/main.dart'), host: '127.0.0.1', port: 0),
       buildStep: build,
       compiler: compiler,
       logger: const ServeLogger(quiet: true),
       watch: watch,
+      stylesheets: styles == null ? null : DevStylesheets(root: root, webDir: p('web'), options: styles),
     );
     url = await server.start();
   }
@@ -356,6 +359,38 @@ void main() {
       expect((await httpGet(url.replace(path: '/sub/legacy.css'))).body, '.legacy {\n  c: d;\n}');
       // A real CSS file wins.
       expect((await httpGet(url.replace(path: '/styles.css'))).body, 'body { color: red; }\n');
+    });
+
+    test('source maps (development): /x.css links /x.css.map, which is served', () async {
+      write('web/_vars.scss', r'$c: red;');
+      write('web/theme.scss', "@use 'vars';\nbody { color: vars.\$c; }\n");
+      write('web/cmp.scss', '.cmp { a: b; }\n');
+      await startServer(styles: StyleOptions(sassPath: '', sourceMap: true));
+      final css = await httpGet(url.replace(path: '/theme.css'));
+      expect(css.body, '/* web/theme.scss */\nbody {\n  color: red;\n}\n/*# sourceMappingURL=theme.css.map */\n');
+      final map = await httpGet(url.replace(path: '/theme.css.map'));
+      expect(map.status, 200);
+      expect(map.headers.value('content-type'), 'application/json; charset=utf-8');
+      final json = jsonDecode(map.body) as Map<String, Object?>;
+      expect(json['sources'], ['web/theme.scss', 'web/_vars.scss']);
+      expect(json['sourcesContent'], ["@use 'vars';\nbody { color: vars.\$c; }\n", r'$c: red;']);
+      // Requested before its stylesheet.
+      final cmpMap = await httpGet(url.replace(path: '/cmp.scss.map'));
+      expect(cmpMap.status, 404, reason: 'only .css URLs have maps');
+      expect((await httpGet(url.replace(path: '/missing.css.map'))).status, 404);
+
+      // An edit updates both.
+      write('web/_vars.scss', r'$c: blue;');
+      await server.onChanges({p('web/_vars.scss')});
+      expect((await httpGet(url.replace(path: '/theme.css'))).body, contains('color: blue;'));
+      expect((await httpGet(url.replace(path: '/theme.css.map'))).body, contains(r'$c: blue;'));
+    });
+
+    test('hidden source maps are served without the sourceMappingURL comment; minified', () async {
+      write('web/theme.scss', 'body { color: #ff0000; }\n');
+      await startServer(styles: StyleOptions(sassPath: '', sourceMap: true, sourceMapHidden: true, minify: true));
+      expect((await httpGet(url.replace(path: '/theme.css'))).body, 'body{color:red}\n');
+      expect((await httpGet(url.replace(path: '/theme.css.map'))).status, 200);
     });
   });
 }

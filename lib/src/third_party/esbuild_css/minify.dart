@@ -23,8 +23,10 @@ final class CssMinifyOptions {
     this.legalComments = LegalComments.endOfFile,
     this.sourceMap = false,
     this.inputSourceMap,
+    this.loadSourceMap,
     this.sourcePath = '',
     this.isThirdParty = false,
+    this.fileComment,
   });
 
   final bool minifySyntax;
@@ -41,16 +43,28 @@ final class CssMinifyOptions {
   /// are composed through it like esbuild does.
   final InputSourceMap? inputSourceMap;
 
+  /// Loads the map named by the stylesheet's `/*# sourceMappingURL=... */`
+  /// comment when there is no [inputSourceMap] (esbuild's bundler
+  /// `extractSourceMapFromComment`); returns null to ignore it.
+  final InputSourceMap? Function(String url)? loadSourceMap;
+
   /// The package path of a stylesheet under `node_modules` (e.g.
   /// `bootstrap/dist/css/bootstrap.css`), used to attribute end-of-file
   /// legal comments like esbuild's "Bundled license information" block; empty
   /// for first-party stylesheets.
   final String sourcePath;
   final bool isThirdParty;
+
+  /// The stylesheet's path as esbuild's bundler names it in the
+  /// `/* path */` comment it prints before each file's rules when not
+  /// minifying whitespace (its "pretty path", relative to the working
+  /// directory); null: no comment.
+  final String? fileComment;
 }
 
 final class CssMinifyResult {
-  CssMinifyResult(this.css, this.mappings, this.names, this.messages);
+  CssMinifyResult(this.css, this.mappings, this.names, this.messages,
+      [this.inputSourceMap]);
 
   /// The minified CSS. It ends with a newline unless empty, like esbuild.
   final String css;
@@ -60,6 +74,10 @@ final class CssMinifyResult {
   final String? mappings;
   final List<String> names;
   final List<LogMessage> messages;
+
+  /// The input source map [mappings] were composed with (the given one or
+  /// the one loaded through [CssMinifyOptions.loadSourceMap]), if any.
+  final InputSourceMap? inputSourceMap;
 }
 
 CssMinifyResult minifyCss(String source,
@@ -141,14 +159,30 @@ CssMinifyResult minifyCss(String source,
     printer.printAst([Rule(0, rule)], ast.importRecords, ast.symbols);
   }
 
+  // The bundler's file comment (`newlineBeforeComment` after the prefix).
+  if (!options.minifyWhitespace && options.fileComment != null) {
+    printer.write('${printer.css.isEmpty ? '' : '\n'}/* ${options.fileComment} */\n');
+  }
+
+  // The mappings of the file start after the prefix.
+  final prefix = printer.css;
   ChunkBuilder? builder;
+  InputSourceMap? inputSourceMap;
   if (options.sourceMap) {
-    builder = ChunkBuilder(lineStarts(source), options.inputSourceMap);
+    inputSourceMap = options.inputSourceMap;
+    if (inputSourceMap == null && ast.sourceMapComment != null) {
+      inputSourceMap = options.loadSourceMap?.call(ast.sourceMapComment!);
+    }
+    builder = ChunkBuilder(lineStarts(source), inputSourceMap);
     printer.builder = builder;
   }
   printer.printAst(rules, ast.importRecords, ast.symbols);
-  final mappings = builder?.generate();
+  var mappings = builder?.generate();
   printer.builder = null;
+  if (mappings != null && mappings.isNotEmpty && prefix.isNotEmpty) {
+    final lines = lineStarts(prefix);
+    mappings = shiftMappings(mappings, lines.length - 1, prefix.length - lines.last);
+  }
 
   // Make sure the file ends with a newline.
   var css = printer.css;
@@ -183,8 +217,8 @@ CssMinifyResult minifyCss(String source,
     css = out.toString();
   }
 
-  return CssMinifyResult(
-      css, mappings, builder?.names ?? const [], log.messages);
+  return CssMinifyResult(css, mappings, builder?.names ?? const [],
+      log.messages, inputSourceMap);
 }
 
 /// Serializes a version 3 source map like esbuild (`sources`,

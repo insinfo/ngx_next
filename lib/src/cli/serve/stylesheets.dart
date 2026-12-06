@@ -10,6 +10,10 @@
 //
 // Every compiled stylesheet is tracked with the files it read, so a change
 // to it or to any partial it loads recompiles it and hot-swaps its URL.
+//
+// With stylesheet source maps (`sourceMap.styles`, on in the default
+// `development` configuration), the map of the stylesheet at `/x.css` is
+// served at `/x.css.map`, which the CSS links unless `sourceMap.hidden`.
 import 'dart:io';
 
 import '../../compiler/ngx/program.dart' show PackageResolver, ProgramError;
@@ -30,7 +34,10 @@ class _Served {
 class DevStylesheets {
   DevStylesheets({required this.root, required this.webDir, StyleOptions? options}) {
     compiler = StylesheetCompiler(
-        options: options, workspaceRoot: root, packageResolver: (uri) => _packages?.resolve(uri));
+        options: options,
+        workspaceRoot: root,
+        packageResolver: (uri) => _packages?.resolve(uri),
+        packageUrlFor: (uri) => _packages?.canonicalize(uri));
   }
 
   /// Absolute package root and served directory (normalized paths).
@@ -87,8 +94,10 @@ class DevStylesheets {
   }
 
   /// The compiled CSS for URL [urlPath], or null when no Sass stylesheet is
-  /// served there.
+  /// served there; for `<url>.map`, the source map of the stylesheet served
+  /// at `<url>` (when it has one).
   CompiledAsset? serve(String urlPath) {
+    if (urlPath.endsWith('.css.map')) return _serveMap(urlPath.substring(0, urlPath.length - '.map'.length));
     var served = _served[urlPath];
     final source = sourceFor(urlPath);
     if (source == null) {
@@ -96,16 +105,41 @@ class DevStylesheets {
       return null;
     }
     if (served == null || served.source != source) served = _served[urlPath] = _Served(source);
-    final result = served.result ??= _compile(source);
-    final css = result.css ??
+    final result = served.result ??= _compile(source, global: _isGlobal(urlPath, source));
+    var css = result.css ??
         '/* ngx serve: ${relativePathWithin(source, root) ?? source} failed to compile, see the error overlay. */\n';
+    if (result.css != null && result.sourceMap != null && !compiler.options.sourceMapHidden) {
+      css += linkedSourceMapComment('${urlPath.substring(urlPath.lastIndexOf('/') + 1)}.map');
+    }
     return CompiledAsset.text(css,
         contentType: contentTypeFor('x.css'), etag: '"sass-${css.length}-${css.hashCode.toRadixString(16)}"');
   }
 
-  StylesheetResult _compile(String source) {
+  CompiledAsset? _serveMap(String cssUrlPath) {
+    if (!cssUrlPath.endsWith('.css')) return null;
+    var served = _served[cssUrlPath];
+    if (served?.result == null) {
+      if (serve(cssUrlPath) == null) return null;
+      served = _served[cssUrlPath];
+    }
+    final map = served?.result?.sourceMap;
+    if (map == null) return null;
+    return CompiledAsset.text(map,
+        contentType: contentTypeFor('x.map'), etag: '"sass-map-${map.length}-${map.hashCode.toRadixString(16)}"');
+  }
+
+  /// Whether the stylesheet [source] served at [urlPath] is a global
+  /// stylesheet (`web/x.scss` at `/x.css`), else a component stylesheet
+  /// linked by external runtime styles.
+  bool _isGlobal(String urlPath, String source) =>
+      urlPath.endsWith('.css') &&
+      !urlPath.startsWith('/packages/') &&
+      isGlobalStylesheet(source) &&
+      relativePathWithin(source, webDir) != null;
+
+  StylesheetResult _compile(String source, {required bool global}) {
     final text = File(source).readAsStringSync();
-    return compiler.compileFile(source, text);
+    return compiler.compileFile(source, text, global: global);
   }
 
   /// Compiles the global stylesheets of web/ (for their diagnostics).

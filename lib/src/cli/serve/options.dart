@@ -24,6 +24,11 @@ Options:
   --style-include-path <dir>
                        Extra Sass load path; repeat for more (default:
                        ngx.json's stylePreprocessorOptions.includePaths).
+  -c, --configuration <name>[,<name>...]
+                       ngx.json configurations to apply, in order (default:
+                       development: stylesheet source maps, no minification).
+  --[no-]optimization  Minify stylesheets (optimization.styles).
+  --[no-]source-map    Generate stylesheet source maps (sourceMap.styles).
   -v, --verbose        Verbose output.
 ''';
 
@@ -51,6 +56,9 @@ class ServeOptions {
   bool help = false;
   String? inlineStyleLanguage;
   final List<String> styleIncludePaths = [];
+  final List<String> configurations = [];
+  bool? optimization;
+  bool? sourceMap;
 
   static ServeOptions parse(List<String> args) {
     final o = ServeOptions();
@@ -110,6 +118,17 @@ class ServeOptions {
           o.inlineStyleLanguage = value();
         case '--style-include-path':
           o.styleIncludePaths.add(value());
+        case '-c':
+        case '--configuration':
+          o.configurations.add(value());
+        case '--optimization':
+          o.optimization = true;
+        case '--no-optimization':
+          o.optimization = false;
+        case '--source-map':
+          o.sourceMap = true;
+        case '--no-source-map':
+          o.sourceMap = false;
         case '-v':
         case '--verbose':
           o.verbose = true;
