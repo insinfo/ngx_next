@@ -162,6 +162,16 @@ void main() {
     expect(server.diagnostics.single.location, 'lib/app.dart:${at(source, 'toggle(1)')}');
   });
 
+  test('ngx check reports the template compiler errors, multi-line messages included', () async {
+    File('$root/lib/app.dart').writeAsStringSync(source.replaceFirst('<p>{{ name() - 1 }}', '<app-missing></app-missing><p>'));
+    final result = await runCheck(BuildOptions(root: Directory(root), printDiagnostics: false), checker: TypeChecker.cfe);
+    final ng = result.diagnostics.where((d) => d.code == 'NG8001').single;
+    expect(ng.location, 'lib/app.dart:${at(File('$root/lib/app.dart').readAsStringSync(), '<app-missing>')}');
+    expect(ng.message, "'app-missing' is not a known element:");
+    expect(ng.context, contains("1. If 'app-missing' is an Angular component"));
+    expect(result.exitCode, 1);
+  });
+
   // The type errors of the error matrix, found by the Dart SDK.
   for (final checker in TypeChecker.values) {
     test('ngx check (${checker.name}) reports template type errors at the template', () async {

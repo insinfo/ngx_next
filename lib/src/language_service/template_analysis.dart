@@ -313,29 +313,6 @@ class ComponentAnalysis {
 
   // ----- coordinates --------------------------------------------------------
 
-  /// The file offset the compiler adds to template offsets when it reports
-  /// diagnostics of an inline template (`ViewGenerator._inlineBase`): the
-  /// start of the literal after its `r` prefix, quotes and the newline that
-  /// directly follows an opening triple quote. Null for external templates.
-  int? get compilerBaseOffset {
-    final off = meta.templateOffset;
-    if (!isInline || off == null) return null;
-    final src = meta.library.source;
-    var i = off;
-    if (i < src.length && (src.codeUnitAt(i) == 0x72 || src.codeUnitAt(i) == 0x52)) i++;
-    if (src.startsWith("'''", i) || src.startsWith('"""', i)) {
-      i += 3;
-      if (src.startsWith('\r\n', i)) {
-        i += 2;
-      } else if (src.startsWith('\n', i)) {
-        i += 1;
-      }
-    } else if (i < src.length) {
-      i += 1;
-    }
-    return i;
-  }
-
   LineIndex get lines => project.lineIndex(templatePath);
 
   /// Template offset of a position in [templatePath], or null when outside

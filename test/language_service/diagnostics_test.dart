@@ -159,7 +159,9 @@ class Typed {
 }
 ''');
     final result = await runCheck(BuildOptions(root: Directory(f.path('')), printDiagnostics: false), checker: TypeChecker.cfe);
-    expect(result.errors, 2, reason: result.diagnostics.join('\n'));
+    // (The fixture's other files have template errors of their own.)
+    expect(result.diagnostics.where((d) => d.file == 'lib/typed.dart'), hasLength(2),
+        reason: result.diagnostics.join('\n'));
     f.service.fileChangedOnDisk(f.path('lib/typed.dart'));
     final diagnostics = f.service.getDiagnostics(f.path('lib/typed.dart'));
     expect([for (final d in diagnostics) f.textAt('lib/typed.dart', d.range)], unorderedEquals(['toggle(1)', 'nope']));

@@ -53,11 +53,16 @@ Instead of Ivy's instruction arrays (`LView`/`TView`), each template compiles to
 **typed Dart class**. Its fields hold the DOM nodes and previous binding values, and it
 has `createView()`/`updateView()` methods. Dart's type inference gives template
 variables (`@for` items, `@if ... as x`, `@let`) their static types, so the
-Dart tools type-check templates without a separate type checker. `ngx` itself
-checks template structure (syntax, unknown elements, properties and pipes) but
-not types: type errors in template expressions are reported by `dart analyze`,
-the analysis server, `dart compile` or `ngx serve`, in the generated
-`.ngx.dart` file (see [benchmark/README.md](benchmark/README.md#what-each-tool-does)).
+Dart tools type-check templates without a separate type checker. `ngx build`
+itself checks template structure (syntax, unknown elements, properties and
+pipes) but not types: type errors in template expressions are found by the Dart
+type checker in the generated `.ngx.dart` file. The build records where each
+generated expression, binding, listener and pipe call comes from (a sidecar map
+in `.dart_tool/ngx/template_maps`, the generated code is unchanged), so
+`ngx check` (the build, then `dart analyze` or the Dart front end), `ngx serve`
+and the language server report those errors at the template, as Angular's
+`ngc` does; `dart analyze` and `dart compile` alone still report them in the
+generated file (see [benchmark/README.md](benchmark/README.md#what-each-tool-does)).
 
 The runtime ports Angular's change-detection semantics as they are:
 - the `RefreshView`/`HasChildViewsToRefresh`/`Dirty` flags;
@@ -172,6 +177,8 @@ dart pub global activate --source path .   # or add ngx_next as a dev dependency
 ngx build            # compile all components into *.ngx.dart
 ngx build -c production   # minified stylesheets (see Styles)
 ngx watch            # incremental rebuilds (development configuration: stylesheet source maps)
+ngx check            # build, then type-check with the Dart SDK: template type errors at the template
+ngx check --checker cfe   # the same with the Dart front end (faster; no lints, no web-only libraries)
 ngx clean            # remove generated files
 ```
 

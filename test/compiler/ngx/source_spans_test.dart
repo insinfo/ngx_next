@@ -226,6 +226,28 @@ class LegacyCmp {
     }
   });
 
+  test('template compiler errors are located through the escapes of the literal', () {
+    const source = r'''
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'esc-cmp', template: """
+<p (click)="go(\$event)" title="\u00e9\t"></p><x-missing></x-missing>
+""")
+class EscCmp {
+  void go(Object e) {}
+}
+''';
+    final root = setUpPackage({'lib/esc.dart': source});
+    try {
+      final diagnostics = <String>[];
+      compileAll(root, diagnostics: diagnostics);
+      final error = diagnostics.singleWhere((d) => d.contains('NG8001'));
+      expect(error, contains('lib/esc.dart:${at(source, '<x-missing>')}:'));
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
   test('recording spans does not change the generated code', () {
     // Every e2e fixture and the framework's own libraries.
     final dirs = [

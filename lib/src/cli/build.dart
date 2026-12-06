@@ -979,6 +979,15 @@ class Builder {
   }
 
   /// Rebuilds on file changes until the returned subscription is cancelled.
+  ///
+  /// The rebuilds write the template maps, but `ngx watch` runs no Dart
+  /// type checker, so it has no Dart diagnostics to map: an editor shows
+  /// the Dart analysis server's errors in the generated `.ngx.dart` files,
+  /// and `ngx check` / `ngx serve` report them at the template (the
+  /// language server shows the last ones recorded).
+  /// TODO(watch): an `ngx watch --check` mode keeping a resident type
+  /// checker (frontend_server, as `ngx serve` does) to report template type
+  /// errors at the template after each rebuild.
   StreamSubscription<FileSystemEvent> watch(void Function(BuildStats stats) onBuild) {
     final pending = <String>{};
     Timer? debounce;
