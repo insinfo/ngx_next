@@ -1,12 +1,9 @@
 // AngularDart dialect: whitespace between an inline element and
 // `<ng-content>` collapses to one space, as between inline elements
 // (ngast's whitespace minimization treats `ng-content` as inline, not as a
-// block). ngx removes it, so an icon and the projected label render
-// glued together (`<i></i>Label` instead of `<i></i> Label`). Found by the
-// e2e pilot of limitless_ui (alerts, currency and date-range inputs).
-//
-// Known bug of the compat dialect (lib/src/compat).
-@Tags(['known-bug'])
+// block), so an icon and the projected label do not render glued together
+// (`<i></i>Label` instead of `<i></i> Label`). Found by the e2e pilot of
+// limitless_ui (alerts, currency and date-range inputs).
 library;
 
 import 'package:ngx_next/compat/ngdart/angular.dart';

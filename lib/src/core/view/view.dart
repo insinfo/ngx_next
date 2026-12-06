@@ -779,16 +779,11 @@ abstract class View implements ViewRef, DestroyRef {
   @pragma('dart2js:prefer-inline')
   set container(ViewContainer? value) => _d.container = value;
 
-  void destroyInternal() {
-    if (destroyed) return;
-    _flags |= ViewFlags.destroyed;
-    _flags &= ~ViewFlags.attached;
-    final containers = _containers;
-    if (containers != null) {
-      for (final c in containers) {
-        c.destroyAll();
-      }
-    }
+  /// Destroys the components of this view, then runs the `ngOnDestroy` of
+  /// its directives, in creation order (part of [destroyInternal], after
+  /// the views of its containers are destroyed). The views of AngularDart
+  /// components override it to destroy in AngularDart's order.
+  void destroyComponentsAndDirectives() {
     final comps = _components;
     if (comps != null) {
       for (final c in comps) {
@@ -801,6 +796,19 @@ abstract class View implements ViewRef, DestroyRef {
         d.destroy();
       }
     }
+  }
+
+  void destroyInternal() {
+    if (destroyed) return;
+    _flags |= ViewFlags.destroyed;
+    _flags &= ~ViewFlags.attached;
+    final containers = _containers;
+    if (containers != null) {
+      for (final c in containers) {
+        c.destroyAll();
+      }
+    }
+    destroyComponentsAndDirectives();
     final cleanup = _cleanup;
     if (cleanup != null) {
       for (final t in cleanup) {
@@ -1556,17 +1564,23 @@ abstract class ComponentView<C> extends View {
     final slots = ref.projectableNodes;
     if (slots == null || index >= slots.length) return null;
     final nodes = slots[index];
-    return nodes.isEmpty ? null : nodes;
+    if (nodes.isEmpty) return null;
+    // The anchor of a container of the declaring view (a template or a
+    // block of the projected content) stands for the container, whose views
+    // move with it (Angular's `applyProjectionRecursive` walks projected
+    // LContainers): views created while the slot was not projected yet are
+    // attached when it is.
+    final declaration = ref.parentView;
+    if (declaration == null || declaration._containers == null) return nodes;
+    return [for (final n in nodes) viewRootItem(declaration, n)];
   }
 
   /// Appends the nodes projected into slot [index] to [parent]
   /// (Angular's `ɵɵprojection`). Returns false if the slot is empty, so
   /// generated code can render `<ng-content>` fallback content.
   bool project(Object parent, int index, [Object? before]) {
-    final slots = ref.projectableNodes;
-    if (slots == null || index >= slots.length) return false;
-    final nodes = slots[index];
-    if (nodes.isEmpty) return false;
+    final nodes = projectedNodes(index);
+    if (nodes == null) return false;
     // Hydration: the projected nodes are already in place.
     final hydration = renderer.hydration;
     if (hydration != null && hydration.projectNodes(this, nodes)) return true;
@@ -2103,6 +2117,14 @@ class NodeInjector extends Injector {
   /// Directive instances on this element, by type (filled by generated code).
   Map<Object, Object?>? _directives;
 
+  /// The classes of the directives (and component) of this element that are
+  /// injectable only "locally" (AngularDart's `Visibility.local`, set by the
+  /// code generated for AngularDart directives): by the directives of the
+  /// template declaring the element, not by lookups coming from other
+  /// templates (a component view, a dynamically created component) nor by
+  /// lookups through an `Injector` object (see [dynamicInjectorLookup]).
+  Set<Object>? localDirectiveTokens;
+
   /// The template of an `<ng-template>` (or structural directive host).
   TemplateRef<Object?>? templateRef;
 
@@ -2316,7 +2338,10 @@ class NodeInjector extends Injector {
   /// visible. [hostOnly]: the `@Host` special case, on the host element of
   /// the component view where the lookup started: only the view providers
   /// and the component are visible.
-  Object? _resolveLocal(Object token, Object? notFound, {required bool canSeeViewProviders, bool hostOnly = false}) {
+  ///
+  /// [hideLocal]: the [localDirectiveTokens] are not visible.
+  Object? _resolveLocal(Object token, Object? notFound,
+      {required bool canSeeViewProviders, bool hostOnly = false, bool hideLocal = false}) {
     final cmp = componentRef;
     if (!hostOnly) {
       if (token == ElementRef) return ElementRef<Object>(element);
@@ -2344,6 +2369,7 @@ class NodeInjector extends Injector {
       final i = providers.indexOf(token, canSeeViewProviders ? 0 : view, hostOnly ? view : providers.length);
       if (i >= 0) return _provider(i);
     }
+    if (hideLocal && localDirectiveTokens!.contains(token)) return notFound;
     if (cmp != null && token == cmp.def.type) return cmp.instance;
     if (hostOnly) return notFound;
     final dirs = _directives;
@@ -2377,11 +2403,36 @@ class NodeInjector extends Injector {
 /// directive or a provider is created.
 bool _includeViewProviders = true;
 
+/// Whether the next element-injector lookup is made through an `Injector`
+/// object rather than by the creation of a directive (see
+/// [dynamicInjectorLookup]).
+bool _dynamicLookup = false;
+
+/// Runs [lookup], an element-injector lookup made through an `Injector`
+/// object (AngularDart's `ElementInjector.get`): the
+/// [NodeInjector.localDirectiveTokens] are not visible to it. The lookups
+/// it triggers (the dependencies of the directives it creates) see them as
+/// usual.
+T dynamicInjectorLookup<T>(T Function() lookup) {
+  final previous = _dynamicLookup;
+  _dynamicLookup = true;
+  try {
+    return lookup();
+  } finally {
+    _dynamicLookup = previous;
+  }
+}
+
 /// Walks the element injectors from [start] (a [NodeInjector] or an
 /// [EmbeddedViewInjector]), then the embedded-view injectors and the
 /// environment injector (Angular's `getOrCreateInjectable`).
 Object? _lookupFromElement(Injector start, Object token, Object? notFound,
     {required bool self, required bool skipSelf, required bool host}) {
+  final dynamicLookup = _dynamicLookup;
+  _dynamicLookup = false;
+  // The template declaring the first element of the lookup (see
+  // [NodeInjector.localDirectiveTokens]), computed when needed.
+  NodeInjector? first;
   NodeInjector? previous;
   NodeInjector? hostBoundary;
   var boundaryKnown = false;
@@ -2390,6 +2441,7 @@ Object? _lookupFromElement(Injector start, Object token, Object? notFound,
   var skip = skipSelf;
   while (true) {
     if (current is NodeInjector) {
+      first ??= current;
       if (host && !boundaryKnown) {
         boundaryKnown = true;
         hostBoundary = current._declarationHost;
@@ -2401,7 +2453,10 @@ Object? _lookupFromElement(Injector start, Object token, Object? notFound,
             ? current.componentRef != null && _includeViewProviders
             : identical(previous._declarationHost, current);
         final hostOnly = host && identical(current, hostBoundary);
-        final v = current._resolveLocal(token, _sentinel, canSeeViewProviders: canSeeViewProviders, hostOnly: hostOnly);
+        final hideLocal = current.localDirectiveTokens != null &&
+            (dynamicLookup || !identical(current._declarationHost, first._declarationHost));
+        final v = current._resolveLocal(token, _sentinel,
+            canSeeViewProviders: canSeeViewProviders, hostOnly: hostOnly, hideLocal: hideLocal);
         if (!identical(v, _sentinel)) return v;
         if (self || hostOnly) return notFound;
       } else if (self) {

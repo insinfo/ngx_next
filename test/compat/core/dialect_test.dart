@@ -3,7 +3,7 @@
 // rendered with ngx_next's TestBed against the server DOM, next to
 // Angular-style (v22) components.
 import 'package:ngx_next/compat/ngdart/angular.dart';
-import 'package:ngx_next/core.dart' as ng show EnvironmentInjector;
+import 'package:ngx_next/core.dart' as ng show EnvironmentInjector, ExpressionChangedAfterItHasBeenCheckedError, Injector;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
@@ -97,6 +97,249 @@ class HostComp {
   FlagDir? flag;
 }
 
+// ----- static queries -----
+
+@Directive(selector: '[marker]')
+class Marker {}
+
+@Component(
+  selector: 'content-reader',
+  template: '<ng-content></ng-content>',
+)
+class ContentReader implements OnInit {
+  @ContentChild(Marker)
+  Marker? marker;
+
+  @ContentChildren(Marker)
+  List<Marker>? markers;
+
+  bool markerInInit = false;
+  int? markersInInit;
+
+  @override
+  void ngOnInit() {
+    markerInInit = marker != null;
+    markersInInit = markers?.length;
+  }
+}
+
+@Component(
+  selector: 'static-queries',
+  template: '''
+    <template #tpl>text</template>
+    <span #direct></span>
+    <template [ngIf]="show"><span #nested></span></template>
+    <content-reader id="static"><i marker></i><i marker></i></content-reader>
+    <content-reader id="dynamic"><i *ngIf="show" marker></i></content-reader>
+    {{ templateInFirstCheck }}
+  ''',
+  directives: [NgIf, Marker, ContentReader],
+)
+class StaticQueries implements OnInit {
+  @ViewChild('tpl')
+  TemplateRef? tpl;
+
+  @ViewChild('direct')
+  ElementRef? direct;
+
+  @ViewChild('nested')
+  ElementRef? nested;
+
+  @ViewChildren(ContentReader)
+  List<ContentReader>? readers;
+
+  bool show = true;
+  bool tplInInit = false;
+  bool directInInit = false;
+  bool nestedInInit = false;
+  int? readersInInit;
+
+  /// Read by the first change detection of the template.
+  bool get templateInFirstCheck => tpl != null;
+
+  @override
+  void ngOnInit() {
+    tplInInit = tpl != null;
+    directInInit = direct != null;
+    nestedInInit = nested != null;
+    readersInInit = readers?.length;
+  }
+}
+
+// ----- destroy order -----
+
+final destroyLog = <String>[];
+
+@Directive(selector: '[log]')
+class LogDir implements OnDestroy {
+  @Input()
+  String log = '';
+
+  @override
+  void ngOnDestroy() => destroyLog.add(log);
+}
+
+@Component(selector: 'log-child', template: '<i log="child-view"></i>', directives: [LogDir])
+class LogChild implements OnDestroy {
+  @override
+  void ngOnDestroy() => destroyLog.add('child');
+}
+
+@Component(
+  selector: 'destroy-order',
+  template: '''
+    <div log="outer"><span log="inner"></span><log-child log="host"></log-child></div>
+    <template [ngIf]="true"><b log="embedded"></b></template>
+    <p log="after"></p>
+  ''',
+  directives: [NgIf, LogDir, LogChild],
+)
+class DestroyOrder {}
+
+// ----- host bindings on <template> -----
+
+@Directive(selector: '[marked]')
+class Marked {
+  Marked() {
+    all.add(this);
+  }
+
+  static final all = <Marked>[];
+
+  int reads = 0;
+
+  @HostBinding('class.marked')
+  bool get marked {
+    reads++;
+    return true;
+  }
+}
+
+@Directive(selector: 'template[marked]')
+class MarkedTemplate {}
+
+@Component(
+  selector: 'template-host-bindings',
+  template: '<template marked></template><div marked></div>',
+  directives: [Marked, MarkedTemplate],
+)
+class TemplateHostBindings {}
+
+// ----- binding checks -----
+
+class Box {
+  Box(this.n);
+  final int n;
+}
+
+@Directive(selector: '[sink]')
+class Sink {
+  @Input()
+  Object? sink;
+}
+
+@Component(
+  selector: 'unstable-bindings',
+  template: '<i [sink]="box"></i><i [sink]="list"></i><b>{{ count }}</b>',
+  directives: [Sink],
+)
+class UnstableBindings {
+  // A new object and a new list at each read.
+  Box get box => Box(1);
+  List<Object> get list => [1, 'a'];
+
+  int _count = 0;
+  bool changeCount = false;
+  int get count => changeCount ? _count++ : _count;
+}
+
+// ----- input order -----
+
+@Directive(selector: '[keyed]')
+class Keyed {
+  final seen = <String?>[];
+
+  @Input()
+  set keyed(Map<String, String> value) => seen.add(key == null ? null : value[key]);
+
+  // A field input: written before the setter inputs of the class.
+  @Input()
+  String? key;
+
+  @Input()
+  set later(String? value) => key = value;
+}
+
+@Component(
+  selector: 'input-order',
+  template: '''
+    <i [keyed]="row" [key]="'name'"></i>
+    <i [keyed]="finalRow" [key]="field"></i>
+    <i [keyed]="row" [key]="getter"></i>
+    <i [later]="'id'" [keyed]="row"></i>
+  ''',
+  directives: [Keyed],
+)
+class InputOrder {
+  var row = {'name': 'Ana', 'id': '1'};
+  final finalRow = {'name': 'Ana', 'id': '1'};
+  final String field = 'id';
+  String get getter => 'name';
+
+  @ViewChildren(Keyed)
+  List<Keyed> keyed = [];
+}
+
+// ----- visibility -----
+
+@Directive(selector: '[needs-parent]')
+class NeedsParent {
+  NeedsParent(@Optional() this.local, @Optional() this.all, this.injector);
+
+  final LocalParent? local;
+  final AllParent? all;
+  final Injector injector;
+}
+
+@Component(selector: 'local-parent', template: '<i needs-parent></i>', directives: [NeedsParent])
+class LocalParent {
+  @ViewChild(NeedsParent)
+  NeedsParent? inView;
+}
+
+@Component(
+  selector: 'all-parent',
+  template: '<i needs-parent></i>',
+  directives: [NeedsParent],
+  visibility: Visibility.all,
+)
+class AllParent {
+  @ViewChild(NeedsParent)
+  NeedsParent? inView;
+}
+
+@Component(
+  selector: 'visibility-comp',
+  template: '''
+    <local-parent id="a" needs-parent>
+      <b needs-parent></b>
+      <template [ngIf]="true"><u needs-parent></u></template>
+    </local-parent>
+    <all-parent><b needs-parent></b></all-parent>
+  ''',
+  directives: [NgIf, NeedsParent, LocalParent, AllParent],
+)
+class VisibilityComp {
+  @ViewChildren(NeedsParent)
+  List<NeedsParent>? needs;
+
+  @ViewChild(LocalParent)
+  LocalParent? local;
+
+  @ViewChild(AllParent)
+  AllParent? all;
+}
+
 // ----- dependency injection -----
 
 const appName = OpaqueToken<String>('appName');
@@ -129,6 +372,70 @@ class DiComp {
   final Greeter greeter;
   final List<String> pluginList;
   final String suffixValue;
+}
+
+class InjectorUser {
+  InjectorUser(this.injector);
+
+  final Injector injector;
+}
+
+const fromDeps = OpaqueToken<Injector>('fromDeps');
+
+/// ngcompiler injects neither optional named parameters nor optional
+/// positional ones without @Optional / @Inject.
+class OptionalParams {
+  OptionalParams(this.user, [@Optional() this.optional, @Inject(appName) this.name = 'default', this.count = 3])
+      : flag = true;
+  OptionalParams.unused({this.flag = false, this.count = 0, required this.user, this.optional, this.name = ''});
+
+  final InjectorUser user;
+  final int count;
+  final Greeter? optional;
+  final String name;
+  final bool flag;
+}
+
+@Injectable()
+class NamedConfig {
+  NamedConfig({this.enabled = true, this.label});
+
+  bool enabled;
+  String? label;
+}
+
+Injector injectorOf(Injector injector) => injector;
+
+@Component(
+  selector: 'injector-comp',
+  template: '',
+  providers: [
+    ValueProvider.forToken(appName, 'injected'),
+    ClassProvider(InjectorUser),
+    FactoryProvider.forToken(fromDeps, injectorOf, deps: [Injector]),
+    ClassProvider(OptionalParams),
+    ClassProvider(NamedConfig),
+  ],
+)
+class InjectorComp {
+  InjectorComp(this.injector, @Inject(Injector) this.viaToken, this.user, @fromDeps this.viaDeps, this.optionalParams,
+      this.namedConfig);
+
+  final OptionalParams optionalParams;
+  final NamedConfig namedConfig;
+  final Injector injector;
+  final Object viaToken;
+  final InjectorUser user;
+  final Injector viaDeps;
+}
+
+/// A fake injector, as AngularDart tests write them.
+class FakeInjector implements Injector {
+  @override
+  dynamic get(Object token, [Object? notFoundValue]) => token == appName ? 'fake' : notFoundValue;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 @GenerateInjector([ValueProvider.forToken(appName, 'generated'), ValueProvider.forToken(plugins, 'x'), ClassProvider(Greeter)])
@@ -245,6 +552,94 @@ void main() {
     });
   });
 
+  group('queries', () {
+    test('queries without results in nested views are set before the first change detection', () {
+      final f = TestBed.createComponent(StaticQueriesNgDef)..detectChanges();
+      final c = f.componentInstance;
+      expect(c.tplInInit, isTrue);
+      expect(c.directInInit, isTrue);
+      expect(c.readersInInit, 2);
+      expect(textContentOf(f.nativeElement), contains('true'));
+      // A result in a nested view is set by change detection.
+      expect(c.nestedInInit, isFalse);
+      expect(c.nested, isNotNull);
+      final readers = c.readers!;
+      expect(readers[0].markerInInit, isTrue);
+      expect(readers[0].markersInInit, 2);
+      expect(readers[1].markerInInit, isFalse);
+      expect(readers[1].marker, isNotNull);
+      expect(readers[1].markers, hasLength(1));
+
+      c.show = false;
+      f.detectChanges();
+      expect(c.nested, isNull);
+      expect(readers[1].marker, isNull);
+      expect(c.tpl, isNotNull);
+    });
+  });
+
+  group('destroy order', () {
+    test('as in AngularDart: nested views, component views, then ngOnDestroy of descendants first', () {
+      destroyLog.clear();
+      final f = TestBed.createComponent(DestroyOrderNgDef)..detectChanges();
+      f.destroy();
+      expect(destroyLog, ['embedded', 'child-view', 'inner', 'child', 'host', 'outer', 'after']);
+    });
+  });
+
+  group('host bindings', () {
+    test('the directives of a <template> have none, as in AngularDart', () {
+      Marked.all.clear();
+      final f = TestBed.createComponent(TemplateHostBindingsNgDef)..detectChanges();
+      expect(Marked.all, hasLength(2));
+      expect(Marked.all.first.reads, 0);
+      expect(Marked.all.last.reads, greaterThan(0));
+      expect(html(f, 'div'), '<div marked="" class="marked"></div>');
+    });
+  });
+
+  group('binding checks', () {
+    test('as in AngularDart dev mode: new objects and equal iterables pass, changed primitives throw', () {
+      final f = TestBed.createComponent(UnstableBindingsNgDef)..detectChanges();
+      f.detectChanges();
+      expect(text(f, 'b'), '0');
+      f.componentInstance.changeCount = true;
+      expect(() => f.detectChanges(), throwsA(isA<ng.ExpressionChangedAfterItHasBeenCheckedError>()));
+    });
+  });
+
+  group('input order', () {
+    test('as in AngularDart: immutable bindings first, each group in declaration order', () {
+      final f = TestBed.createComponent(InputOrderNgDef)..detectChanges();
+      expect([for (final k in f.componentInstance.keyed) k.seen], [
+        ['Ana'], // a literal before a mutable field
+        ['1'], // both immutable: the field before the setter
+        ['Ana'], // both mutable: the field before the setter
+        ['1'], // a literal before a mutable field
+      ]);
+    });
+  });
+
+  group('visibility', () {
+    test('Visibility.local directives are injectable by their template only', () {
+      final f = TestBed.createComponent(VisibilityCompNgDef)..detectChanges();
+      final c = f.componentInstance;
+      // [needs-parent] on the host, in its content, and in an embedded view
+      // of the same template.
+      final [onHost, inContent, inTemplate, inAllContent] = c.needs!;
+      expect(onHost.local, same(c.local));
+      expect(inContent.local, same(c.local));
+      expect(inTemplate.local, same(c.local));
+      expect(inAllContent.all, same(c.all));
+      // From the component's own view (another template).
+      expect(c.local!.inView!.local, isNull);
+      expect(c.all!.inView!.all, same(c.all));
+      // Through an Injector.
+      expect(inContent.injector.get(LocalParent, null), isNull);
+      expect(inAllContent.injector.get(AllParent, null), same(c.all));
+    });
+  });
+
   group('dependency injection', () {
     test('OpaqueToken annotations, MultiToken lists, factory and class providers', () {
       final f = TestBed.createComponent(DiCompNgDef)..detectChanges();
@@ -256,8 +651,57 @@ void main() {
       expect(textContentOf(f.nativeElement), 'app');
     });
 
+    test('Injector dependencies are the AngularDart view of the injecting injector', () {
+      final f = TestBed.createComponent(InjectorCompNgDef)..detectChanges();
+      final c = f.componentInstance;
+      expect(c.injector.get(appName), 'injected');
+      expect(c.injector.provideToken(appName), 'injected');
+      expect(c.injector.get(Injector), same(c.injector));
+      expect(c.viaToken, same(c.injector));
+      expect(c.viaDeps.get(appName), 'injected');
+      expect(c.user.injector.get(appName), 'injected');
+      expect(ngxInjector(c.injector), isA<ng.Injector>());
+      expect(compatInjector(ngxInjector(c.injector)), same(c.injector));
+      expect(() => c.injector.get(Greeter), throwsA(isA<Error>()));
+      expect(c.injector.get(Greeter, 'none'), 'none');
+    });
+
+    test('optional parameters are injected as by ngcompiler', () {
+      final f = TestBed.createComponent(InjectorCompNgDef)..detectChanges();
+      final o = f.componentInstance.optionalParams;
+      expect(o.count, 3);
+      expect(o.optional, isNull);
+      expect(o.name, 'injected');
+      expect(f.componentInstance.namedConfig.enabled, isTrue);
+      expect(f.componentInstance.namedConfig.label, isNull);
+    });
+
+    test('Injector.empty and Injector.map', () {
+      const empty = Injector.empty();
+      expect(empty.get(appName, null), isNull);
+      expect(empty.get(Injector), same(empty));
+      expect(() => empty.get(appName), throwsA(isA<Error>()));
+      final map = Injector.map({appName: 'mapped'}, FakeInjector());
+      expect(map.get(appName), 'mapped');
+      expect(map.get(suffix, 'none'), 'none');
+      expect(Injector.map({}, FakeInjector()).get(appName), 'fake');
+      expect(Injector.map({}).get(appName, 'none'), 'none');
+    });
+
+    test('a class implementing Injector is an injector of AngularDart APIs', () {
+      final fake = FakeInjector();
+      final ngx = ngxInjector(fake);
+      expect(ngx.get<Object?>(appName), 'fake');
+      expect(ngx.get<Object?>(suffix, optional: true), isNull);
+      expect(ngxInjector(fake), same(ngx));
+      expect(compatInjector(ngx), same(fake));
+      final injector = generated(fake);
+      expect(injector.get(appName), 'generated');
+      expect(injector.get(suffix, 'none'), 'none');
+    });
+
     test(r'@GenerateInjector generates <name>$Injector', () {
-      final injector = generated(Injector(TestBed.inject(ng.EnvironmentInjector)));
+      final injector = generated(compatInjector(TestBed.inject(ng.EnvironmentInjector)));
       expect(injector.get(appName), 'generated');
       expect((injector.get(Greeter) as Greeter).name, 'generated');
       expect(injector.provideToken(plugins), ['x']);
