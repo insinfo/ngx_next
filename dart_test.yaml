@@ -19,7 +19,8 @@ presets:
   browser:
     platforms: [chrome]
     # The @TestOn('browser') tests (the other test files import dart:io or
-    # only run on the VM).
+    # only run on the VM), plus platform-neutral tests that guard dart2js
+    # specific behavior.
     paths:
       - test/animations/web_animations_driver_browser_test.dart
       - test/common/http/browser_backend_test.dart
@@ -28,5 +29,6 @@ presets:
       - test/core/event_dispatch/dispatcher_test.dart
       - test/core/event_dispatch/event_dispatcher_test.dart
       - test/core/event_dispatch/eventcontract_test.dart
+      - test/core/i18n/icu/icu_test.dart
       - test/core/sanitization/browser_sanitization_test.dart
       - test/platform/browser/dom_renderer_browser_test.dart
