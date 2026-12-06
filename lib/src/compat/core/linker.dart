@@ -29,6 +29,13 @@ import 'metadata.dart' show AfterChanges;
 
 export 'component_factory.dart';
 
+/// A reference to a DOM element (ngdart `ElementRef`): [nativeElement] is
+/// `dynamic`, the element of `dart:html` and `package:web` code alike.
+extension type ElementRef(core.ElementRef<Object> _ref) implements core.ElementRef<Object> {
+  /// The DOM element.
+  dynamic get nativeElement => _ref.nativeElement;
+}
+
 /// A view (ngdart `ViewRef`).
 extension type ViewRef(core.ViewRef _view) implements core.ViewRef {}
 
@@ -79,6 +86,9 @@ extension type ViewContainerRef(core.ViewContainerRef _container) implements cor
   ViewRef get(int index) => ViewRef(_container.get(index)!);
 
   Injector get injector => Injector(_container.injector);
+
+  /// The anchor element of the container.
+  ElementRef get element => ElementRef(_container.element);
 
   Injector get parentInjector => Injector(_container.parentInjector);
 

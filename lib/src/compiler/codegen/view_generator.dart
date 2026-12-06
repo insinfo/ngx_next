@@ -514,7 +514,7 @@ class ViewGenerator implements TemplateCompiler {
   /// Element type of the `Query<T>` of a decorator query: `X` for
   /// `QueryList<X>` (children) or `X`/`X?` (single result).
   static String queryResultType(ClassMeta classMeta, QueryMeta q) {
-    final t = queryMemberType(classMeta, q.propertyName)?.trim();
+    final t = (q.memberType ?? queryMemberType(classMeta, q.propertyName))?.trim();
     if (t == null || t.isEmpty) return 'Object?';
     if (!q.first) {
       // AngularDart list queries are `List<T>` (ngcompiler: no QueryList).
@@ -532,12 +532,12 @@ class ViewGenerator implements TemplateCompiler {
   static String queryAssign(ClassMeta classMeta, QueryMeta q, String target, String listCode) {
     if (!q.first) {
       if (classMeta is DirectiveMeta && classMeta.isCompat) {
-        final t = queryMemberType(classMeta, q.propertyName)?.trim();
+        final t = (q.memberType ?? queryMemberType(classMeta, q.propertyName))?.trim();
         if (t == null || !_queryListType.hasMatch(t)) return '$target = $listCode.toList();';
       }
       return '$target = $listCode;';
     }
-    final t = queryMemberType(classMeta, q.propertyName)?.trim();
+    final t = (q.memberType ?? queryMemberType(classMeta, q.propertyName))?.trim();
     final nullable = t == null || t.endsWith('?') || t == 'dynamic' || t == 'Object?';
     if (nullable) return '$target = $listCode.firstOrNull;';
     // A non-nullable member keeps its previous value when nothing matches
@@ -1647,7 +1647,9 @@ class _View {
       final field = _refFields[r] ?? next('_r');
       if (r.value.isEmpty) {
         if (templateRef != null) {
-          fields.add('late final ngx.TemplateRef<Object?> $field;');
+          // AngularDart: typed `dynamic`, assignable to the AngularDart
+          // `TemplateRef` (an extension type over this one).
+          fields.add('late final ${comp.meta.isCompat ? 'dynamic' : 'ngx.TemplateRef<Object?>'} $field;');
           create.line('$field = $templateRef;');
         } else if (host.component != null) {
           final site = host.typeCtorSites[host.component!];
@@ -1658,6 +1660,14 @@ class _View {
             fields.add('late final ${host.component!.classType} $field;');
             create.line('$field = ${host.componentField}.instance;');
           }
+        } else if (elementNative != null && comp.meta.isCompat) {
+          // AngularDart: the DOM element, `dynamic` so it is passed to
+          // `dart:html` and `package:web` parameters alike.
+          // TODO(compat): type it as the `package:web` element class in
+          // applications using package:web (ngx_dart), whose members cannot
+          // be read dynamically.
+          fields.add('late final dynamic $field;');
+          create.line('$field = $elementNative;');
         } else if (elementNative != null) {
           fields.add('late final ngx.ElementHandle $field;');
           create.line('$field = r.elementHandle($elementNative);');
@@ -2921,7 +2931,11 @@ class _View {
 
   /// Whether [q]'s results can include nodes of this view (or of views
   /// created in its containers).
-  bool participates(_QueryDef q) => _participation[q.id] ??= queryEntries.any((e) => switch (e) {
+  bool participates(_QueryDef q) => _participation[q.id] ??=
+      // A view declared outside the query's owner (the view of a content
+      // query's host, nested in this one) holds none of its results.
+      q.owner.depth <= depth &&
+      queryEntries.any((e) => switch (e) {
         _QMatch() => e.values.containsKey(q.id),
         _QViews() => e.views.any((v) => v.participates(q)),
       });
@@ -3201,7 +3215,10 @@ class _View {
   void _emitQueryCreationEpilogue(CodeWriter out) {
     for (final e in queryEntries) {
       if (e is! _QViews || e.register == null) continue;
-      final qs = [for (final q in comp.queries) if (e.views.any((v) => v.participates(q))) queryPath(q)];
+      final qs = [
+        for (final q in comp.queries)
+          if (q.owner.depth <= depth && e.views.any((v) => v.participates(q))) queryPath(q),
+      ];
       if (qs.isNotEmpty) out.line('${e.register}.queries = [${qs.join(', ')}];');
     }
     for (final q in comp.queries) {
@@ -3436,6 +3453,16 @@ class _Scope implements ExpressionScope {
   String? resolveExport(String name) => view.comp.exports.contains(name) ? name : null;
 
   @override
+  String? staticMember(String name) {
+    final meta = view.comp.meta;
+    if (!meta.isCompat) return null;
+    final info = meta.classInfo;
+    final isStatic = info.fields.any((f) => f.name == name && f.isStatic) ||
+        info.methods.any((m) => m.name == name && m.isStatic && m.kind != DartMethodKind.setter);
+    return isStatic ? '${meta.name}.$name' : null;
+  }
+
+  @override
   late final bool narrows = view.hasNarrowings;
 
   @override
@@ -3536,7 +3563,7 @@ class _HostBindingsCompiler {
     final file = ParseSourceFile('', '${meta.library.uri}#${meta.name}');
     final loc = ParseLocation(file, 0, 0, 0);
     final span = ParseSourceSpan(loc, loc);
-    final parser = makeBindingParser();
+    final parser = makeBindingParser(namedArguments: meta.isCompat);
     final props = parser.createBoundHostProperties(host.properties, span) ?? const [];
     final events = parser.createDirectiveHostEventAsts(host.listeners, span) ?? const [];
     for (final err in parser.errors) {
@@ -3791,6 +3818,9 @@ class _HostScope implements ExpressionScope {
 
   @override
   String? resolveExport(String name) => null;
+
+  @override
+  String? staticMember(String name) => null;
 
   // TODO(ngx): tear-offs in host bindings are new closures on every check.
   @override

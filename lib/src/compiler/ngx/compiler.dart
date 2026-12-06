@@ -403,7 +403,8 @@ class _LibraryEmitter {
           'unnecessary_cast, unused_element, unused_field, prefer_const_constructors, '
           'non_constant_identifier_names, invalid_use_of_internal_member, '
           'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code, '
-          'deprecated_member_use, deprecated_member_use_from_same_package')
+          'deprecated_member_use, deprecated_member_use_from_same_package, unnecessary_null_comparison, '
+          'invalid_null_aware_operator')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
@@ -424,6 +425,9 @@ class _LibraryEmitter {
     for (final g in _scopeImports.entries) {
       out.line("import '${g.key}' as ${g.value};");
     }
+    // An explicit `dart:core` import, even a prefixed one, drops the
+    // implicit unprefixed one the generated code relies on.
+    if (_dartScopeImports.any((i) => i.startsWith("import 'dart:core'"))) out.line("import 'dart:core';");
     _dartScopeImports.forEach(out.line);
     // Re-export the source so other generated libraries reach its classes
     // through the prefix they already use for its definitions.
@@ -740,6 +744,11 @@ class _LibraryEmitter {
       if (c == 0x27 || c == 0x5C || c == 0x24) b.write(r'\');
       if (c == 0x0A) {
         b.write(r'\n');
+        continue;
+      }
+      if (c == 0x0D) {
+        // CRLF stylesheets and templates.
+        b.write(r'\r');
         continue;
       }
       b.writeCharCode(c);

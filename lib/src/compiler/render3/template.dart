@@ -151,7 +151,7 @@ ParsedTemplate parseTemplate(
   ParseTemplateOptions options = const ParseTemplateOptions(),
 ]) {
   final preserveWhitespaces = options.preserveWhitespaces;
-  final bindingParser = makeBindingParser();
+  final bindingParser = makeBindingParser(namedArguments: options.angularDart);
   final htmlParser = HtmlParser();
   final parseResult = htmlParser.parse(
     template,
@@ -293,8 +293,8 @@ ParsedTemplate parseTemplate(
 final DomElementSchemaRegistry _elementRegistry = DomElementSchemaRegistry();
 
 /// Construct a `BindingParser` with a default configuration.
-BindingParser makeBindingParser() {
-  return BindingParser(Parser(Lexer()), _elementRegistry, []);
+BindingParser makeBindingParser({bool namedArguments = false}) {
+  return BindingParser(Parser(Lexer(), namedArguments: namedArguments), _elementRegistry, []);
 }
 
 /// Information about the template which was extracted during parsing.
