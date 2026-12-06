@@ -1,7 +1,9 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:ngx_next/src/compiler/codegen/view_generator.dart';
 import 'package:ngx_next/src/compiler/ngx/compiler.dart';
@@ -88,16 +90,38 @@ void main() {
       expect(s.map.lookup(3, 1)!.endColumn, 5);
     });
 
-    test('round-trips through JSON', () {
+    test('round-trips through the binary form', () {
       final r = SourceSpanRecorder();
       final s = r.strip('v = ${r.wrap('x', target(3, 4))};');
-      final json = s.map.encode(fingerprint: 'abc', relativize: (p) => p.substring(1));
-      final map = GeneratedSourceMap.decode(json)!;
+      final bytes = s.map.encode(fingerprint: 'abc', relativize: (p) => p.substring(1));
+      final map = GeneratedSourceMap.decode(bytes)!;
       expect(map.fingerprint, 'abc');
       expect(map.sources, ['t.html']);
       expect(map.lookup(1, 5).toString(), 't.html:2:1');
-      expect(GeneratedSourceMap.decode('{"version": 2}'), isNull);
-      expect(GeneratedSourceMap.decode('nope'), isNull);
+      // Not a map, another version, truncated, trailing bytes: null.
+      expect(GeneratedSourceMap.decode(Uint8List.fromList(utf8.encode('nope'))), isNull);
+      expect(GeneratedSourceMap.decode(Uint8List.fromList([...bytes.take(4), 1, ...bytes.skip(5)])), isNull);
+      for (var n = 0; n < bytes.length; n++) {
+        expect(GeneratedSourceMap.decode(Uint8List.sublistView(bytes, 0, n)), isNull, reason: 'truncated at $n');
+      }
+      expect(GeneratedSourceMap.decode(Uint8List.fromList([...bytes, 0])), isNull);
+    });
+
+    test('the binary form keeps every span (deltas of any sign, several files)', () {
+      // Spans whose template locations go back and forth, over two files,
+      // nested and on several lines, with large numbers.
+      final spans = <int>[
+        1, 1, 1, 9, 0, 40, 7, 40, 9, //
+        1, 3, 1, 4, 1, 2, 5, 2, 6,
+        1, 3, 4, 2, 0, 1, 1, 3, 1,
+        2, 200, 2, 300, 1, 100000, 3000, 100001, 1,
+        70000, 1, 70002, 1, 0, 1, 1, 1, 1,
+      ];
+      final map = GeneratedSourceMap(['lib/a.dart', 'lib/b.html'], spans);
+      final decoded = GeneratedSourceMap.decode(map.encode(fingerprint: 'f\u00e9'))!;
+      expect(decoded.spans, spans);
+      expect(decoded.sources, map.sources);
+      expect(decoded.fingerprint, 'f\u00e9');
     });
   });
 

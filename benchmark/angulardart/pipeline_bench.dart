@@ -927,7 +927,8 @@ Directory _newAnalysisCache(String name) {
 
 /// `ngx check` of [app] with [args]; fails on errors.
 Future<TreeMeasurement> _ngxCheck(String ngx, Directory app, List<String> args) =>
-    runMeasured(ngx, ['check', '--root', app.path, ...args], workingDirectory: app.path);
+    runMeasured(ngx, ['check', '--root', app.path, '--dart-sdk', File(_dart).parent.parent.path, ...args],
+        workingDirectory: app.path);
 
 /// `dart analyze` of the whole package with the analysis cache [cache];
 /// fails on errors (warnings and infos are allowed).
