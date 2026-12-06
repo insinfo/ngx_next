@@ -138,6 +138,60 @@ List<ngx.DebugProperty> _DmeApp$debugProps() {
   ];
 }
 
+final class _DmeChangingView extends ngx.ComponentView<DmeChanging> {
+  _DmeChangingView(super.ref);
+
+  late final ngx.ComponentRef<DmeChild> _cmp1;
+  Object? _b2 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = nr.createElement('dme-child');
+    nr.appendChild(host, e0);
+    _cmp1 = ngx.ComponentRef.create(DmeChildNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
+    addComponent(_cmp1);
+    _cmp1.renderView();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v3 = ctx.items;
+    if (ngx.bindingUpdated(_b2, v3)) {
+      final cv3 = ngx.setActiveConsumer(null);
+      try {
+        _cmp1.instance.items = v3;
+        _cmp1.markInputChanged();
+      } finally {
+        ngx.setActiveConsumer(cv3);
+      }
+      _b2 = v3;
+    }
+  }
+}
+
+DmeChanging _DmeChanging$factory() => (() => DmeChanging())();
+const DmeChangingNgDef = ngx.ComponentDef<DmeChanging>(
+  type: DmeChanging,
+  selector: 'dme-changing',
+  factory: _DmeChanging$factory,
+  template: _DmeChangingView.new,
+  id: 'c2722366006',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _DmeChanging$debugInfo : null,
+);
+const _DmeChanging$debugInfo = ngx.ClassDebugInfo(className: 'DmeChanging', filePath: 'test/core/dev_mode_equal/components.dart', lineNumber: 35, properties: _DmeChanging$debugProps);
+List<ngx.DebugProperty> _DmeChanging$debugProps() {
+  return [
+    ngx.DebugProperty('items', (o) => (o as DmeChanging).items, isGetter: true),
+  ];
+}
+
 bool _ngxInitialized = false;
 
 /// Registers the injectables of this library and its imports.

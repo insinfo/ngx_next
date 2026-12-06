@@ -6,12 +6,6 @@
 // shadow tree. The e2e showcase app found the difference: ngx_next dropped
 // the content of a ShadowDom component that had no `<ng-content>`.
 //
-// Known bug (skipped by default, see dart_test.yaml): the view generator
-// (`_projectContent` in lib/src/compiler/codegen/view_generator.dart) puts
-// unprojected content under a `_DetachedParent` whatever the component's
-// encapsulation; for ShadowDom and ExperimentalIsolatedShadowDom components
-// it should append it to the host element.
-@Tags(['known-bug'])
 library;
 
 import 'package:ngx_next/testing.dart';
@@ -46,5 +40,48 @@ void main() {
   test('emulated components still drop content without a slot', () {
     final fixture = TestBed.createComponent(ShadowHostNgDef)..detectChanges();
     expect((fixture.nativeElement as dynamic).querySelector('#dropped'), isNull);
+  });
+
+  group('content of Shadow DOM components', () {
+    String tag(Object? node) => (node as dynamic).tagName.toString().toLowerCase();
+
+    test('control flow content is rendered in the host element', () {
+      final fixture = TestBed.createComponent(ShadowDynamicHostNgDef)..detectChanges();
+      final root = fixture.nativeElement as dynamic;
+      expect(root.querySelector('#cond'), isNull);
+      fixture.componentInstance.show = true;
+      fixture.detectChanges();
+      final cond = root.querySelector('#cond');
+      expect(cond, isNotNull, reason: '${root.outerHtml}');
+      expect(identical(parentOf(cond as Object), root.querySelector('#cf')), isTrue, reason: '${root.outerHtml}');
+      fixture.componentInstance.show = false;
+      fixture.detectChanges();
+      expect(root.querySelector('#cond'), isNull);
+    });
+
+    test('re-projected content goes to the host element or to the selecting <ng-content>', () {
+      final fixture = TestBed.createComponent(ShadowDynamicHostNgDef)..detectChanges();
+      final root = fixture.nativeElement as dynamic;
+      final head = root.querySelector('#rhead');
+      expect(head, isNotNull, reason: '${root.outerHtml}');
+      expect(tag(parentOf(head as Object)), 'header');
+      final rest = root.querySelector('#rrest');
+      expect(rest, isNotNull, reason: '${root.outerHtml}');
+      expect(tag(parentOf(rest as Object)), 'mixed-shadow');
+    });
+
+    test('i18n content is rendered in the host element or projected', () {
+      final fixture = TestBed.createComponent(ShadowDynamicHostNgDef)..detectChanges();
+      final root = fixture.nativeElement as dynamic;
+      final b = root.querySelector('#i18n-b');
+      expect(b, isNotNull, reason: '${root.outerHtml}');
+      expect(identical(parentOf(b as Object), root.querySelector('#i18n-slot')), isTrue, reason: '${root.outerHtml}');
+      final head = root.querySelector('#i18n-head');
+      expect(head, isNotNull, reason: '${root.outerHtml}');
+      expect(tag(parentOf(head as Object)), 'header');
+      final rest = root.querySelector('#i18n-rest');
+      expect(rest, isNotNull, reason: '${root.outerHtml}');
+      expect(identical(parentOf(rest as Object), root.querySelector('#i18n-mixed')), isTrue, reason: '${root.outerHtml}');
+    });
   });
 }

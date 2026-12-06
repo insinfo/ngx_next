@@ -3,7 +3,8 @@
 import 'console_default.dart' if (dart.library.js_interop) 'console_default_web.dart';
 
 /// Receives console messages: the browser's `console.error` /
-/// `console.warn`, `print` elsewhere. Level is `'warn'` or `'error'`.
+/// `console.warn`; elsewhere stderr for errors and `print` for warnings.
+/// Level is `'warn'` or `'error'`.
 void Function(String level, String message) consoleSink = defaultConsoleSink;
 
 /// `console.warn(message)`.

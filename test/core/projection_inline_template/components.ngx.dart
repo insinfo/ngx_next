@@ -39,9 +39,17 @@ final class _PitSlotsView extends ngx.ComponentView<PitSlots> {
     nr.appendChild(host, e0);
     this.project(e0, 0);
     final e1 = nr.createElement('div');
-    r.setAttribute(e1, 'class', 'rest');
+    r.setAttribute(e1, 'class', 'tags');
     nr.appendChild(host, e1);
     this.project(e1, 1);
+    final e2 = nr.createElement('div');
+    r.setAttribute(e2, 'class', 'tmpl');
+    nr.appendChild(host, e2);
+    this.project(e2, 2);
+    final e3 = nr.createElement('div');
+    r.setAttribute(e3, 'class', 'rest');
+    nr.appendChild(host, e3);
+    this.project(e3, 3);
   }
 }
 
@@ -51,34 +59,22 @@ const PitSlotsNgDef = ngx.ComponentDef<PitSlots>(
   selector: 'pit-slots',
   factory: _PitSlots$factory,
   template: _PitSlotsView.new,
-  id: 'c1143197501',
-  ngContentSelectors: ['[item]', '*'],
+  id: 'c123366973',
+  ngContentSelectors: ['[item]', 'em', '[ngIf]', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PitSlots$debugInfo : null,
 );
-const _PitSlots$debugInfo = ngx.ClassDebugInfo(className: 'PitSlots', filePath: 'test/core/projection_inline_template/components.dart', lineNumber: 9, properties: _PitSlots$debugProps);
+const _PitSlots$debugInfo = ngx.ClassDebugInfo(className: 'PitSlots', filePath: 'test/core/projection_inline_template/components.dart', lineNumber: 11, properties: _PitSlots$debugProps);
 List<ngx.DebugProperty> _PitSlots$debugProps() {
   return [
   ];
 }
 
-final class _PitAppView extends ngx.ComponentView<PitApp> {
-  _PitAppView(super.ref);
+final class _PitRelayView extends ngx.ComponentView<PitRelay> {
+  _PitRelayView(super.ref);
 
   late final ngx.ComponentRef<PitSlots> _cmp1;
-  late final ngx.TemplateRef<Object?> _tpl5;
-  late final ngx.NodeInjector _i7;
-  late final ngx.ViewContainer _vc8;
-  late final _d9 = _i7.typedDirective(_ngx0.NgIf, _tc6);
-  Object? _b10 = ngx.unset;
-  late final ngx.TemplateRef<Object?> _tpl14;
-  late final ngx.NodeInjector _i16;
-  late final ngx.ViewContainer _vc17;
-  late final _d18 = _i16.typedDirective(_ngx0.NgIf, _tc15);
-  Object? _b19 = ngx.unset;
-  late final _tc6 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
-  late final _tc15 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
 
   @override
   void createView() {
@@ -91,56 +87,174 @@ final class _PitAppView extends ngx.ComponentView<PitApp> {
     addComponent(_cmp1);
     final s2 = <Object>[];
     final s3 = <Object>[];
-    final a4 = nr.createComment('');
-    s3.add(a4);
-    _i7 = ngx.NodeInjector(_cmp1.injector, a4, renderer: r, view: this);
-    addContainer(_vc8 = ngx.ViewContainer(this, a4));
-    _i7.viewContainer = _vc8;
-    _tpl5 = ngx.TemplateRef<Object?>(this, (c) => _PitAppTemplate0(this, c), elementRef: ngx.ElementRef(a4), injector: _i7);
-    _i7.templateRef = _tpl5;
-    _tpl5.declarationContainer = _i7.viewContainer;
-    _i7.registerDirectiveFactory(_ngx0.NgIf, _tc6, _ngx0.NgIfNgDef);
-    _d9;
-    final e12 = nr.createElement('span');
-    r.setAttribute(e12, 'item', '');
-    s2.add(e12);
-    nr.appendChild(e12, nr.createText('b'));
-    final a13 = nr.createComment('');
-    s3.add(a13);
-    _i16 = ngx.NodeInjector(_cmp1.injector, a13, renderer: r, view: this);
-    addContainer(_vc17 = ngx.ViewContainer(this, a13));
-    _i16.viewContainer = _vc17;
-    _tpl14 = ngx.TemplateRef<Object?>(this, (c) => _PitAppTemplate1(this, c), elementRef: ngx.ElementRef(a13), injector: _i16);
-    _i16.templateRef = _tpl14;
-    _tpl14.declarationContainer = _i16.viewContainer;
-    _i16.registerDirectiveFactory(_ngx0.NgIf, _tc15, _ngx0.NgIfNgDef);
-    _d18;
-    _cmp1.renderView([s2, s3]);
+    final s4 = <Object>[];
+    final s5 = <Object>[];
+    ngx.addProjected(s2, this.projectedNodes(0));
+    _cmp1.renderView([s2, s3, s4, s5]);
+  }
+}
+
+PitRelay _PitRelay$factory() => (() => PitRelay())();
+const PitRelayNgDef = ngx.ComponentDef<PitRelay>(
+  type: PitRelay,
+  selector: 'pit-relay',
+  factory: _PitRelay$factory,
+  template: _PitRelayView.new,
+  id: 'c2237778264',
+  ngContentSelectors: ['*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _PitRelay$debugInfo : null,
+);
+const _PitRelay$debugInfo = ngx.ClassDebugInfo(className: 'PitRelay', filePath: 'test/core/projection_inline_template/components.dart', lineNumber: 19, properties: _PitRelay$debugProps);
+List<ngx.DebugProperty> _PitRelay$debugProps() {
+  return [
+  ];
+}
+
+final class _PitAppView extends ngx.ComponentView<PitApp> {
+  _PitAppView(super.ref);
+
+  late final ngx.ComponentRef<PitSlots> _cmp1;
+  late final ngx.TemplateRef<Object?> _tpl7;
+  late final ngx.NodeInjector _i9;
+  late final ngx.ViewContainer _vc10;
+  late final _d11 = _i9.typedDirective(_ngx0.NgIf, _tc8);
+  Object? _b12 = ngx.unset;
+  late final ngx.TemplateRef<Object?> _tpl16;
+  late final ngx.NodeInjector _i18;
+  late final ngx.ViewContainer _vc19;
+  late final _d20 = _i18.typedDirective(_ngx0.NgIf, _tc17);
+  Object? _b21 = ngx.unset;
+  late final ngx.TemplateRef<Object?> _tpl24;
+  late final ngx.NodeInjector _i26;
+  late final ngx.ViewContainer _vc27;
+  late final _d28 = _i26.typedDirective(_ngx0.NgIf, _tc25);
+  Object? _b29 = ngx.unset;
+  late final ngx.TemplateRef<Object?> _tpl32;
+  late final ngx.NodeInjector _i34;
+  late final ngx.ViewContainer _vc35;
+  late final _d36 = _i34.typedDirective(_ngx0.NgIf, _tc33);
+  Object? _b37 = ngx.unset;
+  late final ngx.ComponentRef<PitRelay> _cmp40;
+  late final _tc8 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  late final _tc17 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  late final _tc25 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  late final _tc33 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = nr.createElement('pit-slots');
+    r.setAttribute(e0, 'class', 'direct');
+    nr.appendChild(host, e0);
+    _cmp1 = ngx.ComponentRef.create(PitSlotsNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true, attributes: const {'class': 'direct'});
+    addComponent(_cmp1);
+    final s2 = <Object>[];
+    final s3 = <Object>[];
+    final s4 = <Object>[];
+    final s5 = <Object>[];
+    final a6 = nr.createComment('');
+    s2.add(a6);
+    _i9 = ngx.NodeInjector(_cmp1.injector, a6, renderer: r, view: this);
+    addContainer(_vc10 = ngx.ViewContainer(this, a6));
+    _i9.viewContainer = _vc10;
+    _tpl7 = ngx.TemplateRef<Object?>(this, (c) => _PitAppTemplate0(this, c), elementRef: ngx.ElementRef(a6), injector: _i9);
+    _i9.templateRef = _tpl7;
+    _tpl7.declarationContainer = _i9.viewContainer;
+    _i9.registerDirectiveFactory(_ngx0.NgIf, _tc8, _ngx0.NgIfNgDef);
+    _d11;
+    final e14 = nr.createElement('span');
+    r.setAttribute(e14, 'item', '');
+    s2.add(e14);
+    nr.appendChild(e14, nr.createText('b'));
+    final a15 = nr.createComment('');
+    s5.add(a15);
+    _i18 = ngx.NodeInjector(_cmp1.injector, a15, renderer: r, view: this);
+    addContainer(_vc19 = ngx.ViewContainer(this, a15));
+    _i18.viewContainer = _vc19;
+    _tpl16 = ngx.TemplateRef<Object?>(this, (c) => _PitAppTemplate1(this, c), elementRef: ngx.ElementRef(a15), injector: _i18);
+    _i18.templateRef = _tpl16;
+    _tpl16.declarationContainer = _i18.viewContainer;
+    _i18.registerDirectiveFactory(_ngx0.NgIf, _tc17, _ngx0.NgIfNgDef);
+    _d20;
+    final a23 = nr.createComment('');
+    s3.add(a23);
+    _i26 = ngx.NodeInjector(_cmp1.injector, a23, renderer: r, view: this);
+    addContainer(_vc27 = ngx.ViewContainer(this, a23));
+    _i26.viewContainer = _vc27;
+    _tpl24 = ngx.TemplateRef<Object?>(this, (c) => _PitAppTemplate2(this, c), elementRef: ngx.ElementRef(a23), injector: _i26);
+    _i26.templateRef = _tpl24;
+    _tpl24.declarationContainer = _i26.viewContainer;
+    _i26.registerDirectiveFactory(_ngx0.NgIf, _tc25, _ngx0.NgIfNgDef);
+    _d28;
+    final a31 = nr.createComment('');
+    s4.add(a31);
+    _i34 = ngx.NodeInjector(_cmp1.injector, a31, renderer: r, view: this);
+    addContainer(_vc35 = ngx.ViewContainer(this, a31));
+    _i34.viewContainer = _vc35;
+    _tpl32 = ngx.TemplateRef<Object?>(this, (c) => _PitAppTemplate3(this, c), elementRef: ngx.ElementRef(a31), injector: _i34);
+    _i34.templateRef = _tpl32;
+    _tpl32.declarationContainer = _i34.viewContainer;
+    _i34.registerDirectiveFactory(_ngx0.NgIf, _tc33, _ngx0.NgIfNgDef);
+    _d36;
+    _cmp1.renderView([s2, s3, s4, s5]);
+    final e39 = nr.createElement('pit-relay');
+    nr.appendChild(host, e39);
+    _cmp40 = ngx.ComponentRef.create(PitRelayNgDef, renderer: r, hostElement: e39, parentInjector: injector, parentView: this, deferView: true);
+    addComponent(_cmp40);
+    final s41 = <Object>[];
+    final e42 = nr.createElement('span');
+    s41.add(e42);
+    nr.appendChild(e42, nr.createText('r'));
+    _cmp40.renderView([s41]);
   }
 
   @override
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    final v11 = ctx.show;
-    if (ngx.bindingUpdated(_b10, v11)) {
-      final cv11 = ngx.setActiveConsumer(null);
+    final v13 = ctx.show;
+    if (ngx.bindingUpdated(_b12, v13)) {
+      final cv13 = ngx.setActiveConsumer(null);
       try {
-        _d9.ngIf = v11;
+        _d11.ngIf = v13;
       } finally {
-        ngx.setActiveConsumer(cv11);
+        ngx.setActiveConsumer(cv13);
       }
-      _b10 = v11;
+      _b12 = v13;
     }
-    final v20 = ctx.show;
-    if (ngx.bindingUpdated(_b19, v20)) {
-      final cv20 = ngx.setActiveConsumer(null);
+    final v22 = ctx.show;
+    if (ngx.bindingUpdated(_b21, v22)) {
+      final cv22 = ngx.setActiveConsumer(null);
       try {
-        _d18.ngIf = v20;
+        _d20.ngIf = v22;
       } finally {
-        ngx.setActiveConsumer(cv20);
+        ngx.setActiveConsumer(cv22);
       }
-      _b19 = v20;
+      _b21 = v22;
+    }
+    final v30 = ctx.show;
+    if (ngx.bindingUpdated(_b29, v30)) {
+      final cv30 = ngx.setActiveConsumer(null);
+      try {
+        _d28.ngIf = v30;
+      } finally {
+        ngx.setActiveConsumer(cv30);
+      }
+      _b29 = v30;
+    }
+    final v38 = ctx.show;
+    if (ngx.bindingUpdated(_b37, v38)) {
+      final cv38 = ngx.setActiveConsumer(null);
+      try {
+        _d36.ngIf = v38;
+      } finally {
+        ngx.setActiveConsumer(cv38);
+      }
+      _b37 = v38;
     }
   }
 }
@@ -150,7 +264,7 @@ final class _PitAppTemplate0 extends ngx.TemplateView<_PitAppView, Object?> {
 
   PitApp get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i7;
+  ngx.Injector get declarationInjector => declaration._i9;
 
   @override
   void createView() {
@@ -168,7 +282,7 @@ final class _PitAppTemplate1 extends ngx.TemplateView<_PitAppView, Object?> {
 
   PitApp get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i16;
+  ngx.Injector get declarationInjector => declaration._i18;
 
   @override
   void createView() {
@@ -180,18 +294,52 @@ final class _PitAppTemplate1 extends ngx.TemplateView<_PitAppView, Object?> {
   }
 }
 
+final class _PitAppTemplate2 extends ngx.TemplateView<_PitAppView, Object?> {
+  _PitAppTemplate2(super.declaration, super.context);
+
+  PitApp get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i26;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('em');
+    root(e0);
+    nr.appendChild(e0, nr.createText('d'));
+  }
+}
+
+final class _PitAppTemplate3 extends ngx.TemplateView<_PitAppView, Object?> {
+  _PitAppTemplate3(super.declaration, super.context);
+
+  PitApp get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i34;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('span');
+    root(e0);
+    nr.appendChild(e0, nr.createText('e'));
+  }
+}
+
 PitApp _PitApp$factory() => (() => PitApp())();
 const PitAppNgDef = ngx.ComponentDef<PitApp>(
   type: PitApp,
   selector: 'pit-app',
   factory: _PitApp$factory,
   template: _PitAppView.new,
-  id: 'c3378236005',
+  id: 'c3316032927',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PitApp$debugInfo : null,
 );
-const _PitApp$debugInfo = ngx.ClassDebugInfo(className: 'PitApp', filePath: 'test/core/projection_inline_template/components.dart', lineNumber: 25, properties: _PitApp$debugProps);
+const _PitApp$debugInfo = ngx.ClassDebugInfo(className: 'PitApp', filePath: 'test/core/projection_inline_template/components.dart', lineNumber: 39, properties: _PitApp$debugProps);
 List<ngx.DebugProperty> _PitApp$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as PitApp).show, write: (o, v) { (o as PitApp).show = ngx.typedValue(v); }),
