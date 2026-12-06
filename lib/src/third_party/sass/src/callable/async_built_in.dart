@@ -70,6 +70,11 @@ class AsyncBuiltInCallable implements AsyncCallable {
   ///
   /// If passed, [url] is the URL of the module in which the mixin is
   /// defined.
+  // TODO(sass): Dart Sass 1.108.2 doesn't forward [acceptsContent] to
+  // [AsyncBuiltInCallable.parsed] here (the sync [BuiltInCallable.mixin]
+  // does), so with the async API `meta.apply()` rejects content blocks and
+  // `meta.accepts-content()` returns `false` for it. Kept for parity with
+  // upstream; fix when upstream does.
   AsyncBuiltInCallable.mixin(
     String name,
     String parameters,
