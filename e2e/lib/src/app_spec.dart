@@ -78,7 +78,9 @@ class AppSpec {
 
   final String name;
   final List<Flow> flows;
-  final ApiHandler? api;
+  /// Creates the app's `/api` backend; called for every flow, so each flow
+  /// starts from the same data.
+  final ApiHandler Function()? api;
   final bool angularRef;
   final List<KnownDifference> knownAngularDifferences;
 

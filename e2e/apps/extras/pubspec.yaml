@@ -1,0 +1,11 @@
+name: e2e_extras
+description: ngx_next e2e app — animations, i18n (compile-time French translations), @defer triggers, @boundary.
+publish_to: none
+
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+
+dependencies:
+  ngx_next:
+    path: ../../..
+  web: ^1.1.0

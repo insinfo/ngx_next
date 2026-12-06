@@ -171,13 +171,14 @@ class Runner {
     if (variant.mode == Mode.ssr) {
       ssr = await SsrProcess.start(_appDir(app), File('${compiled.dir.path}/index.html'), defines: app.defines);
     }
-    final server = await AppServer.start(compiled.dir, api: app.api, ssrPort: ssr?.port);
+    final server = await AppServer.start(compiled.dir, ssrPort: ssr?.port);
     try {
       for (final flow in app.flows) {
         if (flow.modes != null && !flow.modes!.contains(variant.mode)) continue;
         if (options.flowFilter != null && !flow.name.contains(options.flowFilter!)) continue;
         final result = FlowResult(app.name, variant.name, flow.name);
         report.flows.add(result);
+        server.api = app.api?.call();
         final ui = await _newUi(server, framework: 'ngx', hydration: variant.mode == Mode.ssr);
         try {
           await flow.run(FlowContext(ui, variant: variant, requests: () => List.of(server.requests)));
@@ -192,6 +193,7 @@ class Runner {
         }
         await ui.page.context().close();
         server.requests.clear();
+        server.serverRequests.clear();
         log('    ${result.ok ? 'ok  ' : 'FAIL'} ${flow.name}${result.ok ? '' : '\n      ${result.failures.join('\n      ')}'}');
       }
     } finally {
@@ -329,7 +331,7 @@ class Runner {
     }
     report.builds.add(BuildInfo(app.name, 'angular', build.elapsed, build.bytes));
     log('  angular ${build.version}: built in ${build.elapsed.inMilliseconds} ms, ${(build.bytes / 1024).round()} KiB');
-    final server = await AppServer.start(build.dir, api: app.api);
+    final server = await AppServer.start(build.dir);
     try {
       for (final flow in app.flows) {
         if (!flow.angular) continue;
@@ -337,6 +339,7 @@ class Runner {
         if (options.flowFilter != null && !flow.name.contains(options.flowFilter!)) continue;
         final result = FlowResult(app.name, 'angular', flow.name);
         report.flows.add(result);
+        server.api = app.api?.call();
         final ui = await _newUi(server, framework: 'angular');
         try {
           await flow.run(FlowContext(ui, variant: null, requests: () => List.of(server.requests)));

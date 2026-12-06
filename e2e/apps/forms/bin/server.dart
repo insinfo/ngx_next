@@ -12,7 +12,7 @@ Future<void> main() async {
   final document = File(Platform.environment['INDEX_HTML'] ?? 'web/index.html').readAsStringSync();
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, int.parse(Platform.environment['PORT'] ?? '0'));
   stdout.writeln('listening on ${server.port}');
-  await for (final request in server) {
+  server.listen((request) async {
     final response = request.response;
     try {
       final origin = request.headers.value('x-e2e-origin') ?? 'http://127.0.0.1:${server.port}';
@@ -20,7 +20,7 @@ Future<void> main() async {
           document: document,
           url: '$origin${request.uri}',
           allowedHosts: const ['127.0.0.1'],
-          providers: [...appProviders, provideClientHydration([withEventReplay()])]);
+          providers: [...appProviders, provideClientHydration([withEventReplay()])]).timeout(const Duration(seconds: 20));
       response.headers.contentType = ContentType.html;
       response.write(html);
     } catch (e, st) {
@@ -29,5 +29,5 @@ Future<void> main() async {
       response.write('SSR failed: $e');
     }
     await response.close();
-  }
+  });
 }
