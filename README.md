@@ -21,8 +21,10 @@ starts over from current Angular sources and is designed around a few goals:
   view encapsulation, SSR and hydration.
 - **Faster than Angular TypeScript.** The goal is shorter compile times and lower memory use, both
   while compiling and at runtime. Not there yet for compiling: `ngx build` alone is much faster
-  than `ngc`, but it does not type-check, and a cold type-checked build (`ngx build` + `dart analyze`)
-  or a production JavaScript build is still slower than Angular's (see
+  than `ngc`, but it does not type-check, and a cold type-checked build (`ngx check`: `ngx build` +
+  `dart analyze`) or a production JavaScript build is still slower than Angular's (`ngx check
+  --checker cfe`, the Dart front end without the analyzer, is faster than `ngc` at 100 components,
+  not at 1,000; see
   [End-to-end pipelines](benchmark/README.md#end-to-end-pipelines)).
 - **No build_runner, no analyzer.** The `ngx` CLI uses its own lightweight Dart
   scanner and reads only the declarations it needs. It produces plain `*.ngx.dart`

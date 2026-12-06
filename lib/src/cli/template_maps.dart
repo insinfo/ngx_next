@@ -30,14 +30,14 @@ String? templateMapPathFor(String root, String generatedPath) {
 }
 
 /// Writes the template map of the generated library [generatedPath] (whose
-/// content is [generatedBytes]) of the package at [root], unless the file
+/// content has the fingerprint [generated]) of the package at [root], unless the file
 /// already has this content. Template paths are stored relative to [root]
 /// when they are inside of it. Returns whether the file was written.
-bool writeTemplateMap(String root, String generatedPath, Uint8List generatedBytes, GeneratedSourceMap map) {
+bool writeTemplateMap(String root, String generatedPath, Fingerprint generated, GeneratedSourceMap map) {
   final path = templateMapPathFor(root, generatedPath);
   if (path == null) return false;
-  final json = map.encode(
-    fingerprint: Fingerprint.ofBytes(generatedBytes).toString(),
+  final bytes = map.encode(
+    fingerprint: generated.toString(),
     relativize: (p) {
       final rel = relativePathWithin(p, root);
       return toPosixPath(rel == null || rel.isEmpty ? p : rel);
@@ -45,12 +45,20 @@ bool writeTemplateMap(String root, String generatedPath, Uint8List generatedByte
   );
   final file = File(path);
   try {
-    if (file.existsSync() && file.readAsStringSync() == json) return false;
+    if (file.existsSync() && file.lengthSync() == bytes.length && _equal(file.readAsBytesSync(), bytes)) return false;
   } on FileSystemException {
     // Rewritten below.
   }
   file.parent.createSync(recursive: true);
-  file.writeAsStringSync(json);
+  file.writeAsBytesSync(bytes);
+  return true;
+}
+
+bool _equal(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
   return true;
 }
 
@@ -126,7 +134,7 @@ class TemplateDiagnosticMapper {
     if (cached != null && cached.$1 == key) return cached.$2;
     GeneratedSourceMap? map;
     try {
-      map = GeneratedSourceMap.decode(File(mapPath).readAsStringSync());
+      map = GeneratedSourceMap.decode(File(mapPath).readAsBytesSync());
       if (map != null && map.fingerprint != Fingerprint.ofBytes(File(path).readAsBytesSync()).toString()) map = null;
     } on FileSystemException {
       map = null;

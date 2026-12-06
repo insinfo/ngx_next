@@ -360,7 +360,8 @@ class Builder {
         stats.recompiledPaths.add(f.path);
         if (content != null) {
           final bytes = _writeGenerated(compiled, content, stats);
-          _writeTemplateMap(compiled.generatedPath!, bytes, sourceMap);
+          _writeTemplateMap(
+              compiled.generatedPath!, compiled.generated?.fingerprint ?? Fingerprint.ofBytes(bytes), sourceMap);
           _writeCompanion(compiled, companion, stats);
         } else {
           // Remove the generated file of a source that no longer has
@@ -530,9 +531,9 @@ class Builder {
 
   /// Writes the template map of the generated library [path] (see
   /// `template_maps.dart`; a library without spans has an empty map).
-  void _writeTemplateMap(String path, Uint8List bytes, GeneratedSourceMap? map) {
+  void _writeTemplateMap(String path, Fingerprint generated, GeneratedSourceMap? map) {
     try {
-      writeTemplateMap(options.root.path, path, bytes, map ?? GeneratedSourceMap(const [], const []));
+      writeTemplateMap(options.root.path, path, generated, map ?? GeneratedSourceMap(const [], const []));
     } on FileSystemException catch (e) {
       // Diagnostics of the Dart tools are then reported in generated code.
       if (options.verbose) stderr.writeln('ngx: could not write the template map of $path: $e');

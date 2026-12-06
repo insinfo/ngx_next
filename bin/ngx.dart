@@ -181,10 +181,17 @@ Future<void> main(List<String> args) async {
         exitCode = 64;
         return;
       }
-      final sdkDir = _optionValues(args, '--dart-sdk');
+      final DartSdk sdk;
+      try {
+        sdk = DartSdk.detect(override: _optionValues(args, '--dart-sdk').lastOrNull);
+      } on StateError catch (e) {
+        stderr.writeln(e.message);
+        exitCode = 2;
+        return;
+      }
       final result = await runCheck(options,
           checker: checker,
-          sdk: sdkDir.isEmpty ? null : DartSdk.detect(override: sdkDir.last),
+          sdk: sdk,
           fatalWarnings: args.contains('--fatal-warnings'),
           verbose: verbose,
           analysisCache: _optionValues(args, '--analysis-cache').lastOrNull);

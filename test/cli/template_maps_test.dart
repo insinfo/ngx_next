@@ -5,6 +5,7 @@
 @Timeout(Duration(minutes: 4))
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
@@ -90,7 +91,8 @@ void main() {
     Builder(BuildOptions(root: Directory(root), printDiagnostics: false)).build();
     final map = File('$root/$templateMapsDir/lib/app.ngx.dart.map');
     expect(map.existsSync(), isTrue);
-    expect(map.readAsStringSync(), isNot(contains(root)), reason: 'template paths are relative to the root');
+    expect(utf8.decode(map.readAsBytesSync(), allowMalformed: true), isNot(contains(root)),
+        reason: 'template paths are relative to the root');
 
     // A deleted map is written again by the next (cached) build.
     map.deleteSync();
