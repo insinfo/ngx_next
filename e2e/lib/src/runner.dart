@@ -92,10 +92,10 @@ class Report {
   bool get ok => flows.every((f) => f.ok) && builds.every((b) => b.error == null);
 }
 
-/// Console text of ngx_next and Angular errors and warnings. ngx_next
-/// writes them with `print` (console.log in the browser; see
-/// `test/platform/browser/console_routing_browser_test.dart`), so log
-/// messages are matched too.
+/// Console text of ngx_next and Angular errors and warnings. Both write
+/// them with `console.error` / `console.warn` (see
+/// `test/common/util/browser_console_test.dart`); log messages are matched
+/// too, for errors an app prints.
 final _errorLike = RegExp(r'(^|\s)(ERROR|WARNING|Error|Exception|Uncaught|NG0\d{3})\b|NG0\d{3}');
 
 class Runner {

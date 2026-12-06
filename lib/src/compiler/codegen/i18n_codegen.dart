@@ -490,9 +490,10 @@ extension _I18nView on _View {
 
   /// The route handing the content of a component with i18n content to its projection slots.
   ///
-  /// Text nodes, ICUs and nodes without placeholder go to the [wildcard] slot (if any).
-  String _i18nRoute(
-      _I18nBlock block, List<t.Node> children, int Function(t.Node) slotOf, List<String> slotVars, int wildcard) {
+  /// Text nodes, ICUs and nodes without placeholder go to the [wildcard] slot (if any). [prefix]
+  /// is code run first for every item (attaching it to the host of a Shadow DOM component).
+  String _i18nRoute(_I18nBlock block, List<t.Node> children, int Function(t.Node) slotOf, List<String> slotVars,
+      int wildcard, String prefix) {
     final bySlot = <int, List<int>>{};
     void collect(t.Node node, int slot) {
       for (final i in block.nodeIndexes[node] ?? const <int>[]) {
@@ -509,7 +510,7 @@ extension _I18nView on _View {
     for (final child in children) {
       collect(child, slotOf(child));
     }
-    final b = StringBuffer('(Object item, int ph) {');
+    final b = StringBuffer('(Object item, int ph) {$prefix');
     var first = true;
     bySlot.forEach((slot, indexes) {
       if (slot == wildcard) return;

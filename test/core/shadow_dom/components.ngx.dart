@@ -109,6 +109,172 @@ List<ngx.DebugProperty> _NoSlot$debugProps() {
   ];
 }
 
+final class _ShadowRelayView extends ngx.ComponentView<ShadowRelay> {
+  _ShadowRelayView(super.ref);
+
+  late final ngx.ComponentRef<MixedShadow> _cmp1;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = nr.createElement('mixed-shadow');
+    nr.appendChild(host, e0);
+    _cmp1 = ngx.ComponentRef.create(MixedShadowNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
+    addComponent(_cmp1);
+    final s2 = <Object>[];
+    (this.project(e0, 0) && ngx.addProjected(s2, this.projectedNodes(0)));
+    this.project(e0, 1);
+    _cmp1.renderView([s2]);
+  }
+}
+
+ShadowRelay _ShadowRelay$factory() => (() => ShadowRelay())();
+const ShadowRelayNgDef = ngx.ComponentDef<ShadowRelay>(
+  type: ShadowRelay,
+  selector: 'shadow-relay',
+  factory: _ShadowRelay$factory,
+  template: _ShadowRelayView.new,
+  id: 'c4109974225',
+  ngContentSelectors: ['[head]', '*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _ShadowRelay$debugInfo : null,
+);
+const _ShadowRelay$debugInfo = ngx.ClassDebugInfo(className: 'ShadowRelay', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 32, properties: _ShadowRelay$debugProps);
+List<ngx.DebugProperty> _ShadowRelay$debugProps() {
+  return [
+  ];
+}
+
+final class _ShadowDynamicHostView extends ngx.ComponentView<ShadowDynamicHost> {
+  _ShadowDynamicHostView(super.ref);
+
+  late final ngx.ComponentRef<SlotShadow> _cmp1;
+  late final ngx.ConditionalContainer _c3;
+  late final ngx.ComponentRef<ShadowRelay> _cmp7;
+  late final ngx.ComponentRef<SlotShadow> _cmp13;
+  late final ngx.I18nBlock _ib14;
+  late final ngx.ComponentRef<MixedShadow> _cmp17;
+  late final ngx.I18nBlock _ib18;
+  @pragma('dart2js:as:trust')
+  static ngx.View _if4(ngx.View host, int branch) {
+    return _ShadowDynamicHostIf0(host as _ShadowDynamicHostView);
+  }
+  static final ngx.I18nMessage _i18n0 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟b07b86ec260f752143d104b8d61db90ea1a03940␟2733931501341426152:Hello ', ':START_BOLD_TEXT:b', ':CLOSE_BOLD_TEXT:'], <String>[':␟b07b86ec260f752143d104b8d61db90ea1a03940␟2733931501341426152:Hello ', ':START_BOLD_TEXT:b', ':CLOSE_BOLD_TEXT:']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD']));
+  static final ngx.I18nMessage _i18n1 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟fac8e13d8f54aad2b9c8f57536e511a99d23fb3b␟8409597831615489226:', ':START_ITALIC_TEXT:h', ':CLOSE_ITALIC_TEXT: and ', ':START_UNDERLINED_TEXT:rest', ':CLOSE_UNDERLINED_TEXT:'], <String>[':␟fac8e13d8f54aad2b9c8f57536e511a99d23fb3b␟8409597831615489226:', ':START_ITALIC_TEXT:h', ':CLOSE_ITALIC_TEXT: and ', ':START_UNDERLINED_TEXT:rest', ':CLOSE_UNDERLINED_TEXT:']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD', '\uFFFD#1\uFFFD', '\uFFFD/#1\uFFFD']));
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = nr.createElement('slot-shadow');
+    r.setAttribute(e0, 'id', 'cf');
+    nr.appendChild(host, e0);
+    _cmp1 = ngx.ComponentRef.create(SlotShadowNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true, attributes: const {'id': 'cf'});
+    addComponent(_cmp1);
+    final a2 = nr.createComment('');
+    nr.appendChild(e0, a2);
+    addContainer(_c3 = ngx.ConditionalContainer(this, a2, _if4));
+    _cmp1.renderView();
+    final e6 = nr.createElement('shadow-relay');
+    nr.appendChild(host, e6);
+    _cmp7 = ngx.ComponentRef.create(ShadowRelayNgDef, renderer: r, hostElement: e6, parentInjector: injector, parentView: this, deferView: true);
+    addComponent(_cmp7);
+    final s8 = <Object>[];
+    final s9 = <Object>[];
+    final e10 = nr.createElement('i');
+    r.setAttribute(e10, 'head', '');
+    r.setAttribute(e10, 'id', 'rhead');
+    s8.add(e10);
+    nr.appendChild(e10, nr.createText('h'));
+    final e11 = nr.createElement('u');
+    r.setAttribute(e11, 'id', 'rrest');
+    s9.add(e11);
+    nr.appendChild(e11, nr.createText('rest'));
+    _cmp7.renderView([s8, s9]);
+    final e12 = nr.createElement('slot-shadow');
+    r.setAttribute(e12, 'id', 'i18n-slot');
+    nr.appendChild(host, e12);
+    _cmp13 = ngx.ComponentRef.create(SlotShadowNgDef, renderer: r, hostElement: e12, parentInjector: injector, parentView: this, deferView: true, attributes: const {'id': 'i18n-slot'});
+    addComponent(_cmp13);
+    _ib14 = ngx.I18nBlock(this, _ShadowDynamicHostView._i18n0, 0);
+    final e15 = nr.createElement('b');
+    r.setAttribute(e15, 'id', 'i18n-b');
+    _ib14.element(0, e15);
+    _ib14.end(ngx.I18nTarget.route((Object item, int ph) { for (final node in ngx.collectNativeNodes(item)) nr.appendChild(e12, node); }));
+    _cmp13.renderView();
+    final e16 = nr.createElement('mixed-shadow');
+    r.setAttribute(e16, 'id', 'i18n-mixed');
+    nr.appendChild(host, e16);
+    _cmp17 = ngx.ComponentRef.create(MixedShadowNgDef, renderer: r, hostElement: e16, parentInjector: injector, parentView: this, deferView: true, attributes: const {'id': 'i18n-mixed'});
+    addComponent(_cmp17);
+    _ib18 = ngx.I18nBlock(this, _ShadowDynamicHostView._i18n1, 0);
+    final s19 = <Object>[];
+    final e20 = nr.createElement('i');
+    r.setAttribute(e20, 'head', '');
+    r.setAttribute(e20, 'id', 'i18n-head');
+    _ib18.element(0, e20);
+    final e21 = nr.createElement('u');
+    r.setAttribute(e21, 'id', 'i18n-rest');
+    _ib18.element(1, e21);
+    _ib18.end(ngx.I18nTarget.route((Object item, int ph) { for (final node in ngx.collectNativeNodes(item)) nr.appendChild(e16, node); if (ph == 0) { s19.add(item); } }));
+    _cmp17.renderView([s19]);
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final int b5;
+    if (ctx.show) {
+      b5 = 0;
+    }
+    else {
+      b5 = -1;
+    }
+    _c3.branch(b5);
+  }
+}
+
+final class _ShadowDynamicHostIf0 extends ngx.EmbeddedView<_ShadowDynamicHostView> {
+  _ShadowDynamicHostIf0(super.declaration);
+
+  ShadowDynamicHost get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._cmp1.injector;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('em');
+    r.setAttribute(e0, 'id', 'cond');
+    root(e0);
+    nr.appendChild(e0, nr.createText('c'));
+  }
+}
+
+ShadowDynamicHost _ShadowDynamicHost$factory() => (() => ShadowDynamicHost())();
+const ShadowDynamicHostNgDef = ngx.ComponentDef<ShadowDynamicHost>(
+  type: ShadowDynamicHost,
+  selector: 'shadow-dynamic-host',
+  factory: _ShadowDynamicHost$factory,
+  template: _ShadowDynamicHostView.new,
+  id: 'c2810203511',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _ShadowDynamicHost$debugInfo : null,
+);
+const _ShadowDynamicHost$debugInfo = ngx.ClassDebugInfo(className: 'ShadowDynamicHost', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 43, properties: _ShadowDynamicHost$debugProps);
+List<ngx.DebugProperty> _ShadowDynamicHost$debugProps() {
+  return [
+    ngx.DebugProperty('show', (o) => (o as ShadowDynamicHost).show, write: (o, v) { (o as ShadowDynamicHost).show = ngx.typedValue(v); }),
+  ];
+}
+
 final class _ShadowHostView extends ngx.ComponentView<ShadowHost> {
   _ShadowHostView(super.ref);
 
@@ -127,6 +293,7 @@ final class _ShadowHostView extends ngx.ComponentView<ShadowHost> {
     addComponent(_cmp1);
     final e2 = nr.createElement('b');
     r.setAttribute(e2, 'id', 'slotted');
+    nr.appendChild(e0, e2);
     nr.appendChild(e2, nr.createText('slotted'));
     _cmp1.renderView();
     final e3 = nr.createElement('mixed-shadow');
@@ -137,10 +304,11 @@ final class _ShadowHostView extends ngx.ComponentView<ShadowHost> {
     final e6 = nr.createElement('i');
     r.setAttribute(e6, 'head', '');
     r.setAttribute(e6, 'id', 'head');
-    s5.add(e6);
+    s5.add(e6); nr.appendChild(e3, e6);
     nr.appendChild(e6, nr.createText('h'));
     final e7 = nr.createElement('u');
     r.setAttribute(e7, 'id', 'rest');
+    nr.appendChild(e3, e7);
     nr.appendChild(e7, nr.createText('rest'));
     _cmp4.renderView([s5]);
     final e8 = nr.createElement('no-slot');
@@ -165,7 +333,7 @@ const ShadowHostNgDef = ngx.ComponentDef<ShadowHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShadowHost$debugInfo : null,
 );
-const _ShadowHost$debugInfo = ngx.ClassDebugInfo(className: 'ShadowHost', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 30, properties: _ShadowHost$debugProps);
+const _ShadowHost$debugInfo = ngx.ClassDebugInfo(className: 'ShadowHost', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 54, properties: _ShadowHost$debugProps);
 List<ngx.DebugProperty> _ShadowHost$debugProps() {
   return [
   ];
