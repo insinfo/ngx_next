@@ -9,6 +9,7 @@
 // dart2js or dart2wasm) finds in generated code at the template expression,
 // binding or listener they come from, as Angular maps the diagnostics of its
 // type-check blocks to the template.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -169,6 +170,9 @@ class TemplateDiagnosticMapper {
       column: location.column,
       code: d.code,
       context: context.join('\n'),
+      endLine: location.endLine,
+      endColumn: location.endColumn,
+      generated: generated,
     );
   }
 
@@ -240,5 +244,76 @@ class TemplateDiagnosticMapper {
     final caret = lines.indexWhere((l) => RegExp(r'^\s*\^+\s*$').hasMatch(l));
     if (caret > 0) lines.removeRange(caret - 1, caret + 1);
     return lines;
+  }
+}
+
+/// The file where `ngx serve` and `ngx check` record the Dart diagnostics
+/// they reported at templates, for the language server (which has no Dart
+/// type checker of its own) to show them in the template editor.
+const String typeDiagnosticsFile = '.dart_tool/ngx/type_diagnostics.json';
+
+/// A template-located Dart diagnostic recorded in [typeDiagnosticsFile]:
+/// [fingerprint] is the one of the file's content it was reported for (it
+/// only applies while the file is unchanged).
+typedef RecordedTypeDiagnostic = ({
+  String file,
+  String fingerprint,
+  Diagnostic diagnostic,
+});
+
+/// Records the template-located diagnostics of [diagnostics] (those mapped
+/// by [TemplateDiagnosticMapper]) in [typeDiagnosticsFile] of [root],
+/// replacing the previous ones (an empty list clears them).
+void writeTypeDiagnostics(String root, Iterable<Diagnostic> diagnostics) {
+  final fingerprints = <String, String?>{};
+  final entries = <Map<String, Object?>>[];
+  for (final d in diagnostics) {
+    final file = d.file;
+    if (d.generated == null || file == null) continue;
+    final abs = isAbsolutePath(file) ? file : joinPath(root, file);
+    final fingerprint = fingerprints.putIfAbsent(abs, () {
+      try {
+        return Fingerprint.ofBytes(File(abs).readAsBytesSync()).toString();
+      } on FileSystemException {
+        return null;
+      }
+    });
+    if (fingerprint == null) continue;
+    entries.add({...d.toJson(), 'file': toPosixPath(file), 'fingerprint': fingerprint});
+  }
+  final f = File(joinPath(root, typeDiagnosticsFile));
+  final json = jsonEncode({'version': 1, 'diagnostics': entries});
+  try {
+    if (f.existsSync() && f.readAsStringSync() == json) return;
+    f.parent.createSync(recursive: true);
+    // Atomic: the language server may read it at any time.
+    final tmp = File('${f.path}.$pid.tmp')..writeAsStringSync(json);
+    tmp.renameSync(f.path);
+  } on FileSystemException {
+    // Best effort: only the editor integration depends on it.
+  }
+}
+
+/// Reads [typeDiagnosticsFile] of [root] (empty when missing or invalid).
+List<RecordedTypeDiagnostic> readTypeDiagnostics(String root) {
+  final f = File(joinPath(root, typeDiagnosticsFile));
+  try {
+    if (!f.existsSync()) return const [];
+    final json = jsonDecode(f.readAsStringSync());
+    if (json is! Map<String, Object?> || json['version'] != 1) return const [];
+    return [
+      for (final e in (json['diagnostics'] as List).cast<Map<String, Object?>>())
+        (
+          file: e['file'] as String,
+          fingerprint: e['fingerprint'] as String,
+          diagnostic: Diagnostic.fromJson(e),
+        ),
+    ];
+  } on FileSystemException {
+    return const [];
+  } on FormatException {
+    return const [];
+  } on TypeError {
+    return const [];
   }
 }

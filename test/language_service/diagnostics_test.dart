@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:ngx_next/src/cli/build.dart';
+import 'package:ngx_next/src/cli/check.dart';
 import 'package:ngx_next/src/language_service/api.dart';
 import 'package:test/test.dart';
 
@@ -142,5 +146,27 @@ class Styled {}
     // The inline style is compiled as SCSS (ngx.json) and its error is in the Dart file.
     final dart = f.service.getDiagnostics(f.path('lib/styled.dart'));
     expect(dart.map((d) => d.message), contains('Undefined variable.'));
+  });
+
+  test('template type errors recorded by ngx check are shown while the file is unchanged', () async {
+    f.write('lib/typed.dart', r'''
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'typed-cmp', template: '<button (click)="toggle(1)">{{ title.nope }}</button>')
+class Typed {
+  String title = '';
+  void toggle() {}
+}
+''');
+    final result = await runCheck(BuildOptions(root: Directory(f.path('')), printDiagnostics: false), checker: TypeChecker.cfe);
+    expect(result.errors, 2, reason: result.diagnostics.join('\n'));
+    f.service.fileChangedOnDisk(f.path('lib/typed.dart'));
+    final diagnostics = f.service.getDiagnostics(f.path('lib/typed.dart'));
+    expect([for (final d in diagnostics) f.textAt('lib/typed.dart', d.range)], unorderedEquals(['toggle(1)', 'nope']));
+    expect(diagnostics.map((d) => d.code), everyElement('dart'));
+    expect(diagnostics.map((d) => d.message), contains("The getter 'nope' isn't defined for the class 'String'."));
+    // Not shown any more once the file changes (until the next check).
+    f.edit('lib/typed.dart', '${f.texts['lib/typed.dart']}\n');
+    expect(f.service.getDiagnostics(f.path('lib/typed.dart')), isEmpty);
   });
 }

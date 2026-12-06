@@ -94,6 +94,8 @@ Future<CheckResult> runCheck(BuildOptions options,
     [for (final d in dart) if (d.severity != Severity.info) d],
     templateErrors: templateDiagnostics,
   );
+  // For the language server: the template type errors in the editor.
+  writeTypeDiagnostics(root, mapped);
   final all = [...templateDiagnostics, ...mapped];
   final failed = all.any((d) => d.isError || (fatalWarnings && d.severity == Severity.warning));
   return CheckResult(all, buildElapsed: buildWatch.elapsed, checkElapsed: checkWatch.elapsed, exitCode: failed ? 1 : 0);

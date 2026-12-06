@@ -25,6 +25,9 @@ class Diagnostic {
     this.column,
     this.code,
     this.context = '',
+    this.endLine,
+    this.endColumn,
+    this.generated,
   });
 
   /// Tool that reported it: `ngx`, `ddc`, `dart2js`, `dart2wasm`, `ssr`.
@@ -40,6 +43,15 @@ class Diagnostic {
 
   /// Extra lines (correction hint, code excerpt with caret).
   final String context;
+
+  /// End of the reported range (exclusive), when known.
+  final int? endLine;
+  final int? endColumn;
+
+  /// For a diagnostic of a Dart tool in generated code reported at the
+  /// template (see `template_maps.dart`): where the tool reported it
+  /// (`lib/a.ngx.dart:12:5`).
+  final String? generated;
 
   bool get isError => severity == Severity.error;
 
@@ -59,6 +71,9 @@ class Diagnostic {
         'code': code,
         'context': context,
         'location': location,
+        if (endLine != null) 'endLine': endLine,
+        if (endColumn != null) 'endColumn': endColumn,
+        if (generated != null) 'generated': generated,
       };
 
   static Diagnostic fromJson(Map<String, Object?> json) => Diagnostic(
@@ -70,6 +85,9 @@ class Diagnostic {
         column: json['column'] as int?,
         code: json['code'] as String?,
         context: (json['context'] as String?) ?? '',
+        endLine: json['endLine'] as int?,
+        endColumn: json['endColumn'] as int?,
+        generated: json['generated'] as String?,
       );
 
   /// Terminal format: `file:line:col: error: message`.
