@@ -1,0 +1,184 @@
+// Incremental builds (`Builder.build(changedPaths:)`, used by `ngx watch` and
+// `ngx serve`): only the libraries a change can affect are recompiled, and
+// the result is identical to a full build.
+@TestOn('vm')
+library;
+
+import 'dart:io';
+
+import 'package:ngx_next/src/cli/build.dart';
+import 'package:test/test.dart';
+
+import '../compiler/e2e/fixture_support.dart';
+
+const _child = """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-child', templateUrl: 'child.html')
+class ChildComponent {}
+""";
+
+const _childHtml = '<header><ng-content select="h1"></ng-content></header><ng-content></ng-content>\n';
+
+const _leaf = """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-leaf', template: '<i>leaf</i>')
+class LeafComponent {}
+""";
+
+const _app = """
+import 'package:ngx_next/core.dart';
+import 'child.dart';
+import 'leaf.dart';
+
+@Component(
+  selector: 'app-root',
+  imports: [ChildComponent, LeafComponent],
+  template: '<app-child><h1>Title</h1><p>body</p></app-child><app-leaf></app-leaf>',
+)
+class AppComponent {}
+""";
+
+const _other = """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-other', template: '<b>other</b>')
+class OtherComponent {}
+""";
+
+/// Imports a library that does not exist yet.
+const _waiting = """
+import 'package:ngx_next/core.dart';
+import 'later.dart';
+
+@Component(selector: 'app-waiting', imports: [LaterComponent], template: '<app-later></app-later>')
+class WaitingComponent {}
+""";
+
+const _later = """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-later', template: 'later')
+class LaterComponent {}
+""";
+
+Directory _setUpPackage() => setUpPackage({
+      'lib/child.dart': _child,
+      'lib/child.html': _childHtml,
+      'lib/leaf.dart': _leaf,
+      'lib/app.dart': _app,
+      'lib/other.dart': _other,
+      'lib/waiting.dart': _waiting,
+    });
+
+void main() {
+  late Directory dir;
+  late Builder builder;
+  String path(String rel) => File('${dir.path}/$rel').path;
+  List<String> names(List<String> paths) => [for (final p in paths) p.split(Platform.pathSeparator).last]..sort();
+  void edit(String rel, String Function(String) change) {
+    final f = File(path(rel));
+    f.writeAsStringSync(change(f.readAsStringSync()));
+  }
+
+  /// Generated outputs of a fresh full build, by file name.
+  Map<String, String> fullBuildOutputs() {
+    final b = Builder(BuildOptions(root: dir, dirs: const ['lib'], printDiagnostics: false));
+    final stats = b.build();
+    expect(stats.writtenFiles, 0, reason: 'incremental outputs equal a full build: ${stats.writtenPaths}');
+    return {
+      for (final f in Directory(path('lib')).listSync())
+        if (f.path.endsWith('.ngx.dart')) f.path.split(Platform.pathSeparator).last: (f as File).readAsStringSync(),
+    };
+  }
+
+  setUp(() {
+    dir = _setUpPackage();
+    builder = Builder(BuildOptions(root: dir, dirs: const ['lib'], printDiagnostics: false));
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test('a full build compiles every library', () {
+    final stats = builder.build();
+    expect(names(stats.recompiledPaths), ['app.dart', 'child.dart', 'leaf.dart', 'other.dart', 'waiting.dart']);
+    expect(stats.compiledLibraries, 5);
+    expect(stats.diagnostics.map((d) => d.code), isNotEmpty, reason: 'LaterComponent is unresolved');
+  });
+
+  test('an edit recompiles the library and its importers only', () {
+    builder.build();
+    edit('lib/leaf.dart', (s) => s.replaceFirst('<i>leaf</i>', '<i>leaf 2</i>'));
+    final stats = builder.build(changedPaths: {path('lib/leaf.dart')});
+    expect(names(stats.recompiledPaths), ['app.dart', 'leaf.dart']);
+    expect(names(stats.writtenPaths), ['leaf.ngx.dart']);
+    expect(stats.compiledLibraries, 5, reason: 'the other outputs are reused');
+    expect(File(path('lib/leaf.ngx.dart')).readAsStringSync(), contains('leaf 2'));
+    fullBuildOutputs();
+  });
+
+  test('a no-op incremental build recompiles nothing', () {
+    final first = builder.build();
+    final stats = builder.build(changedPaths: {});
+    expect(stats.recompiledPaths, isEmpty);
+    expect(stats.compiledLibraries, 5);
+    expect(stats.diagnostics.map((d) => d.code), first.diagnostics.map((d) => d.code), reason: 'diagnostics are kept');
+  });
+
+  test('a template change recompiles the libraries that read it', () {
+    builder.build();
+    edit('lib/child.html', (s) => s.replaceFirst('select="h1"', 'select="h2"'));
+    final stats = builder.build(changedPaths: {path('lib/child.html')});
+    // The parent reads the child's ng-content selectors to project its content.
+    expect(names(stats.recompiledPaths), ['app.dart', 'child.dart']);
+    expect(names(stats.writtenPaths), ['app.ngx.dart', 'child.ngx.dart']);
+    fullBuildOutputs();
+  });
+
+  test('creating a missing import recompiles the libraries importing it', () {
+    final first = builder.build();
+    expect(first.errors, greaterThan(0));
+    File(path('lib/later.dart')).writeAsStringSync(_later);
+    final stats = builder.build(changedPaths: {path('lib/later.dart')});
+    expect(names(stats.recompiledPaths), ['later.dart', 'waiting.dart']);
+    expect(stats.errors, 0, reason: '${stats.diagnostics}');
+    expect(names(stats.writtenPaths), ['later.ngx.dart', 'waiting.ngx.dart']);
+    fullBuildOutputs();
+  });
+
+  test('diagnostics of reused libraries are reported again', () {
+    Iterable<String?> otherCodes(BuildStats stats) =>
+        [for (final d in stats.diagnostics) if (d.library.uri.path.endsWith('other.dart')) d.code];
+    builder.build();
+    edit('lib/other.dart', (s) => s.replaceFirst('<b>other</b>', '<no-such-element></no-such-element>'));
+    final broken = builder.build(changedPaths: {path('lib/other.dart')});
+    expect(otherCodes(broken), ['NG8001']);
+    edit('lib/leaf.dart', (s) => s.replaceFirst('<i>leaf</i>', '<i>leaf 2</i>'));
+    final unrelated = builder.build(changedPaths: {path('lib/leaf.dart')});
+    expect(names(unrelated.recompiledPaths), ['app.dart', 'leaf.dart']);
+    expect(otherCodes(unrelated), ['NG8001']);
+    edit('lib/other.dart', (s) => s.replaceFirst('<no-such-element></no-such-element>', '<b>other</b>'));
+    final fixed = builder.build(changedPaths: {path('lib/other.dart')});
+    expect(otherCodes(fixed), isEmpty);
+  });
+
+  test('deleting a source removes its generated library', () {
+    builder.build();
+    expect(File(path('lib/other.ngx.dart')).existsSync(), isTrue);
+    File(path('lib/other.dart')).deleteSync();
+    final stats = builder.build(changedPaths: {path('lib/other.dart')});
+    expect(stats.recompiledPaths, isEmpty);
+    expect(names(stats.deletedPaths), ['other.ngx.dart']);
+    expect(File(path('lib/other.ngx.dart')).existsSync(), isFalse);
+    expect(stats.compiledLibraries, 4);
+  });
+
+  test('removing all annotations removes the generated library', () {
+    builder.build();
+    File(path('lib/leaf.dart')).writeAsStringSync('class LeafComponent {}\n');
+    final stats = builder.build(changedPaths: {path('lib/leaf.dart')});
+    expect(names(stats.recompiledPaths), ['app.dart', 'leaf.dart']);
+    expect(names(stats.deletedPaths), ['leaf.ngx.dart']);
+    expect(stats.diagnostics, isNotEmpty, reason: 'LeafComponent is no longer a component');
+  });
+}

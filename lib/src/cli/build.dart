@@ -60,6 +60,10 @@ class BuildStats {
   /// Translation errors and warnings of this build (see [BuildOptions.translations]).
   final List<String> translationDiagnostics = [];
 
+  /// Sources compiled by this build (all of them in a full build; in an
+  /// incremental build, those a change can affect).
+  final List<String> recompiledPaths = [];
+
   /// Generated files written (created or changed) by this build.
   final List<String> writtenPaths = [];
 
@@ -106,61 +110,88 @@ class Builder {
     ];
   }
 
-  /// Previously generated files (to remove stale outputs).
-  final Set<String> _generated = {};
+  /// What the last build produced for each discovered source (by its
+  /// discovered path), reused by incremental builds for the libraries a
+  /// change cannot affect.
+  final Map<String, _LibraryOutput> _outputs = {};
 
+  /// Builds the package.
+  ///
+  /// With [changedPaths] (absolute paths of created, edited or deleted Dart
+  /// sources, templates and stylesheets) the build is incremental: only the
+  /// libraries that can observe a change are recompiled (those reaching a
+  /// changed Dart library through imports, exports or parts, and those that
+  /// read a changed resource); the output and diagnostics of the others are
+  /// reused. Without it, the package is reloaded and fully rebuilt.
   BuildStats build({Set<String>? changedPaths}) {
     final sw = Stopwatch()..start();
     final stats = BuildStats();
+    final Set<Uri> affected;
     if (changedPaths != null) {
+      final dartChanges = <Uri>[];
+      final resourceOwners = <Uri>{};
       for (final p in changedPaths) {
-        _compiler.invalidate(Uri.file(p));
+        if (p.endsWith('.dart')) {
+          dartChanges.add(File(p).absolute.uri);
+        } else {
+          // Templates and stylesheets affect the libraries that read them
+          // (the component's own library, and parents reading a child's
+          // ng-content selectors).
+          final abs = File(p).absolute.path;
+          for (final o in _outputs.values) {
+            if (o.resources.contains(abs) || o.resources.contains(p)) resourceOwners.add(o.library);
+          }
+        }
       }
+      affected = {..._compiler.invalidateChanged(dartChanges), ...resourceOwners};
     } else {
       _program = Program(PackageResolver.load(options.root));
       _compiler = _newCompiler();
+      _outputs.clear();
+      affected = const {};
     }
-    final result = CompileResult();
     final sources = Program.discoverSources(options.root, dirs: options.dirs);
-    final produced = <String>{};
-    // Sources with a generated library, by their discovered path: the
-    // resolved library path may spell the same file differently (Windows
-    // 8.3 short names, drive letter case), so stale outputs are detected
-    // against the discovered path only.
-    final producing = <String>{};
+    final discovered = <String>{};
     for (final f in sources) {
-      final lib = _program.load(f.absolute.uri);
-      if (lib == null) continue;
-      final file = _compiler.compileLibrary(lib, result);
-      if (file == null) continue;
-      stats.compiledLibraries++;
-      produced.add(file.path);
-      producing.add(f.path);
-      final out = File(file.path);
-      if (out.existsSync() && out.readAsStringSync() == file.content) {
+      discovered.add(f.path);
+      var output = _outputs[f.path];
+      if (output == null || affected.contains(output.library)) {
+        final lib = _program.load(f.absolute.uri);
+        if (lib == null) {
+          _outputs.remove(f.path);
+          continue;
+        }
+        output = _outputs[f.path] = _compile(lib);
+        stats.recompiledPaths.add(f.path);
+        if (output.file case final file?) {
+          final out = File(file.path);
+          if (out.existsSync() && out.readAsStringSync() == file.content) {
+            stats.unchangedFiles++;
+          } else {
+            out.writeAsStringSync(file.content);
+            stats.writtenFiles++;
+            stats.writtenPaths.add(file.path);
+          }
+        } else {
+          // Remove the generated file of a source that no longer has
+          // annotations (detected against the discovered path: the resolved
+          // library path may spell the same file differently, e.g. Windows
+          // 8.3 short names or drive letter case).
+          _deleteGenerated(NgxCompiler.generatedPathFor(f.path), stats);
+        }
+      } else if (output.file != null) {
         stats.unchangedFiles++;
-      } else {
-        out.writeAsStringSync(file.content);
-        stats.writtenFiles++;
-        stats.writtenPaths.add(file.path);
       }
+      if (output.file != null) stats.compiledLibraries++;
+      stats.diagnostics.addAll(output.diagnostics);
+      stats.translationDiagnostics.addAll(output.translationDiagnostics);
     }
-    // Remove generated files whose source no longer has annotations.
-    for (final f in sources) {
-      if (producing.contains(f.path)) continue;
-      final gen = NgxCompiler.generatedPathFor(f.path);
-      final g = File(gen);
-      if (g.existsSync() && g.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
-        g.deleteSync();
-        stats.deletedFiles++;
-        stats.deletedPaths.add(gen);
-      }
+    // Sources deleted since the last build.
+    for (final path in [..._outputs.keys]) {
+      if (discovered.contains(path)) continue;
+      if (_outputs.remove(path)?.file != null) _deleteGenerated(NgxCompiler.generatedPathFor(path), stats);
     }
-    _generated
-      ..clear()
-      ..addAll(produced);
-    stats.diagnostics.addAll(result.diagnostics);
-    for (final d in result.diagnostics) {
+    for (final d in stats.diagnostics) {
       if (d.isError) {
         stats.errors++;
       } else {
@@ -168,20 +199,13 @@ class Builder {
       }
       if (options.printDiagnostics) stderr.writeln(d);
     }
-    // Translation diagnostics (missing translations, placeholder mismatches) of the compiled
-    // libraries.
-    for (final tr in _translators) {
-      for (final m in tr.diagnostics.messages) {
-        final error = m.type == DiagnosticType.error;
-        if (error) {
-          stats.errors++;
-        } else {
-          stats.warnings++;
-        }
-        stats.translationDiagnostics.add('${error ? 'error' : 'warning'} [${tr.locale}]: ${m.message}');
-        if (options.printDiagnostics) stderr.writeln(stats.translationDiagnostics.last);
+    for (final t in stats.translationDiagnostics) {
+      if (t.startsWith('error')) {
+        stats.errors++;
+      } else {
+        stats.warnings++;
       }
-      tr.diagnostics.messages.clear();
+      if (options.printDiagnostics) stderr.writeln(t);
     }
     stats
       ..scannedFiles = _program.libraries.length
@@ -189,6 +213,37 @@ class Builder {
       ..elapsed = sw.elapsed
       ..peakRssBytes = ProcessInfo.maxRss;
     return stats;
+  }
+
+  /// Compiles [lib], recording the resources it reads and the translation
+  /// diagnostics of its messages.
+  _LibraryOutput _compile(LibraryNode lib) {
+    final result = CompileResult();
+    final resources = _program.resourceReads = <String>{};
+    final GeneratedFile? file;
+    try {
+      file = _compiler.compileLibrary(lib, result);
+    } finally {
+      _program.resourceReads = null;
+    }
+    final translationDiagnostics = <String>[];
+    for (final tr in _translators) {
+      for (final m in tr.diagnostics.messages) {
+        final error = m.type == DiagnosticType.error;
+        translationDiagnostics.add('${error ? 'error' : 'warning'} [${tr.locale}]: ${m.message}');
+      }
+      tr.diagnostics.messages.clear();
+    }
+    return _LibraryOutput(lib.uri, file, result.diagnostics, translationDiagnostics, resources);
+  }
+
+  static void _deleteGenerated(String path, BuildStats stats) {
+    final g = File(path);
+    if (g.existsSync() && g.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
+      g.deleteSync();
+      stats.deletedFiles++;
+      stats.deletedPaths.add(path);
+    }
   }
 
   /// Rebuilds on file changes until the returned subscription is cancelled.
@@ -210,15 +265,29 @@ class Builder {
       debounce = Timer(const Duration(milliseconds: 50), () {
         final changed = Set<String>.of(pending);
         pending.clear();
-        // Resource changes (templateUrl/styleUrls) invalidate their owners.
-        final dartChanges = {for (final p in changed) if (p.endsWith('.dart')) p};
-        onBuild(build(changedPaths: dartChanges.length == changed.length ? dartChanges : null));
+        onBuild(build(changedPaths: changed));
       });
     });
   }
 }
 
 /// Tiny stream merger (avoids a dependency on package:async).
+/// The output of one source library in the last build.
+class _LibraryOutput {
+  _LibraryOutput(this.library, this.file, this.diagnostics, this.translationDiagnostics, this.resources);
+
+  /// Canonical URI of the library.
+  final Uri library;
+
+  /// Its generated library, or null when it has nothing annotated.
+  final GeneratedFile? file;
+  final List<NgxDiagnostic> diagnostics;
+  final List<String> translationDiagnostics;
+
+  /// Templates and stylesheets read while compiling it.
+  final Set<String> resources;
+}
+
 abstract final class StreamGroupLite {
   static Stream<T> merge<T>(List<Stream<T>> streams) {
     late StreamController<T> controller;

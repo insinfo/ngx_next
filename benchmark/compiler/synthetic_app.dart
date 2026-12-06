@@ -260,6 +260,8 @@ void writeAngularApp(Directory dir, int count, {String angularVersion = '22'}) {
   write('tsconfig.json', const JsonEncoder.withIndent('  ').convert({
     'compilerOptions': {
       'outDir': './out-tsc',
+      // TypeScript 6 requires it when outDir is set (TS5011).
+      'rootDir': './src',
       'strict': true,
       'target': 'ES2022',
       'module': 'ES2022',

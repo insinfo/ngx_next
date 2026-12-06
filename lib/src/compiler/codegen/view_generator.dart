@@ -104,7 +104,7 @@ class ViewGenerator implements TemplateCompiler {
     } else if (uri.scheme.isEmpty) {
       path = Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
     }
-    final text = path == null ? null : program.readFile(path);
+    final text = path == null ? null : program.readResource(path);
     if (text == null) {
       diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
           "Could not read ${template ? 'template' : 'style'} '$url' of ${m.name}",
@@ -898,7 +898,7 @@ class _View {
     final components = [for (final m in matched) if (m.meta.isComponent) m];
     if (components.length > 1) {
       comp.errorAt(n.startSourceSpan,
-          'NG0300: Multiple components match node with tagname ${n.name}: ${components.map((c) => c.meta.name).join(', ')}',
+          'Multiple components match node with tagname ${n.name}: ${components.map((c) => c.meta.name).join(', ')}',
           code: 'NG0300');
     }
     final component = components.isEmpty ? null : components.first;

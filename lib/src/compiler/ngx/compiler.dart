@@ -119,6 +119,17 @@ class NgxCompiler {
     program.invalidate(uri);
   }
 
+  /// Invalidates the libraries whose sources [changed] and returns the
+  /// libraries whose generated code may differ (see
+  /// [Program.invalidateChanged]); metadata of the others stays cached.
+  Set<Uri> invalidateChanged(Iterable<Uri> changed) {
+    final affected = program.invalidateChanged(changed);
+    for (final u in affected) {
+      _metaCache.remove(u);
+    }
+    return affected;
+  }
+
   /// Compiles [lib] into its generated library, or returns null when it
   /// has nothing annotated.
   GeneratedFile? compileLibrary(LibraryNode lib, CompileResult result) {
@@ -550,6 +561,7 @@ class _LibraryEmitter {
   /// and pipes (Angular's standalone scope reader).
   CompilationScope _resolveScope(ComponentMeta m) {
     final scope = CompilationScope();
+    final included = <DirectiveMeta>{m};
     late void Function(LibraryNode unit, ConstExpr e, ConstExpr at) addElement;
 
     void addDecl(Declaration decl, ConstExpr at) {
@@ -561,7 +573,11 @@ class _LibraryEmitter {
       var found = false;
       for (final d in declMeta.directives) {
         if (d.name == decl.name) {
-          scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp));
+          // A directive imported more than once (itself, or through two
+          // lists) is in the scope once, as Angular deduplicates imports.
+          if (included.add(d)) {
+            scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp));
+          }
           found = true;
         }
       }
