@@ -574,7 +574,8 @@ void _connectNgZone(ApplicationRef app, NgZone ngZone, ZonelessScheduler schedul
   app._zonelessEnabled = zonelessEnabled;
   scheduler.attachZone(ngZone,
       zonelessEnabled: zonelessEnabled,
-      scheduleInRootZone: injector.get<bool?>(SCHEDULE_IN_ROOT_ZONE, optional: true) ?? false);
+      scheduleInRootZone: injector.get<bool?>(SCHEDULE_IN_ROOT_ZONE, optional: true) ?? false,
+      zoneOnly: injector.get<bool>(ZONE_ONLY_CHANGE_DETECTION));
   if (ngDevModeEnabled && injector.get<bool>(PROVIDED_ZONELESS) && injector.get<bool>(PROVIDED_NG_ZONE)) {
     // ignore: avoid_print
     print('NG0408: Both provideZoneChangeDetection and provideZonelessChangeDetection are provided. '

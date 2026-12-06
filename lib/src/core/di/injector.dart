@@ -154,7 +154,7 @@ abstract class Injector {
   Object? getOrNotFound(Object token, Object? notFound,
       {bool self = false, bool skipSelf = false, bool host = false});
 
-  static final Injector nullInjector = _NullInjector();
+  static const Injector nullInjector = _NullInjector();
 
   /// Creates a standalone environment injector.
   static EnvironmentInjector create({required List<Object> providers, Injector? parent, String? name}) =>
@@ -162,6 +162,8 @@ abstract class Injector {
 }
 
 class _NullInjector extends Injector {
+  const _NullInjector();
+
   @override
   Object? getOrNotFound(Object token, Object? notFound,
           {bool self = false, bool skipSelf = false, bool host = false}) =>

@@ -22,7 +22,15 @@
 import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
 import '../core.dart' show SecurityContext;
 import '../dart_scanner/dart_scanner.dart'
-    show ConstExpr, DartMethodKind, Identifier, Instantiation, ListLiteral, PropertyAccess, SpreadElement;
+    show
+        ConstExpr,
+        DartDirectiveKind,
+        DartMethodKind,
+        Identifier,
+        Instantiation,
+        ListLiteral,
+        PropertyAccess,
+        SpreadElement;
 import '../directive_matching.dart';
 import '../expression_parser/expression_parser.dart' as e;
 import '../i18n/compile_time_translation.dart' show CompileTimeTranslator;
@@ -255,7 +263,7 @@ class ViewGenerator implements TemplateCompiler {
     }
     c.emit(out);
     return CompiledTemplate(c.rootView.className, info?.contentSelectors ?? const [], styles.styles,
-        externalStyles: styles.externalStyles, encapsulation: styles.encapsulation);
+        externalStyles: styles.externalStyles, encapsulation: styles.encapsulation, usesWebTypes: c.usesWebTypes);
   }
 
   /// Collects and compiles the styles of [m], as ngtsc's component handler
@@ -636,6 +644,17 @@ class ViewGenerator implements TemplateCompiler {
 // ---------------------------------------------------------------------------
 
 class _Component {
+  /// Whether the library declaring the component is an AngularDart library
+  /// on package:web: it imports package:web, or the package:web fork of
+  /// AngularDart (ngx_dart, whose compiler typed element references as their
+  /// package:web classes).
+  late final bool usesPackageWeb = meta.library.info.directives.any((d) =>
+      d.kind == DartDirectiveKind.import &&
+      (d.uri.startsWith('package:web/') || d.uri.startsWith('package:ngx_next/compat/ngx_')));
+
+  /// Whether the generated code names `package:web` types (`ngxw.`).
+  bool usesWebTypes = false;
+
   _Component(this.gen, this.meta, this.id, this.scope, this.info, this.diagnostics) {
     for (final entry in scope.directives) {
       final selector = entry.meta.selector;
@@ -1115,15 +1134,49 @@ class _View {
   final Map<int, bool> _participation = {};
   final Map<String, String> _queryNatives = {};
 
-  /// Statements run at the end of the creation pass (static queries).
-  final List<String> _staticContentQueries = [];
-  final List<String> _staticViewQueries = [];
+  /// The refresh statements of the content / view queries declared by
+  /// this view, in declaration order. Static queries are resolved at the end
+  /// of the creation pass, the others by `refreshContentQueries()` /
+  /// `refreshViewQueries()`.
+  final List<_QueryRefresh> _contentQueryRefresh = [];
+  final List<_QueryRefresh> _viewQueryRefresh = [];
 
-  /// Bodies of `refreshContentQueries()` / `refreshViewQueries()`.
-  final List<String> _contentQueryRefresh = [];
-  final List<String> _viewQueryRefresh = [];
+  /// Whether [r] is static. As in ngcompiler (`CompileQuery._isStatic`),
+  /// the queries of AngularDart directives and components none of whose
+  /// results can be in nested views (`<template>`s, `*ngIf`...) are static:
+  /// set before the first change detection.
+  bool _isStaticQuery(_QueryRefresh r) =>
+      r.query.meta.isStatic ||
+      (r.compat && !queryEntries.any((e) => e is _QViews && e.views.any((v) => v.participates(r.query))));
+
+  Iterable<String> _queryRefresh(List<_QueryRefresh> refresh, {required bool static}) => [
+        for (final r in refresh)
+          if (_isStaticQuery(r) == static) r.statement,
+      ];
 
   int get depth => parent == null ? 0 : parent!.depth + 1;
+
+  /// AngularDart views: the component and `DirectiveRef` fields of this view
+  /// in ngcompiler's destroy order (`_bindDestroyCallbacks`, bound after the
+  /// children of each element: descendants first), and the component fields
+  /// (whose views ngcompiler destroys before any `ngOnDestroy`).
+  final List<String> _compatDestroyOrder = [];
+  final List<String> _compatDestroyedViews = [];
+
+  /// Records the destruction of [host]'s component and directives, after
+  /// its children (AngularDart views only).
+  void _recordCompatDestroy(_Host host) {
+    if (!comp.meta.isCompat) return;
+    final cf = host.componentField;
+    if (cf != null) {
+      _compatDestroyedViews.add(cf);
+      _compatDestroyOrder.add(cf);
+    }
+    for (final d in host.directives) {
+      final ref = host.directiveFields[d]?.$2;
+      if (ref != null) _compatDestroyOrder.add(ref);
+    }
+  }
 
   int _n = 0;
   String next(String prefix) => '$prefix${_n++}';
@@ -1322,7 +1375,8 @@ class _View {
     fields.add('Object? $b = ngx.unset;');
     final v = next('v');
     update.line('final $v = $valueCode;');
-    update.block('if (ngx.bindingUpdated($b, $v))', () {
+    final check = comp.meta.isCompat ? 'ngxc' : 'ngx';
+    update.block('if ($check.bindingUpdated($b, $v))', () {
       apply(v, b);
       update.line('$b = $v;');
     });
@@ -1408,7 +1462,7 @@ class _View {
       staticAttrs: n.attributes,
       bindingNames: _bindingNames(n.inputs, n.attributes),
     );
-    _references(n.references, host, elementNative: el);
+    _references(n.references, host, elementNative: el, tagName: local, namespace: ns);
     _staticInputs(n.attributes, host);
     _animations(n, el, host, inj);
     final controlUpdate = _controlCreate(n, host, el);
@@ -1432,6 +1486,7 @@ class _View {
     }
     _i18nCloseTag(i18nTag);
     _leaveQueryNode(hostQueries);
+    _recordCompatDestroy(host);
   }
 
   void _elementContainer(t.Element n, _Parent parent, String inj) {
@@ -1468,6 +1523,7 @@ class _View {
     _nodes(n.children, childParent, host.injector ?? inj);
     if (i18nRoot != null) _i18nEndBlock(i18nRoot, _i18nTargetOf(parent));
     _leaveQueryNode(hostQueries);
+    _recordCompatDestroy(host);
     // The anchor follows the container's children (Ivy's end anchor).
     if (i18nTag != null) {
       create.line('${i18nTag.block.field}.container(${i18nTag.index}, $anchor);');
@@ -1532,6 +1588,17 @@ class _View {
     return k;
   }
 
+  /// The classes of the AngularDart directives of [dirs] injectable only
+  /// locally (`Visibility.local`, their default), as a constant set, or
+  /// null (see `NodeInjector.localDirectiveTokens`).
+  String? _localDirectiveTokens(List<ScopeEntry<DirectiveMeta>?> dirs) {
+    final local = [
+      for (final d in dirs)
+        if (d != null && d.meta.isCompat && !d.meta.visibilityAll) d.classRef,
+    ];
+    return local.isEmpty ? null : 'const <Object>{${local.join(', ')}}';
+  }
+
   /// Instantiates the component and directives of a node.
   _Host _instantiate({
     required t.Node node,
@@ -1541,6 +1608,7 @@ class _View {
     required String inj,
     required List<t.TextAttribute> staticAttrs,
     bool anchorContainer = false,
+    bool embeddedTemplate = false,
     void Function(String? injector)? beforeDirectives,
     Set<String> bindingNames = const {},
   }) {
@@ -1584,7 +1652,9 @@ class _View {
       fields.add('late final ngx.ComponentRef<${component.classType}> $cf;');
       // The host's directives are registered before the component is
       // created, which may inject them.
+      final local = _localDirectiveTokens([component, ...directives]);
       final register = [
+        if (local != null) 'i.localDirectiveTokens = $local;',
         for (final d in directives)
           'i.registerDirectiveFactory(${d.classRef}, ${host.typeCtorSites[d]?.field ?? '${d.defRef}.factory'}, ${d.defRef});',
       ];
@@ -1623,6 +1693,8 @@ class _View {
     final injector = host.injector!;
     beforeDirectives?.call(injector);
     if (component == null) {
+      final local = _localDirectiveTokens(directives);
+      if (local != null) create.line('$injector.localDirectiveTokens = $local;');
       for (final d in directives) {
         final factory = host.typeCtorSites[d]?.field ?? '${d.defRef}.factory';
         create.line('$injector.registerDirectiveFactory(${d.classRef}, $factory, ${d.defRef});');
@@ -1644,7 +1716,12 @@ class _View {
       if (_needsDirectiveRef(d.meta)) {
         refField = next('_dr');
         fields.add('late final ngx.DirectiveRef<${d.classType}> $refField;');
-        create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this, ${d.defRef}.hostBindings?.call()));');
+        // AngularDart: the directives of a <template> have no host bindings
+        // nor host listeners (ngcompiler binds neither on embedded
+        // templates).
+        final hostBindings =
+            embeddedTemplate && comp.meta.isCompat ? '' : ', ${d.defRef}.hostBindings?.call()';
+        create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this$hostBindings));');
       }
       host.directiveFields[d] = (df, refField);
     }
@@ -1687,7 +1764,11 @@ class _View {
   // ----- references ----------------------------------------------------------
 
   void _references(List<t.Reference> refs, _Host host,
-      {required String? elementNative, String? templateRef, String? containerAnchor}) {
+      {required String? elementNative,
+      String? templateRef,
+      String? containerAnchor,
+      String? tagName,
+      String? namespace}) {
     for (final r in refs) {
       final field = _refFields[r] ?? next('_r');
       if (r.value.isEmpty) {
@@ -1705,12 +1786,17 @@ class _View {
             fields.add('late final ${host.component!.classType} $field;');
             create.line('$field = ${host.componentField}.instance;');
           }
+        } else if (elementNative != null && comp.meta.isCompat && comp.usesPackageWeb) {
+          // AngularDart with package:web (ngx_dart): the DOM element typed as
+          // ngx_compiler types it (`identifierFromTagName`), as members of
+          // JS interop types cannot be read dynamically.
+          final type = 'ngxw.${webElementClass(tagName ?? '', namespace)}';
+          comp.usesWebTypes = true;
+          fields.add('late final $type $field;');
+          create.line('$field = $elementNative as $type;');
         } else if (elementNative != null && comp.meta.isCompat) {
-          // AngularDart: the DOM element, `dynamic` so it is passed to
-          // `dart:html` and `package:web` parameters alike.
-          // TODO(compat): type it as the `package:web` element class in
-          // applications using package:web (ngx_dart), whose members cannot
-          // be read dynamically.
+          // AngularDart with dart:html: the DOM element, `dynamic` (its
+          // members are read dynamically).
           fields.add('late final dynamic $field;');
           create.line('$field = $elementNative;');
         } else if (elementNative != null) {
@@ -1984,6 +2070,74 @@ class _View {
       }
     }
 
+    // Writes the binding [b] to the inputs of [consumers].
+    void directiveInput(t.BoundAttribute b, List<ScopeEntry<DirectiveMeta>> consumers) {
+      late final String code;
+      String? witness;
+      final uses = comp.recordLocals(() {
+        if (b.type == e.BindingType.TwoWay) {
+          (code, witness) = _twoWayValue(b.value, host.injector);
+        } else {
+          code = witness = _i18nBindingValue(b, host.injector ?? 'injector');
+        }
+      });
+      for (final d in consumers) {
+        final site = host.typeCtorSites[d];
+        if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
+      }
+      binding(code, (v, prev) {
+        // Inputs are written untracked (Angular's writeToDirectiveInput):
+        // setters and input signals may read or write signals.
+        update.line('final c$v = ngx.setActiveConsumer(null);');
+        update.block('try', () {
+          for (final d in consumers) {
+            final input = d.meta.inputByBinding(b.name)!;
+            final rec = _recordChange(host, d, input, prev, v);
+            if (rec != null) update.line(rec);
+            update.line(_assignInput(host.instanceOf(d), input, v));
+            if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
+          }
+        }, close: '} finally {');
+        update.indent(() => update.line('ngx.setActiveConsumer(c$v);'));
+        update.line('}');
+      });
+    }
+
+    bool isInput(t.BoundAttribute b) => b.type == e.BindingType.Property || b.type == e.BindingType.TwoWay;
+
+    if (comp.meta.isCompat) {
+      // AngularDart: ngcompiler writes the inputs of each directive in turn
+      // (`bindDirectiveInputs`), in the order the directive declares them
+      // (`_SortInputsVisitor`: superclasses first, then for each class its
+      // fields before its setters), the immutable ones (literals, exports,
+      // final fields and methods of the component: `isImmutable`) first,
+      // whatever the template order: `[dataSource]="rows" [labelKey]="'name'"`
+      // sets labelKey before dataSource.
+      // TODO(compat): ngcompiler writes the DOM properties of a view's
+      // elements after the inputs of all its directives (and the content
+      // checks), not element by element; and an input redeclared by a
+      // subclass keeps the position of the inherited declaration.
+      for (final d in host.all) {
+        final declared = d.meta.inputs;
+        int order(t.BoundAttribute b) {
+          final input = d.meta.inputByBinding(b.name)!;
+          return declared.indexWhere((i) => identical(i, input));
+        }
+
+        final bound = [
+          for (final b in inputs)
+            if (isInput(b) && d.meta.inputByBinding(b.name) != null) b,
+        ];
+        final immutable = [for (final b in bound) if (_isImmutable(b.value)) b]
+          ..sort((a, b) => order(a).compareTo(order(b)));
+        final others = [for (final b in bound) if (!_isImmutable(b.value)) b]
+          ..sort((a, b) => order(a).compareTo(order(b)));
+        for (final b in [...immutable, ...others]) {
+          directiveInput(b, [d]);
+        }
+      }
+    }
+
     for (final b in inputs) {
       switch (b.type) {
         case e.BindingType.Property:
@@ -1993,35 +2147,8 @@ class _View {
               if (d.meta.inputByBinding(b.name) != null) d,
           ];
           if (consumers.isNotEmpty) {
-            late final String code;
-            String? witness;
-            final uses = comp.recordLocals(() {
-              if (b.type == e.BindingType.TwoWay) {
-                (code, witness) = _twoWayValue(b.value, host.injector);
-              } else {
-                code = witness = _i18nBindingValue(b, host.injector ?? 'injector');
-              }
-            });
-            for (final d in consumers) {
-              final site = host.typeCtorSites[d];
-              if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
-            }
-            binding(code, (v, prev) {
-              // Inputs are written untracked (Angular's writeToDirectiveInput):
-              // setters and input signals may read or write signals.
-              update.line('final c$v = ngx.setActiveConsumer(null);');
-              update.block('try', () {
-                for (final d in consumers) {
-                  final input = d.meta.inputByBinding(b.name)!;
-                  final rec = _recordChange(host, d, input, prev, v);
-                  if (rec != null) update.line(rec);
-                  update.line(_assignInput(host.instanceOf(d), input, v));
-                  if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
-                }
-              }, close: '} finally {');
-              update.indent(() => update.line('ngx.setActiveConsumer(c$v);'));
-              update.line('}');
-            });
+            // AngularDart directive inputs are written above.
+            if (!comp.meta.isCompat) directiveInput(b, consumers);
             continue;
           }
           if (b.type == e.BindingType.TwoWay) {
@@ -2098,6 +2225,33 @@ class _View {
     }
     if (classStyling != null) update.line('$classStyling.apply();');
     if (styleStyling != null) update.line('$styleStyling.apply();');
+  }
+
+  /// Whether ngcompiler considers the AngularDart binding [ast] immutable
+  /// (`isImmutable` of its `analyzed_class.dart`): literals, exported
+  /// identifiers, `final` / `const` fields and methods of the component,
+  /// and `??`, binary operators and interpolations of those.
+  bool _isImmutable(e.AST ast) {
+    final a = _unwrap(ast);
+    if (a is e.LiteralPrimitive || a is e.EmptyExpr) return true;
+    if (a is e.Interpolation) return a.expressions.every(_isImmutable);
+    if (a is e.Binary && a is! e.Unary) return _isImmutable(a.left) && _isImmutable(a.right);
+    if (a is e.PropertyRead && a.receiver is e.ImplicitReceiver && a.receiver is! e.ThisReceiver) {
+      final name = a.name;
+      // Exports are static reads (resolved before locals and members).
+      if (comp.exports.contains(name)) return true;
+      if (resolve(name) != null) return false;
+      final info = comp.meta.classInfo;
+      for (final f in info.fields) {
+        if (f.name == name) return f.isFinal || f.isConst;
+      }
+      // Methods (torn off once per view); getters are not immutable.
+      // TODO(compat): members inherited from superclasses and mixins, and
+      // the static members of exported classes (`Enum.value`), are treated
+      // as mutable: their declarations are not known here.
+      return info.methods.any((m) => m.name == name && m.kind == DartMethodKind.method);
+    }
+    return false;
   }
 
   /// Wraps [code] with the sanitizer for [context] (Angular's ɵɵsanitize*,
@@ -2229,6 +2383,19 @@ class _View {
       return ' if (!ngx.twoWaySet($code, \$event)) { $code = ngx.typedValue(\$event); } ';
     }
     final handler = _unwrap(ev.handler);
+    final tearOff = comp.meta.isCompat ? _compatTearOff(handler) : null;
+    if (tearOff != null) {
+      // ngcompiler's `rewriteTearOff`: `onClick()` or `onClick($event)`,
+      // $event cast to the parameter's type.
+      final method = tr.actionExpression(handler);
+      final type = tearOff.eventType;
+      final arg = !tearOff.takesEvent
+          ? ''
+          : type == null || type == 'dynamic'
+              ? eventVar
+              : '$eventVar as $type';
+      return isDom ? ' ngx.preventDefaultIfFalse(\$event, () => $method($arg)); ' : ' $method($arg); ';
+    }
     if (isDom && handler is! e.Chain && handler is! e.EmptyExpr) {
       if (handler is e.LiteralPrimitive && handler.value == false) return r' $event.preventDefault(); ';
       final code = tr.actionExpression(handler);
@@ -2241,6 +2408,17 @@ class _View {
       return ' $code; ';
     }
     return ' ${tr.statements(ev.handler).join(' ')} ';
+  }
+
+  /// AngularDart dialect (ngcompiler's `rewriteTearOff`): whether the event
+  /// [handler] names a method of the component (`(click)="onClick"`), which
+  /// is then called, with `$event` when it has positional parameters. Null
+  /// for other handlers.
+  ({bool takesEvent, String? eventType})? _compatTearOff(e.AST handler) {
+    if (handler is! e.PropertyRead || handler.receiver is! e.ImplicitReceiver) return null;
+    final method = comp.meta.instanceMethods[handler.name];
+    if (method == null || resolve(handler.name) != null) return null;
+    return method;
   }
 
   // ----- content projection --------------------------------------------------
@@ -2501,6 +2679,7 @@ class _View {
       inj: inj,
       staticAttrs: staticAttrs,
       anchorContainer: true,
+      embeddedTemplate: true,
       bindingNames: _bindingNames(boundInputs, staticAttrs),
       // The TemplateRef exists before the template's directives are created
       // (they inject it).
@@ -2538,6 +2717,7 @@ class _View {
       view.build(n.children, _RootParent());
     }
     _leaveQueryNode(hostQueries);
+    _recordCompatDestroy(host);
     if (tplRef != null) queryEntries.add(_QViews('$tplRef.attachedViews', [view], register: tplRef));
   }
 
@@ -3083,7 +3263,7 @@ class _View {
         create.line('ngx.bindQuerySignal($target, ${q.field}, this);');
       } else {
         final stmt = 'if (${q.field}.refresh()) ${ViewGenerator.queryAssign(cm, qm, target, '${q.field}.list')}';
-        (qm.isStatic ? _staticViewQueries : _viewQueryRefresh).add(stmt);
+        _viewQueryRefresh.add(_QueryRefresh(q, stmt, compat: cm.isCompat));
       }
     }
   }
@@ -3278,7 +3458,7 @@ class _View {
         create.line('addCleanup(${q.field}.destroy);');
         if (!qm.isSignal) {
           final stmt = '${d.defRef}.refreshContentQuery!($i, $inst, ${q.field});';
-          (qm.isStatic ? _staticContentQueries : _contentQueryRefresh).add(stmt);
+          _contentQueryRefresh.add(_QueryRefresh(q, stmt, compat: d.meta.isCompat));
         }
         declared.add(q);
       }
@@ -3318,18 +3498,20 @@ class _View {
         }
       });
     }
-    if (_contentQueryRefresh.isNotEmpty) {
+    final contentRefresh = _queryRefresh(_contentQueryRefresh, static: false).toList();
+    if (contentRefresh.isNotEmpty) {
       out.line('@override');
       out.block('void refreshContentQueries()', () {
-        for (final l in _contentQueryRefresh) {
+        for (final l in contentRefresh) {
           out.line(l);
         }
       });
     }
-    if (_viewQueryRefresh.isNotEmpty) {
+    final viewRefresh = _queryRefresh(_viewQueryRefresh, static: false).toList();
+    if (viewRefresh.isNotEmpty) {
       out.line('@override');
       out.block('void refreshViewQueries()', () {
-        for (final l in _viewQueryRefresh) {
+        for (final l in viewRefresh) {
           out.line(l);
         }
       });
@@ -3351,10 +3533,10 @@ class _View {
     for (final q in comp.queries) {
       if (participates(q)) out.line('${queryPath(q)}.setDirty();');
     }
-    for (final l in _staticContentQueries) {
+    for (final l in _queryRefresh(_contentQueryRefresh, static: true)) {
       out.line(l);
     }
-    for (final l in _staticViewQueries) {
+    for (final l in _queryRefresh(_viewQueryRefresh, static: true)) {
       out.line(l);
     }
   }
@@ -3362,7 +3544,10 @@ class _View {
   // ----- emission ------------------------------------------------------------
 
   void emit(CodeWriter out) {
-    out.block('final class $className${comp.typeParameters} extends $baseClass', () {
+    // AngularDart: ngdart's crash detection (see
+    // lib/src/compat/core/crash_detection.dart).
+    final mixins = comp.meta.isCompat && kind != _ViewKind.boundaryError ? ' with ngxc.ViewCrashDetection' : '';
+    out.block('final class $className${comp.typeParameters} extends $baseClass$mixins', () {
       out.line(constructor);
       out.blank();
       if (kind == _ViewKind.component && comp.typeArguments.isNotEmpty) {
@@ -3404,7 +3589,9 @@ class _View {
         if (kind == _ViewKind.component) out.line('final host = hostElement;');
         out.raw(_indent(create.toString(), '    '));
         _emitQueryCreationEpilogue(out);
+        if (_compatDestroyOrder.isNotEmpty) out.line('_ngxCreated = true;');
       });
+      if (_compatDestroyOrder.isNotEmpty) _emitCompatDestroy(out);
       final updateCode = update.toString();
       if (updateCode.trim().isNotEmpty || updatePrologue.isNotEmpty) {
         out.blank();
@@ -3418,6 +3605,29 @@ class _View {
           out.raw(_indent(updateCode, '    '));
         });
       }
+    });
+  }
+
+  /// AngularDart views: destroys in ngcompiler's order
+  /// (`_generateDestroyMethod`): the views of the containers (done by
+  /// `destroyInternal`), the views of the child components, then the
+  /// `ngOnDestroy` of the directives and components, the descendants of an
+  /// element before it. A view whose creation did not complete is destroyed
+  /// in the default order.
+  void _emitCompatDestroy(CodeWriter out) {
+    out.line('bool _ngxCreated = false;');
+    out.blank();
+    out.line('@override');
+    out.block('void destroyComponentsAndDirectives()', () {
+      out.block('if (_ngxCreated)', () {
+        for (final c in _compatDestroyedViews) {
+          out.line('$c.hostView.destroyInternal();');
+        }
+        for (final f in _compatDestroyOrder) {
+          out.line('$f.destroy();');
+        }
+      });
+      out.line('super.destroyComponentsAndDirectives();');
     });
   }
 
@@ -3476,6 +3686,16 @@ final class _ProvidedToken {
 
   /// Source of the token (the query's type predicate).
   final String token;
+}
+
+/// The refresh statement of a query (see `_View._isStaticQuery`).
+class _QueryRefresh {
+  _QueryRefresh(this.query, this.statement, {required this.compat});
+  final _QueryDef query;
+  final String statement;
+
+  /// Declared by an AngularDart directive or component.
+  final bool compat;
 }
 
 class _QueryDef {
@@ -3780,7 +4000,8 @@ class _HostBindingsCompiler {
         fields.add('Object? $b = ngx.unset;');
         final v = 'v${n++}';
         update.line('final $v = $code;');
-        update.block('if (ngx.bindingUpdated($b, $v))', () {
+        // AngularDart directives compare as ngdart (ngxc.bindingUpdated).
+        update.block('if (${meta.isCompat ? 'ngxc' : 'ngx'}.bindingUpdated($b, $v))', () {
           update.line(apply(v));
           update.line('$b = $v;');
         });
@@ -3989,3 +4210,52 @@ class _HostScope implements ExpressionScope {
   @override
   void error(String message, e.AST ast) => compiler._error(message);
 }
+
+/// The `package:web` class of an element `<[tagName]>` (in [namespace]), as
+/// ngx_compiler types element references (`identifierFromTagName`): a few
+/// specific classes, `HTMLElement` for the other HTML elements, `Element`
+/// otherwise (custom elements included).
+String webElementClass(String tagName, String? namespace) {
+  final name = tagName.toLowerCase();
+  if (namespace == 'svg') return name == 'svg' ? 'SVGSVGElement' : 'Element';
+  return _webElementClasses[name] ?? (_htmlTagNames.contains(name) ? 'HTMLElement' : 'Element');
+}
+
+/// ngx_compiler's `_tagNameToIdentifier`.
+const Map<String, String> _webElementClasses = {
+  'a': 'HTMLAnchorElement',
+  'area': 'HTMLAreaElement',
+  'audio': 'HTMLAudioElement',
+  'button': 'HTMLButtonElement',
+  'canvas': 'HTMLCanvasElement',
+  'div': 'HTMLDivElement',
+  'form': 'HTMLFormElement',
+  'iframe': 'HTMLIFrameElement',
+  'input': 'HTMLInputElement',
+  'image': 'HTMLImageElement',
+  'media': 'HTMLMediaElement',
+  'menu': 'HTMLMenuElement',
+  'ol': 'HTMLOListElement',
+  'option': 'HTMLOptionElement',
+  'col': 'HTMLTableColElement',
+  'row': 'HTMLTableRowElement',
+  'select': 'HTMLSelectElement',
+  'table': 'HTMLTableElement',
+  'textarea': 'HTMLTextAreaElement',
+  'ul': 'HTMLUListElement',
+  'svg': 'SVGSVGElement',
+};
+
+/// The HTML elements of ngx_compiler (`_htmlTagNames`).
+const Set<String> _htmlTagNames = {
+  'a', 'abbr', 'acronym', 'address', 'applet', 'area', 'article', 'aside', 'audio', 'b', 'base', 'basefont', 'bdi',
+  'bdo', 'bgsound', 'big', 'blockquote', 'body', 'br', 'button', 'canvas', 'caption', 'center', 'cite', 'code',
+  'col', 'colgroup', 'command', 'data', 'datalist', 'dd', 'del', 'details', 'dfn', 'dialog', 'dir', 'div', 'dl',
+  'dt', 'element', 'em', 'embed', 'fieldset', 'figcaption', 'figure', 'font', 'footer', 'form', 'h1', 'h2', 'h3',
+  'h4', 'h5', 'h6', 'head', 'header', 'hr', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'keygen', 'label', 'legend',
+  'li', 'link', 'listing', 'main', 'map', 'mark', 'menu', 'menuitem', 'meta', 'meter', 'nav', 'object', 'ol',
+  'optgroup', 'option', 'output', 'p', 'param', 'picture', 'pre', 'progress', 'q', 'rp', 'rt', 'rtc', 'ruby', 's',
+  'samp', 'script', 'section', 'select', 'shadow', 'small', 'source', 'span', 'strong', 'style', 'sub', 'summary',
+  'sup', 'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'title', 'tr', 'track',
+  'tt', 'u', 'ul', 'var', 'video', 'wbr',
+};

@@ -24,6 +24,8 @@ export '../../src/compat/core/di.dart'
         OpaqueToken,
         Provider,
         ValueProvider,
+        compatInjector,
+        ngxInjector,
         noValueProvided,
         provide;
 export '../../src/compat/core/directives.dart';
@@ -33,9 +35,6 @@ export '../../src/compat/core/metadata.dart';
 export '../../src/compat/core/pipes.dart';
 export '../../src/compat/core/zone.dart' show ExceptionHandler, NgZone, UncaughtError;
 export '../../src/core/application_ref.dart' show ApplicationRef;
-// TODO(compat): within a view, `ngOnDestroy` runs in Angular's order (the
-// directives of an element before those of its descendant elements);
-// AngularDart ran the descendants' first.
 export '../../src/core/di/injector.dart' show NullInjectorError, OnDestroy;
 export '../../src/core/metadata.dart'
     show
