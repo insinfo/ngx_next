@@ -1,6 +1,7 @@
 // Exercises the view runtime with hand-written views that follow exactly the
 // shape the ngx compiler emits, rendered with the server renderer.
 import 'package:ngx_next/src/core/application_ref.dart';
+import 'package:ngx_next/src/core/authoring.dart' show input;
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/metadata.dart';
 import 'package:ngx_next/src/core/signals/signals.dart';
@@ -123,6 +124,82 @@ final counterDef = ComponentDef<CounterComponent>(
   template: _CounterView.new,
 );
 
+/// A directive creating an effect in its constructor that reads a required
+/// input: as a view effect, it first runs after the input binding is set.
+class EffectDir {
+  EffectDir(this.log) {
+    ref = effect((onCleanup) {
+      log.add('run ${value()}');
+      onCleanup(() => log.add('cleanup'));
+    });
+  }
+
+  final List<String> log;
+  final value = input.required<String>();
+  late final EffectRef ref;
+}
+
+class EffectHostComponent {
+  final label = signal('a');
+  final show = signal(true);
+  final log = <String>[];
+}
+
+// @if (show()) { <p effectDir [value]="label()"></p> }
+final class _EffectHostView extends ComponentView<EffectHostComponent> {
+  _EffectHostView(super.ref);
+
+  late ConditionalContainer _c0;
+
+  @override
+  void createView() {
+    final a0 = renderer.createComment('');
+    renderer.appendChild(hostElement, a0);
+    addContainer(_c0 = ConditionalContainer(this, a0));
+  }
+
+  @override
+  void updateView() => _c0.update(ctx.show() ? 0 : -1, (_) => _EffectIfView(this));
+}
+
+final class _EffectIfView extends EmbeddedView<_EffectHostView> {
+  _EffectIfView(super.declaration);
+
+  late EffectDir dir;
+  Object? _b0 = unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final e = r.createElement('p');
+    root(e);
+    final injector = NodeInjector(this.injector, e, renderer: r, view: this);
+    injector.registerDirectiveFactory(EffectDir, () => EffectDir(declaration.ctx.log));
+    dir = injector.directive<EffectDir>(EffectDir);
+  }
+
+  @override
+  void updateView() {
+    final v = declaration.ctx.label();
+    if (bindingUpdated(_b0, v)) {
+      _b0 = v;
+      final prev = setActiveConsumer(null);
+      try {
+        dir.value.applyValue(v);
+      } finally {
+        setActiveConsumer(prev);
+      }
+    }
+  }
+}
+
+final effectHostDef = ComponentDef<EffectHostComponent>(
+  type: EffectHostComponent,
+  selector: 'app-counter',
+  factory: EffectHostComponent.new,
+  template: _EffectHostView.new,
+);
+
 Future<(ApplicationRef, SDocument)> boot() async {
   final doc = SDocument();
   doc.body.appendChild(SElement('app-counter'));
@@ -181,6 +258,27 @@ void main() {
     ref.instance.title = 'other';
     expect(() => ref.hostView.checkNoChanges(),
         throwsA(isA<ExpressionChangedAfterItHasBeenCheckedError>()));
+  });
+
+  test('effects created in an element injector are view effects', () async {
+    final (app, _) = await boot();
+    final ref = app.bootstrap(effectHostDef);
+    await app.whenStable();
+    final log = ref.instance.log;
+    // Ran in the view's change detection, after the input was set.
+    expect(log, ['run a']);
+
+    ref.instance.label.set('b');
+    await app.whenStable();
+    expect(log, ['run a', 'cleanup', 'run b']);
+
+    // Destroyed with its view.
+    ref.instance.show.set(false);
+    await app.whenStable();
+    expect(log, ['run a', 'cleanup', 'run b', 'cleanup']);
+    ref.instance.label.set('c');
+    await app.whenStable();
+    expect(log, ['run a', 'cleanup', 'run b', 'cleanup']);
   });
 
   test('destroy tears down views', () async {

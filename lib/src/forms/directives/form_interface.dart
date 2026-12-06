@@ -22,8 +22,10 @@ abstract interface class Form {
   /// Remove a group of controls to this form.
   void removeFormGroup(covariant AbstractFormGroupDirective dir);
 
-  /// The `FormGroup` associated with a particular `AbstractFormGroupDirective`.
-  FormGroup getFormGroup(covariant AbstractFormGroupDirective dir);
+  /// The `FormGroup` associated with a particular `AbstractFormGroupDirective`,
+  /// or null while it is not registered yet (Angular's `<FormGroup>` cast of
+  /// `form.get(path)`, which may be `null` at runtime).
+  FormGroup? getFormGroup(covariant AbstractFormGroupDirective dir);
 
   /// Update the model for a particular control with a new value.
   void updateModel(covariant NgControl dir, Object? value);

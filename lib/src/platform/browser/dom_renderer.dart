@@ -269,6 +269,29 @@ class BrowserEventTarget implements DomEventTarget {
     final t = target;
     return (t as JSObject).has('getAttribute') ? (t as web.Element).getAttribute(name) : null;
   }
+
+  @override
+  List<String>? get selectedOptionValues {
+    final t = target as JSObject;
+    if (!t.isA<web.HTMLSelectElement>()) return null;
+    final select = t as web.HTMLSelectElement;
+    final values = <String>[];
+    // As SelectMultipleControlValueAccessor: `selectedOptions` when the
+    // browser has it, else the selected entries of `options`.
+    if (t.has('selectedOptions')) {
+      final options = select.selectedOptions;
+      for (var i = 0; i < options.length; i++) {
+        values.add((options.item(i)! as web.HTMLOptionElement).value);
+      }
+    } else {
+      final options = select.options;
+      for (var i = 0; i < options.length; i++) {
+        final option = options.item(i)! as web.HTMLOptionElement;
+        if (option.selected) values.add(option.value);
+      }
+    }
+    return values;
+  }
 }
 
 /// [ElementHandle] over a browser element.
