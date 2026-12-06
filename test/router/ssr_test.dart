@@ -43,11 +43,13 @@ final routes = <Route>[
   Route(path: '**', component: cmp('not-found', ['404'])),
 ];
 
-Future<(String, ServerRoutingResult?)> render(String url, {List<RouterFeature> features = const []}) async {
+Future<(String, ServerRoutingResult?)> render(String url,
+    {List<RouterFeature> features = const [], List<String>? allowedHosts}) async {
   ServerRoutingResult? result;
   final html = await renderApplication(appRoot,
       document: shell,
       url: url,
+      allowedHosts: allowedHosts,
       providers: [
         provideRouter(routes, [...features, withServerRoutingResult((r) => result = r)]),
       ]);
@@ -114,5 +116,26 @@ void main() {
     final (html, result) = await render('/old', features: [withEnabledBlockingInitialNavigation()]);
     expect(bodyOf(html), contains('<new-cmp>new</new-cmp>'));
     expect(result!.finalUrl, '/new');
+  });
+
+  test('absolute request urls (as SSR servers pass them) render the routed component', () async {
+    // The router commits the navigation with a path: it must stay in the
+    // request's origin. Found by the e2e router app.
+    final (html, result) =
+        await render('http://127.0.0.1:4200/old?x=1', allowedHosts: ['127.0.0.1']).timeout(const Duration(seconds: 5));
+    expect(bodyOf(html), contains('<new-cmp>new</new-cmp>'));
+    expect(result!.finalUrl, '/new');
+  });
+
+  test('a failing initial navigation does not hang the render', () async {
+    final html = await renderApplication(appRoot,
+        document: shell,
+        url: '/boom',
+        providers: [
+          provideRouter([
+            Route(path: 'boom', canActivate: [(r, s) => throw StateError('guard failed')], component: cmp('boom-cmp', ['boom'])),
+          ]),
+        ]).timeout(const Duration(seconds: 5));
+    expect(bodyOf(html), isNot(contains('boom-cmp')));
   });
 }

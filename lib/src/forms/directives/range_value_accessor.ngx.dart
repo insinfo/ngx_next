@@ -16,9 +16,9 @@ final class _RangeValueAccessor$HostBindings extends ngx.HostBindings<RangeValue
   @override
   void create(RangeValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'change', ($event) { instance.onChange($event.target?.value); });
-    view.listen(hostElement, 'input', ($event) { instance.onChange($event.target?.value); });
-    view.listen(hostElement, 'blur', ($event) { instance.onTouched(); });
+    view.listen(hostElement, 'change', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onChange($event.target?.value)); });
+    view.listen(hostElement, 'input', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onChange($event.target?.value)); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onTouched()); });
   }
 }
 

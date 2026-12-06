@@ -415,6 +415,18 @@ void main() {
       expect(l.pathname, '/x');
     });
 
+    test('navigations stay in the origin of an absolute requested url', () {
+      // As requested by SSR servers (Angular's CommonEngine passes
+      // `${protocol}://${host}${originalUrl}`); the router then commits its
+      // navigation with a path. Found by the e2e router app.
+      final l = ServerPlatformLocation(url: 'http://127.0.0.1:4200/login?returnUrl=%2Fadmin');
+      l.replaceState(null, '', '/login?returnUrl=%2Fadmin');
+      expect(l.href, 'http://127.0.0.1:4200/login?returnUrl=%2Fadmin');
+      l.pushState(null, '', '/admin');
+      expect(l.href, 'http://127.0.0.1:4200/admin');
+      expect(() => l.replaceState(null, '', 'http://localhost/admin'), throwsStateError);
+    });
+
     test('pushState/replaceState update the url', () {
       final l = ServerPlatformLocation(url: '/a');
       l.pushState(null, '', '/b?x=1');
