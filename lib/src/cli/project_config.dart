@@ -11,10 +11,31 @@
 //         "fatalDeprecations": [],
 //         "futureDeprecations": []
 //       }
+//     },
+//     "optimization": false,
+//     "sourceMap": false,
+//     "configurations": {
+//       "production": {"optimization": true, "sourceMap": false},
+//       "development": {"optimization": false, "sourceMap": true}
 //     }
 //   }
 //
-// Command line options override it.
+// `optimization` is a boolean or `{"styles": <boolean or {"minify",
+// "inlineCritical", "removeSpecialComments"}>}` (`scripts` and `fonts` are
+// accepted and ignored), normalized like the CLI's `normalizeOptimization`.
+// `sourceMap` is a boolean or `{"styles", "hidden", "vendor",
+// "sourcesContent"}` (`scripts` is accepted and ignored), normalized like
+// `normalizeSourceMaps` (`sourcesContent` defaults to true, as esbuild does
+// when the CLI leaves it undefined). Both default to false here (the CLI
+// defaults `optimization` to true), so a build without a configuration
+// produces the stylesheets as compiled.
+//
+// Configurations (`ngx build|watch|serve -c <name>[,<name>...]`) override
+// the top-level options they set, in order, like angular.json's target
+// configurations. `production` and `development` are built in (with the
+// values above) unless ngx.json defines them. `ngx watch` and `ngx serve`
+// use `development` when no configuration is given; `ngx build` none.
+// Command line options override everything.
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,27 +44,66 @@ import '../compiler/styles/style_options.dart';
 /// The name of the project configuration file.
 const String projectConfigFile = 'ngx.json';
 
+/// The configurations every project has (see the file comment), unless its
+/// ngx.json defines one with the same name.
+const Map<String, Map<String, Object?>> builtInConfigurations = {
+  'production': {'optimization': true, 'sourceMap': false},
+  'development': {'optimization': false, 'sourceMap': true},
+};
+
 /// The stylesheet options of the package at [root]: `ngx.json` (when
-/// present), overridden by [inlineStyleLanguage] and [includePaths] (command
-/// line options) when given. Throws a [FormatException] for an invalid
-/// configuration.
-StyleOptions loadStyleOptions(String root, {String? inlineStyleLanguage, List<String>? includePaths}) {
+/// present) with the [configurations] applied in order, overridden by the
+/// command line options [optimization], [sourceMap], [inlineStyleLanguage]
+/// and [includePaths] when given. Throws a [FormatException] for an invalid
+/// configuration or an unknown configuration name.
+StyleOptions loadStyleOptions(String root,
+    {String? inlineStyleLanguage,
+    List<String>? includePaths,
+    List<String> configurations = const [],
+    bool? optimization,
+    bool? sourceMap}) {
   final file = File('$root${Platform.pathSeparator}$projectConfigFile');
-  var options = StyleOptions();
+  var json = <String, Object?>{};
   if (file.existsSync()) {
-    final Object? json;
+    final Object? decoded;
     try {
-      json = jsonDecode(file.readAsStringSync());
+      decoded = jsonDecode(file.readAsStringSync());
     } on FormatException catch (e) {
       throw FormatException('$projectConfigFile: invalid JSON: ${e.message}');
     }
-    if (json is! Map<String, Object?>) throw const FormatException('$projectConfigFile: expected a JSON object.');
-    options = _styleOptions(json);
+    if (decoded is! Map<String, Object?>) throw const FormatException('$projectConfigFile: expected a JSON object.');
+    json = decoded;
   }
-  if (inlineStyleLanguage != null) options = options.copyWith(inlineStyleLanguage: _language(inlineStyleLanguage, '--inline-style-language'));
-  if (includePaths != null && includePaths.isNotEmpty) options = options.copyWith(includePaths: includePaths);
-  return options;
+  final defined = json['configurations'];
+  if (defined != null && defined is! Map<String, Object?>) {
+    throw const FormatException('$projectConfigFile: "configurations" must be an object.');
+  }
+  final options = {...json}..remove('configurations');
+  for (final name in configurations) {
+    final configuration = (defined as Map<String, Object?>?)?[name] ?? builtInConfigurations[name];
+    if (configuration == null) {
+      throw FormatException('Unknown configuration "$name" (not in $projectConfigFile "configurations"; '
+          'built in: ${builtInConfigurations.keys.join(', ')}).');
+    }
+    if (configuration is! Map<String, Object?>) {
+      throw FormatException('$projectConfigFile: configuration "$name" must be an object.');
+    }
+    options.addAll(configuration);
+  }
+  if (optimization != null) options['optimization'] = optimization;
+  if (sourceMap != null) options['sourceMap'] = sourceMap;
+  var styles = _styleOptions(options);
+  if (inlineStyleLanguage != null) styles = styles.copyWith(inlineStyleLanguage: _language(inlineStyleLanguage, '--inline-style-language'));
+  if (includePaths != null && includePaths.isNotEmpty) styles = styles.copyWith(includePaths: includePaths);
+  return styles;
 }
+
+/// Splits `--configuration` values (`-c production,local`, repeatable).
+List<String> parseConfigurations(Iterable<String> values) => [
+      for (final v in values)
+        for (final name in v.split(','))
+          if (name.trim().isNotEmpty) name.trim(),
+    ];
 
 StyleOptions _styleOptions(Map<String, Object?> json) {
   final language = json['inlineStyleLanguage'];
@@ -57,6 +117,8 @@ StyleOptions _styleOptions(Map<String, Object?> json) {
     throw const FormatException('$projectConfigFile: "stylePreprocessorOptions.sass" must be an object.');
   }
   final sassMap = sass as Map<String, Object?>?;
+  final optimization = _optimization(json['optimization']);
+  final sourceMap = _sourceMap(json['sourceMap']);
   return StyleOptions(
     inlineStyleLanguage: language == null
         ? StyleLanguage.css
@@ -65,7 +127,72 @@ StyleOptions _styleOptions(Map<String, Object?> json) {
     silenceDeprecations: _strings(sassMap?['silenceDeprecations'], 'stylePreprocessorOptions.sass.silenceDeprecations'),
     fatalDeprecations: _strings(sassMap?['fatalDeprecations'], 'stylePreprocessorOptions.sass.fatalDeprecations'),
     futureDeprecations: _strings(sassMap?['futureDeprecations'], 'stylePreprocessorOptions.sass.futureDeprecations'),
+    minify: optimization.minify,
+    removeSpecialComments: optimization.removeSpecialComments,
+    inlineCritical: optimization.inlineCritical,
+    sourceMap: sourceMap.styles,
+    sourceMapHidden: sourceMap.hidden,
+    sourceMapVendor: sourceMap.vendor,
+    sourcesContent: sourceMap.sourcesContent,
   );
+}
+
+/// The style part of the CLI's `normalizeOptimization` (absent: false).
+({bool minify, bool removeSpecialComments, bool inlineCritical}) _optimization(Object? value) {
+  if (value == null || value is bool) {
+    final on = value == true;
+    return (minify: on, removeSpecialComments: on, inlineCritical: on);
+  }
+  if (value is! Map<String, Object?>) {
+    throw const FormatException('$projectConfigFile: "optimization" must be a boolean or an object.');
+  }
+  _keys(value, const {'scripts', 'styles', 'fonts'}, 'optimization');
+  final styles = value['styles'];
+  if (styles == null || styles is bool) {
+    final on = styles == true;
+    return (minify: on, removeSpecialComments: on, inlineCritical: on);
+  }
+  if (styles is! Map<String, Object?>) {
+    throw const FormatException('$projectConfigFile: "optimization.styles" must be a boolean or an object.');
+  }
+  _keys(styles, const {'minify', 'inlineCritical', 'removeSpecialComments'}, 'optimization.styles');
+  return (
+    minify: _bool(styles['minify'], 'optimization.styles.minify'),
+    removeSpecialComments: _bool(styles['removeSpecialComments'], 'optimization.styles.removeSpecialComments'),
+    inlineCritical: _bool(styles['inlineCritical'], 'optimization.styles.inlineCritical'),
+  );
+}
+
+/// The style part of the CLI's `normalizeSourceMaps` (absent: false).
+({bool styles, bool hidden, bool vendor, bool sourcesContent}) _sourceMap(Object? value) {
+  if (value == null || value is bool) {
+    return (styles: value == true, hidden: false, vendor: false, sourcesContent: true);
+  }
+  if (value is! Map<String, Object?>) {
+    throw const FormatException('$projectConfigFile: "sourceMap" must be a boolean or an object.');
+  }
+  _keys(value, const {'scripts', 'styles', 'hidden', 'vendor', 'sourcesContent'}, 'sourceMap');
+  return (
+    styles: _bool(value['styles'], 'sourceMap.styles'),
+    hidden: _bool(value['hidden'], 'sourceMap.hidden'),
+    vendor: _bool(value['vendor'], 'sourceMap.vendor'),
+    // Undefined in the CLI, which esbuild treats as true.
+    sourcesContent: value['sourcesContent'] == null || _bool(value['sourcesContent'], 'sourceMap.sourcesContent'),
+  );
+}
+
+bool _bool(Object? value, String what) {
+  if (value == null) return false;
+  if (value is bool) return value;
+  throw FormatException('$projectConfigFile: "$what" must be a boolean.');
+}
+
+void _keys(Map<String, Object?> map, Set<String> allowed, String what) {
+  for (final key in map.keys) {
+    if (!allowed.contains(key)) {
+      throw FormatException('$projectConfigFile: unknown option "$what.$key" (expected ${allowed.join(', ')}).');
+    }
+  }
 }
 
 StyleLanguage _language(String value, String what) =>

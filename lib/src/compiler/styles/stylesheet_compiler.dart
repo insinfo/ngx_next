@@ -31,16 +31,30 @@
 // since rebased contents depend on it), like the CLI's per-rebuild Sass
 // caches.
 //
-// TODO(styles): style source maps (the CLI inlines them when `sourceMap.styles`
-// is set) and minification (`optimization.styles`, done by esbuild in the CLI).
+// Minification and source maps (`StyleOptions.minify` / `sourceMap`): the
+// compiled CSS (Sass output, or the CSS as written) is processed by the port
+// of esbuild 0.28.2's CSS pipeline (lib/src/third_party/esbuild_css/), as the
+// CLI bundles every stylesheet with esbuild: parsed, mangled and printed
+// (minified or not), legal comments moved to the end (component styles) or
+// kept in place / removed (global styles, `removeSpecialComments`), and the
+// mappings composed with the Sass source map. This is part of the cached
+// compilation, so an unchanged stylesheet is not processed again. Without
+// either option the CSS is used as compiled (no esbuild pass), unlike the
+// CLI, which always prints stylesheets with esbuild.
+// TODO(styles): esbuild's CSS lowering and vendor prefixing for the
+// browserslist targets (`target`), and its `@import` bundling of plain CSS
+// files (relative `@import`s stay external here, as Sass leaves them).
 // TODO(styles): `url()` resources are not resolved or copied to the output
 // (the CLI's css-resource-plugin emits them as hashed `media/` files);
 // relative URLs are rebased to the entry stylesheet and then resolve at
 // runtime against the document (or the linked stylesheet).
+import 'dart:convert';
 import 'dart:io';
 
 import '../../sass/sass.dart'
-    show Deprecation, FileSpan, Importer, OutputStyle, SassException, SourceSpan, Syntax, Trace;
+    show Deprecation, FileSpan, Importer, OutputStyle, SassException, SingleMapping, SourceSpan, Syntax, Trace;
+import '../../third_party/esbuild_css/minify.dart';
+import '../../third_party/esbuild_css/source_map.dart' show Mapping, lineStarts;
 import '../../third_party/path/path.dart' as p;
 import '../../third_party/sass/src/compile.dart' as c;
 import '../../third_party/sass/src/import_cache.dart' show ImportCache, SharedStylesheets;
@@ -104,10 +118,16 @@ class StylesheetDiagnostic {
 
 /// The result of compiling a stylesheet.
 class StylesheetResult {
-  StylesheetResult(this.css, this.diagnostics, this.inputs);
+  StylesheetResult(this.css, this.diagnostics, this.inputs, {this.sourceMap});
 
-  /// The CSS, or null when the compilation failed.
+  /// The CSS, or null when the compilation failed. It has no
+  /// `sourceMappingURL` comment (see [inlineSourceMapComment] and
+  /// [linkedSourceMapComment]).
   final String? css;
+
+  /// The version 3 source map of [css] (JSON), when source maps are enabled
+  /// (`StyleOptions.sourceMap`, and not hidden for component stylesheets).
+  final String? sourceMap;
   final List<StylesheetDiagnostic> diagnostics;
 
   /// Absolute paths of the files the result depends on: a change to any of
@@ -124,6 +144,16 @@ class StylesheetResult {
   bool get failed => css == null;
 }
 
+/// The comment that embeds [sourceMap] (JSON) in a stylesheet as a `data:`
+/// URL, appended to its CSS (which ends with a newline), like esbuild's
+/// `sourcemap: 'inline'`.
+String inlineSourceMapComment(String sourceMap) =>
+    '/*# sourceMappingURL=data:application/json;base64,${base64.encode(utf8.encode(sourceMap))} */\n';
+
+/// The comment that links a stylesheet to its map file [url] (relative to
+/// the stylesheet), like esbuild's `sourcemap: 'linked'`.
+String linkedSourceMapComment(String url) => '/*# sourceMappingURL=$url */\n';
+
 /// Compiles Sass stylesheets (see the file comment).
 class StylesheetCompiler {
   /// [workspaceRoot] is the package root: relative include paths resolve
@@ -132,15 +162,20 @@ class StylesheetCompiler {
   /// `file:` URLs. [readFile] reads every file (null: missing or not a
   /// file; default: from disk); [realPath] resolves symbolic links of
   /// node_modules resolutions (default: from the file system).
+  /// [packageUrlFor] maps a `file:` URL to its Dart `package:` URL (or
+  /// returns it unchanged), for the source names of stylesheets outside the
+  /// package root in source maps.
   StylesheetCompiler({
     StyleOptions? options,
     String? workspaceRoot,
     Uri? Function(Uri packageUrl)? packageResolver,
+    Uri? Function(Uri fileUrl)? packageUrlFor,
     String? Function(String path)? readFile,
     String Function(String path)? realPath,
   })  : options = options ?? StyleOptions(),
         workspaceRoot = p.normalize(p.absolute(workspaceRoot ?? Directory.current.path)),
         _packageResolver = packageResolver,
+        _packageUrlFor = packageUrlFor,
         _readFile = readFile ?? _readFromDisk,
         _nodeModules = NodeModuleResolver(realPath: realPath) {
     _includePaths = [for (final path in this.options.includePaths) p.normalize(p.join(this.workspaceRoot, path))];
@@ -156,6 +191,7 @@ class StylesheetCompiler {
   final StyleOptions options;
   final String workspaceRoot;
   final Uri? Function(Uri)? _packageResolver;
+  final Uri? Function(Uri)? _packageUrlFor;
   final String? Function(String) _readFile;
   late final List<String> _includePaths;
   late final List<String> _sassPath;
@@ -184,6 +220,10 @@ class StylesheetCompiler {
   /// Number of Sass compilations run (cache misses), for statistics.
   int compilations = 0;
 
+  /// Number of stylesheets processed by the esbuild CSS port (minified
+  /// and/or mapped; cache misses), for statistics.
+  int processed = 0;
+
   /// Starts a build: files may have changed since the previous one, so
   /// everything read from the file system is forgotten. Compiled results
   /// stay cached; they are revalidated against their inputs.
@@ -198,20 +238,26 @@ class StylesheetCompiler {
   }
 
   /// Compiles the stylesheet file at [path] whose contents are [source]
-  /// (`.scss`, `.sass`; `.css` is returned unchanged; `.less` is reported as
-  /// unsupported).
-  StylesheetResult compileFile(String path, String source) {
+  /// (`.scss`, `.sass`; `.css` is returned unchanged unless processed, see
+  /// [StyleOptions.minify] and [StyleOptions.sourceMap]; `.less` is reported
+  /// as unsupported). [global]: a global stylesheet (legal comments and
+  /// hidden source maps are handled as the CLI's global styles bundle does),
+  /// else a component stylesheet.
+  StylesheetResult compileFile(String path, String source, {bool global = false}) {
     path = p.normalize(p.absolute(path));
     final language = StyleLanguage.forPath(path);
-    return _cached('file:$path', source, language, () {
+    return _cached('${global ? 'global' : 'file'}:$path', source, language, () {
       switch (language) {
         case StyleLanguage.css:
-          return StylesheetResult(source, const [], [path]);
+          final inputs = [path];
+          if (!_processes(global)) return StylesheetResult(source, const [], inputs);
+          return _process(source, global: global, inputs: inputs, entryPath: path, cssPath: path);
         case StyleLanguage.less:
           return StylesheetResult(null, [_lessNotSupported(path: path, text: source)], [path]);
         case StyleLanguage.scss:
         case StyleLanguage.sass:
-          return _compile(source, entryPath: path, syntax: language == StyleLanguage.sass ? Syntax.sass : Syntax.scss);
+          return _compile(source,
+              entryPath: path, syntax: language == StyleLanguage.sass ? Syntax.sass : Syntax.scss, global: global);
       }
     });
   }
@@ -219,20 +265,27 @@ class StylesheetCompiler {
   /// Compiles an inline stylesheet ([source]) of [language], declared in
   /// [containingFile] (relative loads resolve against its directory, as in
   /// the CLI). [id] identifies the inline stylesheet within its file for
-  /// caching (the CLI uses `?class=<name>&order=<n>`).
+  /// caching (the CLI uses `?class=<name>&order=<n>`) and names it in source
+  /// maps (`<containing file>?<id>`). Inline stylesheets are component
+  /// stylesheets. CSS is returned unchanged unless processed (see
+  /// [StyleOptions.processComponentStyles]).
   StylesheetResult compileInline(String source,
       {required String containingFile, required StyleLanguage language, required String id}) {
     containingFile = p.normalize(p.absolute(containingFile));
+    if (language == StyleLanguage.css && !_processes(false)) return StylesheetResult(source, const [], const []);
     return _cached('inline:$containingFile?$id', source, language, () {
       switch (language) {
         case StyleLanguage.css:
-          return StylesheetResult(source, const [], const []);
+          return _process(source, global: false, inputs: const [], entryPath: containingFile, inlineId: id);
         case StyleLanguage.less:
           return StylesheetResult(null, [_lessNotSupported()], const []);
         case StyleLanguage.scss:
         case StyleLanguage.sass:
           return _compile(source,
-              entryPath: containingFile, syntax: language == StyleLanguage.sass ? Syntax.sass : Syntax.scss, inline: true);
+              entryPath: containingFile,
+              syntax: language == StyleLanguage.sass ? Syntax.sass : Syntax.scss,
+              global: false,
+              inlineId: id);
       }
     });
   }
@@ -253,8 +306,11 @@ class StylesheetCompiler {
     return result;
   }
 
-  StylesheetResult _compile(String source, {required String entryPath, required Syntax syntax, bool inline = false}) {
+  StylesheetResult _compile(String source,
+      {required String entryPath, required Syntax syntax, required bool global, String? inlineId}) {
     compilations++;
+    final inline = inlineId != null;
+    final sourceMap = _maps(global);
     final entryUrl = p.toUri(entryPath);
     final entryDirectory = p.dirname(entryPath);
     final context = _contexts[entryDirectory] ??= _Context(this, entryDirectory);
@@ -291,10 +347,19 @@ class StylesheetCompiler {
         silenceDeprecations: _silence,
         fatalDeprecations: _fatal,
         futureDeprecations: _future,
+        sourceMap: sourceMap,
       );
       addLoaded(result.loadedUrls);
       addResolution();
-      return StylesheetResult(result.css, logger.diagnostics, inputs.toList());
+      if (!_processes(global)) return StylesheetResult(result.css, logger.diagnostics, inputs.toList());
+      return _process(result.css,
+          global: global,
+          inputs: inputs.toList(),
+          entryPath: entryPath,
+          inlineId: inlineId,
+          diagnostics: logger.diagnostics,
+          sassMap: sourceMap ? result.sourceMap : null,
+          logger: logger);
     } on SassException catch (e) {
       addLoaded(e.loadedUrls);
       final span = e.span;
@@ -308,6 +373,196 @@ class StylesheetCompiler {
           span.end.line, span.end.column, fallbackText: span.file.getText(0), isError: true));
       return StylesheetResult(null, logger.diagnostics, inputs.toList());
     }
+  }
+
+  /// Whether stylesheets of this kind ([global] or component) are processed
+  /// by the esbuild CSS port.
+  bool _processes(bool global) => global ? options.processGlobalStyles : options.processComponentStyles;
+
+  /// Whether stylesheets of this kind get source maps (component stylesheet
+  /// maps are disabled when hidden, as in the CLI).
+  bool _maps(bool global) => options.sourceMap && (global || !options.sourceMapHidden);
+
+  /// Processes [css] with the esbuild CSS port (minifies it and/or maps it,
+  /// see the file comment), like the CLI's esbuild stylesheet bundles.
+  ///
+  /// [entryPath] is the stylesheet (or the file declaring an inline one,
+  /// [inlineId]); [cssPath] is set when [css] is a CSS file as written,
+  /// whose own `sourceMappingURL` comment is then followed (as esbuild does
+  /// for its inputs; for third-party stylesheets only with
+  /// [StyleOptions.sourceMapVendor]). [sassMap] is the map of [css] to its
+  /// Sass sources, [logger] the logger of that compilation (to locate
+  /// esbuild warnings in the Sass sources).
+  StylesheetResult _process(String css,
+      {required bool global,
+      required List<String> inputs,
+      required String entryPath,
+      String? cssPath,
+      String? inlineId,
+      List<StylesheetDiagnostic> diagnostics = const [],
+      SingleMapping? sassMap,
+      _CollectingLogger? logger}) {
+    processed++;
+    final map = _maps(global);
+    final entryUrl = p.toUri(entryPath);
+    final dependencies = [...inputs];
+    final inputMap = sassMap == null ? null : _fromSass(sassMap);
+    final thirdParty = _isThirdParty(entryPath);
+    final result = minifyCss(
+        css,
+        CssMinifyOptions(
+          minifySyntax: options.minify,
+          minifyWhitespace: options.minify,
+          // The CLI's global styles bundle sets `legalComments`; component
+          // stylesheet bundles use esbuild's default (`eof`).
+          legalComments: global
+              ? (options.removeSpecialComments ? LegalComments.none : LegalComments.inline)
+              : LegalComments.endOfFile,
+          sourceMap: map,
+          inputSourceMap: inputMap,
+          loadSourceMap: cssPath == null ? null : (url) => _loadSourceMap(url, cssPath, dependencies),
+          isThirdParty: thirdParty,
+          sourcePath: thirdParty ? _relativeName(entryPath) : '',
+          fileComment: _sourceName(entryUrl.toString(), entryUrl, inlineId).$1,
+        ));
+
+    final all = [...diagnostics];
+    for (final m in result.messages) {
+      final end = m.offset + m.length;
+      if (sassMap == null && cssPath != null) {
+        all.add(StylesheetDiagnostic(m.text, isError: m.isError, path: cssPath, text: css, offset: m.offset, end: end));
+      } else if (sassMap == null && inlineId != null) {
+        all.add(StylesheetDiagnostic(m.text, isError: m.isError, inSource: true, offset: m.offset, end: end));
+      } else {
+        // In the CSS compiled by Sass: located in its sources through the
+        // Sass source map when there is one.
+        final (line, column) = _lineColumn(css, m.offset);
+        final mapping = inputMap?.find(line, column);
+        all.add(mapping != null && logger != null
+            ? logger.locate(m.text, Uri.parse(inputMap!.sources[mapping.sourceIndex]), mapping.originalLine,
+                mapping.originalColumn, mapping.originalLine, mapping.originalColumn, isError: m.isError)
+            : StylesheetDiagnostic('${m.text} (in the CSS compiled from ${p.basename(entryPath)}, line ${line + 1}, '
+                'column ${column + 1})',
+                isError: m.isError));
+      }
+    }
+
+    String? sourceMap;
+    if (map && result.mappings != null) {
+      final used = result.inputSourceMap;
+      // esbuild lists no sources for a stylesheet that printed nothing.
+      final empty = result.mappings!.isEmpty;
+      final rawSources = empty ? const <String>[] : used?.sources ?? [entryUrl.toString()];
+      final contents = empty ? const <String?>[] : used?.sourcesContent ?? [css];
+      final sources = <String>[];
+      final ignoreList = <int>[];
+      for (var i = 0; i < rawSources.length; i++) {
+        final (name, thirdParty) = _sourceName(rawSources[i], entryUrl, inlineId);
+        sources.add(name);
+        if (thirdParty && !options.sourceMapVendor) ignoreList.add(i);
+      }
+      sourceMap = sourceMapJson(
+          sources: sources,
+          sourcesContent: options.sourcesContent ? contents : null,
+          mappings: result.mappings!,
+          names: result.names,
+          ignoreList: ignoreList);
+    }
+    return StylesheetResult(result.css, all, dependencies, sourceMap: sourceMap);
+  }
+
+  /// The map of a Sass compilation as an esbuild input source map (sources
+  /// are the canonical URLs of the loaded stylesheets).
+  static InputSourceMap _fromSass(SingleMapping map) {
+    final mappings = <Mapping>[];
+    for (final line in map.lines) {
+      for (final e in line.entries) {
+        final source = e.sourceUrlId;
+        if (source == null) continue;
+        mappings.add(Mapping(line.line, e.column, source, e.sourceLine!, e.sourceColumn!, e.sourceNameId ?? -1));
+      }
+    }
+    return InputSourceMap(map.urls, [for (final f in map.files) f?.getText(0)], mappings, map.names);
+  }
+
+  /// Loads the source map [url] of the CSS file [cssPath] (its
+  /// `sourceMappingURL` comment), recording the map file in [inputs]. Its
+  /// sources are resolved to absolute URLs.
+  InputSourceMap? _loadSourceMap(String url, String cssPath, List<String> inputs) {
+    if (_isThirdParty(cssPath) && !options.sourceMapVendor) return null;
+    final ref = Uri.tryParse(url);
+    if (ref == null) return null;
+    final cssUrl = p.toUri(cssPath);
+    Uri mapUrl;
+    String? json;
+    if (ref.scheme == 'data') {
+      final data = ref.data;
+      if (data == null) return null;
+      mapUrl = cssUrl;
+      try {
+        json = utf8.decode(data.contentAsBytes());
+      } on FormatException {
+        return null;
+      }
+    } else if (ref.scheme.isEmpty || ref.scheme == 'file') {
+      mapUrl = cssUrl.resolveUri(ref);
+      final mapPath = p.fromUri(mapUrl);
+      // Recorded found or missing: creating or changing it changes the map.
+      inputs.add(mapPath);
+      json = _read(mapPath);
+    } else {
+      return null;
+    }
+    if (json == null) return null;
+    final map = InputSourceMap.parse(json);
+    if (map == null) return null;
+    return InputSourceMap(
+        [for (final s in map.sources) mapUrl.resolve(s).toString()], map.sourcesContent, map.mappings, map.names);
+  }
+
+  /// The name of the source [url] in source maps, and whether it is a
+  /// third-party stylesheet. Sources are relative to the package root
+  /// (`lib/src/app.scss`), `packages/<package>/<path>` for Dart packages
+  /// outside it (the URL `ngx serve` serves them at), never absolute paths.
+  /// The entry of an inline stylesheet is `<containing file>?<id>`.
+  (String, bool) _sourceName(String url, Uri entryUrl, String? inlineId) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'file') return (url, false);
+    final path = p.fromUri(uri);
+    if (inlineId != null && uri == entryUrl) return ('${_relativeName(path)}?$inlineId', false);
+    return (_relativeName(path), _isThirdParty(path));
+  }
+
+  /// [path] relative to the package root, with `/` separators (see
+  /// [_sourceName]).
+  String _relativeName(String path) {
+    if (!p.isWithin(workspaceRoot, path)) {
+      final package = _packageUrlFor?.call(p.toUri(path));
+      if (package != null && package.scheme == 'package') return 'packages/${package.path}';
+    }
+    return p.split(p.relative(path, from: workspaceRoot)).join('/');
+  }
+
+  /// Whether [path] is a third-party stylesheet: in `node_modules` (as the
+  /// CLI's source map ignore list and esbuild's legal comment attribution
+  /// decide), or outside the package root (Dart package dependencies).
+  bool _isThirdParty(String path) => p.split(path).contains('node_modules') || !p.isWithin(workspaceRoot, path);
+
+  /// The 0-based line and column of [offset] in [text] (esbuild's line
+  /// breaks; columns in UTF-16 code units).
+  static (int, int) _lineColumn(String text, int offset) {
+    final starts = lineStarts(text);
+    var lo = 0;
+    var hi = starts.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= offset) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return (lo, offset - starts[lo]);
   }
 
   /// Finds a module specifier (upstream's `findFileUrl` of the CLI's Sass
