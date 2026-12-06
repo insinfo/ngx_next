@@ -304,7 +304,9 @@ void main() {
 - **`package:ngx_next/compat/ngtest/ngtest.dart`** does not depend on a DOM
   library. Its tests run in the VM, against the server DOM of ngx_next's
   test platform, and in a browser with `dart test -p chrome`.
-  `NgTestFixture.rootElement` and `NgTestBed`'s `host` are `dynamic`.
+  `NgTestFixture.rootElement` and `NgTestBed`'s `host` are `dart:html`
+  `Element`s in browsers compiled with `dart:html` (dart2js, DDC), as in
+  ngtest, and `dynamic` in the VM. `dart analyze` sees the `dynamic` API.
 - **`package:ngx_next/compat/ngx_test/ngx_test.dart`** is the API of the
   `ngx_test` fork. Its `rootElement` and `host` are `package:web`
   elements, so its tests run in browsers only.
