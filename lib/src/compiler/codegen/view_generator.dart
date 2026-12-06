@@ -2003,6 +2003,23 @@ class _View {
   }
 
   void _inputs(t.Node node, List<t.BoundAttribute> inputs, _Host host, String native, {required String tagName}) {
+    if (comp.meta.isCompat) {
+      // AngularDart: ngcompiler writes the immutable bindings of an element
+      // (`addStmtsIfFirstCheck`) before the others, so an input bound to a
+      // literal (`[labelKey]="'name'"`) is set before the inputs bound to
+      // expressions, whatever their order in the template. Their values do
+      // not change after the first check.
+      // TODO(compat): ngcompiler also groups the bindings by directive (all
+      // the inputs of a directive, then those of the next one) and writes
+      // the DOM properties of all the elements of a view after the inputs of
+      // all its directives.
+      inputs = [
+        for (final b in inputs)
+          if (_isImmutable(b.value)) b,
+        for (final b in inputs)
+          if (!_isImmutable(b.value)) b,
+      ];
+    }
     String? elField;
     String element() {
       if (elField == null) {
@@ -2152,6 +2169,33 @@ class _View {
     }
     if (classStyling != null) update.line('$classStyling.apply();');
     if (styleStyling != null) update.line('$styleStyling.apply();');
+  }
+
+  /// Whether ngcompiler considers the AngularDart binding [ast] immutable
+  /// (`isImmutable` of its `analyzed_class.dart`): literals, exported
+  /// identifiers, `final` / `const` fields and methods of the component,
+  /// and `??`, binary operators and interpolations of those.
+  bool _isImmutable(e.AST ast) {
+    final a = _unwrap(ast);
+    if (a is e.LiteralPrimitive || a is e.EmptyExpr) return true;
+    if (a is e.Interpolation) return a.expressions.every(_isImmutable);
+    if (a is e.Binary && a is! e.Unary) return _isImmutable(a.left) && _isImmutable(a.right);
+    if (a is e.PropertyRead && a.receiver is e.ImplicitReceiver && a.receiver is! e.ThisReceiver) {
+      final name = a.name;
+      // Exports are static reads (resolved before locals and members).
+      if (comp.exports.contains(name)) return true;
+      if (resolve(name) != null) return false;
+      final info = comp.meta.classInfo;
+      for (final f in info.fields) {
+        if (f.name == name) return f.isFinal || f.isConst;
+      }
+      // Methods (torn off once per view); getters are not immutable.
+      // TODO(compat): members inherited from superclasses and mixins, and
+      // the static members of exported classes (`Enum.value`), are treated
+      // as mutable: their declarations are not known here.
+      return info.methods.any((m) => m.name == name && m.kind == DartMethodKind.method);
+    }
+    return false;
   }
 
   /// Wraps [code] with the sanitizer for [context] (Angular's ɵɵsanitize*,

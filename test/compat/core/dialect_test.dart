@@ -253,6 +253,37 @@ class UnstableBindings {
   int get count => changeCount ? _count++ : _count;
 }
 
+// ----- input order -----
+
+@Directive(selector: '[keyed]')
+class Keyed {
+  @Input()
+  String? key;
+
+  final seen = <String?>[];
+
+  @Input()
+  set keyed(Map<String, String> value) => seen.add(key == null ? null : value[key]);
+}
+
+@Component(
+  selector: 'input-order',
+  template: '''
+    <i [keyed]="row" [key]="'name'"></i>
+    <i [keyed]="row" [key]="field"></i>
+    <i [keyed]="row" [key]="getter"></i>
+  ''',
+  directives: [Keyed],
+)
+class InputOrder {
+  var row = {'name': 'Ana', 'id': '1'};
+  final String field = 'id';
+  String get getter => 'name';
+
+  @ViewChildren(Keyed)
+  List<Keyed> keyed = [];
+}
+
 // ----- visibility -----
 
 @Directive(selector: '[needs-parent]')
@@ -568,6 +599,17 @@ void main() {
       expect(text(f, 'b'), '0');
       f.componentInstance.changeCount = true;
       expect(() => f.detectChanges(), throwsA(isA<ng.ExpressionChangedAfterItHasBeenCheckedError>()));
+    });
+  });
+
+  group('input order', () {
+    test('as in AngularDart: immutable bindings first, then the others in template order', () {
+      final f = TestBed.createComponent(InputOrderNgDef)..detectChanges();
+      expect([for (final k in f.componentInstance.keyed) k.seen], [
+        ['Ana'], // a literal
+        ['1'], // a final field
+        [null], // a getter: in template order
+      ]);
     });
   });
 
