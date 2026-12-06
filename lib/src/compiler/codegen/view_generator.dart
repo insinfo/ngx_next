@@ -1010,6 +1010,38 @@ class _DetachedParent extends _Parent {
   String project(String cv, int slot) => 'false';
 }
 
+/// Content of a child component with Shadow DOM encapsulation: attached to
+/// the component's host element, where the native `<slot>`s of its shadow
+/// root distribute it, and added to the projection slot that selects it (if
+/// any), whose `<ng-content>` moves it into the shadow tree. Angular's
+/// `getClosestRElement` only returns null (no insertion) for the content of
+/// Emulated and None components.
+class _ShadowContentParent extends _Parent {
+  _ShadowContentParent(this.host, this.slot);
+
+  /// The host element of the component.
+  final String host;
+
+  /// The projection slot selecting the content, or null.
+  final String? slot;
+
+  @override
+  String append(String node) {
+    final s = slot;
+    if (s == null) return 'nr.appendChild($host, $node);';
+    // [node] is a local or a creation expression (text), evaluated once.
+    final ref = _View._isIdentifier(node) ? node : '$s.last';
+    return '$s.add($node); nr.appendChild($host, $ref);';
+  }
+
+  @override
+  String project(String cv, int slot) {
+    final s = this.slot;
+    final attach = '$cv.project($host, $slot)';
+    return s == null ? attach : '($attach && ngx.addProjected($s, $cv.projectedNodes($slot)))';
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Views
 // ---------------------------------------------------------------------------
@@ -1391,7 +1423,7 @@ class _View {
     final i18nRoot = _i18nStartRoot(n.i18n);
     final i18nParent = i18nTag?.childParent ?? (i18nRoot == null ? null : _I18nParent(i18nRoot, -1));
     if (component != null) {
-      final route = _projectContent(n.children, component, host, childInj, i18n: i18nParent);
+      final route = _projectContent(n.children, component, host, el, childInj, i18n: i18nParent);
       if (i18nTag != null) create.line('${i18nTag.block.field}.component(${i18nTag.index}, $el, $route);');
       if (i18nRoot != null) _i18nEndBlock(i18nRoot, 'ngx.I18nTarget.route($route)');
     } else {
@@ -2217,17 +2249,27 @@ class _View {
   /// projection slots. Content inside an i18n block ([i18n]) is attached by
   /// the block: the component is rendered after the block's `end()` and the
   /// returned route hands the content to the slots.
-  String? _projectContent(List<t.Node> children, ScopeEntry<DirectiveMeta> component, _Host host, String inj,
+  ///
+  /// The content of a Shadow DOM component ([native] is its host element) is
+  /// also attached to the host element (see [_ShadowContentParent]).
+  String? _projectContent(
+      List<t.Node> children, ScopeEntry<DirectiveMeta> component, _Host host, String native, String inj,
       {_I18nParent? i18n}) {
-    final selectors = comp.gen.contentSelectorsOf(component.meta as ComponentMeta);
+    final meta = component.meta as ComponentMeta;
+    final selectors = comp.gen.contentSelectorsOf(meta);
     final cf = host.componentField!;
+    final shadow = meta.encapsulation == Encapsulation.shadowDom ||
+        meta.encapsulation == Encapsulation.experimentalIsolatedShadowDom;
+    // i18n content of a Shadow DOM component: the route attaches each item
+    // to the host element.
+    final attachRouted = shadow ? ' for (final node in ngx.collectNativeNodes(item)) nr.appendChild($native, node);' : '';
     if (selectors.isEmpty) {
       if (i18n != null) {
         _nodes(children, i18n, inj);
         i18n.block.postEnd.add('$cf.renderView();');
-        return '(Object item, int ph) {}';
+        return shadow ? '(Object item, int ph) {$attachRouted }' : '(Object item, int ph) {}';
       }
-      _nodes(children, _DetachedParent(), inj);
+      _nodes(children, shadow ? _ShadowContentParent(native, null) : _DetachedParent(), inj);
       create.line('$cf.renderView();');
       return null;
     }
@@ -2265,11 +2307,17 @@ class _View {
     if (i18n != null) {
       _nodes(children, i18n, inj);
       i18n.block.postEnd.add('$cf.renderView([${slotVars.join(', ')}]);');
-      return _i18nRoute(i18n.block, children, slotOf, slotVars, wildcard);
+      return _i18nRoute(i18n.block, children, slotOf, slotVars, wildcard, attachRouted);
     }
     for (final child in children) {
       final slot = slotOf(child);
-      _node(child, slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]), inj);
+      final _Parent parent;
+      if (shadow) {
+        parent = _ShadowContentParent(native, slot < 0 ? null : slotVars[slot]);
+      } else {
+        parent = slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]);
+      }
+      _node(child, parent, inj);
     }
     create.line('$cf.renderView([${slotVars.join(', ')}]);');
     return null;
