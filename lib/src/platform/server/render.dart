@@ -191,7 +191,7 @@ void _prepareForHydration(ApplicationRef app, SDocument doc) {
 /// of `<body>`, checked by the browser before hydrating.
 void _appendSsrContentIntegrityMarker(SDocument doc) {
   final body = doc.body;
-  body.insertBefore(SComment(ssrContentIntegrityMarker), body.children.isEmpty ? null : body.children.first);
+  body.insertBefore(SComment(ssrContentIntegrityMarker), body.firstChild);
 }
 
 SElement? _findEventDispatchScript(SDocument doc) => doc.querySelector('#$eventDispatchScriptId');
@@ -216,7 +216,7 @@ void _insertEventRecordScript(String appId, SDocument doc, EventTypesToReplay ev
       ..setAttribute('type', 'text/javascript')
       ..setAttribute('id', eventDispatchScriptId);
     final body = doc.body;
-    final marker = body.children.isEmpty ? null : body.children.first;
+    final marker = body.firstChild;
     body.insertBefore(contract, marker?.nextSibling);
   }
   final replay = createScript(buildEventDispatchBootstrapCall(appId, eventTypes.regular, eventTypes.capture));

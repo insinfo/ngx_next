@@ -4,18 +4,21 @@
 /// compiled templates and the SEO services touch, which keeps SSR memory low.
 library;
 
+import 'dart:collection' show UnmodifiableListView;
+
 abstract class SNode {
   SParentNode? parent;
+
+  /// Siblings in [parent]'s child list (an intrusive doubly linked list, so
+  /// inserting, removing and walking siblings are O(1)).
+  SNode? _previous;
+  SNode? _next;
 
   int get nodeType;
   String get nodeName;
 
-  SNode? get nextSibling {
-    final p = parent;
-    if (p == null) return null;
-    final i = p.children.indexOf(this);
-    return i + 1 < p.children.length ? p.children[i + 1] : null;
-  }
+  SNode? get nextSibling => _next;
+  SNode? get previousSibling => _previous;
 
   String get textContent;
 
@@ -31,49 +34,133 @@ abstract class SNode {
 }
 
 abstract class SParentNode extends SNode {
-  final List<SNode> children = [];
+  SNode? _first;
+  SNode? _last;
+  int _length = 0;
+  List<SNode>? _childrenView;
 
-  void appendChild(SNode child) {
-    child.parent?.removeChild(child);
-    child.parent = this;
-    children.add(child);
+  SNode? get firstChild => _first;
+  SNode? get lastChild => _last;
+  bool get hasChildNodes => _first != null;
+  int get childCount => _length;
+
+  /// The children, in order. A read-only snapshot, rebuilt after the child
+  /// list changes; mutate through [appendChild], [insertBefore],
+  /// [removeChild] and [clear], and walk large lists with [firstChild] /
+  /// [SNode.nextSibling].
+  List<SNode> get children {
+    final cached = _childrenView;
+    if (cached != null) return cached;
+    final list = <SNode>[];
+    for (var c = _first; c != null; c = c._next) {
+      list.add(c);
+    }
+    return _childrenView = UnmodifiableListView<SNode>(list);
   }
 
+  void appendChild(SNode child) => _insert(child, null);
+
   void insertBefore(SNode child, SNode? ref) {
-    if (ref == null) return appendChild(child);
+    if (ref != null && !identical(ref.parent, this)) {
+      throw StateError('insertBefore: reference node is not a child');
+    }
+    if (identical(child, ref)) return;
+    _insert(child, ref);
+  }
+
+  void _insert(SNode child, SNode? ref) {
     child.parent?.removeChild(child);
-    final i = children.indexOf(ref);
-    if (i < 0) throw StateError('insertBefore: reference node is not a child');
     child.parent = this;
-    children.insert(i, child);
+    if (ref == null) {
+      child._previous = _last;
+      child._next = null;
+      if (_last != null) {
+        _last!._next = child;
+      } else {
+        _first = child;
+      }
+      _last = child;
+    } else {
+      final before = ref._previous;
+      child._previous = before;
+      child._next = ref;
+      ref._previous = child;
+      if (before != null) {
+        before._next = child;
+      } else {
+        _first = child;
+      }
+    }
+    _length++;
+    _childrenView = null;
   }
 
   void removeChild(SNode child) {
-    if (children.remove(child)) child.parent = null;
+    if (!identical(child.parent, this)) return;
+    final prev = child._previous;
+    final next = child._next;
+    if (prev != null) {
+      prev._next = next;
+    } else {
+      _first = next;
+    }
+    if (next != null) {
+      next._previous = prev;
+    } else {
+      _last = prev;
+    }
+    child
+      ..parent = null
+      .._previous = null
+      .._next = null;
+    _length--;
+    _childrenView = null;
   }
 
   void clear() {
-    for (final c in children) {
-      c.parent = null;
+    var c = _first;
+    while (c != null) {
+      final next = c._next;
+      c
+        ..parent = null
+        .._previous = null
+        .._next = null;
+      c = next;
     }
-    children.clear();
+    _first = _last = null;
+    _length = 0;
+    _childrenView = null;
   }
 
   @override
   String get textContent {
     final b = StringBuffer();
-    for (final c in children) {
+    for (var c = _first; c != null; c = c._next) {
       if (c is! SComment) b.write(c.textContent);
     }
     return b.toString();
   }
 
+  /// Element descendants in document order (iterative, no nested
+  /// generators).
   Iterable<SElement> get descendants sync* {
-    for (final c in children) {
+    final stack = <SNode>[];
+    var c = _first;
+    while (true) {
+      if (c == null) {
+        if (stack.isEmpty) return;
+        c = stack.removeLast()._next;
+        continue;
+      }
       if (c is SElement) {
         yield c;
-        yield* c.descendants;
+        if (c._first != null) {
+          stack.add(c);
+          c = c._first;
+          continue;
+        }
       }
+      c = c._next;
     }
   }
 
@@ -93,7 +180,7 @@ abstract class SParentNode extends SNode {
   }
 
   void writeChildren(StringBuffer out) {
-    for (final c in children) {
+    for (var c = _first; c != null; c = c._next) {
       c.writeHtml(out);
     }
   }
@@ -125,7 +212,7 @@ class SDocument extends SParentNode {
     }
     final el = SElement(name);
     if (name == 'head') {
-      html.insertBefore(el, html.children.isEmpty ? null : html.children.first);
+      html.insertBefore(el, html.firstChild);
     } else {
       html.appendChild(el);
     }
