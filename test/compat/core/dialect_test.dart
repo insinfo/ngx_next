@@ -208,6 +208,28 @@ class InjectorUser {
 
 const fromDeps = OpaqueToken<Injector>('fromDeps');
 
+/// ngcompiler injects neither optional named parameters nor optional
+/// positional ones without @Optional / @Inject.
+class OptionalParams {
+  OptionalParams(this.user, [@Optional() this.optional, @Inject(appName) this.name = 'default', this.count = 3])
+      : flag = true;
+  OptionalParams.unused({this.flag = false, this.count = 0, required this.user, this.optional, this.name = ''});
+
+  final InjectorUser user;
+  final int count;
+  final Greeter? optional;
+  final String name;
+  final bool flag;
+}
+
+@Injectable()
+class NamedConfig {
+  NamedConfig({this.enabled = true, this.label});
+
+  bool enabled;
+  String? label;
+}
+
 Injector injectorOf(Injector injector) => injector;
 
 @Component(
@@ -217,11 +239,16 @@ Injector injectorOf(Injector injector) => injector;
     ValueProvider.forToken(appName, 'injected'),
     ClassProvider(InjectorUser),
     FactoryProvider.forToken(fromDeps, injectorOf, deps: [Injector]),
+    ClassProvider(OptionalParams),
+    ClassProvider(NamedConfig),
   ],
 )
 class InjectorComp {
-  InjectorComp(this.injector, @Inject(Injector) this.viaToken, this.user, @fromDeps this.viaDeps);
+  InjectorComp(this.injector, @Inject(Injector) this.viaToken, this.user, @fromDeps this.viaDeps, this.optionalParams,
+      this.namedConfig);
 
+  final OptionalParams optionalParams;
+  final NamedConfig namedConfig;
   final Injector injector;
   final Object viaToken;
   final InjectorUser user;
@@ -401,6 +428,16 @@ void main() {
       expect(compatInjector(ngxInjector(c.injector)), same(c.injector));
       expect(() => c.injector.get(Greeter), throwsA(isA<Error>()));
       expect(c.injector.get(Greeter, 'none'), 'none');
+    });
+
+    test('optional parameters are injected as by ngcompiler', () {
+      final f = TestBed.createComponent(InjectorCompNgDef)..detectChanges();
+      final o = f.componentInstance.optionalParams;
+      expect(o.count, 3);
+      expect(o.optional, isNull);
+      expect(o.name, 'injected');
+      expect(f.componentInstance.namedConfig.enabled, isTrue);
+      expect(f.componentInstance.namedConfig.label, isNull);
     });
 
     test('Injector.empty and Injector.map', () {
