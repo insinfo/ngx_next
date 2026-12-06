@@ -118,6 +118,8 @@
             <div class="box">
               "shadow"
               <slot>
+          <b>
+            "slotted"
         <div class="box">
           "outside"
   <section id="pipes">
