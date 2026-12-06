@@ -166,12 +166,31 @@ void main() {
     expect(js, contains('__nghData__'));
   });
 
+  group('@boundary', () {
+    test('the server renders the main content or the matching @error block', () {
+      final html = sections['BOUNDARY SERVER']!;
+      expect(html, matches(RegExp(r'<p id="bnd-main">main ok</p><!--[^>]*-->')));
+      expect(html, contains('<p id="bnd-fallback">fallback Bad state: always</p>'));
+      expect(html, isNot(contains('bnd-late')));
+    });
+
+    test('the client hydrates the boundaries and routes later errors to them', () {
+      expectChecks([
+        'boundary main content hydrated',
+        'boundary fallback rendered once',
+        'boundary no dehydrated views left',
+        'boundary client error reported',
+        'boundary catches errors after hydration',
+      ]);
+    });
+  });
+
   test('every check ran', () {
     final failed = {
       for (final e in checks.entries)
         if (e.value != 'ok') e.key: e.value,
     };
     expect(failed, isEmpty);
-    expect(checks.length, greaterThanOrEqualTo(34));
+    expect(checks.length, greaterThanOrEqualTo(39));
   });
 }

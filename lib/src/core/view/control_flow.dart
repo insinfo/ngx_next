@@ -289,8 +289,14 @@ class ViewContainerRef {
 
   ViewRef? get(int index) => index < container.length ? container.get(index) : null;
 
-  EmbeddedViewRef<C> createEmbeddedView<C>(TemplateRef<C> templateRef, C context, {int? index, Injector? injector}) {
+  /// Creates a view from [templateRef] and inserts it at [index].
+  ///
+  /// [onError] intercepts the errors thrown while the view and its
+  /// descendants are checked (the view acts as an error boundary).
+  EmbeddedViewRef<C> createEmbeddedView<C>(TemplateRef<C> templateRef, C context,
+      {int? index, Injector? injector, ViewErrorCallback? onError}) {
     final view = templateRef.createEmbeddedView(context, injector, container);
+    if (onError != null) (view as View).onError = onError;
     container.insert(view as View, index);
     return view;
   }
@@ -299,11 +305,16 @@ class ViewContainerRef {
   ///
   /// The component resolves tokens from [injector] (default: this
   /// container's injector), then from [environmentInjector] when given.
+  ///
+  /// [onError] intercepts the errors thrown while the component is checked
+  /// (lifecycle hooks, template, effects); errors of its constructor and
+  /// creation pass are thrown by this call.
   ComponentRef<C> createComponent<C>(ComponentDef<C> def,
       {int? index,
       Injector? injector,
       EnvironmentInjector? environmentInjector,
-      List<List<Object>>? projectableNodes}) {
+      List<List<Object>>? projectableNodes,
+      ViewErrorCallback? onError}) {
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentStart);
     final renderer = container.renderer;
     // The host element is created by the default renderer (Angular's
@@ -314,14 +325,17 @@ class ViewContainerRef {
     // Like `ComponentFactory.create`: the style host of the new element.
     renderer.addStyleHost(host);
     final contextInjector = injector ?? this.injector;
+    late final ComponentHostView hostView;
     final ref = def.create(
         renderer: renderer,
         hostElement: host,
         parentInjector:
             environmentInjector == null ? contextInjector : ChainedInjector(contextInjector, environmentInjector),
         parentView: container.hostView,
-        projectableNodes: projectableNodes);
-    container.insert(ComponentHostView(ref, container.hostView), index);
+        projectableNodes: projectableNodes,
+        createRootView: (ref) => hostView = ComponentHostView(ref, container.hostView));
+    if (onError != null) hostView.onError = onError;
+    container.insert(hostView, index);
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentEnd, ref);
     return ref;
   }

@@ -643,7 +643,7 @@ class DeferBlock extends ViewContainer {
               message += '\n\nThe loading resulted in the following error:\n\n$failedReason';
             }
           }
-          hostView.handleViewError(RuntimeError(_deferLoadingFailed, message), StackTrace.current);
+          hostView.handleUncaughtError(RuntimeError(_deferLoadingFailed, message), StackTrace.current);
         }
       } else {
         details.loadingState = DeferDependenciesLoadingState.complete;
@@ -730,7 +730,7 @@ class DeferBlock extends ViewContainer {
 
   /// Renders [newState] (the testing API's `DeferBlockFixture.render`):
   /// `minimum` / `after` timing is skipped.
-  void renderState(DeferBlockState newState) => _renderState(newState, skipTimerScheduling: true, sync: true);
+  void renderState(DeferBlockState newState) => _renderState(newState, skipTimerScheduling: true);
 
   /// Starts loading the dependencies and renders the main content (or the
   /// error block) when they are loaded, as a trigger firing would.
@@ -769,10 +769,19 @@ class DeferBlock extends ViewContainer {
           _applyState(newState);
         }
       } catch (e, st) {
+        // Executing inside the host view's creation or update pass (the
+        // `@placeholder`, `@loading`, `when` or an already loaded block):
+        // the pass aborts and enclosing error boundaries handle the error
+        // like any other template error.
         if (sync) rethrow;
-        // TODO(ngx): route to an enclosing error boundary once @boundary
-        // exists (Angular's handleViewError).
-        hostView.handleViewError(e, st);
+        // Asynchronous transitions (after loading, timers, DOM triggers, the
+        // testing API) route the error through the enclosing error
+        // boundaries before the application's error handler.
+        try {
+          handleViewError(hostView, e, st);
+        } catch (unhandled, unhandledStack) {
+          hostView.handleUncaughtError(unhandled, unhandledStack);
+        }
       }
     }
   }

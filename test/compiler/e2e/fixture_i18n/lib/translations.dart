@@ -74,6 +74,12 @@ const Map<String, String> frMessages = <String, String>{
   'Will be {\$START_BOLD_TEXT}empty{\$CLOSE_BOLD_TEXT}': '',
   '{VAR_PLURAL, plural, =0 {no email} =one {one email} =few {a few emails} =other {lots of emails}}':
       '{VAR_PLURAL, plural, =0 {aucun e-mail} =one {un e-mail} =few {quelques e-mails} =other {beaucoup d’e-mails}}',
+  'Content: {\$START_BLOCK_BOUNDARY}before{\$START_TAG_SPAN}{\$INTERPOLATION}{\$CLOSE_TAG_SPAN}after'
+          '{\$CLOSE_BLOCK_BOUNDARY}{\$START_BLOCK_ERROR}before{\$START_BOLD_TEXT}failed{\$CLOSE_BOLD_TEXT}'
+          'after{\$CLOSE_BLOCK_ERROR}!':
+      'Contenu: {\$START_BLOCK_BOUNDARY}avant{\$START_TAG_SPAN}{\$INTERPOLATION}{\$CLOSE_TAG_SPAN}après'
+          '{\$CLOSE_BLOCK_BOUNDARY}{\$START_BLOCK_ERROR}avant{\$START_BOLD_TEXT}échec{\$CLOSE_BOLD_TEXT}'
+          'après{\$CLOSE_BLOCK_ERROR}!',
 };
 
 /// Translations of the messages with a custom id.

@@ -652,7 +652,9 @@ void _installEffectResolvers() {
   viewEffectResolver = (fn) {
     final injector = getCurrentInjector();
     if (injector is! NodeInjector) return null;
-    return injector.view?.createViewEffect(fn);
+    // The node injector of a component created outside a template belongs
+    // to the component's root view (Angular's root LView).
+    return (injector.componentRef?.rootView ?? injector.view)?.createViewEffect(fn);
   };
   effectSchedulerResolver = () =>
       getCurrentInjector()?.get<EffectScheduler?>(EffectScheduler, optional: true);

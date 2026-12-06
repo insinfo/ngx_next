@@ -51,6 +51,14 @@ Future<ApplicationRef> browserApp(SDocument doc, {bool sameContent = true, List<
       ],
     );
 
+/// Records the errors caught by boundaries instead of printing them.
+class QuietErrorHandler extends ErrorHandler {
+  final errors = <Object>[];
+
+  @override
+  void handleError(Object error, [StackTrace? stackTrace]) => errors.add(error);
+}
+
 String describe(SNode n) => n is SElement ? '<${n.tagName}${n.getAttribute('id') == null ? '' : '#${n.getAttribute('id')}'}>' : n is SText ? '"${n.data}"' : n is SComment ? '<!--${n.data}-->' : '$n';
 
 Future<void> main() async {
@@ -234,6 +242,40 @@ Future<void> main() async {
       doc6.querySelectorAll('#title').length == 1 && lis(doc6).length == 3);
   check('NG0505 warning', logs.any((l) => l.contains('NG0505')), logs.join('|'));
   app6.destroy();
+  // ---------------------------------------------------------------------
+  // @boundary: the server renders the main content or the @error block,
+  // the client hydrates it and keeps routing errors to the boundary.
+  final html7 = await renderApplication(BoundaryRootNgDef,
+      document: shell.replaceAll('<app-root></app-root><defer-root></defer-root>', '<boundary-root></boundary-root>'),
+      providers: [provideClientHydration(), ValueProvider(ErrorHandler, QuietErrorHandler())]);
+  print('=== BOUNDARY SERVER');
+  print(html7);
+  final doc7 = parseDocument(html7);
+  final serverBndMain = byId(doc7, 'bnd-main');
+  final serverBndAfter = byId(doc7, 'bnd-after');
+  final errorHandler7 = QuietErrorHandler();
+  final app7 = await browserApp(doc7, providers: [provideClientHydration(), ValueProvider(ErrorHandler, errorHandler7)]);
+  final ref7 = app7.bootstrap(BoundaryRootNgDef);
+  await app7.whenStable();
+  await Future<void>.delayed(Duration.zero);
+  print('=== BOUNDARY CLIENT');
+  print(doc7.body.outerHtml);
+  final hydration7 = app7.renderer.hydration as ClientHydration;
+  check('boundary main content hydrated', identical(byId(doc7, 'bnd-main'), serverBndMain) &&
+      identical(byId(doc7, 'bnd-after'), serverBndAfter));
+  check('boundary fallback rendered once', doc7.querySelectorAll('#bnd-fallback').length == 1 &&
+      byId(doc7, 'bnd-fail').textContent == 'fallback Bad state: always',
+      byId(doc7, 'bnd-fail').outerHtml);
+  check('boundary no dehydrated views left', hydration7.containersWithDehydratedViews.isEmpty);
+  check('boundary client error reported', errorHandler7.errors.map((e) => '$e').join('|') == 'Bad state: always',
+      errorHandler7.errors.join('|'));
+  ref7.instance.broken.set(true);
+  await app7.whenStable();
+  check('boundary catches errors after hydration', doc7.querySelector('#bnd-main') == null &&
+      byId(doc7, 'bnd-ok').textContent == 'late Bad state: broken',
+      byId(doc7, 'bnd-ok').outerHtml);
+  app7.destroy();
+
   print('=== LOGS');
   logs.forEach(print);
 }
