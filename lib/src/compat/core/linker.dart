@@ -175,20 +175,25 @@ extension type ComponentRef<C extends Object>(core.ComponentRef<C> _ref) impleme
   /// Runs [run] on the instance in the application zone, then calls
   /// `ngAfterChanges` and marks the component for check (ngdart
   /// `ComponentRef.update`).
-  void update(void Function(C instance) run) {
-    void body() {
-      final component = _ref.instance;
-      run(component);
-      if (component is AfterChanges) component.ngAfterChanges();
-      _ref.hostView.markForCheck();
-    }
+  void update(void Function(C instance) run) => updateComponent<C>(_ref, run);
+}
 
-    final zone = _ref.injector.get<NgZone?>(NgZone, optional: true);
-    if (zone == null) {
-      body();
-    } else {
-      zone.runGuarded(body);
-    }
+/// ngdart's `ComponentRef.update` on any component: runs [run] on the
+/// instance of [ref] in the application zone (guarded: errors go to the
+/// zone), then calls `ngAfterChanges` and marks the component for check.
+void updateComponent<C>(core.ComponentRef<C> ref, void Function(C instance) run) {
+  void body() {
+    final component = ref.instance;
+    run(component);
+    if (component is AfterChanges) component.ngAfterChanges();
+    ref.hostView.markForCheck();
+  }
+
+  final zone = ref.injector.get<NgZone?>(NgZone, optional: true);
+  if (zone == null) {
+    body();
+  } else {
+    zone.runGuarded(body);
   }
 }
 
@@ -197,6 +202,20 @@ extension type ComponentRef<C extends Object>(core.ComponentRef<C> _ref) impleme
 /// component's view is attached to the application, so application ticks
 /// check it, until it is destroyed.
 ComponentRef<T> createDetachedComponent<T extends Object>(
+    ComponentFactory<T> factory, core.Injector injector, List<List<Object>>? projectableNodes) {
+  final (ref, rootView) = createUnattachedComponent(factory, injector, projectableNodes);
+  final app = injector.get<ApplicationRef?>(ApplicationRef, optional: true);
+  if (app != null) {
+    app.attachView(rootView);
+    ref.onDestroy(() => app.detachView(rootView));
+  }
+  return ref;
+}
+
+/// Creates the component of [factory] like [createDetachedComponent], without
+/// attaching its root view (which runs its lifecycle hooks and host
+/// bindings) to the application: the caller attaches it.
+(ComponentRef<T>, core.View rootView) createUnattachedComponent<T extends Object>(
     ComponentFactory<T> factory, core.Injector injector, List<List<Object>>? projectableNodes) {
   final renderer = injector.get<Renderer>(Renderer);
   final app = injector.get<ApplicationRef?>(ApplicationRef, optional: true);
@@ -211,11 +230,7 @@ ComponentRef<T> createDetachedComponent<T extends Object>(
       errorHandler: app?.errorHandler,
       scheduler: app?.scheduler,
       createRootView: (ref) => rootView = core.ComponentHostView(ref, null));
-  if (app != null) {
-    app.attachView(rootView);
-    ref.onDestroy(() => app.detachView(rootView));
-  }
-  return ComponentRef<T>(ref);
+  return (ComponentRef<T>(ref), rootView);
 }
 
 String _tagFromSelector(String selector) {
