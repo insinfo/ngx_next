@@ -129,7 +129,8 @@ Each kind can use the other:
 - `<template>` is `<ng-template>`, and `template` element selectors match
   it.
 - Whitespace is minimized as ngast does:
-  - one space is kept between inline elements (`<span>a</span> <b>b</b>`);
+  - one space is kept between inline elements (`<span>a</span> <b>b</b>`)
+    and next to `<ng-content>`, which may project inline content;
   - whitespace next to block elements is removed;
   - `<pre>`, `@preserveWhitespace` and `preserveWhitespace: true` keep
     whitespace;
