@@ -12,10 +12,16 @@
 //  - The importers are synchronous Dart Sass importers (Angular's module
 //    importer is asynchronous because it calls esbuild's resolver; here the
 //    module finder is synchronous).
-//  - Files are read through [StylesheetFiles] (so the compiler can record
-//    them and read editor overlays) instead of `readFileSync`, and resolution
-//    candidates that do not exist are reported to it (so a failed compilation
-//    can be retried when one of them is created).
+//  - Files are read through [StylesheetFiles] (so builds can record them,
+//    and the language server can read editor overlays) instead of
+//    `readFileSync`. Upstream lists each searched directory once
+//    (`readdirSync`) and matches the resolution candidates against the
+//    listing; here every candidate is probed with [StylesheetFiles.read]
+//    instead (a miss is a recorded dependency: creating that file can change
+//    the resolution), and the probes are memoized by the compiler for the
+//    duration of a build. The resolution is the same, except that on a
+//    case-insensitive file system a candidate matches a file whose name
+//    differs in case (as with Dart Sass's own filesystem importer).
 //  - The rebased URL is the final one. Upstream emits
 //    `"<dir>||file:<url>"`, which the CLI's esbuild CSS resource plugin
 //    resolves and copies into the output (`media/`); ngx has no resource
@@ -24,27 +30,22 @@
 //    left unchanged when the stylesheet is in the entry's directory.
 //  - No intermediate source maps are generated (ngx does not emit style
 //    source maps).
-import 'dart:io';
-
 import '../../sass/sass.dart' show Importer, ImporterResult, Syntax;
 import '../../third_party/path/path.dart' as p;
 import 'url_lexer.dart';
 
-/// File access of the rebasing importers.
+/// File access of the importers (and of the module resolution).
 abstract interface class StylesheetFiles {
-  /// The contents of the stylesheet at [path], or null if it cannot be read.
+  /// The contents of the file at [path], or null if it does not exist (or is
+  /// not a file). Used for stylesheets and for resolution probes: a probe
+  /// that misses makes the result depend on the file staying missing; a
+  /// stylesheet found is a dependency once loaded.
   String? read(String path);
 
-  /// Reports that [path] was a resolution candidate that does not exist.
-  void missing(String path);
-}
-
-/// A preprocessed cache entry for the files and directories within a
-/// previously searched directory when performing Sass import resolution.
-class DirectoryEntry {
-  DirectoryEntry(this.files, this.directories);
-  final Set<String> files;
-  final Set<String> directories;
+  /// The contents of the file at [path] (or null), which the result depends
+  /// on although it is not a stylesheet it loads (a package.json read to
+  /// resolve a module, a symbolic link resolved to its target).
+  String? readDependency(String path);
 }
 
 final RegExp _absoluteUrl = RegExp(r'^((?:\w+:)?\/\/|data:|chrome:|\/)');
@@ -66,10 +67,14 @@ final RegExp _escaped = RegExp('[()\\s\'"]');
 abstract class UrlRebasingImporter extends Importer {
   /// [entryDirectory] is the directory of the entry stylesheet that was
   /// passed to the Sass compiler.
-  UrlRebasingImporter(this.entryDirectory, this.files);
+  UrlRebasingImporter(this.entryDirectory, this.files, {this.rebase = true});
 
   final String entryDirectory;
   final StylesheetFiles files;
+
+  /// Whether `url()`s are rebased (false: the stylesheets are loaded as is,
+  /// as by Dart Sass's own filesystem importer).
+  final bool rebase;
 
   @override
   ImporterResult? load(Uri canonicalUrl) {
@@ -80,7 +85,7 @@ abstract class UrlRebasingImporter extends Importer {
 
     // Rebase any URLs that are found
     final rebasedPath = p.relative(stylesheetDirectory, from: entryDirectory);
-    if (rebasedPath != '.') {
+    if (rebase && rebasedPath != '.') {
       StringBuffer? updated;
       var copied = 0;
       for (final url in findUrls(contents)) {
@@ -128,11 +133,7 @@ abstract class UrlRebasingImporter extends Importer {
 /// output of the Sass compiler reflect the final filesystem location of the
 /// output CSS file.
 class RelativeUrlRebasingImporter extends UrlRebasingImporter {
-  RelativeUrlRebasingImporter(super.entryDirectory, super.files, [Map<String, DirectoryEntry?>? directoryCache])
-      : directoryCache = directoryCache ?? {};
-
-  /// Directory listings, by directory (null: the directory does not exist).
-  final Map<String, DirectoryEntry?> directoryCache;
+  RelativeUrlRebasingImporter(super.entryDirectory, super.files, {super.rebase});
 
   @override
   Uri? canonicalize(Uri url) => resolveImport(url, fromImport, true);
@@ -190,64 +191,32 @@ class RelativeUrlRebasingImporter extends UrlRebasingImporter {
       defaultPotentials.add('_$filename.css');
     }
 
-    final entries = _listDirectory(directory);
-    final foundImports = <String>[];
-    final foundDefaults = <String>[];
-    var hasPotentialIndex = false;
-    if (entries != null) {
-      // Potentials in insertion order, as upstream's set intersection.
-      foundImports.addAll(importPotentials.where(entries.files.contains));
-      foundDefaults.addAll(defaultPotentials.where(entries.files.contains));
-      hasPotentialIndex = checkDirectory && !hasStyleExtension && entries.directories.contains(filename);
-    }
-
+    // Upstream matches the candidates against a directory listing; probing
+    // the import-only candidates first gives the same result, since the
+    // regular candidates only matter when none of them exists.
+    final foundImports = [
+      for (final candidate in importPotentials)
+        if (files.read(p.join(directory, candidate)) != null) candidate,
+    ];
     // `foundImports` will only contain elements if `fromImport` is true
-    final result = _checkFound(foundImports) ?? _checkFound(foundDefaults);
+    var result = _checkFound(foundImports);
+    if (result == null) {
+      final foundDefaults = [
+        for (final candidate in defaultPotentials)
+          if (files.read(p.join(directory, candidate)) != null) candidate,
+      ];
+      result = _checkFound(foundDefaults);
+    }
     if (result != null) return p.toUri(p.join(directory, result));
 
-    if (hasPotentialIndex) {
-      // Check for index files using filename as a directory
-      final index = resolveImport(url.replace(path: '${url.path}/index'), fromImport, false);
-      if (index != null) return index;
-    }
-
-    for (final candidate in importPotentials) {
-      files.missing(p.join(directory, candidate));
-    }
-    for (final candidate in defaultPotentials) {
-      files.missing(p.join(directory, candidate));
-    }
-    if (checkDirectory && !hasStyleExtension && !hasPotentialIndex) {
-      // Creating `<filename>/_index.scss` would satisfy the load as well.
-      for (final candidate in ['_index.scss', 'index.scss', '_index.sass', 'index.sass', '_index.css', 'index.css']) {
-        files.missing(p.join(directory, filename, candidate));
-      }
+    if (checkDirectory && !hasStyleExtension) {
+      // Check for index files using filename as a directory (upstream only
+      // does when a directory of that name exists; probing its index
+      // candidates finds the same files, and records that creating one would
+      // satisfy the load).
+      return resolveImport(url.replace(path: '${url.path}/index'), fromImport, false);
     }
     return null;
-  }
-
-  /// The files and directories of [directory] (null if it does not exist),
-  /// listed once per [directoryCache].
-  DirectoryEntry? _listDirectory(String directory) {
-    if (directoryCache.containsKey(directory)) return directoryCache[directory];
-    final List<FileSystemEntity> entities;
-    try {
-      entities = Directory(directory).listSync(followLinks: false);
-    } on FileSystemException catch (e) {
-      // If the containing directory does not exist return null to indicate it cannot be resolved
-      if (e.osError?.errorCode == 2 || !Directory(directory).existsSync()) return directoryCache[directory] = null;
-      throw StateError('Error reading directory ["$directory"] while resolving Sass import: ${e.message}');
-    }
-    final entry = DirectoryEntry({}, {});
-    for (final entity in entities) {
-      final name = p.basename(entity.path);
-      var type = entity is Link ? FileSystemEntity.typeSync(entity.path) : null;
-      final isDirectory = type == null ? entity is Directory : type == FileSystemEntityType.directory;
-      final isFile = type == null ? entity is File : type == FileSystemEntityType.file;
-      if (isDirectory) entry.directories.add(name);
-      if (isFile) entry.files.add(name);
-    }
-    return directoryCache[directory] = entry;
   }
 
   /// Checks an array of potential stylesheet files to determine if there is
@@ -285,7 +254,7 @@ typedef ModuleFinder = Uri? Function(Uri url, Uri? containingUrl);
 /// stylesheet imports and also rebase any `url()` function usage within
 /// those stylesheets (upstream's `AsyncModuleUrlRebasingImporter`).
 class ModuleUrlRebasingImporter extends RelativeUrlRebasingImporter {
-  ModuleUrlRebasingImporter(super.entryDirectory, super.files, super.directoryCache, this.finder);
+  ModuleUrlRebasingImporter(super.entryDirectory, super.files, this.finder);
 
   final ModuleFinder finder;
 
@@ -303,7 +272,7 @@ class ModuleUrlRebasingImporter extends RelativeUrlRebasingImporter {
 /// the URLs in the output of the Sass compiler reflect the final filesystem
 /// location of the output CSS file.
 class LoadPathsUrlRebasingImporter extends RelativeUrlRebasingImporter {
-  LoadPathsUrlRebasingImporter(super.entryDirectory, super.files, super.directoryCache, this.loadPaths);
+  LoadPathsUrlRebasingImporter(super.entryDirectory, super.files, this.loadPaths, {super.rebase});
 
   final List<String> loadPaths;
 

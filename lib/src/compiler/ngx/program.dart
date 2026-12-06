@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../dart_scanner/dart_scanner.dart';
+import 'fingerprint.dart';
 
 /// A top-level declaration resolved to the library that declares it.
 class Declaration {
@@ -41,6 +42,10 @@ class LibraryNode {
   Map<String, Declaration> get declarations => _declarations!;
 
   bool get isPart => info.directives.any((d) => d.kind == DartDirectiveKind.partOf);
+
+  /// Fingerprint of [Program.shapeOf] this library (computed once: a node's
+  /// source never changes).
+  late final Fingerprint shapeFingerprint = Program.shapeFingerprintOf(this);
 
   /// For a part file loaded through its library's `part` directive: that
   /// library, whose imports and namespace the part shares.
@@ -202,12 +207,60 @@ class Program {
     }
   }
 
+  /// Canonical URIs of the libraries looked up and found missing (no file,
+  /// or a `package:` URI of an unknown package).
+  Iterable<Uri> get missingLibraries sync* {
+    for (final e in _libraries.entries) {
+      if (e.value == null) yield e.key;
+    }
+  }
+
+  /// The file path of the library [uri] (canonical), or null when it cannot
+  /// be resolved (`dart:` libraries, unknown packages).
+  String? pathOf(Uri uri) {
+    if (uri.scheme == 'dart') return null;
+    final fileUri = uri.scheme == 'package' ? packages.resolve(uri) : uri;
+    return fileUri?.toFilePath();
+  }
+
+  /// The canonical URIs [lib] names in its `part` directives.
+  Iterable<Uri> partDirectiveTargets(LibraryNode lib) sync* {
+    for (final d in lib.info.directives) {
+      if (d.kind != DartDirectiveKind.part) continue;
+      yield canonicalize(resolveDirective(lib, d.uri));
+      for (final c in d.configurations) {
+        yield canonicalize(resolveDirective(lib, c.uri));
+      }
+    }
+  }
+
+  /// The dependency graph and shapes of the libraries loaded now (see
+  /// [invalidateChanged]).
+  LibraryGraph get loadedGraph {
+    final dependents = <Uri, List<Uri>>{};
+    final partOwners = <Uri, List<Uri>>{};
+    for (final lib in libraries) {
+      for (final t in directDependencies(lib)) {
+        (dependents[t] ??= []).add(lib.uri);
+      }
+      for (final t in partDirectiveTargets(lib)) {
+        (partOwners[t] ??= []).add(lib.uri);
+      }
+    }
+    return _LoadedLibraryGraph(this, dependents, partOwners);
+  }
+
   /// Invalidates the libraries whose sources [changed] (created, edited or
   /// deleted) and returns what the change can affect.
   ///
-  /// Every loaded library reaching a changed library through imports,
-  /// exports or parts loses its derived namespaces ([Invalidation.stale]);
-  /// the rest of the program (and its scanned sources) is kept.
+  /// [graph] is the import/export/part graph and the library shapes *before*
+  /// the change: by default, those of the libraries loaded now
+  /// ([loadedGraph]); a persistent build passes the graph it recorded, whose
+  /// libraries need not be loaded.
+  ///
+  /// Every library reaching a changed library through imports, exports or
+  /// parts loses its derived namespaces ([Invalidation.stale]); the rest of
+  /// the program (and its scanned sources) is kept.
   ///
   /// Everything the compiler derives for a library (namespaces, metadata,
   /// generated code) only depends on its own source and on the *shape* of
@@ -217,35 +270,21 @@ class Program {
   /// is unchanged (an edit inside a function body) therefore only needs to
   /// be recompiled itself; its dependents are recompiled only when the
   /// shape changed ([Invalidation.recompile]).
-  Invalidation invalidateChanged(Iterable<Uri> changed) {
-    final dependents = <Uri, List<Uri>>{};
-    final partOwners = <Uri, List<Uri>>{};
-    for (final lib in libraries) {
-      for (final d in lib.info.directives) {
-        if (d.kind == DartDirectiveKind.library || d.kind == DartDirectiveKind.partOf) continue;
-        final targets = [
-          canonicalize(resolveDirective(lib, d.uri)),
-          for (final c in d.configurations) canonicalize(resolveDirective(lib, c.uri)),
-        ];
-        for (final t in targets) {
-          (dependents[t] ??= []).add(lib.uri);
-          if (d.kind == DartDirectiveKind.part) (partOwners[t] ??= []).add(lib.uri);
-        }
-      }
-    }
+  Invalidation invalidateChanged(Iterable<Uri> changed, {LibraryGraph? graph}) {
+    graph ??= loadedGraph;
     final changedUris = {for (final u in changed) canonicalize(u)};
 
     // The units whose source changed: a part's changes are its library's.
     final units = <Uri>{};
     for (final u in changedUris) {
-      final owners = partOwners[u];
-      if (owners != null && owners.isNotEmpty) {
+      final owners = graph.partOwnersOf(u);
+      if (owners.isNotEmpty) {
         units.addAll(owners);
       } else {
         units.add(u);
       }
     }
-    final before = <Uri, String?>{for (final u in units) u: _unitShape(u)};
+    final before = <Uri, Fingerprint?>{for (final u in units) u: graph.unitShapeOf(u)};
 
     Set<Uri> reachingAny(Iterable<Uri> roots) {
       final out = <Uri>{};
@@ -253,15 +292,14 @@ class Program {
       while (queue.isNotEmpty) {
         final u = queue.removeLast();
         if (!out.add(u)) continue;
-        final ds = dependents[u];
-        if (ds != null) queue.addAll(ds);
+        queue.addAll(graph!.dependentsOf(u));
       }
       return out;
     }
 
     final stale = reachingAny(changedUris);
     for (final u in changedUris) {
-      _libraries.remove(canonicalize(u));
+      _libraries.remove(u);
     }
     for (final u in stale) {
       final l = _libraries[u];
@@ -273,26 +311,25 @@ class Program {
     final recompile = <Uri>{...changedUris, ...units};
     final shapeChanged = [
       for (final u in units)
-        if (before[u] == null || before[u] != _unitShape(u)) u,
+        if (before[u] == null || before[u] != unitShapeOf(u)) u,
     ];
     recompile.addAll(reachingAny(shapeChanged));
-    return Invalidation(stale, recompile);
+    return Invalidation(stale, recompile, units);
   }
 
-  /// The shape of the library [uri] with its parts, or null when it does not
-  /// exist (loading it if needed).
-  String? _unitShape(Uri uri) {
+  /// The fingerprint of the shape of the library [uri] with its parts, or
+  /// null when it does not exist (loading it if needed).
+  Fingerprint? unitShapeOf(Uri uri) {
     final lib = load(uri);
     if (lib == null) return null;
-    final b = StringBuffer(shapeOf(lib));
-    if (!lib.isPart) {
-      for (final part in partsOf(lib)) {
-        b
-          ..write('\x00part\x00')
-          ..write(shapeOf(part));
-      }
+    if (lib.isPart) return lib.shapeFingerprint;
+    final parts = partsOf(lib);
+    if (parts.isEmpty) return lib.shapeFingerprint;
+    final b = FingerprintBuilder()..addFingerprint(lib.shapeFingerprint);
+    for (final part in parts) {
+      b.addFingerprint(part.shapeFingerprint);
     }
-    return b.toString();
+    return b.finish();
   }
 
   /// What other libraries can observe of [lib]: its directives, top-level
@@ -300,18 +337,24 @@ class Program {
   /// variable initializers, annotations, doc comments and scan errors —
   /// everything except function and method bodies and source positions.
   static String shapeOf(LibraryNode lib) {
-    final src = lib.source;
-    final info = lib.info;
-    final b = StringBuffer();
-    void text(int start, int end) {
-      b
-        ..write(src.substring(start, end))
-        ..write('\x00');
-    }
+    final sink = _StringShapeSink(lib.source);
+    _writeShape(lib, sink);
+    return sink.buffer.toString();
+  }
 
+  /// The fingerprint of [shapeOf] [lib], computed without building the
+  /// string (see [LibraryNode.shapeFingerprint]).
+  static Fingerprint shapeFingerprintOf(LibraryNode lib) {
+    final sink = _FingerprintShapeSink(lib.source);
+    _writeShape(lib, sink);
+    return sink.builder.finish();
+  }
+
+  static void _writeShape(LibraryNode lib, _ShapeSink b) {
+    final info = lib.info;
     void annotations(List<DartAnnotation> list) {
       for (final a in list) {
-        text(a.offset, a.end);
+        b.text(a.offset, a.end);
       }
     }
 
@@ -319,12 +362,13 @@ class Program {
       b.write('(');
       for (final p in list) {
         annotations(p.annotations);
-        text(p.offset, p.end);
-        b.write(p.isNamed
-            ? 'n'
-            : p.isOptionalPositional
-                ? 'o'
-                : 'p');
+        b
+          ..text(p.offset, p.end)
+          ..write(p.isNamed
+              ? 'n'
+              : p.isOptionalPositional
+                  ? 'o'
+                  : 'p');
       }
       b.write(')');
     }
@@ -341,24 +385,26 @@ class Program {
     b.write('library ${info.libraryName}\x00');
     for (final d in info.directives) {
       annotations(d.annotations);
-      text(d.offset, d.end);
+      b.text(d.offset, d.end);
     }
     for (final c in info.classes) {
       b.write('class ${c.docComment}\x00');
       annotations(c.annotations);
-      text(c.offset, c.bodyOffset);
+      b.text(c.offset, c.bodyOffset);
       for (final v in c.enumValues) {
-        text(v.offset, v.end);
+        b.text(v.offset, v.end);
       }
       for (final f in c.fields) {
-        b.write('${f.docComment}\x00');
-        text(f.offset, f.end);
+        b
+          ..write('${f.docComment}\x00')
+          ..text(f.offset, f.end);
       }
       for (final k in c.constructors) {
         // Constructors are kept whole: initializer lists and redirections
         // are part of what const evaluation and DI factories observe.
-        b.write('${k.docComment}\x00');
-        text(k.offset, k.end);
+        b
+          ..write('${k.docComment}\x00')
+          ..text(k.offset, k.end);
       }
       for (final m in c.methods) {
         method(m.docComment, m.annotations, m.kind.name, m.isStatic, m.isAbstract, m.isExternal, m.returnType, m.name,
@@ -366,20 +412,20 @@ class Program {
       }
     }
     for (final v in info.variables) {
-      b.write('${v.docComment}\x00');
-      text(v.offset, v.end);
+      b
+        ..write('${v.docComment}\x00')
+        ..text(v.offset, v.end);
     }
     for (final f in info.functions) {
       method(f.docComment, f.annotations, f.kind.name, false, false, f.isExternal, f.returnType, f.name,
           f.typeParameters, f.parameters, f.asyncModifier);
     }
     for (final t in info.typedefs) {
-      text(t.offset, t.end);
+      b.text(t.offset, t.end);
     }
     for (final e in info.errors) {
       b.write('error ${e.message}\x00');
     }
-    return b.toString();
   }
 
   Uri resolveDirective(LibraryNode from, String uri) {
@@ -509,9 +555,81 @@ class Program {
   }
 }
 
+/// Receives the shape of a library ([Program.shapeOf]).
+abstract class _ShapeSink {
+  _ShapeSink(this.source);
+
+  final String source;
+
+  void write(String s);
+
+  /// The source text from [start] to [end], followed by a separator.
+  void text(int start, int end);
+}
+
+final class _StringShapeSink extends _ShapeSink {
+  _StringShapeSink(super.source);
+
+  final StringBuffer buffer = StringBuffer();
+
+  @override
+  void write(String s) => buffer.write(s);
+
+  @override
+  void text(int start, int end) => buffer
+    ..write(source.substring(start, end))
+    ..write('\x00');
+}
+
+/// Hashes the parts of the shape, each with its length: at least as
+/// discriminating as the string.
+final class _FingerprintShapeSink extends _ShapeSink {
+  _FingerprintShapeSink(super.source);
+
+  final FingerprintBuilder builder = FingerprintBuilder();
+
+  @override
+  void write(String s) => builder.addString(s);
+
+  @override
+  void text(int start, int end) => builder.addStringRange(source, start, end);
+}
+
+/// The import/export/part graph of a set of libraries and the shapes of
+/// their units, as [Program.invalidateChanged] sees them before a change.
+abstract interface class LibraryGraph {
+  /// Libraries naming [uri] in an import, export or part directive
+  /// (including configurable-import alternatives).
+  Iterable<Uri> dependentsOf(Uri uri);
+
+  /// Libraries naming [uri] in a part directive.
+  Iterable<Uri> partOwnersOf(Uri uri);
+
+  /// The fingerprint of [Program.unitShapeOf] the library [uri], or null
+  /// when it did not exist or is unknown.
+  Fingerprint? unitShapeOf(Uri uri);
+}
+
+class _LoadedLibraryGraph implements LibraryGraph {
+  _LoadedLibraryGraph(this._program, this._dependents, this._partOwners);
+
+  final Program _program;
+  final Map<Uri, List<Uri>> _dependents;
+  final Map<Uri, List<Uri>> _partOwners;
+
+  @override
+  Iterable<Uri> dependentsOf(Uri uri) => _dependents[uri] ?? const [];
+
+  @override
+  Iterable<Uri> partOwnersOf(Uri uri) => _partOwners[uri] ?? const [];
+
+  @override
+  Fingerprint? unitShapeOf(Uri uri) => _program.unitShapeOf(uri);
+}
+
 /// The result of [Program.invalidateChanged].
 class Invalidation {
-  Invalidation(this.stale, this.recompile);
+  Invalidation(this.stale, this.recompile, this.units);
 
   /// Libraries whose derived data (namespaces, metadata) was dropped: every
   /// library reaching a changed one.
@@ -520,4 +638,8 @@ class Invalidation {
   /// Libraries whose generated code may differ: the changed ones, plus the
   /// libraries reaching a changed library whose shape changed.
   final Set<Uri> recompile;
+
+  /// The units (libraries with their parts) whose source changed: the
+  /// changed libraries, with changed parts replaced by their libraries.
+  final Set<Uri> units;
 }

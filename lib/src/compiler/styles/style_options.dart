@@ -90,11 +90,14 @@ class StyleOptions {
   /// (`stylePreprocessorOptions.sass.futureDeprecations`).
   final List<String> futureDeprecations;
 
-  /// The `SASS_PATH` environment variable when these options were created.
-  ///
-  /// Dart Sass itself adds its directories as load paths (after the include
-  /// paths), as it does under the Angular CLI; it is kept here only so that
-  /// [cacheKey] changes with it.
+  /// The `SASS_PATH` load paths (separated by `;` on Windows, `:`
+  /// elsewhere); by default the environment variable when these options were
+  /// created. Dart Sass adds them as load paths after the include paths, as
+  /// it does under the Angular CLI (the compiler does it with an importer
+  /// that reads through its file access instead, see `StylesheetCompiler`).
+  /// Relative directories resolve against the package root, like
+  /// [includePaths] (Dart Sass resolves them against the working directory,
+  /// which is the package root when ngx is run from it).
   final String? sassPath;
 
   Set<Deprecation> get silencedDeprecations => _deprecations(silenceDeprecations, 'silenceDeprecations');
