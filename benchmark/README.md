@@ -17,6 +17,9 @@ dart run -Dngx.prod=true benchmark/runtime/vm.dart [--iterations 15] [--warmup 5
 
 # Runtime, headless Chrome, DOM renderer (dart2js -O4 and dart2wasm, prod mode).
 dart run benchmark/runtime/browser.dart [--compilers dart2js,dart2wasm] [--iterations 15] [--warmup 5] [--chrome <path>]
+
+# Sass (the Dart Sass 1.108.2 port): one stylesheet, cold and warm compiles.
+dart run benchmark/sass/compile_bench.dart <bootstrap>/scss/bootstrap.scss [--load-path <dir>] [--runs 10] [--style compressed] [--async]
 ```
 
 ## Compiler benchmark
