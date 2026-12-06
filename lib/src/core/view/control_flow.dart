@@ -78,13 +78,25 @@ class ConditionalContainer extends ViewContainer {
 /// Generated subclasses usually use `T = Object?` and expose the loop
 /// variable as a statically typed field inferred by the Dart compiler
 /// (see `caster`), refreshed in [implicitChanged].
-abstract class ForView<P extends View, T> extends EmbeddedView<P> {
+abstract class ForView<P extends View, T> extends EmbeddedView<P> implements _RepeaterItem {
   ForView(super.declaration, this.$implicit, this.index, this.count);
 
   /// The current item.
   T $implicit;
+  @override
   int index;
+  @override
   int count;
+
+  @override
+  Object? get _item => $implicit;
+
+  @override
+  @pragma('dart2js:as:trust')
+  void _setItem(Object? value) {
+    $implicit = value as T;
+    implicitChanged();
+  }
 
   /// Called after [$implicit] was replaced by reconciliation.
   void implicitChanged() {}
@@ -97,6 +109,20 @@ abstract class ForView<P extends View, T> extends EmbeddedView<P> {
 
 /// Creates a `@for` body view for [item] at [index].
 typedef ForViewFactory<T> = ForView<View, T> Function(T item, int index, int count);
+
+/// What [RepeaterContainer] reads and writes on its item views ([ForView]s),
+/// without their type arguments: in dart2wasm a cast to `ForView<View, T>`
+/// is a full subtype test (substituting the type arguments), and the
+/// repeater makes one for each item of each update.
+abstract interface class _RepeaterItem {
+  abstract int index;
+  abstract int count;
+
+  Object? get _item;
+
+  /// Replaces the item ([ForView.$implicit]).
+  void _setItem(Object? value);
+}
 
 /// Hosts the views of a `@for` block, reconciled with Angular's algorithm.
 class RepeaterContainer<T> extends ViewContainer {
@@ -130,7 +156,7 @@ class RepeaterContainer<T> extends ViewContainer {
     // Moves / inserts / removals shift indexes, so refresh all contexts.
     final count = views.length;
     for (var i = 0; i < count; i++) {
-      final v = views[i] as ForView<View, T>;
+      final v = views[i] as _RepeaterItem;
       if (v.index != i || v.count != count) {
         v
           ..index = i
@@ -157,7 +183,7 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
 
   @override
   @pragma('dart2js:as:trust')
-  T at(int index) => (container.views[index] as ForView<View, T>).$implicit;
+  T at(int index) => (container.views[index] as _RepeaterItem)._item as T;
 
   @override
   void attach(int index, ForView<View, T> item) {
@@ -183,11 +209,7 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
 
   @override
   @pragma('dart2js:as:trust')
-  void updateValue(int index, T value) {
-    (container.views[index] as ForView<View, T>)
-      ..$implicit = value
-      ..implicitChanged();
-  }
+  void updateValue(int index, T value) => (container.views[index] as _RepeaterItem)._setItem(value);
 
   @override
   void move(int prevIndex, int newIdx) {
