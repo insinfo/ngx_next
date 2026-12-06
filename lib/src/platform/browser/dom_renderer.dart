@@ -22,6 +22,13 @@ import '../../core/hydration/hooks.dart' show HydrationHooks;
 import 'browser_hydration_dom.dart';
 import 'browser_debug_node.dart';
 
+/// Whether the program is compiled by dart2wasm, where JS strings and DOM
+/// calls cost more than with dart2js (each crosses the Wasm boundary).
+const bool _isWasm = bool.fromEnvironment('dart.tool.dart2wasm');
+
+/// `'content'` as a JS string, converted once (dart2wasm).
+final JSString _contentProperty = 'content'.toJS;
+
 /// The browser renderer of an application: the default renderer and the
 /// renderer factory creating the renderers of component views (see
 /// [createRenderer]).
@@ -74,6 +81,7 @@ class DomRenderer extends Renderer {
     if (namespace != null) {
       return document.createElementNS(namespaceUris[namespace] ?? namespace, name);
     }
+    if (_isWasm) return (document as _WasmDocument).createElement(_WasmStrings.of(name));
     return document.createElement(name);
   }
 
@@ -84,26 +92,48 @@ class DomRenderer extends Renderer {
   Object createText(String value) => document.createTextNode(value);
 
   @override
+  @pragma('dart2js:as:trust')
   void appendChild(Object parent, Object newChild) {
     _templateContent(parent as web.Node).appendChild(newChild as web.Node);
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) {
     _templateContent(parent as web.Node).insertBefore(newChild as web.Node, refChild as web.Node?);
   }
 
+  /// The node children of [node] go into: its content fragment for a
+  /// `<template>` element (Angular's `isTemplateNode`), else [node].
+  @pragma('dart2js:prefer-inline')
+  @pragma('dart2js:as:trust')
   web.Node _templateContent(web.Node node) {
-    if (node.nodeName == 'TEMPLATE') {
-      return (node as web.HTMLTemplateElement).content;
+    // Angular's `isTemplateNode`. A type test such as
+    // `isA<HTMLTemplateElement>()` would look the constructor up by name on
+    // each call, and fail for nodes of another window.
+    if (_isWasm) {
+      // dart2wasm converts strings between Dart and JS: `'content' in node`
+      // with the property name converted once, then `nodeName` only for
+      // the few elements having a `content` property (`<meta>` has one).
+      if ((node as JSObject).hasProperty(_contentProperty).toDart && 'TEMPLATE' == node.nodeName) {
+        return (node as web.HTMLTemplateElement).content;
+      }
+      return node;
     }
+    // dart2js: the constant receiver makes it compare with `===`. Cheaper
+    // than `'content' in node`, which misses through the whole prototype
+    // chain of every other element type (16 vs 44 ns per call in Chrome
+    // with a mix of element types).
+    if ('TEMPLATE' == node.nodeName) return (node as web.HTMLTemplateElement).content;
     return node;
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) {
-    final node = oldChild as web.Node;
-    node.parentNode?.removeChild(node);
+    // Angular's `DefaultDomRenderer2.removeChild`: `oldChild.remove()`, a
+    // no-op for detached nodes.
+    (oldChild as _ChildNode).remove();
   }
 
   @override
@@ -117,12 +147,15 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   Object? parentNode(Object node) => (node as web.Node).parentNode;
 
   @override
+  @pragma('dart2js:as:trust')
   Object? nextSibling(Object node) => (node as web.Node).nextSibling;
 
   @override
+  @pragma('dart2js:as:trust')
   void setAttribute(Object el, String name, String value, [String? namespace]) {
     final e = el as web.Element;
     if (namespace != null) {
@@ -132,12 +165,15 @@ class DomRenderer extends Renderer {
       } else {
         e.setAttribute('$namespace:$name', value);
       }
+    } else if (_isWasm) {
+      (e as _WasmElement).setAttribute(_WasmStrings.of(name), _WasmStrings.value(value));
     } else {
       e.setAttribute(name, value);
     }
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void removeAttribute(Object el, String name, [String? namespace]) {
     final e = el as web.Element;
     if (namespace != null) {
@@ -153,27 +189,47 @@ class DomRenderer extends Renderer {
   }
 
   @override
-  void addClass(Object el, String name) => (el as web.Element).classList.add(name);
+  @pragma('dart2js:as:trust')
+  void addClass(Object el, String name) => _isWasm
+      ? ((el as web.Element).classList as _WasmTokenList).add(_WasmStrings.of(name))
+      : (el as web.Element).classList.add(name);
 
   @override
-  void removeClass(Object el, String name) => (el as web.Element).classList.remove(name);
+  @pragma('dart2js:as:trust')
+  void removeClass(Object el, String name) => _isWasm
+      ? ((el as web.Element).classList as _WasmTokenList).remove(_WasmStrings.of(name))
+      : (el as web.Element).classList.remove(name);
 
   @override
+  @pragma('dart2js:as:trust')
   void setStyle(Object el, String style, String value, [int flags = 0]) {
     final s = (el as web.HTMLElement).style;
     final isVariable = style.startsWith('--');
     if (isVariable) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
     if (isVariable || flags & (RendererStyleFlags.dashCase | RendererStyleFlags.important) != 0) {
       s.setProperty(style, value, flags & RendererStyleFlags.important != 0 ? 'important' : '');
+    } else if (_isWasm) {
+      (s as _WasmStyle).setProperty(_WasmStrings.of(style), value.toJS);
     } else {
       s.setProperty(style, value);
     }
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void removeStyle(Object el, String style, [int flags = 0]) {
+    final element = el as web.HTMLElement;
+    // Without a `style` attribute the element has no inline declaration to
+    // remove (CSSOM writes are reflected in the attribute), and
+    // removeProperty is not free even then: a binding to an empty value on
+    // a new element (half of the cells of a striped table) skips it.
+    if (!element.hasAttribute('style')) return;
     if (style.startsWith('--')) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
-    (el as web.HTMLElement).style.removeProperty(style);
+    if (_isWasm) {
+      (element.style as _WasmStyle).removeProperty(_WasmStrings.of(style));
+    } else {
+      element.style.removeProperty(style);
+    }
   }
 
   @override
@@ -192,6 +248,7 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void setValue(Object node, String value) => (node as web.Node).nodeValue = value;
 
   @override
@@ -199,33 +256,46 @@ class DomRenderer extends Renderer {
 
   @override
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
+    final web.EventTarget t = target is String
+        ? switch (target) {
+            'window' => web.window,
+            'document' => document,
+            'body' => document.body!,
+            _ => target as web.EventTarget,
+          }
+        : target as web.EventTarget;
     // Like Zone.js' patched addEventListener: the listener runs in the zone
     // that registered it (the Angular zone, as an event task).
-    callback = bindEventListenerToZone(callback);
-    final web.EventTarget t = switch (target) {
-      'window' => web.window,
-      'document' => document,
-      'body' => document.body!,
-      _ => target as web.EventTarget,
-    };
+    final zoned = bindEventListenerToZone(callback);
     final key = parseKeyEventName(eventName);
-    final JSFunction listener;
-    final String domEvent;
-    if (key != null) {
-      domEvent = key.domEventName;
-      listener = ((web.Event e) {
+    // The closures are built by separate functions so that they capture
+    // final parameters only (no shared context object per listener).
+    return key == null
+        ? _addListener(t, eventName, _eventListener(zoned))
+        : _addListener(t, key.domEventName, _keyEventListener(zoned, key.fullKey));
+  }
+
+  static JSFunction _eventListener(void Function(DomEvent event) callback) =>
+      ((web.Event e) => callback(BrowserDomEvent(e))).toJS;
+
+  static JSFunction _keyEventListener(void Function(DomEvent event) callback, String fullKey) => ((web.Event e) {
         final ev = BrowserDomEvent(e);
-        if (matchEventFullKeyCode(ev, key.fullKey)) callback(ev);
+        if (matchEventFullKeyCode(ev, fullKey)) callback(ev);
       }).toJS;
-    } else {
-      domEvent = eventName;
-      listener = ((web.Event e) => callback(BrowserDomEvent(e))).toJS;
-    }
-    t.addEventListener(domEvent, listener);
-    return () => t.removeEventListener(domEvent, listener);
+
+  static void Function() _addListener(web.EventTarget target, String domEvent, JSFunction listener) {
+    if (_isWasm) return _addWasmListener(target as _WasmEventTarget, _WasmStrings.of(domEvent), listener);
+    target.addEventListener(domEvent, listener);
+    return () => target.removeEventListener(domEvent, listener);
+  }
+
+  static void Function() _addWasmListener(_WasmEventTarget target, JSString domEvent, JSFunction listener) {
+    target.addEventListener(domEvent, listener);
+    return () => target.removeEventListener(domEvent, listener);
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void clearChildren(Object el) => (el as web.Node).textContent = '';
 
 }
@@ -558,4 +628,62 @@ class BrowserElementHandle extends BrowserEventTarget implements ElementHandle {
   void _call(String method) {
     if (_js.has(method)) _js.callMethod<JSAny?>(method.toJS);
   }
+}
+
+/// A node that can be removed from its parent (the DOM `ChildNode` mixin of
+/// elements, text and comment nodes, the nodes views are made of).
+extension type _ChildNode._(JSObject _) implements JSObject {
+  external void remove();
+}
+
+/// dart2wasm: the JS strings of the names (tags, attributes, classes,
+/// styles, events) and static attribute values the renderer passes to the
+/// DOM. Converting a Dart string to JS copies it character by character
+/// across the Wasm boundary, a large share of creating nodes; these strings
+/// are the literals of the templates, a small set, so their conversions are
+/// kept. Each cache is bounded: the values of `[attr.x]` bindings go
+/// through the same calls and must not grow it without limit (past the
+/// bound, strings are converted on each call as before).
+abstract final class _WasmStrings {
+  static const int _limit = 1024;
+  static final Map<String, JSString> _names = {};
+  static final Map<String, JSString> _values = {};
+
+  static JSString of(String name) => _lookup(_names, name);
+
+  static JSString value(String value) => _lookup(_values, value);
+
+  static JSString _lookup(Map<String, JSString> cache, String s) {
+    final cached = cache[s];
+    if (cached != null) return cached;
+    final js = s.toJS;
+    if (cache.length < _limit) cache[s] = js;
+    return js;
+  }
+}
+
+// dart2wasm views of DOM APIs taking already converted strings (see
+// [_WasmStrings]).
+
+extension type _WasmDocument._(JSObject _) implements JSObject {
+  external web.Element createElement(JSString localName);
+}
+
+extension type _WasmElement._(JSObject _) implements JSObject {
+  external void setAttribute(JSString name, JSString value);
+}
+
+extension type _WasmTokenList._(JSObject _) implements JSObject {
+  external void add(JSString token);
+  external void remove(JSString token);
+}
+
+extension type _WasmStyle._(JSObject _) implements JSObject {
+  external void setProperty(JSString property, JSString value);
+  external void removeProperty(JSString property);
+}
+
+extension type _WasmEventTarget._(JSObject _) implements JSObject {
+  external void addEventListener(JSString type, JSFunction listener);
+  external void removeEventListener(JSString type, JSFunction listener);
 }
