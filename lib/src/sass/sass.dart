@@ -14,6 +14,9 @@
 ///   same function.
 /// * [SassException.sassStackTrace] is provided as an alias of
 ///   [SassException.trace].
+/// * [sassAsciiGlyphs] selects ASCII or Unicode glyphs for span highlights
+///   (`package:term_glyph`'s `ascii`). Colors are off unless requested with
+///   `color: true` / `SassException.toString(color: true)`.
 ///
 /// This library uses `dart:io` and is meant for the compiler/CLI side only. It
 /// must not be exported from any web/runtime entrypoint.
@@ -24,6 +27,7 @@ library;
 
 import '../third_party/sass/src/exception.dart';
 import '../third_party/stack_trace/stack_trace.dart';
+import '../third_party/term_glyph/term_glyph.dart' as term_glyph;
 
 export '../third_party/pub_semver/pub_semver.dart' show Version;
 export '../third_party/sass/sass.dart';
@@ -34,11 +38,20 @@ export '../third_party/sass/src/exception.dart'
         MultiSpanSassRuntimeException,
         SassException,
         SassFormatException,
-        SassRuntimeException;
+        SassRuntimeException,
+        SassScriptException;
 export '../third_party/source_maps/source_maps.dart' show SingleMapping;
 export '../third_party/source_span/source_span.dart'
     show FileSpan, SourceFile, SourceLocation, SourceSpan;
 export '../third_party/stack_trace/stack_trace.dart' show Frame, Trace;
+
+/// Whether error and warning messages draw source spans with ASCII glyphs
+/// (`,`, `|`, `'`) instead of Unicode box-drawing characters (the default).
+///
+/// This is process-global, like the `sass` executable's `--[no-]unicode`
+/// flag (which sets `package:term_glyph`'s `ascii`).
+bool get sassAsciiGlyphs => term_glyph.ascii;
+set sassAsciiGlyphs(bool value) => term_glyph.ascii = value;
 
 /// ngx_next: the name used for the Sass stack trace in Angular-facing APIs.
 extension SassExceptionStackTrace on SassException {
