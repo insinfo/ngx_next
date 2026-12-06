@@ -2248,7 +2248,8 @@ class _View {
           final d = consumers.single;
           final input = d.meta.inputByBinding(b.name)!;
           if (input.isSignal && _recordChange(host, d, input, prev, v) == null) {
-            update.line('${host.instanceOf(d)}.${input.classPropertyName}.applyValueUntracked($v);');
+            update.line(comp.spannedAt(
+                '${host.instanceOf(d)}.${input.classPropertyName}.applyValueUntracked($v);', b.sourceSpan));
             if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
             return;
           }

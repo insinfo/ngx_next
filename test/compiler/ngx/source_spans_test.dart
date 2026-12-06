@@ -152,12 +152,17 @@ class ChildCmp {
   final picked = output<Item>();
 }
 
+@Component(selector: 'sig-cmp', template: '<p>{{ label() }}</p>')
+class SigCmp {
+  final label = input('');
+}
+
 @Component(
   selector: 'app-cmp',
-  imports: [ChildCmp, CutPipe],
+  imports: [ChildCmp, SigCmp, CutPipe],
   template: """
 <p title="\x41\$b">{{ \$any(name) }} {{ name | cut:'x' }}</p>
-<child-cmp [title]="42" (picked)="search(\$event)"></child-cmp><button (click)="toggle(1)">{{ missing() }}</button>""",
+<child-cmp [title]="42" (picked)="search(\$event)"></child-cmp><sig-cmp [label]="7"></sig-cmp><button (click)="toggle(1)">{{ missing() }}</button>""",
 )
 class AppCmp {
   String name = 'n';
@@ -207,6 +212,9 @@ class UrlCmp {
       final file = app();
       final assign = locate(file, '.instance.title = ')!;
       expect('${assign.line}:${assign.column}', at(source, '[title]="42"'));
+      // A signal input, written through `applyValueUntracked`.
+      final signal = locate(file, '.label.applyValueUntracked(')!;
+      expect('${signal.line}:${signal.column}', at(source, '[label]="7"'));
     });
 
     test('external templates map into their file', () {

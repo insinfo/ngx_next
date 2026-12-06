@@ -708,7 +708,7 @@ lib/feature_0000/cmp_0001.dart:42:36: error: Too many positional arguments: 0 al
                                    ^^^^^^^^^
 Try removing the extra positional arguments.
 Error occurs in the template of component Cmp1 lib/feature_0000/cmp_0001.dart:51:7.
-Reported by cfe in the generated code at lib/feature_0000/cmp_0001.ngx.dart:144:87.
+Reported by cfe in the generated code at lib/feature_0000/cmp_0001.ngx.dart:130:48.
 ngx check: 1 errors, 0 warnings (ngx build 285 ms, Dart front end 328 ms)
 ```
 
