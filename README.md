@@ -216,7 +216,8 @@ Done or mostly done:
 - [x] `NgZone` on Dart zones and `provideZoneChangeDetection()` (hybrid scheduling, coalescing, zone stability)
 - [x] Control-flow runtime (`@if`/`@switch`/`@for` with Angular's reconciliation algorithm)
 - [x] SSR: `renderApplication`, `TransferState`, SEO services, allowed hosts
-- [x] ShadowCss style encapsulation
+- [x] View encapsulation (`emulated`, `none`, `shadowDom`, `experimentalIsolatedShadowDom`) with ShadowCss, and
+      component styles management: usage counting, SSR style reuse (`ng-app-id`), CSP nonce, CSS variable namespacing
 - [x] View generator (templates → typed Dart view classes), library packages compiled ahead of their users
 - [x] `@angular/common` pipes, directives and locale data
 - [x] Queries (`viewChild`, `contentChildren`, ...)

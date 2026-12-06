@@ -1,7 +1,12 @@
 // Server renderer: implements Renderer on top of the lightweight SSR DOM.
-// Plays the role of Angular's ServerRendererFactory2 (platform-server/src/server_renderer.ts).
+// Plays the role of Angular's DomRendererFactory2 over Domino in
+// platform-server; the renderer factory (view encapsulation, component
+// styles) is shared with the browser (core/render/dom_renderer_factory.dart).
 import '../../core/debug/debug_node.dart' show DebugNodeAdapter;
+import '../../core/di/injector.dart' show Injector;
+import '../../core/render/dom_renderer_factory.dart';
 import '../../core/render/renderer.dart';
+import '../../core/render/shared_styles_host.dart';
 import 'dom.dart';
 import 'server_debug_node.dart';
 
@@ -37,8 +42,24 @@ const Set<String> _booleanProperties = {
   'multiple', 'autofocus', 'open', 'novalidate', 'noValidate',
 };
 
+/// The renderer of an application over the SSR DOM: the default renderer
+/// and the renderer factory creating the renderers of component views (see
+/// [createRenderer]).
+///
+/// Used by the server platform, and with the browser platform id in tests
+/// (browser semantics over the SSR DOM: shadow roots are then attached and
+/// serialized as declarative shadow roots).
 class ServerRenderer extends Renderer {
-  ServerRenderer(this.document);
+  ServerRenderer(this.document) : _factory = _ServerRendererFactory(document) {
+    _factory.defaultRenderer = this;
+  }
+
+  /// A renderer of a component type, sharing the document and the factory
+  /// of [base]. State shared by all the renderers of the application
+  /// belongs in the factory.
+  ServerRenderer._derived(ServerRenderer base)
+      : document = base.document,
+        _factory = base._factory;
 
   /// Node access for the dev-mode debug utilities.
   @override
@@ -47,7 +68,19 @@ class ServerRenderer extends Renderer {
   @override
   final SDocument document;
 
-  final Set<String> _registeredStyles = {};
+  final _ServerRendererFactory _factory;
+
+  @override
+  Renderer createRenderer(Object? hostElement, RendererType? type) => _factory.createRenderer(hostElement, type);
+
+  @override
+  void addStyleHost(Object hostElement) => _factory.addStyleHost(hostElement);
+
+  @override
+  void attachApplication(Injector injector) => _factory.attach(injector);
+
+  @override
+  StyleDom get styleDom => _factory.dom;
 
   @override
   Object createElement(String name, [String? namespace]) => SElement(name, namespace);
@@ -112,11 +145,15 @@ class ServerRenderer extends Renderer {
   @override
   void setStyle(Object el, String style, String value, [int flags = 0]) {
     final important = flags & RendererStyleFlags.important != 0;
+    if (style.startsWith('--')) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
     (el as SElement).setStyle(_dashCase(style), important ? '$value !important' : value);
   }
 
   @override
-  void removeStyle(Object el, String style, [int flags = 0]) => (el as SElement).removeStyle(_dashCase(style));
+  void removeStyle(Object el, String style, [int flags = 0]) {
+    if (style.startsWith('--')) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
+    (el as SElement).removeStyle(_dashCase(style));
+  }
 
   @override
   void setProperty(Object el, String name, Object? value) {
@@ -175,14 +212,153 @@ class ServerRenderer extends Renderer {
   @override
   void clearChildren(Object el) => (el as SParentNode).clear();
 
+}
+
+/// [DomRendererFactory] of the SSR DOM. Without an application, it renders
+/// in server mode.
+class _ServerRendererFactory extends DomRendererFactory {
+  _ServerRendererFactory(SDocument document)
+      : dom = _ServerStyleDom(document),
+        super(serverMode: true);
+
   @override
-  void registerStyles(String componentId, List<String> styles) {
-    if (styles.isEmpty || !_registeredStyles.add(componentId)) return;
-    final style = SElement('style')
-      ..setAttribute('ng-app-id', 'ngx')
-      ..appendChild(SText(styles.join('\n')));
-    document.head.appendChild(style);
+  final _ServerStyleDom dom;
+
+  @override
+  late final ServerRenderer defaultRenderer;
+
+  @override
+  Renderer createNoneRenderer(ComponentStyles styles) => _NoneEncapsulationServerRenderer(defaultRenderer, styles);
+
+  @override
+  Renderer createEmulatedRenderer(ComponentStyles styles, String contentAttr) =>
+      _EmulatedEncapsulationServerRenderer(defaultRenderer, styles, contentAttr);
+
+  @override
+  Renderer createShadowRenderer(Object hostElement, Object shadowRoot, SharedStylesHost? stylesHost) =>
+      _ShadowDomServerRenderer(defaultRenderer, hostElement as SElement, shadowRoot as SShadowRoot, stylesHost);
+}
+
+/// Renderer of a component without encapsulation: releases the
+/// component's styles when its view is destroyed.
+class _NoneEncapsulationServerRenderer extends ServerRenderer {
+  _NoneEncapsulationServerRenderer(super.base, ComponentStyles styles)
+      : _styles = styles,
+        super._derived();
+
+  final ComponentStyles _styles;
+
+  @override
+  void destroy() => _styles.release();
+}
+
+/// Renderer of an emulated component: adds the component's `_ngcontent-*`
+/// attribute to the elements it creates.
+class _EmulatedEncapsulationServerRenderer extends _NoneEncapsulationServerRenderer {
+  _EmulatedEncapsulationServerRenderer(super.base, super.styles, this._contentAttr);
+
+  final String _contentAttr;
+
+  @override
+  Object createElement(String name, [String? namespace]) {
+    final el = super.createElement(name, namespace);
+    (el as SElement).setAttribute(_contentAttr, '');
+    return el;
   }
+}
+
+/// Renderer of a shadow DOM component (browser platform over the SSR DOM):
+/// the children of the host element go into its shadow root.
+class _ShadowDomServerRenderer extends ServerRenderer {
+  _ShadowDomServerRenderer(super.base, this._hostEl, this._shadowRoot, this._stylesHost) : super._derived();
+
+  final SElement _hostEl;
+  final SShadowRoot _shadowRoot;
+  final SharedStylesHost? _stylesHost;
+
+  Object _nodeOrShadowRoot(Object node) => identical(node, _hostEl) ? _shadowRoot : node;
+
+  @override
+  void appendChild(Object parent, Object newChild) => super.appendChild(_nodeOrShadowRoot(parent), newChild);
+
+  @override
+  void insertBefore(Object parent, Object newChild, Object? refChild) =>
+      super.insertBefore(_nodeOrShadowRoot(parent), newChild, refChild);
+
+  @override
+  void removeChild(Object? parent, Object oldChild) => super.removeChild(null, oldChild);
+
+  @override
+  Object? parentNode(Object node) {
+    final parent = super.parentNode(_nodeOrShadowRoot(node));
+    return parent == null ? null : _nodeOrShadowRoot(parent);
+  }
+
+  @override
+  void destroy() => _stylesHost?.removeHost(_shadowRoot);
+}
+
+/// [StyleDom] over the SSR DOM.
+class _ServerStyleDom implements StyleDom {
+  _ServerStyleDom(this.document);
+
+  final SDocument document;
+
+  @override
+  Object get head => document.head;
+
+  @override
+  Object createElement(String tagName) => SElement(tagName);
+
+  @override
+  String localName(Object element) => (element as SElement).tagName.toLowerCase();
+
+  @override
+  String? getAttribute(Object element, String name) => (element as SElement).getAttribute(name);
+
+  @override
+  void setAttribute(Object element, String name, String value) => (element as SElement).setAttribute(name, value);
+
+  @override
+  void removeAttribute(Object element, String name) => (element as SElement).removeAttribute(name);
+
+  @override
+  String textContent(Object node) => (node as SNode).textContent;
+
+  @override
+  void setTextContent(Object node, String text) => (node as SParentNode)
+    ..clear()
+    ..appendChild(SText(text));
+
+  @override
+  void appendChild(Object parent, Object child) => (parent as SParentNode).appendChild(child as SNode);
+
+  @override
+  void remove(Object node) => (node as SNode).remove();
+
+  @override
+  Object? parentNode(Object node) => (node as SNode).parent;
+
+  @override
+  List<Object> querySelectorAll(Object root, String selector) => (root as SParentNode).querySelectorAll(selector);
+
+  @override
+  Object styleHostOf(Object hostElement) {
+    SNode root = hostElement as SNode;
+    for (var p = root.parent; p != null; p = p.parent) {
+      root = p;
+    }
+    if (root is SDocument) return root.head;
+    if (root is SShadowRoot) return root;
+    // Disconnected element: the document.
+    return document.head;
+  }
+
+  @override
+  Object attachShadow(Object element) => (element as SElement).attachShadow();
+
+  @override
+  String? get baseHref => document.querySelector('base')?.getAttribute('href') ?? '';
 }
 
 String _dashCase(String s) {

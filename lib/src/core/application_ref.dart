@@ -10,7 +10,9 @@ import 'di/chained_injector.dart';
 import 'di/injector.dart';
 import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
 import 'render/dom_adapter.dart';
+import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
+import 'render/shared_styles_host.dart';
 import 'view/change_detection_scheduler.dart';
 import 'view/control_flow.dart' show ComponentHostView;
 import 'view/view.dart';
@@ -410,6 +412,7 @@ Future<ApplicationRef> createApplicationRef({
 }) async {
   if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationStart);
   _installEffectResolvers();
+  ensureRendererInjectables();
   final tasks = PendingTasks();
   late ApplicationRef app;
   late final _AppEffectScheduler effects = _AppEffectScheduler(() => app);
@@ -427,6 +430,9 @@ Future<ApplicationRef> createApplicationRef({
       // `provideZoneChangeDetection()` in [providers] overrides it.
       ...provideZonelessChangeDetectionInternal(),
       ..._zoneSchedulingProviders(() => app, tasks),
+      // Angular's SHARED_STYLES_HOST: destroyed (removing its styles) with
+      // the application.
+      FactoryProvider(SharedStylesHost, () => _createSharedStylesHost(renderer, platformId)),
       ...providers,
     ],
     Injector.nullInjector,
@@ -438,6 +444,8 @@ Future<ApplicationRef> createApplicationRef({
   final ngZone = injector.get<NgZone>(NgZone);
   // Angular's `bootstrap`: the application is initialized in its zone.
   return ngZone.run(() async {
+    // The renderer is the application's renderer factory.
+    renderer.attachApplication(injector);
     final errorHandler = injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
     app = ApplicationRef._(injector, renderer, tasks, errorHandler);
     app._afterRender.errorHandler = errorHandler;
@@ -503,6 +511,13 @@ void _connectNgZone(ApplicationRef app, NgZone ngZone, ZonelessScheduler schedul
     tickSubscription.cancel();
     removeErrorListener();
   });
+}
+
+SharedStylesHost? _createSharedStylesHost(Renderer renderer, String platformId) {
+  final dom = renderer.styleDom;
+  if (dom == null) return null;
+  return SharedStylesHost(dom, inject<String>(APP_ID),
+      nonce: inject<String?>(CSP_NONCE, optional: true), serverMode: isPlatformServer(platformId));
 }
 
 class _NotifyingScheduler extends ZonelessScheduler {
