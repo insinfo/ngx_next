@@ -15,13 +15,24 @@
 //   <boundary> <output dill> <error count>
 //
 // (`reject` answers with `result <boundary>` / `<boundary>`). A bare
-// `<boundary>` where the output line is expected means the compiler crashed.
+// `<boundary>` where the output line is expected means the compiler failed;
+// the process exiting before it answers (e.g. DDC throwing on code it cannot
+// compile) is a crash: the pending request is answered with a crash result
+// carrying the diagnostics printed so far and the process's stderr, and later
+// requests are answered the same way at once.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 class FrontendServerResult {
-  FrontendServerResult({required this.outputFile, required this.errorCount, required this.output, this.added = const [], this.removed = const []});
+  FrontendServerResult(
+      {required this.outputFile,
+      required this.errorCount,
+      required this.output,
+      this.added = const [],
+      this.removed = const [],
+      this.exitCode,
+      this.stderr = ''});
 
   /// Null if the compiler failed without producing output.
   final String? outputFile;
@@ -32,7 +43,18 @@ class FrontendServerResult {
   final List<String> added;
   final List<String> removed;
 
+  /// The exit code when the process exited before answering (see
+  /// [exited]).
+  final int? exitCode;
+
+  /// The process's recent stderr output when it exited (crash trace).
+  final String stderr;
+
   bool get crashed => outputFile == null;
+
+  /// Whether the process exited instead of answering: it cannot be used
+  /// any more.
+  bool get exited => exitCode != null;
 }
 
 /// Incremental parser of the frontend_server stdout protocol.
@@ -93,6 +115,15 @@ class FrontendServerOutputParser {
     return null;
   }
 
+  /// The answer of a compiler that exited with [exitCode] before
+  /// completing it: what it printed so far, and [stderr].
+  FrontendServerResult exited(int exitCode, String stderr) {
+    final r = FrontendServerResult(
+        outputFile: null, errorCount: 1, output: _output.toString(), exitCode: exitCode, stderr: stderr);
+    reset(expectSources: true);
+    return r;
+  }
+
   FrontendServerResult _finish(String? file, int errors) {
     final r = FrontendServerResult(
       outputFile: file,
@@ -106,17 +137,15 @@ class FrontendServerOutputParser {
   }
 }
 
-class FrontendServerException implements Exception {
-  FrontendServerException(this.message);
-  final String message;
-  @override
-  String toString() => 'FrontendServerException: $message';
-}
-
 /// A running frontend_server process. Requests are serialized.
 class FrontendServerClient {
   FrontendServerClient._(this._process) {
-    _process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(_onLine, onDone: _onDone);
+    final stdoutDone = Completer<void>();
+    final stderrDone = Completer<void>();
+    _process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(_onLine, onDone: stdoutDone.complete, onError: (Object _) {});
     _process.stderr.transform(utf8.decoder).listen((s) {
       _stderr.write(s);
       // Keep only a bounded tail (crash traces) in memory.
@@ -126,8 +155,16 @@ class FrontendServerClient {
           ..clear()
           ..write(text.substring(text.length - 32 * 1024));
       }
+    }, onDone: stderrDone.complete, onError: (Object _) {});
+    // Writing to the stdin of a process that exited fails asynchronously;
+    // the exit is reported through the pending request instead.
+    _process.stdin.done.then((_) {}, onError: (Object _) {});
+    _process.exitCode.then((code) async {
+      // Every line it printed, its whole stderr, then the answer.
+      await Future.wait([stdoutDone.future, stderrDone.future]).timeout(const Duration(seconds: 5), onTimeout: () => []);
+      _exitCode = code;
+      _onExit(code);
     });
-    _process.exitCode.then((code) => _exitCode = code);
   }
 
   /// Starts the AOT frontend_server from [sdkRoot]. [args] are the
@@ -153,6 +190,9 @@ class FrontendServerClient {
   int get pid => _process.pid;
   Future<int> get exitCode => _process.exitCode;
 
+  /// Whether the process has exited (every request then answers a crash).
+  bool get hasExited => _exitCode != null;
+
   void _onLine(String line) {
     final r = _parser.addLine(line);
     if (r != null) {
@@ -162,10 +202,10 @@ class FrontendServerClient {
     }
   }
 
-  void _onDone() {
+  void _onExit(int code) {
     final p = _pending;
     _pending = null;
-    p?.completeError(FrontendServerException('frontend_server exited${_exitCode == null ? '' : ' with code $_exitCode'}.\n$_stderr'));
+    p?.complete(_parser.exited(code, _stderr.toString()));
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) {
@@ -177,8 +217,14 @@ class FrontendServerClient {
   Future<FrontendServerResult> _request(String text, {required bool expectSources}) {
     final c = Completer<FrontendServerResult>();
     _parser.reset(expectSources: expectSources);
+    final code = _exitCode;
+    if (code != null) return Future.value(_parser.exited(code, _stderr.toString()));
     _pending = c;
-    _process.stdin.write(text);
+    try {
+      _process.stdin.write(text);
+    } on Object {
+      // The process exited: answered by its exit.
+    }
     return c.future;
   }
 
@@ -198,7 +244,14 @@ class FrontendServerClient {
       });
 
   /// Accepts the last compilation result (no answer).
-  Future<void> accept() => _serialized(() async => _process.stdin.write('accept\n'));
+  Future<void> accept() => _serialized(() async {
+        if (_exitCode != null) return;
+        try {
+          _process.stdin.write('accept\n');
+        } on Object {
+          // Exited.
+        }
+      });
 
   /// Rejects the last compilation result; the next recompile starts from
   /// the last accepted state.

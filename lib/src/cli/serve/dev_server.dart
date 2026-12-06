@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../paths.dart';
+import '../template_maps.dart';
 import 'build_step.dart';
 import 'client_script.dart';
 import 'diagnostics.dart';
@@ -90,7 +91,9 @@ class DevServer {
     this.logger = const ServeLogger(),
     this.watch = true,
     DevStylesheets? stylesheets,
-  }) : stylesheets = stylesheets ?? DevStylesheets(root: config.root, webDir: config.webDir);
+    TemplateDiagnosticMapper? templateDiagnostics,
+  })  : stylesheets = stylesheets ?? DevStylesheets(root: config.root, webDir: config.webDir),
+        templateDiagnostics = templateDiagnostics ?? TemplateDiagnosticMapper(config.root);
 
   final ServeConfig config;
   final NgxBuildStep buildStep;
@@ -103,6 +106,20 @@ class DevServer {
 
   /// Watch the file system (tests may drive [onChanges] directly).
   final bool watch;
+
+  /// Reports the web compiler's diagnostics in generated code at the
+  /// template (see `template_maps.dart`).
+  final TemplateDiagnosticMapper templateDiagnostics;
+
+  /// The web compiler's [diagnostics], those in generated code located at
+  /// the template they come from.
+  /// They are also recorded for the language server
+  /// (`writeTypeDiagnostics`).
+  List<Diagnostic> _mapCompileDiagnostics(List<Diagnostic> diagnostics) {
+    final mapped = templateDiagnostics.mapAll(diagnostics, templateErrors: _ngxDiagnostics);
+    writeTypeDiagnostics(config.root, mapped);
+    return mapped;
+  }
 
   final SseHub _hub = SseHub();
   final String _instance = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
@@ -172,7 +189,7 @@ class DevServer {
     stylesheets.buildGlobal();
     if (ssr != null) unawaited(_startSsr(restart: false));
     final compiled = await compiler.start();
-    _compileDiagnostics = compiled.diagnostics;
+    _compileDiagnostics = _mapCompileDiagnostics(compiled.diagnostics);
     _build++;
     final report = RebuildReport(
       elapsed: sw.elapsed,
@@ -243,7 +260,7 @@ class DevServer {
       WebCompileResult? compiled;
       if (dartChanged.isNotEmpty) {
         compiled = await compiler.recompile(dartChanged);
-        _compileDiagnostics = compiled.diagnostics;
+        _compileDiagnostics = _mapCompileDiagnostics(compiled.diagnostics);
       }
       final staticChanged = paths.any((p) => !p.endsWith('.dart') && !_isStylesheet(p) && isWithinPath(p, config.webDir));
 

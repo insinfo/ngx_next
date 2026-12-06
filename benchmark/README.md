@@ -645,14 +645,15 @@ sessions, and its peak RSS was higher (4.2 GB at 5,000 components).
 | Reads the sources | Its own structural Dart scanner: imports, exports, declarations, members and annotation arguments. Function bodies are skipped (matched brackets), no Dart expression outside metadata is parsed. | The whole TypeScript program: every source file and the `.d.ts` files of the libraries it uses. | package:analyzer: each library with a component is resolved to the analyzer's element model, with summaries of everything it imports. |
 | Resolves the program's types | No. It only resolves names through the import/export graph (which class `Cmp4` or `TruncatePipe` in `imports:` is). | Yes: a full TypeScript type check of every file (`strict`). | Yes, to read the metadata (types of inputs and members), but it does not report Dart type errors. |
 | Template structure (syntax, unknown elements, properties, inputs and pipes, `exportAs`, control-flow and `@defer` rules) | Checked (DOM schema and the directives in scope), errors at the template. | Checked, errors at the template. | Checked, errors at the template. |
-| Types in template expressions (members, operands, input and `$event` types, nullability, arguments) | Not checked. Templates become typed Dart (inferred template variables, type constructors for generic directives); the Dart tools check that code later, and report errors in the generated `.ngx.dart` file. | Checked: a type-check block per template (`strictTemplates`), errors at the template. | Not checked by the build either. Templates become Dart, checked later in the generated `.template.dart`; `$event` types and some nullable accesses are not checked at all. |
+| Types in template expressions (members, operands, input and `$event` types, nullability, arguments) | Not checked by the build. Templates become typed Dart (inferred template variables, type constructors for generic directives) that the Dart type checker checks later. The build records the template span of each generated expression, binding, listener, pipe call and input assignment in a sidecar map (`.dart_tool/ngx/template_maps`), so `ngx check` and `ngx serve` report those errors at the template; `dart analyze` and `dart compile` alone report them in the generated `.ngx.dart` file. | Checked: a type-check block per template (`strictTemplates`), errors at the template. | Not checked by the build either. Templates become Dart, checked later in the generated `.template.dart`; `$event` types and some nullable accesses are not checked at all. |
 | Output | `*.ngx.dart` (Dart source) | One `.js` file per source file (ES2022, not bundled) | `*.template.dart` (Dart source) |
-| Type checking and JavaScript, after it | `dart analyze` (type check, lints), `dart compile js` (dart2js), `ngx serve` (DDC through frontend_server; both run the Dart front end, which type-checks) | Done (`ng build` / `ng serve` bundle with esbuild, and run `ngc`'s compilation themselves) | `dart analyze`; dart2js or DDC (build_web_compilers, `webdev serve`) |
+| Type checking and JavaScript, after it | `ngx check` (the build, then `dart analyze` or the Dart front end, errors mapped to the template), `dart analyze` (type check, lints), `dart compile js` (dart2js), `ngx serve` (DDC through frontend_server, or dart2js; both run the Dart front end, which type-checks) | Done (`ng build` / `ng serve` bundle with esbuild, and run `ngc`'s compilation themselves) | `dart analyze`; dart2js or DDC (build_web_compilers, `webdev serve`) |
 
 So `ngx build` alone is closer to "parse + template compile" than to
 `ngc -p`. The Dart type checking that `ngc` does in the same process is
 done by `dart analyze`, by the analysis server in an editor, or by the
-front end of the Dart compilers.
+front end of the Dart compilers; `ngx check` is the build plus one of
+those, in one command, with `ngc`'s error locations.
 
 The `ngx language-server` (editor) adds some checks the build does not
 run: missing required inputs (NG8008), unknown members read by a
@@ -669,41 +670,77 @@ runs each tool. "template" means the error is reported at the template
 back to the template. "build fails" means the template compiler already
 failed (the later tools are not meaningful).
 
-| Injected error | `ngx build` | ngx_next: `dart analyze`, `dart compile js` | ngx_next: `ngx serve` (DDC) | Angular: `ngc -p` | ngdart: `build_runner build` | ngdart: `dart analyze`, `dart compile js` |
-|---|---|---|---|---|---|---|
-| expression syntax (`{{ title( }}`) | template | build fails | template | template | template | build fails |
-| unknown component member (`{{ missingMember() }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
-| unknown property of a `@for` item (`{{ item.missing }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
-| wrong operand type (`{{ title() - 1 }}`, a string) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
-| access through a nullable value (`{{ list().nativeElement }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | – |
-| wrong input type (`[title]="42"` for a `String` input) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
-| unknown input of a child component (`[nope]`) | template | build fails | template | template | template | build fails |
-| unknown DOM property (`<footer [fooBar]>`) | template | build fails | template | template | template | build fails |
-| unknown element (`<app-missing>`) | template | build fails | template | template | template | build fails |
-| wrong `$event` type (`(picked)="search($event)"`, an `Item` to a `String`) | – | `.ngx.dart` | `.ngx.dart` | template | – | – |
-| wrong argument count (`(click)="toggle(1)"`) | – | `.ngx.dart` | crash ¹ | template | – | `.template.dart` |
-| unknown pipe (`{{ title() \| nope }}`) | template | build fails | template | template | template | build fails |
-| wrong pipe argument type (`truncate:'x'`, an `int` parameter) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
-| type error in the class, outside the template (`int bad = 'x'`) | – | the class | the class | the class | – | the class |
+| Injected error | `ngx build` | ngx_next: `dart analyze`, `dart compile js` | ngx_next: `ngx serve` (DDC, dart2js) | ngx_next: `ngx check` (analyzer, cfe) | Angular: `ngc -p` | ngdart: `build_runner build` | ngdart: `dart analyze`, `dart compile js` |
+|---|---|---|---|---|---|---|---|
+| expression syntax (`{{ title( }}`) | template | build fails | template | template | template | template | build fails |
+| unknown component member (`{{ missingMember() }}`) | – | `.ngx.dart` | template | template | template | – | `.template.dart` |
+| unknown property of a `@for` item (`{{ item.missing }}`) | – | `.ngx.dart` | template | template | template | – | `.template.dart` |
+| wrong operand type (`{{ title() - 1 }}`, a string) | – | `.ngx.dart` | template | template | template | – | `.template.dart` |
+| access through a nullable value (`{{ list().nativeElement }}`) | – | `.ngx.dart` | template | template | template | – | – |
+| wrong input type (`[title]="42"` for a `String` input) | – | `.ngx.dart` | template | template | template | – | `.template.dart` |
+| unknown input of a child component (`[nope]`) | template | build fails | template | template | template | template | build fails |
+| unknown DOM property (`<footer [fooBar]>`) | template | build fails | template | template | template | template | build fails |
+| unknown element (`<app-missing>`) | template | build fails | template | template | template | template | build fails |
+| wrong `$event` type (`(picked)="search($event)"`, an `Item` to a `String`) | – | `.ngx.dart` | template | template | template | – | – |
+| wrong argument count (`(click)="toggle(1)"`) | – | `.ngx.dart` | template ¹ | template | template | – | `.template.dart` |
+| unknown pipe (`{{ title() \| nope }}`) | template | build fails | template | template | template | template | build fails |
+| wrong pipe argument type (`truncate:'x'`, an `int` parameter) | – | `.ngx.dart` | template | template | template | – | `.template.dart` |
+| type error in the class, outside the template (`int bad = 'x'`) | – | the class | the class | the class | the class | – | the class |
 
 ¹ Dart 3.6.2's DDC throws (`Unsupported invalid type InvalidType`) on the
-generated listener closure, frontend_server exits and `ngx serve` stops
-reporting builds (it keeps running without printing the error).
-`dart analyze` and dart2js report it normally. `TODO(serve)`: report a
-frontend_server crash as a build error.
+generated listener closure after the front end reported the error, and
+frontend_server exits. `ngx serve` reports the front end's error at the
+template and the crash as a build error (its stderr, and the component's
+source file), keeps serving the last good build, and starts a new
+frontend_server on the next change. With dart2js (`ngx serve --compiler
+dart2js`) there is no crash.
+
+`ngx serve` and `ngx check` report a Dart diagnostic found in generated code
+as Angular does: the tool's message at the template expression, binding,
+listener or pipe argument it comes from, with a code frame of the template,
+`Error occurs in the template of component …` and the generated location
+as secondary information:
+
+```
+$ ngx check --checker cfe
+lib/feature_0000/cmp_0001.dart:42:36: error: Too many positional arguments: 0 allowed, but 1 found.
+    <button type="button" (click)="toggle(1)" [disabled]="loading()">Toggle</button>
+                                   ^^^^^^^^^
+Try removing the extra positional arguments.
+Error occurs in the template of component Cmp1 lib/feature_0000/cmp_0001.dart:51:7.
+Reported by cfe in the generated code at lib/feature_0000/cmp_0001.ngx.dart:144:87.
+ngx check: 1 errors, 0 warnings (ngx build 285 ms, Dart front end 328 ms)
+```
+
+(`ngx check` with the analyzer reports the same error at the extra
+argument, `1`, with the analyzer's message and code.)
+
+The build writes, for each generated library, a map of the template spans
+of its code (`.dart_tool/ngx/template_maps/<path>.ngx.dart.map`: binary,
+per span the generated range and the template range as delta-encoded
+LEB128 numbers, and the fingerprint of the generated file it describes).
+The generated code itself is unchanged (the Dart tools read the same
+bytes, so their times and the JavaScript are unaffected). For the
+100-component app the maps are 124 KB next to 1.75 MB of generated code
+(7%; 1.24 MB for 17.5 MB at 1,000 components; the same spans as JSON
+were 3x larger). Recording the spans and writing the maps adds 10–15% to
+the template compiler's own time (about 10 ms at 100 components, 50–80 ms
+at 1,000, measured in process), 6–8% of a cold `ngx build`. The language server
+shows the mapped errors of the last `ngx serve` or `ngx check` run in the
+editor while the file is unchanged.
 
 What this shows:
 
-- Every error `ngc` reports is also reported for ngx_next, but only
-  after `ngx build`: by `dart analyze`, the Dart compilers or `ngx serve`.
-  ngx_next relies on the Dart type checker for template types, so a
-  type-checked ngx_next build is `ngx build` plus one of those.
-- `ngc` points at the template; for type errors in template expressions
-  ngx_next points at the generated `.ngx.dart` code (the message names
-  the member and types, but the location is generated code).
-  `TODO(compiler)`: map Dart diagnostics in generated code back to the
-  template (Angular maps type-check block diagnostics with source
-  spans in the generated code).
+- Every error `ngc` reports is also reported for ngx_next, at the same
+  place, by `ngx check` or `ngx serve`: `ngx build` checks the template
+  structure, the Dart type checker the types, and the template maps give
+  the type errors their template location.
+- `dart analyze` and `dart compile js` alone (and the analysis server in
+  an editor) still report template type errors in the generated
+  `.ngx.dart` code: the message names the member and types, but the
+  location is generated code. `ngx watch` runs no Dart type checker
+  (`TODO(watch)` in `lib/src/cli/build.dart`: a resident type checker in
+  watch mode).
 - ngdart's `build_runner build` checks the same template structure as
   `ngx build` and no types either: its type errors are also reported in
   generated code (`.template.dart`), and it misses some entirely
@@ -720,7 +757,13 @@ tools:
   - ngx_next: `ngx build`, then `dart analyze` of the whole package with
     a new, empty analysis cache (`--cache`). "Warm" is `dart analyze`
     again with that cache, as on a developer machine or a CI run that
-    keeps the cache.
+    keeps the cache. Then `ngx check`, the same two steps in one command
+    with the template type errors reported at the template, after
+    `ngx clean` with an empty analysis cache (`--analysis-cache`), and
+    warm (build cache and analysis cache, nothing changed); and
+    `ngx check --checker cfe` after `ngx clean`: the build, then the Dart
+    front end (frontend_server, VM target) over the generated libraries
+    and what they import (no lints, no cache).
   - Angular: `ngc -p tsconfig.json` (type check and JavaScript emit), the
     same with `noEmit` (type check only; templates are still checked: an
     injected template error still fails it), and TypeScript's `tsc -p`
@@ -802,6 +845,9 @@ the medians):
 |---:|---|---:|---:|
 | 100 | ngx_next: `ngx build` + `dart analyze`, empty cache | 126 ms + 5.64 s = **5.76 s** | 1,019 MB |
 | 100 | ngx_next: `ngx build` + `dart analyze`, warm cache | 126 ms + 830 ms = **956 ms** | 288 MB |
+| 100 | ngx_next: `ngx check`, empty caches ² | **4.05 s** (`ngx build` + `dart analyze`: 119 ms + 4.19 s) | 1,122 MB |
+| 100 | ngx_next: `ngx check`, warm caches ² | **759 ms** (`dart analyze` warm: 761 ms) | 294 MB |
+| 100 | ngx_next: `ngx check --checker cfe` ² | **743 ms** | 299 MB |
 | 100 | Angular: `ngc -p` (type check + JS emit) | **1.81 s** | 536 MB |
 | 100 | Angular: `ngc -p`, `noEmit` (type check only) | **1.35 s** | 504 MB |
 | 100 | Angular: `tsc -p`, `noEmit` (no template type checking) | 457 ms | 297 MB |
@@ -809,6 +855,9 @@ the medians):
 | 100 | ngdart: `build_runner build` + `dart analyze`, warm cache | 6.53 s + 898 ms = **7.43 s** | 508 MB |
 | 1,000 | ngx_next: `ngx build` + `dart analyze`, empty cache | 728 ms + 20.3 s = **21.0 s** | 1,551 MB |
 | 1,000 | ngx_next: `ngx build` + `dart analyze`, warm cache | 728 ms + 1.40 s = **2.13 s** | 408 MB |
+| 1,000 | ngx_next: `ngx check`, empty caches ² | **19.5 s** (`ngx build` + `dart analyze`: 936 ms + 20.5 s) | 1,676 MB |
+| 1,000 | ngx_next: `ngx check`, warm caches ² | **1.39 s** (`dart analyze` warm: 1.42 s) | 439 MB |
+| 1,000 | ngx_next: `ngx check --checker cfe` ² | **5.45 s** | 1,035 MB |
 | 1,000 | Angular: `ngc -p` (type check + JS emit) | **8.05 s** | 1,495 MB |
 | 1,000 | Angular: `ngc -p`, `noEmit` (type check only) | **4.68 s** | 1,048 MB |
 | 1,000 | Angular: `tsc -p`, `noEmit` (no template type checking) | 993 ms | 431 MB |
@@ -821,6 +870,17 @@ the medians):
 | 5,000 | Angular: `tsc -p`, `noEmit` (no template type checking) | 2.75 s | 856 MB |
 | 5,000 | ngdart: `build_runner build` + `dart analyze`, empty cache | 58.8 s + 82.1 s = **140.9 s** | 6,067 MB |
 | 5,000 | ngdart: `build_runner build` + `dart analyze`, warm cache | 58.8 s + 13.7 s = **72.5 s** | 1,592 MB |
+
+² Measured in a later session (Dart 3.6.2, `--runs 3`, load average
+4–6, Node not available: `ngc` not re-run), with the two-step ngx_next
+pipeline measured again next to it (in parentheses). `ngx check` costs
+what its two steps cost: the template maps are written by the build
+(10–15% of the template compiler's time, see the error matrix above) and
+read only for the diagnostics. `--checker cfe` runs the Dart front end
+without the analyzer's lints and caches: at 100 components it is faster
+than `ngc -p` with `noEmit` (0.74 s vs 1.35 s), at 1,000 slower (5.45 s
+vs 4.68 s) but faster than `ngc -p` with emit (8.05 s), and in both cases
+5.5x and 3.6x faster than the analyzer without a cache.
 
 - "Warm" means nothing changed since the analysis cache was written, the
   best case of the analyzer's cache. `ngc`'s equivalent, a new process
@@ -1070,7 +1130,12 @@ does not carry over):
   faster than `ngc`, even with `noEmit` (0.96 s vs 1.35 s, 2.1 s vs
   4.7 s, 14 s vs 17 s), because the analyzer's cache works where a new
   `ngc` process with `.tsbuildinfo` does not. Against ngdart it is faster
-  in every case: build_runner alone takes 6.5–59 s.
+  in every case: build_runner alone takes 6.5–59 s. `ngx check` runs the
+  same two steps in one command and reports the template type errors at
+  the template, as `ngc` does; with the Dart front end as the type checker
+  (`--checker cfe`, no cache needed) a cold check takes 0.74 s at 100
+  components and 5.45 s at 1,000 (vs `ngc -p` `noEmit`: 1.35 s and
+  4.68 s).
 - **Production JavaScript:** dart2js dominates, and the ngx_next pipeline
   is 4.4x (100 components) to 8.2x (1,000) *slower* than `ng build`
   (11.2 s vs 2.6 s, 77 s vs 9.4 s), needs more memory (3.6 GB vs 2.2 GB at

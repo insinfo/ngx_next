@@ -15,6 +15,7 @@ import 'component_id.dart' show computeComponentId;
 import 'deferred_dependencies.dart';
 import 'metadata.dart';
 import 'program.dart';
+import 'source_spans.dart';
 
 /// Generates the views of one component. Implemented by
 /// `codegen/view_generator.dart`; injected to keep this layer independent.
@@ -37,6 +38,10 @@ abstract class TemplateCompiler {
   /// block (ngtsc's `resolveComponentDependencies`). Template problems are
   /// reported by [compileComponent].
   DeferUsage? analyzeDeferUsage(ComponentMeta meta, CompilationScope scope);
+
+  /// Records the template spans of the code it generates (see
+  /// `source_spans.dart`), or null when it does not.
+  SourceSpanRecorder? get sourceSpans;
 }
 
 /// Usage of a component's template dependencies by its `@defer` blocks.
@@ -129,10 +134,14 @@ class CompilationScope {
 }
 
 class GeneratedFile {
-  GeneratedFile(this.sourcePath, this.path, this.content, {this.companion});
+  GeneratedFile(this.sourcePath, this.path, this.content, {this.companion, this.sourceMap});
   final String sourcePath;
   final String path;
   final String content;
+
+  /// The template spans of [content] (null when the template compiler does
+  /// not record them).
+  final GeneratedSourceMap? sourceMap;
 
   /// Content of the `.template.dart` library generated next to the source
   /// for AngularDart compatibility ([NgxCompiler.templatePathFor]), or null.
@@ -191,10 +200,20 @@ class NgxCompiler {
     final meta = metaOf(lib);
     result.diagnostics.addAll(meta.diagnostics);
     if (meta.isEmpty) return null;
+    final spans = templates.sourceSpans?..reset();
     final emitter = _LibraryEmitter(this, lib, meta, result.diagnostics);
-    final content = emitter.emit();
+    var content = emitter.emit();
+    var companion = emitter.emitTemplateLibrary();
+    GeneratedSourceMap? sourceMap;
+    if (spans != null) {
+      final stripped = spans.strip(content);
+      content = stripped.code;
+      sourceMap = stripped.map;
+      if (companion != null) companion = spans.strip(companion).code;
+      spans.reset();
+    }
     final path = generatedPathFor(lib.path);
-    final file = GeneratedFile(lib.path, path, content, companion: emitter.emitTemplateLibrary());
+    final file = GeneratedFile(lib.path, path, content, companion: companion, sourceMap: sourceMap);
     result.files.add(file);
     return file;
   }
@@ -976,7 +995,14 @@ class _LibraryEmitter {
     if (!_checkPublic(m)) return;
     final scope = _scopeOf(m);
     final id = componentId(m);
+    // Generated code of the template outside of any finer span maps to the
+    // component class.
+    final spans = compiler.templates.sourceSpans;
+    final span = spans?.open(SourceSpanTarget(
+        m.sourceUnit.path, m.classInfo.nameOffset, m.classInfo.nameOffset + m.name.length, m.sourceUnit.source));
+    if (span != null) w.raw(span.marker);
     final compiled = compiler.templates.compileComponent(m, id, scope, w, diagnostics);
+    if (span != null) w.raw(spans!.close(span.id));
     if (compiled.usesWebTypes) _usesWebTypes = true;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);

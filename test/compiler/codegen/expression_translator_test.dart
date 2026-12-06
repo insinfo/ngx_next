@@ -57,6 +57,8 @@ class _Scope implements ExpressionScope {
   String? localKey(String name) => locals.containsKey(name) ? 'local:$name' : null;
   @override
   String? narrow(String key, String code) => narrowed.contains(key) ? '$code!' : null;
+  @override
+  String withSourceSpan(String code, int start, int end) => code;
 }
 
 e.AST _ast(String src) => _parser.parseBinding(src, _span(src), 0);
