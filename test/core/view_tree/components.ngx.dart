@@ -69,6 +69,8 @@ final class _NestedBlocksIf0 extends ngx.EmbeddedView<_NestedBlocksView> {
   late final _forcast5 = ngx.caster(() => ctx.items());
   late final ngx.RepeaterContainer<Object?> _c6;
   @pragma('dart2js:as:trust')
+  static ngx.ForView<ngx.View, Object?> _for7(ngx.View host, Object? item, int i, int n) => _NestedBlocksFor2(host as _NestedBlocksIf0, item, i, n);
+  @pragma('dart2js:as:trust')
   static ngx.View _if2(ngx.View host, int branch) {
     return ngx.StaticEmbeddedView(host, _NestedBlocksIf1);
   }
@@ -83,7 +85,7 @@ final class _NestedBlocksIf0 extends ngx.EmbeddedView<_NestedBlocksView> {
     addContainer(_c1 = ngx.ConditionalContainer(this, a0, _if2));
     final a4 = appendAnchor(nr, null);
     root(a4);
-    addContainer(_c6 = ngx.RepeaterContainer<Object?>(this, a4, (i, item) => item, (item, i, n) => _NestedBlocksFor2(this, item, i, n)));
+    addContainer(_c6 = ngx.RepeaterContainer<Object?>(this, a4, ngx.trackByItem, _for7));
   }
 
   @override

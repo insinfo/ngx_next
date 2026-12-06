@@ -20,9 +20,12 @@
 //     source tree (build script already compiled), then `dart analyze` with
 //     a new analysis cache.
 // * js: to JavaScript for production, cold: ngx_next and ngdart are
-//   compiled with `dart compile js -O4` after their build; Angular with
-//   `ng build` (application builder, production configuration, no Angular
-//   CLI cache).
+//   compiled with `dart compile js -O4` after their build (ngx_next with
+//   `-Dngx.prod=true`, its production mode: ngdart's dev mode is off
+//   without assertions, Angular's production build sets `ngDevMode` to
+//   false); Angular with `ng build` (application builder, production
+//   configuration, no Angular CLI cache). Sizes count every JavaScript file
+//   of the output, the deferred parts (`@defer`) included.
 // * dev: development server, cold start and edits: `ngx serve` (DDC
 //   through a resident frontend_server; the compiled DDC SDK module, built
 //   once per SDK version, is copied in first), `ng serve` (Angular CLI dev
@@ -163,13 +166,14 @@ Future<void> _ngxNext(String ngx, int size, Set<String> steps, int runs, int edi
     final js = <TreeMeasurement>[];
     final out = '${_work.path}/out/ngx_next_$size/main.dart.js';
     for (var r = 0; r < _jsRuns; r++) {
-      js.add(await runMeasured(_dart, ['compile', 'js', '-O4', '-o', out, 'web/main.dart'], workingDirectory: app.path));
+      _clearJsOutput(out);
+      js.add(await runMeasured(_dart, ['compile', 'js', '-O4', '-Dngx.prod=true', '-o', out, 'web/main.dart'],
+          workingDirectory: app.path));
     }
-    final bytes = File(out).lengthSync();
-    final gzip = GZipCodec(level: 9).encode(File(out).readAsBytesSync()).length;
-    report['js'] = {'build': _runs([b]), 'dart2js': _runs(js), 'bytes': bytes, 'gzipBytes': gzip};
+    final (:files, :bytes, :gzip) = _jsOutputSize(out);
+    report['js'] = {'build': _runs([b]), 'dart2js': _runs(js), 'bytes': bytes, 'gzipBytes': gzip, 'files': files};
     _log('  js: ngx build ${_med([b])} + dart compile js -O4 ${_med(js)}, peak RSS ${mb(_peak([b, ...js]))}, '
-        'main.dart.js ${_kb(bytes)} (${_kb(gzip)} gzip)');
+        '$files files, ${_kb(bytes)} (${_kb(gzip)} gzip)');
   }
   if (steps.contains('dev')) {
     final serveArgs = ['serve', '--root', app.path, '--port', '0', '--dart-sdk', File(_dart).parent.parent.path];
@@ -475,13 +479,13 @@ Future<void> _ngdart(int size, Set<String> steps, int runs, int edits, Map<Strin
     final js = <TreeMeasurement>[];
     final out = '${_work.path}/out/ngdart_$size/main.dart.js';
     for (var r = 0; r < _jsRuns; r++) {
+      _clearJsOutput(out);
       js.add(await runMeasured(_dart, ['compile', 'js', '-O4', '-o', out, 'web/main.dart'], workingDirectory: app.path));
     }
-    final bytes = File(out).lengthSync();
-    final gzip = GZipCodec(level: 9).encode(File(out).readAsBytesSync()).length;
-    report['js'] = {'build': _runs([b]), 'dart2js': _runs(js), 'bytes': bytes, 'gzipBytes': gzip};
+    final (:files, :bytes, :gzip) = _jsOutputSize(out);
+    report['js'] = {'build': _runs([b]), 'dart2js': _runs(js), 'bytes': bytes, 'gzipBytes': gzip, 'files': files};
     _log('  js: build_runner build ${_med([b])} + dart compile js -O4 ${_med(js)}, peak RSS ${mb(_peak([b, ...js]))}, '
-        'main.dart.js ${_kb(bytes)} (${_kb(gzip)} gzip)');
+        '$files files, ${_kb(bytes)} (${_kb(gzip)} gzip)');
   }
   if (steps.contains('ide')) {
     _deleteBuildState(app);
@@ -910,6 +914,27 @@ Future<TreeMeasurement> _analyze(Directory app, Directory cache) async {
 }
 
 double _millis(Duration d) => d.inMicroseconds / 1000;
+
+/// Deletes the output of a previous `dart compile js -o [out]`.
+void _clearJsOutput(String out) {
+  final dir = File(out).parent;
+  if (dir.existsSync()) dir.deleteSync(recursive: true);
+}
+
+/// The JavaScript files `dart compile js -o [out]` wrote ([out] and its
+/// deferred parts, `<out>_<n>.part.js`), their size and their gzip size
+/// (level 9, file by file, as for Angular's chunks).
+({int files, int bytes, int gzip}) _jsOutputSize(String out) {
+  final js = File(out).parent.listSync().whereType<File>().where((f) => f.path.endsWith('.js')).toList();
+  var bytes = 0;
+  var gzip = 0;
+  for (final f in js) {
+    final content = f.readAsBytesSync();
+    bytes += content.length;
+    gzip += GZipCodec(level: 9).encode(content).length;
+  }
+  return (files: js.length, bytes: bytes, gzip: gzip);
+}
 
 double _reported(String line, RegExp pattern) => double.parse(pattern.firstMatch(line)!.group(1)!);
 

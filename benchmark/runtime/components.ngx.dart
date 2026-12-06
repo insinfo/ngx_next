@@ -16,6 +16,8 @@ final class _JsBenchmarkAppView extends ngx.ComponentView<JsBenchmarkApp> {
 
   late final _forcast8 = ngx.caster(() => ctx.data);
   late final ngx.RepeaterContainer<Object?> _c9;
+  @pragma('dart2js:as:trust')
+  static ngx.ForView<ngx.View, Object?> _for10(ngx.View host, Object? item, int i, int n) => _JsBenchmarkAppFor0(host as _JsBenchmarkAppView, item, i, n);
 
   @override
   void createView() {
@@ -31,8 +33,8 @@ final class _JsBenchmarkAppView extends ngx.ComponentView<JsBenchmarkApp> {
     final e5 = appendElementWithAttributes(nr, e0, 'table', const ['class', 'table table-hover table-striped test-data']);
     final e6 = appendElement(nr, e5, 'tbody');
     final a7 = appendAnchor(nr, e6);
-    addContainer(_c9 = ngx.RepeaterContainer<Object?>(this, a7, ($$i, $$item) => _forcast8($$item).id, (item, i, n) => _JsBenchmarkAppFor0(this, item, i, n)));
-    final e10 = appendElementWithAttributes(nr, e0, 'span', const ['class', 'preloadicon glyphicon glyphicon-remove', 'aria-hidden', 'true']);
+    addContainer(_c9 = ngx.RepeaterContainer<Object?>(this, a7, ($$i, $$item) => _forcast8($$item).id, _for10));
+    final e11 = appendElementWithAttributes(nr, e0, 'span', const ['class', 'preloadicon glyphicon glyphicon-remove', 'aria-hidden', 'true']);
   }
 
   @override
@@ -372,6 +374,8 @@ final class _LargeTableComponentView extends ngx.ComponentView<LargeTableCompone
 
   late final _forcast3 = ngx.caster(() => ctx.data);
   late final ngx.RepeaterContainer<Object?> _c4;
+  @pragma('dart2js:as:trust')
+  static ngx.ForView<ngx.View, Object?> _for5(ngx.View host, Object? item, int i, int n) => _LargeTableComponentFor0(host as _LargeTableComponentView, item, i, n);
 
   @override
   void createView() {
@@ -381,7 +385,7 @@ final class _LargeTableComponentView extends ngx.ComponentView<LargeTableCompone
     final e0 = appendElement(nr, host, 'table');
     final e1 = appendElement(nr, e0, 'tbody');
     final a2 = appendAnchor(nr, e1);
-    addContainer(_c4 = ngx.RepeaterContainer<Object?>(this, a2, (i, item) => i, (item, i, n) => _LargeTableComponentFor0(this, item, i, n)));
+    addContainer(_c4 = ngx.RepeaterContainer<Object?>(this, a2, ngx.trackByIndex, _for5));
   }
 
   @override
@@ -399,6 +403,8 @@ final class _LargeTableComponentFor0 extends ngx.ForView<_LargeTableComponentVie
   late var v$row = declaration._forcast3($implicit);
   late final _forcast2 = ngx.caster(() => v$row);
   late final ngx.RepeaterContainer<Object?> _c3;
+  @pragma('dart2js:as:trust')
+  static ngx.ForView<ngx.View, Object?> _for4(ngx.View host, Object? item, int i, int n) => _LargeTableComponentFor1(host as _LargeTableComponentFor0, item, i, n);
   @override
   void implicitChanged() {
     v$row = declaration._forcast3($implicit);
@@ -411,7 +417,7 @@ final class _LargeTableComponentFor0 extends ngx.ForView<_LargeTableComponentVie
     final e0 = appendElement(nr, null, 'tr');
     root(e0);
     final a1 = appendAnchor(nr, e0);
-    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, (i, item) => i, (item, i, n) => _LargeTableComponentFor1(this, item, i, n)));
+    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, ngx.trackByIndex, _for4));
   }
 
   @override

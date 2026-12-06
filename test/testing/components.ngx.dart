@@ -2085,9 +2085,11 @@ final class _DebugCmpView extends ngx.ComponentView<DebugCmp> {
 
   late final _forcast2 = ngx.caster(() => ctx.items);
   late final ngx.RepeaterContainer<Object?> _c3;
-  late final ngx.ComponentRef<GreetingCmp> _cmp5;
-  late final HostBindingDir _d6;
-  late final ngx.DirectiveRef<HostBindingDir> _dr7;
+  late final ngx.ComponentRef<GreetingCmp> _cmp6;
+  late final HostBindingDir _d7;
+  late final ngx.DirectiveRef<HostBindingDir> _dr8;
+  @pragma('dart2js:as:trust')
+  static ngx.ForView<ngx.View, Object?> _for4(ngx.View host, Object? item, int i, int n) => _DebugCmpFor0(host as _DebugCmpView, item, i, n);
 
   @override
   void createView() {
@@ -2096,12 +2098,12 @@ final class _DebugCmpView extends ngx.ComponentView<DebugCmp> {
     final host = hostElement;
     final e0 = appendElementWithAttributes(nr, host, 'ul', const ['class', 'list main', 'style', 'color: red; width: 10px']);
     final a1 = appendAnchor(nr, e0);
-    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, (i, item) => item, (item, i, n) => _DebugCmpFor0(this, item, i, n)));
-    final e4 = appendElementWithAttributes(nr, host, 'greeting-cmp', const ['hostBindingDir', '']);
-    _cmp5 = createChildComponent(GreetingCmpNgDef, e4, injector, registerDirectives: (i) { i.registerDirectiveFactory(HostBindingDir, HostBindingDirNgDef.factory, HostBindingDirNgDef); }, attributes: const {'hostBindingDir': ''});
-    _d6 = _cmp5.injector.directive<HostBindingDir>(HostBindingDir);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e4, this, HostBindingDirNgDef.hostBindings?.call()));
-    _cmp5.renderView();
+    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, ngx.trackByItem, _for4));
+    final e5 = appendElementWithAttributes(nr, host, 'greeting-cmp', const ['hostBindingDir', '']);
+    _cmp6 = createChildComponent(GreetingCmpNgDef, e5, injector, registerDirectives: (i) { i.registerDirectiveFactory(HostBindingDir, HostBindingDirNgDef.factory, HostBindingDirNgDef); }, attributes: const {'hostBindingDir': ''});
+    _d7 = _cmp6.injector.directive<HostBindingDir>(HostBindingDir);
+    addDirective(_dr8 = ngx.DirectiveRef(_d7, e5, this, HostBindingDirNgDef.hostBindings?.call()));
+    _cmp6.renderView();
   }
 
   @override
