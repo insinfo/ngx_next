@@ -107,7 +107,13 @@ int _encapsulationCode(Encapsulation e) => switch (e) {
 /// The template source stands for Angular's `consts`/`vars`/`decls` and
 /// `ngContentSelectors` (derived from the template), the class members for
 /// the prototype property names.
-String computeComponentId(ComponentMeta m) {
+///
+/// [classIdentity] (the class name and the path of its library) is also
+/// hashed for AngularDart-dialect components: AngularDart scoped the styles
+/// of each component class separately, so components with the same
+/// metadata (tests declare many `selector: 'test'` hosts) must not share an
+/// id.
+String computeComponentId(ComponentMeta m, {String? classIdentity}) {
   final prototypeNames = <String>[
     'constructor',
     for (final method in m.classInfo.methods)
@@ -128,6 +134,7 @@ String computeComponentId(ComponentMeta m) {
     prototypeNames,
     m.contentQueries.isNotEmpty,
     m.viewQueries.isNotEmpty,
+    if (classIdentity != null) classIdentity,
   ];
   var hash = 0;
   // `for (const char of string)` iterates code points; `charCodeAt(0)` is

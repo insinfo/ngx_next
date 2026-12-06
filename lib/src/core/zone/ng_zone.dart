@@ -225,13 +225,18 @@ class NoopNgZone implements NgZone {
 /// Whether the current zone is [ngZone]'s inner zone or one of its
 /// descendants (including another Angular zone forked from it). Always false
 /// for a [NoopNgZone]. Port of `ChangeDetectionSchedulerImpl.isInNgZone`.
-bool isInNgZone(NgZone ngZone) {
+bool isInNgZone(NgZone ngZone) => isZoneInNgZone(ngZone, Zone.current);
+
+/// Whether [zone] is [ngZone]'s inner zone or one of its descendants (see
+/// [isInNgZone]), e.g. the zone a timer is created in, as given to a parent
+/// zone's `createTimer` handler.
+bool isZoneInNgZone(NgZone ngZone, Zone zone) {
   if (ngZone is! _AngularZone) return false;
   final inner = ngZone._inner;
-  Zone? zone = Zone.current;
-  while (zone != null) {
-    if (identical(zone, inner)) return true;
-    zone = zone.parent;
+  Zone? current = zone;
+  while (current != null) {
+    if (identical(current, inner)) return true;
+    current = current.parent;
   }
   return false;
 }

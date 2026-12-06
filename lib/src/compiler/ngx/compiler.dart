@@ -55,7 +55,10 @@ class DeferUsage {
 /// Result of compiling a component's template and styles.
 class CompiledTemplate {
   CompiledTemplate(this.viewClass, this.ngContentSelectors, this.styles,
-      {this.externalStyles = const [], this.encapsulation});
+      {this.externalStyles = const [], this.encapsulation, this.usesWebTypes = false});
+
+  /// Whether the view code names `package:web` types (prefix `ngxw`).
+  final bool usesWebTypes;
 
   /// Name of the component view class.
   final String viewClass;
@@ -404,16 +407,19 @@ class _LibraryEmitter {
           'non_constant_identifier_names, invalid_use_of_internal_member, '
           'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code, '
           'deprecated_member_use, deprecated_member_use_from_same_package, unnecessary_null_comparison, '
-          'invalid_null_aware_operator, invalid_use_of_visible_for_testing_member, '
+          'invalid_null_aware_operator, dead_null_aware_expression, invalid_use_of_visible_for_testing_member, '
           'invalid_use_of_protected_member')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
     // Copy the source library's imports verbatim so every type and token
-    // written by the user resolves identically in generated code.
+    // written by the user resolves identically in generated code. Their
+    // metadata is not: without a `library` directive, the annotations of the
+    // first import are the library's (`@TestOn(...)`).
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.import) continue;
-      out.line(lib.source.substring(d.offset, d.end).trim());
+      final start = d.annotations.isEmpty ? d.offset : d.annotations.last.end;
+      out.line(lib.source.substring(start, d.end).trim());
     }
     final gen = _generatedImports.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     for (final g in gen) {
@@ -423,6 +429,9 @@ class _LibraryEmitter {
       out.line("import '${g.key}' deferred as ${g.value};");
     }
     if (_usesCompat) out.line("import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;");
+    // AngularDart on package:web: typed element references (the library
+    // imports package:web itself).
+    if (_usesWebTypes) out.line("import 'package:web/web.dart' as ngxw;");
     for (final g in _scopeImports.entries) {
       out.line("import '${g.key}' as ${g.value};");
     }
@@ -481,6 +490,8 @@ class _LibraryEmitter {
         return '$_ngxc.hostElement(${d.optional ? 'optional: true' : ''})';
       case CompatDependencyKind.componentLoader when directive:
         return '$_ngxc.ComponentLoader.forContainer(ngx.inject(ngx.ViewContainerRef))';
+      case CompatDependencyKind.injector:
+        return '$_ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector${opts.isEmpty ? '' : ', ${opts.join(', ')}'}))';
       default:
         break;
     }
@@ -497,6 +508,9 @@ class _LibraryEmitter {
 
   /// Whether the generated library imports the AngularDart runtime.
   bool _usesCompat = false;
+
+  /// Whether the generated code names `package:web` types (prefix `ngxw`).
+  bool _usesWebTypes = false;
 
   /// Prefix of the AngularDart runtime (`package:ngx_next/src/compat/core/runtime.dart`).
   String get _ngxc {
@@ -843,6 +857,8 @@ class _LibraryEmitter {
     _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
+    // The host bindings of AngularDart directives use the AngularDart runtime.
+    if (hostBindings != null && m.isCompat) _usesCompat = true;
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
     _emitTypeCtor(m, w);
@@ -879,11 +895,7 @@ class _LibraryEmitter {
   void _emitDebugInfo(DirectiveMeta m, CodeWriter w) {
     final unit = m.sourceUnit;
     final line = '\n'.allMatches(unit.source.substring(0, m.classInfo.nameOffset)).length + 1;
-    // `package:` URIs for lib/; files elsewhere (test/, benchmark/, bin/)
-    // are relative to their package root: no absolute local paths.
-    final filePath = unit.uri.scheme == 'file'
-        ? program.packages.packageRelativePath(unit.uri) ?? unit.uri.pathSegments.last
-        : unit.uri.toString();
+    final filePath = _sourcePath(unit.uri);
     w.line('const _${m.name}\$debugInfo = ngx.ClassDebugInfo(className: ${_str(m.name)}, '
         'filePath: ${_str(filePath)}, lineNumber: $line, properties: _${m.name}\$debugProps);');
     final props = <String, ({bool read, bool write, bool getter})>{};
@@ -965,6 +977,7 @@ class _LibraryEmitter {
     final scope = _scopeOf(m);
     final id = componentId(m);
     final compiled = compiler.templates.compileComponent(m, id, scope, w, diagnostics);
+    if (compiled.usesWebTypes) _usesWebTypes = true;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
@@ -1009,7 +1022,14 @@ class _LibraryEmitter {
 
   /// The component id, computed like Angular's `getComponentId` (see
   /// [computeComponentId]).
-  String componentId(ComponentMeta m) => computeComponentId(m);
+  String componentId(ComponentMeta m) =>
+      computeComponentId(m, classIdentity: m.isCompat ? '${_sourcePath(m.sourceUnit.uri)}#${m.name}' : null);
+
+  /// The path of [uri] in generated code: `package:` URIs for lib/, paths
+  /// relative to the package root for files elsewhere (test/, benchmark/,
+  /// bin/): no absolute local paths.
+  String _sourcePath(Uri uri) =>
+      uri.scheme == 'file' ? program.packages.packageRelativePath(uri) ?? uri.pathSegments.last : uri.toString();
 
   static (String?, String)? _identifierOf(ConstExpr e) {
     if (e is Identifier) return (e.prefix, e.name);

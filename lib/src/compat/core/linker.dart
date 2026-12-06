@@ -85,12 +85,12 @@ extension type ViewContainerRef(core.ViewContainerRef _container) implements cor
   /// The view at [index].
   ViewRef get(int index) => ViewRef(_container.get(index)!);
 
-  Injector get injector => Injector(_container.injector);
+  Injector get injector => compatInjector(_container.injector);
 
   /// The anchor element of the container.
   ElementRef get element => ElementRef(_container.element);
 
-  Injector get parentInjector => Injector(_container.parentInjector);
+  Injector get parentInjector => compatInjector(_container.parentInjector);
 
   /// Creates a view of [templateRef] and inserts it at [index] (the end
   /// when negative).
@@ -106,11 +106,13 @@ extension type ViewContainerRef(core.ViewContainerRef _container) implements cor
   ComponentRef<T> createComponent<T extends Object>(
     ComponentFactory<T> componentFactory, [
     int index = -1,
-    core.Injector? injector,
+    Injector? injector,
     List<List<Object>>? projectableNodes,
   ]) =>
       ComponentRef<T>(_container.createComponent<T>(componentFactory.def,
-          index: _index(index), injector: injector, projectableNodes: projectableNodes));
+          index: _index(index),
+          injector: injector == null ? null : ngxInjector(injector),
+          projectableNodes: projectableNodes));
 
   ViewRef insert(core.ViewRef viewRef, [int index = -1]) => ViewRef(_container.insert(viewRef, _index(index)));
 
@@ -120,14 +122,14 @@ extension type ViewContainerRef(core.ViewContainerRef _container) implements cor
 
   ViewRef detach([int index = -1]) => ViewRef(_container.detach(_index(index))!);
 
-  ComponentRef<T> loadNextTo<T extends Object>(ComponentFactory<T> component, {core.Injector? injector}) =>
+  ComponentRef<T> loadNextTo<T extends Object>(ComponentFactory<T> component, {Injector? injector}) =>
       createComponent(component, length, injector ?? this.injector);
 
   ComponentRef<T> loadNextToLocation<T extends Object>(ComponentFactory<T> component, ViewContainerRef location,
-          {core.Injector? injector}) =>
+          {Injector? injector}) =>
       location.createComponent(component, location.length, injector ?? location.injector);
 
-  ComponentRef<T> loadDetached<T extends Object>(ComponentFactory<T> component, {core.Injector? injector}) =>
+  ComponentRef<T> loadDetached<T extends Object>(ComponentFactory<T> component, {Injector? injector}) =>
       component.create(injector ?? this.injector);
 }
 
@@ -147,11 +149,11 @@ class ComponentLoader {
 
   /// Creates [component] detached from any view: append
   /// `ref.location` to the document yourself.
-  ComponentRef<T> loadDetached<T extends Object>(ComponentFactory<T> component, {core.Injector? injector}) =>
-      component.create(injector ?? Injector.empty());
+  ComponentRef<T> loadDetached<T extends Object>(ComponentFactory<T> component, {Injector? injector}) =>
+      component.create(injector ?? const Injector.empty());
 
   /// Creates [component] next to the element of the injecting directive.
-  ComponentRef<T> loadNextTo<T extends Object>(ComponentFactory<T> component, {core.Injector? injector}) {
+  ComponentRef<T> loadNextTo<T extends Object>(ComponentFactory<T> component, {Injector? injector}) {
     final container = _container;
     if (container == null) {
       throw UnsupportedError('loadNextTo: this ComponentLoader was not injected by a directive or component');
@@ -161,7 +163,7 @@ class ComponentLoader {
 
   /// Creates [component] at the end of [location].
   ComponentRef<T> loadNextToLocation<T extends Object>(ComponentFactory<T> component, ViewContainerRef location,
-          {core.Injector? injector}) =>
+          {Injector? injector}) =>
       location.createComponent(component, location.length, injector ?? location.injector);
 }
 
@@ -170,25 +172,30 @@ extension type ComponentRef<C extends Object>(core.ComponentRef<C> _ref) impleme
   /// The host element.
   dynamic get location => _ref.hostElement;
 
-  Injector get injector => Injector(_ref.injector);
+  Injector get injector => compatInjector(_ref.injector);
 
   /// Runs [run] on the instance in the application zone, then calls
   /// `ngAfterChanges` and marks the component for check (ngdart
   /// `ComponentRef.update`).
-  void update(void Function(C instance) run) {
-    void body() {
-      final component = _ref.instance;
-      run(component);
-      if (component is AfterChanges) component.ngAfterChanges();
-      _ref.hostView.markForCheck();
-    }
+  void update(void Function(C instance) run) => updateComponent<C>(_ref, run);
+}
 
-    final zone = _ref.injector.get<NgZone?>(NgZone, optional: true);
-    if (zone == null) {
-      body();
-    } else {
-      zone.runGuarded(body);
-    }
+/// ngdart's `ComponentRef.update` on any component: runs [run] on the
+/// instance of [ref] in the application zone (guarded: errors go to the
+/// zone), then calls `ngAfterChanges` and marks the component for check.
+void updateComponent<C>(core.ComponentRef<C> ref, void Function(C instance) run) {
+  void body() {
+    final component = ref.instance;
+    run(component);
+    if (component is AfterChanges) component.ngAfterChanges();
+    ref.hostView.markForCheck();
+  }
+
+  final zone = ref.injector.get<NgZone?>(NgZone, optional: true);
+  if (zone == null) {
+    body();
+  } else {
+    zone.runGuarded(body);
   }
 }
 
@@ -197,6 +204,20 @@ extension type ComponentRef<C extends Object>(core.ComponentRef<C> _ref) impleme
 /// component's view is attached to the application, so application ticks
 /// check it, until it is destroyed.
 ComponentRef<T> createDetachedComponent<T extends Object>(
+    ComponentFactory<T> factory, core.Injector injector, List<List<Object>>? projectableNodes) {
+  final (ref, rootView) = createUnattachedComponent(factory, injector, projectableNodes);
+  final app = injector.get<ApplicationRef?>(ApplicationRef, optional: true);
+  if (app != null) {
+    app.attachView(rootView);
+    ref.onDestroy(() => app.detachView(rootView));
+  }
+  return ref;
+}
+
+/// Creates the component of [factory] like [createDetachedComponent], without
+/// attaching its root view (which runs its lifecycle hooks and host
+/// bindings) to the application: the caller attaches it.
+(ComponentRef<T>, core.View rootView) createUnattachedComponent<T extends Object>(
     ComponentFactory<T> factory, core.Injector injector, List<List<Object>>? projectableNodes) {
   final renderer = injector.get<Renderer>(Renderer);
   final app = injector.get<ApplicationRef?>(ApplicationRef, optional: true);
@@ -211,11 +232,7 @@ ComponentRef<T> createDetachedComponent<T extends Object>(
       errorHandler: app?.errorHandler,
       scheduler: app?.scheduler,
       createRootView: (ref) => rootView = core.ComponentHostView(ref, null));
-  if (app != null) {
-    app.attachView(rootView);
-    ref.onDestroy(() => app.detachView(rootView));
-  }
-  return ComponentRef<T>(ref);
+  return (ComponentRef<T>(ref), rootView);
 }
 
 String _tagFromSelector(String selector) {

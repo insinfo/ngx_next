@@ -64,9 +64,10 @@ class Directive {
   final String? exportAs;
 
   /// Whether the directive can be injected by descendants in other views.
-  // TODO(compat): not enforced: `Visibility.local` directives are injectable
-  // like `Visibility.all` ones (the compiler records it as
-  // `DirectiveMeta.visibilityAll`, the element injectors do not use it yet).
+  /// With [Visibility.local] (the default), only the directives of the
+  /// template declaring its element (and of the same element) can inject it,
+  /// not those of other templates (a component's view) nor lookups through
+  /// an `Injector`.
   final Visibility visibility;
 }
 

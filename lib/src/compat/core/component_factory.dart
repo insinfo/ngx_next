@@ -11,7 +11,7 @@
 // through `ViewContainerRef.createComponent(factory.def)`.
 library;
 
-import '../../core/di/injector.dart' show Injector;
+import 'di.dart' show Injector, ngxInjector;
 import '../../core/view/view.dart' show ComponentDef;
 import 'linker.dart' show ComponentRef, createDetachedComponent;
 
@@ -34,7 +34,7 @@ class ComponentFactory<T extends Object> {
   /// Its view is attached to the application (checked by its ticks) until
   /// the component is destroyed.
   ComponentRef<T> create(Injector injector, [List<List<Object>>? projectableNodes]) =>
-      createDetachedComponent<T>(this, injector, projectableNodes);
+      createDetachedComponent<T>(this, ngxInjector(injector), projectableNodes);
 
   /// Factories of the same component are equal (the router caches
   /// components by factory).

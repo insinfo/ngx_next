@@ -5,6 +5,7 @@
 export 'src/equality.dart';
 export 'src/functions.dart';
 export 'src/iterable_extensions.dart';
+export 'src/priority_queue.dart';
 export 'src/queue_list.dart';
 export 'src/unmodifiable_wrappers.dart';
 export 'src/wrappers.dart';
