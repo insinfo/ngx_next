@@ -87,6 +87,17 @@ class NgForOf<T, U extends Iterable<T>> implements DoCheck {
     if (value != null) _template = value;
   }
 
+  /// Asserts the correct type of the context for the template that `NgForOf`
+  /// will render.
+  ///
+  /// The presence of this method is a signal to the template type checking
+  /// of the ngx compiler that the `NgForOf` structural directive renders its
+  /// template with a specific context type: generated views read the
+  /// template's variables (`let item`, `let i = index`) from its result,
+  /// typed by the type arguments inferred from `[ngForOf]`.
+  static NgForOfContext<T, U> ngTemplateContextGuard<T, U extends Iterable<T>>(NgForOf<T, U> dir, Object? ctx) =>
+      ctx as NgForOfContext<T, U>;
+
   /// Applies the changes when needed.
   @override
   void ngDoCheck() {
