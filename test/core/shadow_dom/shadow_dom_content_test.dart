@@ -13,7 +13,7 @@
 // it should append it to the host element.
 @Tags(['known-bug'])
 library;
-import 'package:ngx_next/core.dart';
+
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
