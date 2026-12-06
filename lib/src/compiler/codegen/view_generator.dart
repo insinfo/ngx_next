@@ -1770,7 +1770,12 @@ class _View {
     }
     final injector = host.injector!;
     beforeDirectives?.call(injector);
-    if (component == null) {
+    // The only directive of an element: registered and created by one call.
+    final single = component == null &&
+        directives.length == 1 &&
+        host.typeCtorSites[directives.single] == null &&
+        _localDirectiveTokens(directives) == null;
+    if (component == null && !single) {
       final local = _localDirectiveTokens(directives);
       if (local != null) create.line('$injector.localDirectiveTokens = $local;');
       for (final d in directives) {
@@ -1781,7 +1786,10 @@ class _View {
     for (final d in directives) {
       final df = next('_d');
       final site = host.typeCtorSites[d];
-      if (site == null) {
+      if (single) {
+        fields.add('late final ${d.classType} $df;');
+        create.line('$df = $injector.createDirective(${d.classRef}, ${d.defRef});');
+      } else if (site == null) {
         fields.add('late final ${d.classType} $df;');
         create.line('$df = $injector.directive<${d.classType}>(${d.classRef});');
       } else {
@@ -1797,9 +1805,11 @@ class _View {
         // AngularDart: the directives of a <template> have no host bindings
         // nor host listeners (ngcompiler binds neither on embedded
         // templates).
-        final hostBindings =
-            embeddedTemplate && comp.meta.isCompat ? '' : ', ${d.defRef}.hostBindings?.call()';
-        create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this$hostBindings));');
+        if (embeddedTemplate && comp.meta.isCompat) {
+          create.line('addDirective($refField = ngx.DirectiveRef($df, $native, this));');
+        } else {
+          create.line('$refField = addDirectiveRef($df, $native, ${d.defRef});');
+        }
       }
       host.directiveFields[d] = (df, refField);
     }

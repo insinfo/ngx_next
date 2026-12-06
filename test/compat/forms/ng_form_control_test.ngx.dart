@@ -65,9 +65,8 @@ final class _NgFormControlTestView extends ngx.ComponentView<NgFormControlTest> 
     final e3 = appendElementWithAttributes(nr, host, 'div', const ['ngForm', '']);
     _i5 = ngx.NodeInjector(injector, e3, renderer: r, view: this, providers: _np4)..attributes = const {'ngForm': ''};
     addCleanup(_i5.destroy);
-    _i5.registerDirectiveFactory(_ngx5.NgForm, _ngx5.NgFormNgDef.factory, _ngx5.NgFormNgDef);
-    _d6 = _i5.directive<_ngx5.NgForm>(_ngx5.NgForm);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e3, this, _ngx5.NgFormNgDef.hostBindings?.call()));
+    _d6 = _i5.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
+    _dr7 = addDirectiveRef(_d6, e3, _ngx5.NgFormNgDef);
     final e8 = appendElementWithAttributes(nr, e3, 'input', const ['required', '']);
     _i10 = ngx.NodeInjector(_i5, e8, renderer: r, view: this, providers: _np9)..attributes = const {'required': ''};
     addCleanup(_i10.destroy);
@@ -75,9 +74,9 @@ final class _NgFormControlTestView extends ngx.ComponentView<NgFormControlTest> 
     _i10.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i10.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
     _d11 = _i10.directive<_ngx2.NgFormControl>(_ngx2.NgFormControl);
-    addDirective(_dr12 = ngx.DirectiveRef(_d11, e8, this, _ngx2.NgFormControlNgDef.hostBindings?.call()));
+    _dr12 = addDirectiveRef(_d11, e8, _ngx2.NgFormControlNgDef);
     _d13 = _i10.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr14 = ngx.DirectiveRef(_d13, e8, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr14 = addDirectiveRef(_d13, e8, _ngx8.DefaultValueAccessorNgDef);
     _d15 = _i10.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r1 = _d11;
     _r2 = r.elementHandle(e8);
@@ -177,9 +176,8 @@ final class _NgFormControlInitTestView extends ngx.ComponentView<NgFormControlIn
     final e1 = appendElementWithAttributes(nr, host, 'div', const ['ngForm', '']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'ngForm': ''};
     addCleanup(_i3.destroy);
-    _i3.registerDirectiveFactory(_ngx5.NgForm, _ngx5.NgFormNgDef.factory, _ngx5.NgFormNgDef);
-    _d4 = _i3.directive<_ngx5.NgForm>(_ngx5.NgForm);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e1, this, _ngx5.NgFormNgDef.hostBindings?.call()));
+    _d4 = _i3.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
+    _dr5 = addDirectiveRef(_d4, e1, _ngx5.NgFormNgDef);
     final e6 = appendElementWithAttributes(nr, e1, 'input', const ['ngModel', 'Test', 'dummy', '']);
     _i8 = ngx.NodeInjector(_i3, e6, renderer: r, view: this, providers: _np7)..attributes = const {'ngModel': 'Test', 'dummy': ''};
     addCleanup(_i8.destroy);
@@ -187,9 +185,9 @@ final class _NgFormControlInitTestView extends ngx.ComponentView<NgFormControlIn
     _i8.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i8.registerDirectiveFactory(DummyControlValueAccessor, DummyControlValueAccessorNgDef.factory, DummyControlValueAccessorNgDef);
     _d9 = _i8.directive<_ngx2.NgFormControl>(_ngx2.NgFormControl);
-    addDirective(_dr10 = ngx.DirectiveRef(_d9, e6, this, _ngx2.NgFormControlNgDef.hostBindings?.call()));
+    _dr10 = addDirectiveRef(_d9, e6, _ngx2.NgFormControlNgDef);
     _d11 = _i8.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr12 = ngx.DirectiveRef(_d11, e6, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr12 = addDirectiveRef(_d11, e6, _ngx8.DefaultValueAccessorNgDef);
     _d13 = _i8.directive<DummyControlValueAccessor>(DummyControlValueAccessor);
     _d9.model = 'Test';
     _dr10.recordChange('model', null, 'Test');

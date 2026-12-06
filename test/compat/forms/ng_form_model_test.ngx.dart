@@ -104,9 +104,8 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     final e5 = appendElement(nr, host, 'div');
     _i7 = ngx.NodeInjector(injector, e5, renderer: r, view: this, providers: _np6);
     addCleanup(_i7.destroy);
-    _i7.registerDirectiveFactory(_ngx4.NgFormModel, _ngx4.NgFormModelNgDef.factory, _ngx4.NgFormModelNgDef);
-    _d8 = _i7.directive<_ngx4.NgFormModel>(_ngx4.NgFormModel);
-    addDirective(_dr9 = ngx.DirectiveRef(_d8, e5, this, _ngx4.NgFormModelNgDef.hostBindings?.call()));
+    _d8 = _i7.createDirective(_ngx4.NgFormModel, _ngx4.NgFormModelNgDef);
+    _dr9 = addDirectiveRef(_d8, e5, _ngx4.NgFormModelNgDef);
     _r3 = _d8;
     final a12 = nr.createComment('');
     nr.appendChild(e5, a12);
@@ -124,7 +123,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     _i22.registerDirectiveFactory(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef.factory, _ngx1.NgControlGroupNgDef);
     _i22.registerDirectiveFactory(MatchingPasswordsValidator, MatchingPasswordsValidatorNgDef.factory, MatchingPasswordsValidatorNgDef);
     _d23 = _i22.directive<_ngx1.NgControlGroup>(_ngx1.NgControlGroup);
-    addDirective(_dr24 = ngx.DirectiveRef(_d23, e20, this, _ngx1.NgControlGroupNgDef.hostBindings?.call()));
+    _dr24 = addDirectiveRef(_d23, e20, _ngx1.NgControlGroupNgDef);
     _d25 = _i22.directive<MatchingPasswordsValidator>(MatchingPasswordsValidator);
     _r4 = _d23;
     _tpl13.queries = [_vq1];
@@ -208,9 +207,9 @@ final class _NgFormModelTestTemplate0 extends ngx.TemplateView<_NgFormModelTestV
     _i4.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
     _i4.registerDirectiveFactory(DummyControlValueAccessor, DummyControlValueAccessorNgDef.factory, DummyControlValueAccessorNgDef);
     _d5 = _i4.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
-    addDirective(_dr6 = ngx.DirectiveRef(_d5, e2, this, _ngx0.NgControlNameNgDef.hostBindings?.call()));
+    _dr6 = addDirectiveRef(_d5, e2, _ngx0.NgControlNameNgDef);
     _d7 = _i4.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr8 = ngx.DirectiveRef(_d7, e2, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr8 = addDirectiveRef(_d7, e2, _ngx8.DefaultValueAccessorNgDef);
     _d9 = _i4.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _d10 = _i4.directive<DummyControlValueAccessor>(DummyControlValueAccessor);
     _r0 = _d5;

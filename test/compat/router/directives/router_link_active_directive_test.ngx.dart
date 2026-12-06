@@ -52,9 +52,9 @@ final class _TestRouterLinkActiveView extends ngx.ComponentView<TestRouterLinkAc
     _i1.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
     _i1.registerDirectiveFactory(_ngx1.RouterLinkActive, _ngx1.RouterLinkActiveNgDef.factory, _ngx1.RouterLinkActiveNgDef);
     _d2 = _i1.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterLinkNgDef);
     _d4 = _i1.directive<_ngx1.RouterLinkActive>(_ngx1.RouterLinkActive);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e0, this, _ngx1.RouterLinkActiveNgDef.hostBindings?.call()));
+    _dr5 = addDirectiveRef(_d4, e0, _ngx1.RouterLinkActiveNgDef);
     _d4.routerLinkActive = 'active-link';
     _cq8 = _ngx1.RouterLinkActiveNgDef.createContentQuery!(0, _d4, _qc0, this);
     addCleanup(_cq8.destroy);

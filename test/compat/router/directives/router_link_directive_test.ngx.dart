@@ -39,9 +39,8 @@ final class _TestRouterLinkView extends ngx.ComponentView<TestRouterLink> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'a');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
-    _d2 = _i1.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterLinkNgDef);
   }
 
   @override
@@ -94,9 +93,8 @@ final class _TestRouterLinkKeyPressView extends ngx.ComponentView<TestRouterLink
     final host = hostElement;
     final e0 = appendElement(nr, host, 'div');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
-    _d2 = _i1.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterLinkNgDef);
   }
 
   @override
@@ -149,9 +147,8 @@ final class _TestRouterLinkWithTargetView extends ngx.ComponentView<TestRouterLi
     final host = hostElement;
     final e0 = appendElementWithAttributes(nr, host, 'a', const ['target', '_parent']);
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'target': '_parent'};
-    _i1.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
-    _d2 = _i1.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterLinkNgDef);
     listen(e0, 'click', ($event) => ctx.onClick($event));
   }
 

@@ -55,16 +55,14 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     addCleanup(_vq0.destroy);
     final e2 = appendElement(nr, host, 'a');
     _i3 = ngx.NodeInjector(injector, e2, renderer: r, view: this);
-    _i3.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
-    _d4 = _i3.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e2, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _d4 = _i3.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
+    _dr5 = addDirectiveRef(_d4, e2, _ngx0.RouterLinkNgDef);
     _r1 = r.elementHandle(e2);
     _qn8 = e2;
     final e9 = appendElement(nr, host, 'router-outlet');
     _i10 = ngx.NodeInjector(injector, e9, renderer: r, view: this);
-    _i10.registerDirectiveFactory(_ngx1.RouterOutlet, _ngx1.RouterOutletNgDef.factory, _ngx1.RouterOutletNgDef);
-    _d11 = _i10.directive<_ngx1.RouterOutlet>(_ngx1.RouterOutlet);
-    addDirective(_dr12 = ngx.DirectiveRef(_d11, e9, this, _ngx1.RouterOutletNgDef.hostBindings?.call()));
+    _d11 = _i10.createDirective(_ngx1.RouterOutlet, _ngx1.RouterOutletNgDef);
+    _dr12 = addDirectiveRef(_d11, e9, _ngx1.RouterOutletNgDef);
     _vq0.setDirty();
   }
 

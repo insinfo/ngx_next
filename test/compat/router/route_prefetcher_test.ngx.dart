@@ -41,9 +41,8 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -127,9 +126,8 @@ final class _BarComponentView extends ngx.ComponentView<BarComponent> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -183,9 +181,8 @@ final class _FooComponentView extends ngx.ComponentView<FooComponent> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
