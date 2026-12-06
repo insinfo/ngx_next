@@ -64,9 +64,8 @@ final class _NgModelTestView extends ngx.ComponentView<NgModelTest> {
     final e2 = appendElementWithAttributes(nr, host, 'div', const ['ngForm', '']);
     _i4 = ngx.NodeInjector(injector, e2, renderer: r, view: this, providers: _np3)..attributes = const {'ngForm': ''};
     addCleanup(_i4.destroy);
-    _i4.registerDirectiveFactory(_ngx5.NgForm, _ngx5.NgFormNgDef.factory, _ngx5.NgFormNgDef);
-    _d5 = _i4.directive<_ngx5.NgForm>(_ngx5.NgForm);
-    addDirective(_dr6 = ngx.DirectiveRef(_d5, e2, this, _ngx5.NgFormNgDef.hostBindings?.call()));
+    _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
+    _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     final e7 = appendElementWithAttributes(nr, e2, 'input', const ['required', '']);
     _i9 = ngx.NodeInjector(_i4, e7, renderer: r, view: this, providers: _np8)..attributes = const {'required': ''};
     addCleanup(_i9.destroy);
@@ -74,9 +73,9 @@ final class _NgModelTestView extends ngx.ComponentView<NgModelTest> {
     _i9.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i9.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
     _d10 = _i9.directive<_ngx3.NgModel>(_ngx3.NgModel);
-    addDirective(_dr11 = ngx.DirectiveRef(_d10, e7, this, _ngx3.NgModelNgDef.hostBindings?.call()));
+    _dr11 = addDirectiveRef(_d10, e7, _ngx3.NgModelNgDef);
     _d12 = _i9.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr13 = ngx.DirectiveRef(_d12, e7, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr13 = addDirectiveRef(_d12, e7, _ngx8.DefaultValueAccessorNgDef);
     _d14 = _i9.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r1 = _d10;
     _d14.required = '';
@@ -142,7 +141,7 @@ final class _NgModelWithCheckBindingTestView extends ngx.ComponentView<NgModelWi
     final e0 = appendElement(nr, host, 'custom-editor-with-ng-model');
     _cmp2 = createChildComponent(CustomEditorWithNgModelSupportNgDef, e0, injector, registerDirectives: (i) { i.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef); }, nodeProviders: _np1);
     _d3 = _cmp2.injector.directive<_ngx3.NgModel>(_ngx3.NgModel);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e0, this, _ngx3.NgModelNgDef.hostBindings?.call()));
+    _dr4 = addDirectiveRef(_d3, e0, _ngx3.NgModelNgDef);
     final sub7 = _d3.update.listen(outputListener(e0, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub7.cancel(); });
     _cmp2.renderView();
@@ -214,7 +213,7 @@ final class _NgModelWithNgDisabledTestComponentView extends ngx.ComponentView<Ng
     final e2 = appendElement(nr, host, 'custom-editor-with-ng-model');
     _cmp4 = createChildComponent(CustomEditorWithNgModelSupportNgDef, e2, injector, registerDirectives: (i) { i.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef); }, nodeProviders: _np3);
     _d5 = _cmp4.injector.directive<_ngx3.NgModel>(_ngx3.NgModel);
-    addDirective(_dr6 = ngx.DirectiveRef(_d5, e2, this, _ngx3.NgModelNgDef.hostBindings?.call()));
+    _dr6 = addDirectiveRef(_d5, e2, _ngx3.NgModelNgDef);
     _r1 = _cmp4.instance;
     final sub11 = _d5.update.listen(outputListener(e2, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub11.cancel(); });
@@ -324,9 +323,9 @@ final class _NgModelWithCheckBindingDirectiveTestView extends ngx.ComponentView<
     _i2.registerDirectiveFactory(CustomEditorDirective, CustomEditorDirectiveNgDef.factory, CustomEditorDirectiveNgDef);
     _i2.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef);
     _d3 = _i2.directive<CustomEditorDirective>(CustomEditorDirective);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e0, this, CustomEditorDirectiveNgDef.hostBindings?.call()));
+    _dr4 = addDirectiveRef(_d3, e0, CustomEditorDirectiveNgDef);
     _d5 = _i2.directive<_ngx3.NgModel>(_ngx3.NgModel);
-    addDirective(_dr6 = ngx.DirectiveRef(_d5, e0, this, _ngx3.NgModelNgDef.hostBindings?.call()));
+    _dr6 = addDirectiveRef(_d5, e0, _ngx3.NgModelNgDef);
     final sub9 = _d5.update.listen(outputListener(e0, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub9.cancel(); });
   }
@@ -402,9 +401,9 @@ final class _NgModelWithNgDisabledDirectiveTestView extends ngx.ComponentView<Ng
     _i3.registerDirectiveFactory(CustomEditorDirective, CustomEditorDirectiveNgDef.factory, CustomEditorDirectiveNgDef);
     _i3.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef);
     _d4 = _i3.directive<CustomEditorDirective>(CustomEditorDirective);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e1, this, CustomEditorDirectiveNgDef.hostBindings?.call()));
+    _dr5 = addDirectiveRef(_d4, e1, CustomEditorDirectiveNgDef);
     _d6 = _i3.directive<_ngx3.NgModel>(_ngx3.NgModel);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e1, this, _ngx3.NgModelNgDef.hostBindings?.call()));
+    _dr7 = addDirectiveRef(_d6, e1, _ngx3.NgModelNgDef);
     final sub12 = _d6.update.listen(outputListener(e1, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub12.cancel(); });
     _vq0.setDirty();

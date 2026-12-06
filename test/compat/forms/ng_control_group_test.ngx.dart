@@ -71,15 +71,13 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     final e3 = appendElement(nr, host, 'div');
     _i5 = ngx.NodeInjector(injector, e3, renderer: r, view: this, providers: _np4);
     addCleanup(_i5.destroy);
-    _i5.registerDirectiveFactory(_ngx4.NgFormModel, _ngx4.NgFormModelNgDef.factory, _ngx4.NgFormModelNgDef);
-    _d6 = _i5.directive<_ngx4.NgFormModel>(_ngx4.NgFormModel);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e3, this, _ngx4.NgFormModelNgDef.hostBindings?.call()));
+    _d6 = _i5.createDirective(_ngx4.NgFormModel, _ngx4.NgFormModelNgDef);
+    _dr7 = addDirectiveRef(_d6, e3, _ngx4.NgFormModelNgDef);
     final e10 = appendElement(nr, e3, 'div');
     _i12 = ngx.NodeInjector(_i5, e10, renderer: r, view: this, providers: _np11);
     addCleanup(_i12.destroy);
-    _i12.registerDirectiveFactory(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef.factory, _ngx1.NgControlGroupNgDef);
-    _d13 = _i12.directive<_ngx1.NgControlGroup>(_ngx1.NgControlGroup);
-    addDirective(_dr14 = ngx.DirectiveRef(_d13, e10, this, _ngx1.NgControlGroupNgDef.hostBindings?.call()));
+    _d13 = _i12.createDirective(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef);
+    _dr14 = addDirectiveRef(_d13, e10, _ngx1.NgControlGroupNgDef);
     _r1 = _d13;
     final e19 = appendElement(nr, e10, 'input');
     _i21 = ngx.NodeInjector(_i12, e19, renderer: r, view: this, providers: _np20);
@@ -87,9 +85,9 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     _i21.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i21.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d22 = _i21.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
-    addDirective(_dr23 = ngx.DirectiveRef(_d22, e19, this, _ngx0.NgControlNameNgDef.hostBindings?.call()));
+    _dr23 = addDirectiveRef(_d22, e19, _ngx0.NgControlNameNgDef);
     _d24 = _i21.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr25 = ngx.DirectiveRef(_d24, e19, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr25 = addDirectiveRef(_d24, e19, _ngx8.DefaultValueAccessorNgDef);
     _r2 = r.elementHandle(e19);
     _vq0.setDirty();
   }

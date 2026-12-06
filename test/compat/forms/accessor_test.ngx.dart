@@ -61,9 +61,9 @@ final class _AccessorTestComponentView extends ngx.ComponentView<AccessorTestCom
     _i3.registerDirectiveFactory(IntValueAccessor, IntValueAccessorNgDef.factory, IntValueAccessorNgDef);
     _i3.registerDirectiveFactory(_ngx0.NgModel, _ngx0.NgModelNgDef.factory, _ngx0.NgModelNgDef);
     _d4 = _i3.directive<IntValueAccessor>(IntValueAccessor);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e1, this, IntValueAccessorNgDef.hostBindings?.call()));
+    _dr5 = addDirectiveRef(_d4, e1, IntValueAccessorNgDef);
     _d6 = _i3.directive<_ngx0.NgModel>(_ngx0.NgModel);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e1, this, _ngx0.NgModelNgDef.hostBindings?.call()));
+    _dr7 = addDirectiveRef(_d6, e1, _ngx0.NgModelNgDef);
     final sub10 = _d6.update.listen(outputListener(e1, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub10.cancel(); });
     _vq0.setDirty();

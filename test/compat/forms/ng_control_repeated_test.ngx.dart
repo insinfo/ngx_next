@@ -71,9 +71,8 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final e0 = appendElement(nr, host, 'form');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
     addCleanup(_i2.destroy);
-    _i2.registerDirectiveFactory(_ngx5.NgForm, _ngx5.NgFormNgDef.factory, _ngx5.NgFormNgDef);
-    _d3 = _i2.directive<_ngx5.NgForm>(_ngx5.NgForm);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e0, this, _ngx5.NgFormNgDef.hostBindings?.call()));
+    _d3 = _i2.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
+    _dr4 = addDirectiveRef(_d3, e0, _ngx5.NgFormNgDef);
     final a5 = nr.createComment('');
     nr.appendChild(e0, a5);
     _i8 = ngx.NodeInjector(_i2, a5, renderer: r, view: this)..attributes = const {'ngFor': ''};
@@ -84,7 +83,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     _tpl6.declarationContainer = _i8.viewContainer;
     _i8.registerDirectiveFactory(_ngx13.NgForOf, _tc7, _ngx13.NgForOfNgDef);
     _d10;
-    addDirective(_dr11 = ngx.DirectiveRef(_d10, a5, this, _ngx13.NgForOfNgDef.hostBindings?.call()));
+    _dr11 = addDirectiveRef(_d10, a5, _ngx13.NgForOfNgDef);
   }
 
   @override
@@ -134,9 +133,9 @@ final class _AppComponentTemplate0 extends ngx.TemplateView<_AppComponentView, O
     _i2.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i2.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d3 = _i2.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e0, this, _ngx0.NgControlNameNgDef.hostBindings?.call()));
+    _dr4 = addDirectiveRef(_d3, e0, _ngx0.NgControlNameNgDef);
     _d5 = _i2.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr6 = ngx.DirectiveRef(_d5, e0, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr6 = addDirectiveRef(_d5, e0, _ngx8.DefaultValueAccessorNgDef);
     _e11 = e0;
   }
 

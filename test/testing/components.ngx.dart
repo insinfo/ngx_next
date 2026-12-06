@@ -204,9 +204,8 @@ final class _ComponentWithPropBindingsView extends ngx.ComponentView<ComponentWi
     final host = hostElement;
     final e0 = appendElementWithAttributes(nr, host, 'div', const ['hostBindingDir', '']);
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'hostBindingDir': ''};
-    _i1.registerDirectiveFactory(HostBindingDir, HostBindingDirNgDef.factory, HostBindingDirNgDef);
-    _d2 = _i1.directive<HostBindingDir>(HostBindingDir);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, HostBindingDirNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(HostBindingDir, HostBindingDirNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, HostBindingDirNgDef);
     _e4 = e0;
     final e9 = appendElement(nr, host, 'p');
     _e10 = e9;
@@ -2102,7 +2101,7 @@ final class _DebugCmpView extends ngx.ComponentView<DebugCmp> {
     final e5 = appendElementWithAttributes(nr, host, 'greeting-cmp', const ['hostBindingDir', '']);
     _cmp6 = createChildComponent(GreetingCmpNgDef, e5, injector, registerDirectives: (i) { i.registerDirectiveFactory(HostBindingDir, HostBindingDirNgDef.factory, HostBindingDirNgDef); }, attributes: const {'hostBindingDir': ''});
     _d7 = _cmp6.injector.directive<HostBindingDir>(HostBindingDir);
-    addDirective(_dr8 = ngx.DirectiveRef(_d7, e5, this, HostBindingDirNgDef.hostBindings?.call()));
+    _dr8 = addDirectiveRef(_d7, e5, HostBindingDirNgDef);
     _cmp6.renderView();
   }
 

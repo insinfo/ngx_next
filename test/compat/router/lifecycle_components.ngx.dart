@@ -155,9 +155,8 @@ final class _ParentComponentView extends ngx.ComponentView<ParentComponent> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -212,9 +211,8 @@ final class _ReusableParentComponentView extends ngx.ComponentView<ReusableParen
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -269,9 +267,8 @@ final class _FirstParentComponentView extends ngx.ComponentView<FirstParentCompo
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -326,9 +323,8 @@ final class _SecondParentComponentView extends ngx.ComponentView<SecondParentCom
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -383,9 +379,8 @@ final class _FirstReusableParentComponentView extends ngx.ComponentView<FirstReu
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -440,9 +435,8 @@ final class _TestNavigateToSiblingView extends ngx.ComponentView<TestNavigateToS
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -498,9 +492,8 @@ final class _TestNavigateToSiblingFromReusableChildView extends ngx.ComponentVie
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -556,9 +549,8 @@ final class _TestNavigateToNestedSiblingView extends ngx.ComponentView<TestNavig
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -614,9 +606,8 @@ final class _TestNavigateToNestedSiblingWithSharedParentView extends ngx.Compone
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -672,9 +663,8 @@ final class _TestNavigateBetweenNestedRoutesView extends ngx.ComponentView<TestN
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -730,9 +720,8 @@ final class _TestNavigateBetweenNestedRoutesWithReusableParentView extends ngx.C
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -788,9 +777,8 @@ final class _TestNavigateBetweenNestedRoutesWithSameReusableParentView extends n
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -846,9 +834,8 @@ final class _TestPreventNavigationView extends ngx.ComponentView<TestPreventNavi
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override
@@ -904,9 +891,8 @@ final class _TestRedirectToSiblingView extends ngx.ComponentView<TestRedirectToS
     final host = hostElement;
     final e0 = appendElement(nr, host, 'router-outlet');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _i1.registerDirectiveFactory(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef.factory, _ngx0.RouterOutletNgDef);
-    _d2 = _i1.directive<_ngx0.RouterOutlet>(_ngx0.RouterOutlet);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, _ngx0.RouterOutletNgDef.hostBindings?.call()));
+    _d2 = _i1.createDirective(_ngx0.RouterOutlet, _ngx0.RouterOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.RouterOutletNgDef);
   }
 
   @override

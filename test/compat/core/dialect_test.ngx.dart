@@ -302,7 +302,7 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
     _i2.localDirectiveTokens = const <Object>{FlagDir};
     _i2.registerDirectiveFactory(FlagDir, FlagDirNgDef.factory, FlagDirNgDef);
     _d3 = _i2.directive<FlagDir>(FlagDir);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e1, this, FlagDirNgDef.hostBindings?.call()));
+    _dr4 = addDirectiveRef(_d3, e1, FlagDirNgDef);
     _d3.disabled = true;
     _dr4.recordChange('disabled', null, true);
     _vq0.setDirty();
@@ -775,7 +775,7 @@ final class _LogChildView extends ngx.ComponentView<LogChild> with ngxc.ViewCras
     _i1.localDirectiveTokens = const <Object>{LogDir};
     _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d2 = _i1.directive<LogDir>(LogDir);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, LogDirNgDef.hostBindings?.call()));
+    _dr3 = addDirectiveRef(_d2, e0, LogDirNgDef);
     _d2.log = 'child-view';
     _ngxCreated = true;
   }
@@ -839,19 +839,19 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
     _i1.localDirectiveTokens = const <Object>{LogDir};
     _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d2 = _i1.directive<LogDir>(LogDir);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, LogDirNgDef.hostBindings?.call()));
+    _dr3 = addDirectiveRef(_d2, e0, LogDirNgDef);
     _d2.log = 'outer';
     final e4 = appendElementWithAttributes(nr, e0, 'span', const ['log', 'inner']);
     _i5 = ngx.NodeInjector(_i1, e4, renderer: r, view: this)..attributes = const {'log': 'inner'};
     _i5.localDirectiveTokens = const <Object>{LogDir};
     _i5.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d6 = _i5.directive<LogDir>(LogDir);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e4, this, LogDirNgDef.hostBindings?.call()));
+    _dr7 = addDirectiveRef(_d6, e4, LogDirNgDef);
     _d6.log = 'inner';
     final e8 = appendElementWithAttributes(nr, e0, 'log-child', const ['log', 'host']);
     _cmp9 = createChildComponent(LogChildNgDef, e8, _i1, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{LogChild, LogDir}; i.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef); }, attributes: const {'log': 'host'});
     _d10 = _cmp9.injector.directive<LogDir>(LogDir);
-    addDirective(_dr11 = ngx.DirectiveRef(_d10, e8, this, LogDirNgDef.hostBindings?.call()));
+    _dr11 = addDirectiveRef(_d10, e8, LogDirNgDef);
     _d10.log = 'host';
     _cmp9.renderView();
     final a12 = nr.createComment('');
@@ -869,7 +869,7 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
     _i21.localDirectiveTokens = const <Object>{LogDir};
     _i21.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d22 = _i21.directive<LogDir>(LogDir);
-    addDirective(_dr23 = ngx.DirectiveRef(_d22, e20, this, LogDirNgDef.hostBindings?.call()));
+    _dr23 = addDirectiveRef(_d22, e20, LogDirNgDef);
     _d22.log = 'after';
     _ngxCreated = true;
   }
@@ -925,7 +925,7 @@ final class _DestroyOrderTemplate0 extends ngx.TemplateView<_DestroyOrderView, O
     _i1.localDirectiveTokens = const <Object>{LogDir};
     _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d2 = _i1.directive<LogDir>(LogDir);
-    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, LogDirNgDef.hostBindings?.call()));
+    _dr3 = addDirectiveRef(_d2, e0, LogDirNgDef);
     _d2.log = 'embedded';
     _ngxCreated = true;
   }
@@ -1036,7 +1036,7 @@ final class _TemplateHostBindingsView extends ngx.ComponentView<TemplateHostBind
     _i8.localDirectiveTokens = const <Object>{Marked};
     _i8.registerDirectiveFactory(Marked, MarkedNgDef.factory, MarkedNgDef);
     _d9 = _i8.directive<Marked>(Marked);
-    addDirective(_dr10 = ngx.DirectiveRef(_d9, e7, this, MarkedNgDef.hostBindings?.call()));
+    _dr10 = addDirectiveRef(_d9, e7, MarkedNgDef);
     _ngxCreated = true;
   }
   bool _ngxCreated = false;

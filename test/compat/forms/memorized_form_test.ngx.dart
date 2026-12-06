@@ -85,9 +85,8 @@ final class _TestControlComponentView extends ngx.ComponentView<TestControlCompo
     final e1 = appendElementWithAttributes(nr, host, 'div', const ['memorizedForm', '']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'memorizedForm': ''};
     addCleanup(_i3.destroy);
-    _i3.registerDirectiveFactory(_ngx0.MemorizedForm, _ngx0.MemorizedFormNgDef.factory, _ngx0.MemorizedFormNgDef);
-    _d4 = _i3.directive<_ngx0.MemorizedForm>(_ngx0.MemorizedForm);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e1, this, _ngx0.MemorizedFormNgDef.hostBindings?.call()));
+    _d4 = _i3.createDirective(_ngx0.MemorizedForm, _ngx0.MemorizedFormNgDef);
+    _dr5 = addDirectiveRef(_d4, e1, _ngx0.MemorizedFormNgDef);
     final a6 = nr.createComment('');
     nr.appendChild(e1, a6);
     _i9 = ngx.NodeInjector(_i3, a6, renderer: r, view: this);
@@ -166,9 +165,9 @@ final class _TestControlComponentTemplate0 extends ngx.TemplateView<_TestControl
     _i3.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i3.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d4 = _i3.directive<_ngx1.NgControlName>(_ngx1.NgControlName);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e1, this, _ngx1.NgControlNameNgDef.hostBindings?.call()));
+    _dr5 = addDirectiveRef(_d4, e1, _ngx1.NgControlNameNgDef);
     _d6 = _i3.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e1, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr7 = addDirectiveRef(_d6, e1, _ngx8.DefaultValueAccessorNgDef);
     _d4.name = 'one';
     _dr5.recordChange('name', null, 'one');
   }
@@ -219,9 +218,9 @@ final class _TestControlComponentTemplate1 extends ngx.TemplateView<_TestControl
     _i3.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i3.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d4 = _i3.directive<_ngx1.NgControlName>(_ngx1.NgControlName);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e1, this, _ngx1.NgControlNameNgDef.hostBindings?.call()));
+    _dr5 = addDirectiveRef(_d4, e1, _ngx1.NgControlNameNgDef);
     _d6 = _i3.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr7 = ngx.DirectiveRef(_d6, e1, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr7 = addDirectiveRef(_d6, e1, _ngx8.DefaultValueAccessorNgDef);
     _d4.name = 'two';
     _dr5.recordChange('name', null, 'two');
   }
@@ -294,9 +293,8 @@ final class _TestGroupComponentView extends ngx.ComponentView<TestGroupComponent
     final e1 = appendElementWithAttributes(nr, host, 'div', const ['memorizedForm', '']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'memorizedForm': ''};
     addCleanup(_i3.destroy);
-    _i3.registerDirectiveFactory(_ngx0.MemorizedForm, _ngx0.MemorizedFormNgDef.factory, _ngx0.MemorizedFormNgDef);
-    _d4 = _i3.directive<_ngx0.MemorizedForm>(_ngx0.MemorizedForm);
-    addDirective(_dr5 = ngx.DirectiveRef(_d4, e1, this, _ngx0.MemorizedFormNgDef.hostBindings?.call()));
+    _d4 = _i3.createDirective(_ngx0.MemorizedForm, _ngx0.MemorizedFormNgDef);
+    _dr5 = addDirectiveRef(_d4, e1, _ngx0.MemorizedFormNgDef);
     final a6 = nr.createComment('');
     nr.appendChild(e1, a6);
     _i9 = ngx.NodeInjector(_i3, a6, renderer: r, view: this);
@@ -374,9 +372,8 @@ final class _TestGroupComponentTemplate0 extends ngx.TemplateView<_TestGroupComp
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'ngControlGroup': 'one'};
     addCleanup(_i2.destroy);
-    _i2.registerDirectiveFactory(_ngx2.NgControlGroup, _ngx2.NgControlGroupNgDef.factory, _ngx2.NgControlGroupNgDef);
-    _d3 = _i2.directive<_ngx2.NgControlGroup>(_ngx2.NgControlGroup);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e0, this, _ngx2.NgControlGroupNgDef.hostBindings?.call()));
+    _d3 = _i2.createDirective(_ngx2.NgControlGroup, _ngx2.NgControlGroupNgDef);
+    _dr4 = addDirectiveRef(_d3, e0, _ngx2.NgControlGroupNgDef);
     _d3.name = 'one';
     _dr4.recordChange('name', null, 'one');
     appendText(nr, e0, 'One: ');
@@ -386,9 +383,9 @@ final class _TestGroupComponentTemplate0 extends ngx.TemplateView<_TestGroupComp
     _i7.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i7.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d8 = _i7.directive<_ngx1.NgControlName>(_ngx1.NgControlName);
-    addDirective(_dr9 = ngx.DirectiveRef(_d8, e5, this, _ngx1.NgControlNameNgDef.hostBindings?.call()));
+    _dr9 = addDirectiveRef(_d8, e5, _ngx1.NgControlNameNgDef);
     _d10 = _i7.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr11 = ngx.DirectiveRef(_d10, e5, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr11 = addDirectiveRef(_d10, e5, _ngx8.DefaultValueAccessorNgDef);
     _d8.name = 'one';
     _dr9.recordChange('name', null, 'one');
   }
@@ -439,9 +436,8 @@ final class _TestGroupComponentTemplate1 extends ngx.TemplateView<_TestGroupComp
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'ngControlGroup': 'two'};
     addCleanup(_i2.destroy);
-    _i2.registerDirectiveFactory(_ngx2.NgControlGroup, _ngx2.NgControlGroupNgDef.factory, _ngx2.NgControlGroupNgDef);
-    _d3 = _i2.directive<_ngx2.NgControlGroup>(_ngx2.NgControlGroup);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e0, this, _ngx2.NgControlGroupNgDef.hostBindings?.call()));
+    _d3 = _i2.createDirective(_ngx2.NgControlGroup, _ngx2.NgControlGroupNgDef);
+    _dr4 = addDirectiveRef(_d3, e0, _ngx2.NgControlGroupNgDef);
     _d3.name = 'two';
     _dr4.recordChange('name', null, 'two');
     appendText(nr, e0, 'Two: ');
@@ -451,9 +447,9 @@ final class _TestGroupComponentTemplate1 extends ngx.TemplateView<_TestGroupComp
     _i7.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i7.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d8 = _i7.directive<_ngx1.NgControlName>(_ngx1.NgControlName);
-    addDirective(_dr9 = ngx.DirectiveRef(_d8, e5, this, _ngx1.NgControlNameNgDef.hostBindings?.call()));
+    _dr9 = addDirectiveRef(_d8, e5, _ngx1.NgControlNameNgDef);
     _d10 = _i7.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
-    addDirective(_dr11 = ngx.DirectiveRef(_d10, e5, this, _ngx8.DefaultValueAccessorNgDef.hostBindings?.call()));
+    _dr11 = addDirectiveRef(_d10, e5, _ngx8.DefaultValueAccessorNgDef);
     _d8.name = 'two';
     _dr9.recordChange('name', null, 'two');
   }

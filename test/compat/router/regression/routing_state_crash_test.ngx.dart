@@ -80,34 +80,30 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     appendText(nr, host, ' Navigation: ');
     final e8 = appendElementWithAttributes(nr, host, 'a', const ['routerLink', '/home']);
     _i9 = ngx.NodeInjector(injector, e8, renderer: r, view: this)..attributes = const {'routerLink': '/home'};
-    _i9.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
-    _d10 = _i9.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr11 = ngx.DirectiveRef(_d10, e8, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _d10 = _i9.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
+    _dr11 = addDirectiveRef(_d10, e8, _ngx0.RouterLinkNgDef);
     _d10.routerLink = '/home';
     appendText(nr, e8, 'Home');
     appendText(nr, host, ' | ');
     final e12 = appendElementWithAttributes(nr, host, 'a', const ['routerLink', '/throws']);
     _i13 = ngx.NodeInjector(injector, e12, renderer: r, view: this)..attributes = const {'routerLink': '/throws'};
-    _i13.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
-    _d14 = _i13.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr15 = ngx.DirectiveRef(_d14, e12, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _d14 = _i13.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
+    _dr15 = addDirectiveRef(_d14, e12, _ngx0.RouterLinkNgDef);
     _d14.routerLink = '/throws';
     appendText(nr, e12, 'Throws');
     appendText(nr, host, ' | ');
     final e16 = appendElementWithAttributes(nr, host, 'a', const ['routerLink', '/another']);
     _i17 = ngx.NodeInjector(injector, e16, renderer: r, view: this)..attributes = const {'routerLink': '/another'};
-    _i17.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
-    _d18 = _i17.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr19 = ngx.DirectiveRef(_d18, e16, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _d18 = _i17.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
+    _dr19 = addDirectiveRef(_d18, e16, _ngx0.RouterLinkNgDef);
     _d18.routerLink = '/another';
     appendText(nr, e16, 'Another');
     appendText(nr, host, ' Page: ');
     final e20 = appendElementWithAttributes(nr, host, 'div', const ['class', 'route-container']);
     final e21 = appendElement(nr, e20, 'router-outlet');
     _i22 = ngx.NodeInjector(injector, e21, renderer: r, view: this);
-    _i22.registerDirectiveFactory(_ngx1.RouterOutlet, _ngx1.RouterOutletNgDef.factory, _ngx1.RouterOutletNgDef);
-    _d23 = _i22.directive<_ngx1.RouterOutlet>(_ngx1.RouterOutlet);
-    addDirective(_dr24 = ngx.DirectiveRef(_d23, e21, this, _ngx1.RouterOutletNgDef.hostBindings?.call()));
+    _d23 = _i22.createDirective(_ngx1.RouterOutlet, _ngx1.RouterOutletNgDef);
+    _dr24 = addDirectiveRef(_d23, e21, _ngx1.RouterOutletNgDef);
   }
 
   @override

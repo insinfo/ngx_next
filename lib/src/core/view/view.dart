@@ -584,6 +584,14 @@ abstract class View implements ViewRef, DestroyRef {
     return ref;
   }
 
+  /// Adds the [DirectiveRef] of [instance], a directive of [def] on
+  /// [hostElement] (an element of this view), with its host bindings.
+  DirectiveRef<D> addDirectiveRef<D>(D instance, Object hostElement, DirectiveDef<D> def) {
+    final ref = DirectiveRef<D>(instance, hostElement, this, def.hostBindings?.call());
+    addDirective(ref);
+    return ref;
+  }
+
   /// Subscribes [handler] to [output] of a directive on [element] for the
   /// lifetime of this view (Angular's `listenToOutput`; see
   /// [outputListener]).
@@ -2283,6 +2291,14 @@ class NodeInjector extends Injector {
   void registerDirectiveFactory(Object token, Object? Function() factory, [DirectiveDef<Object?>? def]) {
     (_factories ??= {})[token] = factory;
     if (ngDevModeEnabled && def != null) debug.debugRegisterDirectiveDef(token, def);
+  }
+
+  /// Registers the factory of [def] for [token] (its type) and creates the
+  /// directive: [registerDirectiveFactory] then [directive], for the only
+  /// directive of an element.
+  D createDirective<D>(Object token, DirectiveDef<D> def) {
+    registerDirectiveFactory(token, def.factory, def);
+    return directive<D>(token);
   }
 
   /// [directive] typed by [factory], the factory registered for [token]

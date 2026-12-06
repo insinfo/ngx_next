@@ -66,9 +66,9 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     _i2.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
     _i2.registerDirectiveFactory(_ngx1.RouterLinkActive, _ngx1.RouterLinkActiveNgDef.factory, _ngx1.RouterLinkActiveNgDef);
     _d3 = _i2.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e1, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _dr4 = addDirectiveRef(_d3, e1, _ngx0.RouterLinkNgDef);
     _d5 = _i2.directive<_ngx1.RouterLinkActive>(_ngx1.RouterLinkActive);
-    addDirective(_dr6 = ngx.DirectiveRef(_d5, e1, this, _ngx1.RouterLinkActiveNgDef.hostBindings?.call()));
+    _dr6 = addDirectiveRef(_d5, e1, _ngx1.RouterLinkActiveNgDef);
     _d5.routerLinkActive = 'active';
     _cq9 = _ngx1.RouterLinkActiveNgDef.createContentQuery!(0, _d5, _qc0, this);
     addCleanup(_cq9.destroy);
@@ -78,18 +78,17 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     _i11.registerDirectiveFactory(_ngx0.RouterLink, _ngx0.RouterLinkNgDef.factory, _ngx0.RouterLinkNgDef);
     _i11.registerDirectiveFactory(_ngx1.RouterLinkActive, _ngx1.RouterLinkActiveNgDef.factory, _ngx1.RouterLinkActiveNgDef);
     _d12 = _i11.directive<_ngx0.RouterLink>(_ngx0.RouterLink);
-    addDirective(_dr13 = ngx.DirectiveRef(_d12, e10, this, _ngx0.RouterLinkNgDef.hostBindings?.call()));
+    _dr13 = addDirectiveRef(_d12, e10, _ngx0.RouterLinkNgDef);
     _d14 = _i11.directive<_ngx1.RouterLinkActive>(_ngx1.RouterLinkActive);
-    addDirective(_dr15 = ngx.DirectiveRef(_d14, e10, this, _ngx1.RouterLinkActiveNgDef.hostBindings?.call()));
+    _dr15 = addDirectiveRef(_d14, e10, _ngx1.RouterLinkActiveNgDef);
     _cq20 = _ngx1.RouterLinkActiveNgDef.createContentQuery!(0, _d14, _qc1, this);
     addCleanup(_cq20.destroy);
     appendText(nr, e10, 'Processo');
     final e21 = appendElement(nr, host, 'main');
     final e22 = appendElement(nr, e21, 'router-outlet');
     _i23 = ngx.NodeInjector(injector, e22, renderer: r, view: this);
-    _i23.registerDirectiveFactory(_ngx2.RouterOutlet, _ngx2.RouterOutletNgDef.factory, _ngx2.RouterOutletNgDef);
-    _d24 = _i23.directive<_ngx2.RouterOutlet>(_ngx2.RouterOutlet);
-    addDirective(_dr25 = ngx.DirectiveRef(_d24, e22, this, _ngx2.RouterOutletNgDef.hostBindings?.call()));
+    _d24 = _i23.createDirective(_ngx2.RouterOutlet, _ngx2.RouterOutletNgDef);
+    _dr25 = addDirectiveRef(_d24, e22, _ngx2.RouterOutletNgDef);
   }
 
   @override
@@ -211,9 +210,8 @@ final class _ShellPageView extends ngx.ComponentView<ShellPage> {
     appendText(nr, e0, 'Shell ');
     final e1 = appendElement(nr, e0, 'router-outlet');
     _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this);
-    _i2.registerDirectiveFactory(_ngx2.RouterOutlet, _ngx2.RouterOutletNgDef.factory, _ngx2.RouterOutletNgDef);
-    _d3 = _i2.directive<_ngx2.RouterOutlet>(_ngx2.RouterOutlet);
-    addDirective(_dr4 = ngx.DirectiveRef(_d3, e1, this, _ngx2.RouterOutletNgDef.hostBindings?.call()));
+    _d3 = _i2.createDirective(_ngx2.RouterOutlet, _ngx2.RouterOutletNgDef);
+    _dr4 = addDirectiveRef(_d3, e1, _ngx2.RouterOutletNgDef);
   }
 
   @override
