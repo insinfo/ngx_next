@@ -112,9 +112,11 @@ String str(Object? v) => v == null ? '' : (v is String ? v : v.toString());
 /// `ErrorHandler`). Replaced through DI by the application.
 class ErrorHandler {
   const ErrorHandler();
+
+  /// Angular's `console.error('ERROR', error)`: the browser console, stderr
+  /// on the VM (see [consoleError]).
   void handleError(Object error, [StackTrace? stackTrace]) {
-    // ignore: avoid_print
-    print('ERROR: $error${stackTrace == null ? '' : '\n$stackTrace'}');
+    consoleError('ERROR $error${stackTrace == null ? '' : '\n$stackTrace'}');
   }
 
   /// Handles an error thrown while rendering a view and caught by an error
