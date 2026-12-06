@@ -2,6 +2,7 @@ import 'package:ngx_next/common.dart';
 import 'package:ngx_next/core.dart';
 
 import 'app.ngx.dart';
+import 'lazy_panel.dart';
 
 /// Whether the application renders as on the server (the client can render
 /// different content to test mismatches).
@@ -117,11 +118,13 @@ class App {
 
 @Component(
   selector: 'defer-root',
+  imports: [LazyPanel],
   template: '''
 <div id="incr">@defer (hydrate on interaction) {<p id="incr-main" (click)="hits = hits + 1">main {{ hits }}</p>} @placeholder {<i>ph</i>}</div>
 <div id="incr-when">@defer (hydrate when ready()) {<p id="when-main">when</p>} @placeholder {<i>ph</i>}</div>
 <div id="incr-never">@defer (hydrate never) {<p id="never-main">never</p>}</div>
 <div id="regular">@defer (on idle) {<p>loaded</p>} @placeholder {<i id="regular-ph">ph</i>}</div>
+<div id="incr-lazy">@defer (hydrate on interaction) {<lazy-panel id="lazy-main" [n]="hits"></lazy-panel>} @placeholder {<i>ph</i>}</div>
 ''',
 )
 class DeferRoot {

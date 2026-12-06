@@ -39,6 +39,7 @@ import '../render3/util.dart' show createCssSelectorFromNode;
 import '../schema/dom_element_schema_registry.dart';
 import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespaceCssVariables;
 import 'code_writer.dart';
+import 'defer_usage.dart' as defer_usage;
 import 'expression_translator.dart';
 
 part 'boundary_codegen.dart';
@@ -305,6 +306,13 @@ class ViewGenerator implements TemplateCompiler {
       return 'Selector of a component that uses ViewEncapsulation.ShadowDom must contain a hyphen.';
     }
     return null;
+  }
+
+  @override
+  DeferUsage? analyzeDeferUsage(ComponentMeta meta, CompilationScope scope) {
+    final info = _template(meta, <NgxDiagnostic>[]);
+    if (info == null || !info.text.contains('@defer')) return null;
+    return defer_usage.analyzeDeferUsage(info.parsed.nodes, scope);
   }
 
   /// `<ng-content>` selectors of [m], for slot assignment in parents.
@@ -1961,11 +1969,9 @@ class _View {
   /// trigger target resolution (`resolveDeferTargetNames`), emitting a
   /// `ngx.DeferBlock` and its trigger instructions.
   ///
-  /// TODO(defer): code splitting. Directives imported through
-  /// `import ... deferred as` should only be loaded by the block (Angular's
-  /// dependency function); dependencies are eager for now, with the full
-  /// trigger / placeholder / loading semantics.
-  /// TODO(hydration): `hydrate` triggers (incremental hydration).
+  /// The dependencies only `@defer` blocks use are loaded by the block's
+  /// dependency function (`deferred as` imports, see
+  /// `ngx/deferred_dependencies.dart`).
   void _deferBlock(t.DeferredBlock n, _Parent parent, String inj) {
     final anchor = _anchor(parent);
     final c = next('_c');
@@ -2039,6 +2045,8 @@ class _View {
       if (n.loading?.minimumTime != null) 'loadingMinimumTime: ${n.loading!.minimumTime!.round()}',
       if (n.loading?.afterTime != null) 'loadingAfterTime: ${n.loading!.afterTime!.round()}',
       if (n.hydrateTriggers.keys.isNotEmpty) 'hasHydrateTriggers: true',
+      if (comp.scope.deferBlockDependencies[n] case final libraries?)
+        'dependencyResolverFn: ${defer_usage.deferDependencyResolver(libraries)}',
       'componentName: ${dartString(comp.meta.name)}',
     ];
     extraMembers.add('static final $details = ngx.DeferBlockDetails(${args.join(', ')});');

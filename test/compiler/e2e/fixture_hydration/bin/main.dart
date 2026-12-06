@@ -173,6 +173,11 @@ Future<void> main() async {
   final serverIncr = byId(doc3, 'incr-main');
   final serverWhen = byId(doc3, 'when-main');
   final serverNever = byId(doc3, 'never-main');
+  // The server loaded the deferred library of the block before rendering it.
+  final serverLazy = byId(doc3, 'lazy-main');
+  final serverLazySpan = serverLazy.children.whereType<SElement>().first;
+  final lazyBlock = serverLazy.getAttribute('ngb')!;
+  check('deferred dependencies rendered by the server', serverLazy.textContent == 'panel 0', serverLazy.outerHtml);
   final app3 = await browserApp(doc3, providers: [provideClientHydration()]);
   final ref3 = app3.bootstrap(DeferRootNgDef);
   await app3.whenStable();
@@ -200,11 +205,24 @@ Future<void> main() async {
   check('hydrate on interaction keeps node', identical(byId(doc3, 'incr-main'), serverIncr) &&
       byId(doc3, 'incr').children.whereType<SElement>().length == 1 && byId(doc3, 'incr-main').getAttribute('jsaction') == null);
   check('hydrate never kept', identical(byId(doc3, 'never-main'), serverNever));
+  check('deferred dependencies wait for the hydrate trigger', identical(byId(doc3, 'lazy-main'), serverLazy) &&
+      serverLazy.getAttribute('jsaction') != null);
+  await triggerHydrationFromBlockName(app3.injector, lazyBlock);
+  await app3.whenStable();
+  await Future<void>.delayed(const Duration(milliseconds: 10));
+  print('=== DEFER LAZY');
+  print(doc3.body.outerHtml);
+  check('deferred dependencies loaded before hydrating', identical(byId(doc3, 'lazy-main'), serverLazy) &&
+      identical(serverLazy.children.whereType<SElement>().first, serverLazySpan) &&
+      byId(doc3, 'incr-lazy').children.whereType<SElement>().length == 1 && serverLazy.getAttribute('jsaction') == null,
+      byId(doc3, 'incr-lazy').outerHtml);
   ref3.instance.hits = 5;
   ref3.changeDetectorRef.markForCheck();
   await app3.whenStable();
   check('hydrated block is live', identical(byId(doc3, 'incr-main'), serverIncr) && serverIncr.textContent == 'main 5',
       serverIncr.outerHtml);
+  check('hydrated deferred component is live', identical(byId(doc3, 'lazy-main'), serverLazy) &&
+      serverLazySpan.textContent == 'panel 5', serverLazy.outerHtml);
   app3.destroy();
 
   // ---------------------------------------------------------------------
