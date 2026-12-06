@@ -410,6 +410,12 @@ class _LibraryEmitter {
           'invalid_null_aware_operator, dead_null_aware_expression, invalid_use_of_visible_for_testing_member, '
           'invalid_use_of_protected_member')
       ..blank()
+      // The generated views assign every `late` field in their creation
+      // pass before any read (or initialize it lazily): dart2js omits the
+      // late initialization checks that would otherwise guard each access.
+      ..line("@pragma('dart2js:late:trust')")
+      ..line('library;')
+      ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
     // Copy the source library's imports verbatim so every type and token
