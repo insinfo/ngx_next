@@ -1,0 +1,21 @@
+name: ngx_e2e
+description: >-
+  Browser end-to-end and visual verification of ngx_next: builds the demo
+  apps of apps/ (dart2js, dart2wasm, dev mode, SSR + hydration), drives them
+  in Chrome with package:playwright, compares screenshots with goldens and
+  the DOM with the same apps written in Angular (angular_ref/).
+version: 0.1.0-dev.1
+publish_to: none
+
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+
+# Separate from ngx_next, whose own pubspec stays dependency-free.
+dependencies:
+  # The browser driver: a native Dart port of Playwright (no Node.js).
+  playwright: ^0.2.4
+  # PNG decoding for the screenshot diffs.
+  image: ^4.3.0
+
+dev_dependencies:
+  test: ^1.25.0

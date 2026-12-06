@@ -1,0 +1,21 @@
+<app-root>
+  <nav>
+    <a href="/" id="nav-home" routerlink="/" routerlinkactive="active">
+      "Heroes"
+    <a href="/search?q=ma" id="nav-search" routerlink="/search" routerlinkactive="active">
+      "Search \"ma\""
+    <a href="/admin" id="nav-admin" routerlink="/admin" routerlinkactive="active">
+      "Admin"
+    <a href="/missing" id="nav-missing" routerlink="/missing" routerlinkactive="active">
+      "Missing"
+    <span class="auth">
+      "guest"
+  <main>
+    <router-outlet>
+    <app-login>
+      <h1>
+        "Login"
+      <p class="muted">
+        "You need to log in to see /admin."
+      <button id="login">
+        "Log in"

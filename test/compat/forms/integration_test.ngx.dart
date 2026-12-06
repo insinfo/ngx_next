@@ -50,7 +50,7 @@ final class _WrappedAccessor$HostBindings extends ngx.HostBindings<WrappedAccess
   @override
   void create(WrappedAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'input', ($event) { instance.handleOnInput($event.target!.value); });
+    view.listen(hostElement, 'input', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleOnInput($event.target!.value)); });
   }
   @override
   void update(WrappedAccessor instance, Object hostElement, ngx.View view) {

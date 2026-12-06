@@ -18,8 +18,8 @@ final class _RadioControlValueAccessor$HostBindings extends ngx.HostBindings<Rad
   @override
   void create(RadioControlValueAccessor instance, Object hostElement, ngx.View view) {
     final r = view.renderer;
-    view.listen(hostElement, 'change', ($event) { instance.handleChange(); });
-    view.listen(hostElement, 'blur', ($event) { instance.onTouched(); });
+    view.listen(hostElement, 'change', ($event) { ngx.preventDefaultIfFalse($event, () => instance.handleChange()); });
+    view.listen(hostElement, 'blur', ($event) { ngx.preventDefaultIfFalse($event, () => instance.onTouched()); });
   }
 }
 

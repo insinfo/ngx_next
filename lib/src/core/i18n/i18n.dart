@@ -95,6 +95,12 @@ int _toMaskBit(int bindingIndex) => 1 << (bindingIndex < 31 ? bindingIndex : 31)
 
 const int _allBits = 0xFFFFFFFF;
 
+/// TS `~v` for the negative markers of the opcodes (a nested ICU, a case
+/// that still needs its first update): `-v - 1`, because on dart2js `~` of a
+/// non-negative int is a positive 32-bit value (`~0 == 4294967295`), which
+/// the `< 0` tests would not recognize.
+int _flip(int v) => -v - 1;
+
 /// Angular's `renderStringify`.
 String _stringify(Object? value) => str(value);
 
@@ -270,7 +276,7 @@ final class _TIcu {
   final List<String> cases = <String>[];
   final List<List<_IcuOp>> create = <List<_IcuOp>>[];
 
-  /// Per case: the slots of the case's root nodes; `~slot` for a nested ICU (TS: `I18nRemoveOpCodes`).
+  /// Per case: the slots of the case's root nodes; `_flip(slot)` (negative) for a nested ICU (TS: `I18nRemoveOpCodes`).
   final List<List<int>> remove = <List<int>>[];
   final List<List<_UpdateOp>> update = <List<_UpdateOp>>[];
 }
@@ -677,7 +683,7 @@ final class _I18nParser {
             _icuStart(<_Ast>[], sharedUpdate, parentSlot, icuExpression, newSlot);
             if (depth == 0) {
               remove
-                ..add(~newSlot) // remove ICU at `index`
+                ..add(_flip(newSlot)) // remove ICU at `index`
                 ..add(newSlot); // remove ICU comment at `index`
             }
           }
@@ -895,7 +901,7 @@ final class I18nBlock {
   /// Nodes created from the message (text nodes, ICU anchors and ICU case nodes).
   late final List<Object?> _nodes;
 
-  /// Current case of each ICU (TS: `currentCaseLViewIndex`): `null` for none, `~case` when the
+  /// Current case of each ICU (TS: `currentCaseLViewIndex`): `null` for none, `_flip(case)` (negative) when the
   /// case was just created and still needs its first update.
   late final List<int?> _icuCases;
 
@@ -1086,7 +1092,7 @@ final class I18nBlock {
 
   int? _currentCase(_TIcu icu) {
     final v = _icuCases[icu.ordinal];
-    return v == null ? null : (v >= 0 ? v : ~v);
+    return v == null ? null : (v >= 0 ? v : _flip(v));
   }
 
   /// TS: `applyIcuUpdateCase`.
@@ -1097,7 +1103,7 @@ final class I18nBlock {
       if (activeCaseIndex < 0) {
         // Clear the flag.
         // Negative number means that the ICU was freshly created and we need to force the update.
-        activeCaseIndex = _icuCases[icu.ordinal] = ~activeCaseIndex;
+        activeCaseIndex = _icuCases[icu.ordinal] = _flip(activeCaseIndex);
         // -1 is same as all bits on, which simulates creation since it marks all bits dirty
         mask = _allBits;
       }
@@ -1112,7 +1118,7 @@ final class I18nBlock {
     final activeCaseIndex = _currentCase(icu);
     if (activeCaseIndex != caseIndex) {
       _applyIcuSwitchCaseRemove(icu);
-      _icuCases[icu.ordinal] = caseIndex == null ? null : ~caseIndex;
+      _icuCases[icu.ordinal] = caseIndex == null ? null : _flip(caseIndex);
       if (caseIndex != null) {
         // Add the nodes for the new case
         final anchor = _nodes[icu.anchorSlot];
@@ -1135,7 +1141,7 @@ final class I18nBlock {
           if (node != null) r.removeChild(r.parentNode(node), node);
         } else {
           // Negative numbers are ICUs
-          _applyIcuSwitchCaseRemove(_t.icus[~nodeOrIcuIndex]!);
+          _applyIcuSwitchCaseRemove(_t.icus[_flip(nodeOrIcuIndex)]!);
         }
       }
     }
@@ -1228,7 +1234,7 @@ final class I18nBlock {
         final node = _nodes[code];
         if (node != null) yield node;
       } else {
-        yield* _icuNodes(_t.icus[~code]!);
+        yield* _icuNodes(_t.icus[_flip(code)]!);
       }
     }
   }
