@@ -17,7 +17,7 @@ import '../../core/di/injector.dart' as core;
 import '../../core/view/view.dart' show ErrorHandler;
 import '../../core/zone/ng_zone.dart' as ngzone show NgZone;
 import '../../core/zone/ng_zone_scheduling.dart'
-    show PROVIDED_NG_ZONE, internalProvideZoneChangeDetection, provideZoneChangeDetection;
+    show PROVIDED_NG_ZONE, ZONE_ONLY_CHANGE_DETECTION, internalProvideZoneChangeDetection, provideZoneChangeDetection;
 import 'application_tokens.dart';
 import 'di.dart';
 import 'linker.dart' show ComponentLoader;
@@ -35,6 +35,10 @@ List<Object> compatApplicationProviders({ngzone.NgZone Function()? ngZoneFactory
         const core.ValueProvider(PROVIDED_NG_ZONE, true),
         ...internalProvideZoneChangeDetection(ngZoneFactory: ngZoneFactory),
       ],
+      // ngdart checks the application only when its zone stabilizes:
+      // `markForCheck` and the other notifications from outside the zone do
+      // not schedule change detection.
+      const core.ValueProvider(ZONE_ONLY_CHANGE_DETECTION, true),
       // ngdart's `minimalApp()`.
       core.ValueProvider(appId, _randomAppId()),
       const core.ValueProvider(ComponentLoader, ComponentLoader()),

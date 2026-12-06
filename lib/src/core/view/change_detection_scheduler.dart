@@ -126,6 +126,7 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
   NgZone? _ngZone;
   bool _zonelessEnabled = true;
   bool _scheduleInRootZone = false;
+  bool _zoneOnly = false;
   StreamSubscription<void>? _onUnstableSubscription;
 
   @override
@@ -150,9 +151,15 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
 
   /// Makes the scheduler work with [ngZone] (the application's `NgZone`
   /// when it is not a [NoopNgZone]).
-  void attachZone(NgZone ngZone, {required bool zonelessEnabled, required bool scheduleInRootZone}) {
+  ///
+  /// With [zoneOnly] (`ZONE_ONLY_CHANGE_DETECTION`, AngularDart
+  /// applications), only the zone runs change detection: notifications are
+  /// ignored.
+  void attachZone(NgZone ngZone,
+      {required bool zonelessEnabled, required bool scheduleInRootZone, bool zoneOnly = false}) {
     _ngZone = ngZone;
     _zonelessEnabled = zonelessEnabled;
+    _zoneOnly = zoneOnly && !zonelessEnabled;
     _scheduleInRootZone = !zonelessEnabled && scheduleInRootZone;
     // If the zone becomes unstable while no tick runs (a `zone.run`), it
     // will stabilize and run change detection itself: drop the scheduled
@@ -179,7 +186,7 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
     final zone = _ngZone;
     // Inside this application's Angular zone: the zone will stabilize
     // eventually and run change detection.
-    if (zone != null && !_zonelessEnabled && isInNgZone(zone)) return;
+    if (zone != null && !_zonelessEnabled && (_zoneOnly || isInNgZone(zone))) return;
     final taskId = _pendingRenderTaskId = _tasks.add();
     var ran = false;
     Timer? timer;
