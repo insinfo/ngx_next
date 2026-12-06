@@ -36,6 +36,14 @@ class ComponentFactory<T extends Object> {
   ComponentRef<T> create(Injector injector, [List<List<Object>>? projectableNodes]) =>
       createDetachedComponent<T>(this, injector, projectableNodes);
 
+  /// Factories of the same component are equal (the router caches
+  /// components by factory).
+  @override
+  bool operator ==(Object other) => other is ComponentFactory && identical(other.def, def);
+
+  @override
+  int get hashCode => identityHashCode(def);
+
   @override
   String toString() => 'ComponentFactory<$T>($selector)';
 }

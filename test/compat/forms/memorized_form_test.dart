@@ -150,10 +150,8 @@ class TestControlComponent {
   var showInputOne = false;
   bool showInputTwo = false;
 
-  // TODO(compat): `@ViewChild(NgForm)` in ngforms: queries by type match the
-  // providers of an element too (MemorizedForm provides NgForm), but the
-  // ngx_next compiler resolves type queries to directive types only.
-  @ViewChild(MemorizedForm)
+  // Matches MemorizedForm, which provides NgForm.
+  @ViewChild(NgForm)
   NgForm? form;
 }
 
@@ -172,9 +170,7 @@ class TestGroupComponent {
   var showGroupOne = false;
   bool showGroupTwo = false;
 
-  // TODO(compat): `@ViewChild(NgForm)` in ngforms: queries by type match the
-  // providers of an element too (MemorizedForm provides NgForm), but the
-  // ngx_next compiler resolves type queries to directive types only.
-  @ViewChild(MemorizedForm)
+  // Matches MemorizedForm, which provides NgForm.
+  @ViewChild(NgForm)
   NgForm? form;
 }

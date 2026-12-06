@@ -12,8 +12,7 @@
 ///   compatibility layer (the `FooComponentNgFactory` of the compiled
 ///   component).
 /// * The provider lists ([routerProviders], [routerProvidersHash]) are
-///   ngx_next providers. `routerModule` / `routerHashModule` are not
-///   provided yet.
+///   ngx_next providers ([routerModule] and [routerHashModule] hold them).
 /// * `LocationStrategy.onPopState` / `PlatformLocation.onPopState` listeners
 ///   receive a platform-neutral [LocationChangeEvent] instead of a DOM
 ///   `Event`; [BrowserPlatformLocation] delegates to the ngx_next
@@ -26,7 +25,7 @@
 ///   check, so the router works with `NgZone` and zoneless change detection.
 library;
 
-export '../../src/compat/router/constants.dart' show routerDirectives, routerProviders, routerProvidersHash;
+export '../../src/compat/router/constants.dart' show routerDirectives, routerHashModule, routerModule, routerProviders, routerProvidersHash;
 export '../../src/compat/router/directives/router_link_active_directive.dart' show RouterLinkActive;
 export '../../src/compat/router/directives/router_link_directive.dart' show RouterLink;
 export '../../src/compat/router/directives/router_outlet_directive.dart' show RouterOutlet;

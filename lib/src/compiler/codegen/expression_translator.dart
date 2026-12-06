@@ -39,6 +39,12 @@ abstract class ExpressionScope {
   /// calls a pipe and [resolveExport] names `exports`.
   bool get angularDart => false;
 
+  /// Dart code reading the tear-off of the component method [name], cached
+  /// so it is the same function on every change detection (a JavaScript
+  /// method read is; a Dart tear-off is a new closure, which a binding would
+  /// see as a change), or null when [name] is not a method.
+  String? methodTearOff(String name) => null;
+
   /// Dart code naming the AngularDart export (`@Component(exports: [...])`)
   /// or export prefix [name], or null when [name] is not exported.
   String? resolveExport(String name) => null;
@@ -389,6 +395,10 @@ class ExpressionTranslator extends e.AstVisitor {
     return b.toString();
   }
 
+  /// The receiver of the call being translated (a method called, not torn
+  /// off).
+  e.AST? _callee;
+
   bool _isImplicit(e.AST receiver) => receiver is e.ImplicitReceiver && receiver is! e.ThisReceiver;
 
   @override
@@ -399,6 +409,10 @@ class ExpressionTranslator extends e.AstVisitor {
       if (exported != null) return _Code(exported);
       final local = _localCode(ast.name);
       if (local != null) return _narrowed(ast, _Code(local));
+      if (!identical(ast, _callee)) {
+        final tearOff = scope.methodTearOff(ast.name);
+        if (tearOff != null) return _Code(tearOff);
+      }
       final type = scope.memberType(ast.name);
       return _narrowed(ast, _Code('${scope.contextExpr}.${ast.name}', isBool: type == 'bool'));
     }
@@ -649,7 +663,14 @@ class ExpressionTranslator extends e.AstVisitor {
       return _Code(scope.pipe(recv.name, codes.first, codes.sublist(1), ast));
     }
     final args = [for (final a in ast.args) _v(a).code].join(', ');
-    final r = _v(recv);
+    final previous = _callee;
+    _callee = recv;
+    final _Code r;
+    try {
+      r = _v(recv);
+    } finally {
+      _callee = previous;
+    }
     final type = recv is e.PropertyRead && _isImplicit(recv.receiver) ? scope.memberType(recv.name) : null;
     return _Code('${r.code}($args)', isBool: type == 'bool' || type == 'Signal<bool>' || type == 'WritableSignal<bool>');
   }

@@ -490,8 +490,8 @@ class InjectorMeta {
 const Set<String> _lifecycleInterfaces = {
   'OnInit', 'OnChanges', 'DoCheck', 'AfterContentInit', 'AfterContentChecked', //
   'AfterViewInit', 'AfterViewChecked', 'OnDestroy', //
-  // AngularDart.
-  'AfterChanges',
+  // AngularDart (`AfterChanges` is `AfterChangesHook` of the core).
+  'AfterChanges', 'AfterChangesHook',
 };
 
 /// Extracts metadata from [lib]. Annotation names are matched after
@@ -898,6 +898,36 @@ class MetadataExtractor {
   }
 
   void _members(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta) {
+    // The member metadata of superclasses and mixins is merged, the class's
+    // own members last (they override): Angular's `ɵɵInheritDefinitionFeature`
+    // (inputs, outputs, host bindings and listeners, queries of decorated
+    // base classes; Dart mixins are treated as base classes), AngularDart's
+    // ngcompiler `_collectInheritableMetadata`.
+    _inheritedMembers(lib, c, m, meta, {c});
+    _ownMembers(lib, c, m, meta);
+  }
+
+  void _inheritedMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta, Set<DartClassInfo> seen) {
+    for (final t in [if (c.superclass != null) c.superclass!, ...c.mixins]) {
+      final (prefix, name) = splitTypeName(t);
+      Declaration? decl;
+      try {
+        decl = program.resolve(lib, name, prefix: prefix);
+      } on ProgramError {
+        decl = null;
+      }
+      final info = decl?.classInfo;
+      if (decl == null || info == null || !seen.add(info)) continue;
+      var unit = decl.library;
+      for (final u in [decl.library, ...program.partsOf(decl.library)]) {
+        if (u.info.classes.contains(info)) unit = u;
+      }
+      _inheritedMembers(unit, info, m, meta, seen);
+      _ownMembers(unit, info, m, meta);
+    }
+  }
+
+  void _ownMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta) {
     for (final f in c.fields) {
       if (f.isStatic) continue;
       final callee = f.initializerCallee;
@@ -1031,6 +1061,7 @@ class MetadataExtractor {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
         final alias = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
         final isStream = type != null && (type.startsWith('Stream') || type.startsWith('EventEmitter'));
+        m.outputs.removeWhere((o) => o.classPropertyName == name);
         m.outputs.add(OutputMeta(
             classPropertyName: name,
             bindingPropertyName: alias,
@@ -1048,7 +1079,13 @@ class MetadataExtractor {
           continue;
         }
         final event = (pos.first as StringLiteral).value;
-        final callArgs = pos.length > 1 ? _stringList(lib, pos[1], meta, '@HostListener args') : const <String>[];
+        var callArgs = pos.length > 1 ? _stringList(lib, pos[1], meta, '@HostListener args') : const <String>[];
+        // AngularDart passes `$event` to a listener method taking an
+        // argument when no `args` are given (ngcompiler `HostListener`).
+        if (m.isCompat && pos.length == 1 && method != null) {
+          final params = method.parameters.where((p) => !p.isNamed).toList();
+          if (params.isNotEmpty && params.length <= 1) callArgs = const [r'$event'];
+        }
         m.host.listeners[event] = '$name(${callArgs.join(', ')})';
       } else {
         for (final q in const ['ViewChild', 'ViewChildren', 'ContentChild', 'ContentChildren']) {
@@ -1075,6 +1112,9 @@ class MetadataExtractor {
             isStatic: st is BoolLiteral && st.value,
             emitDistinctChangesOnly: distinct is! BoolLiteral || distinct.value,
           );
+          // A member redeclared by a subclass overrides the inherited query.
+          m.viewQueries.removeWhere((x) => x.propertyName == name);
+          m.contentQueries.removeWhere((x) => x.propertyName == name);
           (q.startsWith('View') ? m.viewQueries : m.contentQueries).add(query);
         }
       }

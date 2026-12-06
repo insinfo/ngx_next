@@ -9,6 +9,7 @@
 // tokens as ngrouter's.
 
 import '../../core/di/injector.dart';
+import '../core/di.dart' show Module;
 import 'directives/router_link_active_directive.dart';
 import 'directives/router_link_directive.dart';
 import 'directives/router_outlet_directive.dart';
@@ -47,8 +48,8 @@ const List<Provider> routerProviders = [
   ClassProvider(Router, createRouterImpl)
 ];
 
-// TODO(compat): `routerModule` (`Module(provide: routerProviders)`) needs the
-// AngularDart `Module` of the compatibility core; use [routerProviders].
+/// The main [Router] providers as a [Module].
+const routerModule = Module(provide: routerProviders);
 
 /// The main [Router] providers when using hash routing.
 ///
@@ -66,9 +67,8 @@ const List<Provider> routerProvidersHash = [
   ClassProvider(Router, createRouterImpl)
 ];
 
-// TODO(compat): `routerHashModule` (`Module(provide: routerProvidersHash)`)
-// needs the AngularDart `Module` of the compatibility core; use
-// [routerProvidersHash].
+/// The main [Router] providers when using hash routing, as a [Module].
+const routerHashModule = Module(provide: routerProvidersHash);
 
 // DI factories of the router services (the constructors of AngularDart's
 // generated `@Injectable` factories). They run in an injection context.
