@@ -85,11 +85,13 @@ List<html.Node> _process(List<html.Node> nodes, bool minimize) {
 /// Whether whitespace next to [node] can be removed (ngast
 /// `_shouldCollapseAdjacentTo`): the start or end of the parent, a
 /// non-inline element, or a template / container whose edge child (the
-/// last one when [last]) is.
+/// last one when [last]) is. `<ng-content>` (ngast's `EmbeddedContentAst`)
+/// may project inline nodes: whitespace next to it is kept.
 bool _collapsible(html.Node? node, {bool last = false}) {
   if (node == null) return true;
   if (node is! html.Element) return false;
   final name = node.name;
+  if (name == 'ng-content') return false;
   if (name != 'ng-template' && name != 'template' && name != 'ng-container') return !_inlineElements.contains(name);
   // ngast `_shouldCollapseWrapperNode`.
   final children = [for (final c in node.children) if (c is! html.Comment) c];
