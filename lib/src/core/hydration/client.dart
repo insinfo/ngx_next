@@ -291,6 +291,11 @@ class ClientHydration implements HydrationHooks {
     stash(target, eventName, listener);
   }
 
+  // The server skips the hydration of components using i18n blocks
+  // (`ngSkipHydration`): their views are created from scratch.
+  @override
+  void i18nBlockCreated(View view) {}
+
   /// Removes the server-rendered views no view claimed, once the application
   /// is stable (Angular's `cleanupDehydratedViews`). Views of `@defer`
   /// blocks with hydrate triggers are kept.

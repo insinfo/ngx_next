@@ -12,6 +12,7 @@
 // JS shape, including `undefined` holes (`null` here), because the
 // `getLastDefinedValue` fallback rules depend on them.
 import '../../core/di/injector.dart';
+import '../../localize/localize.dart' show $localize;
 import '../errors.dart';
 import '../locales/en.dart' show localeEn;
 
@@ -229,10 +230,11 @@ String _normalizeLocale(String locale) {
   return n;
 }
 
-/// The locale of the application (Angular's `getGlobalLocale`). There is no
-/// `$localize`/Closure global in Dart, so this is [DEFAULT_LOCALE_ID] unless
-/// [globalLocale] is set (e.g. by an i18n build step).
-String getGlobalLocale() => globalLocale ?? DEFAULT_LOCALE_ID;
+/// The locale of the application (Angular's `getGlobalLocale`): [globalLocale]
+/// when set, else `$localize.locale` (the locale selected with
+/// `-Dngx.locale=<id>` for the translations `ngx build` inlined), else
+/// [DEFAULT_LOCALE_ID].
+String getGlobalLocale() => globalLocale ?? $localize.locale ?? DEFAULT_LOCALE_ID;
 
 /// Overrides the locale returned by [getGlobalLocale] (the Dart counterpart of
 /// `$localize.locale`).

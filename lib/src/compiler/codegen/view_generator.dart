@@ -19,10 +19,15 @@
 // * pure pipes and non-constant literals are memoized (`ɵɵpipeBindN`,
 //   `ɵɵpureFunctionN`),
 // * static attributes initialize matching directive inputs at creation.
+import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
 import '../core.dart' show SecurityContext;
 import '../dart_scanner/dart_scanner.dart' show DartMethodKind;
 import '../directive_matching.dart';
 import '../expression_parser/expression_parser.dart' as e;
+import '../i18n/compile_time_translation.dart' show CompileTimeTranslator;
+import '../i18n/i18n_ast.dart' as i18n;
+import '../i18n/i18n_util.dart' show formatI18nPlaceholderName, icuFromI18nMessage;
+import '../i18n/localize_utils.dart' show LocalizedMessage;
 import '../ml_parser/tags.dart' show splitNsName;
 import '../ngx/compiler.dart';
 import '../ngx/metadata.dart';
@@ -35,6 +40,8 @@ import '../schema/dom_element_schema_registry.dart';
 import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespaceCssVariables;
 import 'code_writer.dart';
 import 'expression_translator.dart';
+
+part 'i18n_codegen.dart';
 
 /// Styles of a component compiled for its effective encapsulation.
 class _ComponentStyles {
@@ -65,7 +72,7 @@ class _TemplateInfo {
 }
 
 class ViewGenerator implements TemplateCompiler {
-  ViewGenerator(this.program, {this.externalRuntimeStyles = false});
+  ViewGenerator(this.program, {this.externalRuntimeStyles = false, this.translators = const []});
 
   final Program program;
 
@@ -79,6 +86,9 @@ class ViewGenerator implements TemplateCompiler {
   /// and `e` search parameters with `encapsulateStyle`), so emulated
   /// components linking external styles are not scoped.
   final bool externalRuntimeStyles;
+
+  /// Translations inlined at build time, one translator per locale (see `i18n_codegen.dart`).
+  final List<CompileTimeTranslator> translators;
   final DomElementSchemaRegistry _registry = DomElementSchemaRegistry();
   final Map<String, _TemplateInfo> _templates = {};
 
@@ -94,7 +104,7 @@ class ViewGenerator implements TemplateCompiler {
     } else if (uri.scheme.isEmpty) {
       path = Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
     }
-    final text = path == null ? null : program.readFile(path);
+    final text = path == null ? null : program.readResource(path);
     if (text == null) {
       diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
           "Could not read ${template ? 'template' : 'style'} '$url' of ${m.name}",
@@ -152,7 +162,9 @@ class ViewGenerator implements TemplateCompiler {
     final parsed = parseTemplate(
       text,
       filePath ?? '${m.library.uri}#${m.name}',
-      ParseTemplateOptions(preserveWhitespaces: m.preserveWhitespaces),
+      // Legacy ids are part of the `$localize` metadata, like `ngx extract-i18n` (and Angular's
+      // default `enableI18nLegacyMessageIdFormat`), so XLIFF 1.2 / XMB translations resolve.
+      ParseTemplateOptions(preserveWhitespaces: m.preserveWhitespaces, enableI18nLegacyMessageIdFormat: true),
     );
     final selectors = <String>[];
     final slots = <t.Content, int>{};
@@ -461,6 +473,7 @@ class _Component {
   final Map<ScopeEntry<DirectiveMeta>, int> _order = {};
   final List<_View> views = [];
   late final _View rootView;
+  final _I18nState i18nState = _I18nState();
 
   // ----- queries -----
   /// Every query of this template: the component's view queries and the
@@ -523,6 +536,7 @@ class _Component {
     views.add(rootView);
     rootView._declareViewQueries();
     rootView.build(nodes, _HostParent());
+    _i18nEmit();
   }
 
   int _viewCounter = 0;
@@ -792,11 +806,17 @@ class _View {
         _element(n, ns, local, parent, inj);
       }
     } else if (n is t.Text) {
+      // Text of an i18n block is part of its message.
+      if (parent is _I18nParent) return;
       final code = 'nr.createText(${dartString(n.value)})';
       final a = parent.append(code);
       if (a.isNotEmpty) create.line(a);
     } else if (n is t.BoundText) {
-      _boundText(n, parent, inj);
+      if (parent is _I18nParent) {
+        _i18nBoundText(n, parent, inj);
+      } else {
+        _boundText(n, parent, inj);
+      }
     } else if (n is t.Template) {
       _template(n, parent, inj);
     } else if (n is t.Content) {
@@ -812,8 +832,7 @@ class _View {
     } else if (n is t.DeferredBlock) {
       _deferBlock(n, parent, inj);
     } else if (n is t.Icu) {
-      // TODO(i18n): ICU messages.
-      comp.errorAt(n.sourceSpan, 'ICU expressions require i18n support, which ngx does not have yet', code: 'NGX1001');
+      _i18nIcu(n, parent, inj);
     } else if (n is t.ContentBlock || n is t.BoundaryBlock) {
       // TODO(v22-blocks): @content / @boundary blocks.
       comp.errorAt(n.sourceSpan, 'This block is not supported by ngx yet', code: 'NGX1002');
@@ -867,24 +886,19 @@ class _View {
       if (_isI18nAttr(a.name) || a.name == 'ngProjectAs') continue;
       if (a.name.startsWith(':')) {
         final (ns, local) = splitNsName(a.name);
-        create.line('r.setAttribute($el, ${dartString(local)}, ${dartString(a.value)}, ${dartString(ns!)});');
+        create.line('r.setAttribute($el, ${dartString(local)}, ${_i18nAttrValue(a)}, ${dartString(ns!)});');
       } else {
-        create.line('r.setAttribute($el, ${dartString(a.name)}, ${dartString(a.value)});');
+        create.line('r.setAttribute($el, ${dartString(a.name)}, ${_i18nAttrValue(a)});');
       }
     }
   }
-
-  Map<String, String> _attrMap(List<t.TextAttribute> attributes) => {
-        for (final a in attributes)
-          if (!_isI18nAttr(a.name)) a.name: a.value,
-      };
 
   void _element(t.Element n, String? ns, String local, _Parent parent, String inj) {
     final matched = comp.match(n);
     final components = [for (final m in matched) if (m.meta.isComponent) m];
     if (components.length > 1) {
       comp.errorAt(n.startSourceSpan,
-          'NG0300: Multiple components match node with tagname ${n.name}: ${components.map((c) => c.meta.name).join(', ')}',
+          'Multiple components match node with tagname ${n.name}: ${components.map((c) => c.meta.name).join(', ')}',
           code: 'NG0300');
     }
     final component = components.isEmpty ? null : components.first;
@@ -906,8 +920,13 @@ class _View {
     create.line('final $el = nr.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
     _emitTriggerField(n, el);
     _staticAttributes(el, n.attributes);
-    final a = parent.append(el);
-    if (a.isNotEmpty) create.line(a);
+    final i18nTag = _i18nOpenTag(parent, n, n.i18n);
+    if (i18nTag == null) {
+      final a = parent.append(el);
+      if (a.isNotEmpty) create.line(a);
+    } else if (component == null) {
+      create.line('${i18nTag.block.field}.element(${i18nTag.index}, $el);');
+    }
 
     final host = _instantiate(
       node: n,
@@ -928,11 +947,17 @@ class _View {
 
     // Children.
     final childInj = host.injector ?? inj;
+    final i18nRoot = _i18nStartRoot(n.i18n);
+    final i18nParent = i18nTag?.childParent ?? (i18nRoot == null ? null : _I18nParent(i18nRoot, -1));
     if (component != null) {
-      _projectContent(n.children, component, host, childInj);
+      final route = _projectContent(n.children, component, host, childInj, i18n: i18nParent);
+      if (i18nTag != null) create.line('${i18nTag.block.field}.component(${i18nTag.index}, $el, $route);');
+      if (i18nRoot != null) _i18nEndBlock(i18nRoot, 'ngx.I18nTarget.route($route)');
     } else {
-      _nodes(n.children, _ElementParent(el), childInj);
+      _nodes(n.children, i18nParent ?? _ElementParent(el), childInj);
+      if (i18nRoot != null) _i18nEndBlock(i18nRoot, 'ngx.I18nTarget.element($el)');
     }
+    _i18nCloseTag(i18nTag);
     _leaveQueryNode(hostQueries);
   }
 
@@ -962,11 +987,20 @@ class _View {
     _outputs(n.outputs, host, anchor, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, transparent: true);
-    _nodes(n.children, parent, host.injector ?? inj);
+    final i18nTag = _i18nOpenTag(parent, n, n.i18n);
+    final i18nRoot = _i18nStartRoot(n.i18n);
+    final childParent = i18nTag?.childParent ?? (i18nRoot == null ? parent : _I18nParent(i18nRoot, -1));
+    _nodes(n.children, childParent, host.injector ?? inj);
+    if (i18nRoot != null) _i18nEndBlock(i18nRoot, _i18nTargetOf(parent));
     _leaveQueryNode(hostQueries);
     // The anchor follows the container's children (Ivy's end anchor).
-    final a = parent.append(anchor);
-    if (a.isNotEmpty) create.line(a);
+    if (i18nTag != null) {
+      create.line('${i18nTag.block.field}.container(${i18nTag.index}, $anchor);');
+      _i18nCloseTag(i18nTag);
+    } else {
+      final a = parent.append(anchor);
+      if (a.isNotEmpty) create.line(a);
+    }
   }
 
   /// Instantiates the component and directives of a node.
@@ -985,10 +1019,7 @@ class _View {
       beforeDirectives?.call(null);
       return host;
     }
-    final attrs = _attrMap(staticAttrs);
-    final attrsCode = attrs.isEmpty
-        ? null
-        : 'const {${attrs.entries.map((e) => '${dartString(e.key)}: ${dartString(e.value)}').join(', ')}}';
+    final attrsCode = _i18nAttrMapCode(staticAttrs);
     // Providers of the element, resolved once per element site (Angular
     // resolves them in the first create pass): a lazily initialized static
     // of the view class. A component host without directive providers uses
@@ -1292,7 +1323,7 @@ class _View {
         final input = d.meta.inputByBinding(a.name);
         if (input == null) continue;
         final target = host.instanceOf(d);
-        final v = dartString(a.value);
+        final v = _i18nAttrValue(a);
         create.line(_assignInput(target, input, v));
         final rec = _recordChange(host, d, input, 'null', v);
         if (rec != null) create.line(rec);
@@ -1358,7 +1389,7 @@ class _View {
               if (d.meta.inputByBinding(b.name) != null) d,
           ];
           if (consumers.isNotEmpty) {
-            final code = b.type == e.BindingType.TwoWay ? _twoWayValue(b.value, host.injector) : value(b.value, host.injector ?? 'injector');
+            final code = b.type == e.BindingType.TwoWay ? _twoWayValue(b.value, host.injector) : _i18nBindingValue(b, host.injector ?? 'injector');
             binding(code, (v, prev) {
               // Inputs are written untracked (Angular's writeToDirectiveInput):
               // setters and input signals may read or write signals.
@@ -1407,12 +1438,12 @@ class _View {
           }
           final prop = comp.gen._registry.getMappedPropName(b.name);
           final elc = element();
-          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), tagName, b.name, elc);
+          final code = _sanitize(b.securityContext, _i18nBindingValue(b, host.injector ?? 'injector'), tagName, b.name, elc);
           binding(code, (v, _) => update.line('r.setProperty($elc, ${dartString(prop)}, $v);'));
         case e.BindingType.Attribute:
           final (ns, local) = b.name.startsWith(':') ? splitNsName(b.name) : (null, b.name);
           final elc = element();
-          final code = _sanitize(b.securityContext, value(b.value, host.injector ?? 'injector'), tagName, b.name, elc);
+          final code = _sanitize(b.securityContext, _i18nBindingValue(b, host.injector ?? 'injector'), tagName, b.name, elc);
           binding(code, (v, _) => update.line('ngx.setAttributeValue(r, $elc, ${dartString(local)}, $v'
               '${ns == null ? '' : ', ${dartString(ns)}'});'));
         case e.BindingType.Class:
@@ -1564,13 +1595,23 @@ class _View {
 
   // ----- content projection --------------------------------------------------
 
-  void _projectContent(List<t.Node> children, ScopeEntry<DirectiveMeta> component, _Host host, String inj) {
+  /// Generates the content of a component and renders it with its
+  /// projection slots. Content inside an i18n block ([i18n]) is attached by
+  /// the block: the component is rendered after the block's `end()` and the
+  /// returned route hands the content to the slots.
+  String? _projectContent(List<t.Node> children, ScopeEntry<DirectiveMeta> component, _Host host, String inj,
+      {_I18nParent? i18n}) {
     final selectors = comp.gen.contentSelectorsOf(component.meta as ComponentMeta);
     final cf = host.componentField!;
     if (selectors.isEmpty) {
+      if (i18n != null) {
+        _nodes(children, i18n, inj);
+        i18n.block.postEnd.add('$cf.renderView();');
+        return '(Object item, int ph) {}';
+      }
       _nodes(children, _DetachedParent(), inj);
       create.line('$cf.renderView();');
-      return;
+      return null;
     }
     // Slot matchers (Angular's `matchingProjectionSlotIndex`).
     final wildcard = selectors.indexOf('*');
@@ -1603,11 +1644,17 @@ class _View {
       slotVars.add(s);
       create.line('final $s = <Object>[];');
     }
+    if (i18n != null) {
+      _nodes(children, i18n, inj);
+      i18n.block.postEnd.add('$cf.renderView([${slotVars.join(', ')}]);');
+      return _i18nRoute(i18n.block, children, slotOf, slotVars, wildcard);
+    }
     for (final child in children) {
       final slot = slotOf(child);
       _node(child, slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]), inj);
     }
     create.line('$cf.renderView([${slotVars.join(', ')}]);');
+    return null;
   }
 
   /// The selector used to match [node] against `<ng-content select>`:
@@ -1646,6 +1693,10 @@ class _View {
   void _content(t.Content n, _Parent parent, String inj) {
     final slot = comp.info?.contentSlots[n];
     if (slot == null) return;
+    if (parent is _I18nParent && n.i18n is i18n.TagPlaceholder) {
+      _i18nContent(n, parent, slot);
+      return;
+    }
     final cv = componentPath;
     final project = parent.project(cv, slot);
     final fallback = [
@@ -1691,8 +1742,12 @@ class _View {
     final directives = [for (final m in matched) if (!m.meta.isComponent) m];
     final anchor = next('a');
     create.line("final $anchor = nr.createComment('');");
-    final a = parent.append(anchor);
-    if (a.isNotEmpty) create.line(a);
+    // Inside an i18n block the anchor is the template's placeholder.
+    final i18nPlaceholder = parent is _I18nParent && (n.i18n is i18n.TagPlaceholder || n.i18n is i18n.BlockPlaceholder);
+    if (!i18nPlaceholder) {
+      final a = parent.append(anchor);
+      if (a.isNotEmpty) create.line(a);
+    }
 
     final view = comp.newView(this, 'Template', _ViewKind.template);
     // A TemplateRef exists when something can render the template: its
@@ -1744,7 +1799,17 @@ class _View {
     _outputs(n.outputs, host, anchor, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, tplRef: tplRef, transparent: true);
-    view.build(n.children, _RootParent());
+    final isPlain = splitNsName(n.tagName ?? '').$2 == 'ng-template';
+    final i18nMessage = n.i18n;
+    if (i18nPlaceholder) {
+      _i18nBuild(view, n.children, parent, n, n.i18n, anchor, structural: !isPlain);
+    } else if (isPlain && i18nMessage is i18n.Message) {
+      // `<ng-template i18n>`: the template's content is the block (structural directive templates
+      // leave the block to the element they wrap).
+      view._i18nBuildRoot(n.children, i18nMessage);
+    } else {
+      view.build(n.children, _RootParent());
+    }
     _leaveQueryNode(hostQueries);
     if (tplRef != null) queryEntries.add(_QViews('$tplRef.attachedViews', [view], register: tplRef));
   }
@@ -1763,11 +1828,13 @@ class _View {
   }
 
   void _ifBlock(t.IfBlock n, _Parent parent, String inj) {
-    final anchor = _anchor(parent);
+    final i18nAnchors = _i18nBranchAnchors(parent, [for (final br in n.branches) br.i18n]);
+    final anchor = i18nAnchors?.first ?? _anchor(parent);
     final c = next('_c');
     final factory = next('_if');
     fields.add('late final ngx.ConditionalContainer $c;');
-    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory));');
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory'
+        '${i18nAnchors == null ? '' : ', [${i18nAnchors.join(', ')}]'}));');
     final branchViews = <String>[];
     final branchViewObjects = <_View>[];
     final b = next('b');
@@ -1801,7 +1868,7 @@ class _View {
         update.block('${first ? '' : 'else '}if ($cond)', () => update.line('$b = $i;'));
       }
       first = false;
-      view.build(br.children, _RootParent());
+      _i18nBuild(view, br.children, parent, n, br.i18n, i18nAnchors?[i]);
     }
     if (!hasElse) {
       if (first) {
@@ -1874,19 +1941,22 @@ class _View {
       }
     }
 
-    _View subView(List<t.Node> children, String suffix, {t.Element? trigger}) {
+    _View subView(List<t.Node> children, String suffix, i18n.I18nMeta? i18nMeta, {t.Element? trigger}) {
       final view = comp.newView(this, suffix, _ViewKind.embedded);
       view._inheritInjector(inj);
       if (trigger != null) view._triggerFields[trigger] = view.next('_te');
-      view.build(children, _RootParent());
+      // Inside an i18n block each sub-block has an (inert) anchor placed by the message, while its
+      // content renders at the block's anchor, appended after the message (like Angular).
+      _i18nBuild(view, children, parent, n, i18nMeta, _i18nBlockAnchor(parent, i18nMeta));
       return view;
     }
 
-    final main = subView(n.children, 'Defer');
-    final loading = n.loading == null ? null : subView(n.loading!.children, 'DeferLoading');
-    final placeholder =
-        placeholderBlock == null ? null : subView(placeholderBlock.children, 'DeferPlaceholder', trigger: placeholderRoot);
-    final error = n.error == null ? null : subView(n.error!.children, 'DeferError');
+    final main = subView(n.children, 'Defer', n.i18n);
+    final loading = n.loading == null ? null : subView(n.loading!.children, 'DeferLoading', n.loading!.i18n);
+    final placeholder = placeholderBlock == null
+        ? null
+        : subView(placeholderBlock.children, 'DeferPlaceholder', placeholderBlock.i18n, trigger: placeholderRoot);
+    final error = n.error == null ? null : subView(n.error!.children, 'DeferError', n.error!.i18n);
 
     final args = <String>[
       if (placeholder != null) 'hasPlaceholder: true',
@@ -2014,11 +2084,13 @@ class _View {
   }
 
   void _switchBlock(t.SwitchBlock n, _Parent parent, String inj) {
-    final anchor = _anchor(parent);
+    final i18nAnchors = _i18nBranchAnchors(parent, [for (final g in n.groups) g.i18n]);
+    final anchor = i18nAnchors?.first ?? _anchor(parent);
     final c = next('_c');
     final factory = next('_sw');
     fields.add('late final ngx.ConditionalContainer $c;');
-    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory));');
+    create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, $factory'
+        '${i18nAnchors == null ? '' : ', [${i18nAnchors.join(', ')}]'}));');
     final sv = next('sw');
     update.line('final $sv = ${value(n.expression, inj)};');
     final b = next('b');
@@ -2046,7 +2118,7 @@ class _View {
         update.block('${first ? '' : 'else '}if (${conds.join(' || ')})', () => update.line('$b = $i;'));
         first = false;
       }
-      view.build(g.children, _RootParent());
+      _i18nBuild(view, g.children, parent, n, g.i18n, i18nAnchors?[i]);
     }
     if (first) {
       update.line('$b = $defaultIndex;');
@@ -2068,7 +2140,8 @@ class _View {
   };
 
   void _forBlock(t.ForLoopBlock n, _Parent parent, String inj) {
-    final anchor = _anchor(parent);
+    final i18nAnchor = _i18nBlockAnchor(parent, n.i18n);
+    final anchor = i18nAnchor ?? _anchor(parent);
     final cast = next('_forcast');
     final source = value(n.expression, inj);
     fields.add('late final $cast = ngx.caster(() => $source);');
@@ -2096,7 +2169,8 @@ class _View {
     String? emptyContainer;
     final empty = n.empty;
     if (empty != null) {
-      final emptyAnchor = _anchor(parent);
+      final i18nEmptyAnchor = _i18nBlockAnchor(parent, empty.i18n);
+      final emptyAnchor = i18nEmptyAnchor ?? _anchor(parent);
       final ec = next('_ce');
       final ef = next('_empty');
       final ev = comp.newView(this, 'Empty', _ViewKind.embedded);
@@ -2105,14 +2179,14 @@ class _View {
       create.line('addContainer($ec = ngx.ConditionalContainer(this, $emptyAnchor, $ef));');
       extraMembers.add('ngx.View $ef(int branch) => ${ev.className}(this);');
       emptyArgs = ', emptyContainer: $ec, createEmpty: $ef';
-      ev.build(empty.children, _RootParent());
+      _i18nBuild(ev, empty.children, parent, n, empty.i18n, i18nEmptyAnchor);
       emptyView = ev;
       emptyContainer = ec;
     }
     create.line('addContainer($c = ngx.RepeaterContainer<Object?>(this, $anchor, $trackFn, '
         '(item, i, n) => ${view.className}(this, item, i, n)$emptyArgs));');
     update.line('$c.update($source);');
-    view.build(n.children, _RootParent());
+    _i18nBuild(view, n.children, parent, n, n.i18n, i18nAnchor);
     queryEntries.add(_QViews('$c.views', [view], register: c));
     if (emptyView != null) queryEntries.add(_QViews('$emptyContainer.views', [emptyView], register: emptyContainer));
   }

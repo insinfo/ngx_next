@@ -17,6 +17,7 @@
 import 'dart:async';
 
 import '../../common/errors.dart' show RuntimeError;
+import '../clock.dart' show clockNowMillis;
 import '../application_ref.dart' show AfterRenderPhase, AfterRenderRef, PLATFORM_ID, afterEveryRender, isPlatformServer;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/injector.dart';
@@ -735,6 +736,20 @@ class DeferBlock extends ViewContainer {
   /// error block) when they are loaded, as a trigger firing would.
   void trigger() => _triggerDeferBlock(DeferTriggerType.regular, sync: true);
 
+  /// Starts loading the block's dependencies, unless it already started, and
+  /// completes once they are loaded or failed (Angular's
+  /// `triggerResourceLoading`, used by the testing `DeferBlockFixture`).
+  Future<void> triggerResourceLoading() => _triggerResourceLoading();
+
+  /// Whether the block declares a sub-block for [state] (the main content
+  /// always exists).
+  bool hasStateTemplate(DeferBlockState state) => switch (state) {
+        DeferBlockState.placeholder => details.hasPlaceholder,
+        DeferBlockState.loading => details.hasLoading,
+        DeferBlockState.error => details.hasError,
+        DeferBlockState.complete => true,
+      };
+
   /// Port of `renderDeferBlockState`. [sync] is true when called from the
   /// host view's creation or update pass, whose errors propagate.
   void _renderState(DeferBlockState newState, {bool skipTimerScheduling = false, bool sync = false}) {
@@ -787,7 +802,7 @@ class DeferBlock extends ViewContainer {
 
   /// Port of `applyDeferBlockStateWithScheduling`.
   void _applyStateWithScheduling(DeferBlockState newState) {
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = clockNowMillis();
     final frozenUntil = _stateIsFrozenUntil;
     if (frozenUntil == null || frozenUntil <= now) {
       _stateIsFrozenUntil = null;

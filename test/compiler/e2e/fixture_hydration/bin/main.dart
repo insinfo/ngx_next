@@ -73,6 +73,7 @@ Future<void> main() async {
   final serverChildB = doc.querySelector('b.child')!;
   final serverProjected = byId(doc, 'projected');
   final serverSkipSpan = doc.querySelector('span.skip')!;
+  final serverI18n = doc.querySelector('p.i18n')!;
   final serverDyn = doc.querySelector('em.dyn')!;
   final serverTpl = byId(doc, 'tpl');
   final serverShown = byId(doc, 'shown');
@@ -99,12 +100,21 @@ Future<void> main() async {
   check('same structural directive node', identical(byId(doc, 'shown'), serverShown));
   check('same for nodes', serverLis.length == 3 && [for (var i = 0; i < 3; i++) identical(lis(doc)[i], serverLis[i])].every((b) => b));
   check('skip component re-rendered', !identical(doc.querySelector('span.skip'), serverSkipSpan) && doc.querySelectorAll('span.skip').length == 1);
-  // Only the skipped component and restored empty text nodes are new.
+  check('i18n component re-rendered',
+      !identical(doc.querySelector('p.i18n'), serverI18n) && doc.querySelectorAll('p.i18n').length == 1 &&
+          doc.querySelector('p.i18n')!.textContent == 'Hi ngx!',
+      doc.querySelector('i18n-cmp')!.outerHtml);
+  // Only the skipped components and restored empty text nodes are new.
+  bool inSkippedHost(SNode n) {
+    for (SNode? p = n.parent; p != null; p = p.parent) {
+      if (p is SElement && (p.tagName == 'skip-cmp' || p.tagName == 'i18n-cmp')) return true;
+    }
+    return false;
+  }
+
   final unexpected = [
     for (final n in fresh)
-      if (!(n is SText && n.data.isEmpty) && !(n.parent is SElement && (n.parent! as SElement).tagName == 'skip-cmp') &&
-          !(n is SText && n.parent is SElement && (n.parent! as SElement).getAttribute('class') == 'skip'))
-        describe(n),
+      if (!(n is SText && n.data.isEmpty) && !inSkippedHost(n)) describe(n),
   ];
   check('no new nodes', unexpected.isEmpty, unexpected.join(', '));
   check('no ngh attribute left', !doc.body.outerHtml.contains(' ngh='));
@@ -113,7 +123,7 @@ Future<void> main() async {
       byId(doc, 'texts').children.map(describe).join(','));
   check('dropped content not in DOM', doc.querySelector('#dropped') == null);
   check('no dehydrated views left', hydration.containersWithDehydratedViews.isEmpty);
-  check('stats', hydration.hydratedComponents >= 5 && hydration.componentsSkippedHydration == 1,
+  check('stats', hydration.hydratedComponents >= 5 && hydration.componentsSkippedHydration == 2,
       '${hydration.hydratedComponents} ${hydration.componentsSkippedHydration}');
 
   // Updates after hydration.

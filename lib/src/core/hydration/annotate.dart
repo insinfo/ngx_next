@@ -52,6 +52,7 @@ class ServerHydration implements HydrationHooks {
   final Expando<List<(int, List<Object>)>> _projections = Expando('ngh-projections');
   final Expando<List<(Object, String)>> _listeners = Expando('ngh-listeners');
   final Expando<ComponentRef<Object?>> _components = Expando('ngh-component');
+  final Expando<bool> _i18nComponents = Expando('ngh-i18n');
   Object? _pendingContainerElement;
 
   /// The nodes [view] created, in creation order.
@@ -118,6 +119,16 @@ class ServerHydration implements HydrationHooks {
   void listen(View view, Object target, String eventName, void Function(DomEvent event) listener) {
     if (dom.isElement(target)) (_listeners[view] ??= []).add((target, eventName));
   }
+
+  @override
+  void i18nBlockCreated(View view) {
+    final component = declaringComponentView(view)?.ref;
+    if (component != null) _i18nComponents[component] = true;
+  }
+
+  /// Whether the template of [ref] rendered i18n blocks (Angular's
+  /// `hasI18n`).
+  bool hasI18n(ComponentRef<Object?> ref) => _i18nComponents[ref] ?? false;
 }
 
 /// Records the nodes a view creates.
@@ -217,8 +228,11 @@ class _HydrationContext {
   void annotateComponent(ComponentRef<Object?> ref, String? parentDeferBlockId) {
     final host = ref.hostElement;
     if (dom.hasAttribute(host, skipHydrationAttrNameLowerCase)) return;
-    if (_isSkipHost(host)) {
-      // Shadow DOM components are not hydrated.
+    // Components using i18n blocks (i18n hydration is not supported yet)
+    // and Shadow DOM components are not hydrated.
+    // TODO(hydration): i18n hydration (Angular's `withI18nSupport()`:
+    // serialization of the i18n nodes, `I18nBlock` claiming them).
+    if (hooks.hasI18n(ref) || _isSkipHost(host)) {
       renderer.setAttribute(host, skipHydrationAttrName, '');
       return;
     }
