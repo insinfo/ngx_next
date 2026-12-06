@@ -928,9 +928,10 @@ JavaScript for production, cold:
   mode. The ngx_next JavaScript is 2.2x (100 components) to 3.4x (1,000)
   Angular's gzipped size and 1.6–1.8x ngdart's for the same templates:
   per additional component about 7.6 KB (0.8 KB gzipped), against 3.3 KB
-  (0.2 KB) for Angular and 8.6 KB (0.5 KB) for ngdart (`TODO(compiler)`:
-  the generated views still compile to more code than Angular's template
-  functions, see [Generated code](#generated-code)).
+  (0.2 KB) for Angular and 8.6 KB (0.5 KB) for ngdart (the generated
+  views compile to more code than Angular's template functions; emitting
+  template functions was measured and rejected, see
+  [Generated code](#generated-code)).
 
 ##### Generated code
 
@@ -955,10 +956,84 @@ are the same (the error matrix above). The analyzer's time follows the
 number of generated libraries and classes more than their size (without
 the generated libraries, `dart analyze` of the 1,000-component app takes
 about 4 s of 17 s), so it improved less (8% at 1,000 components, ³).
-`TODO(compiler)`: Angular compiles a template to one function per view
-with instructions over constant arrays (`ɵɵelementStart`, `consts`);
-ngx_next still emits one class per component view and per embedded view
-with bindings, and a field per binding.
+###### Template functions: measured and rejected
+
+Angular compiles a template to one function per view with instructions
+over constant arrays (`ɵɵelementStart`, `consts`) and keeps the view state
+in an array (the `LView`); ngx_next emits one class per component view
+and per embedded view with bindings, and a typed field per binding. The
+Angular shape was prototyped by hand on the synthetic component (a small
+experimental runtime, replicated to 100 and 1,000 components; the types
+the generator cannot name, a `@for` item or a pipe's result, kept
+checked through `ngxWitness`-style expressions in a branch that never
+runs). Template type errors were still reported and the server-rendered
+HTML was byte for byte the same. It was measured in two variants:
+create/update as top-level functions over a `List<Object?>` of slots
+(*functions*), and the same in one stateless `const` class per template
+(*template classes*, the smaller one once minified).
+
+Development, 1,000 components (one job at a time; the current shape's
+cells give the runs paired with the variants):
+
+| | Current shape | Functions | Template classes |
+|---|---:|---:|---:|
+| Cold `dart analyze` | 14.6–17.5 s | 11.4–12.0 s | 12.1–13.0 s |
+| DDC cold compile (frontend_server, as `ngx serve`) | 15.4–16.3 s | 11.1 s | 11.9 s |
+| DDC, shared library API edit (2,005 modules) | 13.5–14.2 s | 9.2 s | 10.1 s |
+| DDC, template edit of a leaf component | ~20 ms | ~20 ms | ~20 ms |
+| DDC output | 122.0 MB | 76.7 MB | 80.8 MB |
+| frontend_server peak RSS | 1.91–1.96 GB | 1.24 GB | 1.49 GB |
+
+Production (dart2js `-O4`, production mode, every output file):
+
+| | Current shape | Functions | Template classes |
+|---|---:|---:|---:|
+| 100 components: JavaScript (gzip) | 945 KB (153 KB) | 819 KB (157 KB) | 786 KB (147 KB) |
+| 1,000 components: JavaScript (gzip) | 7,755 KB (897 KB) | 6,477 KB (947 KB) | 6,158 KB (847 KB) |
+| 1,000 components: dart2js time / peak RSS | 40.4 s / 2.69 GB | 25.0 s / 1.81 GB | 27.1 s / 1.85 GB |
+
+Runtime (benchmark/runtime with its views rewritten by hand as template
+classes; headless Chrome, 4 alternating rounds of 30 iterations, median
+of the medians):
+
+| | Current shape | Template classes | |
+|---|---:|---:|---:|
+| dart2js create 10k rows | 22.8 ms | 27.9 ms | +22% (every round) |
+| dart2js append 1k to 10k | 2.93 ms | 3.12 ms | +7% |
+| dart2js tree create | 2.30 ms | 2.50 ms | +9% (noisy) |
+| dart2js create 1k, clear, swap, update, largetable update | | | unchanged |
+| dart2wasm create 10k, create 1k | | | unchanged |
+| dart2wasm largetable update | 1.80 ms | 1.90 ms | +5% |
+
+Without the generic `ctx` cast in the view constructor, create 10k was
+still 16–18% slower. The likely cause is the extra object per view (the
+slot list) and the garbage collection it brings at 10,000 rows: a Dart
+object cannot hold an inline array, as the `LView` is the view in Ivy.
+
+The analyzer's cost is in declarations: on the 1,000-component app, four
+empty classes more per component cost 1.1 s and one class with 80
+fields 1.5 s, against 0.5 s for doubling an update body (about 60
+statements); emptying every template (definitions, imports and debug
+info kept) leaves 7.3 s of 15.9 s, the rest being the type check of the
+template expressions, which any shape keeps. Removing unused imports,
+explicit types on the generated top-level declarations and inferred
+fields, and dropping the debug info did not change it beyond the noise
+(±0.4 s); importing the 17 `CommonModule` libraries in every library
+costs 0.7 s (about 4%).
+
+Conclusion: not adopted. Development builds gain 20–30% (analyzer, DDC)
+and dart2js 33% of its time and memory, but the gzipped production
+JavaScript only 6% (and the *functions* variant grows it 6%: unique
+function names and tear-off tables compress worse than repeated
+minified method names), and row creation, where ngx_next is faster than
+Angular today, loses 16–22%. Emitting a different shape only for
+development builds would make development and production run different
+generated code (Angular emits the same code in both modes). A possible
+next experiment, not done: keep generated classes with typed fields for
+`@for` bodies (the per-row path) and template functions elsewhere, or
+merge the slot list into the view's own allocation; it would have to
+measure the analyzer, DDC and sizes again, since part of the gain comes
+from removing those classes.
 
 Development server (wall time from the file write to the rebuilt output;
 in parentheses, the build time the tool reports):
