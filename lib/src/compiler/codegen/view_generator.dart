@@ -91,11 +91,8 @@ class _TemplateInfo {
   /// when the literal could not be decoded to the template.
   (String, TemplateSourceMap?)? _literal;
 
-  /// The file location of the template range [start, end) of [m]'s
-  /// template (see `ngx/source_spans.dart`).
-  SourceSpanTarget spanTarget(ComponentMeta m, int start, int end) {
-    final path = filePath;
-    if (path != null) return SourceSpanTarget(path, start, end, text);
+  /// The literal map of [m]'s inline template (see [_literal]).
+  TemplateSourceMap? _literalMap(ComponentMeta m) {
     final source = m.sourceUnit.source;
     var literal = _literal;
     if (literal == null || !identical(literal.$1, source)) {
@@ -108,11 +105,26 @@ class _TemplateInfo {
       }
       literal = _literal = (source, map);
     }
-    final map = literal.$2;
-    // Without an exact decoding, offsets are relative to the literal's
-    // content (as the compiler's own diagnostics are).
-    if (map == null) return SourceSpanTarget(m.sourceUnit.path, baseOffset + start, baseOffset + end, source);
-    return SourceSpanTarget(m.sourceUnit.path, map.toFile(start), map.toFileEnd(end), source);
+    return literal.$2;
+  }
+
+  /// The offsets in [m]'s Dart source of the range [start, end) of its
+  /// inline template: exact through escapes and adjacent literals when the
+  /// literal decodes to the template, else relative to the start of the
+  /// literal's content.
+  (int, int) sourceRange(ComponentMeta m, int start, int end) {
+    final map = _literalMap(m);
+    if (map == null) return (baseOffset + start, baseOffset + end);
+    return (map.toFile(start), map.toFileEnd(end));
+  }
+
+  /// The file location of the template range [start, end) of [m]'s
+  /// template (see `ngx/source_spans.dart`).
+  SourceSpanTarget spanTarget(ComponentMeta m, int start, int end) {
+    final path = filePath;
+    if (path != null) return SourceSpanTarget(path, start, end, text);
+    final (s, e) = sourceRange(m, start, end);
+    return SourceSpanTarget(m.sourceUnit.path, s, e, m.sourceUnit.source);
   }
 }
 
@@ -783,8 +795,11 @@ class _Component {
     if (i != null && i.filePath != null) {
       diagnostics.add(NgxDiagnostic(meta.sourceUnit, start, end, message,
           isError: isError, code: code, filePath: i.filePath, fileText: i.text));
+    } else if (i != null) {
+      final (s, e) = i.sourceRange(meta, start, end);
+      diagnostics.add(NgxDiagnostic(meta.sourceUnit, s, e, message, isError: isError, code: code));
     } else {
-      final base = i?.baseOffset ?? meta.classInfo.offset;
+      final base = meta.classInfo.offset;
       diagnostics.add(NgxDiagnostic(meta.sourceUnit, base + start, base + end, message, isError: isError, code: code));
     }
   }

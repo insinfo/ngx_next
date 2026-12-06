@@ -75,8 +75,9 @@ Future<CheckResult> runCheck(BuildOptions options,
   final stats = Builder(options).build();
   buildWatch.stop();
   final templateDiagnostics = <Diagnostic>[
-    for (final d in stats.diagnostics)
-      if (parseNgxDiagnosticLine('$d', root: root) case final p?) p,
+    // Same text as `ngx build` prints (multi-line messages: the lines after
+    // the first become the context), as `ngx serve` parses it.
+    ...parseNgxOutput(stats.diagnostics.map((d) => '$d\n').join(), root: root),
     for (final d in stats.styleDiagnostics)
       Diagnostic(source: 'ngx', severity: d.isError ? Severity.error : Severity.warning, message: '$d'),
     for (final t in stats.translationDiagnostics)
