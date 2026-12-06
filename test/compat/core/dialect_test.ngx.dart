@@ -346,6 +346,16 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
     _dr4.recordChange('disabled', null, true);
     _vq0.setDirty();
     if (_vq0.refresh()) ctx.flag = _vq0.list.firstOrNull;
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _dr4.destroy();
+    }
+    super.destroyComponentsAndDirectives();
   }
 
   @override
@@ -632,6 +642,19 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
     if (_vq0.refresh()) ctx.tpl = _vq0.list.firstOrNull;
     if (_vq1.refresh()) ctx.direct = _vq1.list.firstOrNull;
     if (_vq3.refresh()) ctx.readers = _vq3.list.toList();
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _cmp19.hostView.destroyInternal();
+      _cmp30.hostView.destroyInternal();
+      _cmp19.destroy();
+      _cmp30.destroy();
+    }
+    super.destroyComponentsAndDirectives();
   }
 
   @override
@@ -763,6 +786,239 @@ List<ngx.DebugProperty> _StaticQueries$debugProps() {
   ];
 }
 
+LogDir _LogDir$factory() => (() => LogDir())();
+const LogDirNgDef = ngx.DirectiveDef<LogDir>(
+  type: LogDir,
+  selector: '[log]',
+  factory: _LogDir$factory,
+  inputs: {'log': 'log'},
+  setInput: _LogDir$setInput,
+  debugInfo: ngx.ngDevModeEnabled ? _LogDir$debugInfo : null,
+);
+void _LogDir$setInput(LogDir instance, String name, Object? value) {
+  switch (name) {
+    case 'log':
+      instance.log = ngx.typedValue(value);
+  }
+}
+const _LogDir$debugInfo = ngx.ClassDebugInfo(className: 'LogDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 174, properties: _LogDir$debugProps);
+List<ngx.DebugProperty> _LogDir$debugProps() {
+  return [
+    ngx.DebugProperty('log', (o) => (o as LogDir).log, write: (o, v) { (o as LogDir).log = ngx.typedValue(v); }),
+  ];
+}
+
+final class _LogChildView extends ngx.ComponentView<LogChild> with ngxc.ViewCrashDetection {
+  _LogChildView(super.ref);
+
+  late final ngx.NodeInjector _i1;
+  late final LogDir _d2;
+  late final ngx.DirectiveRef<LogDir> _dr3;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = nr.createElement('i');
+    r.setAttribute(e0, 'log', 'child-view');
+    nr.appendChild(host, e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'log': 'child-view'};
+    _i1.localDirectiveTokens = const <Object>{LogDir};
+    _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
+    _d2 = _i1.directive<LogDir>(LogDir);
+    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, LogDirNgDef.hostBindings?.call()));
+    _d2.log = 'child-view';
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _dr3.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+}
+
+LogChild _LogChild$factory() => (() => LogChild())();
+const LogChildNgDef = ngx.ComponentDef<LogChild>(
+  type: LogChild,
+  selector: 'log-child',
+  factory: _LogChild$factory,
+  template: _LogChildView.new,
+  id: 'c100060980',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _LogChild$debugInfo : null,
+);
+const _LogChild$debugInfo = ngx.ClassDebugInfo(className: 'LogChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 183, properties: _LogChild$debugProps);
+List<ngx.DebugProperty> _LogChild$debugProps() {
+  return [
+  ];
+}
+
+final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.ViewCrashDetection {
+  _DestroyOrderView(super.ref);
+
+  late final ngx.NodeInjector _i1;
+  late final LogDir _d2;
+  late final ngx.DirectiveRef<LogDir> _dr3;
+  late final ngx.NodeInjector _i5;
+  late final LogDir _d6;
+  late final ngx.DirectiveRef<LogDir> _dr7;
+  late final ngx.ComponentRef<LogChild> _cmp9;
+  late final LogDir _d10;
+  late final ngx.DirectiveRef<LogDir> _dr11;
+  late final ngx.TemplateRef<Object?> _tpl13;
+  late final ngx.NodeInjector _i15;
+  late final ngx.ViewContainer _vc16;
+  late final _d17 = _i15.typedDirective(_ngx0.NgIf, _tc14);
+  Object? _b18 = ngx.unset;
+  late final ngx.NodeInjector _i21;
+  late final LogDir _d22;
+  late final ngx.DirectiveRef<LogDir> _dr23;
+  late final _tc14 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (true).ngxWitness : null);
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = nr.createElement('div');
+    r.setAttribute(e0, 'log', 'outer');
+    nr.appendChild(host, e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'log': 'outer'};
+    _i1.localDirectiveTokens = const <Object>{LogDir};
+    _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
+    _d2 = _i1.directive<LogDir>(LogDir);
+    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, LogDirNgDef.hostBindings?.call()));
+    _d2.log = 'outer';
+    final e4 = nr.createElement('span');
+    r.setAttribute(e4, 'log', 'inner');
+    nr.appendChild(e0, e4);
+    _i5 = ngx.NodeInjector(_i1, e4, renderer: r, view: this)..attributes = const {'log': 'inner'};
+    _i5.localDirectiveTokens = const <Object>{LogDir};
+    _i5.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
+    _d6 = _i5.directive<LogDir>(LogDir);
+    addDirective(_dr7 = ngx.DirectiveRef(_d6, e4, this, LogDirNgDef.hostBindings?.call()));
+    _d6.log = 'inner';
+    final e8 = nr.createElement('log-child');
+    r.setAttribute(e8, 'log', 'host');
+    nr.appendChild(e0, e8);
+    _cmp9 = ngx.ComponentRef.create(LogChildNgDef, renderer: r, hostElement: e8, parentInjector: _i1, parentView: this, deferView: true, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{LogChild, LogDir}; i.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef); }, attributes: const {'log': 'host'});
+    addComponent(_cmp9);
+    _d10 = _cmp9.injector.directive<LogDir>(LogDir);
+    addDirective(_dr11 = ngx.DirectiveRef(_d10, e8, this, LogDirNgDef.hostBindings?.call()));
+    _d10.log = 'host';
+    _cmp9.renderView();
+    final a12 = nr.createComment('');
+    nr.appendChild(host, a12);
+    _i15 = ngx.NodeInjector(injector, a12, renderer: r, view: this);
+    addContainer(_vc16 = ngx.ViewContainer(this, a12));
+    _i15.viewContainer = _vc16;
+    _tpl13 = ngx.TemplateRef<Object?>(this, (c) => _DestroyOrderTemplate0(this, c), elementRef: ngx.ElementRef(a12), injector: _i15);
+    _i15.templateRef = _tpl13;
+    _tpl13.declarationContainer = _i15.viewContainer;
+    _i15.registerDirectiveFactory(_ngx0.NgIf, _tc14, _ngx0.NgIfNgDef);
+    _d17;
+    final e20 = nr.createElement('p');
+    r.setAttribute(e20, 'log', 'after');
+    nr.appendChild(host, e20);
+    _i21 = ngx.NodeInjector(injector, e20, renderer: r, view: this)..attributes = const {'log': 'after'};
+    _i21.localDirectiveTokens = const <Object>{LogDir};
+    _i21.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
+    _d22 = _i21.directive<LogDir>(LogDir);
+    addDirective(_dr23 = ngx.DirectiveRef(_d22, e20, this, LogDirNgDef.hostBindings?.call()));
+    _d22.log = 'after';
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _cmp9.hostView.destroyInternal();
+      _dr7.destroy();
+      _cmp9.destroy();
+      _dr11.destroy();
+      _dr3.destroy();
+      _dr23.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v19 = true;
+    if (ngx.bindingUpdated(_b18, v19)) {
+      final cv19 = ngx.setActiveConsumer(null);
+      try {
+        _d17.ngIf = v19;
+      } finally {
+        ngx.setActiveConsumer(cv19);
+      }
+      _b18 = v19;
+    }
+  }
+}
+
+final class _DestroyOrderTemplate0 extends ngx.TemplateView<_DestroyOrderView, Object?> with ngxc.ViewCrashDetection {
+  _DestroyOrderTemplate0(super.declaration, super.context);
+
+  DestroyOrder get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i15;
+  late final ngx.NodeInjector _i1;
+  late final LogDir _d2;
+  late final ngx.DirectiveRef<LogDir> _dr3;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('b');
+    r.setAttribute(e0, 'log', 'embedded');
+    root(e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'log': 'embedded'};
+    _i1.localDirectiveTokens = const <Object>{LogDir};
+    _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
+    _d2 = _i1.directive<LogDir>(LogDir);
+    addDirective(_dr3 = ngx.DirectiveRef(_d2, e0, this, LogDirNgDef.hostBindings?.call()));
+    _d2.log = 'embedded';
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _dr3.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+}
+
+DestroyOrder _DestroyOrder$factory() => (() => DestroyOrder())();
+const DestroyOrderNgDef = ngx.ComponentDef<DestroyOrder>(
+  type: DestroyOrder,
+  selector: 'destroy-order',
+  factory: _DestroyOrder$factory,
+  template: _DestroyOrderView.new,
+  id: 'c1655341473',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _DestroyOrder$debugInfo : null,
+);
+const _DestroyOrder$debugInfo = ngx.ClassDebugInfo(className: 'DestroyOrder', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 197, properties: _DestroyOrder$debugProps);
+List<ngx.DebugProperty> _DestroyOrder$debugProps() {
+  return [
+  ];
+}
+
 NeedsParent _NeedsParent$factory() => (() => NeedsParent(ngx.inject(LocalParent, optional: true), ngx.inject(AllParent, optional: true), ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector))))();
 const NeedsParentNgDef = ngx.DirectiveDef<NeedsParent>(
   type: NeedsParent,
@@ -770,7 +1026,7 @@ const NeedsParentNgDef = ngx.DirectiveDef<NeedsParent>(
   factory: _NeedsParent$factory,
   debugInfo: ngx.ngDevModeEnabled ? _NeedsParent$debugInfo : null,
 );
-const _NeedsParent$debugInfo = ngx.ClassDebugInfo(className: 'NeedsParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 172, properties: _NeedsParent$debugProps);
+const _NeedsParent$debugInfo = ngx.ClassDebugInfo(className: 'NeedsParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 202, properties: _NeedsParent$debugProps);
 List<ngx.DebugProperty> _NeedsParent$debugProps() {
   return [
     ngx.DebugProperty('local', (o) => (o as NeedsParent).local),
@@ -819,7 +1075,7 @@ const LocalParentNgDef = ngx.ComponentDef<LocalParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LocalParent$debugInfo : null,
 );
-const _LocalParent$debugInfo = ngx.ClassDebugInfo(className: 'LocalParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 181, properties: _LocalParent$debugProps);
+const _LocalParent$debugInfo = ngx.ClassDebugInfo(className: 'LocalParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 211, properties: _LocalParent$debugProps);
 List<ngx.DebugProperty> _LocalParent$debugProps() {
   return [
     ngx.DebugProperty('inView', (o) => (o as LocalParent).inView, write: (o, v) { (o as LocalParent).inView = ngx.typedValue(v); }),
@@ -866,7 +1122,7 @@ const AllParentNgDef = ngx.ComponentDef<AllParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AllParent$debugInfo : null,
 );
-const _AllParent$debugInfo = ngx.ClassDebugInfo(className: 'AllParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 192, properties: _AllParent$debugProps);
+const _AllParent$debugInfo = ngx.ClassDebugInfo(className: 'AllParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 222, properties: _AllParent$debugProps);
 List<ngx.DebugProperty> _AllParent$debugProps() {
   return [
     ngx.DebugProperty('inView', (o) => (o as AllParent).inView, write: (o, v) { (o as AllParent).inView = ngx.typedValue(v); }),
@@ -962,6 +1218,19 @@ final class _VisibilityCompView extends ngx.ComponentView<VisibilityComp> with n
     _vq2.setDirty();
     if (_vq1.refresh()) ctx.local = _vq1.list.firstOrNull;
     if (_vq2.refresh()) ctx.all = _vq2.list.firstOrNull;
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _cmp4.hostView.destroyInternal();
+      _cmp18.hostView.destroyInternal();
+      _cmp4.destroy();
+      _cmp18.destroy();
+    }
+    super.destroyComponentsAndDirectives();
   }
 
   @override
@@ -1019,7 +1288,7 @@ const VisibilityCompNgDef = ngx.ComponentDef<VisibilityComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _VisibilityComp$debugInfo : null,
 );
-const _VisibilityComp$debugInfo = ngx.ClassDebugInfo(className: 'VisibilityComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 208, properties: _VisibilityComp$debugProps);
+const _VisibilityComp$debugInfo = ngx.ClassDebugInfo(className: 'VisibilityComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 238, properties: _VisibilityComp$debugProps);
 List<ngx.DebugProperty> _VisibilityComp$debugProps() {
   return [
     ngx.DebugProperty('needs', (o) => (o as VisibilityComp).needs, write: (o, v) { (o as VisibilityComp).needs = ngx.typedValue(v); }),
@@ -1067,7 +1336,7 @@ const DiCompNgDef = ngx.ComponentDef<DiComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DiComp$debugInfo : null,
 );
-const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 245, properties: _DiComp$debugProps);
+const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 275, properties: _DiComp$debugProps);
 List<ngx.DebugProperty> _DiComp$debugProps() {
   return [
     ngx.DebugProperty('greeter', (o) => (o as DiComp).greeter),
@@ -1110,7 +1379,7 @@ const InjectorCompNgDef = ngx.ComponentDef<InjectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectorComp$debugInfo : null,
 );
-const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 296, properties: _InjectorComp$debugProps);
+const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 326, properties: _InjectorComp$debugProps);
 List<ngx.DebugProperty> _InjectorComp$debugProps() {
   return [
     ngx.DebugProperty('optionalParams', (o) => (o as InjectorComp).optionalParams),
@@ -1173,7 +1442,7 @@ const LoadedCompNgDef = ngx.ComponentDef<LoadedComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoadedComp$debugInfo : null,
 );
-const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 323, properties: _LoadedComp$debugProps);
+const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 353, properties: _LoadedComp$debugProps);
 List<ngx.DebugProperty> _LoadedComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as LoadedComp).text, write: (o, v) { (o as LoadedComp).text = ngx.typedValue(v); }),
@@ -1187,7 +1456,7 @@ const LoaderDirNgDef = ngx.DirectiveDef<LoaderDir>(
   factory: _LoaderDir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderDir$debugInfo : null,
 );
-const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 328, properties: _LoaderDir$debugProps);
+const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 358, properties: _LoaderDir$debugProps);
 List<ngx.DebugProperty> _LoaderDir$debugProps() {
   return [
     ngx.DebugProperty('loader', (o) => (o as LoaderDir).loader),
@@ -1234,7 +1503,7 @@ const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
 );
-const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 335, properties: _LoaderHost$debugProps);
+const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 365, properties: _LoaderHost$debugProps);
 List<ngx.DebugProperty> _LoaderHost$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as LoaderHost).dir, write: (o, v) { (o as LoaderHost).dir = ngx.typedValue(v); }),
@@ -1290,7 +1559,7 @@ void _CompatChild$setInput(CompatChild instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 343, properties: _CompatChild$debugProps);
+const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 373, properties: _CompatChild$debugProps);
 List<ngx.DebugProperty> _CompatChild$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as CompatChild).value, write: (o, v) { (o as CompatChild).value = ngx.typedValue(v); }),
@@ -1313,6 +1582,17 @@ final class _CompatParentView extends ngx.ComponentView<CompatParent> with ngxc.
     _cmp1 = ngx.ComponentRef.create(_ngx2.V22ChildNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
     _cmp1.renderView();
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _cmp1.hostView.destroyInternal();
+      _cmp1.destroy();
+    }
+    super.destroyComponentsAndDirectives();
   }
 
   @override
@@ -1344,7 +1624,7 @@ const CompatParentNgDef = ngx.ComponentDef<CompatParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatParent$debugInfo : null,
 );
-const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 353, properties: _CompatParent$debugProps);
+const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 383, properties: _CompatParent$debugProps);
 List<ngx.DebugProperty> _CompatParent$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as CompatParent).text, write: (o, v) { (o as CompatParent).text = ngx.typedValue(v); }),
@@ -1375,6 +1655,12 @@ const ContentReaderNgFactory = ngxc.ComponentFactory<ContentReader>(ContentReade
 
 /// The AngularDart factory of [StaticQueries].
 const StaticQueriesNgFactory = ngxc.ComponentFactory<StaticQueries>(StaticQueriesNgDef);
+
+/// The AngularDart factory of [LogChild].
+const LogChildNgFactory = ngxc.ComponentFactory<LogChild>(LogChildNgDef);
+
+/// The AngularDart factory of [DestroyOrder].
+const DestroyOrderNgFactory = ngxc.ComponentFactory<DestroyOrder>(DestroyOrderNgDef);
 
 /// The AngularDart factory of [LocalParent].
 const LocalParentNgFactory = ngxc.ComponentFactory<LocalParent>(LocalParentNgDef);

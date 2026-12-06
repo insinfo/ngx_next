@@ -1092,6 +1092,28 @@ class _View {
 
   int get depth => parent == null ? 0 : parent!.depth + 1;
 
+  /// AngularDart views: the component and `DirectiveRef` fields of this view
+  /// in ngcompiler's destroy order (`_bindDestroyCallbacks`, bound after the
+  /// children of each element: descendants first), and the component fields
+  /// (whose views ngcompiler destroys before any `ngOnDestroy`).
+  final List<String> _compatDestroyOrder = [];
+  final List<String> _compatDestroyedViews = [];
+
+  /// Records the destruction of [host]'s component and directives, after
+  /// its children (AngularDart views only).
+  void _recordCompatDestroy(_Host host) {
+    if (!comp.meta.isCompat) return;
+    final cf = host.componentField;
+    if (cf != null) {
+      _compatDestroyedViews.add(cf);
+      _compatDestroyOrder.add(cf);
+    }
+    for (final d in host.directives) {
+      final ref = host.directiveFields[d]?.$2;
+      if (ref != null) _compatDestroyOrder.add(ref);
+    }
+  }
+
   int _n = 0;
   String next(String prefix) => '$prefix${_n++}';
 
@@ -1399,6 +1421,7 @@ class _View {
     }
     _i18nCloseTag(i18nTag);
     _leaveQueryNode(hostQueries);
+    _recordCompatDestroy(host);
   }
 
   void _elementContainer(t.Element n, _Parent parent, String inj) {
@@ -1435,6 +1458,7 @@ class _View {
     _nodes(n.children, childParent, host.injector ?? inj);
     if (i18nRoot != null) _i18nEndBlock(i18nRoot, _i18nTargetOf(parent));
     _leaveQueryNode(hostQueries);
+    _recordCompatDestroy(host);
     // The anchor follows the container's children (Ivy's end anchor).
     if (i18nTag != null) {
       create.line('${i18nTag.block.field}.container(${i18nTag.index}, $anchor);');
@@ -2474,6 +2498,7 @@ class _View {
       view.build(n.children, _RootParent());
     }
     _leaveQueryNode(hostQueries);
+    _recordCompatDestroy(host);
     if (tplRef != null) queryEntries.add(_QViews('$tplRef.attachedViews', [view], register: tplRef));
   }
 
@@ -3333,7 +3358,9 @@ class _View {
         if (kind == _ViewKind.component) out.line('final host = hostElement;');
         out.raw(_indent(create.toString(), '    '));
         _emitQueryCreationEpilogue(out);
+        if (_compatDestroyOrder.isNotEmpty) out.line('_ngxCreated = true;');
       });
+      if (_compatDestroyOrder.isNotEmpty) _emitCompatDestroy(out);
       final updateCode = update.toString();
       if (updateCode.trim().isNotEmpty || updatePrologue.isNotEmpty) {
         out.blank();
@@ -3347,6 +3374,29 @@ class _View {
           out.raw(_indent(updateCode, '    '));
         });
       }
+    });
+  }
+
+  /// AngularDart views: destroys in ngcompiler's order
+  /// (`_generateDestroyMethod`): the views of the containers (done by
+  /// `destroyInternal`), the views of the child components, then the
+  /// `ngOnDestroy` of the directives and components, the descendants of an
+  /// element before it. A view whose creation did not complete is destroyed
+  /// in the default order.
+  void _emitCompatDestroy(CodeWriter out) {
+    out.line('bool _ngxCreated = false;');
+    out.blank();
+    out.line('@override');
+    out.block('void destroyComponentsAndDirectives()', () {
+      out.block('if (_ngxCreated)', () {
+        for (final c in _compatDestroyedViews) {
+          out.line('$c.hostView.destroyInternal();');
+        }
+        for (final f in _compatDestroyOrder) {
+          out.line('$f.destroy();');
+        }
+      });
+      out.line('super.destroyComponentsAndDirectives();');
     });
   }
 

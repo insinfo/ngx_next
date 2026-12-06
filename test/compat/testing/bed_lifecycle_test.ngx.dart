@@ -84,6 +84,17 @@ final class _NgAfterChangesInitOrderView extends ngx.ComponentView<NgAfterChange
     _cmp2.renderView();
     _vq0.setDirty();
     if (_vq0.refresh()) ctx.child = _vq0.list.firstOrNull;
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      _cmp2.hostView.destroyInternal();
+      _cmp2.destroy();
+    }
+    super.destroyComponentsAndDirectives();
   }
 
   @override

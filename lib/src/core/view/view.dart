@@ -740,16 +740,11 @@ abstract class View implements ViewRef, DestroyRef {
   /// The container this view is attached to, if any.
   ViewContainer? container;
 
-  void destroyInternal() {
-    if (destroyed) return;
-    _flags |= ViewFlags.destroyed;
-    _flags &= ~ViewFlags.attached;
-    final containers = _containers;
-    if (containers != null) {
-      for (final c in containers) {
-        c.destroyAll();
-      }
-    }
+  /// Destroys the components of this view, then runs the `ngOnDestroy` of
+  /// its directives, in creation order (part of [destroyInternal], after
+  /// the views of its containers are destroyed). The views of AngularDart
+  /// components override it to destroy in AngularDart's order.
+  void destroyComponentsAndDirectives() {
     final comps = _components;
     if (comps != null) {
       for (final c in comps) {
@@ -762,6 +757,19 @@ abstract class View implements ViewRef, DestroyRef {
         d.destroy();
       }
     }
+  }
+
+  void destroyInternal() {
+    if (destroyed) return;
+    _flags |= ViewFlags.destroyed;
+    _flags &= ~ViewFlags.attached;
+    final containers = _containers;
+    if (containers != null) {
+      for (final c in containers) {
+        c.destroyAll();
+      }
+    }
+    destroyComponentsAndDirectives();
     final cleanup = _cleanup;
     if (cleanup != null) {
       for (final t in cleanup) {
