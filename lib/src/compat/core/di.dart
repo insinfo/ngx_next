@@ -146,7 +146,7 @@ typedef InjectorFactory = Injector Function(Injector parent);
 /// run time).
 extension type Injector(core.Injector _injector) implements core.Injector {
   /// An injector providing nothing.
-  factory Injector.empty() => Injector(core.Injector.nullInjector);
+  const Injector.empty() : _injector = core.Injector.nullInjector;
 
   /// An injector providing the values of [providers], by token.
   factory Injector.map(Map<Object, Object> providers, [Injector? parent]) => Injector(core.EnvironmentInjector(
