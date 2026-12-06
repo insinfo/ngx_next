@@ -16,6 +16,11 @@ import 'view.dart';
 // @if / @else if / @else and @switch
 // ---------------------------------------------------------------------------
 
+/// Creates the view of branch [branch] of a block declared in [host] (the
+/// view of the container). Generated factories are static functions, so
+/// creating a container allocates no closure.
+typedef BranchFactory = View Function(View host, int branch);
+
 /// Hosts the active branch of an `@if` / `@switch` block.
 ///
 /// Generated code calls [update] with the index of the branch that should be
@@ -24,7 +29,7 @@ class ConditionalContainer extends ViewContainer {
   ConditionalContainer(super.hostView, super.anchor, [this.factory, this.branchAnchors]);
 
   /// Creates the view of a branch (generated per block).
-  final View Function(int branch)? factory;
+  final BranchFactory? factory;
 
   /// One anchor per branch, when the branches are rendered at different
   /// places: the branches of a block inside an i18n message are placed by
@@ -51,14 +56,14 @@ class ConditionalContainer extends ViewContainer {
 
   /// Port of `ɵɵconditional`: switches to [branch], creating its view with
   /// [create] if it changed.
-  void update(int branch, View Function(int branch) create) {
+  void update(int branch, BranchFactory create) {
     if (branch == _activeBranch) return;
     if (ngDevModeEnabled && isInCheckNoChangesMode) {
       throw ExpressionChangedAfterItHasBeenCheckedError(_activeBranch, branch);
     }
     if (views.isNotEmpty) remove(0);
     _activeBranch = branch;
-    if (branch >= 0) insert(create(branch), 0);
+    if (branch >= 0) insert(create(hostView, branch), 0);
   }
 }
 
@@ -103,7 +108,7 @@ class RepeaterContainer<T> extends ViewContainer {
 
   /// Optional `@empty` block.
   final ConditionalContainer? emptyContainer;
-  final View Function(int branch)? createEmpty;
+  final BranchFactory? createEmpty;
 
   late final _LiveCollection<T> _live = _LiveCollection<T>(this);
 
