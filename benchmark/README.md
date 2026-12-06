@@ -23,6 +23,9 @@ dart run benchmark/sass/styles_bench.dart [--sizes 100,1000] [--edits 5]
 
 # Sass (the Dart Sass 1.108.2 port): one stylesheet, cold and warm compiles.
 dart run benchmark/sass/compile_bench.dart <bootstrap>/scss/bootstrap.scss [--load-path <dir>] [--runs 10] [--style compressed] [--async]
+
+# Stylesheet minification (the esbuild 0.28.2 CSS port) against esbuild; synthetic app builds per configuration.
+dart run benchmark/styles/minify_bench.dart <file.css>... [--synthetic 1000] [--runs 20] [--warmup 5] [--esbuild <node_modules/esbuild>] [--node <path>]
 ```
 
 ## Compiler benchmark
@@ -230,6 +233,70 @@ Results (Dart 3.6.2, JIT, Apple Silicon, median of 5 edits):
   components); a no-op build compiles no Sass (the build cache records every
   file each compilation read or probed), and an edit recompiles only the
   components whose stylesheets loaded (or probed) the edited file.
+
+## Stylesheet minification benchmark
+
+`benchmark/styles/minify_bench.dart` minifies stylesheets with ngx's port of
+esbuild 0.28.2's CSS minifier (`lib/src/third_party/esbuild_css/`, what
+`ngx build -c production` applies to component and global stylesheets) and,
+given `--esbuild <dir>` (an installed `esbuild` npm package) and Node.js,
+with esbuild itself (`buildSync` with `bundle`, `minify`, target `esnext`
+and external `*`, as the Angular CLI bundles a stylesheet), in one Node
+process. For each stylesheet it reports the minified size (raw, and gzip
+level 6), the median time of `--runs` minifications after `--warmup`, with
+and without a source map, and whether ngx's output is byte-identical to
+esbuild's. `--synthetic N` adds the N component stylesheets of the compiler
+benchmark's synthetic app (`.scss` styleUrls using a shared partial, as
+compiled by Sass; minified one by one, as builds do) and full in-process
+builds of that app without a configuration, with `production` and with
+`development` (median of 3 interleaved builds without the build cache).
+
+```sh
+npm install esbuild@0.28.2 bootstrap@5 @angular/material@22
+dart compile exe benchmark/styles/minify_bench.dart -o /tmp/minify_bench
+/tmp/minify_bench --esbuild node_modules/esbuild --runs 30 --warmup 10 --synthetic 1000 \
+  node_modules/bootstrap/dist/css/{bootstrap,bootstrap-grid,bootstrap-reboot,bootstrap-utilities}.css \
+  node_modules/@angular/material/prebuilt-themes/{azure-blue,indigo-pink,deeppurple-amber}.css
+```
+
+Results (Dart 3.6.2 AOT, esbuild 0.28.2 on Node 24.21, Apple Silicon; a
+shared machine, so timings vary by about ±30% between runs):
+
+| Stylesheet | Input | Minified | gzip | ngx | ngx + map | esbuild | esbuild + map | Identical |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| bootstrap.css | 274.0 KB | 227.2 KB | 30.2 KB | 19.2 ms | 26.7 ms | 14.7 ms | 22.7 ms | yes |
+| bootstrap-grid.css | 68.7 KB | 50.6 KB | 5.8 KB | 5.34 ms | 8.38 ms | 4.85 ms | 6.00 ms | yes |
+| bootstrap-reboot.css | 11.9 KB | 10.1 KB | 3.1 KB | 0.41 ms | 0.61 ms | 1.04 ms | 1.56 ms | yes |
+| bootstrap-utilities.css | 105.4 KB | 83.3 KB | 10.7 KB | 7.75 ms | 8.85 ms | 4.06 ms | 10.3 ms | yes |
+| azure-blue.css | 7.2 KB | 6.7 KB | 1.3 KB | 0.18 ms | 0.60 ms | 1.22 ms | 1.31 ms | yes |
+| indigo-pink.css | 108.2 KB | 101.4 KB | 9.3 KB | 4.36 ms | 8.09 ms | 5.21 ms | 8.01 ms | yes |
+| deeppurple-amber.css | 108.8 KB | 101.8 KB | 9.4 KB | 3.55 ms | 7.48 ms | 5.45 ms | 6.03 ms | yes |
+| synthetic app (1,000 stylesheets) | 112.3 KB | 84.0 KB | 97.7 KB | 8.93 ms | 14.1 ms | 516 ms | 297 ms | yes |
+
+| Synthetic app, 1,000 components | Full build | Component styles in generated code |
+|---|---:|---:|
+| no configuration (styles as compiled) | 1,191 ms | 180.7 KB |
+| `production` (minified) | 1,199 ms | 140.6 KB |
+| `development` (inline source maps) | 1,204 ms | 908.2 KB |
+
+- The output is byte-identical to esbuild's for every stylesheet (and for
+  the 20 edge-case goldens and 1,307 `css_parser_test.go` expectations of
+  `test/third_party/esbuild_css/`), so sizes are the CLI's.
+- On large stylesheets the port runs at 1–2.5× esbuild's time (native Go);
+  on small ones it is faster, since a minification is a function call and
+  not a round trip to the esbuild service process (about 0.5 ms each, which
+  dominates the 1,000 component stylesheets).
+- In a build, minification is part of each stylesheet's cached compilation:
+  it costs a few milliseconds for 1,000 components, and nothing on a no-op
+  build.
+
+The test fixtures are regenerated with:
+
+```sh
+dart run tool/esbuild_css/extract_parser_tests.dart <esbuild checkout at v0.28.2>
+node tool/esbuild_css/minify_goldens.cjs node_modules/esbuild
+dart run tool/esbuild_css/shadow_css_fixture.dart node_modules/@angular/compiler   # @angular/compiler 22
+```
 
 ## Runtime benchmark
 

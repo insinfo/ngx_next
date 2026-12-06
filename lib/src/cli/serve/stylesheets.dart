@@ -12,8 +12,9 @@
 // to it or to any partial it loads recompiles it and hot-swaps its URL.
 //
 // With stylesheet source maps (`sourceMap.styles`, on in the default
-// `development` configuration), the map of the stylesheet at `/x.css` is
-// served at `/x.css.map`, which the CSS links unless `sourceMap.hidden`.
+// `development` configuration), the map of the stylesheet at `/x.css` (or
+// `/x.scss`) is served at `/x.css.map` (`/x.scss.map`), which the CSS links
+// unless `sourceMap.hidden` (then component stylesheets have no map).
 import 'dart:io';
 
 import '../../compiler/ngx/program.dart' show PackageResolver, ProgramError;
@@ -97,7 +98,9 @@ class DevStylesheets {
   /// served there; for `<url>.map`, the source map of the stylesheet served
   /// at `<url>` (when it has one).
   CompiledAsset? serve(String urlPath) {
-    if (urlPath.endsWith('.css.map')) return _serveMap(urlPath.substring(0, urlPath.length - '.map'.length));
+    if (urlPath.endsWith('.css.map') || urlPath.endsWith('.scss.map') || urlPath.endsWith('.sass.map')) {
+      return _serveMap(urlPath.substring(0, urlPath.length - '.map'.length));
+    }
     var served = _served[urlPath];
     final source = sourceFor(urlPath);
     if (source == null) {
@@ -116,7 +119,6 @@ class DevStylesheets {
   }
 
   CompiledAsset? _serveMap(String cssUrlPath) {
-    if (!cssUrlPath.endsWith('.css')) return null;
     var served = _served[cssUrlPath];
     if (served?.result == null) {
       if (serve(cssUrlPath) == null) return null;

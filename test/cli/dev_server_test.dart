@@ -374,9 +374,12 @@ void main() {
       final json = jsonDecode(map.body) as Map<String, Object?>;
       expect(json['sources'], ['web/theme.scss', 'web/_vars.scss']);
       expect(json['sourcesContent'], ["@use 'vars';\nbody { color: vars.\$c; }\n", r'$c: red;']);
-      // Requested before its stylesheet.
+      // A component stylesheet linked by URL (external runtime styles); its
+      // map requested before it.
       final cmpMap = await httpGet(url.replace(path: '/cmp.scss.map'));
-      expect(cmpMap.status, 404, reason: 'only .css URLs have maps');
+      expect(cmpMap.status, 200);
+      expect((jsonDecode(cmpMap.body) as Map)['sources'], ['web/cmp.scss']);
+      expect((await httpGet(url.replace(path: '/cmp.scss'))).body, endsWith('/*# sourceMappingURL=cmp.scss.map */\n'));
       expect((await httpGet(url.replace(path: '/missing.css.map'))).status, 404);
 
       // An edit updates both.
