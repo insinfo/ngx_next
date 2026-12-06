@@ -123,12 +123,18 @@ class NgxCompiler {
   /// libraries whose generated code may differ (see
   /// [Program.invalidateChanged]); metadata of the libraries a change cannot
   /// reach stays cached.
-  Set<Uri> invalidateChanged(Iterable<Uri> changed) {
-    final invalidation = program.invalidateChanged(changed);
-    for (final u in invalidation.stale) {
+  Set<Uri> invalidateChanged(Iterable<Uri> changed, {LibraryGraph? graph}) {
+    final invalidation = program.invalidateChanged(changed, graph: graph);
+    forgetMetadata(invalidation.stale);
+    return invalidation.recompile;
+  }
+
+  /// Drops the cached metadata of [libraries] (after
+  /// [Program.invalidateChanged] made them stale).
+  void forgetMetadata(Iterable<Uri> libraries) {
+    for (final u in libraries) {
       _metaCache.remove(u);
     }
-    return invalidation.recompile;
   }
 
   /// Compiles [lib] into its generated library, or returns null when it
