@@ -829,7 +829,7 @@ final class _InjectorCompView extends ngx.ComponentView<InjectorComp> with ngxc.
   }
 }
 
-InjectorComp _InjectorComp$factory() => (() => InjectorComp(ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector)), ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector)), ngx.inject(InjectorUser), ngxc.multiValue(fromDeps, ngx.inject(fromDeps))))();
+InjectorComp _InjectorComp$factory() => (() => InjectorComp(ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector)), ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector)), ngx.inject(InjectorUser), ngxc.multiValue(fromDeps, ngx.inject(fromDeps)), ngx.inject(OptionalParams), ngx.inject(NamedConfig)))();
 const InjectorCompNgDef = ngx.ComponentDef<InjectorComp>(
   type: InjectorComp,
   selector: 'injector-comp',
@@ -841,9 +841,11 @@ const InjectorCompNgDef = ngx.ComponentDef<InjectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectorComp$debugInfo : null,
 );
-const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 222, properties: _InjectorComp$debugProps);
+const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 246, properties: _InjectorComp$debugProps);
 List<ngx.DebugProperty> _InjectorComp$debugProps() {
   return [
+    ngx.DebugProperty('optionalParams', (o) => (o as InjectorComp).optionalParams),
+    ngx.DebugProperty('namedConfig', (o) => (o as InjectorComp).namedConfig),
     ngx.DebugProperty('injector', (o) => (o as InjectorComp).injector),
     ngx.DebugProperty('viaToken', (o) => (o as InjectorComp).viaToken),
     ngx.DebugProperty('user', (o) => (o as InjectorComp).user),
@@ -856,6 +858,8 @@ List<Object> _InjectorComp$providers() {
     ValueProvider.forToken(appName, 'injected'),
     ClassProvider(InjectorUser),
     FactoryProvider.forToken(fromDeps, injectorOf, deps: [Injector]),
+    ClassProvider(OptionalParams),
+    ClassProvider(NamedConfig),
   ]);
 }
 
@@ -900,7 +904,7 @@ const LoadedCompNgDef = ngx.ComponentDef<LoadedComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoadedComp$debugInfo : null,
 );
-const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 246, properties: _LoadedComp$debugProps);
+const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 273, properties: _LoadedComp$debugProps);
 List<ngx.DebugProperty> _LoadedComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as LoadedComp).text, write: (o, v) { (o as LoadedComp).text = ngx.typedValue(v); }),
@@ -914,7 +918,7 @@ const LoaderDirNgDef = ngx.DirectiveDef<LoaderDir>(
   factory: _LoaderDir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderDir$debugInfo : null,
 );
-const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 251, properties: _LoaderDir$debugProps);
+const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 278, properties: _LoaderDir$debugProps);
 List<ngx.DebugProperty> _LoaderDir$debugProps() {
   return [
     ngx.DebugProperty('loader', (o) => (o as LoaderDir).loader),
@@ -960,7 +964,7 @@ const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
 );
-const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 258, properties: _LoaderHost$debugProps);
+const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 285, properties: _LoaderHost$debugProps);
 List<ngx.DebugProperty> _LoaderHost$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as LoaderHost).dir, write: (o, v) { (o as LoaderHost).dir = ngx.typedValue(v); }),
@@ -1016,7 +1020,7 @@ void _CompatChild$setInput(CompatChild instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 266, properties: _CompatChild$debugProps);
+const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 293, properties: _CompatChild$debugProps);
 List<ngx.DebugProperty> _CompatChild$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as CompatChild).value, write: (o, v) { (o as CompatChild).value = ngx.typedValue(v); }),
@@ -1070,12 +1074,19 @@ const CompatParentNgDef = ngx.ComponentDef<CompatParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatParent$debugInfo : null,
 );
-const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 276, properties: _CompatParent$debugProps);
+const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 303, properties: _CompatParent$debugProps);
 List<ngx.DebugProperty> _CompatParent$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as CompatParent).text, write: (o, v) { (o as CompatParent).text = ngx.typedValue(v); }),
   ];
 }
+
+const NamedConfigNgInjectable = ngx.InjectableDef<NamedConfig>(
+  token: NamedConfig,
+  factory: _NamedConfig$factory,
+  providedIn: null,
+);
+NamedConfig _NamedConfig$factory() => (() => NamedConfig())();
 
 /// The AngularDart factory of [WhitespaceComp].
 const WhitespaceCompNgFactory = ngxc.ComponentFactory<WhitespaceComp>(WhitespaceCompNgDef);
@@ -1125,8 +1136,10 @@ bool _ngxInitialized = false;
 void ngxInit() {
   if (_ngxInitialized) return;
   _ngxInitialized = true;
+  ngxc.registerClassFactory(NamedConfig, _NamedConfig$factory);
   ngxc.registerClassFactory(Greeter, () => Greeter(ngxc.multiValue(appName, ngx.inject(appName))));
   ngxc.registerClassFactory(InjectorUser, () => InjectorUser(ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector))));
+  ngxc.registerClassFactory(OptionalParams, () => OptionalParams(ngx.inject(InjectorUser), ngx.inject(Greeter, optional: true), ngxc.multiValue(appName, ngx.inject(appName))));
   ngxc.registerFunctionFactory(suffixFactory, () => suffixFactory(ngxc.multiValue(appName, ngx.inject(appName))));
   _ngx3.ngxInit();
   _ngx4.ngxInit();

@@ -1340,11 +1340,13 @@ class MetadataExtractor {
       LibraryNode lib, String ownerName, List<DartParameter> parameters, DartClassInfo? c, LibraryMeta meta,
       {required bool compat, bool service = false}) {
     final deps = <DependencyMeta>[];
+    var skipPositional = false;
     for (final p in parameters) {
       String? token = p.type;
       var injectToken = false;
       var optional = p.type != null && p.type!.endsWith('?');
       var self = false, skipSelf = false, host = false;
+      var optionalAnnotation = false;
       String? attr;
       for (final a in p.annotations) {
         if (_isFrameworkAnnotation(lib, a, 'Inject')) {
@@ -1355,6 +1357,7 @@ class MetadataExtractor {
           }
         } else if (_isFrameworkAnnotation(lib, a, 'Optional')) {
           optional = true;
+          optionalAnnotation = true;
         } else if (_isFrameworkAnnotation(lib, a, 'Self')) {
           self = true;
         } else if (_isFrameworkAnnotation(lib, a, 'SkipSelf')) {
@@ -1370,6 +1373,17 @@ class MetadataExtractor {
           token = a.prefix == null ? a.name : '${a.prefix}.${a.name}';
           _checkExported(lib, token, a.offset, meta, ownerName, 'constructor dependencies');
           injectToken = true;
+        }
+      }
+      // ngcompiler (analyzer/di/dependencies.dart) does not inject optional
+      // named parameters, nor optional positional ones without @Optional,
+      // @Inject or a token annotation: they keep their default value (and
+      // so do the optional positional parameters after them).
+      if (compat && attr == null) {
+        if (p.isNamed && !p.isRequired) continue;
+        if (p.isOptionalPositional && (skipPositional || (!optionalAnnotation && !injectToken))) {
+          skipPositional = true;
+          continue;
         }
       }
       if (p.isInitializingFormal || p.isSuperFormal) {
