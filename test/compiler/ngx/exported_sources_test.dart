@@ -1,5 +1,8 @@
 // Generated code lives in a separate library: source copied into it may only
-// name public declarations (NGX0002).
+// name public declarations (NGX0002), and it imports what the source library
+// imports.
+import 'dart:io';
+
 import 'package:ngx_next/src/cli/build.dart';
 import 'package:test/test.dart';
 
@@ -60,5 +63,31 @@ Object _factory() => Object();
       "'_factory' is private to its library and cannot be used in the providers of A: "
           'ngx generates the definition of A in a separate library',
     ]), reason: '${stats.diagnostics}');
+  });
+
+  test('the imports are copied without their metadata', () {
+    // Without a `library` directive, the annotations of the first import are
+    // the library's (package:test's `@TestOn`): they do not apply to the
+    // generated library.
+    final dir = setUpPackage({
+      'test/a_test.dart': r'''
+@TestOn('browser')
+@Timeout(Duration(seconds: 60))
+import 'package:ngx_next/core.dart';
+import 'package:test/test.dart';
+
+@Component(selector: 'a-cmp', template: '')
+class A {}
+
+void main() {}
+''',
+    });
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final stats = Builder(BuildOptions(root: dir, dirs: const ['test'], printDiagnostics: false)).build();
+    expect(stats.diagnostics, isEmpty);
+    final generated = File('${dir.path}/test/a_test.ngx.dart').readAsStringSync();
+    expect(generated, contains("\nimport 'package:ngx_next/core.dart';\n"));
+    expect(generated, isNot(contains('@TestOn')));
+    expect(generated, isNot(contains('@Timeout')));
   });
 }

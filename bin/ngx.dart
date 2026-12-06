@@ -10,6 +10,7 @@
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
 ///   ngx new <name> [options]        create an app (ngx new --help)
+///   ngx migrate --from=ngdart [options]  move an AngularDart package to ngx_next (ngx migrate --help)
 ///   ngx ngsw-config <outputDir> ...  generate ngsw.json (ngx ngsw-config --help)
 ///   ngx language-server [options]   LSP server for editors over stdio (ngx language-server --help)
 import 'dart:io';
@@ -17,6 +18,7 @@ import 'dart:io';
 import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/global_styles.dart' show isGeneratedCss;
 import 'package:ngx_next/src/cli/extract_i18n.dart';
+import 'package:ngx_next/src/cli/migrate.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
 import 'package:ngx_next/src/cli/project_config.dart';
@@ -35,6 +37,7 @@ Commands:
   extract-i18n  Extract i18n messages (ngx extract-i18n --help).
   serve    Serve the app with live reload, rebuilding on changes.
   new      Create a new app.
+  migrate  Move an AngularDart package to ngx_next (ngx migrate --help).
   ngsw-config   Generate ngsw.json for the service worker (ngx ngsw-config --help).
   language-server  Run the language server for editors (LSP over stdio).
 
@@ -89,6 +92,11 @@ Future<void> main(List<String> args) async {
   // Parses its own options (and --help); stdout carries the LSP stream.
   if (args.isNotEmpty && args.first == 'language-server') {
     final code = await runLanguageServer(args.sublist(1));
+    await Future.wait([stdout.flush(), stderr.flush()]);
+    exit(code);
+  }
+  if (args.isNotEmpty && args.first == 'migrate') {
+    final code = await runMigrate(args.sublist(1));
     await Future.wait([stdout.flush(), stderr.flush()]);
     exit(code);
   }

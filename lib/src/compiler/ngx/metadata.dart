@@ -212,6 +212,23 @@ class DependencyMeta {
 
 /// AngularDart dependencies resolved by the compiler (ngcompiler's
 /// `provider_parser.dart` built-in tokens).
+/// Whether [type] (a type or a token expression of [lib]) names the
+/// AngularDart `Injector` (`package:ngx_next/src/compat/core/di.dart`).
+bool _isCompatInjector(Program program, LibraryNode lib, String? type) {
+  if (type == null) return false;
+  final (prefix, name) = splitTypeName(type.endsWith('?') ? type.substring(0, type.length - 1) : type);
+  if (name != 'Injector') return false;
+  final Declaration? decl;
+  try {
+    decl = program.resolve(lib, name, prefix: prefix);
+  } on ProgramError {
+    return false;
+  }
+  return decl != null &&
+      MetadataExtractor.isCompatLibrary(decl.library.uri) &&
+      decl.library.uri.path.endsWith('/compat/core/di.dart');
+}
+
 enum CompatDependencyKind {
   /// A parameter typed `Element` / `HtmlElement` (`dart:html`) or
   /// `Element` / `HTMLElement` (`package:web`): the host element.
@@ -220,6 +237,11 @@ enum CompatDependencyKind {
   /// A parameter typed `ComponentLoader`: a loader creating components next
   /// to the host element (its view container).
   componentLoader,
+
+  /// A dependency on the AngularDart `Injector` (its type, or
+  /// `@Inject(Injector)`): the ngx_next injector, seen as an AngularDart
+  /// one.
+  injector,
 }
 
 abstract class ClassMeta {
@@ -273,6 +295,14 @@ class DirectiveMeta extends ClassMeta {
   /// AngularDart `visibility: Visibility.all` (the default, `local`, hides
   /// the directive from the injectors of other views).
   bool visibilityAll = false;
+
+  /// The instance methods of the class, its superclasses and mixins, by
+  /// name: whether the method has positional parameters, and the type of the
+  /// first one (when it is declared in the class's library). The AngularDart
+  /// dialect calls a method named by an event handler (`(click)="onClick"`,
+  /// a tear-off), with `$event` (cast to that type) when it has positional
+  /// parameters (ngcompiler's `rewriteTearOff`).
+  final Map<String, ({bool takesEvent, String? eventType})> instanceMethods = {};
   String? selector;
   List<String> exportAs = const [];
   final List<InputMeta> inputs = [];
@@ -1035,8 +1065,25 @@ class MetadataExtractor {
       }
       _memberAnnotations(lib, m, meta, f.annotations, f.name, f.type, isSetter: false);
     }
+    // Fields and getters hide the methods of the superclasses (event
+    // tear-offs, see [DirectiveMeta.instanceMethods]).
+    for (final f in c.fields) {
+      if (!f.isStatic) m.instanceMethods.remove(f.name);
+    }
     for (final method in c.methods) {
       if (method.isStatic) continue;
+      if (method.kind == DartMethodKind.method) {
+        final positional = method.parameters.where((p) => !p.isNamed).firstOrNull;
+        // The type is source text of [lib]: usable by the generated library
+        // of the class's own library only.
+        final sameLibrary = identical(lib.partOwner ?? lib, m.library.partOwner ?? m.library);
+        m.instanceMethods[method.name] = (
+          takesEvent: positional != null,
+          eventType: sameLibrary && method.typeParameters == null ? positional?.type : null,
+        );
+      } else if (method.kind == DartMethodKind.getter) {
+        m.instanceMethods.remove(method.name);
+      }
       final isSetter = method.kind == DartMethodKind.setter;
       final type = isSetter && method.parameters.isNotEmpty ? method.parameters.first.type : method.returnType;
       _memberAnnotations(lib, m, meta, method.annotations, method.name, type,
@@ -1298,11 +1345,13 @@ class MetadataExtractor {
       LibraryNode lib, String ownerName, List<DartParameter> parameters, DartClassInfo? c, LibraryMeta meta,
       {required bool compat, bool service = false}) {
     final deps = <DependencyMeta>[];
+    var skipPositional = false;
     for (final p in parameters) {
       String? token = p.type;
       var injectToken = false;
       var optional = p.type != null && p.type!.endsWith('?');
       var self = false, skipSelf = false, host = false;
+      var optionalAnnotation = false;
       String? attr;
       for (final a in p.annotations) {
         if (_isFrameworkAnnotation(lib, a, 'Inject')) {
@@ -1313,6 +1362,7 @@ class MetadataExtractor {
           }
         } else if (_isFrameworkAnnotation(lib, a, 'Optional')) {
           optional = true;
+          optionalAnnotation = true;
         } else if (_isFrameworkAnnotation(lib, a, 'Self')) {
           self = true;
         } else if (_isFrameworkAnnotation(lib, a, 'SkipSelf')) {
@@ -1328,6 +1378,17 @@ class MetadataExtractor {
           token = a.prefix == null ? a.name : '${a.prefix}.${a.name}';
           _checkExported(lib, token, a.offset, meta, ownerName, 'constructor dependencies');
           injectToken = true;
+        }
+      }
+      // ngcompiler (analyzer/di/dependencies.dart) does not inject optional
+      // named parameters, nor optional positional ones without @Optional,
+      // @Inject or a token annotation: they keep their default value (and
+      // so do the optional positional parameters after them).
+      if (compat && attr == null) {
+        if (p.isNamed && !p.isRequired) continue;
+        if (p.isOptionalPositional && (skipPositional || (!optionalAnnotation && !injectToken))) {
+          skipPositional = true;
+          continue;
         }
       }
       if (p.isInitializingFormal || p.isSuperFormal) {
@@ -1355,7 +1416,9 @@ class MetadataExtractor {
         return null;
       }
       CompatDependencyKind? compatKind;
-      if (compat && attr == null) {
+      if (attr == null && _isCompatInjector(program, lib, injectToken ? token : (p.type ?? token))) {
+        compatKind = CompatDependencyKind.injector;
+      } else if (compat && attr == null) {
         final declared = p.type ?? token;
         if (!injectToken && isHostElementType(program, lib, declared)) {
           // ngcompiler provider_parser.dart: `Element` / `HtmlElement`

@@ -19,7 +19,11 @@ class UncaughtError {
 
 /// AngularDart's `NgZone` API on the ngx_next zone (as a DI token, the
 /// ngx_next `NgZone`).
-extension type NgZone(core.NgZone _zone) implements core.NgZone {
+extension type NgZone._(core.NgZone _zone) implements core.NgZone {
+  /// Creates an Angular zone forked from the current zone (ngdart's
+  /// `NgZone()`, which has no long stack traces).
+  factory NgZone() => NgZone._(core.NgZone());
+
   /// Whether the current zone is an Angular zone.
   static bool isInAngularZone() => core.NgZone.isInAngularZone();
 
@@ -46,9 +50,27 @@ extension type NgZone(core.NgZone _zone) implements core.NgZone {
   /// Fires when the microtask queue of a turn is empty.
   Stream<void> get onEventDone => _zone.onMicrotaskEmpty;
 
-  /// Errors thrown in the zone.
-  Stream<UncaughtError> get onUncaughtError =>
-      _zone.onError.map((e) => UncaughtError(e, e is Error ? e.stackTrace ?? StackTrace.empty : StackTrace.empty));
+  /// The uncaught errors of the zone, with their stack traces.
+  ///
+  /// In an AngularDart application (`runApp`, ngtest's `NgTestBed`), these
+  /// are the errors reported to the application's error handler, as in
+  /// ngdart, whose change detection runs guarded by the zone: the errors
+  /// thrown in the zone and those thrown by change detection.
+  Stream<UncaughtError> get onUncaughtError {
+    final app = _applicationErrors[_zone];
+    if (app != null) return app.stream;
+    void Function()? remove;
+    late final StreamController<UncaughtError> controller;
+    controller = StreamController<UncaughtError>.broadcast(
+      sync: true,
+      onListen: () => remove = core.listenToNgZoneErrors(_zone, (e, s) => controller.add(UncaughtError(e, s))),
+      onCancel: () {
+        remove?.call();
+        remove = null;
+      },
+    );
+    return controller.stream;
+  }
 
   /// Runs [callback] once the current turn is done.
   void runAfterChangesObserved(void Function() callback) {
@@ -58,6 +80,28 @@ extension type NgZone(core.NgZone _zone) implements core.NgZone {
       _zone.onStable.first.then((_) => scheduleMicrotask(callback));
     }
   }
+}
+
+/// Whether [zone] (the zone a timer or a microtask was created in, for
+/// example) is [ngZone]'s Angular zone or one of its descendants (ngdart's
+/// `inAngularZone`, from `package:ngdart/experimental.dart`).
+bool inAngularZone(core.NgZone ngZone, Zone zone) => core.isZoneInNgZone(ngZone, zone);
+
+/// The streams of errors of the zones of AngularDart applications.
+final Expando<StreamController<UncaughtError>> _applicationErrors = Expando('ngxCompatApplicationErrors');
+
+/// Makes the [NgZone.onUncaughtError] of [zone] report the errors given to
+/// [reportApplicationError] (called by the error handler of AngularDart
+/// applications) instead of the zone's own errors, which the application's
+/// error handler also receives.
+void registerApplicationZone(core.NgZone zone) {
+  _applicationErrors[zone] ??= StreamController<UncaughtError>.broadcast(sync: true);
+}
+
+/// Reports an error of the application whose zone is [zone] to the
+/// [NgZone.onUncaughtError] listeners.
+void reportApplicationError(core.NgZone zone, Object error, StackTrace? stackTrace) {
+  _applicationErrors[zone]?.add(UncaughtError(error, stackTrace ?? StackTrace.empty));
 }
 
 /// Reports errors of the application (ngdart `ExceptionHandler`). Provide a
