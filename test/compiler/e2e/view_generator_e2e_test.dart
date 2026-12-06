@@ -14,6 +14,7 @@ import 'fixture_support.dart';
 void main() {
   late Directory dir;
   late List<String> out;
+  late String err;
 
   setUpAll(() async {
     dir = setUpFixture('fixture');
@@ -30,6 +31,7 @@ void main() {
           '${gen.existsSync() ? gen.readAsStringSync() : ''}');
     }
     out = (run.stdout as String).split(RegExp(r'---\r?\n'));
+    err = run.stderr as String;
   });
 
   tearDownAll(() {
@@ -72,7 +74,8 @@ void main() {
   });
 
   test('ComponentRef.setInput reports unknown inputs in dev mode', () {
-    expect(out[0], contains("NG0303: Can't set value of the 'nope' input"));
+    // `console.error`: stderr on the VM.
+    expect(err, contains("NG0303: Can't set value of the 'nope' input"));
   });
 
   test('security-sensitive bindings are sanitized', () {
