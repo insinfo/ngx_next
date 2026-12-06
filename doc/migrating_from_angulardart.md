@@ -191,6 +191,13 @@ Each kind can use the other:
   - For any other class, the component or directive injects what the
     providers of its element and its parent elements give (Angular's
     element injector rules).
+  - `visibility`: as in AngularDart, a directive or component with
+    `Visibility.local` (the default) can be injected only by the
+    directives of the template that uses it, including the directives of
+    the same element and those of its `<template>`s. Directives of other
+    templates (the component's own view, for example) and lookups through
+    an `Injector` don't see it. `Visibility.all` makes it injectable
+    anywhere below its element.
 
 ### Dependency injection
 
@@ -319,8 +326,6 @@ Each of these gaps is also marked `TODO(compat)` in the sources.
 - **`directiveTypes`:** the explicit type arguments in
   `directiveTypes: [Typed<Foo<int>>()]` are not applied. Generic
   directives are instantiated to their bounds.
-- **`visibility`:** `Visibility.local` is accepted but not enforced, so
-  directives are always injectable by their children.
 - **Destruction order:** within a view, `ngOnDestroy` runs in Angular's
   order: the directives of an element run it before those of its
   descendant elements. AngularDart ran the descendants first. Adapt

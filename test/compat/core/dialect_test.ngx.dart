@@ -338,6 +338,7 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
     r.setAttribute(e1, 'disabled', '');
     nr.appendChild(host, e1);
     _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'id': 'flag', 'flag-dir': '', 'disabled': ''};
+    _i2.localDirectiveTokens = const <Object>{FlagDir};
     _i2.registerDirectiveFactory(FlagDir, FlagDirNgDef.factory, FlagDirNgDef);
     _d3 = _i2.directive<FlagDir>(FlagDir);
     addDirective(_dr4 = ngx.DirectiveRef(_d3, e1, this, FlagDirNgDef.hostBindings?.call()));
@@ -571,7 +572,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
     final e18 = nr.createElement('content-reader');
     r.setAttribute(e18, 'id', 'static');
     nr.appendChild(host, e18);
-    _cmp19 = ngx.ComponentRef.create(ContentReaderNgDef, renderer: r, hostElement: e18, parentInjector: injector, parentView: this, deferView: true, attributes: const {'id': 'static'});
+    _cmp19 = ngx.ComponentRef.create(ContentReaderNgDef, renderer: r, hostElement: e18, parentInjector: injector, parentView: this, deferView: true, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{ContentReader}; }, attributes: const {'id': 'static'});
     addComponent(_cmp19);
     _cq20 = ContentReaderNgDef.createContentQuery!(0, _cmp19.instance, _qc4, this);
     addCleanup(_cq20.destroy);
@@ -582,19 +583,21 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
     r.setAttribute(e23, 'marker', '');
     s22.add(e23);
     _i24 = ngx.NodeInjector(_cmp19.injector, e23, renderer: r, view: this)..attributes = const {'marker': ''};
+    _i24.localDirectiveTokens = const <Object>{Marker};
     _i24.registerDirectiveFactory(Marker, MarkerNgDef.factory, MarkerNgDef);
     _d25 = _i24.directive<Marker>(Marker);
     final e26 = nr.createElement('i');
     r.setAttribute(e26, 'marker', '');
     s22.add(e26);
     _i27 = ngx.NodeInjector(_cmp19.injector, e26, renderer: r, view: this)..attributes = const {'marker': ''};
+    _i27.localDirectiveTokens = const <Object>{Marker};
     _i27.registerDirectiveFactory(Marker, MarkerNgDef.factory, MarkerNgDef);
     _d28 = _i27.directive<Marker>(Marker);
     _cmp19.renderView([s22]);
     final e29 = nr.createElement('content-reader');
     r.setAttribute(e29, 'id', 'dynamic');
     nr.appendChild(host, e29);
-    _cmp30 = ngx.ComponentRef.create(ContentReaderNgDef, renderer: r, hostElement: e29, parentInjector: injector, parentView: this, deferView: true, attributes: const {'id': 'dynamic'});
+    _cmp30 = ngx.ComponentRef.create(ContentReaderNgDef, renderer: r, hostElement: e29, parentInjector: injector, parentView: this, deferView: true, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{ContentReader}; }, attributes: const {'id': 'dynamic'});
     addComponent(_cmp30);
     _cq31 = ContentReaderNgDef.createContentQuery!(0, _cmp30.instance, _qc6, this);
     addCleanup(_cq31.destroy);
@@ -725,6 +728,7 @@ final class _StaticQueriesTemplate2 extends ngx.TemplateView<_StaticQueriesView,
     r.setAttribute(e0, 'marker', '');
     root(e0);
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'marker': ''};
+    _i1.localDirectiveTokens = const <Object>{Marker};
     _i1.registerDirectiveFactory(Marker, MarkerNgDef.factory, MarkerNgDef);
     _d2 = _i1.directive<Marker>(Marker);
     declaration._cq31.setDirty();
@@ -756,6 +760,271 @@ List<ngx.DebugProperty> _StaticQueries$debugProps() {
     ngx.DebugProperty('nestedInInit', (o) => (o as StaticQueries).nestedInInit, write: (o, v) { (o as StaticQueries).nestedInInit = ngx.typedValue(v); }),
     ngx.DebugProperty('readersInInit', (o) => (o as StaticQueries).readersInInit, write: (o, v) { (o as StaticQueries).readersInInit = ngx.typedValue(v); }),
     ngx.DebugProperty('templateInFirstCheck', (o) => (o as StaticQueries).templateInFirstCheck, isGetter: true),
+  ];
+}
+
+NeedsParent _NeedsParent$factory() => (() => NeedsParent(ngx.inject(LocalParent, optional: true), ngx.inject(AllParent, optional: true), ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector))))();
+const NeedsParentNgDef = ngx.DirectiveDef<NeedsParent>(
+  type: NeedsParent,
+  selector: '[needs-parent]',
+  factory: _NeedsParent$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _NeedsParent$debugInfo : null,
+);
+const _NeedsParent$debugInfo = ngx.ClassDebugInfo(className: 'NeedsParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 172, properties: _NeedsParent$debugProps);
+List<ngx.DebugProperty> _NeedsParent$debugProps() {
+  return [
+    ngx.DebugProperty('local', (o) => (o as NeedsParent).local),
+    ngx.DebugProperty('all', (o) => (o as NeedsParent).all),
+    ngx.DebugProperty('injector', (o) => (o as NeedsParent).injector),
+  ];
+}
+
+final class _LocalParentView extends ngx.ComponentView<LocalParent> with ngxc.ViewCrashDetection {
+  _LocalParentView(super.ref);
+
+  late final ngx.Query<NeedsParent> _vq0;
+  late final ngx.NodeInjector _i2;
+  late final NeedsParent _d3;
+  void _qc0(List<Object?> out) {
+    out.add(_d3);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<NeedsParent>(_qc0);
+    addCleanup(_vq0.destroy);
+    final e1 = nr.createElement('i');
+    r.setAttribute(e1, 'needs-parent', '');
+    nr.appendChild(host, e1);
+    _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'needs-parent': ''};
+    _i2.localDirectiveTokens = const <Object>{NeedsParent};
+    _i2.registerDirectiveFactory(NeedsParent, NeedsParentNgDef.factory, NeedsParentNgDef);
+    _d3 = _i2.directive<NeedsParent>(NeedsParent);
+    _vq0.setDirty();
+    if (_vq0.refresh()) ctx.inView = _vq0.list.firstOrNull;
+  }
+}
+
+LocalParent _LocalParent$factory() => (() => LocalParent())();
+const LocalParentNgDef = ngx.ComponentDef<LocalParent>(
+  type: LocalParent,
+  selector: 'local-parent',
+  factory: _LocalParent$factory,
+  template: _LocalParentView.new,
+  id: 'c1115956784',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _LocalParent$debugInfo : null,
+);
+const _LocalParent$debugInfo = ngx.ClassDebugInfo(className: 'LocalParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 181, properties: _LocalParent$debugProps);
+List<ngx.DebugProperty> _LocalParent$debugProps() {
+  return [
+    ngx.DebugProperty('inView', (o) => (o as LocalParent).inView, write: (o, v) { (o as LocalParent).inView = ngx.typedValue(v); }),
+  ];
+}
+
+final class _AllParentView extends ngx.ComponentView<AllParent> with ngxc.ViewCrashDetection {
+  _AllParentView(super.ref);
+
+  late final ngx.Query<NeedsParent> _vq0;
+  late final ngx.NodeInjector _i2;
+  late final NeedsParent _d3;
+  void _qc0(List<Object?> out) {
+    out.add(_d3);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<NeedsParent>(_qc0);
+    addCleanup(_vq0.destroy);
+    final e1 = nr.createElement('i');
+    r.setAttribute(e1, 'needs-parent', '');
+    nr.appendChild(host, e1);
+    _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'needs-parent': ''};
+    _i2.localDirectiveTokens = const <Object>{NeedsParent};
+    _i2.registerDirectiveFactory(NeedsParent, NeedsParentNgDef.factory, NeedsParentNgDef);
+    _d3 = _i2.directive<NeedsParent>(NeedsParent);
+    _vq0.setDirty();
+    if (_vq0.refresh()) ctx.inView = _vq0.list.firstOrNull;
+  }
+}
+
+AllParent _AllParent$factory() => (() => AllParent())();
+const AllParentNgDef = ngx.ComponentDef<AllParent>(
+  type: AllParent,
+  selector: 'all-parent',
+  factory: _AllParent$factory,
+  template: _AllParentView.new,
+  id: 'c2106356528',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _AllParent$debugInfo : null,
+);
+const _AllParent$debugInfo = ngx.ClassDebugInfo(className: 'AllParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 192, properties: _AllParent$debugProps);
+List<ngx.DebugProperty> _AllParent$debugProps() {
+  return [
+    ngx.DebugProperty('inView', (o) => (o as AllParent).inView, write: (o, v) { (o as AllParent).inView = ngx.typedValue(v); }),
+  ];
+}
+
+final class _VisibilityCompView extends ngx.ComponentView<VisibilityComp> with ngxc.ViewCrashDetection {
+  _VisibilityCompView(super.ref);
+
+  late final ngx.Query<NeedsParent> _vq0;
+  late final ngx.Query<LocalParent> _vq1;
+  late final ngx.Query<AllParent> _vq2;
+  late final ngx.ComponentRef<LocalParent> _cmp4;
+  late final NeedsParent _d5;
+  late final ngx.NodeInjector _i7;
+  late final NeedsParent _d8;
+  late final ngx.TemplateRef<Object?> _tpl10;
+  late final ngx.NodeInjector _i12;
+  late final ngx.ViewContainer _vc13;
+  late final _d14 = _i12.typedDirective(_ngx0.NgIf, _tc11);
+  Object? _b15 = ngx.unset;
+  late final ngx.ComponentRef<AllParent> _cmp18;
+  late final ngx.NodeInjector _i20;
+  late final NeedsParent _d21;
+  late final _tc11 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (true).ngxWitness : null);
+  void _qc0(List<Object?> out) {
+    out.add(_d5);
+    out.add(_d8);
+    for (final v in _tpl10.attachedViews) {
+      if (v is _VisibilityCompTemplate0) v._qc0(out);
+    }
+    out.add(_d21);
+  }
+  void _qc1(List<Object?> out) {
+    out.add(_cmp4.instance);
+  }
+  void _qc2(List<Object?> out) {
+    out.add(_cmp18.instance);
+  }
+  @override
+  void refreshViewQueries() {
+    if (_vq0.refresh()) ctx.needs = _vq0.list.toList();
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<NeedsParent>(_qc0);
+    addCleanup(_vq0.destroy);
+    _vq1 = ngx.Query<LocalParent>(_qc1);
+    addCleanup(_vq1.destroy);
+    _vq2 = ngx.Query<AllParent>(_qc2);
+    addCleanup(_vq2.destroy);
+    final e3 = nr.createElement('local-parent');
+    r.setAttribute(e3, 'id', 'a');
+    r.setAttribute(e3, 'needs-parent', '');
+    nr.appendChild(host, e3);
+    _cmp4 = ngx.ComponentRef.create(LocalParentNgDef, renderer: r, hostElement: e3, parentInjector: injector, parentView: this, deferView: true, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{LocalParent, NeedsParent}; i.registerDirectiveFactory(NeedsParent, NeedsParentNgDef.factory, NeedsParentNgDef); }, attributes: const {'id': 'a', 'needs-parent': ''});
+    addComponent(_cmp4);
+    _d5 = _cmp4.injector.directive<NeedsParent>(NeedsParent);
+    final e6 = nr.createElement('b');
+    r.setAttribute(e6, 'needs-parent', '');
+    _i7 = ngx.NodeInjector(_cmp4.injector, e6, renderer: r, view: this)..attributes = const {'needs-parent': ''};
+    _i7.localDirectiveTokens = const <Object>{NeedsParent};
+    _i7.registerDirectiveFactory(NeedsParent, NeedsParentNgDef.factory, NeedsParentNgDef);
+    _d8 = _i7.directive<NeedsParent>(NeedsParent);
+    final a9 = nr.createComment('');
+    _i12 = ngx.NodeInjector(_cmp4.injector, a9, renderer: r, view: this);
+    addContainer(_vc13 = ngx.ViewContainer(this, a9));
+    _i12.viewContainer = _vc13;
+    _tpl10 = ngx.TemplateRef<Object?>(this, (c) => _VisibilityCompTemplate0(this, c), elementRef: ngx.ElementRef(a9), injector: _i12);
+    _i12.templateRef = _tpl10;
+    _tpl10.declarationContainer = _i12.viewContainer;
+    _i12.registerDirectiveFactory(_ngx0.NgIf, _tc11, _ngx0.NgIfNgDef);
+    _d14;
+    _cmp4.renderView();
+    final e17 = nr.createElement('all-parent');
+    nr.appendChild(host, e17);
+    _cmp18 = ngx.ComponentRef.create(AllParentNgDef, renderer: r, hostElement: e17, parentInjector: injector, parentView: this, deferView: true);
+    addComponent(_cmp18);
+    final e19 = nr.createElement('b');
+    r.setAttribute(e19, 'needs-parent', '');
+    _i20 = ngx.NodeInjector(_cmp18.injector, e19, renderer: r, view: this)..attributes = const {'needs-parent': ''};
+    _i20.localDirectiveTokens = const <Object>{NeedsParent};
+    _i20.registerDirectiveFactory(NeedsParent, NeedsParentNgDef.factory, NeedsParentNgDef);
+    _d21 = _i20.directive<NeedsParent>(NeedsParent);
+    _cmp18.renderView();
+    _tpl10.queries = [_vq0];
+    _vq0.setDirty();
+    _vq1.setDirty();
+    _vq2.setDirty();
+    if (_vq1.refresh()) ctx.local = _vq1.list.firstOrNull;
+    if (_vq2.refresh()) ctx.all = _vq2.list.firstOrNull;
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v16 = true;
+    if (ngx.bindingUpdated(_b15, v16)) {
+      final cv16 = ngx.setActiveConsumer(null);
+      try {
+        _d14.ngIf = v16;
+      } finally {
+        ngx.setActiveConsumer(cv16);
+      }
+      _b15 = v16;
+    }
+  }
+}
+
+final class _VisibilityCompTemplate0 extends ngx.TemplateView<_VisibilityCompView, Object?> with ngxc.ViewCrashDetection {
+  _VisibilityCompTemplate0(super.declaration, super.context);
+
+  VisibilityComp get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i12;
+  late final ngx.NodeInjector _i1;
+  late final NeedsParent _d2;
+  void _qc0(List<Object?> out) {
+    out.add(_d2);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('u');
+    r.setAttribute(e0, 'needs-parent', '');
+    root(e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'needs-parent': ''};
+    _i1.localDirectiveTokens = const <Object>{NeedsParent};
+    _i1.registerDirectiveFactory(NeedsParent, NeedsParentNgDef.factory, NeedsParentNgDef);
+    _d2 = _i1.directive<NeedsParent>(NeedsParent);
+    declaration._vq0.setDirty();
+  }
+}
+
+VisibilityComp _VisibilityComp$factory() => (() => VisibilityComp())();
+const VisibilityCompNgDef = ngx.ComponentDef<VisibilityComp>(
+  type: VisibilityComp,
+  selector: 'visibility-comp',
+  factory: _VisibilityComp$factory,
+  template: _VisibilityCompView.new,
+  id: 'c62188559',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _VisibilityComp$debugInfo : null,
+);
+const _VisibilityComp$debugInfo = ngx.ClassDebugInfo(className: 'VisibilityComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 208, properties: _VisibilityComp$debugProps);
+List<ngx.DebugProperty> _VisibilityComp$debugProps() {
+  return [
+    ngx.DebugProperty('needs', (o) => (o as VisibilityComp).needs, write: (o, v) { (o as VisibilityComp).needs = ngx.typedValue(v); }),
+    ngx.DebugProperty('local', (o) => (o as VisibilityComp).local, write: (o, v) { (o as VisibilityComp).local = ngx.typedValue(v); }),
+    ngx.DebugProperty('all', (o) => (o as VisibilityComp).all, write: (o, v) { (o as VisibilityComp).all = ngx.typedValue(v); }),
   ];
 }
 
@@ -798,7 +1067,7 @@ const DiCompNgDef = ngx.ComponentDef<DiComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DiComp$debugInfo : null,
 );
-const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 195, properties: _DiComp$debugProps);
+const _DiComp$debugInfo = ngx.ClassDebugInfo(className: 'DiComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 245, properties: _DiComp$debugProps);
 List<ngx.DebugProperty> _DiComp$debugProps() {
   return [
     ngx.DebugProperty('greeter', (o) => (o as DiComp).greeter),
@@ -841,7 +1110,7 @@ const InjectorCompNgDef = ngx.ComponentDef<InjectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectorComp$debugInfo : null,
 );
-const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 246, properties: _InjectorComp$debugProps);
+const _InjectorComp$debugInfo = ngx.ClassDebugInfo(className: 'InjectorComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 296, properties: _InjectorComp$debugProps);
 List<ngx.DebugProperty> _InjectorComp$debugProps() {
   return [
     ngx.DebugProperty('optionalParams', (o) => (o as InjectorComp).optionalParams),
@@ -904,7 +1173,7 @@ const LoadedCompNgDef = ngx.ComponentDef<LoadedComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoadedComp$debugInfo : null,
 );
-const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 273, properties: _LoadedComp$debugProps);
+const _LoadedComp$debugInfo = ngx.ClassDebugInfo(className: 'LoadedComp', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 323, properties: _LoadedComp$debugProps);
 List<ngx.DebugProperty> _LoadedComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as LoadedComp).text, write: (o, v) { (o as LoadedComp).text = ngx.typedValue(v); }),
@@ -918,7 +1187,7 @@ const LoaderDirNgDef = ngx.DirectiveDef<LoaderDir>(
   factory: _LoaderDir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderDir$debugInfo : null,
 );
-const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 278, properties: _LoaderDir$debugProps);
+const _LoaderDir$debugInfo = ngx.ClassDebugInfo(className: 'LoaderDir', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 328, properties: _LoaderDir$debugProps);
 List<ngx.DebugProperty> _LoaderDir$debugProps() {
   return [
     ngx.DebugProperty('loader', (o) => (o as LoaderDir).loader),
@@ -946,6 +1215,7 @@ final class _LoaderHostView extends ngx.ComponentView<LoaderHost> with ngxc.View
     r.setAttribute(e1, 'loader-dir', '');
     nr.appendChild(host, e1);
     _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'loader-dir': ''};
+    _i2.localDirectiveTokens = const <Object>{LoaderDir};
     _i2.registerDirectiveFactory(LoaderDir, LoaderDirNgDef.factory, LoaderDirNgDef);
     _d3 = _i2.directive<LoaderDir>(LoaderDir);
     _vq0.setDirty();
@@ -964,7 +1234,7 @@ const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
 );
-const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 285, properties: _LoaderHost$debugProps);
+const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 335, properties: _LoaderHost$debugProps);
 List<ngx.DebugProperty> _LoaderHost$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as LoaderHost).dir, write: (o, v) { (o as LoaderHost).dir = ngx.typedValue(v); }),
@@ -1020,7 +1290,7 @@ void _CompatChild$setInput(CompatChild instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 293, properties: _CompatChild$debugProps);
+const _CompatChild$debugInfo = ngx.ClassDebugInfo(className: 'CompatChild', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 343, properties: _CompatChild$debugProps);
 List<ngx.DebugProperty> _CompatChild$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as CompatChild).value, write: (o, v) { (o as CompatChild).value = ngx.typedValue(v); }),
@@ -1074,7 +1344,7 @@ const CompatParentNgDef = ngx.ComponentDef<CompatParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatParent$debugInfo : null,
 );
-const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 303, properties: _CompatParent$debugProps);
+const _CompatParent$debugInfo = ngx.ClassDebugInfo(className: 'CompatParent', filePath: 'test/compat/core/dialect_test.dart', lineNumber: 353, properties: _CompatParent$debugProps);
 List<ngx.DebugProperty> _CompatParent$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as CompatParent).text, write: (o, v) { (o as CompatParent).text = ngx.typedValue(v); }),
@@ -1105,6 +1375,15 @@ const ContentReaderNgFactory = ngxc.ComponentFactory<ContentReader>(ContentReade
 
 /// The AngularDart factory of [StaticQueries].
 const StaticQueriesNgFactory = ngxc.ComponentFactory<StaticQueries>(StaticQueriesNgDef);
+
+/// The AngularDart factory of [LocalParent].
+const LocalParentNgFactory = ngxc.ComponentFactory<LocalParent>(LocalParentNgDef);
+
+/// The AngularDart factory of [AllParent].
+const AllParentNgFactory = ngxc.ComponentFactory<AllParent>(AllParentNgDef);
+
+/// The AngularDart factory of [VisibilityComp].
+const VisibilityCompNgFactory = ngxc.ComponentFactory<VisibilityComp>(VisibilityCompNgDef);
 
 /// The AngularDart factory of [DiComp].
 const DiCompNgFactory = ngxc.ComponentFactory<DiComp>(DiCompNgDef);

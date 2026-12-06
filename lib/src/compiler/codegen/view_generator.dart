@@ -1499,6 +1499,17 @@ class _View {
     return k;
   }
 
+  /// The classes of the AngularDart directives of [dirs] injectable only
+  /// locally (`Visibility.local`, their default), as a constant set, or
+  /// null (see `NodeInjector.localDirectiveTokens`).
+  String? _localDirectiveTokens(List<ScopeEntry<DirectiveMeta>?> dirs) {
+    final local = [
+      for (final d in dirs)
+        if (d != null && d.meta.isCompat && !d.meta.visibilityAll) d.classRef,
+    ];
+    return local.isEmpty ? null : 'const <Object>{${local.join(', ')}}';
+  }
+
   /// Instantiates the component and directives of a node.
   _Host _instantiate({
     required t.Node node,
@@ -1551,7 +1562,9 @@ class _View {
       fields.add('late final ngx.ComponentRef<${component.classType}> $cf;');
       // The host's directives are registered before the component is
       // created, which may inject them.
+      final local = _localDirectiveTokens([component, ...directives]);
       final register = [
+        if (local != null) 'i.localDirectiveTokens = $local;',
         for (final d in directives)
           'i.registerDirectiveFactory(${d.classRef}, ${host.typeCtorSites[d]?.field ?? '${d.defRef}.factory'}, ${d.defRef});',
       ];
@@ -1590,6 +1603,8 @@ class _View {
     final injector = host.injector!;
     beforeDirectives?.call(injector);
     if (component == null) {
+      final local = _localDirectiveTokens(directives);
+      if (local != null) create.line('$injector.localDirectiveTokens = $local;');
       for (final d in directives) {
         final factory = host.typeCtorSites[d]?.field ?? '${d.defRef}.factory';
         create.line('$injector.registerDirectiveFactory(${d.classRef}, $factory, ${d.defRef});');

@@ -15,6 +15,7 @@
 library;
 
 import '../../core/di/injector.dart' as core;
+import '../../core/view/view.dart' show NodeInjector, dynamicInjectorLookup;
 import '../../core/metadata.dart' show Host, Optional, Self, SkipSelf;
 
 /// Default of [Provider.useValue] when no value is provided.
@@ -231,7 +232,12 @@ final class _CompatInjectorOfNgx extends Injector {
   @override
   dynamic get(Object token, [Object? notFoundValue = throwIfNotFound]) {
     if (identical(token, Injector)) return this;
-    final value = _injector.getOrNotFound(token, _notFound);
+    // ngdart's `ElementInjector.get`: the `Visibility.local` directives are
+    // not visible to it.
+    final injector = _injector;
+    final value = injector is NodeInjector
+        ? dynamicInjectorLookup(() => injector.getOrNotFound(token, _notFound))
+        : injector.getOrNotFound(token, _notFound);
     if (identical(value, _notFound)) {
       if (identical(notFoundValue, throwIfNotFound)) throw core.NullInjectorError(token);
       return notFoundValue;

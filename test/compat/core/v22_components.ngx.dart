@@ -78,7 +78,7 @@ final class _V22ParentView extends ngx.ComponentView<V22Parent> {
     final host = hostElement;
     final e0 = nr.createElement('compat-child');
     nr.appendChild(host, e0);
-    _cmp1 = ngx.ComponentRef.create(_ngx0.CompatChildNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
+    _cmp1 = ngx.ComponentRef.create(_ngx0.CompatChildNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{_ngx0.CompatChild}; });
     addComponent(_cmp1);
     _cmp1.renderView();
   }
