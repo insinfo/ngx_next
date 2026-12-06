@@ -592,7 +592,7 @@ abstract class _Parent {
 /// Root of a component view: the host element.
 class _HostParent extends _Parent {
   @override
-  String append(String node) => 'r.appendChild(host, $node);';
+  String append(String node) => 'nr.appendChild(host, $node);';
   @override
   String project(String cv, int slot) => '$cv.project(host, $slot)';
 }
@@ -601,7 +601,7 @@ class _ElementParent extends _Parent {
   _ElementParent(this.element);
   final String element;
   @override
-  String append(String node) => 'r.appendChild($element, $node);';
+  String append(String node) => 'nr.appendChild($element, $node);';
   @override
   String project(String cv, int slot) => '$cv.project($element, $slot)';
 }
@@ -808,7 +808,7 @@ class _View {
     } else if (n is t.Text) {
       // Text of an i18n block is part of its message.
       if (parent is _I18nParent) return;
-      final code = 'r.createText(${dartString(n.value)})';
+      final code = 'nr.createText(${dartString(n.value)})';
       final a = parent.append(code);
       if (a.isNotEmpty) create.line(a);
     } else if (n is t.BoundText) {
@@ -866,7 +866,7 @@ class _View {
   void _boundText(t.BoundText n, _Parent parent, String inj) {
     final tf = next('_t');
     fields.add('late final Object $tf;');
-    create.line("$tf = r.createText('');");
+    create.line("$tf = nr.createText('');");
     final a = parent.append(tf);
     if (a.isNotEmpty) create.line(a);
     var ast = n.value;
@@ -917,7 +917,7 @@ class _View {
     }
 
     final el = next('e');
-    create.line('final $el = r.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
+    create.line('final $el = nr.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
     _emitTriggerField(n, el);
     _staticAttributes(el, n.attributes);
     final i18nTag = _i18nOpenTag(parent, n, n.i18n);
@@ -970,7 +970,7 @@ class _View {
     }
     final directives = [for (final m in matched) if (!m.meta.isComponent) m];
     final anchor = next('a');
-    create.line("final $anchor = r.createComment('');");
+    create.line("final $anchor = nr.createComment('');");
     _emitTriggerField(n, anchor);
     final host = _instantiate(
       node: n,
@@ -1715,7 +1715,7 @@ class _View {
     final has = next('p');
     create.line('final $has = $project;');
     final anchor = next('a');
-    create.line("final $anchor = r.createComment('');");
+    create.line("final $anchor = nr.createComment('');");
     final a = parent.append(anchor);
     if (a.isNotEmpty) create.line(a);
     final c = next('_c');
@@ -1741,7 +1741,7 @@ class _View {
     }
     final directives = [for (final m in matched) if (!m.meta.isComponent) m];
     final anchor = next('a');
-    create.line("final $anchor = r.createComment('');");
+    create.line("final $anchor = nr.createComment('');");
     // Inside an i18n block the anchor is the template's placeholder.
     final i18nPlaceholder = parent is _I18nParent && (n.i18n is i18n.TagPlaceholder || n.i18n is i18n.BlockPlaceholder);
     if (!i18nPlaceholder) {
@@ -1821,7 +1821,7 @@ class _View {
 
   String _anchor(_Parent parent) {
     final anchor = next('a');
-    create.line("final $anchor = r.createComment('');");
+    create.line("final $anchor = nr.createComment('');");
     final a = parent.append(anchor);
     if (a.isNotEmpty) create.line(a);
     return anchor;
@@ -2033,6 +2033,27 @@ class _View {
         create.line('$c.${m('onViewport')}(${target(viewport)}$o);');
       }
     }
+
+    // `hydrate` triggers (incremental hydration) come first (Angular's
+    // ingestion order: hydrate, regular, prefetch).
+    final hydrate = n.hydrateTriggers;
+    if (hydrate.never != null) create.line('$c.hydrateNever();');
+    final hydrateIdle = hydrate.idle;
+    if (hydrateIdle != null) {
+      create.line('$c.hydrateOnIdle(${hydrateIdle.timeout == null ? '' : hydrateIdle.timeout!.round()});');
+    }
+    if (hydrate.immediate != null) create.line('$c.hydrateOnImmediate();');
+    final hydrateTimer = hydrate.timer;
+    if (hydrateTimer != null) create.line('$c.hydrateOnTimer(${hydrateTimer.delay.round()});');
+    if (hydrate.hover != null) create.line('$c.hydrateOnHover();');
+    if (hydrate.interaction != null) create.line('$c.hydrateOnInteraction();');
+    final hydrateViewport = hydrate.viewport;
+    if (hydrateViewport != null) {
+      final options = hydrateViewport.options;
+      create.line('$c.hydrateOnViewport(${options == null ? '' : value(options, inj)});');
+    }
+    final hydrateWhen = hydrate.when;
+    if (hydrateWhen != null) update.line('$c.hydrateWhen(${value(hydrateWhen.value, inj)});');
 
     onTriggers(n.triggers, false);
     onTriggers(n.prefetchTriggers, true);
@@ -2505,6 +2526,9 @@ class _View {
       out.line('@override');
       out.block('void createView()', () {
         out.line('final r = renderer;');
+        // Template nodes are created and attached through the node renderer:
+        // the hydration runtime's while the view claims server-rendered nodes.
+        out.line('final nr = nodeRenderer;');
         if (kind == _ViewKind.component) out.line('final host = hostElement;');
         out.raw(_indent(create.toString(), '    '));
         _emitQueryCreationEpilogue(out);

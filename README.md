@@ -231,10 +231,11 @@ Done or mostly done:
       compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
 - [x] Testing library (`TestBed`, `ComponentFixture`, `DebugElement`, `fakeAsync`, `DeferBlockFixture`)
 - [x] Compiler and runtime benchmarks ([benchmark/README.md](benchmark/README.md))
+- [x] Non-destructive hydration (`provideClientHydration()`), incremental hydration (`hydrate` triggers of
+      `@defer`) and event replay (`withEventReplay()`); i18n hydration and dart2wasm are not supported yet
 
 In progress or not started:
 - [ ] `@defer` code splitting through deferred imports (dependencies are loaded eagerly for now)
-- [ ] Non-destructive hydration, incremental hydration and event replay
 - [ ] Forms (classic and signal forms)
 - [ ] Animations
 - [ ] Benchmark numbers against Angular `ngc` (the script exists; it needs Node.js)

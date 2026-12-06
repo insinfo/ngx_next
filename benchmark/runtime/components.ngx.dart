@@ -17,34 +17,35 @@ final class _JsBenchmarkAppView extends ngx.ComponentView<JsBenchmarkApp> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('div');
+    final e0 = nr.createElement('div');
     r.setAttribute(e0, 'class', 'container');
-    r.appendChild(host, e0);
-    final e1 = r.createElement('div');
+    nr.appendChild(host, e0);
+    final e1 = nr.createElement('div');
     r.setAttribute(e1, 'class', 'jumbotron');
-    r.appendChild(e0, e1);
-    final e2 = r.createElement('div');
+    nr.appendChild(e0, e1);
+    final e2 = nr.createElement('div');
     r.setAttribute(e2, 'class', 'row');
-    r.appendChild(e1, e2);
-    final e3 = r.createElement('div');
+    nr.appendChild(e1, e2);
+    final e3 = nr.createElement('div');
     r.setAttribute(e3, 'class', 'col-md-6');
-    r.appendChild(e2, e3);
-    final e4 = r.createElement('h1');
-    r.appendChild(e3, e4);
-    r.appendChild(e4, r.createText('ngx_next keyed'));
-    final e5 = r.createElement('table');
+    nr.appendChild(e2, e3);
+    final e4 = nr.createElement('h1');
+    nr.appendChild(e3, e4);
+    nr.appendChild(e4, nr.createText('ngx_next keyed'));
+    final e5 = nr.createElement('table');
     r.setAttribute(e5, 'class', 'table table-hover table-striped test-data');
-    r.appendChild(e0, e5);
-    final e6 = r.createElement('tbody');
-    r.appendChild(e5, e6);
-    final a7 = r.createComment('');
-    r.appendChild(e6, a7);
+    nr.appendChild(e0, e5);
+    final e6 = nr.createElement('tbody');
+    nr.appendChild(e5, e6);
+    final a7 = nr.createComment('');
+    nr.appendChild(e6, a7);
     addContainer(_c9 = ngx.RepeaterContainer<Object?>(this, a7, ($$i, $$item) => _forcast8($$item).id, (item, i, n) => _JsBenchmarkAppFor0(this, item, i, n)));
-    final e10 = r.createElement('span');
+    final e10 = nr.createElement('span');
     r.setAttribute(e10, 'class', 'preloadicon glyphicon glyphicon-remove');
     r.setAttribute(e10, 'aria-hidden', 'true');
-    r.appendChild(e0, e10);
+    nr.appendChild(e0, e10);
   }
 
   @override
@@ -74,37 +75,38 @@ final class _JsBenchmarkAppFor0 extends ngx.ForView<_JsBenchmarkAppView, Object?
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('tr');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('tr');
     root(e0);
     _e1 = e0;
-    final e4 = r.createElement('td');
+    final e4 = nr.createElement('td');
     r.setAttribute(e4, 'class', 'col-md-1');
-    r.appendChild(e0, e4);
-    _t5 = r.createText('');
-    r.appendChild(e4, _t5);
-    final e8 = r.createElement('td');
+    nr.appendChild(e0, e4);
+    _t5 = nr.createText('');
+    nr.appendChild(e4, _t5);
+    final e8 = nr.createElement('td');
     r.setAttribute(e8, 'class', 'col-md-4');
-    r.appendChild(e0, e8);
-    final e9 = r.createElement('a');
+    nr.appendChild(e0, e8);
+    final e9 = nr.createElement('a');
     r.setAttribute(e9, 'href', '#');
-    r.appendChild(e8, e9);
+    nr.appendChild(e8, e9);
     listen(e9, 'click', ($event) { ngx.preventDefaultIfFalse($event, () => ctx.select(v$item.id)); });
-    _t10 = r.createText('');
-    r.appendChild(e9, _t10);
-    final e13 = r.createElement('td');
+    _t10 = nr.createText('');
+    nr.appendChild(e9, _t10);
+    final e13 = nr.createElement('td');
     r.setAttribute(e13, 'class', 'col-md-1');
-    r.appendChild(e0, e13);
-    final e14 = r.createElement('a');
+    nr.appendChild(e0, e13);
+    final e14 = nr.createElement('a');
     r.setAttribute(e14, 'href', '#');
-    r.appendChild(e13, e14);
+    nr.appendChild(e13, e14);
     listen(e14, 'click', ($event) { ngx.preventDefaultIfFalse($event, () => ctx.delete(v$item.id)); });
-    final e15 = r.createElement('span');
+    final e15 = nr.createElement('span');
     r.setAttribute(e15, 'class', 'glyphicon glyphicon-remove');
     r.setAttribute(e15, 'aria-hidden', 'true');
-    r.appendChild(e14, e15);
-    final e16 = r.createElement('td');
+    nr.appendChild(e14, e15);
+    final e16 = nr.createElement('td');
     r.setAttribute(e16, 'class', 'col-md-6');
-    r.appendChild(e0, e16);
+    nr.appendChild(e0, e16);
   }
 
   @override
@@ -175,17 +177,18 @@ final class _TreeComponentView extends ngx.ComponentView<TreeComponent> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('span');
-    r.appendChild(host, e0);
+    final e0 = nr.createElement('span');
+    nr.appendChild(host, e0);
     _e1 = e0;
-    _t4 = r.createText('');
-    r.appendChild(e0, _t4);
-    final a7 = r.createComment('');
-    r.appendChild(host, a7);
+    _t4 = nr.createText('');
+    nr.appendChild(e0, _t4);
+    final a7 = nr.createComment('');
+    nr.appendChild(host, a7);
     addContainer(_c8 = ngx.ConditionalContainer(this, a7, _if9));
-    final a11 = r.createComment('');
-    r.appendChild(host, a11);
+    final a11 = nr.createComment('');
+    nr.appendChild(host, a11);
     addContainer(_c12 = ngx.ConditionalContainer(this, a11, _if13));
   }
 
@@ -232,7 +235,8 @@ final class _TreeComponentIf0 extends ngx.EmbeddedView<_TreeComponentView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('tree');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('tree');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(TreeComponentNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -267,7 +271,8 @@ final class _TreeComponentIf1 extends ngx.EmbeddedView<_TreeComponentView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('tree');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('tree');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(TreeComponentNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -333,9 +338,10 @@ final class _TreeRootView extends ngx.ComponentView<TreeRoot> {
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final a0 = r.createComment('');
-    r.appendChild(host, a0);
+    final a0 = nr.createComment('');
+    nr.appendChild(host, a0);
     addContainer(_c1 = ngx.ConditionalContainer(this, a0, _if2));
   }
 
@@ -364,7 +370,8 @@ final class _TreeRootIf0 extends ngx.EmbeddedView<_TreeRootView> {
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('tree');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('tree');
     root(e0);
     _cmp1 = ngx.ComponentRef.create(TreeComponentNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true);
     addComponent(_cmp1);
@@ -416,13 +423,14 @@ final class _LargeTableComponentView extends ngx.ComponentView<LargeTableCompone
   @override
   void createView() {
     final r = renderer;
+    final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = r.createElement('table');
-    r.appendChild(host, e0);
-    final e1 = r.createElement('tbody');
-    r.appendChild(e0, e1);
-    final a2 = r.createComment('');
-    r.appendChild(e1, a2);
+    final e0 = nr.createElement('table');
+    nr.appendChild(host, e0);
+    final e1 = nr.createElement('tbody');
+    nr.appendChild(e0, e1);
+    final a2 = nr.createComment('');
+    nr.appendChild(e1, a2);
     addContainer(_c4 = ngx.RepeaterContainer<Object?>(this, a2, (i, item) => i, (item, i, n) => _LargeTableComponentFor0(this, item, i, n)));
   }
 
@@ -449,10 +457,11 @@ final class _LargeTableComponentFor0 extends ngx.ForView<_LargeTableComponentVie
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('tr');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('tr');
     root(e0);
-    final a1 = r.createComment('');
-    r.appendChild(e0, a1);
+    final a1 = nr.createComment('');
+    nr.appendChild(e0, a1);
     addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a1, (i, item) => i, (item, i, n) => _LargeTableComponentFor1(this, item, i, n)));
   }
 
@@ -481,11 +490,12 @@ final class _LargeTableComponentFor1 extends ngx.ForView<_LargeTableComponentFor
   @override
   void createView() {
     final r = renderer;
-    final e0 = r.createElement('td');
+    final nr = nodeRenderer;
+    final e0 = nr.createElement('td');
     root(e0);
     _e1 = e0;
-    _t4 = r.createText('');
-    r.appendChild(e0, _t4);
+    _t4 = nr.createText('');
+    nr.appendChild(e0, _t4);
   }
 
   @override
