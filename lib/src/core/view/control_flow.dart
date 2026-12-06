@@ -16,6 +16,11 @@ import 'view.dart';
 // @if / @else if / @else and @switch
 // ---------------------------------------------------------------------------
 
+/// Creates the view of branch [branch] of a block declared in [host] (the
+/// view of the container). Generated factories are static functions, so
+/// creating a container allocates no closure.
+typedef BranchFactory = View Function(View host, int branch);
+
 /// Hosts the active branch of an `@if` / `@switch` block.
 ///
 /// Generated code calls [update] with the index of the branch that should be
@@ -24,7 +29,7 @@ class ConditionalContainer extends ViewContainer {
   ConditionalContainer(super.hostView, super.anchor, [this.factory, this.branchAnchors]);
 
   /// Creates the view of a branch (generated per block).
-  final View Function(int branch)? factory;
+  final BranchFactory? factory;
 
   /// One anchor per branch, when the branches are rendered at different
   /// places: the branches of a block inside an i18n message are placed by
@@ -51,14 +56,14 @@ class ConditionalContainer extends ViewContainer {
 
   /// Port of `ɵɵconditional`: switches to [branch], creating its view with
   /// [create] if it changed.
-  void update(int branch, View Function(int branch) create) {
+  void update(int branch, BranchFactory create) {
     if (branch == _activeBranch) return;
     if (ngDevModeEnabled && isInCheckNoChangesMode) {
       throw ExpressionChangedAfterItHasBeenCheckedError(_activeBranch, branch);
     }
     if (views.isNotEmpty) remove(0);
     _activeBranch = branch;
-    if (branch >= 0) insert(create(branch), 0);
+    if (branch >= 0) insert(create(hostView, branch), 0);
   }
 }
 
@@ -73,13 +78,25 @@ class ConditionalContainer extends ViewContainer {
 /// Generated subclasses usually use `T = Object?` and expose the loop
 /// variable as a statically typed field inferred by the Dart compiler
 /// (see `caster`), refreshed in [implicitChanged].
-abstract class ForView<P extends View, T> extends EmbeddedView<P> {
+abstract class ForView<P extends View, T> extends EmbeddedView<P> implements _RepeaterItem {
   ForView(super.declaration, this.$implicit, this.index, this.count);
 
   /// The current item.
   T $implicit;
+  @override
   int index;
+  @override
   int count;
+
+  @override
+  Object? get _item => $implicit;
+
+  @override
+  @pragma('dart2js:as:trust')
+  void _setItem(Object? value) {
+    $implicit = value as T;
+    implicitChanged();
+  }
 
   /// Called after [$implicit] was replaced by reconciliation.
   void implicitChanged() {}
@@ -93,6 +110,20 @@ abstract class ForView<P extends View, T> extends EmbeddedView<P> {
 /// Creates a `@for` body view for [item] at [index].
 typedef ForViewFactory<T> = ForView<View, T> Function(T item, int index, int count);
 
+/// What [RepeaterContainer] reads and writes on its item views ([ForView]s),
+/// without their type arguments: in dart2wasm a cast to `ForView<View, T>`
+/// is a full subtype test (substituting the type arguments), and the
+/// repeater makes one for each item of each update.
+abstract interface class _RepeaterItem {
+  abstract int index;
+  abstract int count;
+
+  Object? get _item;
+
+  /// Replaces the item ([ForView.$implicit]).
+  void _setItem(Object? value);
+}
+
 /// Hosts the views of a `@for` block, reconciled with Angular's algorithm.
 class RepeaterContainer<T> extends ViewContainer {
   RepeaterContainer(super.hostView, super.anchor, this.trackBy, this.createItem, {this.emptyContainer, this.createEmpty});
@@ -103,7 +134,7 @@ class RepeaterContainer<T> extends ViewContainer {
 
   /// Optional `@empty` block.
   final ConditionalContainer? emptyContainer;
-  final View Function(int branch)? createEmpty;
+  final BranchFactory? createEmpty;
 
   late final _LiveCollection<T> _live = _LiveCollection<T>(this);
 
@@ -111,6 +142,8 @@ class RepeaterContainer<T> extends ViewContainer {
   bool _needsIndexUpdate = false;
 
   /// Port of `ɵɵrepeater`: reconciles with [collection].
+  // The views of the container are the [ForView]s [createItem] created.
+  @pragma('dart2js:as:trust')
   void update(Iterable<T>? collection) {
     if (ngDevModeEnabled && isInCheckNoChangesMode) {
       // The collection identity may legitimately be the same; reconciliation
@@ -123,7 +156,7 @@ class RepeaterContainer<T> extends ViewContainer {
     // Moves / inserts / removals shift indexes, so refresh all contexts.
     final count = views.length;
     for (var i = 0; i < count; i++) {
-      final v = views[i] as ForView<View, T>;
+      final v = views[i] as _RepeaterItem;
       if (v.index != i || v.count != count) {
         v
           ..index = i
@@ -149,7 +182,8 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   int get length => container.views.length;
 
   @override
-  T at(int index) => (container.views[index] as ForView<View, T>).$implicit;
+  @pragma('dart2js:as:trust')
+  T at(int index) => (container.views[index] as _RepeaterItem)._item as T;
 
   @override
   void attach(int index, ForView<View, T> item) {
@@ -159,6 +193,7 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   ForView<View, T> detach(int index) {
     // Port of `maybeInitDetachAnimationList`.
     viewNodeAnimations?.initViewDetach(container.views[index]);
@@ -173,11 +208,8 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   void destroy(ForView<View, T> item) => item.destroyInternal();
 
   @override
-  void updateValue(int index, T value) {
-    (container.views[index] as ForView<View, T>)
-      ..$implicit = value
-      ..implicitChanged();
-  }
+  @pragma('dart2js:as:trust')
+  void updateValue(int index, T value) => (container.views[index] as _RepeaterItem)._setItem(value);
 
   @override
   void move(int prevIndex, int newIdx) {
@@ -424,7 +456,7 @@ class ComponentHostView extends View {
   ErrorHandler? get errorHandler => ref.errorHandler ?? super.errorHandler;
 
   @override
-  ChangeDetectionScheduler? get scheduler => ref.scheduler ?? super.scheduler;
+  ChangeDetectionScheduler? resolveScheduler() => ref.scheduler ?? super.resolveScheduler();
 
   @override
   void createView() {}
