@@ -15,11 +15,13 @@
 //    the templates and the code they reach. No cache, no lints. Libraries
 //    only available on the web (`dart:html`, `dart:js_util`) do not exist on
 //    the VM target: use the analyzer for code importing them.
+import 'dart:convert';
 import 'dart:io';
 
 import 'build.dart';
 import 'paths.dart';
 import 'serve/diagnostics.dart';
+import 'serve/frontend_server.dart';
 import 'serve/web_compiler.dart';
 import 'template_maps.dart';
 
@@ -154,10 +156,28 @@ Future<List<Diagnostic>> _frontEnd(DartSdk sdk, String root, List<String> dirs, 
   ];
   if (verbose) stderr.writeln('ngx check: ${sdk.aotRuntime} ${args.join(' ')}');
   final r = await Process.run(sdk.aotRuntime, args, workingDirectory: root);
-  final out = '${r.stdout}\n${r.stderr}';
-  final diagnostics = parseCfeDiagnostics(out, source: 'cfe', root: root);
-  if (diagnostics.isEmpty && r.exitCode != 0) {
-    return [Diagnostic(source: 'cfe', severity: Severity.error, message: 'The Dart front end failed (${r.exitCode}):\n$out'.trim())];
+  // The answer of frontend_server's protocol (`result <key>`, the messages,
+  // `<key>`, the sources, `<key> <dill> <errors>`): only the messages are
+  // diagnostics.
+  final parser = FrontendServerOutputParser()..reset(expectSources: true);
+  FrontendServerResult? answer;
+  for (final line in LineSplitter.split('${r.stdout}')) {
+    answer ??= parser.addLine(line);
+  }
+  final diagnostics = answer == null ? <Diagnostic>[] : parseCfeDiagnostics(answer.output, source: 'cfe', root: root);
+  final errors = diagnostics.where((d) => d.isError).length;
+  // No answer, no output, or errors it counted that were not parsed: report
+  // the failure with everything it printed rather than pass silently.
+  if (answer == null || answer.crashed || errors < answer.errorCount || (r.exitCode != 0 && errors == 0)) {
+    final out = '${r.stdout}\n${r.stderr}'.trim();
+    final counted = answer == null ? 'no answer' : '${answer.errorCount} errors reported, $errors parsed';
+    return [
+      ...diagnostics,
+      Diagnostic(
+          source: 'cfe',
+          severity: Severity.error,
+          message: 'The Dart front end failed (exit code ${r.exitCode}, $counted):\n$out'),
+    ];
   }
   return diagnostics;
 }
