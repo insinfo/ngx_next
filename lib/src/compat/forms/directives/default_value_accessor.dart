@@ -29,9 +29,6 @@ const Provider defaultValueAccessor = ExistingProvider(ngValueAccessor, DefaultV
   providers: [defaultValueAccessor],
   host: {
     '(input)': r'handleChange($event.target!.value)',
-    // TODO(compat): inherited from TouchHandler in ngforms; drop once the ngx
-    // compiler merges the member metadata of mixins.
-    '(blur)': 'touchHandler()',
   },
 )
 class DefaultValueAccessor extends Object

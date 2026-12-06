@@ -1423,6 +1423,7 @@ class ComponentRef<C> {
     void Function(ComponentRef<C> ref)? createRootView,
     C Function()? factory,
     ComponentView<C> Function(ComponentRef<C> ref)? template,
+    void Function(NodeInjector injector)? registerDirectives,
   }) {
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
@@ -1448,6 +1449,9 @@ class ComponentRef<C> {
       // `rootViewInjector.get(Sanitizer)` in ComponentFactory.create).
       ..sanitization = parentView?.sanitization ?? SanitizationEnvironment.fromInjector(parentInjector);
     injector.componentRef = ref;
+    // The other directives of the host element can be injected by the
+    // component: they are created on demand (Angular's `getNodeInjectable`).
+    registerDirectives?.call(injector);
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = (template ?? def.template)(ref);

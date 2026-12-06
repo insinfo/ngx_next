@@ -42,6 +42,9 @@ class _Scope implements ExpressionScope {
   bool get angularDart => dart;
   @override
   String? resolveExport(String name) => exports.contains(name) ? name : null;
+  final Set<String> methods = {};
+  @override
+  String? methodTearOff(String name) => methods.contains(name) ? '_to_$name' : null;
 
   /// Narrowed path keys (non-null).
   final Set<String> narrowed = {};

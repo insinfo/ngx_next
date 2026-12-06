@@ -402,7 +402,8 @@ class _LibraryEmitter {
       ..line('// ignore_for_file: type=lint, unused_import, unnecessary_non_null_assertion, '
           'unnecessary_cast, unused_element, unused_field, prefer_const_constructors, '
           'non_constant_identifier_names, invalid_use_of_internal_member, '
-          'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code')
+          'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code, '
+          'deprecated_member_use, deprecated_member_use_from_same_package')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");

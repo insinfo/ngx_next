@@ -21,7 +21,8 @@
 // * static attributes initialize matching directive inputs at creation.
 import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
 import '../core.dart' show SecurityContext;
-import '../dart_scanner/dart_scanner.dart' show DartMethodKind, Identifier, PropertyAccess;
+import '../dart_scanner/dart_scanner.dart'
+    show ConstExpr, DartMethodKind, Identifier, Instantiation, ListLiteral, PropertyAccess, SpreadElement;
 import '../directive_matching.dart';
 import '../expression_parser/expression_parser.dart' as e;
 import '../i18n/compile_time_translation.dart' show CompileTimeTranslator;
@@ -596,6 +597,14 @@ class ViewGenerator implements TemplateCompiler {
     return type.startsWith('WritableSignal') || type.startsWith('ModelSignal');
   }
 
+  /// Whether [name] is an instance method of [classMeta]'s class (not a
+  /// getter, setter or field).
+  static bool isMethodMember(ClassMeta classMeta, String name) {
+    final info = classMeta.classInfo;
+    if (info.fields.any((f) => f.name == name)) return false;
+    return info.methods.any((m) => m.name == name && !m.isStatic && m.kind == DartMethodKind.method);
+  }
+
   static bool isPlainMember(ClassMeta classMeta, String name) {
     final type = memberType(classMeta, name);
     if (type == null) return false;
@@ -993,6 +1002,10 @@ class _DetachedParent extends _Parent {
 // ---------------------------------------------------------------------------
 
 class _View {
+  /// Cached tear-offs of component methods read by bindings (see
+  /// [ExpressionScope.methodTearOff]).
+  final Map<String, String> tearOffs = {};
+
   _View(this.comp, this.className, this.parent, this.kind);
 
   final _Component comp;
@@ -1524,8 +1537,15 @@ class _View {
       final cf = next('_cmp');
       final componentSite = host.typeCtorSites[component];
       fields.add('late final ngx.ComponentRef<${component.classType}> $cf;');
+      // The host's directives are registered before the component is
+      // created, which may inject them.
+      final register = [
+        for (final d in directives)
+          'i.registerDirectiveFactory(${d.classRef}, ${host.typeCtorSites[d]?.field ?? '${d.defRef}.factory'}, ${d.defRef});',
+      ];
       create.line('$cf = ngx.ComponentRef.create(${component.defRef}, renderer: r, hostElement: $native, '
           'parentInjector: $inj, parentView: this, deferView: true'
+          '${register.isEmpty ? '' : ', registerDirectives: (i) { ${register.join(' ')} }'}'
           '${attrsCode == null ? '' : ', attributes: $attrsCode'}'
           '${providers == null ? '' : ', nodeProviders: $providers'}'
           '${componentSite == null ? '' : ', factory: ${componentSite.field}.factory, '
@@ -1557,9 +1577,11 @@ class _View {
     }
     final injector = host.injector!;
     beforeDirectives?.call(injector);
-    for (final d in directives) {
-      final factory = host.typeCtorSites[d]?.field ?? '${d.defRef}.factory';
-      create.line('$injector.registerDirectiveFactory(${d.classRef}, $factory, ${d.defRef});');
+    if (component == null) {
+      for (final d in directives) {
+        final factory = host.typeCtorSites[d]?.field ?? '${d.defRef}.factory';
+        create.line('$injector.registerDirectiveFactory(${d.classRef}, $factory, ${d.defRef});');
+      }
     }
     for (final d in directives) {
       final df = next('_d');
@@ -1597,6 +1619,7 @@ class _View {
   static bool _hasPreOrderHooks(DirectiveMeta m) =>
       m.lifecycle.contains('OnChanges') ||
       m.lifecycle.contains('AfterChanges') ||
+      m.lifecycle.contains('AfterChangesHook') ||
       m.lifecycle.contains('OnInit') ||
       m.lifecycle.contains('DoCheck') ||
       m.classInfo.superclass != null ||
@@ -1605,6 +1628,7 @@ class _View {
   static bool _hasOnChanges(DirectiveMeta m) =>
       m.lifecycle.contains('OnChanges') ||
       m.lifecycle.contains('AfterChanges') ||
+      m.lifecycle.contains('AfterChangesHook') ||
       m.classInfo.superclass != null || m.classInfo.mixins.isNotEmpty;
 
   void _preOrderHooks(_Host host) {
@@ -1842,7 +1866,11 @@ class _View {
         final input = d.meta.inputByBinding(a.name);
         if (input == null) continue;
         final target = host.instanceOf(d);
-        final v = _i18nAttrValue(a);
+        var v = _i18nAttrValue(a);
+        // AngularDart: an empty attribute sets a `bool` input to true
+        // (`<my-button disabled>`, ngcompiler `bound_value_converter.dart`).
+        final type = input.type?.replaceAll(' ', '');
+        if (d.meta.isCompat && a.value.isEmpty && (type == 'bool' || type == 'bool?')) v = 'true';
         // Angular's `checkTypeOfAttributes`: a text attribute binds a string.
         host.typeCtorSites[d]?.bind(input, v, const {});
         create.line(_assignInput(target, input, v));
@@ -1962,7 +1990,9 @@ class _View {
                 code: 'NG8002');
             continue;
           }
-          if (!comp.gen._registry.hasProperty(tagName, b.name, const [])) {
+          // Angular's DomSchemaChecker checks the mapped name (`innerHtml` →
+          // `innerHTML`).
+          if (!comp.gen._registry.hasProperty(tagName, comp.gen._registry.getMappedPropName(b.name), const [])) {
             comp.errorAt(
                 b.sourceSpan,
                 "Can't bind to '${b.name}' since it isn't a known property of '$tagName'.${host.component != null ? "\n1. If '$tagName' is an Angular component and it has '${b.name}' input, then verify that it is a part of this module." : ''}",
@@ -2123,7 +2153,14 @@ class _View {
     // alike (ngcompiler casts it to the handler's parameter type).
     // TODO(compat): type it statically (the parameter type of a simple
     // handler, as ngcompiler does) so members are not read dynamically.
-    final eventVar = isDom && comp.meta.isCompat ? compatDomEvent : r'$event';
+    // The value of an output is cast to what the handler expects (AngularDart
+    // templates are not strictly typed; a `Stream<dynamic>` output may feed
+    // a `String` parameter).
+    final eventVar = !comp.meta.isCompat
+        ? r'$event'
+        : isDom
+            ? compatDomEvent
+            : r'ngx.typedValue($event)';
     final tr = ExpressionTranslator(scope(inj, eventVar: eventVar));
     if (ev.type == e.ParsedEventType.TwoWay) {
       final target = _unwrap(ev.handler);
@@ -3001,12 +3038,39 @@ class _View {
     for (final d in directives) {
       if (d.meta.name == type) {
         add(d);
+        return results;
+      }
+    }
+    // A type predicate naming a token the node's directives provide
+    // (Angular's `locateDirectiveOrProvider`: `@ViewChild(NgForm)` finds a
+    // directive providing `NgForm`).
+    if (type != null && q.meta.predicate is String) {
+      for (final d in directives) {
+        final providers = d.meta.providersExpr;
+        if (providers == null || !_providesToken(providers, type)) continue;
+        if (q.readName == null) {
+          results.add(_ProvidedToken(q.meta.predicate as String));
+        } else {
+          add(null);
+        }
         break;
       }
     }
-    // TODO(queries): type predicates naming a token provided by the node's
-    // directives (`providers`).
     return results;
+  }
+
+  /// Whether the `providers:` expression [e] provides the token named
+  /// [name] (a class provider of it or the bare class).
+  static bool _providesToken(ConstExpr e, String name) {
+    bool isName(ConstExpr t) =>
+        (t is Identifier && t.name == name) || (t is PropertyAccess && t.name == name && t.target is Identifier);
+    return switch (e) {
+      ListLiteral(:final elements) => elements.any((el) => _providesToken(el, name)),
+      SpreadElement(:final expression) => _providesToken(expression, name),
+      Instantiation(:final typeName, :final arguments) when typeName.endsWith('Provider') || typeName == 'provide' =>
+        arguments.positional.isNotEmpty && isName(arguments.positional.first),
+      _ => isName(e),
+    };
   }
 
   /// A field holding the native node [native] (a local of createView).
@@ -3022,6 +3086,7 @@ class _View {
   String _queryValueCode(_QueryDef q, Object kind, _Host host,
       {required String native, required String inj, String? tplRef}) {
     if (kind is ScopeEntry<DirectiveMeta>) return host.instanceOf(kind);
+    if (kind is _ProvidedToken) return '${host.injector ?? inj}.get<Object?>(${kind.token})';
     switch (kind) {
       case 'templateRef':
         return tplRef!;
@@ -3261,6 +3326,14 @@ class _Host {
 
 /// One query of the template: a view query of the component, or a content
 /// query of one directive instance.
+/// A query match on a token provided by a directive of the node.
+final class _ProvidedToken {
+  const _ProvidedToken(this.token);
+
+  /// Source of the token (the query's type predicate).
+  final String token;
+}
+
 class _QueryDef {
   _QueryDef(this.id, this.meta, this.owner, this.field, this.type, {this.hostId, this.directive});
   final int id;
@@ -3348,6 +3421,16 @@ class _Scope implements ExpressionScope {
 
   @override
   bool get angularDart => view.comp.meta.isCompat;
+
+  @override
+  String? methodTearOff(String name) {
+    if (!ViewGenerator.isMethodMember(view.comp.meta, name)) return null;
+    return view.tearOffs.putIfAbsent(name, () {
+      final f = view.next('_to');
+      view.fields.add('late final $f = ctx.$name;');
+      return f;
+    });
+  }
 
   @override
   String? resolveExport(String name) => view.comp.exports.contains(name) ? name : null;
@@ -3708,6 +3791,10 @@ class _HostScope implements ExpressionScope {
 
   @override
   String? resolveExport(String name) => null;
+
+  // TODO(ngx): tear-offs in host bindings are new closures on every check.
+  @override
+  String? methodTearOff(String name) => null;
 
   @override
   String pipe(String name, String valueCode, List<String> argCodes, e.AST ast) {

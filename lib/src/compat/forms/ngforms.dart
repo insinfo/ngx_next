@@ -27,6 +27,7 @@ export 'directives.dart'
         NgControl,
         NgControlGroup,
         NgControlName,
+        // ignore: deprecated_member_use_from_same_package
         NgControlStatus,
         NgForm,
         NgFormControl,

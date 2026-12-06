@@ -22,22 +22,23 @@ const Object noValueProvided = '__noValueProvided__';
 
 /// A token for dependency injection that is not a class (ngdart
 /// `OpaqueToken`). Two tokens are the same when they are identical (const
-/// canonicalization: same type argument and name).
-class OpaqueToken<T extends Object> {
-  const OpaqueToken([this._uniqueName = '']);
-
-  final String _uniqueName;
+/// canonicalization: same type argument and name). It is an ngx_next
+/// [core.InjectionToken], usable by Angular-dialect code as is.
+class OpaqueToken<T extends Object> extends core.InjectionToken<T> {
+  const OpaqueToken([String uniqueName = '']) : super(uniqueName);
 
   @override
-  String toString() => "OpaqueToken<$T>('$_uniqueName')";
+  String toString() => "OpaqueToken<$T>('$description')";
 }
 
-/// A token whose providers are all collected into a `List<T>`.
+/// A token whose providers are all collected into a `List<T>`: every
+/// AngularDart provider of it is a multi provider (in ngx_next terms, an
+/// `InjectionToken<List<T>>` whose providers are `multi: true`).
 class MultiToken<T extends Object> extends OpaqueToken<List<T>> {
   const MultiToken([super.uniqueName]);
 
   @override
-  String toString() => "MultiToken<$T>('$_uniqueName')";
+  String toString() => "MultiToken<$T>('$description')";
 
   /// The value of this token as a `List<T>` (ngx_next injectors collect
   /// multi providers into a `List<Object?>`).
@@ -98,14 +99,14 @@ class Provider<T extends Object> {
 /// useClass: FooImpl)`).
 class ClassProvider<T extends Object> extends Provider<T> {
   const factory ClassProvider(Type type, {Type useClass}) = ClassProvider<T>._;
-  const factory ClassProvider.forToken(OpaqueToken<T> token, {Type useClass}) = ClassProvider<T>._;
+  const factory ClassProvider.forToken(core.InjectionToken<T> token, {Type useClass}) = ClassProvider<T>._;
   const ClassProvider._(super.token, {Type? useClass}) : super._(useClass: useClass ?? token as Type);
 }
 
 /// Provides the value of another token.
 class ExistingProvider<T extends Object> extends Provider<T> {
   const factory ExistingProvider(Type type, Object useExisting) = ExistingProvider<T>._;
-  const factory ExistingProvider.forToken(OpaqueToken<T> token, Object useExisting) = ExistingProvider<T>._;
+  const factory ExistingProvider.forToken(core.InjectionToken<T> token, Object useExisting) = ExistingProvider<T>._;
   const ExistingProvider._(super.token, Object useExisting) : super._(useExisting: useExisting);
 }
 
@@ -113,7 +114,7 @@ class ExistingProvider<T extends Object> extends Provider<T> {
 /// given by [deps]).
 class FactoryProvider<T extends Object> extends Provider<T> {
   const factory FactoryProvider(Type type, Function useFactory, {List<Object>? deps}) = FactoryProvider<T>._;
-  const factory FactoryProvider.forToken(OpaqueToken<T> token, Function useFactory, {List<Object>? deps}) =
+  const factory FactoryProvider.forToken(core.InjectionToken<T> token, Function useFactory, {List<Object>? deps}) =
       FactoryProvider<T>._;
   const FactoryProvider._(super.token, Function useFactory, {super.deps}) : super._(useFactory: useFactory);
 }
@@ -121,17 +122,19 @@ class FactoryProvider<T extends Object> extends Provider<T> {
 /// Provides a constant value.
 class ValueProvider<T extends Object> extends Provider<T> {
   const factory ValueProvider(Type type, T useValue) = ValueProvider<T>._;
-  const factory ValueProvider.forToken(OpaqueToken<T> token, T useValue) = ValueProvider<T>._;
+  const factory ValueProvider.forToken(core.InjectionToken<T> token, T useValue) = ValueProvider<T>._;
   const ValueProvider._(super.token, T useValue) : super._(useValue: useValue);
 }
 
-/// A group of providers and other modules (ngdart `Module`).
+/// A group of providers and other modules (ngdart `Module`). [provide] may
+/// also hold ngx_next providers (`package:ngx_next` `ClassProvider` and
+/// others), as the compat router's `routerProviders`.
 class Module {
-  const factory Module({List<Module> include, List<Provider<Object>> provide}) = Module._;
+  const factory Module({List<Module> include, List<Object> provide}) = Module._;
   const Module._({this.include = const [], this.provide = const []});
 
   final List<Module> include;
-  final List<Provider<Object>> provide;
+  final List<Object> provide;
 }
 
 /// Creates an [Injector] whose parent is [parent] (the type of the
