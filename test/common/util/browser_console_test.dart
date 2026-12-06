@@ -61,9 +61,6 @@ void main() {
 
   test('the default ErrorHandler reports errors with console.error', () {
     final calls = captureConsole(() => const ErrorHandler().handleError(StateError('boom')));
-    expect(calls['error'], [contains('boom')]);
-  },
-      // Known bug: ErrorHandler.handleError (lib/src/core/view/view.dart)
-      // still calls `print`; Angular's does `console.error('ERROR', error)`.
-      tags: ['known-bug']);
+    expect(calls['error'], ['ERROR Bad state: boom']);
+  });
 }

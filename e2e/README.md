@@ -134,10 +134,6 @@ has a failing test in the repository.
 
 - **`showcase`, Angular parity: List interpolation (intended).** Dart's
   `List.toString` gives `[b, c, d]`, where JavaScript gives `b,c,d`.
-- **`showcase`, Angular parity: ShadowDom content (bug).** The content of a
-  ShadowDom component without `<ng-content>` is dropped, instead of staying
-  in the host for the native `<slot>`. Failing test:
-  `test/core/shadow_dom/shadow_dom_content_test.dart`.
 - **`showcase`, SSR (same as Angular).** After SSR, the ShadowDom
   component's styles stay unscoped in the head, as Angular 22's
   `DomRendererFactory2` leaves them in server mode.
