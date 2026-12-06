@@ -94,6 +94,7 @@ class Component extends Directive {
     this.changeDetection = ChangeDetectionStrategy.eager,
     this.encapsulation = ViewEncapsulation.emulated,
     this.preserveWhitespaces = false,
+    this.animations = const [],
   });
 
   final String? template;
@@ -108,6 +109,12 @@ class Component extends Directive {
   final ChangeDetectionStrategy changeDetection;
   final ViewEncapsulation encapsulation;
   final bool preserveWhitespaces;
+
+  /// Legacy animation triggers (`trigger(...)` of
+  /// `package:ngx_next/animations.dart`) usable as `[@name]` in the
+  /// template and host bindings. Needs `provideAnimations()` (or
+  /// `provideNoopAnimations()`) in the application providers.
+  final List<Object> animations;
 }
 
 /// Marks a class as a pipe.

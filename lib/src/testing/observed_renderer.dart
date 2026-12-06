@@ -70,10 +70,12 @@ class ObservedComponentRenderer extends Renderer {
   void appendChild(Object parent, Object newChild) => inner.appendChild(parent, newChild);
 
   @override
-  void insertBefore(Object parent, Object newChild, Object? refChild) => inner.insertBefore(parent, newChild, refChild);
+  void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) =>
+      inner.insertBefore(parent, newChild, refChild, isMove);
 
   @override
-  void removeChild(Object? parent, Object oldChild) => inner.removeChild(parent, oldChild);
+  void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) =>
+      inner.removeChild(parent, oldChild, requireSynchronousElementRemoval);
 
   @override
   Object selectRootElement(Object selectorOrNode, {bool preserveContent = false}) =>
@@ -118,6 +120,10 @@ class ObservedComponentRenderer extends Renderer {
       owner.listenWith(inner, target, eventName, callback);
 
   @override
+  void Function() listenAnimation(Object target, String eventName, void Function(Object event) callback) =>
+      inner.listenAnimation(target, eventName, callback);
+
+  @override
   void clearChildren(Object el) => inner.clearChildren(el);
 
   @override
@@ -125,6 +131,9 @@ class ObservedComponentRenderer extends Renderer {
 
   @override
   void end() => inner.end();
+
+  @override
+  Future<void> whenRenderingDone() => inner.whenRenderingDone();
 
   @override
   Renderer createRenderer(Object? hostElement, RendererType? type) => owner.createRenderer(hostElement, type);
