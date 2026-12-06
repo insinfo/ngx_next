@@ -17,5 +17,11 @@ abstract class DomAdapter {
   void remove(Object node);
   String? getBaseHref();
   String getUserAgent();
+  /// The value of the cookie [name] (Angular's `parseCookieValue` over
+  /// `document.cookie`), or null.
   String? getCookie(String name);
+
+  /// The raw cookie string of the document (`document.cookie`): `''` when
+  /// there are no cookies or the platform has none.
+  String get cookie;
 }

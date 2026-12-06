@@ -3,6 +3,7 @@ import 'package:ngx_next/core.dart';
 import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_testing.dart';
 // Angular's ɵHttpXsrfCookieExtractor is private API.
+import 'package:ngx_next/src/common/cookie.dart' show parseCookieValue;
 import 'package:ngx_next/src/common/http/xsrf.dart' show HttpXsrfCookieExtractor;
 import 'package:test/test.dart';
 
@@ -15,11 +16,14 @@ class SampleTokenExtractor implements HttpXsrfTokenExtractor {
   String? getToken() => token;
 }
 
+/// A DomAdapter whose `document.cookie` is [cookie] (Angular's spec fakes
+/// `DOCUMENT` with `{cookie: ...}`).
 class FakeDomAdapter implements DomAdapter {
-  FakeDomAdapter(this.cookies);
-  Map<String, String> cookies;
+  FakeDomAdapter(Map<String, String> cookies) : cookie = [for (final e in cookies.entries) '${e.key}=${e.value}'].join('; ');
   @override
-  String? getCookie(String name) => cookies[name];
+  String cookie;
+  @override
+  String? getCookie(String name) => parseCookieValue(cookie, name);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -125,13 +129,34 @@ void main() {
       extractor = injector.runInContext(HttpXsrfCookieExtractor.new);
     });
 
-    test('reads the cookie through the DomAdapter', () => expect(extractor.getToken(), 'test'));
+    test('parses the cookie from document.cookie', () => expect(extractor.getToken(), 'test'));
 
-    test('reads the cookie again when it changes', () {
+    test('does not re-parse if document.cookie has not changed', () {
       expect(extractor.getToken(), 'test');
-      dom.cookies = {'XSRF-TOKEN': 'blah'};
+      expect(extractor.getToken(), 'test');
+      expect(extractor.parseCount, 1);
+    });
+
+    test('re-parses if document.cookie changes', () {
+      expect(extractor.getToken(), 'test');
+      dom.cookie = 'XSRF-TOKEN=blah';
       expect(extractor.getToken(), 'blah');
       expect(extractor.parseCount, 2);
+    });
+
+    test('extracts the token without quotes when enclosed in DQUOTE characters', () {
+      dom.cookie = 'XSRF-TOKEN="quoted-token-value"';
+      expect(extractor.getToken(), 'quoted-token-value');
+    });
+
+    test('extracts the token without quotes when enclosed in URL-encoded DQUOTE characters (%22)', () {
+      dom.cookie = 'XSRF-TOKEN=%22quoted-token-value%22';
+      expect(extractor.getToken(), 'quoted-token-value');
+    });
+
+    test('extracts the token without crashing when the percent-encoding is malformed', () {
+      dom.cookie = 'XSRF-TOKEN=%ZZ';
+      expect(extractor.getToken(), '%ZZ');
     });
 
     test('returns null on the server', () {
@@ -140,7 +165,7 @@ void main() {
     });
 
     test('uses a custom cookie name', () {
-      dom.cookies = {'MY-XSRF': 'custom'};
+      dom.cookie = 'other=1; MY-XSRF=custom';
       final injector =
           createInjector([ValueProvider(DomAdapter, dom), const ValueProvider(XSRF_COOKIE_NAME, 'MY-XSRF')]);
       expect(injector.runInContext(HttpXsrfCookieExtractor.new).getToken(), 'custom');

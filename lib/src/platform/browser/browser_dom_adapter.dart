@@ -1,5 +1,6 @@
 import 'package:web/web.dart' as web;
 
+import '../../common/cookie.dart';
 import '../../core/render/dom_adapter.dart';
 
 /// [DomAdapter] for the browser (Angular's `BrowserDomAdapter`).
@@ -58,12 +59,8 @@ class BrowserDomAdapter implements DomAdapter {
   String getUserAgent() => web.window.navigator.userAgent;
 
   @override
-  String? getCookie(String name) {
-    for (final c in document.cookie.split(';')) {
-      final i = c.indexOf('=');
-      final k = (i < 0 ? c : c.substring(0, i)).trim();
-      if (k == name) return Uri.decodeComponent(i < 0 ? '' : c.substring(i + 1).trim());
-    }
-    return null;
-  }
+  String? getCookie(String name) => parseCookieValue(document.cookie, name);
+
+  @override
+  String get cookie => document.cookie;
 }
