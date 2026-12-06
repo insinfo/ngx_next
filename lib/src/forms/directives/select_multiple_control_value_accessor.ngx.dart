@@ -12,7 +12,6 @@ import '../../core/render/renderer.dart';
 import '../../core/view/view.dart' show ElementRef;
 import 'control_value_accessor.dart';
 import 'select_control_value_accessor.dart' show CompareWithFn, checkCompareWith;
-import 'select_options.dart';
 import 'package:ngx_next/src/forms/directives/select_control_value_accessor.ngx.dart' as _ngx0;
 export 'select_multiple_control_value_accessor.dart';
 
@@ -42,7 +41,7 @@ void _SelectMultipleControlValueAccessor$setInput(SelectMultipleControlValueAcce
       instance.compareWith = ngx.typedValue(value);
   }
 }
-const _SelectMultipleControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'SelectMultipleControlValueAccessor', filePath: 'package:ngx_next/src/forms/directives/select_multiple_control_value_accessor.dart', lineNumber: 46, properties: _SelectMultipleControlValueAccessor$debugProps);
+const _SelectMultipleControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'SelectMultipleControlValueAccessor', filePath: 'package:ngx_next/src/forms/directives/select_multiple_control_value_accessor.dart', lineNumber: 45, properties: _SelectMultipleControlValueAccessor$debugProps);
 List<ngx.DebugProperty> _SelectMultipleControlValueAccessor$debugProps() {
   return [
     ngx.DebugProperty('onChange', (o) => (o as SelectMultipleControlValueAccessor).onChange, write: (o, v) { (o as SelectMultipleControlValueAccessor).onChange = ngx.typedValue(v); }),
@@ -72,7 +71,7 @@ void _NgSelectMultipleOption$setInput(NgSelectMultipleOption instance, String na
       instance.value = ngx.typedValue(value);
   }
 }
-const _NgSelectMultipleOption$debugInfo = ngx.ClassDebugInfo(className: 'NgSelectMultipleOption', filePath: 'package:ngx_next/src/forms/directives/select_multiple_control_value_accessor.dart', lineNumber: 157, properties: _NgSelectMultipleOption$debugProps);
+const _NgSelectMultipleOption$debugInfo = ngx.ClassDebugInfo(className: 'NgSelectMultipleOption', filePath: 'package:ngx_next/src/forms/directives/select_multiple_control_value_accessor.dart', lineNumber: 156, properties: _NgSelectMultipleOption$debugProps);
 List<ngx.DebugProperty> _NgSelectMultipleOption$debugProps() {
   return [
     ngx.DebugProperty('id', (o) => (o as NgSelectMultipleOption).id, write: (o, v) { (o as NgSelectMultipleOption).id = ngx.typedValue(v); }),

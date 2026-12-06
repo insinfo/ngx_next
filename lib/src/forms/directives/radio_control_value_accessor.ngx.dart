@@ -44,7 +44,7 @@ void _RadioControlValueAccessor$setInput(RadioControlValueAccessor instance, Str
       instance.value = ngx.typedValue(value);
   }
 }
-const _RadioControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'RadioControlValueAccessor', filePath: 'package:ngx_next/src/forms/directives/radio_control_value_accessor.dart', lineNumber: 81, properties: _RadioControlValueAccessor$debugProps);
+const _RadioControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'RadioControlValueAccessor', filePath: 'package:ngx_next/src/forms/directives/radio_control_value_accessor.dart', lineNumber: 77, properties: _RadioControlValueAccessor$debugProps);
 List<ngx.DebugProperty> _RadioControlValueAccessor$debugProps() {
   return [
     ngx.DebugProperty('onChange', (o) => (o as RadioControlValueAccessor).onChange, write: (o, v) { (o as RadioControlValueAccessor).onChange = ngx.typedValue(v); }),

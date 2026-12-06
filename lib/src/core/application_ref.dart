@@ -8,7 +8,15 @@ import 'debug/debug_registry.dart' as debug;
 import 'debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import 'di/chained_injector.dart';
 import 'di/injector.dart';
-import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
+import 'signals/signals.dart'
+    show
+        EffectScheduler,
+        QueueEffectScheduler,
+        SchedulableEffect,
+        effectSchedulerResolver,
+        destroyRegistrarResolver,
+        DestroyRegistrar,
+        viewEffectResolver;
 import 'render/dom_adapter.dart';
 import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
@@ -557,10 +565,16 @@ class _AppEffectScheduler extends QueueEffectScheduler {
 bool _resolversInstalled = false;
 
 /// Makes `effect()` use the scheduler and DestroyRef of the current
-/// injection context.
+/// injection context, and create a view effect when that context is the
+/// injector of an element of a view (Angular: `inject(ViewContext)`).
 void _installEffectResolvers() {
   if (_resolversInstalled) return;
   _resolversInstalled = true;
+  viewEffectResolver = (fn) {
+    final injector = getCurrentInjector();
+    if (injector is! NodeInjector) return null;
+    return injector.view?.createViewEffect(fn);
+  };
   effectSchedulerResolver = () =>
       getCurrentInjector()?.get<EffectScheduler?>(EffectScheduler, optional: true);
   destroyRegistrarResolver = () {

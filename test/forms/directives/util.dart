@@ -6,6 +6,7 @@ import 'package:ngx_next/src/core/application_ref.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/render/renderer.dart';
 import 'package:ngx_next/src/core/view/view.dart' show ChangeDetectorRef, ElementRef;
+import 'package:ngx_next/src/forms/directives/radio_control_value_accessor.ngx.dart' as radio_ngx;
 import 'package:ngx_next/src/platform/server/dom.dart';
 import 'package:ngx_next/src/platform/server/server_renderer.dart';
 
@@ -52,6 +53,9 @@ class FormsTestBed {
   FormsTestBed._(this.app, this.document, this.renderer);
 
   static Future<FormsTestBed> start({List<Object> providers = const []}) async {
+    // What a compiled component importing forms does before it is created:
+    // registers the `providedIn: 'root'` services (`RadioControlRegistry`).
+    radio_ngx.ngxInit();
     final doc = SDocument();
     final renderer = ServerRenderer(doc);
     final app = await createApplicationRef(

@@ -119,11 +119,29 @@ class Pipe {
 }
 
 /// Marks a class as available to DI.
+///
+/// As in Angular, a `providedIn` injectable can say how its token is created
+/// with one of [useFactory], [useExisting], [useValue] or [useClass]
+/// (e.g. an abstract class resolved by a factory).
 class Injectable {
-  const Injectable({this.providedIn = 'root'});
+  const Injectable({this.providedIn = 'root', this.useFactory, this.useExisting, this.useValue, this.useClass});
 
   /// `'root'`, `'platform'`, `'any'` or null.
   final String? providedIn;
+
+  /// A function creating the instance, run in an injection context (it may
+  /// call `inject()`).
+  final Function? useFactory;
+
+  /// A token whose instance is used instead.
+  final Object? useExisting;
+
+  /// A constant value used as the instance.
+  final Object? useValue;
+
+  /// A class instantiated instead. It must be constructible without
+  /// arguments (dependencies come from `inject()`).
+  final Type? useClass;
 }
 
 /// Decorator-style input (prefer the `input()` signal function).

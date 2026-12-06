@@ -170,6 +170,12 @@ abstract class DomEventTarget {
   bool get checked;
   String? getAttribute(String name);
 
+  /// The `value`s of the selected `<option>`s of a `<select>` element, in
+  /// document order (`HTMLSelectElement.selectedOptions`, or the `selected`
+  /// entries of `options`), or null when the target is not a `<select>`.
+  /// Read by `SelectMultipleControlValueAccessor`.
+  List<String>? get selectedOptionValues;
+
   /// The underlying platform node.
   Object get native;
 }

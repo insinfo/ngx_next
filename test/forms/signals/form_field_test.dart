@@ -64,6 +64,8 @@ class FakeElement implements ElementHandle {
   @override
   void scrollIntoView() {}
   @override
+  List<String>? get selectedOptionValues => null;
+  @override
   Object get native => this;
 }
 
@@ -173,7 +175,7 @@ class FakeRenderer extends Renderer {
   ]);
   final dir = runInInjectionContext(injector, FormField.new);
   dir.field.applyValue(field);
-  dir.ngOnInit();
+  runControlHooks(dir, el, el.tagName);
   tick();
   return (dir, injector);
 }

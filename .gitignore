@@ -19,6 +19,7 @@ doc/api/
 test/compiler/e2e/fixture/**/*.ngx.dart
 test/compiler/e2e/fixture_queries/**/*.ngx.dart
 test/compiler/e2e/fixture_styles/**/*.ngx.dart
+test/compiler/e2e/fixture_forms/**/*.ngx.dart
 test/compiler/e2e/fixture_defer/**/*.ngx.dart
 test/devtools/fixture/**/*.ngx.dart
 
