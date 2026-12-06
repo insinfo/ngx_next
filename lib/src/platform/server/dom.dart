@@ -316,6 +316,9 @@ class SElement extends SParentNode {
     return m;
   }
 
+  /// Value of inline style [name] (dash-case), or null when not set.
+  String? getStyle(String name) => _styles[name];
+
   void setStyle(String name, String value) {
     final m = _styles..[name] = value;
     attributes['style'] = m.entries.map((e) => '${e.key}: ${e.value};').join(' ');

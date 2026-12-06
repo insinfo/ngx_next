@@ -86,7 +86,8 @@ Future<void> main(List<String> args) async {
           '${'${_reportedMillis(noop.stdout)} ms'.padLeft(8)} reported by ngx, peak RSS ${mb(noop.peakRssBytes)}');
       log('  incremental (watch): template edit ${ms(median(micros('templateEditMicros')))}, '
           'class edit ${ms(median(micros('classEditMicros')))}, '
-          'shared library edit ${ms(median(micros('sharedEditMicros')))} '
+          'shared library edit ${ms(median(micros('sharedEditMicros')))}, '
+          'shared library API edit ${ms(median(micros('sharedApiEditMicros')))} '
           '(median of $edits; peak RSS ${mb((inc['peakRssBytes']! as num).toInt())})');
       reports.add({
         'components': size,

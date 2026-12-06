@@ -21,6 +21,8 @@ export 'src/core/application_ref.dart'
         AfterRenderPhase,
         AfterRenderRef;
 export 'src/core/authoring.dart';
+export 'src/core/animation/interfaces.dart'
+    show ANIMATIONS_DISABLED, MAX_ANIMATION_TIMEOUT, AnimationCallbackEvent, AnimationFunction;
 export 'src/core/di/injector.dart'
     show
         InjectionToken,

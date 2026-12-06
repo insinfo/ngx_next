@@ -18,6 +18,7 @@ import 'signals/signals.dart'
         DestroyRegistrar,
         viewEffectResolver;
 import 'render/dom_adapter.dart';
+import '../animations/browser_animation_builder.dart' show ensureAnimationBuilderInjectable;
 import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
 import 'render/shared_styles_host.dart';
@@ -480,12 +481,14 @@ ApplicationRef createApplicationRefSync({
 }) {
   _installEffectResolvers();
   ensureRendererInjectables();
+  ensureAnimationBuilderInjectable();
   final tasks = PendingTasks();
   late ApplicationRef app;
   late final _AppEffectScheduler effects = _AppEffectScheduler(() => app);
   final injector = EnvironmentInjector(
     [
       ValueProvider(PendingTasks, tasks),
+      ValueProvider(PLATFORM_RENDERER, renderer),
       ValueProvider(Renderer, renderer),
       ValueProvider(DOCUMENT, document),
       ValueProvider(PLATFORM_ID, platformId),
@@ -511,15 +514,18 @@ ApplicationRef createApplicationRefSync({
   final ngZone = injector.get<NgZone>(NgZone);
   // Angular's `bootstrap`: the application is initialized in its zone.
   return ngZone.run(() {
-    // The renderer is the application's renderer factory.
-    renderer.attachApplication(injector);
+    // The renderer is the application's renderer factory. Providers may
+    // replace it (Angular's `RendererFactory2` token, e.g. the animation
+    // renderer factory of `provideAnimations()` wrapping [PLATFORM_RENDERER]).
+    final appRenderer = injector.get<Renderer>(Renderer);
+    appRenderer.attachApplication(injector);
     final internalErrorHandler = injector.get<void Function(Object, StackTrace?)?>(
         INTERNAL_APPLICATION_ERROR_HANDLER,
         optional: true);
     final errorHandler = internalErrorHandler != null
         ? _InternalErrorHandler(internalErrorHandler)
         : injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
-    app = ApplicationRef._(injector, renderer, tasks, errorHandler);
+    app = ApplicationRef._(injector, appRenderer, tasks, errorHandler);
     app._afterRender.errorHandler = errorHandler;
     // `notify` updates the app dirty flags before scheduling a tick.
     final scheduler = app.scheduler = _NotifyingScheduler(app, frameScheduler);

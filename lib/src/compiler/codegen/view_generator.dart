@@ -887,9 +887,13 @@ class _View {
 
   static bool _isI18nAttr(String name) => name == 'i18n' || name.startsWith('i18n-');
 
+  /// `animate.enter="..."` / `animate.leave="..."`: animation instructions,
+  /// not attributes (Angular's `binding_specialization` phase).
+  static bool _isAnimateAttr(String name) => name.startsWith('animate.');
+
   void _staticAttributes(String el, List<t.TextAttribute> attributes) {
     for (final a in attributes) {
-      if (_isI18nAttr(a.name) || a.name == 'ngProjectAs') continue;
+      if (_isI18nAttr(a.name) || a.name == 'ngProjectAs' || _isAnimateAttr(a.name)) continue;
       if (a.name.startsWith(':')) {
         final (ns, local) = splitNsName(a.name);
         create.line('r.setAttribute($el, ${dartString(local)}, ${_i18nAttrValue(a)}, ${dartString(ns!)});');
@@ -944,6 +948,7 @@ class _View {
     );
     _references(n.references, host, elementNative: el);
     _staticInputs(n.attributes, host);
+    _animations(n, el, host, inj);
     final controlUpdate = _controlCreate(n, host, el);
     _inputs(n, n.inputs, host, el, tagName: n.name);
     if (controlUpdate != null) update.line(controlUpdate);
@@ -989,6 +994,7 @@ class _View {
     );
     _references(n.references, host, elementNative: null, containerAnchor: anchor);
     _staticInputs(n.attributes, host);
+    _animations(n, anchor, host, inj);
     _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
     _outputs(n.outputs, host, anchor, inj);
     _preOrderHooks(host);
@@ -1007,6 +1013,52 @@ class _View {
       final a = parent.append(anchor);
       if (a.isNotEmpty) create.line(a);
     }
+  }
+
+  /// `animate.enter` / `animate.leave` on an element: static classes,
+  /// bound values (evaluated when the animation runs) and listeners, in the
+  /// creation pass right after the element (Angular's `convertAnimations`
+  /// phase). Leave animations get an identity key for the template node
+  /// (Angular's TNode), shared by all instances of the view.
+  void _animations(t.Element n, String native, _Host host, String inj) {
+    String? leaveKey;
+    String key() => leaveKey ??= _animationNodeKey();
+    String? kindOf(String name, ParseSourceSpan span) {
+      if (name == 'animate.enter') return 'Enter';
+      if (name == 'animate.leave') return 'Leave';
+      comp.errorAt(span, "Can't bind to '$name': only 'animate.enter' and 'animate.leave' are supported.",
+          code: 'NG8002');
+      return null;
+    }
+
+    final valueInj = host.injector ?? 'injector';
+    for (final a in n.attributes) {
+      if (!_isAnimateAttr(a.name)) continue;
+      final kind = kindOf(a.name, a.sourceSpan);
+      if (kind == null) continue;
+      create.line('ngx.animate$kind(this, $native${kind == 'Leave' ? ', ${key()}' : ''}, ${dartString(a.value)});');
+    }
+    for (final b in n.inputs) {
+      if (b.type != e.BindingType.Animation) continue;
+      final kind = kindOf(b.name, b.sourceSpan);
+      if (kind == null) continue;
+      final code = value(b.value, valueInj);
+      create.line('ngx.animate$kind(this, $native${kind == 'Leave' ? ', ${key()}' : ''}, () => $code);');
+    }
+    for (final ev in n.outputs) {
+      if (ev.type != e.ParsedEventType.Animation) continue;
+      final kind = kindOf(ev.name, ev.sourceSpan);
+      if (kind == null) continue;
+      final body = _handlerBody(ev, host.injector ?? inj, isDom: false);
+      create.line('ngx.animate${kind}Listener(this, $native${kind == 'Leave' ? ', ${key()}' : ''}, (\$event) {$body});');
+    }
+  }
+
+  /// A static identity key of a template node with leave animations.
+  String _animationNodeKey() {
+    final k = next('_lk');
+    extraMembers.add('static final Object $k = Object();');
+    return k;
   }
 
   /// Instantiates the component and directives of a node.
@@ -1472,9 +1524,17 @@ class _View {
             binding(code, (v, _) => update.line('ngx.applyStyleProp(r, $elc, ${dartString(b.name)}, $v$unit);'));
           }
         case e.BindingType.LegacyAnimation:
+          // `[@trigger]="state"`, `@trigger` and `[@.disabled]`: synthetic
+          // properties handled by the animation renderer (Angular's
+          // `ɵɵproperty('@trigger', ...)`).
+          final elc = element();
+          binding(value(b.value, host.injector ?? 'injector'),
+              (v, _) => update.line('r.setProperty($elc, ${dartString('@${b.name}')}, $v);'));
         case e.BindingType.Animation:
-          // TODO(animations): `[@trigger]` and `animate.enter/leave`.
-          comp.errorAt(b.sourceSpan, 'Animation bindings are not supported by ngx yet', code: 'NGX1003');
+          // `[animate.enter]` / `[animate.leave]`: see [_animations].
+          if (node is! t.Element) {
+            comp.errorAt(b.sourceSpan, "'${b.name}' can only be used on an element node.", code: 'NG8002');
+          }
       }
     }
     if (classStyling != null) update.line('$classStyling.apply();');
@@ -1538,8 +1598,13 @@ class _View {
     for (final ev in outputs) {
       switch (ev.type) {
         case e.ParsedEventType.LegacyAnimation:
+          // `(@trigger.start)` / `(@trigger.done)`.
+          final body = _handlerBody(ev, listenerInj, isDom: false);
+          create.line('ngx.listenLegacyAnimation(this, r, $native, ${dartString('@${ev.name}.${ev.phase}')}, '
+              '(\$event) {$body});');
+          continue;
         case e.ParsedEventType.Animation:
-          comp.errorAt(ev.sourceSpan, 'Animation events are not supported by ngx yet', code: 'NGX1003');
+          // `(animate.enter)` / `(animate.leave)`: see [_animations].
           continue;
         case e.ParsedEventType.Regular:
         case e.ParsedEventType.TwoWay:
@@ -2783,6 +2848,23 @@ class _HostBindingsCompiler {
     final update = CodeWriter();
     final fields = <String>[];
     var n = 0;
+    // Host `animate.leave` bindings: an identity key for the host node.
+    String? leaveKey;
+    String animateArgs(String name) {
+      if (name != 'animate.leave') return 'view, hostElement';
+      if (leaveKey == null) {
+        leaveKey = '_lk';
+        fields.add('static final Object _lk = Object();');
+      }
+      return 'view, hostElement, _lk';
+    }
+
+    String? animateKind(String name) {
+      if (name == 'animate.enter') return 'Enter';
+      if (name == 'animate.leave') return 'Leave';
+      _error("can't bind to '$name': only 'animate.enter' and 'animate.leave' are supported");
+      return null;
+    }
 
     // Static host attributes; classes and styles merge with the element's
     // (Angular's host attribute merging).
@@ -2793,18 +2875,29 @@ class _HostBindingsCompiler {
         }
       } else if (attr == 'style') {
         create.line('ngx.parseStyle(${dartString(value)}).forEach((k, v) => ngx.setStyleProperty(r, hostElement, k, v));');
+      } else if (attr.startsWith('animate.')) {
+        final kind = animateKind(attr);
+        if (kind != null) create.line('ngx.animate$kind(${animateArgs(attr)}, ${dartString(value)});');
       } else {
         create.line('r.setAttribute(hostElement, ${dartString(attr)}, ${dartString(value)});');
       }
     });
 
     for (final ev in events) {
-      if (ev.type != e.ParsedEventType.Regular) {
-        _error('animation listeners are not supported yet');
-        continue;
-      }
       final tr = ExpressionTranslator(_HostScope(this, eventVar: r'$event'));
       final body = tr.statements(ev.handler).join(' ');
+      if (ev.type == e.ParsedEventType.Animation) {
+        final kind = animateKind(ev.name);
+        if (kind != null) create.line('ngx.animate${kind}Listener(${animateArgs(ev.name)}, (\$event) { $body });');
+        continue;
+      }
+      if (ev.type == e.ParsedEventType.LegacyAnimation) {
+        // `(@trigger.done)` on the host: the component's renderer (Angular's
+        // `ɵɵsyntheticHostListener`).
+        create.line('ngx.listenLegacyAnimation(view, r, hostElement, '
+            '${dartString('@${ev.name}.${ev.targetOrPhase}')}, (\$event) { $body });');
+        continue;
+      }
       final target = ev.targetOrPhase == null ? 'hostElement' : dartString(ev.targetOrPhase!);
       create.line('view.listen($target, ${dartString(ev.name)}, (\$event) { $body });');
     }
@@ -2853,8 +2946,12 @@ class _HostBindingsCompiler {
           final unit = bound.unit == null ? '' : ', ${dartString(bound.unit!)}';
           bind(tr.value(bound.value), (v) => 'ngx.applyStyleProp(r, hostElement, ${dartString(bound.name)}, $v$unit);');
         case e.BindingType.LegacyAnimation:
+          // `[@trigger]` on the host (Angular's `ɵɵsyntheticHostProperty`).
+          bind(tr.value(bound.value), (v) => 'r.setProperty(hostElement, ${dartString('@${bound.name}')}, $v);');
         case e.BindingType.Animation:
-          _error('animation bindings are not supported yet');
+          // Evaluated when the animation runs, created once.
+          final kind = animateKind(bound.name);
+          if (kind != null) create.line('ngx.animate$kind(${animateArgs(bound.name)}, () => ${tr.value(bound.value)});');
       }
     }
     if (classStyling != null) {
