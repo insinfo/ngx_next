@@ -149,12 +149,16 @@ class TemplateDiagnosticMapper {
     final location = map?.lookup(line, column ?? 1);
     if (location == null) return d;
     final generated = '${_display(path)}:$line${column == null ? '' : ':$column'}';
+    final extra = _contextEntries(d.context);
+    final firstContext = extra.indexWhere((l) => l.contains('Context: '));
     final context = <String>[
       ..._frame(location),
+      // The correction (`Try ...`).
+      ...firstContext < 0 ? extra : extra.sublist(0, firstContext),
       if (map!.componentAt(line, column ?? 1) case final c?)
         'Error occurs in the template of component ${_name(c) ?? 'at'} ${_display(_abs(c.path))}:${c.line}:${c.column}.',
       'Reported by ${d.source} in the generated code at $generated.',
-      ..._contextEntries(d.context),
+      if (firstContext >= 0) ...extra.sublist(firstContext),
     ];
     return Diagnostic(
       source: d.source,

@@ -84,6 +84,11 @@ class DdcCompiler implements WebCompiler {
 
   FrontendServerClient? _fs;
   final Map<String, _Module> _modules = {};
+
+  /// Whether [_modules] hold a build without errors (then a compilation
+  /// from scratch with errors, after the compiler crashed, does not replace
+  /// them: the last good build stays served).
+  bool _servingGoodBuild = false;
   final Set<String> _pending = {};
   bool _accepted = false;
   int _etagCounter = 0;
@@ -184,22 +189,28 @@ class DdcCompiler implements WebCompiler {
 
   /// Applies a compile/recompile answer.
   ///
-  /// - Crash (no output): the process is discarded; the next recompile
-  ///   starts a fresh one.
+  /// - Crash (no output, or the process exited, e.g. DDC of Dart 3.6
+  ///   throwing `Unsupported invalid type` on some invalid code): reported
+  ///   as a build error with the diagnostics printed before it and the
+  ///   compiler's stderr; the process is discarded, the served modules are
+  ///   kept, and the next recompile starts a fresh compiler.
   /// - Errors in an incremental compile: the delta is rejected, so the
   ///   compiler and the served modules stay at the last good state; the
   ///   invalidated URIs are kept and sent again with the next recompile.
   /// - Errors in the initial compile: accepted anyway. There is no earlier
   ///   state to return to (rejecting it leaves frontend_server unable to
   ///   recompile), and DDC still emits every module, with erroneous code
-  ///   compiled to throws; later recompiles patch it.
+  ///   compiled to throws; later recompiles patch it. When a good build is
+  ///   being served (a compiler restarted after a crash), the compiler is
+  ///   discarded instead and the next change compiles from scratch again,
+  ///   until it succeeds.
   Future<WebCompileResult> _finish(FrontendServerResult r, Stopwatch sw, {required bool full}) async {
     final fs = _fs!;
     final diagnostics = parseCfeDiagnostics(r.output, source: 'ddc', root: root);
     if (r.crashed) {
       _fs = null;
       await fs.quit();
-      diagnostics.add(Diagnostic(source: 'ddc', severity: Severity.error, message: 'The compiler failed.\n${fs.stderrTail}'.trim()));
+      diagnostics.add(crashDiagnostic(r.exited ? r.stderr : fs.stderrTail, exitCode: r.exitCode, root: root));
       return WebCompileResult(success: false, diagnostics: diagnostics, elapsed: sw.elapsed);
     }
     final ok = r.errorCount == 0;
@@ -211,10 +222,16 @@ class DdcCompiler implements WebCompiler {
         await fs.reject();
         return WebCompileResult(success: false, diagnostics: diagnostics, elapsed: sw.elapsed);
       }
+      if (_servingGoodBuild) {
+        _fs = null;
+        await fs.quit();
+        return WebCompileResult(success: false, diagnostics: diagnostics, elapsed: sw.elapsed);
+      }
     }
     final n = _load(r.outputFile!);
     await fs.accept();
     _accepted = true;
+    _servingGoodBuild = ok;
     _pending.clear();
     return WebCompileResult(
       success: ok,
@@ -332,6 +349,36 @@ class DdcCompiler implements WebCompiler {
 }
 
 void _noLog(String _) {}
+
+/// The build error reporting a crash of frontend_server: the exception it
+/// printed, the generated library it was compiling (`Encountered while
+/// compiling <uri>`, with the source it is generated from) and its
+/// [stderr] as context.
+Diagnostic crashDiagnostic(String stderr, {int? exitCode, required String root}) {
+  final lines = stderr.trim().split('\n');
+  // The exception: the line after `Unhandled exception:`, else the first.
+  final at = lines.indexWhere((l) => l.trim() == 'Unhandled exception:');
+  final exception = at >= 0 && at + 1 < lines.length ? lines[at + 1].trim() : (lines.isEmpty ? '' : lines.first.trim());
+  final b = StringBuffer('The DDC compiler (frontend_server) crashed${exitCode == null ? '' : ' (exit code $exitCode)'}');
+  String? file;
+  final m = RegExp(r'while compiling (\S+?)[,.]?(?:\s|$)').firstMatch(exception);
+  if (m != null) {
+    final compiled = relativizePath(m[1]!, root);
+    if (compiled.endsWith('.ngx.dart')) {
+      // Reported at the source whose templates the code is generated from.
+      file = '${compiled.substring(0, compiled.length - '.ngx.dart'.length)}.dart';
+      b.write(' while compiling the code generated from the templates of $file ($compiled)');
+    } else {
+      file = compiled;
+      b.write(' while compiling $file');
+    }
+  }
+  b.write(exception.isEmpty ? '.' : ': $exception');
+  b.write(' It is restarted on the next change; the last good build is served until then.');
+  // The top of the trace (the whole of it is rarely useful in an overlay).
+  final context = lines.length > 16 ? [...lines.take(16), '...'].join('\n') : lines.join('\n');
+  return Diagnostic(source: 'ddc', severity: Severity.error, message: b.toString(), file: file, context: context);
+}
 
 /// Compiles and caches `dart_sdk.js` (the DDC SDK module) per SDK version.
 class DdcSdkCache {
