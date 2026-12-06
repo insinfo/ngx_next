@@ -78,7 +78,7 @@ ComponentRef<T> _create<T extends Object>(ApplicationRef app, ComponentFactory<T
     host = web.document.createElement(_tagFromSelector(factory.selector));
     web.document.body!.append(host as web.Node);
   }
-  return ComponentRef<T>(app.bootstrap<T>(factory.def, hostElement: host, environmentInjector: injector));
+  return ComponentRef<T>(app.bootstrap<T>(factory.def, hostElement: host, environmentInjector: ngxInjector(injector)));
 }
 
 String _tagFromSelector(String selector) {

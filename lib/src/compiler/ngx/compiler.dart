@@ -484,6 +484,8 @@ class _LibraryEmitter {
         return '$_ngxc.hostElement(${d.optional ? 'optional: true' : ''})';
       case CompatDependencyKind.componentLoader when directive:
         return '$_ngxc.ComponentLoader.forContainer(ngx.inject(ngx.ViewContainerRef))';
+      case CompatDependencyKind.injector:
+        return '$_ngxc.compatInjector(ngx.inject<ngx.Injector>(ngx.Injector${opts.isEmpty ? '' : ', ${opts.join(', ')}'}))';
       default:
         break;
     }
