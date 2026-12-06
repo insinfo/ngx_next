@@ -3,6 +3,7 @@
 // injectable handlers (and ng-analyze's analyzer/directive.rs, component.rs,
 // input_output.rs, host_binding.rs, queries.rs) for Dart sources.
 import '../dart_scanner/dart_scanner.dart';
+import 'compat_dialect.dart';
 import 'program.dart';
 
 /// A diagnostic attached to a source location.
@@ -177,6 +178,8 @@ class DependencyMeta {
     this.skipSelf = false,
     this.host = false,
     this.attributeName,
+    this.compatKind,
+    this.listElementType,
   });
 
   /// Source text of the token (type name or `@Inject(TOKEN)` expression).
@@ -190,6 +193,26 @@ class DependencyMeta {
 
   /// For `@Attribute('x')`.
   final String? attributeName;
+
+  /// AngularDart dialect: how the dependency is resolved when its token is
+  /// not looked up as is (see [CompatDependencyKind]).
+  final CompatDependencyKind? compatKind;
+
+  /// AngularDart dialect: `X` of a dependency declared `List<X>` (the value
+  /// of a `MultiToken`, a `List<Object?>` in ngx_next injectors).
+  final String? listElementType;
+}
+
+/// AngularDart dependencies resolved by the compiler (ngcompiler's
+/// `provider_parser.dart` built-in tokens).
+enum CompatDependencyKind {
+  /// A parameter typed `Element` / `HtmlElement` (`dart:html`) or
+  /// `Element` / `HTMLElement` (`package:web`): the host element.
+  hostElement,
+
+  /// A parameter typed `ComponentLoader`: a loader creating components next
+  /// to the host element (its view container).
+  componentLoader,
 }
 
 abstract class ClassMeta {
@@ -234,6 +257,15 @@ class DirectiveMeta extends ClassMeta {
   DirectiveMeta(super.library, super.classInfo, {required this.isComponent});
 
   final bool isComponent;
+
+  /// Whether the class is annotated with the AngularDart annotations of
+  /// `package:ngx_next/compat/ngdart/angular.dart` (the AngularDart dialect,
+  /// see `compat_dialect.dart`).
+  bool isCompat = false;
+
+  /// AngularDart `visibility: Visibility.all` (the default, `local`, hides
+  /// the directive from the injectors of other views).
+  bool visibilityAll = false;
   String? selector;
   List<String> exportAs = const [];
   final List<InputMeta> inputs = [];
@@ -244,6 +276,10 @@ class DirectiveMeta extends ClassMeta {
 
   /// Source text of `providers: [...]` / `hostDirectives: [...]`.
   String? providersSource;
+
+  /// The `providers:` expression (AngularDart dialect: scanned for the
+  /// classes and functions whose factories are generated).
+  ConstExpr? providersExpr;
   List<ConstExpr> hostDirectives = const [];
 
   /// Implemented lifecycle interfaces (OnInit, DoCheck...).
@@ -384,7 +420,13 @@ class ComponentMeta extends DirectiveMeta {
   final List<int> styleOffsets = [];
   final List<String> styleUrls = [];
   List<ConstExpr> imports = const [];
+
+  /// AngularDart `exports: [...]`: identifiers usable in the template.
+  List<ConstExpr> exports = const [];
   String? viewProvidersSource;
+
+  /// The `viewProviders:` expression (see [DirectiveMeta.providersExpr]).
+  ConstExpr? viewProvidersExpr;
 
   /// Source of `animations: [...]`, copied into the definition.
   String? animationsSource;
@@ -400,8 +442,12 @@ class PipeMeta extends ClassMeta {
 }
 
 class InjectableMeta extends ClassMeta {
-  InjectableMeta(super.library, super.classInfo, this.providedIn);
+  InjectableMeta(super.library, super.classInfo, this.providedIn, {this.isCompat = false});
   final String? providedIn;
+
+  /// An AngularDart `@Injectable()`: provided nowhere, its constructor is
+  /// registered for `ClassProvider`s.
+  final bool isCompat;
 
   /// Source text of `useFactory:`, `useExisting:`, `useValue:` or
   /// `useClass:` (at most one), with its kind.
@@ -416,14 +462,36 @@ class LibraryMeta {
   final List<DirectiveMeta> directives = [];
   final List<PipeMeta> pipes = [];
   final List<InjectableMeta> injectables = [];
+
+  /// AngularDart `@GenerateInjector` variables.
+  final List<InjectorMeta> injectors = [];
   final List<NgxDiagnostic> diagnostics = [];
 
-  bool get isEmpty => directives.isEmpty && pipes.isEmpty && injectables.isEmpty;
+  bool get isEmpty => directives.isEmpty && pipes.isEmpty && injectables.isEmpty && injectors.isEmpty;
+
+  /// Whether the library declares AngularDart-dialect components or
+  /// injectors (it then gets a `.template.dart` library).
+  bool get hasCompatOutputs => injectors.isNotEmpty || directives.any((d) => d.isCompat && d.isComponent);
+}
+
+/// An AngularDart `@GenerateInjector([...]) final InjectorFactory x = ...;`
+/// top-level variable: generates `x$Injector`.
+class InjectorMeta {
+  InjectorMeta(this.unit, this.variable, this.providers, this.providersSource);
+  final LibraryNode unit;
+  final DartTopLevelVariable variable;
+  String get name => variable.name;
+
+  /// The providers / modules list expression.
+  final ConstExpr providers;
+  final String providersSource;
 }
 
 const Set<String> _lifecycleInterfaces = {
   'OnInit', 'OnChanges', 'DoCheck', 'AfterContentInit', 'AfterContentChecked', //
-  'AfterViewInit', 'AfterViewChecked', 'OnDestroy',
+  'AfterViewInit', 'AfterViewChecked', 'OnDestroy', //
+  // AngularDart.
+  'AfterChanges',
 };
 
 /// Extracts metadata from [lib]. Annotation names are matched after
@@ -442,6 +510,23 @@ class MetadataExtractor {
     final uri = decl.library.uri;
     return uri.scheme == 'package' && uri.pathSegments.first == _frameworkPackage;
   }
+
+  /// Whether [a] is declared by the AngularDart compatibility layer
+  /// (`package:ngx_next/src/compat/...`): the class it annotates compiles
+  /// with AngularDart semantics.
+  bool _isCompatAnnotation(LibraryNode lib, DartAnnotation a) {
+    final decl = program.resolve(lib, a.name, prefix: a.prefix);
+    if (decl == null) return false;
+    return isCompatLibrary(decl.library.uri);
+  }
+
+  /// Whether [uri] is a library of the AngularDart compatibility layer.
+  static bool isCompatLibrary(Uri uri) =>
+      uri.scheme == 'package' &&
+      uri.pathSegments.length > 2 &&
+      uri.pathSegments[0] == _frameworkPackage &&
+      uri.pathSegments[1] == 'src' &&
+      uri.pathSegments[2] == 'compat';
 
   DartAnnotation? _find(LibraryNode lib, List<DartAnnotation> annotations, String name) {
     for (final a in annotations) {
@@ -471,10 +556,15 @@ class MetadataExtractor {
       if (cmp != null) {
         meta.directives.add(_component(lib, c, cmp, meta));
       } else if (dir != null) {
-        meta.directives.add(_directive(lib, c, dir, meta, DirectiveMeta(lib, c, isComponent: false)));
+        final m = DirectiveMeta(lib, c, isComponent: false)..isCompat = _isCompatAnnotation(lib, dir);
+        meta.directives.add(_directive(lib, c, dir, meta, m));
       }
       if (pipe != null) meta.pipes.add(_pipe(lib, c, pipe, meta));
-      if (inj != null) {
+      if (inj != null && _isCompatAnnotation(lib, inj)) {
+        // AngularDart's `@Injectable()` provides nothing (ngdart
+        // `di_arguments.dart`): its factory is registered for providers.
+        meta.injectables.add(InjectableMeta(lib, c, null, isCompat: true)..deps = _deps(lib, c, meta, compat: true));
+      } else if (inj != null) {
         final providedIn = _namedString(inj.arguments, 'providedIn', defaultValue: 'root', nullable: true);
         final m = InjectableMeta(lib, c, providedIn);
         m.deps = _deps(lib, c, meta);
@@ -492,6 +582,17 @@ class MetadataExtractor {
         }
         meta.injectables.add(m);
       }
+    }
+    for (final v in lib.info.variables) {
+      final a = _find(lib, v.annotations, 'GenerateInjector');
+      if (a == null) continue;
+      final args = a.arguments;
+      final list = args != null && args.positional.isNotEmpty ? args.positional.first : null;
+      if (list == null) {
+        meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, '@GenerateInjector requires a list of providers'));
+        continue;
+      }
+      meta.injectors.add(InjectorMeta(lib, v, list, _exported(lib, list, meta, v.name, 'providers')));
     }
   }
 
@@ -554,7 +655,7 @@ class MetadataExtractor {
   }
 
   ComponentMeta _component(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta) {
-    final m = ComponentMeta(lib, c);
+    final m = ComponentMeta(lib, c)..isCompat = _isCompatAnnotation(lib, a);
     _directive(lib, c, a, meta, m);
     final args = a.arguments;
     final template = args?.named['template'];
@@ -593,7 +694,10 @@ class MetadataExtractor {
       meta.diagnostics.add(NgxDiagnostic(lib, imports.offset, imports.end, "'imports' must be a list literal"));
     }
     final vp = args?.named['viewProviders'];
-    if (vp != null) m.viewProvidersSource = _exported(lib, vp, meta, c.name, 'viewProviders');
+    if (vp != null) {
+      m.viewProvidersSource = _exported(lib, vp, meta, c.name, 'viewProviders');
+      m.viewProvidersExpr = vp;
+    }
     final animations = args?.named['animations'];
     if (animations != null) m.animationsSource = _exported(lib, animations, meta, c.name, 'animations');
     final cd = args?.named['changeDetection'];
@@ -611,7 +715,48 @@ class MetadataExtractor {
     }
     final pw = args?.named['preserveWhitespaces'];
     if (pw is BoolLiteral) m.preserveWhitespaces = pw.value;
+    if (m.isCompat) _compatComponent(lib, args, m, meta);
     return m;
+  }
+
+  /// The AngularDart parameters of `@Component` (ngdart `meta/directives.dart`,
+  /// read like ngcompiler's `find_components.dart`).
+  void _compatComponent(LibraryNode lib, DartArguments? args, ComponentMeta m, LibraryMeta meta) {
+    // `directives:` and `pipes:` form the template scope, like `imports:`.
+    final scope = <ConstExpr>[];
+    for (final name in const ['directives', 'pipes']) {
+      final e = args?.named[name];
+      if (e == null) continue;
+      if (e is ListLiteral) {
+        scope.addAll(e.elements);
+      } else {
+        // A const list declared elsewhere (`directives: myDirectives`).
+        scope.add(e);
+      }
+    }
+    m.imports = scope;
+    final directiveTypes = args?.named['directiveTypes'];
+    if (directiveTypes is ListLiteral && directiveTypes.elements.isNotEmpty) {
+      // TODO(compat): `directiveTypes: [Typed<Foo<int>>()]` (explicit type
+      // arguments of generic directives); type arguments are inferred from
+      // the bound inputs instead.
+    }
+    final exports = args?.named['exports'];
+    if (exports is ListLiteral) {
+      for (final el in exports.elements) {
+        if (el is! Identifier && !(el is PropertyAccess && el.target is Identifier)) {
+          // ngcompiler: "Item must be either a simple identifier or an
+          // identifier with a library prefix" (find_components.dart).
+          meta.diagnostics.add(NgxDiagnostic(lib, el.offset, el.end,
+              'exports entries must be identifiers, optionally prefixed by an import prefix'));
+        }
+      }
+      m.exports = exports.elements;
+    } else if (exports != null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, exports.offset, exports.end, "'exports' must be a list literal"));
+    }
+    final pw = args?.named['preserveWhitespace'];
+    if (pw is BoolLiteral) m.preserveWhitespaces = pw.value;
   }
 
   DirectiveMeta _directive(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta, DirectiveMeta m) {
@@ -624,7 +769,14 @@ class MetadataExtractor {
     final exportAs = _namedString(args, 'exportAs');
     if (exportAs != null) m.exportAs = exportAs.split(',').map((s) => s.trim()).toList();
     final providers = args?.named['providers'];
-    if (providers != null) m.providersSource = _exported(lib, providers, meta, c.name, 'providers');
+    if (providers != null) {
+      m.providersSource = _exported(lib, providers, meta, c.name, 'providers');
+      m.providersExpr = providers;
+    }
+    if (m.isCompat) {
+      final visibility = args?.named['visibility'];
+      m.visibilityAll = visibility != null && _src(lib, visibility).endsWith('all');
+    }
     final hd = args?.named['hostDirectives'];
     if (hd is ListLiteral) m.hostDirectives = hd.elements;
     for (final i in c.interfaces) {
@@ -674,7 +826,7 @@ class MetadataExtractor {
     }
 
     _members(lib, c, m, meta);
-    m.deps = _deps(lib, c, meta);
+    m.deps = _deps(lib, c, meta, compat: m.isCompat);
     return m;
   }
 
@@ -915,7 +1067,9 @@ class MetadataExtractor {
                 ? pred.value.split(',').map((s) => s.trim()).toList()
                 : _exported(lib, pred, meta, m.name, 'query locator'),
             first: !q.endsWith('Children'),
-            descendants: desc is BoolLiteral ? desc.value : q != 'ContentChildren',
+            // AngularDart's ContentChildren default to `descendants: true`
+            // (ngdart meta/directives.dart).
+            descendants: desc is BoolLiteral ? desc.value : (m.isCompat || q != 'ContentChildren'),
             isSignal: false,
             read: read == null ? null : _exported(lib, read, meta, m.name, 'query read token'),
             isStatic: st is BoolLiteral && st.value,
@@ -946,7 +1100,7 @@ class MetadataExtractor {
   }
 
   /// Constructor DI dependencies (Angular's `getConstructorDependencies`).
-  List<DependencyMeta>? _deps(LibraryNode lib, DartClassInfo c, LibraryMeta meta) {
+  List<DependencyMeta>? _deps(LibraryNode lib, DartClassInfo c, LibraryMeta meta, {bool compat = false}) {
     DartConstructor? ctor;
     for (final k in c.constructors) {
       if (k.name == null && !k.isFactory) ctor = k;
@@ -961,8 +1115,99 @@ class MetadataExtractor {
           '${c.name} needs an unnamed constructor to be created by dependency injection', code: 'NG2003'));
       return null;
     }
+    return _constructorDeps(lib, c, ctor, meta, compat: compat);
+  }
+
+  /// The constructor AngularDart creates a provider class with and its
+  /// dependencies (ngcompiler `analyzer/di/dependencies.dart`): the unnamed
+  /// constructor (generative or factory), else the first public named one.
+  /// Null when the class has no usable constructor (reported).
+  (String?, List<DependencyMeta>)? compatClassDeps(LibraryNode unit, DartClassInfo c, List<NgxDiagnostic> diagnostics) {
+    final meta = LibraryMeta(unit.partOwner ?? unit);
+    if (c.constructors.isEmpty) {
+      if (c.modifiers.contains('abstract')) {
+        diagnostics.add(NgxDiagnostic(unit, c.offset, c.nameOffset + c.name.length,
+            'Cannot create the abstract class ${c.name}: provide it with useClass, useFactory or useValue',
+            code: 'NG2003'));
+        return null;
+      }
+      return (null, const []);
+    }
+    DartConstructor? ctor;
+    for (final k in c.constructors) {
+      if (k.name == null) ctor = k;
+    }
+    if (ctor != null && !ctor.isFactory && c.modifiers.contains('abstract')) ctor = null;
+    ctor ??= c.constructors.where((k) => k.name != null && !k.name!.startsWith('_')).firstOrNull;
+    if (ctor == null) {
+      diagnostics.add(NgxDiagnostic(unit, c.offset, c.nameOffset + c.name.length,
+          '${c.name} has no public constructor to be created by dependency injection', code: 'NG2003'));
+      return null;
+    }
+    final deps = _parameterDeps(unit, c.name, ctor.parameters, c, meta, compat: true, service: true);
+    diagnostics.addAll(meta.diagnostics);
+    return deps == null ? null : (ctor.name, deps);
+  }
+
+  /// The dependencies of a function of a `FactoryProvider` without `deps:`
+  /// (ngcompiler `analyzer/di/dependencies.dart` `parseMethodDependencies`).
+  List<DependencyMeta>? compatFunctionDeps(
+      LibraryNode unit, String name, List<DartParameter> parameters, List<NgxDiagnostic> diagnostics) {
+    final meta = LibraryMeta(unit.partOwner ?? unit);
+    final deps = _parameterDeps(unit, name, parameters, null, meta, compat: true, service: true);
+    diagnostics.addAll(meta.diagnostics);
+    return deps;
+  }
+
+  List<DependencyMeta>? _constructorDeps(LibraryNode lib, DartClassInfo c, DartConstructor ctor, LibraryMeta meta,
+          {required bool compat}) =>
+      _parameterDeps(lib, c.name, ctor.parameters, c, meta, compat: compat);
+
+  /// The declared type of the parameter of the superclass's unnamed
+  /// constructor a `super.x` parameter [p] forwards to ([index]: its
+  /// position among the positional super parameters).
+  // TODO(compat): the type is source text of the superclass's library; it
+  // is resolved in the subclass's (the usual case: both see the type).
+  String? _superParameterType(LibraryNode lib, DartClassInfo c, DartParameter p, int index, Set<DartClassInfo> seen) {
+    final superclass = c.superclass;
+    if (superclass == null || !seen.add(c)) return null;
+    final (prefix, name) = splitTypeName(superclass);
+    Declaration? decl;
+    try {
+      decl = program.resolve(lib, name, prefix: prefix);
+    } on ProgramError {
+      return null;
+    }
+    final sc = decl?.classInfo;
+    if (decl == null || sc == null) return null;
+    final ctor = sc.constructors.where((k) => k.name == null).firstOrNull;
+    if (ctor == null) return null;
+    DartParameter? target;
+    if (p.isNamed) {
+      target = ctor.parameters.where((q) => q.isNamed && q.name == p.name).firstOrNull;
+    } else {
+      final positional = ctor.parameters.where((q) => !q.isNamed).toList();
+      if (index >= 0 && index < positional.length) target = positional[index];
+    }
+    if (target == null) return null;
+    if (target.type != null) return target.type;
+    if (target.isInitializingFormal) {
+      for (final f in sc.fields) {
+        if (f.name == target.name) return f.type;
+      }
+    }
+    if (target.isSuperFormal) {
+      final positional = ctor.parameters.where((q) => q.isSuperFormal && !q.isNamed).toList();
+      return _superParameterType(decl.library, sc, target, positional.indexOf(target), seen);
+    }
+    return null;
+  }
+
+  List<DependencyMeta>? _parameterDeps(
+      LibraryNode lib, String ownerName, List<DartParameter> parameters, DartClassInfo? c, LibraryMeta meta,
+      {required bool compat, bool service = false}) {
     final deps = <DependencyMeta>[];
-    for (final p in ctor.parameters) {
+    for (final p in parameters) {
       String? token = p.type;
       var injectToken = false;
       var optional = p.type != null && p.type!.endsWith('?');
@@ -972,7 +1217,7 @@ class MetadataExtractor {
         if (_isFrameworkAnnotation(lib, a, 'Inject')) {
           final pos = a.arguments?.positional ?? const <ConstExpr>[];
           if (pos.isNotEmpty) {
-            token = _exported(lib, pos.first, meta, c.name, 'constructor dependencies');
+            token = _exported(lib, pos.first, meta, ownerName, 'constructor dependencies');
             injectToken = true;
           }
         } else if (_isFrameworkAnnotation(lib, a, 'Optional')) {
@@ -990,23 +1235,46 @@ class MetadataExtractor {
       }
       if (p.isInitializingFormal || p.isSuperFormal) {
         // `this.x` / `super.x`: the type comes from the field / super param.
-        if (token == null) {
+        if (token == null && c != null && p.isInitializingFormal) {
           for (final f in c.fields) {
             if (f.name == p.name) token = f.type;
           }
         }
+        if (token == null && c != null && p.isSuperFormal) {
+          final positional = parameters.where((q) => q.isSuperFormal && !q.isNamed).toList();
+          token = _superParameterType(lib, c, p, positional.indexOf(p), {});
+        }
       }
       if (token != null && !injectToken && attr == null) {
         // The type is the token: generated code names it.
-        _checkExported(lib, token, p.offset, meta, c.name, 'constructor dependencies');
+        _checkExported(lib, token, p.offset, meta, ownerName, 'constructor dependencies');
       }
       if (token == null && attr == null) {
         if (p.defaultValue != null || (p.isNamed && !p.isRequired)) continue;
         meta.diagnostics.add(NgxDiagnostic(lib, p.offset, p.end,
-            "No suitable injection token for parameter '${p.name}' of class '${c.name}'. "
+            "No suitable injection token for parameter '${p.name}' of '$ownerName'. "
             'Add a type or an @Inject() annotation.',
             code: 'NG2003'));
         return null;
+      }
+      CompatDependencyKind? compatKind;
+      String? listElementType;
+      if (compat && attr == null) {
+        final declared = p.type ?? token;
+        if (!injectToken && isHostElementType(program, lib, declared)) {
+          // ngcompiler provider_parser.dart: `Element` / `HtmlElement`
+          // (ngx_compiler: `Element` / `HTMLElement`) are the host element.
+          compatKind = CompatDependencyKind.hostElement;
+        } else if (!service && !injectToken && declared != null && splitTypeName(declared).$2 == 'ComponentLoader') {
+          // A directive's loader inserts next to its element; services get
+          // the application's (ngcompiler provider_parser.dart).
+          final (prefix, name) = splitTypeName(declared);
+          final decl = program.resolve(lib, name, prefix: prefix);
+          if (decl != null && isCompatLibrary(decl.library.uri)) compatKind = CompatDependencyKind.componentLoader;
+        }
+        // The value of a MultiToken is a `List<T>`; ngx_next injectors
+        // collect multi providers into a `List<Object?>`.
+        if (injectToken && declared != null) listElementType = iterableElementType(declared);
       }
       if (token != null && token.endsWith('?')) token = token.substring(0, token.length - 1);
       if (token != null) {
@@ -1022,6 +1290,8 @@ class MetadataExtractor {
         skipSelf: skipSelf,
         host: host,
         attributeName: attr,
+        compatKind: compatKind,
+        listElementType: listElementType,
       ));
     }
     return deps;

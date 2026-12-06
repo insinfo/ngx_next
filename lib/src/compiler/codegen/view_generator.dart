@@ -21,7 +21,7 @@
 // * static attributes initialize matching directive inputs at creation.
 import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
 import '../core.dart' show SecurityContext;
-import '../dart_scanner/dart_scanner.dart' show DartMethodKind;
+import '../dart_scanner/dart_scanner.dart' show DartMethodKind, Identifier, PropertyAccess;
 import '../directive_matching.dart';
 import '../expression_parser/expression_parser.dart' as e;
 import '../i18n/compile_time_translation.dart' show CompileTimeTranslator;
@@ -29,6 +29,7 @@ import '../i18n/i18n_ast.dart' as i18n;
 import '../i18n/i18n_util.dart' show formatI18nPlaceholderName, icuFromI18nMessage;
 import '../i18n/localize_utils.dart' show LocalizedMessage;
 import '../ml_parser/tags.dart' show splitNsName;
+import '../ngx/compat_dialect.dart' show isDomElementType, iterableElementType;
 import '../ngx/compiler.dart';
 import '../ngx/metadata.dart';
 import '../ngx/program.dart';
@@ -74,6 +75,10 @@ class _TemplateInfo {
   /// Path of the template file (templateUrl), or null.
   final String? filePath;
 }
+
+/// The `$event` of a DOM event listener in an AngularDart template: the
+/// native event (see `_handlerBody`).
+const String compatDomEvent = r'($event.native as dynamic)';
 
 class ViewGenerator implements TemplateCompiler {
   ViewGenerator(this.program,
@@ -182,7 +187,8 @@ class ViewGenerator implements TemplateCompiler {
       filePath ?? '${m.library.uri}#${m.name}',
       // Legacy ids are part of the `$localize` metadata, like `ngx extract-i18n` (and Angular's
       // default `enableI18nLegacyMessageIdFormat`), so XLIFF 1.2 / XMB translations resolve.
-      ParseTemplateOptions(preserveWhitespaces: m.preserveWhitespaces, enableI18nLegacyMessageIdFormat: true),
+      ParseTemplateOptions(
+          preserveWhitespaces: m.preserveWhitespaces, enableI18nLegacyMessageIdFormat: true, angularDart: m.isCompat),
     );
     final selectors = <String>[];
     final slots = <t.Content, int>{};
@@ -509,14 +515,27 @@ class ViewGenerator implements TemplateCompiler {
   static String queryResultType(ClassMeta classMeta, QueryMeta q) {
     final t = queryMemberType(classMeta, q.propertyName)?.trim();
     if (t == null || t.isEmpty) return 'Object?';
-    if (!q.first) return _queryListType.firstMatch(t)?.group(1)?.trim() ?? 'Object?';
+    if (!q.first) {
+      // AngularDart list queries are `List<T>` (ngcompiler: no QueryList).
+      if (classMeta is DirectiveMeta && classMeta.isCompat) {
+        final element = iterableElementType(t.endsWith('?') ? t.substring(0, t.length - 1) : t);
+        if (element != null) return element;
+      }
+      return _queryListType.firstMatch(t)?.group(1)?.trim() ?? 'Object?';
+    }
     return t.endsWith('?') ? t.substring(0, t.length - 1) : t;
   }
 
   /// Statement assigning the results of a decorator query held by
   /// [listCode] (a `QueryList`) to [target].
   static String queryAssign(ClassMeta classMeta, QueryMeta q, String target, String listCode) {
-    if (!q.first) return '$target = $listCode;';
+    if (!q.first) {
+      if (classMeta is DirectiveMeta && classMeta.isCompat) {
+        final t = queryMemberType(classMeta, q.propertyName)?.trim();
+        if (t == null || !_queryListType.hasMatch(t)) return '$target = $listCode.toList();';
+      }
+      return '$target = $listCode;';
+    }
     final t = queryMemberType(classMeta, q.propertyName)?.trim();
     final nullable = t == null || t.endsWith('?') || t == 'dynamic' || t == 'Object?';
     if (nullable) return '$target = $listCode.firstOrNull;';
@@ -622,6 +641,22 @@ class _Component {
   final List<_View> views = [];
   late final _View rootView;
   final _I18nState i18nState = _I18nState();
+
+  /// AngularDart `exports`: the names (and import prefixes) templates read
+  /// directly. The component class is implicitly exported (ngcompiler
+  /// `compile_metadata.dart`).
+  late final Set<String> exports = {
+    if (meta.isCompat) ...[
+      meta.name,
+      for (final e in meta.exports)
+        switch (e) {
+          Identifier(:final String prefix) => prefix,
+          Identifier(:final name) => name,
+          PropertyAccess(target: Identifier(name: final p)) => p,
+          _ => '',
+        },
+    ],
+  }..remove('');
 
   // ----- queries -----
   /// Every query of this template: the component's view queries and the
@@ -1147,8 +1182,15 @@ class _View {
           final field = next('_r');
           _refFields[r] = field;
           if (locals.containsKey(r.name)) {
-            comp.errorAt(r.sourceSpan, 'Cannot have duplicate references with the same name "${r.name}"',
-                code: 'NG8017');
+            if (comp.meta.isCompat) {
+              // ngcompiler (template_parser.dart `_assertNoReferenceDuplicationOnTemplate`,
+              // from Angular 2's) only warns; the last reference wins.
+              comp.diagnostic(r.sourceSpan.start.offset, r.sourceSpan.end.offset,
+                  'Reference "#${r.name}" is defined several times', isError: false, code: 'NG8017');
+            } else {
+              comp.errorAt(r.sourceSpan, 'Cannot have duplicate references with the same name "${r.name}"',
+                  code: 'NG8017');
+            }
           }
           locals[r.name] = _Local(field);
         }
@@ -1554,13 +1596,16 @@ class _View {
 
   static bool _hasPreOrderHooks(DirectiveMeta m) =>
       m.lifecycle.contains('OnChanges') ||
+      m.lifecycle.contains('AfterChanges') ||
       m.lifecycle.contains('OnInit') ||
       m.lifecycle.contains('DoCheck') ||
       m.classInfo.superclass != null ||
       m.classInfo.mixins.isNotEmpty;
 
   static bool _hasOnChanges(DirectiveMeta m) =>
-      m.lifecycle.contains('OnChanges') || m.classInfo.superclass != null || m.classInfo.mixins.isNotEmpty;
+      m.lifecycle.contains('OnChanges') ||
+      m.lifecycle.contains('AfterChanges') ||
+      m.classInfo.superclass != null || m.classInfo.mixins.isNotEmpty;
 
   void _preOrderHooks(_Host host) {
     final c = host.component;
@@ -2073,7 +2118,13 @@ class _View {
   /// Body of a listener: the handler statements, the two-way write, or
   /// `return false` → preventDefault for DOM events.
   String _handlerBody(t.BoundEvent ev, String inj, {required bool isDom}) {
-    final tr = ExpressionTranslator(scope(inj, eventVar: r'$event'));
+    // AngularDart: `$event` of a DOM event is the native event, typed
+    // `dynamic` so it is passed to `dart:html` and `package:web` parameters
+    // alike (ngcompiler casts it to the handler's parameter type).
+    // TODO(compat): type it statically (the parameter type of a simple
+    // handler, as ngcompiler does) so members are not read dynamically.
+    final eventVar = isDom && comp.meta.isCompat ? compatDomEvent : r'$event';
+    final tr = ExpressionTranslator(scope(inj, eventVar: eventVar));
     if (ev.type == e.ParsedEventType.TwoWay) {
       final target = _unwrap(ev.handler);
       final code = tr.actionExpression(ev.handler);
@@ -2983,6 +3034,12 @@ class _View {
         return f;
       default:
         // A decorator query typed `ElementRef<X>` gets an `ElementRef<X>`.
+        // AngularDart: a query typed as a DOM element (`dart:html` or
+        // `package:web`) gets the element (ngcompiler `QueryValues`).
+        final declaring = q.directive?.meta ?? comp.meta;
+        if (declaring.isCompat && isDomElementType(comp.gen.program, declaring.sourceUnit, q.type.trim())) {
+          return '(${_queryNative(native)} as dynamic)';
+        }
         final arg = _elementRefType.firstMatch(q.type.trim())?.group(1)?.trim();
         if (arg != null && arg != 'Object') return 'ngx.ElementRef<$arg>(${_queryNative(native)} as $arg)';
         return 'ngx.ElementRef<Object>(${_queryNative(native)})';
@@ -3290,6 +3347,12 @@ class _Scope implements ExpressionScope {
   String? resolveLocal(String name) => view.resolve(name);
 
   @override
+  bool get angularDart => view.comp.meta.isCompat;
+
+  @override
+  String? resolveExport(String name) => view.comp.exports.contains(name) ? name : null;
+
+  @override
   late final bool narrows = view.hasNarrowings;
 
   @override
@@ -3305,7 +3368,7 @@ class _Scope implements ExpressionScope {
   String? memberType(String name) => ViewGenerator.memberType(view.comp.meta, name);
 
   @override
-  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast) {
+  String pipe(String name, String valueCode, List<String> argCodes, e.AST ast) {
     final entry = view.comp.scope.pipes[name];
     if (entry == null) {
       view.comp.diagnostic(ast.sourceSpan.start, ast.sourceSpan.end, "No pipe found with name '$name'.", code: 'NG8004');
@@ -3437,7 +3500,8 @@ class _HostBindingsCompiler {
     });
 
     for (final ev in events) {
-      final tr = ExpressionTranslator(_HostScope(this, eventVar: r'$event'));
+      final dom = ev.type != e.ParsedEventType.Animation && ev.type != e.ParsedEventType.LegacyAnimation;
+      final tr = ExpressionTranslator(_HostScope(this, eventVar: dom && meta.isCompat ? compatDomEvent : r'$event'));
       final body = tr.statements(ev.handler).join(' ');
       if (ev.type == e.ParsedEventType.Animation) {
         final kind = animateKind(ev.name);
@@ -3640,7 +3704,13 @@ class _HostScope implements ExpressionScope {
   String? memberType(String name) => ViewGenerator.memberType(compiler.meta, name);
 
   @override
-  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast) {
+  bool get angularDart => false;
+
+  @override
+  String? resolveExport(String name) => null;
+
+  @override
+  String pipe(String name, String valueCode, List<String> argCodes, e.AST ast) {
     compiler._error('pipes are not allowed in host bindings');
     return 'null';
   }

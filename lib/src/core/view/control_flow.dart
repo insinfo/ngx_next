@@ -234,6 +234,11 @@ class TemplateRef<C> {
   /// Injector of the `<ng-template>` element.
   final Injector? injector;
 
+  /// The context members the template's variables read (`let-x="name"`,
+  /// `$implicit` for `let-x`), when the compiler records them (templates of
+  /// AngularDart-dialect components, for `EmbeddedViewRef.hasLocal`).
+  List<String>? variableNames;
+
   /// The container anchored at the `<ng-template>` (set by generated code
   /// when the template has one): its views come first in query results.
   ViewContainer? declarationContainer;
