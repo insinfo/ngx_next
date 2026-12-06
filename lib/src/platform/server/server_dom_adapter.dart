@@ -52,4 +52,8 @@ class ServerDomAdapter implements DomAdapter {
 
   @override
   String? getCookie(String name) => cookies[name];
+
+  /// The [cookies] serialized as a `document.cookie` string.
+  @override
+  String get cookie => [for (final e in cookies.entries) '${e.key}=${e.value}'].join('; ');
 }

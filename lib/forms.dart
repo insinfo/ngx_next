@@ -15,7 +15,7 @@ export 'src/forms/directives/abstract_control_directive.dart' show AbstractContr
 export 'src/forms/directives/abstract_form_group_directive.dart' show AbstractFormGroupDirective;
 export 'src/forms/directives/checkbox_value_accessor.dart' show CheckboxControlValueAccessor;
 export 'src/forms/directives/control_container.dart' show ControlContainer;
-export 'src/forms/directives/control_directive_host.dart' show ControlDirectiveHost;
+export 'src/core/view/control.dart' show ControlDirectiveHost;
 export 'src/forms/directives/control_value_accessor.dart'
     show ControlValueAccessor, BaseControlValueAccessor, BuiltInControlValueAccessor, NG_VALUE_ACCESSOR;
 export 'src/forms/directives/default_value_accessor.dart'
@@ -78,7 +78,7 @@ export 'src/forms/directives/validators.dart'
 export 'src/forms/errors.dart' show FormsErrorCode;
 export 'src/forms/form_builder.dart' show FormBuilder, NonNullableFormBuilder, UntypedFormBuilder;
 export 'src/forms/form_providers.dart'
-    show FormsModule, ReactiveFormsModule, formsModuleWithConfig, reactiveFormsModuleWithConfig, ensureFormsInjectables;
+    show FormsModule, ReactiveFormsModule, formsModuleWithConfig, reactiveFormsModuleWithConfig;
 export 'src/forms/model/model.dart'
     show
         AbstractControl,

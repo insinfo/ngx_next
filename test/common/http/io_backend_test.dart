@@ -271,7 +271,7 @@ void main() {
     expect((await http.get('$base/large', responseType: HttpResponseType.text).first).length, 100000);
   });
 
-  test('relative URLs fail without serverHttpProviders()', () async {
+  test('relative URLs fail outside of server rendering', () async {
     final error = await http.get<Object?>('/json').first.then<Object?>((r) => r, onError: (Object e) => e);
     expect(error, isA<HttpErrorResponse>().having((e) => e.status, 'status', 0));
   });

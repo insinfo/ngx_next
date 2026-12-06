@@ -78,22 +78,16 @@ List<Injector> getInjectorResolutionPath(Injector injector) {
 List<ProviderRecord> getInjectorProviders(Injector injector) {
   final data = getFrameworkDIDebugData();
   if (injector is NodeInjector) {
-    final local = injector.debugLocalInjector;
-    final records = local == null ? const <ProviderRecord>[] : (data.resolverToProviders[local] ?? const []);
-    final viewTokens = <Object>{};
+    // Recorded when the element injector was created (dev mode, with the
+    // framework injector profiler installed), view providers flagged.
+    final records = data.resolverToProviders[injector] ?? const <ProviderRecord>[];
     final cmp = injector.componentRef;
-    final viewProviders = cmp?.def.viewProviders?.call();
-    if (viewProviders != null) {
-      for (final p in flattenProviders(viewProviders)) {
-        viewTokens.add(providerToken(p));
-      }
-    }
     return [
       for (final r in records)
         ProviderRecord(
             token: r.token,
             provider: r.provider,
-            isViewProvider: viewTokens.contains(r.token),
+            isViewProvider: r.isViewProvider,
             importPath: cmp == null ? null : [cmp.def.type]),
       for (final t in specialProviderTokens) ProviderRecord(token: t, provider: t),
     ];

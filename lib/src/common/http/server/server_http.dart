@@ -2,8 +2,7 @@
 // (relativeUrlsTransformerInterceptorFn, SERVER_HTTP_PROVIDERS) and url.ts
 // (resolveUrl).
 import '../../../core/di/injector.dart';
-import '../../../core/render/dom_adapter.dart';
-import '../../../platform/server/tokens.dart' show INITIAL_URL;
+import '../../location/platform_location.dart';
 import '../errors.dart';
 import '../interceptor.dart';
 import '../request.dart';
@@ -81,52 +80,29 @@ bool _isSafeOriginChange(Uri resolved, Uri origin, String urlStr, bool allowOrig
   return _httpOrHttpsProtocolRegexp.hasMatch(urlStr) && !_httpOrHttpsNoAuthorityRegexp.hasMatch(urlStr);
 }
 
-/// The URL being rendered, resolved like Angular's server document location
-/// (`resolveUrl(config.url, 'http://localhost')`): relative URLs are
-/// resolved against `http://localhost`.
-Uri? _renderLocation() {
-  final url = inject<String?>(INITIAL_URL, optional: true);
-  if (url == null) return null;
-  try {
-    return resolveUrl(url, Uri.parse('http://localhost/'));
-  } on Object {
-    return null;
-  }
-}
-
-/// Resolves relative request URLs against the URL being rendered (and the
-/// document's `<base href>`), so that `http.get('/api/x')` works during
+/// Resolves relative request URLs against the URL being rendered (the
+/// server `PlatformLocation`, and the document's `<base href>`), so that `http.get('/api/x')` works during
 /// server-side rendering as it does in the browser.
 Stream<HttpEvent<Object?>> relativeUrlsTransformerInterceptorFn(HttpRequest<Object?> request, HttpHandlerFn next) {
   // URLs with a scheme (and an authority for http(s)) are left unchanged.
   if (_urlSchemaRegexp.hasMatch(request.url) && !_httpOrHttpsNoAuthorityRegexp.hasMatch(request.url)) {
     return next(request);
   }
-  final location = _renderLocation();
-  if (location == null || !location.scheme.startsWith('http')) return next(request);
+  final platformLocation = inject<PlatformLocation>(PlatformLocation);
+  if (!platformLocation.protocol.startsWith('http')) return next(request);
 
-  final urlPrefix = Uri.parse(urlOrigin(location));
-  final baseHref = inject<DomAdapter?>(DomAdapter, optional: true)?.getBaseHref() ?? location.toString();
-  final baseUrl = parseWhatwgUrl(baseHref, urlPrefix);
+  var urlPrefix = '${platformLocation.protocol}//${platformLocation.hostname}';
+  if (platformLocation.port.isNotEmpty) urlPrefix += ':${platformLocation.port}';
+  final baseHref = platformLocation.getBaseHrefFromDOM() ?? platformLocation.href;
+  final baseUrl = parseWhatwgUrl(baseHref.isEmpty ? platformLocation.href : baseHref, Uri.parse(urlPrefix));
   final parsedUrl = resolveUrl(request.url, baseUrl, allowProtocolRelative: true);
   return next(request.clone(url: parsedUrl.toString()));
 }
 
 /// The HTTP providers of the server platform (Angular's
 /// `SERVER_HTTP_PROVIDERS`): resolves relative request URLs against the
-/// rendered URL and exposes it to the XSRF same-origin check.
-///
-/// Add them to the providers of `renderApplication` (after the
-/// application's own providers).
-///
-/// TODO(http): `bootstrapServerApplication` (lib/src/platform/server) should
-/// include these providers itself, as Angular's platform-server does.
-EnvironmentProviders serverHttpProviders() {
-  return EnvironmentProviders([
-    const ValueProvider(HTTP_ROOT_INTERCEPTOR_FNS, relativeUrlsTransformerInterceptorFn, multi: true),
-    FactoryProvider(HTTP_LOCATION_HREF, () {
-      final href = _renderLocation()?.toString();
-      return () => href;
-    }),
-  ]);
-}
+/// rendered URL. Included by `bootstrapServerApplication` /
+/// `renderApplication`.
+const List<Object> serverHttpProviders = [
+  ValueProvider(HTTP_ROOT_INTERCEPTOR_FNS, relativeUrlsTransformerInterceptorFn, multi: true),
+];

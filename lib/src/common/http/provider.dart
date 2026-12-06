@@ -1,5 +1,6 @@
 // Port of angular/packages/common/http/src/provider.ts.
 import '../../core/di/injector.dart';
+import '../location/injectables.dart' show ensureLocationInjectables;
 import 'backend.dart';
 import 'client.dart';
 import 'interceptor.dart';
@@ -47,6 +48,8 @@ final class HttpFeature {
 /// `platform/platform.dart`), so one configuration works for both the
 /// browser and the server build of an application.
 EnvironmentProviders provideHttpClient([List<HttpFeature> features = const []]) {
+  // The XSRF interceptor reads the page URL from PlatformLocation.
+  ensureLocationInjectables();
   if (ngDevModeEnabled) {
     final featureKinds = {for (final f in features) f.kind};
     if (featureKinds.contains(HttpFeatureKind.noXsrfProtection) &&

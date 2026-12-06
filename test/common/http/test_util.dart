@@ -4,11 +4,12 @@ import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_testing.dart';
 
 /// A root environment injector with [providers] (on the browser platform
-/// unless [platformId] says otherwise).
+/// unless [platformId] says otherwise). Like an application's root injector
+/// it also has the `platform` scope (PlatformLocation).
 EnvironmentInjector createInjector(List<Object> providers, {String platformId = 'browser'}) => EnvironmentInjector(
       [ValueProvider(PLATFORM_ID, platformId), ...providers],
       Injector.nullInjector,
-      scopes: {'root'},
+      scopes: {'root', 'platform'},
     );
 
 /// `provideHttpClient(features)` + `provideHttpClientTesting()`.

@@ -1,19 +1,27 @@
 // Directive wiring tests: directives are instantiated through node
-// injectors on server-DOM elements, as compiled views create them, and DOM
-// events are simulated by calling the host listeners.
-//
-// Directive providers declared with `ExistingProvider` (`NG_VALUE_ACCESSOR`,
-// `NgControl`, `ControlContainer`) are registered here as
-// `FactoryProvider`s resolving the directive from its node injector: the
-// core NodeInjector resolves `useExisting` providers of directives inside
-// an isolated environment injector, which cannot see the element's
-// directives yet (see the forms report, "core changes").
+// injectors on server-DOM elements from their compiled definitions, as
+// compiled views create them (directive providers such as
+// `ExistingProvider(NG_VALUE_ACCESSOR, DefaultValueAccessor, multi: true)`
+// resolve against the element's directives), and DOM events are simulated
+// by calling the host listeners.
 import 'package:ngx_next/forms.dart';
 import 'package:ngx_next/src/common/util/console.dart' show consoleSink;
 import 'package:ngx_next/src/core/di/injector.dart';
+import 'package:ngx_next/src/core/di/node_providers.dart';
 import 'package:ngx_next/src/core/metadata.dart' show SimpleChange;
 import 'package:ngx_next/src/core/signals/signals.dart';
-import 'package:ngx_next/src/core/view/view.dart' show ChangeDetectorRef, NodeInjector;
+import 'package:ngx_next/src/core/view/view.dart' show ChangeDetectorRef, DirectiveDef, NodeInjector;
+import 'package:ngx_next/src/forms/directives/default_value_accessor.ngx.dart' show DefaultValueAccessorNgDef;
+import 'package:ngx_next/src/forms/directives/ng_form.ngx.dart' show NgFormNgDef;
+import 'package:ngx_next/src/forms/directives/ng_model.ngx.dart' show NgModelNgDef;
+import 'package:ngx_next/src/forms/directives/ng_model_group.ngx.dart' show NgModelGroupNgDef;
+import 'package:ngx_next/src/forms/directives/reactive_directives/form_control_directive.ngx.dart'
+    show FormControlDirectiveNgDef;
+import 'package:ngx_next/src/forms/directives/reactive_directives/form_control_name.ngx.dart'
+    show FormControlNameNgDef;
+import 'package:ngx_next/src/forms/directives/reactive_directives/form_group_directive.ngx.dart'
+    show FormGroupDirectiveNgDef;
+import 'package:ngx_next/src/forms/directives/reactive_directives/form_group_name.ngx.dart' show FormArrayNameNgDef;
 import 'package:ngx_next/src/platform/server/dom.dart';
 import 'package:test/test.dart';
 
@@ -29,34 +37,26 @@ class Node {
   T get<T>(Type type) => injector.directive<T>(type);
 }
 
-/// Creates a node injector for [element] with the given directive types.
-/// [accessor] is registered as `NG_VALUE_ACCESSOR`, [control] as
-/// `NgControl` and [container] as `ControlContainer`.
+/// Creates a node injector for [element] with the directives of [defs] and
+/// their providers, as a compiled view does.
 Node node(
   FormsTestBed tb,
   SElement element, {
   Node? parent,
-  Map<Type, Object? Function()> directives = const {},
-  Type? accessor,
-  Type? control,
-  Type? container,
-  List<Object> providers = const [],
+  List<DirectiveDef<Object?>> defs = const [],
 }) {
-  late NodeInjector inj;
-  inj = NodeInjector(
+  final inj = NodeInjector(
     parent?.injector ?? tb.app.injector,
     element,
     renderer: tb.renderer,
-    providers: [
-      ValueProvider(ChangeDetectorRef, tb.cdr),
-      if (accessor != null) FactoryProvider(NG_VALUE_ACCESSOR, () => inj.directive<Object?>(accessor), multi: true),
-      if (control != null) FactoryProvider(NgControl, () => inj.directive<Object?>(control)),
-      if (control != null) NG_CONTROL_INTEGRATION_PROVIDER,
-      if (container != null) FactoryProvider(ControlContainer, () => inj.directive<Object?>(container)),
-      ...providers,
-    ],
+    providers: NodeProviders.resolve(directiveProviders: [
+      [ValueProvider(ChangeDetectorRef, tb.cdr)],
+      for (final d in defs) d.providers?.call(),
+    ]),
   );
-  directives.forEach(inj.registerDirectiveFactory);
+  for (final d in defs) {
+    inj.registerDirectiveFactory(d.type, d.factory, d);
+  }
   return Node(element, inj);
 }
 
@@ -132,9 +132,7 @@ void main() {
         tb,
         tb.element('input', attrs: attrs, parent: parent?.element),
         parent: parent,
-        directives: {DefaultValueAccessor: DefaultValueAccessor.new, NgModel: NgModel.new},
-        accessor: DefaultValueAccessor,
-        control: NgModel,
+        defs: [DefaultValueAccessorNgDef, NgModelNgDef],
       );
 
   group('NgModel (standalone)', () {
@@ -189,7 +187,7 @@ void main() {
     });
 
     test('ngModel inside a form without name throws NG01352', () {
-      final form = node(tb, tb.element('form'), directives: {NgForm: NgForm.new}, container: NgForm);
+      final form = node(tb, tb.element('form'), defs: [NgFormNgDef]);
       form.get<NgForm>(NgForm);
       final n = ngModelInput(parent: form);
       final ngModel = n.get<NgModel>(NgModel);
@@ -202,7 +200,7 @@ void main() {
     late NgForm ngForm;
 
     setUp(() {
-      form = node(tb, tb.element('form'), directives: {NgForm: NgForm.new}, container: NgForm);
+      form = node(tb, tb.element('form'), defs: [NgFormNgDef]);
       ngForm = form.get<NgForm>(NgForm);
     });
 
@@ -286,7 +284,7 @@ void main() {
 
     test('groups controls with ngModelGroup', () async {
       final groupNode = node(tb, tb.element('div', parent: form.element),
-          parent: form, directives: {NgModelGroup: NgModelGroup.new}, container: NgModelGroup);
+          parent: form, defs: [NgModelGroupNgDef]);
       final group = groupNode.get<NgModelGroup>(NgModelGroup);
       group.name = 'person';
       group.ngOnInit();
@@ -315,7 +313,7 @@ void main() {
         'tags': FormArray<AbstractControl<Object?>>([FormControl<Object?>('a')]),
       });
       formNode = node(tb, tb.element('form'),
-          directives: {FormGroupDirective: FormGroupDirective.new}, container: FormGroupDirective);
+          defs: [FormGroupDirectiveNgDef]);
       formDir = formNode.get<FormGroupDirective>(FormGroupDirective);
       formDir.form = model;
       formDir.ngOnChanges({'form': SimpleChange(null, model, true)});
@@ -324,9 +322,7 @@ void main() {
     Node controlName(Object name, {Node? parent}) {
       final n = node(tb, tb.element('input', parent: (parent ?? formNode).element),
           parent: parent ?? formNode,
-          directives: {DefaultValueAccessor: DefaultValueAccessor.new, FormControlName: FormControlName.new},
-          accessor: DefaultValueAccessor,
-          control: FormControlName);
+          defs: [DefaultValueAccessorNgDef, FormControlNameNgDef]);
       final dir = n.get<FormControlName>(FormControlName);
       dir.name = name;
       dir.ngOnChanges({'name': SimpleChange(null, name, true)});
@@ -351,7 +347,7 @@ void main() {
 
     test('binds controls of a formArrayName by index', () {
       final arrayNode = node(tb, tb.element('div', parent: formNode.element),
-          parent: formNode, directives: {FormArrayName: FormArrayName.new}, container: FormArrayName);
+          parent: formNode, defs: [FormArrayNameNgDef]);
       final arrayDir = arrayNode.get<FormArrayName>(FormArrayName);
       arrayDir.name = 'tags';
       arrayDir.ngOnInit();
@@ -364,9 +360,7 @@ void main() {
 
     test('throws NG01050 for formControlName without a parent form', () {
       final n = node(tb, tb.element('input'),
-          directives: {DefaultValueAccessor: DefaultValueAccessor.new, FormControlName: FormControlName.new},
-          accessor: DefaultValueAccessor,
-          control: FormControlName);
+          defs: [DefaultValueAccessorNgDef, FormControlNameNgDef]);
       final dir = n.get<FormControlName>(FormControlName);
       dir.name = 'x';
       expect(() => dir.ngOnChanges({}), throwsA(predicate((e) => '$e'.startsWith('NG01050'))));
@@ -393,9 +387,7 @@ void main() {
     test('formControl binds a standalone control', () {
       final control = FormControl<String?>('init', Validators.required);
       final n = node(tb, tb.element('input'),
-          directives: {DefaultValueAccessor: DefaultValueAccessor.new, FormControlDirective: FormControlDirective.new},
-          accessor: DefaultValueAccessor,
-          control: FormControlDirective);
+          defs: [DefaultValueAccessorNgDef, FormControlDirectiveNgDef]);
       final dir = n.get<FormControlDirective>(FormControlDirective);
       dir.form = control;
       dir.ngOnChanges({'form': SimpleChange(null, control, true)});
@@ -491,7 +483,7 @@ void main() {
 
     setUp(() {
       n = node(tb, tb.element('custom-input'),
-          directives: {FormControlDirective: FormControlDirective.new}, control: FormControlDirective);
+          defs: [FormControlDirectiveNgDef]);
       dir = n.get<FormControlDirective>(FormControlDirective);
       host = FakeHost(n.element);
       dir.ngControlCreate(host);
@@ -552,7 +544,7 @@ void main() {
     test('falls back to the native disabled attribute', () {
       final input = tb.element('input');
       final inputNode = node(tb, input,
-          directives: {FormControlDirective: FormControlDirective.new}, control: FormControlDirective);
+          defs: [FormControlDirectiveNgDef]);
       final inputDir = inputNode.get<FormControlDirective>(FormControlDirective);
       final inputHost = FakeHost(input, inputs: const {'value'});
       inputDir.ngControlCreate(inputHost);

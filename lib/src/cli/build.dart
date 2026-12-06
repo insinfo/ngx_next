@@ -16,11 +16,16 @@ class BuildOptions {
       this.dirs = const ['lib', 'web', 'bin', 'test', 'example'],
       this.verbose = false,
       this.printDiagnostics = true,
+      this.externalRuntimeStyles = false,
       this.translations = const {},
       this.missingTranslation = DiagnosticHandlingStrategy.warning});
   final Directory root;
   final List<String> dirs;
   final bool verbose;
+
+  /// Emits `styleUrls` as linked external stylesheets instead of inlining
+  /// them (see `ViewGenerator.externalRuntimeStyles`).
+  final bool externalRuntimeStyles;
 
   /// Translation files (XLIFF 1.2/2.0, XMB/XTB, JSON or ARB) per target locale, inlined into the
   /// generated code at build time (Angular CLI `i18n.locales` + `localize`). The generated
@@ -83,7 +88,8 @@ class Builder {
 
   NgxCompiler _newCompiler() {
     _translators = _loadTranslators();
-    return NgxCompiler(_program, ViewGenerator(_program, translators: _translators));
+    return NgxCompiler(_program, ViewGenerator(_program,
+        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators));
   }
 
   /// Loads the translation files of [BuildOptions.translations] (on each full build).

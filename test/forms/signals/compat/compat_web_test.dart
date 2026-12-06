@@ -235,8 +235,6 @@ void main() {
       expect(f().touched(), true);
       expect(host.written['touched'], true);
 
-      // The compiler-provided host was used: ngOnInit does not bind again.
-      dir.ngOnInit();
       tick();
       expect(f().formFieldBindings().length, 1);
     });
@@ -246,7 +244,6 @@ void main() {
       final el = FakeElement('my-cmp');
       final dir = createFormField(el, f);
       dir.ngControlCreate(_PlainHost(el, passThrough: true));
-      dir.ngOnInit();
       tick();
       expect(f().formFieldBindings(), isEmpty);
     });

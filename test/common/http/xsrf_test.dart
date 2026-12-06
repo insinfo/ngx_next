@@ -2,7 +2,10 @@
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_testing.dart';
+import 'package:ngx_next/common.dart' show PlatformLocation;
+import 'package:ngx_next/router.dart' show ServerPlatformLocation;
 // Angular's ɵHttpXsrfCookieExtractor is private API.
+import 'package:ngx_next/src/common/cookie.dart' show parseCookieValue;
 import 'package:ngx_next/src/common/http/xsrf.dart' show HttpXsrfCookieExtractor;
 import 'package:test/test.dart';
 
@@ -15,11 +18,14 @@ class SampleTokenExtractor implements HttpXsrfTokenExtractor {
   String? getToken() => token;
 }
 
+/// A DomAdapter whose `document.cookie` is [cookie] (Angular's spec fakes
+/// `DOCUMENT` with `{cookie: ...}`).
 class FakeDomAdapter implements DomAdapter {
-  FakeDomAdapter(this.cookies);
-  Map<String, String> cookies;
+  FakeDomAdapter(Map<String, String> cookies) : cookie = [for (final e in cookies.entries) '${e.key}=${e.value}'].join('; ');
   @override
-  String? getCookie(String name) => cookies[name];
+  String cookie;
+  @override
+  String? getCookie(String name) => parseCookieValue(cookie, name);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -34,7 +40,7 @@ void main() {
         ValueProvider(HttpXsrfTokenExtractor, SampleTokenExtractor(token)),
         const ValueProvider(XSRF_HEADER_NAME, 'X-XSRF-TOKEN'),
         const ValueProvider(XSRF_ENABLED, true),
-        ValueProvider(HTTP_LOCATION_HREF, () => 'http://sub.example.com/'),
+        ValueProvider(PlatformLocation, ServerPlatformLocation(url: 'http://sub.example.com/')),
         const ClassProvider(HttpClientTestingBackend, HttpClientTestingBackend.new),
         const ClassProvider(HttpXsrfInterceptor, HttpXsrfInterceptor.new),
       ]);
@@ -125,13 +131,34 @@ void main() {
       extractor = injector.runInContext(HttpXsrfCookieExtractor.new);
     });
 
-    test('reads the cookie through the DomAdapter', () => expect(extractor.getToken(), 'test'));
+    test('parses the cookie from document.cookie', () => expect(extractor.getToken(), 'test'));
 
-    test('reads the cookie again when it changes', () {
+    test('does not re-parse if document.cookie has not changed', () {
       expect(extractor.getToken(), 'test');
-      dom.cookies = {'XSRF-TOKEN': 'blah'};
+      expect(extractor.getToken(), 'test');
+      expect(extractor.parseCount, 1);
+    });
+
+    test('re-parses if document.cookie changes', () {
+      expect(extractor.getToken(), 'test');
+      dom.cookie = 'XSRF-TOKEN=blah';
       expect(extractor.getToken(), 'blah');
       expect(extractor.parseCount, 2);
+    });
+
+    test('extracts the token without quotes when enclosed in DQUOTE characters', () {
+      dom.cookie = 'XSRF-TOKEN="quoted-token-value"';
+      expect(extractor.getToken(), 'quoted-token-value');
+    });
+
+    test('extracts the token without quotes when enclosed in URL-encoded DQUOTE characters (%22)', () {
+      dom.cookie = 'XSRF-TOKEN=%22quoted-token-value%22';
+      expect(extractor.getToken(), 'quoted-token-value');
+    });
+
+    test('extracts the token without crashing when the percent-encoding is malformed', () {
+      dom.cookie = 'XSRF-TOKEN=%ZZ';
+      expect(extractor.getToken(), '%ZZ');
     });
 
     test('returns null on the server', () {
@@ -140,7 +167,7 @@ void main() {
     });
 
     test('uses a custom cookie name', () {
-      dom.cookies = {'MY-XSRF': 'custom'};
+      dom.cookie = 'other=1; MY-XSRF=custom';
       final injector =
           createInjector([ValueProvider(DomAdapter, dom), const ValueProvider(XSRF_COOKIE_NAME, 'MY-XSRF')]);
       expect(injector.runInContext(HttpXsrfCookieExtractor.new).getToken(), 'custom');
@@ -153,7 +180,7 @@ void main() {
         withXsrfConfiguration(cookieName: 'C', headerName: 'X-C')
       ], [
         ValueProvider(DomAdapter, FakeDomAdapter({'C': 'tok'})),
-        ValueProvider(HTTP_LOCATION_HREF, () => 'http://localhost/'),
+        ValueProvider(PlatformLocation, ServerPlatformLocation(url: 'http://localhost/')),
       ]);
       final res = s.client.post<Object?>('/api', 1).first;
       final req = s.backend.expectOne('/api');
@@ -167,7 +194,7 @@ void main() {
         withNoXsrfProtection()
       ], [
         ValueProvider(DomAdapter, FakeDomAdapter({'XSRF-TOKEN': 'tok'})),
-        ValueProvider(HTTP_LOCATION_HREF, () => 'http://localhost/'),
+        ValueProvider(PlatformLocation, ServerPlatformLocation(url: 'http://localhost/')),
       ]);
       final res = s.client.post<Object?>('/api', 1).first;
       final req = s.backend.expectOne('/api');

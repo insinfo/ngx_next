@@ -6,6 +6,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../../../core/application_ref.dart' show CSP_NONCE;
 import '../../../core/di/injector.dart';
 import '../jsonp.dart';
 import '../request.dart';
@@ -39,6 +40,7 @@ final RegExp _callbackPlaceholder = RegExp(r'=JSONP_CALLBACK(&|$)');
 class BrowserJsonpClientBackend extends JsonpClientBackend {
   BrowserJsonpClientBackend()
       : _callbackMap = inject<JsonpCallbackContext>(JsonpCallbackContext),
+        _nonce = inject<String?>(CSP_NONCE, optional: true),
         _document = web.document {
     if (ngDevModeEnabled) {
       consoleWarn('JSONP support is deprecated as it can cause XSS vulnerabilities, and will be removed '
@@ -47,6 +49,7 @@ class BrowserJsonpClientBackend extends JsonpClientBackend {
   }
 
   final JsonpCallbackContext _callbackMap;
+  final String? _nonce;
   final web.Document _document;
 
   String _nextCallback() => 'ng_jsonp_callback_${_nextRequestId++}';
@@ -64,8 +67,10 @@ class BrowserJsonpClientBackend extends JsonpClientBackend {
 
       final node = _document.createElement('script') as web.HTMLScriptElement;
       node.src = url;
-      // TODO(http): set the CSP nonce (`node.setAttribute('nonce', ...)`)
-      // once core provides the `CSP_NONCE` token.
+      // Set the nonce for Content Security Policy compatibility. Without
+      // it, JSONP requests are blocked by strict-dynamic CSP policies.
+      final nonce = _nonce;
+      if (nonce != null && nonce.isNotEmpty) node.setAttribute('nonce', nonce);
 
       Object? body;
       var finished = false;
