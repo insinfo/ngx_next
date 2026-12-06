@@ -273,6 +273,14 @@ class DirectiveMeta extends ClassMeta {
   /// AngularDart `visibility: Visibility.all` (the default, `local`, hides
   /// the directive from the injectors of other views).
   bool visibilityAll = false;
+
+  /// The instance methods of the class, its superclasses and mixins, by
+  /// name: whether the method has positional parameters, and the type of the
+  /// first one (when it is declared in the class's library). The AngularDart
+  /// dialect calls a method named by an event handler (`(click)="onClick"`,
+  /// a tear-off), with `$event` (cast to that type) when it has positional
+  /// parameters (ngcompiler's `rewriteTearOff`).
+  final Map<String, ({bool takesEvent, String? eventType})> instanceMethods = {};
   String? selector;
   List<String> exportAs = const [];
   final List<InputMeta> inputs = [];
@@ -1030,8 +1038,25 @@ class MetadataExtractor {
       }
       _memberAnnotations(lib, m, meta, f.annotations, f.name, f.type, isSetter: false);
     }
+    // Fields and getters hide the methods of the superclasses (event
+    // tear-offs, see [DirectiveMeta.instanceMethods]).
+    for (final f in c.fields) {
+      if (!f.isStatic) m.instanceMethods.remove(f.name);
+    }
     for (final method in c.methods) {
       if (method.isStatic) continue;
+      if (method.kind == DartMethodKind.method) {
+        final positional = method.parameters.where((p) => !p.isNamed).firstOrNull;
+        // The type is source text of [lib]: usable by the generated library
+        // of the class's own library only.
+        final sameLibrary = identical(lib.partOwner ?? lib, m.library.partOwner ?? m.library);
+        m.instanceMethods[method.name] = (
+          takesEvent: positional != null,
+          eventType: sameLibrary && method.typeParameters == null ? positional?.type : null,
+        );
+      } else if (method.kind == DartMethodKind.getter) {
+        m.instanceMethods.remove(method.name);
+      }
       final isSetter = method.kind == DartMethodKind.setter;
       final type = isSetter && method.parameters.isNotEmpty ? method.parameters.first.type : method.returnType;
       _memberAnnotations(lib, m, meta, method.annotations, method.name, type,

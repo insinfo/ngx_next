@@ -879,11 +879,7 @@ class _LibraryEmitter {
   void _emitDebugInfo(DirectiveMeta m, CodeWriter w) {
     final unit = m.sourceUnit;
     final line = '\n'.allMatches(unit.source.substring(0, m.classInfo.nameOffset)).length + 1;
-    // `package:` URIs for lib/; files elsewhere (test/, benchmark/, bin/)
-    // are relative to their package root: no absolute local paths.
-    final filePath = unit.uri.scheme == 'file'
-        ? program.packages.packageRelativePath(unit.uri) ?? unit.uri.pathSegments.last
-        : unit.uri.toString();
+    final filePath = _sourcePath(unit.uri);
     w.line('const _${m.name}\$debugInfo = ngx.ClassDebugInfo(className: ${_str(m.name)}, '
         'filePath: ${_str(filePath)}, lineNumber: $line, properties: _${m.name}\$debugProps);');
     final props = <String, ({bool read, bool write, bool getter})>{};
@@ -1009,7 +1005,14 @@ class _LibraryEmitter {
 
   /// The component id, computed like Angular's `getComponentId` (see
   /// [computeComponentId]).
-  String componentId(ComponentMeta m) => computeComponentId(m);
+  String componentId(ComponentMeta m) =>
+      computeComponentId(m, classIdentity: m.isCompat ? '${_sourcePath(m.sourceUnit.uri)}#${m.name}' : null);
+
+  /// The path of [uri] in generated code: `package:` URIs for lib/, paths
+  /// relative to the package root for files elsewhere (test/, benchmark/,
+  /// bin/): no absolute local paths.
+  String _sourcePath(Uri uri) =>
+      uri.scheme == 'file' ? program.packages.packageRelativePath(uri) ?? uri.pathSegments.last : uri.toString();
 
   static (String?, String)? _identifierOf(ConstExpr e) {
     if (e is Identifier) return (e.prefix, e.name);
