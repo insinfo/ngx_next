@@ -5,14 +5,6 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
-import '../../core/render/renderer.dart' show DomEvent;
-
-/// `MouseEvent.button` of [event] (0 when not a mouse event).
-// TODO(core): add `button` to DomEvent so this helper can go away.
-int mouseButtonOf(DomEvent event) {
-  final native = event.native as web.Event;
-  return native.isA<web.MouseEvent>() ? (native as web.MouseEvent).button : 0;
-}
 
 /// Whether a custom element registered for [tagName] observes the `href`
 /// attribute (`customElements.get(tagName)?.observedAttributes`).

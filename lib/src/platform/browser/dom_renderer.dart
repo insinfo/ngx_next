@@ -435,6 +435,8 @@ class BrowserDomEvent implements DomEvent {
   num? get clientX => event.has('clientX') ? (event as web.MouseEvent).clientX : null;
   @override
   num? get clientY => event.has('clientY') ? (event as web.MouseEvent).clientY : null;
+  @override
+  int? get button => event.isA<web.MouseEvent>() ? (event as web.MouseEvent).button : null;
 
   @override
   void preventDefault() => event.preventDefault();

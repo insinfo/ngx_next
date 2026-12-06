@@ -170,6 +170,10 @@ abstract class DomEvent {
   num? get clientX;
   num? get clientY;
 
+  /// `MouseEvent.button` (0 main, 1 auxiliary, 2 secondary), or null for
+  /// events that are not mouse events.
+  int? get button;
+
   void preventDefault();
   void stopPropagation();
   bool get defaultPrevented;
