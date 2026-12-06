@@ -2,7 +2,11 @@
 // compiler benchmark (20 components) with one error injected at a time into
 // component 1, checked by
 //
-// * ngx_next: `ngx build`, then `dart analyze` and `dart compile js`;
+// * ngx_next: `ngx build`, then `dart analyze` and `dart compile js` (the
+//   Dart tools alone: they report in the generated code), `ngx serve` with
+//   DDC and with dart2js, and `ngx check` (both report the Dart diagnostics
+//   of generated code at the template, with the template maps of the
+//   build);
 // * Angular 22: `ngc -p tsconfig.json` (`strict`, `strictTemplates`);
 // * ngdart 8: `build_runner build` (generated files written to the source
 //   tree), then `dart analyze` and `dart compile js`.
@@ -13,7 +17,8 @@
 // Angular needs `node` and `npm` on the PATH (installs in the work
 // directory, never in the repository); it is skipped otherwise. Prints one
 // table row per error: for each tool, `error` (the build fails or the tool
-// reports an error), `warning`, or `-` (not detected).
+// reports an error), `warning`, or `-` (not detected), with the file and
+// line of the first error.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -122,7 +127,15 @@ Future<void> main(List<String> args) async {
       if (app.existsSync()) app.deleteSync(recursive: true);
       writeDartApp(app, _size, root);
       final ngx = [dart, 'run', '${root.path}/bin/ngx.dart'];
-      tools.addAll(['ngx build', 'ngx: dart analyze', 'ngx: dart compile js', 'ngx serve (DDC)']);
+      tools.addAll([
+        'ngx build',
+        'ngx: dart analyze',
+        'ngx: dart compile js',
+        'ngx serve (DDC)',
+        'ngx serve (dart2js)',
+        'ngx check',
+        'ngx check --checker cfe',
+      ]);
       final baseline = await _ngxChecks(ngx, dart, app);
       if (baseline.values.any((v) => v.startsWith('error'))) throw StateError('The ngx_next app has errors before injection: $baseline');
       for (final e in errors) {
@@ -226,7 +239,10 @@ Future<Map<String, String>> _ngxChecks(List<String> ngx, String dart, Directory 
         : (warnings > 0 ? 'warning' : '-'),
     'ngx: dart analyze': await _analyze(dart, app),
     'ngx: dart compile js': await _dart2js(dart, app),
-    'ngx serve (DDC)': await _serve(ngx, app),
+    'ngx serve (DDC)': await _serve(ngx, app, 'ddc'),
+    'ngx serve (dart2js)': await _serve(ngx, app, 'dart2js'),
+    'ngx check': await _check(ngx, app),
+    'ngx check --checker cfe': await _check(ngx, app, ['--checker', 'cfe']),
   };
 }
 
@@ -260,20 +276,19 @@ Future<String> _dart2js(String dart, Directory app) async {
   return 'error${location == null ? '' : ' ($location)'}';
 }
 
-/// `ngx serve` (DDC): whether its initial build reports an error, and where
-/// (the diagnostics it prints in the terminal, also sent to the browser
-/// overlay).
-Future<String> _serve(List<String> ngx, Directory app) async {
-  final p = await Process.start(ngx.first, [...ngx.skip(1), 'serve', '--root', app.path, '--port', '0']);
+/// `ngx serve --compiler <compiler>`: whether its initial build reports an
+/// error, and where (the diagnostics it prints in the terminal, also sent
+/// to the browser overlay); `+ crash` when the compiler crashed (DDC of
+/// Dart 3.6 throws on some invalid generated code; it is reported as a
+/// build error and restarted).
+Future<String> _serve(List<String> ngx, Directory app, String compiler) async {
+  final p = await Process.start(
+      ngx.first, [...ngx.skip(1), 'serve', '--root', app.path, '--port', '0', '--compiler', compiler]);
   final output = StringBuffer();
   final done = Completer<void>();
   void onLine(String line) {
     output.writeln(line);
-    // frontend_server can crash on invalid generated code (DDC of Dart 3.6
-    // throws on some invalid types instead of reporting them).
-    if ((line.contains('ngx serve: initial') || line.contains('FrontendServerException')) && !done.isCompleted) {
-      done.complete();
-    }
+    if (line.contains('ngx serve: initial') && !done.isCompleted) done.complete();
   }
 
   p.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(onLine);
@@ -288,8 +303,18 @@ Future<String> _serve(List<String> ngx, Directory app) async {
     return -1;
   });
   final text = '$output';
-  if (text.contains('FrontendServerException')) return 'crash (frontend_server exited)';
+  final crash = text.contains('(frontend_server) crashed') ? ' + crash' : '';
   if (!text.contains('build failed')) return '-';
+  final errorLine = LineSplitter.split(text).where((l) => RegExp(r':\d+:\d+: error').hasMatch(l)).firstOrNull;
+  final location = errorLine == null ? null : _location(errorLine);
+  return 'error${location == null ? '' : ' ($location)'}$crash';
+}
+
+/// `ngx check [extra]`: whether it reports an error, and where.
+Future<String> _check(List<String> ngx, Directory app, [List<String> extra = const []]) async {
+  final r = await Process.run(ngx.first, [...ngx.skip(1), 'check', '--root', app.path, ...extra]);
+  final text = '${r.stdout}\n${r.stderr}';
+  if (r.exitCode == 0) return '-';
   final errorLine = LineSplitter.split(text).where((l) => RegExp(r':\d+:\d+: error').hasMatch(l)).firstOrNull;
   final location = errorLine == null ? null : _location(errorLine);
   return 'error${location == null ? '' : ' ($location)'}';

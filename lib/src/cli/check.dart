@@ -40,6 +40,8 @@ Options:
                             (default), or the Dart front end over the
                             generated libraries and what they import.
   --fatal-warnings          Exit with 1 on warnings too.
+  --analysis-cache <dir>    Analysis cache of the analyzer checker (dart analyze
+                            --cache; default: the analysis server's).
   --dart-sdk <dir>          Dart SDK to use (default: the one running ngx).
   --no-cache                Do not use the build cache.
   -v, --verbose             Print the type checker's command and timings.
@@ -62,7 +64,11 @@ class CheckResult {
 /// Runs `ngx check` with [options] (its `printDiagnostics` should be
 /// false: the diagnostics are returned, and printed by [main]).
 Future<CheckResult> runCheck(BuildOptions options,
-    {TypeChecker checker = TypeChecker.analyzer, DartSdk? sdk, bool fatalWarnings = false, bool verbose = false}) async {
+    {TypeChecker checker = TypeChecker.analyzer,
+    DartSdk? sdk,
+    bool fatalWarnings = false,
+    bool verbose = false,
+    String? analysisCache}) async {
   final root = normalizePath(options.root.absolute.resolveSymbolicLinksSync());
   final dartSdk = sdk ?? DartSdk.detect();
   final buildWatch = Stopwatch()..start();
@@ -83,7 +89,7 @@ Future<CheckResult> runCheck(BuildOptions options,
   final List<Diagnostic> dart;
   switch (checker) {
     case TypeChecker.analyzer:
-      dart = await _analyze(dartSdk, root, verbose: verbose);
+      dart = await _analyze(dartSdk, root, verbose: verbose, cache: analysisCache);
     case TypeChecker.cfe:
       dart = await _frontEnd(dartSdk, root, options.dirs, config, verbose: verbose);
   }
@@ -102,8 +108,8 @@ Future<CheckResult> runCheck(BuildOptions options,
 }
 
 /// `dart analyze --format=machine` of the package.
-Future<List<Diagnostic>> _analyze(DartSdk sdk, String root, {required bool verbose}) async {
-  final args = ['analyze', '--format=machine', root];
+Future<List<Diagnostic>> _analyze(DartSdk sdk, String root, {required bool verbose, String? cache}) async {
+  final args = ['analyze', '--format=machine', if (cache != null) '--cache=$cache', root];
   if (verbose) stderr.writeln('ngx check: ${sdk.dart} ${args.join(' ')}');
   final r = await Process.run(sdk.dart, args, workingDirectory: root);
   final out = '${r.stdout}\n${r.stderr}';
