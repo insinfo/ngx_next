@@ -3,9 +3,12 @@
 // `.css` styleUrl or by a `.scss` styleUrl using a shared partial (variables
 // and a mixin; the same CSS once compiled), built in process by one Builder:
 //
-// * cold: the first build (a fresh Builder; Sass compiles every stylesheet);
-// * full rebuild: `Builder.build()` again (program reloaded; compiled
-//   stylesheets come from the Builder's cache, validated by their inputs);
+// * cold: the first build (a fresh Builder, no build cache; Sass compiles
+//   every stylesheet);
+// * no-op: a build in a new Builder (a new `ngx build` process) with the
+//   build cache: nothing changed, nothing is compiled;
+// * no-op --no-cache: a build in a new Builder without the build cache
+//   (everything compiled again, Sass included);
 // * component stylesheet edit: one component's stylesheet changed;
 // * class edit: a Dart-only edit of one component (its stylesheet is reused);
 // * shared partial edit: `_theme.scss` changed, every component recompiled.
@@ -46,7 +49,9 @@ void main(List<String> args) {
         final builder = Builder(BuildOptions(root: app, printDiagnostics: false));
         final cold = builder.build();
         if (cold.errors > 0) throw StateError('${cold.diagnostics.take(5)}');
-        final full = builder.build();
+        final noop = Builder(BuildOptions(root: app, printDiagnostics: false)).build();
+        if (noop.recompiledPaths.isNotEmpty) throw StateError('no-op build recompiled ${noop.recompiledPaths}');
+        final noCache = Builder(BuildOptions(root: app, printDiagnostics: false, useCache: false)).build();
         final ext = flavor == StyleFlavor.css ? 'css' : 'scss';
 
         final leafStyle = File(dartComponentPath(app, size - 1).replaceFirst(RegExp(r'\.dart$'), '.$ext'));
@@ -79,7 +84,8 @@ void main(List<String> args) {
           shared = ', shared partial edit ${ms(median(sharedEdits))}';
         }
         stdout.writeln('  ${flavor.name.padRight(4)}  cold ${ms(cold.elapsed.inMicroseconds).padLeft(9)}, '
-            'full rebuild ${ms(full.elapsed.inMicroseconds).padLeft(9)}, '
+            'no-op ${ms(noop.elapsed.inMicroseconds).padLeft(8)}, '
+            'no-op --no-cache ${ms(noCache.elapsed.inMicroseconds).padLeft(9)}, '
             'stylesheet edit ${ms(median(styleEdits))}, class edit ${ms(median(classEdits))}$shared '
             '(median of $edits)');
       }
