@@ -1070,13 +1070,25 @@ class _View {
   final Map<int, bool> _participation = {};
   final Map<String, String> _queryNatives = {};
 
-  /// Statements run at the end of the creation pass (static queries).
-  final List<String> _staticContentQueries = [];
-  final List<String> _staticViewQueries = [];
+  /// The refresh statements of the content / view queries declared by
+  /// this view, in declaration order. Static queries are resolved at the end
+  /// of the creation pass, the others by `refreshContentQueries()` /
+  /// `refreshViewQueries()`.
+  final List<_QueryRefresh> _contentQueryRefresh = [];
+  final List<_QueryRefresh> _viewQueryRefresh = [];
 
-  /// Bodies of `refreshContentQueries()` / `refreshViewQueries()`.
-  final List<String> _contentQueryRefresh = [];
-  final List<String> _viewQueryRefresh = [];
+  /// Whether [r] is static. As in ngcompiler (`CompileQuery._isStatic`),
+  /// the queries of AngularDart directives and components none of whose
+  /// results can be in nested views (`<template>`s, `*ngIf`...) are static:
+  /// set before the first change detection.
+  bool _isStaticQuery(_QueryRefresh r) =>
+      r.query.meta.isStatic ||
+      (r.compat && !queryEntries.any((e) => e is _QViews && e.views.any((v) => v.participates(r.query))));
+
+  Iterable<String> _queryRefresh(List<_QueryRefresh> refresh, {required bool static}) => [
+        for (final r in refresh)
+          if (_isStaticQuery(r) == static) r.statement,
+      ];
 
   int get depth => parent == null ? 0 : parent!.depth + 1;
 
@@ -2980,7 +2992,7 @@ class _View {
         create.line('ngx.bindQuerySignal($target, ${q.field}, this);');
       } else {
         final stmt = 'if (${q.field}.refresh()) ${ViewGenerator.queryAssign(cm, qm, target, '${q.field}.list')}';
-        (qm.isStatic ? _staticViewQueries : _viewQueryRefresh).add(stmt);
+        _viewQueryRefresh.add(_QueryRefresh(q, stmt, compat: cm.isCompat));
       }
     }
   }
@@ -3175,7 +3187,7 @@ class _View {
         create.line('addCleanup(${q.field}.destroy);');
         if (!qm.isSignal) {
           final stmt = '${d.defRef}.refreshContentQuery!($i, $inst, ${q.field});';
-          (qm.isStatic ? _staticContentQueries : _contentQueryRefresh).add(stmt);
+          _contentQueryRefresh.add(_QueryRefresh(q, stmt, compat: d.meta.isCompat));
         }
         declared.add(q);
       }
@@ -3215,18 +3227,20 @@ class _View {
         }
       });
     }
-    if (_contentQueryRefresh.isNotEmpty) {
+    final contentRefresh = _queryRefresh(_contentQueryRefresh, static: false).toList();
+    if (contentRefresh.isNotEmpty) {
       out.line('@override');
       out.block('void refreshContentQueries()', () {
-        for (final l in _contentQueryRefresh) {
+        for (final l in contentRefresh) {
           out.line(l);
         }
       });
     }
-    if (_viewQueryRefresh.isNotEmpty) {
+    final viewRefresh = _queryRefresh(_viewQueryRefresh, static: false).toList();
+    if (viewRefresh.isNotEmpty) {
       out.line('@override');
       out.block('void refreshViewQueries()', () {
-        for (final l in _viewQueryRefresh) {
+        for (final l in viewRefresh) {
           out.line(l);
         }
       });
@@ -3248,10 +3262,10 @@ class _View {
     for (final q in comp.queries) {
       if (participates(q)) out.line('${queryPath(q)}.setDirty();');
     }
-    for (final l in _staticContentQueries) {
+    for (final l in _queryRefresh(_contentQueryRefresh, static: true)) {
       out.line(l);
     }
-    for (final l in _staticViewQueries) {
+    for (final l in _queryRefresh(_viewQueryRefresh, static: true)) {
       out.line(l);
     }
   }
@@ -3376,6 +3390,16 @@ final class _ProvidedToken {
 
   /// Source of the token (the query's type predicate).
   final String token;
+}
+
+/// The refresh statement of a query (see `_View._isStaticQuery`).
+class _QueryRefresh {
+  _QueryRefresh(this.query, this.statement, {required this.compat});
+  final _QueryDef query;
+  final String statement;
+
+  /// Declared by an AngularDart directive or component.
+  final bool compat;
 }
 
 class _QueryDef {
