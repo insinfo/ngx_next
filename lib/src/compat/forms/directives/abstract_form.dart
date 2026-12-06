@@ -3,6 +3,7 @@
 // LICENSE file in the parent directory.
 import 'dart:async';
 
+import '../../../core/metadata.dart' show HostListener, Output;
 import '../../../core/render/renderer.dart' show DomEvent;
 import '../model.dart';
 import 'control_container.dart';
@@ -14,14 +15,6 @@ import 'ng_control_group.dart' show NgControlGroup;
 ///
 /// Only used internally in the forms package.
 ///
-/// In ngforms the `ngSubmit`/`ngBeforeSubmit` outputs and the `submit`/`reset`
-/// host listeners are declared here (`@Output()`, `@HostListener`).
-// TODO(compat): the ngx compiler only reads the metadata of the directive
-// class itself, so every concrete form directive (`NgForm`, `NgFormModel`,
-// `MemorizedForm`) redeclares the outputs (overriding getters annotated with
-// `@Output()`) and the listeners (`host: {'(submit)': ..., '(reset)': ...}`);
-// subclasses written by applications must do the same until the compiler
-// merges inherited member metadata as AngularDart does.
 abstract class AbstractForm<T extends AbstractControlGroup<dynamic>> extends ControlContainer<T> implements Form {
   final _ngSubmit = StreamController<T>.broadcast(sync: true);
   final _ngBeforeSubmit = StreamController<T>.broadcast(sync: true);
@@ -29,15 +22,18 @@ abstract class AbstractForm<T extends AbstractControlGroup<dynamic>> extends Con
   T? get form;
 
   /// An event fired with the user has triggered a form submission.
+  @Output()
   Stream<T> get ngSubmit => _ngSubmit.stream;
 
   /// An event that is fired before the main form submission event.
   ///
   /// This is intended to be used to set form values or perform validation on
   /// submit instead of when a value changes.
+  @Output()
   Stream<T> get ngBeforeSubmit => _ngBeforeSubmit.stream;
 
   /// Handles the `submit` event of the host element.
+  @HostListener('submit', [r'$event'])
   void onSubmit(DomEvent? event) {
     _ngBeforeSubmit.add(form!);
     _ngSubmit.add(form!);
@@ -45,6 +41,7 @@ abstract class AbstractForm<T extends AbstractControlGroup<dynamic>> extends Con
   }
 
   /// Handles the `reset` event of the host element.
+  @HostListener('reset', [r'$event'])
   void onReset(DomEvent? event) {
     reset();
     event?.preventDefault();

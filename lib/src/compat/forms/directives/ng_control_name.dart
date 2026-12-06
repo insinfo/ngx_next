@@ -73,7 +73,7 @@ import 'shared.dart' show controlPath;
   ],
   exportAs: 'ngForm',
 )
-class NgControlName extends NgControl implements OnChanges, OnDestroy {
+class NgControlName extends NgControl implements AfterChangesHook, OnDestroy {
   final ControlContainer<AbstractControlGroup<dynamic>> _parent;
   final _update = StreamController<dynamic>.broadcast();
 
@@ -114,12 +114,7 @@ class NgControlName extends NgControl implements OnChanges, OnDestroy {
   @Output('ngModelChange')
   Stream<dynamic> get update => _update.stream;
 
-  /// AngularDart's `AfterChanges` hook, run by [ngOnChanges].
-  // TODO(compat): implement ngdart's `AfterChanges` instead once the compat
-  // core supports it (same timing: after the inputs of a check changed).
   @override
-  void ngOnChanges(Map<String, SimpleChange> changes) => ngAfterChanges();
-
   void ngAfterChanges() {
     // Call model changed before added so that the control already has the
     // correct value at initialization.

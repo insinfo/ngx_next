@@ -23,23 +23,12 @@ import 'shared.dart' show setUpControl, setUpControlGroup;
     ExistingProvider(NgForm, MemorizedForm),
   ],
   exportAs: 'ngForm',
-  // Inherited from NgForm in ngforms (see the TODO(compat) of AbstractForm).
-  inputs: ['disabled: ngDisabled'],
-  host: {'(submit)': r'onSubmit($event)', '(reset)': r'onReset($event)'},
 )
 class MemorizedForm extends NgForm {
   MemorizedForm(
     @Optional() @Self() @Inject(ngValidators) List<Object?>? validators,
     ChangeDetectorRef changeDetectorRef,
   ) : super(validators, changeDetectorRef);
-
-  @override
-  @Output()
-  Stream<ControlGroup> get ngSubmit => super.ngSubmit;
-
-  @override
-  @Output()
-  Stream<ControlGroup> get ngBeforeSubmit => super.ngBeforeSubmit;
 
   /// Add a control if it isn't already found in the container.
   @override

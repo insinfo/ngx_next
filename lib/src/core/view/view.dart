@@ -950,6 +950,9 @@ class DirectiveRef<D> {
   final HostBindings<D>? hostBindings;
 
   Map<String, SimpleChange>? _pendingChanges;
+
+  /// Whether an input changed since `ngAfterChanges` (AngularDart).
+  bool _afterChanges = false;
   bool _initialized = false;
   bool _destroyed = false;
 
@@ -957,7 +960,9 @@ class DirectiveRef<D> {
   /// declared property name (not its public alias). Called by generated code
   /// when an input binding changes.
   void recordChange(String propertyName, Object? previous, Object? current) {
-    if (instance is! OnChanges) return;
+    final i = instance;
+    if (i is AfterChangesHook) _afterChanges = true;
+    if (i is! OnChanges) return;
     final changes = _pendingChanges ??= {};
     final existing = changes[propertyName];
     changes[propertyName] = SimpleChange(
@@ -974,7 +979,7 @@ class DirectiveRef<D> {
     if (ngDevModeEnabled && _checkNoChangesMode) return;
     final i = instance;
     final changes = _pendingChanges;
-    if ((changes == null || i is! OnChanges) && _initialized && i is! DoCheck) return;
+    if ((changes == null || i is! OnChanges) && !_afterChanges && _initialized && i is! DoCheck) return;
     // Lifecycle hooks never track signals (Angular's callHookInternal).
     final prev = setActiveConsumer(null);
     try {
@@ -984,6 +989,16 @@ class DirectiveRef<D> {
           _profileHook(i, 'ngOnChanges', () => i.ngOnChanges(changes));
         } else {
           i.ngOnChanges(changes);
+        }
+      }
+      if (_afterChanges) {
+        _afterChanges = false;
+        if (i is AfterChangesHook) {
+          if (ngDevModeEnabled && profilerEnabled) {
+            _profileHook(i, 'ngAfterChanges', i.ngAfterChanges);
+          } else {
+            i.ngAfterChanges();
+          }
         }
       }
       if (!_initialized) {
@@ -1408,6 +1423,7 @@ class ComponentRef<C> {
     void Function(ComponentRef<C> ref)? createRootView,
     C Function()? factory,
     ComponentView<C> Function(ComponentRef<C> ref)? template,
+    void Function(NodeInjector injector)? registerDirectives,
   }) {
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
@@ -1433,6 +1449,9 @@ class ComponentRef<C> {
       // `rootViewInjector.get(Sanitizer)` in ComponentFactory.create).
       ..sanitization = parentView?.sanitization ?? SanitizationEnvironment.fromInjector(parentInjector);
     injector.componentRef = ref;
+    // The other directives of the host element can be injected by the
+    // component: they are created on demand (Angular's `getNodeInjectable`).
+    registerDirectives?.call(injector);
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = (template ?? def.template)(ref);
@@ -1492,6 +1511,9 @@ class ComponentRef<C> {
   HostBindings<C>? _hostBindings;
 
   Map<String, SimpleChange>? _pendingChanges;
+
+  /// Whether an input changed since `ngAfterChanges` (AngularDart).
+  bool _afterChanges = false;
   bool _initialized = false;
 
   ElementRef<Object> get location => ElementRef(hostElement);
@@ -1541,7 +1563,9 @@ class ComponentRef<C> {
   }
 
   void recordChange(String propertyName, Object? previous, Object? current) {
-    if (instance is! OnChanges) return;
+    final i = instance;
+    if (i is AfterChangesHook) _afterChanges = true;
+    if (i is! OnChanges) return;
     final changes = _pendingChanges ??= {};
     final existing = changes[propertyName];
     changes[propertyName] = SimpleChange(
@@ -1556,7 +1580,7 @@ class ComponentRef<C> {
     if (ngDevModeEnabled && _checkNoChangesMode) return;
     final i = instance;
     final changes = _pendingChanges;
-    if ((changes == null || i is! OnChanges) && _initialized && i is! DoCheck) return;
+    if ((changes == null || i is! OnChanges) && !_afterChanges && _initialized && i is! DoCheck) return;
     // Lifecycle hooks never track signals (Angular's callHookInternal).
     final prev = setActiveConsumer(null);
     try {
@@ -1566,6 +1590,16 @@ class ComponentRef<C> {
           _profileHook(i, 'ngOnChanges', () => i.ngOnChanges(changes));
         } else {
           i.ngOnChanges(changes);
+        }
+      }
+      if (_afterChanges) {
+        _afterChanges = false;
+        if (i is AfterChangesHook) {
+          if (ngDevModeEnabled && profilerEnabled) {
+            _profileHook(i, 'ngAfterChanges', i.ngAfterChanges);
+          } else {
+            i.ngAfterChanges();
+          }
         }
       }
       if (!_initialized) {

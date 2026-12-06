@@ -24,9 +24,6 @@ const Provider numberValueAccessor = ExistingProvider(ngValueAccessor, NumberVal
   host: {
     '(change)': r'handleChange($event.target!.value)',
     '(input)': r'handleChange($event.target!.value)',
-    // TODO(compat): inherited from TouchHandler in ngforms; drop once the ngx
-    // compiler merges the member metadata of mixins.
-    '(blur)': 'touchHandler()',
   },
 )
 class NumberValueAccessor extends Object

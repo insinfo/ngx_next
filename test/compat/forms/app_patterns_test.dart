@@ -112,10 +112,7 @@ void main() {
       expect(age.disabled, isTrue);
     });
 
-    test(
-        'custom accessor marks the control touched on blur through the mixin',
-        skip: 'TODO(compat): the compiler does not merge the @HostListener '
-            'of mixins (TouchHandler) into the directive', () async {
+    test('custom accessor marks the control touched on blur through the mixin', () async {
       final age = query(fixture, '#age');
       await update(fixture, (_) => dispatch(age, 'blur'));
       expect(form().form!.findPath(['age'])!.touched, isTrue);
@@ -364,10 +361,9 @@ class StandaloneNgModelComponent {
   String filter = 'initial';
   final changes = <String>[];
 
-  // TODO(compat): `String value` in the applications; the generated listener
-  // passes the `dynamic` `$event` of the `Stream<dynamic>` output as is,
-  // which `strict-casts` rejects (the compiler could pass
-  // `ngx.typedValue($event)` as it does for two-way bindings).
+  // `String value` in the applications: their AngularDart-dialect listeners
+  // pass `ngx.typedValue($event)`. This component is Angular-dialect, where
+  // `$event` keeps the output's type (`dynamic` here).
   void filterChanged(Object? value) => changes.add(value as String);
 
   @ViewChild('model')

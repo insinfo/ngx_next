@@ -45,7 +45,7 @@ import 'shared.dart' show setUpControl;
   ],
   exportAs: 'ngForm',
 )
-class NgModel extends NgControl implements OnChanges, OnInit {
+class NgModel extends NgControl implements AfterChangesHook, OnInit {
   late Control<dynamic> _control;
   late StreamController<dynamic> _update;
   dynamic _model;
@@ -93,12 +93,7 @@ class NgModel extends NgControl implements OnChanges, OnInit {
   @Output('ngModelChange')
   Stream<dynamic> get update => _update.stream;
 
-  /// AngularDart's `AfterChanges` hook, run by [ngOnChanges].
-  // TODO(compat): implement ngdart's `AfterChanges` instead once the compat
-  // core supports it (same timing: after the inputs of a check changed).
   @override
-  void ngOnChanges(Map<String, SimpleChange> changes) => ngAfterChanges();
-
   void ngAfterChanges() {
     if (_modelChanged) {
       _control.updateValue(_model);

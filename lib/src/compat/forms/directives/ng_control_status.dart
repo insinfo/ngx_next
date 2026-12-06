@@ -17,14 +17,8 @@ import 'ng_control.dart' show NgControl;
     '[class.ng-invalid]': 'ngClassInvalid',
   },
 )
-///
-/// Deprecated in ngforms: use listeners or variable binding on the control
-/// itself instead. This adds overhead for every form control whether the
-/// class is used or not.
-// TODO(compat): restore ngforms' `@Deprecated(...)` on the class and its
-// constructor once the header of the generated `*.ngx.dart` files ignores
-// `deprecated_member_use_from_same_package` (the generated definition of this
-// library references the class).
+@Deprecated('Use listeners or variable binding on the control itself instead. '
+    'This adds overhead for every form control whether the class is used or not.')
 class NgControlStatus {
   final NgControl _cd;
   NgControlStatus(@Self() this._cd);

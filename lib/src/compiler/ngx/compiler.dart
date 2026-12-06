@@ -10,6 +10,7 @@
 //   5. emit     — one generated library per source library
 import '../dart_scanner/dart_scanner.dart';
 import '../codegen/code_writer.dart';
+import 'compat_dialect.dart' show CompatProviderScanner;
 import 'component_id.dart' show computeComponentId;
 import 'deferred_dependencies.dart';
 import 'metadata.dart';
@@ -125,10 +126,14 @@ class CompilationScope {
 }
 
 class GeneratedFile {
-  GeneratedFile(this.sourcePath, this.path, this.content);
+  GeneratedFile(this.sourcePath, this.path, this.content, {this.companion});
   final String sourcePath;
   final String path;
   final String content;
+
+  /// Content of the `.template.dart` library generated next to the source
+  /// for AngularDart compatibility ([NgxCompiler.templatePathFor]), or null.
+  final String? companion;
 }
 
 class CompileResult {
@@ -186,13 +191,18 @@ class NgxCompiler {
     final emitter = _LibraryEmitter(this, lib, meta, result.diagnostics);
     final content = emitter.emit();
     final path = generatedPathFor(lib.path);
-    final file = GeneratedFile(lib.path, path, content);
+    final file = GeneratedFile(lib.path, path, content, companion: emitter.emitTemplateLibrary());
     result.files.add(file);
     return file;
   }
 
   static String generatedPathFor(String sourcePath) =>
       '${sourcePath.substring(0, sourcePath.length - '.dart'.length)}.ngx.dart';
+
+  /// The AngularDart `.template.dart` library next to a source, from the path
+  /// of its generated library ([generatedPathFor]).
+  static String templatePathFor(String generatedPath) =>
+      '${generatedPath.substring(0, generatedPath.length - '.ngx.dart'.length)}.template.dart';
 
   static String generatedUriFor(String sourceUri) =>
       '${sourceUri.substring(0, sourceUri.length - '.dart'.length)}.ngx.dart';
@@ -368,6 +378,8 @@ class _LibraryEmitter {
       if (_deferredImportDirectives.contains(d)) continue;
       addInit(program.load(program.resolveDirective(lib, d.uri)));
     }
+    _emitCompatOutputs(body);
+    final registrations = _compatRegistrations();
     body
       ..line('bool _ngxInitialized = false;')
       ..blank()
@@ -378,6 +390,7 @@ class _LibraryEmitter {
         for (final i in meta.injectables) {
           if (i.providedIn != null) body.line('ngx.registerInjectable(${i.name}NgInjectable);');
         }
+        registrations.forEach(body.line);
         for (final c in initCalls) {
           body.line(c);
         }
@@ -389,7 +402,10 @@ class _LibraryEmitter {
       ..line('// ignore_for_file: type=lint, unused_import, unnecessary_non_null_assertion, '
           'unnecessary_cast, unused_element, unused_field, prefer_const_constructors, '
           'non_constant_identifier_names, invalid_use_of_internal_member, '
-          'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code')
+          'unnecessary_import, duplicate_import, unused_local_variable, unused_shown_name, dead_code, '
+          'deprecated_member_use, deprecated_member_use_from_same_package, unnecessary_null_comparison, '
+          'invalid_null_aware_operator, invalid_use_of_visible_for_testing_member, '
+          'invalid_use_of_protected_member')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
@@ -406,6 +422,14 @@ class _LibraryEmitter {
     for (final g in _deferredImports.entries) {
       out.line("import '${g.key}' deferred as ${g.value};");
     }
+    if (_usesCompat) out.line("import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;");
+    for (final g in _scopeImports.entries) {
+      out.line("import '${g.key}' as ${g.value};");
+    }
+    // An explicit `dart:core` import, even a prefixed one, drops the
+    // implicit unprefixed one the generated code relies on.
+    if (_dartScopeImports.any((i) => i.startsWith("import 'dart:core'"))) out.line("import 'dart:core';");
+    _dartScopeImports.forEach(out.line);
     // Re-export the source so other generated libraries reach its classes
     // through the prefix they already use for its definitions.
     out.line("export '${Uri.file(lib.path).pathSegments.last}';");
@@ -420,28 +444,299 @@ class _LibraryEmitter {
   String _factory(ClassMeta m, {String typeArguments = ''}) {
     final deps = m.deps;
     if (deps == null) return '() => throw StateError(${_str('${m.name} cannot be created by DI')})';
+    final directive = m is DirectiveMeta && m.isCompat;
+    return '() => ${m.name}$typeArguments(${_arguments(deps, (t) => t, directive: directive)})';
+  }
+
+  /// The arguments of a constructor or function call injecting [deps],
+  /// whose tokens are written in a scope [scoped] maps to the generated
+  /// library's.
+  String _arguments(List<DependencyMeta> deps, String Function(String) scoped, {bool directive = false}) {
     final positional = <String>[];
     final named = <String>[];
     for (final d in deps) {
-      final String expr;
-      if (d.attributeName != null) {
-        expr = 'ngx.injectAttribute(${_str(d.attributeName!)})';
-      } else {
-        final opts = <String>[
-          if (d.optional) 'optional: true',
-          if (d.self) 'self: true',
-          if (d.skipSelf) 'skipSelf: true',
-          if (d.host) 'host: true',
-        ];
-        expr = 'ngx.inject(${d.token}${opts.isEmpty ? '' : ', ${opts.join(', ')}'})';
-      }
+      final expr = _dependency(d, scoped, directive: directive);
       if (d.isNamed) {
         named.add('${d.name}: $expr');
       } else {
         positional.add(expr);
       }
     }
-    return '() => ${m.name}$typeArguments(${[...positional, ...named].join(', ')})';
+    return [...positional, ...named].join(', ');
+  }
+
+  /// The expression injecting [d]. [directive]: the dependency of an
+  /// AngularDart directive or component (whose `ComponentLoader` loads next
+  /// to its element).
+  String _dependency(DependencyMeta d, String Function(String) scoped, {bool directive = false}) {
+    if (d.attributeName != null) return 'ngx.injectAttribute(${_str(d.attributeName!)})';
+    final opts = <String>[
+      if (d.optional) 'optional: true',
+      if (d.self) 'self: true',
+      if (d.skipSelf) 'skipSelf: true',
+      if (d.host) 'host: true',
+    ];
+    switch (d.compatKind) {
+      case CompatDependencyKind.hostElement:
+        return '$_ngxc.hostElement(${d.optional ? 'optional: true' : ''})';
+      case CompatDependencyKind.componentLoader when directive:
+        return '$_ngxc.ComponentLoader.forContainer(ngx.inject(ngx.ViewContainerRef))';
+      default:
+        break;
+    }
+    final token = scoped(d.token);
+    final inject = 'ngx.inject($token${opts.isEmpty ? '' : ', ${opts.join(', ')}'})';
+    // The token may be a MultiToken, whose value is typed by `multiValue`.
+    if (d.tokenValue) return '$_ngxc.multiValue($token, $inject)';
+    return inject;
+  }
+
+  // ---------------------------------------------------------------------------
+  // AngularDart dialect: provider factories, component factories, injectors.
+  // ---------------------------------------------------------------------------
+
+  /// Whether the generated library imports the AngularDart runtime.
+  bool _usesCompat = false;
+
+  /// Prefix of the AngularDart runtime (`package:ngx_next/src/compat/core/runtime.dart`).
+  String get _ngxc {
+    _usesCompat = true;
+    return 'ngxc';
+  }
+
+  /// Libraries imported to name declarations of other libraries in
+  /// generated provider factories: uri → prefix.
+  final Map<String, String> _scopeImports = {};
+
+  /// Prefixes importing the `dart:` libraries of another library's scope
+  /// (`<library uri>|<import prefix>` → prefix), and their import directives.
+  final Map<String, String> _dartScopes = {};
+  final List<String> _dartScopeImports = [];
+
+  static const Set<String> _reservedWords = {
+    'as', 'const', 'dynamic', 'false', 'Function', 'is', 'Never', 'new', 'null', 'super', 'this', 'true', 'void', //
+  };
+
+  static bool _isIdentifierStart(int c) =>
+      (c >= 0x61 && c <= 0x7A) || (c >= 0x41 && c <= 0x5A) || c == 0x5F || c == 0x24;
+
+  static bool _isIdentifierPart(int c) => _isIdentifierStart(c) || (c >= 0x30 && c <= 0x39);
+
+  /// Rewrites the identifiers of [text], source of [unit] (a type or a
+  /// constant expression), to name the same declarations from the generated
+  /// library: declarations of other libraries through prefixed imports of
+  /// their declaring libraries, `dart:` names through the `dart:` imports of
+  /// [unit]'s library.
+  String _inScopeOf(LibraryNode unit, String text) {
+    final owner = unit.partOwner ?? unit;
+    if (owner.uri == lib.uri) return text;
+    final out = StringBuffer();
+    var i = 0;
+    var previous = -1; // Last non-space code unit written.
+    while (i < text.length) {
+      final c = text.codeUnitAt(i);
+      if (c == 0x27 || c == 0x22) {
+        // A string literal (tokens are constants: no interpolation).
+        var j = i + 1;
+        while (j < text.length && text.codeUnitAt(j) != c) {
+          if (text.codeUnitAt(j) == 0x5C) j++;
+          j++;
+        }
+        j = j < text.length ? j + 1 : j;
+        out.write(text.substring(i, j));
+        previous = c;
+        i = j;
+        continue;
+      }
+      if (!_isIdentifierStart(c) || previous == 0x2E || (i > 0 && _isIdentifierPart(text.codeUnitAt(i - 1)))) {
+        out.writeCharCode(c);
+        if (c != 0x20 && c != 0x0A && c != 0x09 && c != 0x0D) previous = c;
+        i++;
+        continue;
+      }
+      var j = i + 1;
+      while (j < text.length && _isIdentifierPart(text.codeUnitAt(j))) {
+        j++;
+      }
+      var name = text.substring(i, j);
+      String? prefix;
+      if (j + 1 < text.length &&
+          text.codeUnitAt(j) == 0x2E &&
+          _isIdentifierStart(text.codeUnitAt(j + 1)) &&
+          owner.info.directives.any((d) => d.kind == DartDirectiveKind.import && d.prefix == name)) {
+        var k = j + 2;
+        while (k < text.length && _isIdentifierPart(text.codeUnitAt(k))) {
+          k++;
+        }
+        prefix = name;
+        name = text.substring(j + 1, k);
+        j = k;
+      }
+      var next = j;
+      while (next < text.length && text.codeUnitAt(next) == 0x20) {
+        next++;
+      }
+      final isLabel = prefix == null &&
+          (previous == 0x28 || previous == 0x2C) &&
+          next < text.length &&
+          text.codeUnitAt(next) == 0x3A;
+      out.write(isLabel ? name : _scopedName(owner, name, prefix) ?? text.substring(i, j));
+      previous = 0x61;
+      i = j;
+    }
+    return out.toString();
+  }
+
+  /// [name] (imported with [prefix]) of [owner]'s scope, as the generated
+  /// library names it.
+  String? _scopedName(LibraryNode owner, String name, String? prefix) {
+    if (prefix == null && _reservedWords.contains(name)) return null;
+    Declaration? decl;
+    try {
+      decl = program.resolve(owner, name, prefix: prefix);
+    } on ProgramError {
+      decl = null;
+    }
+    if (decl != null) {
+      final declaring = decl.library.partOwner ?? decl.library;
+      if (declaring.uri == lib.uri) return name;
+      final p = _scopeImports.putIfAbsent(_importUriFor(declaring), () => '_ngxs${_scopeImports.length}');
+      return '$p.$name';
+    }
+    // Not declared by a scanned library: `dart:` (dart:core included).
+    final key = '${owner.uri}|${prefix ?? ''}';
+    final p = _dartScopes.putIfAbsent(key, () {
+      final p = '_ngxd${_dartScopes.length}';
+      if (prefix == null) _dartScopeImports.add("import 'dart:core' as $p;");
+      for (final d in owner.info.directives) {
+        if (d.kind != DartDirectiveKind.import || d.prefix != prefix || !d.uri.startsWith('dart:')) continue;
+        final show = d.show.isEmpty ? '' : ' show ${d.show.join(', ')}';
+        final hide = d.hide.isEmpty ? '' : ' hide ${d.hide.join(', ')}';
+        _dartScopeImports.add("import '${d.uri}' as $p$show$hide;");
+      }
+      return p;
+    });
+    return '$p.$name';
+  }
+
+  bool _isPublicTarget(LibraryNode unit, String name, int offset) {
+    if (!name.startsWith('_') && !name.contains('._')) return true;
+    diagnostics.add(NgxDiagnostic(unit, offset, offset + name.length,
+        "'$name' is private: AngularDart providers can only name public classes and functions "
+        '(ngx generates their factories in a separate library)',
+        code: 'NGX0001'));
+    return false;
+  }
+
+  /// `registerClassFactory` / `registerFunctionFactory` calls for the
+  /// classes and functions named by the AngularDart providers of this
+  /// library (ngcompiler generates their factories in the same way, from
+  /// their constructor and parameter types).
+  List<String> _compatRegistrations() {
+    final scanner = CompatProviderScanner(program);
+    var any = false;
+    for (final d in meta.directives) {
+      if (!d.isCompat) continue;
+      any = true;
+      if (d.providersExpr case final e?) scanner.scan(d.sourceUnit, e);
+      if (d is ComponentMeta) {
+        if (d.viewProvidersExpr case final e?) scanner.scan(d.sourceUnit, e);
+      }
+    }
+    for (final i in meta.injectors) {
+      any = true;
+      scanner.scan(i.unit, i.providers);
+    }
+    final out = <String>[];
+    // AngularDart `@Injectable()` classes of this library.
+    final local = <String>{};
+    for (final i in meta.injectables) {
+      if (!i.isCompat || i.name.startsWith('_')) continue;
+      local.add(i.name);
+      out.add('$_ngxc.registerClassFactory(${i.name}, _${i.name}\$factory);');
+    }
+    if (!any) return out;
+    final targets = scanner.targets;
+    for (final (unit, c) in targets.classes.values) {
+      final owner = unit.partOwner ?? unit;
+      if (owner.uri == lib.uri && local.contains(c.name)) continue;
+      final declaring = scanner.unitOfClass(unit, c);
+      if (!_isPublicTarget(declaring, c.name, c.nameOffset)) continue;
+      final r = compiler._extractor.compatClassDeps(declaring, c, diagnostics);
+      if (r == null) continue;
+      final (ctor, deps) = r;
+      String scoped(String t) => _inScopeOf(declaring, t);
+      final cls = scoped(c.name);
+      out.add('$_ngxc.registerClassFactory($cls, () => $cls${ctor == null ? '' : '.$ctor'}(${_arguments(deps, scoped)}));');
+    }
+    for (final (unit, name, parameters) in targets.functions.values) {
+      if (!_isPublicTarget(unit, name, 0)) continue;
+      final deps = compiler._extractor.compatFunctionDeps(unit, name, parameters, diagnostics);
+      if (deps == null) continue;
+      String scoped(String t) => _inScopeOf(unit, t);
+      final fn = scoped(name);
+      out.add('$_ngxc.registerFunctionFactory($fn, () => $fn(${_arguments(deps, scoped)}));');
+    }
+    // TODO(compat): report provider entries the scanner could not follow
+    // (`targets.unresolved`) once the non-class entries it meets (tokens,
+    // values) are told apart; until then they fail at run time with
+    // "No factory for ...".
+    return out;
+  }
+
+  /// The `providers:` / `viewProviders:` function of a definition.
+  void _emitProviders(DirectiveMeta m, String kind, String source, CodeWriter w) {
+    if (!m.isCompat) {
+      w.line('List<Object> _${m.name}\$$kind() => ngx.flattenProviders($source);');
+      return;
+    }
+    // The factories of the classes and functions they name are registered
+    // by ngxInit.
+    w.block('List<Object> _${m.name}\$$kind()', () {
+      w.line('ngxInit();');
+      w.line('return $_ngxc.compatProviders($source);');
+    });
+  }
+
+  /// `<Name>NgFactory` of AngularDart components and `<name>$Injector` of
+  /// `@GenerateInjector`s (re-exported by the `.template.dart` library).
+  void _emitCompatOutputs(CodeWriter w) {
+    for (final d in meta.directives) {
+      if (d is! ComponentMeta || !d.isCompat || d.name.startsWith('_')) continue;
+      // TODO(compat): ngcompiler also emits `create<Name>Factory<T>()` for
+      // generic components; this factory is instantiated to bounds.
+      w.line('/// The AngularDart factory of [${d.name}].');
+      w.line('const ${d.name}NgFactory = $_ngxc.ComponentFactory<${d.typeName}>(${d.name}NgDef);');
+      w.blank();
+    }
+    for (final i in meta.injectors) {
+      w.line('/// The injector of `@GenerateInjector` [${i.name}].');
+      w.block('$_ngxc.Injector ${i.name}\$Injector($_ngxc.Injector parent)', () {
+        w.line('ngxInit();');
+        w.line('return $_ngxc.generatedInjector(${i.providersSource}, parent);');
+      });
+      w.blank();
+    }
+  }
+
+  /// The `.template.dart` library of an AngularDart-dialect library
+  /// (ngcompiler's output, imported by AngularDart applications for
+  /// `<Name>NgFactory` and `<name>$Injector`), or null when it has none.
+  String? emitTemplateLibrary() {
+    final names = <String>[
+      for (final d in meta.directives)
+        if (d is ComponentMeta && d.isCompat && !d.name.startsWith('_')) '${d.name}NgFactory',
+      for (final i in meta.injectors) '${i.name}\$Injector',
+    ];
+    if (names.isEmpty) return null;
+    final source = Uri.file(lib.path).pathSegments.last;
+    final generated = Uri.file(NgxCompiler.generatedPathFor(lib.path)).pathSegments.last;
+    return (CodeWriter()
+          ..line('// GENERATED CODE - DO NOT MODIFY BY HAND.')
+          ..line('// Generated by the ngx compiler from $source: the AngularDart `.template.dart` library.')
+          ..blank()
+          ..line("export '$generated' show ${names.join(', ')};"))
+        .toString();
   }
 
   String _str(String s) {
@@ -450,6 +745,11 @@ class _LibraryEmitter {
       if (c == 0x27 || c == 0x5C || c == 0x24) b.write(r'\');
       if (c == 0x0A) {
         b.write(r'\n');
+        continue;
+      }
+      if (c == 0x0D) {
+        // CRLF stylesheets and templates.
+        b.write(r'\r');
         continue;
       }
       b.writeCharCode(c);
@@ -564,9 +864,7 @@ class _LibraryEmitter {
     w.line(');');
     _emitSetInput(m, w);
     _emitDebugInfo(m, w);
-    if (m.providersSource != null) {
-      w.line('List<Object> _${m.name}\$providers() => ngx.flattenProviders(${m.providersSource});');
-    }
+    if (m.providersSource case final source?) _emitProviders(m, 'providers', source, w);
   }
 
   /// `debugInfo:` argument of a definition. Guarded by the const dev-mode
@@ -705,12 +1003,8 @@ class _LibraryEmitter {
     w.line(');');
     _emitSetInput(m, w);
     _emitDebugInfo(m, w);
-    if (m.providersSource != null) {
-      w.line('List<Object> _${m.name}\$providers() => ngx.flattenProviders(${m.providersSource});');
-    }
-    if (m.viewProvidersSource != null) {
-      w.line('List<Object> _${m.name}\$viewProviders() => ngx.flattenProviders(${m.viewProvidersSource});');
-    }
+    if (m.providersSource case final source?) _emitProviders(m, 'providers', source, w);
+    if (m.viewProvidersSource case final source?) _emitProviders(m, 'viewProviders', source, w);
   }
 
   /// The component id, computed like Angular's `getComponentId` (see
@@ -722,6 +1016,24 @@ class _LibraryEmitter {
     if (e is PropertyAccess) {
       final parts = e.dottedName?.split('.');
       if (parts != null && parts.length == 2) return (parts[0], parts[1]);
+    }
+    return null;
+  }
+
+  /// The class a `typedef Name = Class<...>;` aliases, or null.
+  Declaration? _typedefTarget(Declaration typedef) {
+    for (final unit in [typedef.library, ...program.partsOf(typedef.library)]) {
+      for (final t in unit.info.typedefs) {
+        if (t.name != typedef.name) continue;
+        final m = RegExp(r'=\s*(?:([A-Za-z_$][\w$]*)\.)?([A-Za-z_$][\w$]*)').firstMatch(unit.source.substring(t.offset, t.end));
+        if (m == null) return null;
+        try {
+          final target = program.resolve(unit, m.group(2)!, prefix: m.group(1));
+          return target?.kind == DeclarationKind.classLike ? target : null;
+        } on ProgramError {
+          return null;
+        }
+      }
     }
     return null;
   }
@@ -762,6 +1074,14 @@ class _LibraryEmitter {
           scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp ??= _generatedPrefixFor(decl.library), sp,
               importExpr: previous != null && identical(previous.meta, p) ? null : direct);
           found = true;
+        }
+      }
+      if (!found && decl.kind == DeclarationKind.typedef) {
+        // `typedef NgFor = NgForOf<Object?>;` names the aliased class.
+        final target = _typedefTarget(decl);
+        if (target != null) {
+          addDecl(target, at, direct);
+          return;
         }
       }
       if (!found && decl.kind == DeclarationKind.variable) {
