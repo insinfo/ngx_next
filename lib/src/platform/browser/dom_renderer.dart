@@ -22,6 +22,10 @@ import '../../core/hydration/hooks.dart' show HydrationHooks;
 import 'browser_hydration_dom.dart';
 import 'browser_debug_node.dart';
 
+/// Whether the program is compiled by dart2wasm, where JS strings and DOM
+/// calls cost more than with dart2js (each crosses the Wasm boundary).
+const bool _isWasm = bool.fromEnvironment('dart.tool.dart2wasm');
+
 /// The browser renderer of an application: the default renderer and the
 /// renderer factory creating the renderers of component views (see
 /// [createRenderer]).
@@ -84,26 +88,43 @@ class DomRenderer extends Renderer {
   Object createText(String value) => document.createTextNode(value);
 
   @override
+  @pragma('dart2js:as:trust')
   void appendChild(Object parent, Object newChild) {
     _templateContent(parent as web.Node).appendChild(newChild as web.Node);
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void insertBefore(Object parent, Object newChild, Object? refChild, [bool isMove = false]) {
     _templateContent(parent as web.Node).insertBefore(newChild as web.Node, refChild as web.Node?);
   }
 
+  /// The node children of [node] go into: its content fragment for a
+  /// `<template>` element (Angular's `isTemplateNode`), else [node].
+  @pragma('dart2js:prefer-inline')
+  @pragma('dart2js:as:trust')
   web.Node _templateContent(web.Node node) {
-    if (node.nodeName == 'TEMPLATE') {
+    if (_isWasm) {
+      // A type test: comparing `nodeName` would convert the JS string.
+      if (node.isA<web.HTMLTemplateElement>()) return (node as web.HTMLTemplateElement).content;
+      return node;
+    }
+    // `'content' in node` first: a property lookup that never calls into
+    // the DOM for the other elements (`<meta>` has a `content` property
+    // too, hence the name check). The constant receiver makes dart2js
+    // compare the name with `===`.
+    if ((node as JSObject).has('content') && 'TEMPLATE' == node.nodeName) {
       return (node as web.HTMLTemplateElement).content;
     }
     return node;
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void removeChild(Object? parent, Object oldChild, [bool requireSynchronousElementRemoval = false]) {
-    final node = oldChild as web.Node;
-    node.parentNode?.removeChild(node);
+    // Angular's `DefaultDomRenderer2.removeChild`: `oldChild.remove()`, a
+    // no-op for detached nodes.
+    (oldChild as _ChildNode).remove();
   }
 
   @override
@@ -117,12 +138,15 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   Object? parentNode(Object node) => (node as web.Node).parentNode;
 
   @override
+  @pragma('dart2js:as:trust')
   Object? nextSibling(Object node) => (node as web.Node).nextSibling;
 
   @override
+  @pragma('dart2js:as:trust')
   void setAttribute(Object el, String name, String value, [String? namespace]) {
     final e = el as web.Element;
     if (namespace != null) {
@@ -138,6 +162,7 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void removeAttribute(Object el, String name, [String? namespace]) {
     final e = el as web.Element;
     if (namespace != null) {
@@ -153,12 +178,15 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void addClass(Object el, String name) => (el as web.Element).classList.add(name);
 
   @override
+  @pragma('dart2js:as:trust')
   void removeClass(Object el, String name) => (el as web.Element).classList.remove(name);
 
   @override
+  @pragma('dart2js:as:trust')
   void setStyle(Object el, String style, String value, [int flags = 0]) {
     final s = (el as web.HTMLElement).style;
     final isVariable = style.startsWith('--');
@@ -171,6 +199,7 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void removeStyle(Object el, String style, [int flags = 0]) {
     if (style.startsWith('--')) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
     (el as web.HTMLElement).style.removeProperty(style);
@@ -192,6 +221,7 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void setValue(Object node, String value) => (node as web.Node).nodeValue = value;
 
   @override
@@ -202,12 +232,14 @@ class DomRenderer extends Renderer {
     // Like Zone.js' patched addEventListener: the listener runs in the zone
     // that registered it (the Angular zone, as an event task).
     callback = bindEventListenerToZone(callback);
-    final web.EventTarget t = switch (target) {
-      'window' => web.window,
-      'document' => document,
-      'body' => document.body!,
-      _ => target as web.EventTarget,
-    };
+    final web.EventTarget t = target is String
+        ? switch (target) {
+            'window' => web.window,
+            'document' => document,
+            'body' => document.body!,
+            _ => target as web.EventTarget,
+          }
+        : target as web.EventTarget;
     final key = parseKeyEventName(eventName);
     final JSFunction listener;
     final String domEvent;
@@ -226,6 +258,7 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  @pragma('dart2js:as:trust')
   void clearChildren(Object el) => (el as web.Node).textContent = '';
 
 }
@@ -558,4 +591,10 @@ class BrowserElementHandle extends BrowserEventTarget implements ElementHandle {
   void _call(String method) {
     if (_js.has(method)) _js.callMethod<JSAny?>(method.toJS);
   }
+}
+
+/// A node that can be removed from its parent (the DOM `ChildNode` mixin of
+/// elements, text and comment nodes, the nodes views are made of).
+extension type _ChildNode._(JSObject _) implements JSObject {
+  external void remove();
 }

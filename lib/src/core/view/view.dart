@@ -179,7 +179,10 @@ abstract class View implements ViewRef, DestroyRef {
   View? parentView;
 
   int _flags;
-  ReactiveViewConsumer? _consumer;
+
+  /// The reactive consumer of the template, once a refresh read a signal
+  /// (see [_borrowConsumer]).
+  _ViewConsumer? _consumer;
 
   /// Child containers (anchors of @if/@for/@switch/@defer/ng-template/
   /// ViewContainerRef), in template order.
@@ -371,7 +374,19 @@ abstract class View implements ViewRef, DestroyRef {
   /// The error handler for this view tree.
   ErrorHandler? get errorHandler => parentView?.errorHandler;
 
-  ChangeDetectionScheduler? get scheduler => parentView?.scheduler;
+  /// The change detection scheduler of the application this view belongs
+  /// to (Angular's `LView[ENVIRONMENT].changeDetectionScheduler`), resolved
+  /// once through [resolveScheduler]: dirty marking and view insertion
+  /// notify it, and walking the view tree for it each time costs
+  /// O(depth).
+  ChangeDetectionScheduler? get scheduler => _scheduler ??= resolveScheduler();
+
+  /// Only a found scheduler is cached: a view created outside an
+  /// application may get one when it is attached.
+  ChangeDetectionScheduler? _scheduler;
+
+  /// Looks the scheduler up in the view tree (see [scheduler]).
+  ChangeDetectionScheduler? resolveScheduler() => parentView?.scheduler;
 
   // ----- flags -----
 
@@ -466,13 +481,13 @@ abstract class View implements ViewRef, DestroyRef {
     final prevRefreshing = _isRefreshingViews;
     _isRefreshingViews = true;
     renderer.begin();
-    ReactiveViewConsumer? consumer;
+    _ViewConsumer? consumer;
     ReactiveNode? prevConsumer;
     try {
       // The view's reactive consumer tracks the template and host bindings
       // (Angular's consumerBeforeComputation/AfterComputation around the
       // body of refreshView). Hooks and input writes run untracked.
-      consumer = _consumer ??= ReactiveViewConsumer(_onConsumerDirty);
+      consumer = _consumer ?? _borrowConsumer(this);
       prevConsumer = consumer.enter();
       if (ngDevModeEnabled && profilerEnabled) {
         _profiledUpdateView();
@@ -530,7 +545,10 @@ abstract class View implements ViewRef, DestroyRef {
       // `onError`) of the view tree; rethrown when there is none.
       handleViewError(this, e, st, shouldMarkAncestorsForTraversal: !isInCheckNoChangesPass);
     } finally {
-      consumer?.leave(prevConsumer);
+      if (consumer != null) {
+        consumer.leave(prevConsumer);
+        _maybeReturnConsumer(consumer);
+      }
       _isRefreshingViews = prevRefreshing;
       renderer.end();
     }
@@ -795,6 +813,47 @@ abstract class View implements ViewRef, DestroyRef {
       _directives = null;
     }
   }
+}
+
+/// The reactive consumer a view refreshes in (Angular's
+/// `REACTIVE_LVIEW_CONSUMER_NODE`). Views get one from a pool for each
+/// refresh and keep it only when a signal is read
+/// ([consumerOnSignalRead]): most views read none, and allocating and
+/// tracking a consumer for each of them (each row of a list...) is costly.
+final class _ViewConsumer extends ReactiveViewConsumer {
+  _ViewConsumer() : super(_noDirtyCallback);
+
+  /// The view refreshing in this consumer, or the view that owns it.
+  View? view;
+
+  static void _noDirtyCallback() {}
+
+  @override
+  void consumerMarkedDirty() => view?._onConsumerDirty();
+
+  @override
+  void consumerOnSignalRead(ReactiveNode producer) => view!._consumer = this;
+}
+
+/// Free consumers (Angular's `freeConsumers`).
+final List<_ViewConsumer> _freeConsumers = [];
+
+/// Port of `getOrBorrowReactiveLViewConsumer`'s borrowing.
+_ViewConsumer _borrowConsumer(View view) {
+  final consumer = _freeConsumers.isEmpty ? _ViewConsumer() : _freeConsumers.removeLast();
+  consumer.view = view;
+  return consumer;
+}
+
+/// Port of `maybeReturnReactiveLViewConsumer`: [consumer] goes back to the
+/// pool unless a signal read committed it to its view. A consumer that read
+/// nothing has no producers. A committed consumer destroyed with its view
+/// during the refresh is dropped.
+void _maybeReturnConsumer(_ViewConsumer consumer) {
+  final view = consumer.view!;
+  if (identical(view._consumer, consumer) || consumer.isDestroyed) return;
+  consumer.view = null;
+  _freeConsumers.add(consumer);
 }
 
 /// Port of `markAncestorsForTraversal`: flags all ancestors so a targeted
@@ -1305,7 +1364,7 @@ abstract class ComponentView<C> extends View {
   ErrorHandler? get errorHandler => ref.errorHandler ?? super.errorHandler;
 
   @override
-  ChangeDetectionScheduler? get scheduler => ref.scheduler ?? super.scheduler;
+  ChangeDetectionScheduler? resolveScheduler() => ref.scheduler ?? super.resolveScheduler();
 
   @override
   List<Object> get rootNodes => [hostElement];
@@ -1364,6 +1423,93 @@ Iterable<Object> viewNativeNodes(View view) sync* {
   for (final n in view.rootNodes) {
     yield* collectNativeNodes(viewRootItem(view, n));
   }
+}
+
+// Allocation-free walks of the native nodes of a view, in the order of
+// [viewNativeNodes], for the hot paths of view insertion and removal (the
+// generators above allocate an iterator per level).
+
+/// Inserts the native nodes of [view] into [parent] before [before], with
+/// [renderer] (the `isMove` insertion of Angular's `addViewToDOM`).
+void _insertViewNativeNodes(View view, Renderer renderer, Object parent, Object? before) {
+  final roots = view.rootNodes;
+  final containers = view._containers;
+  for (var i = 0; i < roots.length; i++) {
+    final item = containers == null ? roots[i] : viewRootItem(view, roots[i]);
+    _insertItemNativeNodes(item, renderer, parent, before);
+  }
+}
+
+void _insertItemNativeNodes(Object item, Renderer renderer, Object parent, Object? before) {
+  if (item is ViewContainer) {
+    final views = item.views;
+    for (var i = 0; i < views.length; i++) {
+      _insertViewNativeNodes(views[i], renderer, parent, before);
+    }
+    renderer.insertBefore(parent, item.anchor, before, true);
+  } else if (item is DynamicNodeGroup) {
+    for (final native in item.nativeNodes) {
+      renderer.insertBefore(parent, native, before, true);
+    }
+  } else {
+    renderer.insertBefore(parent, item, before, true);
+  }
+}
+
+/// Removes the native nodes of [view] from the DOM with [renderer].
+void _removeViewNativeNodes(View view, Renderer renderer) {
+  final roots = view.rootNodes;
+  final containers = view._containers;
+  for (var i = 0; i < roots.length; i++) {
+    final item = containers == null ? roots[i] : viewRootItem(view, roots[i]);
+    _removeItemNativeNodes(item, renderer);
+  }
+}
+
+void _removeItemNativeNodes(Object item, Renderer renderer) {
+  if (item is ViewContainer) {
+    final views = item.views;
+    for (var i = 0; i < views.length; i++) {
+      _removeViewNativeNodes(views[i], renderer);
+    }
+    _removeNativeNode(item.anchor, renderer);
+  } else if (item is DynamicNodeGroup) {
+    for (final native in item.nativeNodes) {
+      _removeNativeNode(native, renderer);
+    }
+  } else {
+    _removeNativeNode(item, renderer);
+  }
+}
+
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+// Angular's `nativeRemoveNode` passes no parent either.
+void _removeNativeNode(Object native, Renderer renderer) => renderer.removeChild(null, native);
+
+/// The first native node of [view] (in DOM order), or null when it has none.
+Object? _firstViewNativeNode(View view) {
+  final roots = view.rootNodes;
+  final containers = view._containers;
+  for (var i = 0; i < roots.length; i++) {
+    final item = containers == null ? roots[i] : viewRootItem(view, roots[i]);
+    final first = _firstItemNativeNode(item);
+    if (first != null) return first;
+  }
+  return null;
+}
+
+Object? _firstItemNativeNode(Object item) {
+  if (item is ViewContainer) {
+    final views = item.views;
+    for (var i = 0; i < views.length; i++) {
+      final first = _firstViewNativeNode(views[i]);
+      if (first != null) return first;
+    }
+    return item.anchor;
+  }
+  if (item is DynamicNodeGroup) return item.nativeNodes.firstOrNull;
+  return item;
 }
 
 /// The root item [node] of [view] as a projectable item: the container of
@@ -2221,7 +2367,7 @@ abstract class EmbeddedView<P extends View> extends View {
   ErrorHandler? get errorHandler => declaration.errorHandler;
 
   @override
-  ChangeDetectionScheduler? get scheduler => declaration.scheduler;
+  ChangeDetectionScheduler? resolveScheduler() => declaration.scheduler;
 
   @override
   Object? get declarationComponent => declaration.declarationComponent;
@@ -2274,7 +2420,11 @@ class ViewContainer {
     final hydrated = hydration != null && hydration.takeHydrated(view);
     view.parentView = hostView;
     view.container = this;
-    views.insert(i, view);
+    if (i == views.length) {
+      views.add(view);
+    } else {
+      views.insert(i, view);
+    }
     if (!hydrated) _insertNodes(view, i);
     _queriesChanged(view);
     if (!_isRefreshingViews) {
@@ -2291,27 +2441,19 @@ class ViewContainer {
   void _insertNodes(View view, int index) {
     final parent = renderer.parentNode(anchor);
     if (parent == null) return; // not rendered (e.g. unprojected content)
-    final before = index + 1 < views.length ? _firstNode(views[index + 1]) ?? anchor : anchor;
+    final before = index + 1 < views.length ? _firstViewNativeNode(views[index + 1]) ?? anchor : anchor;
     // The view's own renderer (Angular's `lView[RENDERER]` in
     // `addViewToDOM`), which is the one its animations are registered with.
-    final viewRenderer = view.renderer;
-    for (final native in viewNativeNodes(view)) {
-      viewRenderer.insertBefore(parent, native, before, true);
-    }
+    _insertViewNativeNodes(view, view.renderer, parent, before);
     viewNodeAnimations?.viewInserted(view);
   }
-
-  Object? _firstNode(View v) => viewNativeNodes(v).firstOrNull;
 
   void _removeNodes(View view) {
     // Leave animations defer the removal (Angular's `runLeaveAnimations
     // WithCallback` in `applyToElementOrContainer`).
     final animations = viewNodeAnimations;
     if (animations != null) return animations.removeViewNodes(view);
-    final viewRenderer = view.renderer;
-    for (final native in viewNativeNodes(view)) {
-      viewRenderer.removeChild(viewRenderer.parentNode(native), native);
-    }
+    _removeViewNativeNodes(view, view.renderer);
   }
 
   void move(View view, int newIndex) {
