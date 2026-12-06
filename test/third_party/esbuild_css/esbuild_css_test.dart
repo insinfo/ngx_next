@@ -170,6 +170,61 @@ void main() {
           isTrue);
     });
 
+    // Expectations of esbuild 0.28.2 (`buildSync` with bundle, external
+    // `*`, `sourcemap: 'external'`, sourcefile `x.css`).
+    const prefixed = '@charset "utf-8";\n@import "a.css";\n@layer x;\na { color: red }\n';
+    test('not minified: the bundler file comment; mappings shifted past the prefix', () {
+      final dev = minifyCss(
+          prefixed,
+          const CssMinifyOptions(
+              minifySyntax: false, minifyWhitespace: false, sourceMap: true, fileComment: 'x.css'));
+      expect(dev.css, '@charset "UTF-8";\n@import "a.css";\n\n/* x.css */\n@layer x;\na {\n  color: red;\n}\n');
+      expect(dev.mappings, ';;;;AAEA;AACA;AAAI,SAAO;AAAI;');
+      final legal = minifyCss(
+          '/*! L */\n.a {\n  color: #ff0000;\n}\n\n.b .c { margin: 0 0 0 0 }\n',
+          const CssMinifyOptions(
+              minifySyntax: false, minifyWhitespace: false, sourceMap: true, fileComment: 'x.css'));
+      expect(legal.css, '/* x.css */\n.a {\n  color: #ff0000;\n}\n.b .c {\n  margin: 0 0 0 0;\n}\n/*! L */\n');
+      expect(legal.mappings, ';AACA,CAAC;AACC,SAAO;AACT;AAEA,CAAC,EAAE,CAAC;AAAI,UAAQ,EAAE,EAAE,EAAE;AAAE;');
+      final empty = minifyCss(
+          '', const CssMinifyOptions(minifySyntax: false, minifyWhitespace: false, sourceMap: true, fileComment: 'x.css'));
+      expect((empty.css, empty.mappings), ('/* x.css */\n', ''));
+    });
+
+    test('minified: mappings shifted by the columns of the prefix', () {
+      final min = minifyCss(prefixed, const CssMinifyOptions(sourceMap: true, fileComment: 'x.css'));
+      expect(min.css, '@charset "UTF-8";@import"a.css";@layer x;a{color:red}\n');
+      expect(min.mappings, 'gCAEA,SACA,EAAI,MAAO,GAAI');
+    });
+
+    test('shiftMappings', () {
+      expect(shiftMappings('AAAA,CAAC;AACA', 0, 0), 'AAAA,CAAC;AACA');
+      expect(shiftMappings('AAAA,CAAC;AACA', 2, 0), ';;AAAA,CAAC;AACA');
+      // The first segment's column only: later ones are relative to it.
+      expect(shiftMappings('AAAA,CAAC;AACA', 1, 33), ';iCAAA,CAAC;AACA');
+      expect(shiftMappings(';AAAA', 0, 5), ';AAAA');
+    });
+
+    test('the sourceMappingURL comment loads an input map', () {
+      String? requested;
+      final result = minifyCss(
+          'a {\n  color: red;\n}\n/*# sourceMappingURL=a.css.map */\n',
+          CssMinifyOptions(
+              sourceMap: true,
+              loadSourceMap: (url) {
+                requested = url;
+                return InputSourceMap.parse(jsonEncode({
+                  'version': 3,
+                  'sources': ['a.scss'],
+                  'names': <String>[],
+                  'mappings': 'AAAA;EAAE',
+                }));
+              }));
+      expect(requested, 'a.css.map');
+      expect(result.inputSourceMap!.sources, ['a.scss']);
+      expect(result.css, 'a{color:red}\n');
+    });
+
     test('sourceMapJson', () {
       expect(
           sourceMapJson(

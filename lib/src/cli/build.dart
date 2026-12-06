@@ -180,6 +180,7 @@ class Builder {
       options: options.styles,
       workspaceRoot: options.root.path,
       packageResolver: (uri) => _packages.resolve(uri),
+      packageUrlFor: (uri) => _packages.canonicalize(uri),
       readFile: (path) => _program.readFile(path));
   List<CompileTimeTranslator> _translators = const [];
 
@@ -608,10 +609,12 @@ class Builder {
         continue;
       }
       final cached = _styleOutputs[source];
-      if (cached != null && changed != null && _reuseGlobalStyle(source, output, cached, changed, stats)) continue;
-      _dirty = true;
-      stats.compiledStylesheets.add(source);
-      _styleOutputs[source] = _compileGlobalStyle(source, output, stats);
+      if (cached == null || changed == null || !_reuseGlobalStyle(source, output, cached, changed, stats)) {
+        _dirty = true;
+        stats.compiledStylesheets.add(source);
+        _styleOutputs[source] = _compileGlobalStyle(source, output, stats);
+      }
+      if (_styleOutputs[source]!.map != null) outputs.add(sourceMapPathFor(output));
     }
     for (final source in [..._styleOutputs.keys]) {
       if (sources.contains(source)) continue;
@@ -632,11 +635,18 @@ class Builder {
       if (record == null) return false;
       final current = _verify(output, record);
       if (current == null) return false;
+      final mapRecord = o.map;
+      final currentMap = mapRecord == null ? null : _verify(sourceMapPathFor(output), mapRecord);
+      if (mapRecord != null && currentMap == null) return false;
       if (!identical(current, record)) {
         o.generated = current;
         _dirty = true;
       }
-      stats.unchangedFiles++;
+      if (!identical(currentMap, mapRecord)) {
+        o.map = currentMap;
+        _dirty = true;
+      }
+      stats.unchangedFiles += mapRecord == null ? 1 : 2;
     }
     stats.styleDiagnostics.addAll(diagnostics);
     return true;
@@ -661,16 +671,28 @@ class Builder {
   /// Compiles the global stylesheet [source] and writes its CSS to [output].
   StyleOutput _compileGlobalStyle(String source, String output, BuildStats stats) {
     final text = _program.readFile(source) ?? '';
-    final result = _stylesheets.compileFile(source, text);
+    final result = _stylesheets.compileFile(source, text, global: true);
     final diagnostics = [
       for (final d in result.diagnostics)
         d.path != null ? d : StylesheetDiagnostic(d.message, isError: d.isError, path: source, text: text),
     ];
     FileRecord? generated;
+    FileRecord? map;
     if (result.css case final css?) {
-      generated = _writeGeneratedCss(output, generatedCss(source, css), stats);
+      // A source map next to the CSS file (`styles.css.map`), linked unless
+      // hidden (the CLI's global styles bundle uses esbuild's `linked` /
+      // `external` source maps).
+      final sourceMap = result.sourceMap;
+      final mapPath = sourceMapPathFor(output);
+      final linked = sourceMap != null && !options.styles.sourceMapHidden;
+      generated = _writeGeneratedCss(
+          output, generatedCss(source, linked ? '$css${linkedSourceMapComment(_basename(mapPath))}' : css), stats);
       // Not recorded: the output is not reused while the file stays.
-      if (generated == null) diagnostics.add(handWrittenCss(source, text, output));
+      if (generated == null) {
+        diagnostics.add(handWrittenCss(source, text, output));
+      } else if (sourceMap != null) {
+        map = _writeIfChanged(mapPath, utf8.encode(generatedSourceMap(sourceMap)), stats);
+      }
     }
     stats.styleDiagnostics.addAll(diagnostics);
     return StyleOutput(
@@ -682,6 +704,7 @@ class Builder {
               d.text == null ? null : Fingerprint.ofString(d.text!)),
       ],
       {source, ...result.inputs},
+      map,
     )..restored = diagnostics;
   }
 
@@ -699,6 +722,20 @@ class Builder {
         stats.unchangedFiles++;
         return FileRecord(_millis(st), st.size, Fingerprint.ofBytes(bytes));
       }
+    }
+    return _writeIfChanged(path, bytes, stats);
+  }
+
+  static String _basename(String path) => path.substring(path.lastIndexOf(RegExp(r'[/\\]')) + 1);
+
+  /// Writes [bytes] to [path] unless the file already has them; returns the
+  /// file as written.
+  static FileRecord _writeIfChanged(String path, Uint8List bytes, BuildStats stats) {
+    final out = File(path);
+    final st = out.statSync();
+    if (st.type == FileSystemEntityType.file && st.size == bytes.length && _sameBytes(out.readAsBytesSync(), bytes)) {
+      stats.unchangedFiles++;
+      return FileRecord(_millis(st), st.size, Fingerprint.ofBytes(bytes));
     }
     out.writeAsBytesSync(bytes);
     stats.writtenFiles++;

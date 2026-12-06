@@ -40,6 +40,37 @@ void encodeVLQ(StringBuffer out, int value) {
   }
 }
 
+/// Shifts [mappings] (a chunk's VLQ mappings) to start at generated
+/// [line] / [column] of the output, as esbuild's `AppendSourceMapChunk` does
+/// for a chunk printed after other output (only the first segment's column
+/// is relative to the start of its line; later lines are unaffected).
+String shiftMappings(String mappings, int line, int column) {
+  final out = StringBuffer();
+  for (var i = 0; i < line; i++) {
+    out.write(';');
+  }
+  if (column == 0 || mappings.isEmpty || mappings.codeUnitAt(0) == 0x3B) {
+    out.write(mappings);
+    return out.toString();
+  }
+  // Decode the first segment's generated column.
+  var current = 0;
+  var shift = 0;
+  var result = 0;
+  while (true) {
+    final c = mappings.codeUnitAt(current++);
+    final digit = _base64Values[c];
+    result |= (digit & 31) << shift;
+    shift += 5;
+    if ((digit & 32) == 0) break;
+  }
+  final negate = (result & 1) != 0;
+  result >>= 1;
+  encodeVLQ(out, (negate ? -result : result) + column);
+  out.write(mappings.substring(current));
+  return out.toString();
+}
+
 /// One decoded mapping (esbuild `sourcemap.Mapping`).
 final class Mapping {
   const Mapping(this.generatedLine, this.generatedColumn, this.sourceIndex,

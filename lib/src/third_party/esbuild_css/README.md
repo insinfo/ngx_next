@@ -4,7 +4,8 @@ Origin: [esbuild](https://github.com/evanw/esbuild) version **0.28.2** (the
 version used by the Angular 22 CLI to minify stylesheets), by Evan Wallace,
 under the MIT license in [LICENSE](LICENSE). The ngx_next-facing API is
 [`minify.dart`](minify.dart) (`minifyCss`, `sourceMapJson`); the compiler uses
-it through `lib/src/compiler/styles/css_optimizer.dart`.
+it through `lib/src/compiler/styles/stylesheet_compiler.dart` (see
+`StyleOptions.minify` and `StyleOptions.sourceMap`).
 
 ## Layout
 
@@ -19,7 +20,7 @@ it through `lib/src/compiler/styles/css_optimizer.dart`.
 | `reduce_calc.dart` | `css_reduce_calc.go` |
 | `printer.dart` | `internal/css_printer/css_printer.go` |
 | `source_map.dart` | `internal/sourcemap/sourcemap.go` (`ChunkBuilder`, VLQ), `internal/js_parser/sourcemap_parser.go` |
-| `minify.dart` | the CSS parts of `internal/linker/linker.go` (`generateChunkCSS`, legal comments) |
+| `minify.dart` | the CSS parts of `internal/linker/linker.go` (`generateChunkCSS`: `@charset`/`@import` hoisting, file comments, legal comments, chunk source map offsets) and `internal/bundler/bundler.go` (`extractSourceMapFromComment`, through a callback) |
 | `go_fmt.dart`, `go_math.dart` | Go's `%.Nf` (ties to even) and `math.Cbrt` |
 
 The control flow follows the Go sources function by function so upstream

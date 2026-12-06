@@ -285,13 +285,11 @@ int hashCombine(int seed, int hash) =>
     (seed ^ ((hash + 0x9e3779b9 + (seed << 6) + (seed >> 2)) & 0xFFFFFFFF)) &
     0xFFFFFFFF;
 
-int hashCombineString(int seed, String text) {
-  seed = hashCombine(seed, text.length);
-  for (var i = 0; i < text.length; i++) {
-    seed = hashCombine(seed, text.codeUnitAt(i));
-  }
-  return seed;
-}
+/// esbuild's `HashCombineString`, on Dart's string hash (computed natively
+/// and cached by the VM): hashes only bucket rules for duplicate detection,
+/// which compares them for equality, so the hash function does not change
+/// the output.
+int hashCombineString(int seed, String text) => hashCombine(hashCombine(seed, text.length), text.hashCode & 0xFFFFFFFF);
 
 int hashTokens(int hash, List<Token> tokens) {
   hash = hashCombine(hash, tokens.length);
@@ -340,6 +338,23 @@ bool _equalFoldAscii(String a, String b) => equalFold(a, b);
 /// Go `strings.EqualFold` (Unicode simple case folding).
 bool equalFold(String a, String b) {
   if (identical(a, b)) return true;
+  // ASCII fast path.
+  final n = a.length < b.length ? a.length : b.length;
+  var i = 0;
+  for (; i < n; i++) {
+    final ca = a.codeUnitAt(i);
+    final cb = b.codeUnitAt(i);
+    if (ca >= 0x80 || cb >= 0x80) break;
+    if (ca == cb) continue;
+    final la = (ca >= 0x41 && ca <= 0x5A) ? ca + 32 : ca;
+    final lb = (cb >= 0x41 && cb <= 0x5A) ? cb + 32 : cb;
+    if (la != lb) return false;
+  }
+  if (i == a.length && i == b.length) return true;
+  return _equalFoldRunes(i == 0 ? a : a.substring(i), i == 0 ? b : b.substring(i));
+}
+
+bool _equalFoldRunes(String a, String b) {
   final ar = a.runes.iterator;
   final br = b.runes.iterator;
   while (true) {
