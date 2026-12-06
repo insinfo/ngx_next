@@ -410,10 +410,13 @@ class _LibraryEmitter {
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
       ..line("import '${Uri.file(lib.path).pathSegments.last}';");
     // Copy the source library's imports verbatim so every type and token
-    // written by the user resolves identically in generated code.
+    // written by the user resolves identically in generated code. Their
+    // metadata is not: without a `library` directive, the annotations of the
+    // first import are the library's (`@TestOn(...)`).
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.import) continue;
-      out.line(lib.source.substring(d.offset, d.end).trim());
+      final start = d.annotations.isEmpty ? d.offset : d.annotations.last.end;
+      out.line(lib.source.substring(start, d.end).trim());
     }
     final gen = _generatedImports.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     for (final g in gen) {
