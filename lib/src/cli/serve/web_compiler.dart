@@ -22,13 +22,13 @@ class DartSdk {
   static DartSdk detect({String? override}) {
     if (override != null) {
       final sdk = DartSdk(override);
-      if (!sdk.isValid) throw StateError('ngx serve: "$override" is not a Dart SDK (no lib/_internal).');
+      if (!sdk.isValid) throw StateError('ngx: "$override" is not a Dart SDK (no lib/_internal).');
       return sdk;
     }
     final exe = File(Platform.resolvedExecutable);
     final sdk = DartSdk(exe.parent.parent.path);
     if (sdk.isValid) return sdk;
-    throw StateError('ngx serve: cannot locate the Dart SDK from ${exe.path}; pass --dart-sdk <dir>.');
+    throw StateError('ngx: cannot locate the Dart SDK from ${exe.path}; pass --dart-sdk <dir>.');
   }
 
   bool get isValid => Directory(internal).existsSync() && Directory(_path('bin/snapshots')).existsSync();

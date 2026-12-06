@@ -61,6 +61,12 @@ abstract class ExpressionScope {
   /// Reports a diagnostic for an unsupported construct.
   void error(String message, e.AST ast);
 
+  /// [code] annotated with the template source span [start, end) (template
+  /// offsets) it is generated from, so that Dart diagnostics in it map back
+  /// to the template (see `ngx/source_spans.dart`); [code] itself when spans
+  /// are not recorded.
+  String withSourceSpan(String code, int start, int end) => code;
+
   /// Whether reads may be narrowed in this scope (see [narrow]); false
   /// skips the narrowing lookups.
   bool get narrows => false;
@@ -177,7 +183,18 @@ class ExpressionTranslator extends e.AstVisitor {
   /// Interpolation → Dart string expression.
   String interpolation(e.Interpolation ast) => _interpolation(ast);
 
-  _Code _v(e.AST ast) => ast.visit(this) as _Code;
+  /// Translates [ast], annotated with its template span.
+  _Code _v(e.AST ast) {
+    final c = ast.visit(this) as _Code;
+    final span = ast.sourceSpan;
+    if (span.end <= span.start) return c;
+    final code = scope.withSourceSpan(c.code, span.start, span.end);
+    return identical(code, c.code) ? c : _Code(code, isBool: c.isBool);
+  }
+
+  /// The member name of [ast] annotated with its span (Dart reports unknown
+  /// members and null-unsafe accesses at the name).
+  String _name(String name, e.ASTWithName ast) => scope.withSourceSpan(name, ast.nameSpan.start, ast.nameSpan.end);
 
   String _cond(e.AST ast) {
     final inner = _unwrap(ast);
@@ -425,10 +442,10 @@ class ExpressionTranslator extends e.AstVisitor {
         if (tearOff != null) return _Code(tearOff);
       }
       final type = scope.memberType(ast.name);
-      return _narrowed(ast, _Code('${scope.contextExpr}.${ast.name}', isBool: type == 'bool'));
+      return _narrowed(ast, _Code('${scope.contextExpr}.${_name(ast.name, ast)}', isBool: type == 'bool'));
     }
     final recv = _v(ast.receiver).code;
-    return _narrowed(ast, _Code('$recv.${ast.name}', isBool: _knownBoolProperty(ast.name)));
+    return _narrowed(ast, _Code('$recv.${_name(ast.name, ast)}', isBool: _knownBoolProperty(ast.name)));
   }
 
   bool _knownBoolProperty(String name) =>
@@ -436,7 +453,7 @@ class ExpressionTranslator extends e.AstVisitor {
 
   @override
   dynamic visitSafePropertyRead(e.SafePropertyRead ast, dynamic context) {
-    return _narrowed(ast, _Code('${_vNullChecked(ast.receiver).code}?.${ast.name}'));
+    return _narrowed(ast, _Code('${_vNullChecked(ast.receiver).code}?.${_name(ast.name, ast)}'));
   }
 
   @override
