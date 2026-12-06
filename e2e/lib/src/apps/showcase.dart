@@ -9,10 +9,6 @@ final showcase = AppSpec(
   knownAngularDifferences: [
     KnownDifference(RegExp('.'), RegExp(r'^\s*"(\[b, c, d\]|b,c,d) · hello"$'),
         'interpolating a List uses Dart\'s toString ("[b, c, d]"), Angular JavaScript\'s ("b,c,d")'),
-    KnownDifference(RegExp('.'), RegExp(r'^\s*(<b>|"slotted")$'),
-        'content of a ShadowDom component without <ng-content> is dropped instead of staying in the host '
-        'element for its native <slot> (test/core/shadow_dom/shadow_dom_content_test.dart)',
-        bug: true),
   ],
   knownVariantDifferences: [
     KnownVariantDifference(Mode.ssr, RegExp('.'), 0.002,
