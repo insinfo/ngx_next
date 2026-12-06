@@ -166,6 +166,56 @@ class StaticQueries implements OnInit {
   }
 }
 
+// ----- visibility -----
+
+@Directive(selector: '[needs-parent]')
+class NeedsParent {
+  NeedsParent(@Optional() this.local, @Optional() this.all, this.injector);
+
+  final LocalParent? local;
+  final AllParent? all;
+  final Injector injector;
+}
+
+@Component(selector: 'local-parent', template: '<i needs-parent></i>', directives: [NeedsParent])
+class LocalParent {
+  @ViewChild(NeedsParent)
+  NeedsParent? inView;
+}
+
+@Component(
+  selector: 'all-parent',
+  template: '<i needs-parent></i>',
+  directives: [NeedsParent],
+  visibility: Visibility.all,
+)
+class AllParent {
+  @ViewChild(NeedsParent)
+  NeedsParent? inView;
+}
+
+@Component(
+  selector: 'visibility-comp',
+  template: '''
+    <local-parent id="a" needs-parent>
+      <b needs-parent></b>
+      <template [ngIf]="true"><u needs-parent></u></template>
+    </local-parent>
+    <all-parent><b needs-parent></b></all-parent>
+  ''',
+  directives: [NgIf, NeedsParent, LocalParent, AllParent],
+)
+class VisibilityComp {
+  @ViewChildren(NeedsParent)
+  List<NeedsParent>? needs;
+
+  @ViewChild(LocalParent)
+  LocalParent? local;
+
+  @ViewChild(AllParent)
+  AllParent? all;
+}
+
 // ----- dependency injection -----
 
 const appName = OpaqueToken<String>('appName');
@@ -401,6 +451,26 @@ void main() {
       expect(c.nested, isNull);
       expect(readers[1].marker, isNull);
       expect(c.tpl, isNotNull);
+    });
+  });
+
+  group('visibility', () {
+    test('Visibility.local directives are injectable by their template only', () {
+      final f = TestBed.createComponent(VisibilityCompNgDef)..detectChanges();
+      final c = f.componentInstance;
+      // [needs-parent] on the host, in its content, and in an embedded view
+      // of the same template.
+      final [onHost, inContent, inTemplate, inAllContent] = c.needs!;
+      expect(onHost.local, same(c.local));
+      expect(inContent.local, same(c.local));
+      expect(inTemplate.local, same(c.local));
+      expect(inAllContent.all, same(c.all));
+      // From the component's own view (another template).
+      expect(c.local!.inView!.local, isNull);
+      expect(c.all!.inView!.all, same(c.all));
+      // Through an Injector.
+      expect(inContent.injector.get(LocalParent, null), isNull);
+      expect(inAllContent.injector.get(AllParent, null), same(c.all));
     });
   });
 

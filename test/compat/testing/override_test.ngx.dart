@@ -78,7 +78,7 @@ final class _TestViewComponentView extends ngx.ComponentView<TestViewComponent> 
     final e0 = nr.createElement('view-comp');
     r.setAttribute(e0, 'override', '');
     nr.appendChild(host, e0);
-    _cmp2 = ngx.ComponentRef.create(ViewComponentNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true, registerDirectives: (i) { i.registerDirectiveFactory(OverrideDirective, OverrideDirectiveNgDef.factory, OverrideDirectiveNgDef); }, attributes: const {'override': ''}, nodeProviders: _np1);
+    _cmp2 = ngx.ComponentRef.create(ViewComponentNgDef, renderer: r, hostElement: e0, parentInjector: injector, parentView: this, deferView: true, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{ViewComponent, OverrideDirective}; i.registerDirectiveFactory(OverrideDirective, OverrideDirectiveNgDef.factory, OverrideDirectiveNgDef); }, attributes: const {'override': ''}, nodeProviders: _np1);
     addComponent(_cmp2);
     _d3 = _cmp2.injector.directive<OverrideDirective>(OverrideDirective);
     _cmp2.renderView();
