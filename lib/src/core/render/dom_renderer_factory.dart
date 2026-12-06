@@ -15,6 +15,7 @@
 import '../animation/longest_animation.dart' show allLeavingAnimations;
 import '../application_ref.dart' show APP_ID, CSP_NONCE, PLATFORM_ID;
 import '../di/injector.dart';
+import '../hydration/hooks.dart' show HydrationHooks;
 import '../metadata.dart' show ViewEncapsulation;
 import '../view/view.dart' show ngDevModeEnabled;
 import 'renderer.dart';
@@ -180,6 +181,10 @@ abstract class DomRendererFactory {
 
   final bool _defaultServerMode;
   Injector? _injector;
+
+  /// The hydration runtime of the application (see `Renderer.hydration`),
+  /// shared by every renderer of this factory.
+  HydrationHooks? hydration;
   final Map<String, _TypeRenderer> _rendererByCompId = {};
 
   // Configuration, resolved lazily (the CSP nonce factory reads the DOM).

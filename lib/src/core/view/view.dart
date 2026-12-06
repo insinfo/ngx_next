@@ -233,6 +233,17 @@ abstract class View implements ViewRef, DestroyRef {
   /// element of this view), for `ViewContainerRef` injection on elements
   /// (Angular creates an LContainer on demand in `createContainerRef`).
   ViewContainer createElementContainer(Object element) {
+    final hydration = renderer.hydration;
+    if (hydration != null) {
+      // The server-rendered anchor and views (Angular's
+      // `locateOrCreateAnchorNode`).
+      final located = hydration.locateElementContainer(this, element);
+      if (located != null) {
+        insertRootNodeAfter(element, located.anchor);
+        addContainer(located);
+        return located;
+      }
+    }
     final anchor = renderer.createComment('');
     final parent = renderer.parentNode(element);
     if (parent != null) {
@@ -265,6 +276,8 @@ abstract class View implements ViewRef, DestroyRef {
   void listen(Object target, String eventName, void Function(DomEvent event) handler) {
     final listener = wrapListener(handler, eventName);
     if (ngDevModeEnabled) debug.debugRecordListener(this, target, eventName, listener, type: 'dom');
+    // Event replay stashes the listeners of hydrated elements.
+    renderer.hydration?.listen(this, target, eventName, listener);
     addCleanup(renderer.listen(target, eventName, listener));
   }
 
@@ -345,6 +358,15 @@ abstract class View implements ViewRef, DestroyRef {
   bool get attached => _flags & ViewFlags.attached != 0;
   int get flags => _flags;
 
+  /// The renderer generated [createView] creates and attaches template nodes
+  /// with: the view's renderer, or the hydration runtime's while the view
+  /// claims server-rendered nodes (a creation-mode switch, Angular's
+  /// `_locateOrCreateElementNode` & co.).
+  Renderer get nodeRenderer {
+    final hydration = renderer.hydration;
+    return hydration == null ? renderer : hydration.nodeRenderer(this);
+  }
+
   /// Runs the creation pass once.
   void create() {
     // Creation never tracks signals: embedded views are often created during
@@ -355,7 +377,12 @@ abstract class View implements ViewRef, DestroyRef {
     final context = profiling ? debug.debugViewContext(this) : null;
     try {
       if (profiling) profiler(ProfilerEvent.templateCreateStart, context, this);
-      createView();
+      final hydration = renderer.hydration;
+      if (hydration == null) {
+        createView();
+      } else {
+        hydration.createView(this);
+      }
     } finally {
       _flags &= ~ViewFlags.creationMode;
       setActiveConsumer(prev);
@@ -1202,6 +1229,9 @@ abstract class ComponentView<C> extends View {
     if (slots == null || index >= slots.length) return false;
     final nodes = slots[index];
     if (nodes.isEmpty) return false;
+    // Hydration: the projected nodes are already in place.
+    final hydration = renderer.hydration;
+    if (hydration != null && hydration.projectNodes(this, nodes)) return true;
     for (final n in nodes) {
       for (final native in collectNativeNodes(n)) {
         renderer.insertBefore(parent, native, before);
@@ -1211,8 +1241,8 @@ abstract class ComponentView<C> extends View {
   }
 }
 
-/// Port of `collectNativeNodes`: expands a projectable item (a native node or
-/// a [ViewContainer]) into native nodes in DOM order.
+/// Port of `collectNativeNodes`: expands a projectable item (a native node,
+/// a [ViewContainer] or a [DynamicNodeGroup]) into native nodes in DOM order.
 Iterable<Object> collectNativeNodes(Object item) sync* {
   if (item is ViewContainer) {
     for (final v in item.views) {
@@ -1221,9 +1251,19 @@ Iterable<Object> collectNativeNodes(Object item) sync* {
       }
     }
     yield item.anchor;
+  } else if (item is DynamicNodeGroup) {
+    yield* item.nativeNodes;
   } else {
     yield item;
   }
+}
+
+/// A root or projected item whose native nodes change over time, such as an
+/// i18n ICU expression (its active case followed by its anchor). Angular
+/// collects them through `TNodeType.Icu` (`icuContainerIterate`).
+abstract interface class DynamicNodeGroup {
+  /// The current native nodes, in DOM order.
+  Iterable<Object> get nativeNodes;
 }
 
 /// Port of Angular's `ComponentRef`.
@@ -1279,6 +1319,7 @@ class ComponentRef<C> {
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = def.template(ref);
+    renderer.hydration?.componentCreated(ref);
     // The component sees its own view providers.
     final previousInclude = _includeViewProviders;
     _includeViewProviders = true;
@@ -1560,6 +1601,10 @@ class NodeInjector extends Injector {
   /// The providers of the element's component and directives.
   final NodeProviders? _providers;
 
+  /// The tokens of the providers and view providers declared by the
+  /// directives of the element (for `DebugNode.providerTokens`).
+  List<Object> get debugProviderTokens => _providers?.tokens ?? const [];
+
   /// Instances of [_providers], created on first injection (Angular keeps
   /// `NodeInjectorFactory`s in the LView until then).
   List<Object?>? _providerValues;
@@ -1692,7 +1737,7 @@ class NodeInjector extends Injector {
         value = di_profiler.runInInjectorProfilerContext(
             this, _providers.tokens[index], () => _debugCreateProvider(record, index));
       } else {
-        value = _createProvider(record);
+        value = _createProvider(record, index);
       }
       values[index] = value;
       return value;
@@ -1708,12 +1753,23 @@ class NodeInjector extends Injector {
 
   Object? _debugCreateProvider(NodeProviderRecord record, int index) {
     di_profiler.emitInjectorToCreateInstanceEvent(_providers!.tokens[index]);
-    final value = _createProvider(record);
+    final value = _createProvider(record, index);
     di_profiler.emitInstanceCreatedByInjectorEvent(value);
     return value;
   }
 
-  Object? _createProvider(NodeProviderRecord record) {
+  Object? _createProvider(NodeProviderRecord record, int index) {
+    if (ngDevModeEnabled) {
+      // TestBed's `overrideProvider` (Angular patches the provider lists of
+      // the definitions; the provider tables here are shared by every
+      // instance of a template, so the override applies on creation).
+      final override = debugProviderOverrides?[_providers!.tokens[index]];
+      if (override != null) {
+        final value = providerFactory(override)();
+        if (override is ClassProvider && value is OnDestroy) (_providerDestroyables ??= []).add(value);
+        return override.multi ? <Object?>[value] : value;
+      }
+    }
     final multi = record.multi;
     if (multi == null) {
       final value = record.factory!();
@@ -1973,6 +2029,7 @@ abstract class EmbeddedView<P extends View> extends View {
   bool rootProjection(ComponentView<Object?> component, int index) {
     final nodes = component.projectedNodes(index);
     if (nodes == null) return false;
+    renderer.hydration?.projectNodes(this, nodes);
     _rootNodes.addAll(nodes);
     return true;
   }
@@ -2011,7 +2068,9 @@ abstract class EmbeddedView<P extends View> extends View {
 /// An anchor (comment node) after which views are inserted. Port of the
 /// LContainer + ViewContainerRef behaviour.
 class ViewContainer {
-  ViewContainer(this.hostView, this.anchor);
+  ViewContainer(this.hostView, this.anchor) {
+    hostView.renderer.hydration?.containerCreated(this);
+  }
 
   /// View that contains the anchor.
   final View hostView;
@@ -2044,11 +2103,17 @@ class ViewContainer {
     if (view.container != null) {
       view.container!.detachView(view);
     }
-    if (view.creationMode) view.create();
+    final hydration = renderer.hydration;
+    if (view.creationMode) {
+      hydration?.prepareView(this, view);
+      view.create();
+    }
+    // Hydration: a view created from server-rendered nodes is in place.
+    final hydrated = hydration != null && hydration.takeHydrated(view);
     view.parentView = hostView;
     view.container = this;
     views.insert(i, view);
-    _insertNodes(view, i);
+    if (!hydrated) _insertNodes(view, i);
     _queriesChanged(view);
     if (!_isRefreshingViews) {
       // Inserted outside of change detection (e.g. by ViewContainerRef from a

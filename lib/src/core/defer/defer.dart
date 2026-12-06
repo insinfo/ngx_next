@@ -10,18 +10,25 @@
 // declaration (Angular's TDeferBlockDetails): the dependency loading state is
 // shared by every instance of the block, e.g. inside a `@for`.
 //
-// TODO(hydration): incremental hydration (`hydrate` triggers, the
-// dehydrated block registry and SSR block state serialization).
+// Incremental hydration: a block rendered by the server with `hydrate`
+// triggers keeps its server-rendered content in the browser (no regular
+// trigger, no placeholder) until a `hydrate` trigger fires; it is then
+// hydrated through `triggerHydrationFromBlockName` (hydration/incremental.dart).
 import 'dart:async';
 
 import '../../common/errors.dart' show RuntimeError;
+import '../clock.dart' show clockNowMillis;
 import '../application_ref.dart' show AfterRenderPhase, AfterRenderRef, PLATFORM_ID, afterEveryRender, isPlatformServer;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/injector.dart';
+import '../hydration/incremental.dart' show triggerHydrationFromBlockName;
+import '../hydration/interfaces.dart' show DeferBlockTrigger, HydrateTriggerDetails;
+import '../hydration/tokens.dart' show IS_INCREMENTAL_HYDRATION_ENABLED;
 import '../signals/primitives/graph.dart' show setActiveConsumer;
 import '../view/change_detection_scheduler.dart' show PendingTasks;
 import '../view/js_semantics.dart' show truthy;
 import '../view/view.dart';
+import 'registry.dart';
 import 'triggers.dart';
 
 /// The state of a `@defer` block (Angular's `DeferBlockState`): the index is
@@ -116,6 +123,10 @@ class DeferBlockDetails {
   /// Whether the block has `hydrate` triggers.
   final bool hasHydrateTriggers;
 
+  /// The block's `hydrate` triggers, registered by the hydrate instructions
+  /// (Angular's `TDeferBlockDetails.hydrateTriggers`).
+  Map<int, HydrateTriggerDetails?>? hydrateTriggers;
+
   /// The component whose template declares the block (error messages).
   final String? componentName;
 
@@ -151,8 +162,26 @@ final Object _unset = Object();
 /// update pass.
 class DeferBlock extends ViewContainer {
   DeferBlock(super.hostView, super.anchor, this.details, this._factory) {
+    // The server-rendered state of the block (Angular's `SSR_UNIQUE_ID` and
+    // `SSR_BLOCK_STATE`, read from the dehydrated views of the container).
+    final dehydrated = hostView.renderer.hydration?.dehydratedViews(this);
+    if (dehydrated != null && dehydrated.isNotEmpty) {
+      ssrUniqueId = dehydrated.first.deferBlockId;
+      ssrBlockState = dehydrated.first.deferBlockState;
+    }
+    DehydratedBlockRegistry? registry;
+    final id = ssrUniqueId;
+    if (id != null && _isIncrementalHydrationEnabled) {
+      // Hydration runtime code reaches the block through the registry.
+      registry = _injector.get<DehydratedBlockRegistry>(DEHYDRATED_BLOCK_REGISTRY);
+      registry.add(id, this);
+    }
     // Port of the `onLViewDestroy` hook of `ɵɵdefer`.
-    void onHostDestroy() => _invokeAllTriggerCleanupFns();
+    void onHostDestroy() {
+      _invokeAllTriggerCleanupFns();
+      if (id != null) registry?.cleanup([id]);
+    }
+
     hostView.onDestroy(onHostDestroy);
     // TODO(ngx): Angular also removes the destroy hook once the block is
     // triggered; ngx views have no API to unregister one, and the hook is
@@ -168,9 +197,22 @@ class DeferBlock extends ViewContainer {
   void Function()? _loadingAfterCleanupFn;
   List<void Function()>? _triggerCleanupFns;
   List<void Function()>? _prefetchTriggerCleanupFns;
+  List<void Function()>? _hydrateTriggerCleanupFns;
   List<void Function()>? _onCompleteFns;
   Object? _whenValue = _unset;
   Object? _prefetchWhenValue = _unset;
+  Object? _hydrateWhenValue = _unset;
+
+  /// The id of the block in the server's hydration data, when the server
+  /// rendered it with incremental hydration (Angular's `SSR_UNIQUE_ID`).
+  String? ssrUniqueId;
+
+  /// The state the server rendered (Angular's `SSR_BLOCK_STATE`): the block
+  /// does not render an earlier state.
+  int? ssrBlockState;
+
+  /// Whether the block rendered its `@error` block.
+  bool get hasErrored => _state == DeferBlockState.error.index;
 
   /// The state rendered, null before the first one.
   DeferBlockState? get state => _state < 0 ? null : DeferBlockState.values[_state];
@@ -183,6 +225,9 @@ class DeferBlock extends ViewContainer {
   Injector get _injector => hostView.injector;
 
   late final bool _isServer = isPlatformServer(_injector.get<String?>(PLATFORM_ID, optional: true) ?? 'browser');
+
+  bool get _isIncrementalHydrationEnabled =>
+      _injector.get<bool?>(IS_INCREMENTAL_HYDRATION_ENABLED, optional: true) ?? false;
 
   DeferTriggers get _triggers => _injector.get<DeferTriggers?>(DeferTriggers, optional: true) ?? _platformTriggers;
 
@@ -277,6 +322,123 @@ class DeferBlock extends ViewContainer {
     details._trackTrigger('prefetch on viewport${hasReference ? '(<target>)' : ''}');
     _prefetchOnDomTrigger(target, inPlaceholder, (e, cb) => _triggers.onViewport(e, cb, options));
   }
+
+  // ----- hydrate triggers (incremental hydration) -----
+
+  Map<int, HydrateTriggerDetails?> get _hydrateTriggers => details.hydrateTriggers ??= {};
+
+  /// `hydrate on idle` (`ɵɵdeferHydrateOnIdle`).
+  void hydrateOnIdle([int? timeout]) {
+    details._trackTrigger(timeout != null && timeout != 0 ? 'hydrate on idle($timeout)' : 'hydrate on idle');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    _hydrateTriggers[DeferBlockTrigger.idle] = null;
+    if (_isServer) {
+      _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+    } else {
+      final triggers = _triggers;
+      _scheduleDelayedHydrating((callback) => triggers.onIdle(callback, timeout: timeout));
+    }
+  }
+
+  /// `hydrate on immediate` (`ɵɵdeferHydrateOnImmediate`).
+  void hydrateOnImmediate() {
+    details._trackTrigger('hydrate on immediate');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    _hydrateTriggers[DeferBlockTrigger.immediate] = null;
+    if (_isServer) {
+      _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+    } else {
+      triggerHydrationFromBlockName(_injector, ssrUniqueId!);
+    }
+  }
+
+  /// `hydrate on timer(delay)` (`ɵɵdeferHydrateOnTimer`).
+  void hydrateOnTimer(int delay) {
+    details._trackTrigger('hydrate on timer(${delay}ms)');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    _hydrateTriggers[DeferBlockTrigger.timer] = HydrateTriggerDetails.timer(delay);
+    if (_isServer) {
+      _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+    } else {
+      final triggers = _triggers;
+      _scheduleDelayedHydrating((callback) => triggers.onTimer(delay, callback));
+    }
+  }
+
+  /// `hydrate on hover` (`ɵɵdeferHydrateOnHover`). In the browser, the
+  /// hydration is triggered by event replay (the block's root elements have
+  /// `jsaction` attributes).
+  void hydrateOnHover() {
+    details._trackTrigger('hydrate on hover');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    _hydrateTriggers[DeferBlockTrigger.hover] = null;
+    if (_isServer) _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+  }
+
+  /// `hydrate on interaction` (`ɵɵdeferHydrateOnInteraction`). In the
+  /// browser, the hydration is triggered by event replay.
+  void hydrateOnInteraction() {
+    details._trackTrigger('hydrate on interaction');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    _hydrateTriggers[DeferBlockTrigger.interaction] = null;
+    if (_isServer) _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+  }
+
+  /// `hydrate on viewport` (`ɵɵdeferHydrateOnViewport`). In the browser,
+  /// the trigger is set up at bootstrap from the serialized block data (the
+  /// instruction does not run for dehydrated content).
+  void hydrateOnViewport([Map<String, Object?>? options]) {
+    details._trackTrigger('hydrate on viewport');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    _hydrateTriggers[DeferBlockTrigger.viewport] =
+        options == null ? null : HydrateTriggerDetails.viewport(options);
+    if (_isServer) _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+  }
+
+  /// `hydrate when <expression>` (`ɵɵdeferHydrateWhen`), called in the
+  /// update pass.
+  void hydrateWhen(Object? rawValue) {
+    details._trackTrigger('hydrate when <expression>');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    if (!_bindingUpdated(_hydrateWhenValue, rawValue)) return;
+    _hydrateWhenValue = rawValue;
+    _hydrateTriggers[DeferBlockTrigger.when] = null;
+    if (_isServer) {
+      _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+    } else {
+      final prevConsumer = setActiveConsumer(null);
+      try {
+        if (truthy(rawValue)) triggerHydrationFromBlockName(_injector, ssrUniqueId!);
+      } finally {
+        setActiveConsumer(prevConsumer);
+      }
+    }
+  }
+
+  /// `hydrate never` (`ɵɵdeferHydrateNever`): the server-rendered content
+  /// is never hydrated.
+  void hydrateNever() {
+    details._trackTrigger('hydrate never');
+    if (!_shouldAttachTrigger(DeferTriggerType.hydrate)) return;
+    _hydrateTriggers[DeferBlockTrigger.never] = null;
+    if (_isServer) _triggerDeferBlock(DeferTriggerType.hydrate, sync: true);
+  }
+
+  /// Port of `scheduleDelayedHydrating`.
+  void _scheduleDelayedHydrating(void Function() Function(void Function() callback) scheduleFn) {
+    // Hydration is only triggered in the browser (not delaying the server
+    // response).
+    if (_isServer) return;
+    final injector = _injector;
+    final id = ssrUniqueId!;
+    final cleanup = scheduleFn(() => triggerHydrationFromBlockName(injector, id));
+    _storeTriggerCleanupFn(DeferTriggerType.hydrate, cleanup);
+  }
+
+  /// Triggers the block for its hydration: renders the main content (over
+  /// the server-rendered one) once the dependencies are loaded (Angular's
+  /// `triggerDeferBlock(TriggerType.Hydrate, ...)`).
+  void triggerForHydration() => _triggerDeferBlock(DeferTriggerType.hydrate);
 
   /// `when <expression>` (`ɵɵdeferWhen`), called in the update pass.
   void when(Object? rawValue) {
@@ -534,13 +696,23 @@ class DeferBlock extends ViewContainer {
 
   /// Port of `shouldAttachTrigger`.
   bool _shouldAttachTrigger(DeferTriggerType type) => switch (type) {
-        // TODO(hydration): regular and hydrate triggers exclude each other
-        // once incremental hydration exists (`shouldAttachRegularTrigger`).
-        DeferTriggerType.regular => true,
-        DeferTriggerType.hydrate => false,
+        DeferTriggerType.regular => _shouldAttachRegularTrigger(),
+        DeferTriggerType.hydrate => !_shouldAttachRegularTrigger(),
         // Prefetching only happens in the browser.
         DeferTriggerType.prefetch => !_isServer,
       };
+
+  /// Port of `shouldAttachRegularTrigger`: regular and hydrate triggers
+  /// exclude each other.
+  bool _shouldAttachRegularTrigger() {
+    final incrementalHydrationEnabled = _isIncrementalHydrationEnabled;
+    // The server activates regular triggers unless the block has hydrate
+    // triggers and incremental hydration is enabled.
+    if (_isServer) return !incrementalHydrationEnabled || !details.hasHydrateTriggers;
+    // In the browser, a block the server rendered for incremental hydration
+    // waits for its hydrate triggers.
+    return !(details.hasHydrateTriggers && ssrUniqueId != null && incrementalHydrationEnabled);
+  }
 
   /// Port of `shouldTriggerDeferBlock`.
   bool _shouldTriggerDeferBlock(DeferTriggerType type) {
@@ -564,11 +736,28 @@ class DeferBlock extends ViewContainer {
   /// error block) when they are loaded, as a trigger firing would.
   void trigger() => _triggerDeferBlock(DeferTriggerType.regular, sync: true);
 
+  /// Starts loading the block's dependencies, unless it already started, and
+  /// completes once they are loaded or failed (Angular's
+  /// `triggerResourceLoading`, used by the testing `DeferBlockFixture`).
+  Future<void> triggerResourceLoading() => _triggerResourceLoading();
+
+  /// Whether the block declares a sub-block for [state] (the main content
+  /// always exists).
+  bool hasStateTemplate(DeferBlockState state) => switch (state) {
+        DeferBlockState.placeholder => details.hasPlaceholder,
+        DeferBlockState.loading => details.hasLoading,
+        DeferBlockState.error => details.hasError,
+        DeferBlockState.complete => true,
+      };
+
   /// Port of `renderDeferBlockState`. [sync] is true when called from the
   /// host view's creation or update pass, whose errors propagate.
   void _renderState(DeferBlockState newState, {bool skipTimerScheduling = false, bool sync = false}) {
     // The loading was asynchronous: the view may be gone.
     if (hostView.destroyed) return;
+    // Never go back to a state before the server-rendered one.
+    final ssrState = ssrBlockState;
+    if (ssrState != null && newState.index < ssrState) return;
     final next = _nextState;
     if (_state < newState.index && (next == null ? -1 : next.index) < newState.index) {
       // Timers would delay the server response.
@@ -613,7 +802,7 @@ class DeferBlock extends ViewContainer {
 
   /// Port of `applyDeferBlockStateWithScheduling`.
   void _applyStateWithScheduling(DeferBlockState newState) {
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = clockNowMillis();
     final frozenUntil = _stateIsFrozenUntil;
     if (frozenUntil == null || frozenUntil <= now) {
       _stateIsFrozenUntil = null;
@@ -671,19 +860,26 @@ class DeferBlock extends ViewContainer {
       case DeferTriggerType.prefetch:
         (_prefetchTriggerCleanupFns ??= []).add(cleanup);
       case DeferTriggerType.regular:
-      case DeferTriggerType.hydrate:
         (_triggerCleanupFns ??= []).add(cleanup);
+      case DeferTriggerType.hydrate:
+        (_hydrateTriggerCleanupFns ??= []).add(cleanup);
     }
   }
 
   void _invokeTriggerCleanupFns(DeferTriggerType type) {
-    final fns = type == DeferTriggerType.prefetch ? _prefetchTriggerCleanupFns : _triggerCleanupFns;
-    if (fns == null) return;
-    if (type == DeferTriggerType.prefetch) {
-      _prefetchTriggerCleanupFns = null;
-    } else {
-      _triggerCleanupFns = null;
+    final List<void Function()>? fns;
+    switch (type) {
+      case DeferTriggerType.prefetch:
+        fns = _prefetchTriggerCleanupFns;
+        _prefetchTriggerCleanupFns = null;
+      case DeferTriggerType.regular:
+        fns = _triggerCleanupFns;
+        _triggerCleanupFns = null;
+      case DeferTriggerType.hydrate:
+        fns = _hydrateTriggerCleanupFns;
+        _hydrateTriggerCleanupFns = null;
     }
+    if (fns == null) return;
     for (final fn in fns) {
       fn();
     }
@@ -692,6 +888,7 @@ class DeferBlock extends ViewContainer {
   void _invokeAllTriggerCleanupFns() {
     _invokeTriggerCleanupFns(DeferTriggerType.prefetch);
     _invokeTriggerCleanupFns(DeferTriggerType.regular);
+    _invokeTriggerCleanupFns(DeferTriggerType.hydrate);
   }
 }
 

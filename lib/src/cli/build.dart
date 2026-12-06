@@ -4,17 +4,21 @@ import 'dart:async';
 import 'dart:io';
 
 import '../compiler/codegen/view_generator.dart';
+import '../compiler/i18n/compile_time_translation.dart';
 import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
+import '../localize/tools/diagnostics.dart';
 
 class BuildOptions {
   BuildOptions(
       {required this.root,
-      this.dirs = const ['lib', 'web', 'bin', 'test', 'example'],
+      this.dirs = const ['lib', 'web', 'bin', 'test', 'example', 'benchmark'],
       this.verbose = false,
       this.printDiagnostics = true,
-      this.externalRuntimeStyles = false});
+      this.externalRuntimeStyles = false,
+      this.translations = const {},
+      this.missingTranslation = DiagnosticHandlingStrategy.warning});
   final Directory root;
   final List<String> dirs;
   final bool verbose;
@@ -22,6 +26,16 @@ class BuildOptions {
   /// Emits `styleUrls` as linked external stylesheets instead of inlining
   /// them (see `ViewGenerator.externalRuntimeStyles`).
   final bool externalRuntimeStyles;
+
+  /// Translation files (XLIFF 1.2/2.0, XMB/XTB, JSON or ARB) per target locale, inlined into the
+  /// generated code at build time (Angular CLI `i18n.locales` + `localize`). The generated
+  /// messages select the translation of `-Dngx.locale=<locale>` (folded by the compilers) and fall
+  /// back to `$localize` (runtime translations) for other locales.
+  final Map<String, List<String>> translations;
+
+  /// How a message without translation in one of [translations] is reported (Angular CLI
+  /// `i18nMissingTranslation`, default `warning`).
+  final DiagnosticHandlingStrategy missingTranslation;
 
   /// Whether [Builder.build] writes diagnostics to stderr (they are always
   /// available in [BuildStats.diagnostics]).
@@ -42,6 +56,13 @@ class BuildStats {
 
   /// Errors and warnings of this build, in report order.
   final List<NgxDiagnostic> diagnostics = [];
+
+  /// Translation errors and warnings of this build (see [BuildOptions.translations]).
+  final List<String> translationDiagnostics = [];
+
+  /// Sources compiled by this build (all of them in a full build; in an
+  /// incremental build, those a change can affect).
+  final List<String> recompiledPaths = [];
 
   /// Generated files written (created or changed) by this build.
   final List<String> writtenPaths = [];
@@ -66,66 +87,111 @@ class Builder {
 
   final BuildOptions options;
   Program _program;
+  List<CompileTimeTranslator> _translators = const [];
   late NgxCompiler _compiler = _newCompiler();
 
-  NgxCompiler _newCompiler() =>
-      NgxCompiler(_program, ViewGenerator(_program, externalRuntimeStyles: options.externalRuntimeStyles));
+  NgxCompiler _newCompiler() {
+    _translators = _loadTranslators();
+    return NgxCompiler(_program, ViewGenerator(_program,
+        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators));
+  }
 
-  /// Previously generated files (to remove stale outputs).
-  final Set<String> _generated = {};
+  /// Loads the translation files of [BuildOptions.translations] (on each full build).
+  List<CompileTimeTranslator> _loadTranslators() {
+    final locales = options.translations.keys.toList();
+    if (locales.isEmpty) return const [];
+    String resolve(String p) => File(p).isAbsolute ? p : '${options.root.path}/$p';
+    final bundles = loadTranslationBundles(
+      [for (final l in locales) [for (final p in options.translations[l]!) resolve(p)]],
+      translationFileLocales: locales,
+    );
+    return [
+      for (final b in bundles) CompileTimeTranslator.forBundle(b, missingTranslation: options.missingTranslation),
+    ];
+  }
 
+  /// What the last build produced for each discovered source (by its
+  /// discovered path), reused by incremental builds for the libraries a
+  /// change cannot affect.
+  final Map<String, _LibraryOutput> _outputs = {};
+
+  /// Builds the package.
+  ///
+  /// With [changedPaths] (absolute paths of created, edited or deleted Dart
+  /// sources, templates and stylesheets) the build is incremental: only the
+  /// libraries that can observe a change are recompiled (those reaching a
+  /// changed Dart library through imports, exports or parts, and those that
+  /// read a changed resource); the output and diagnostics of the others are
+  /// reused. Without it, the package is reloaded and fully rebuilt.
   BuildStats build({Set<String>? changedPaths}) {
     final sw = Stopwatch()..start();
     final stats = BuildStats();
+    final Set<Uri> affected;
     if (changedPaths != null) {
+      final dartChanges = <Uri>[];
+      final resourceOwners = <Uri>{};
       for (final p in changedPaths) {
-        _compiler.invalidate(Uri.file(p));
+        if (p.endsWith('.dart')) {
+          dartChanges.add(File(p).absolute.uri);
+        } else {
+          // Templates and stylesheets affect the libraries that read them
+          // (the component's own library, and parents reading a child's
+          // ng-content selectors).
+          final abs = File(p).absolute.path;
+          for (final o in _outputs.values) {
+            if (o.resources.contains(abs) || o.resources.contains(p)) resourceOwners.add(o.library);
+          }
+        }
       }
+      affected = {..._compiler.invalidateChanged(dartChanges), ...resourceOwners};
     } else {
       _program = Program(PackageResolver.load(options.root));
       _compiler = _newCompiler();
+      _outputs.clear();
+      affected = const {};
     }
-    final result = CompileResult();
     final sources = Program.discoverSources(options.root, dirs: options.dirs);
-    final produced = <String>{};
-    // Sources with a generated library, by their discovered path: the
-    // resolved library path may spell the same file differently (Windows
-    // 8.3 short names, drive letter case), so stale outputs are detected
-    // against the discovered path only.
-    final producing = <String>{};
+    final discovered = <String>{};
     for (final f in sources) {
-      final lib = _program.load(f.absolute.uri);
-      if (lib == null) continue;
-      final file = _compiler.compileLibrary(lib, result);
-      if (file == null) continue;
-      stats.compiledLibraries++;
-      produced.add(file.path);
-      producing.add(f.path);
-      final out = File(file.path);
-      if (out.existsSync() && out.readAsStringSync() == file.content) {
+      discovered.add(f.path);
+      var output = _outputs[f.path];
+      if (output == null || affected.contains(output.library)) {
+        final lib = _program.load(f.absolute.uri);
+        if (lib == null) {
+          _outputs.remove(f.path);
+          continue;
+        }
+        output = _outputs[f.path] = _compile(lib);
+        stats.recompiledPaths.add(f.path);
+        if (output.file case final file?) {
+          final out = File(file.path);
+          if (out.existsSync() && out.readAsStringSync() == file.content) {
+            stats.unchangedFiles++;
+          } else {
+            out.writeAsStringSync(file.content);
+            stats.writtenFiles++;
+            stats.writtenPaths.add(file.path);
+          }
+        } else {
+          // Remove the generated file of a source that no longer has
+          // annotations (detected against the discovered path: the resolved
+          // library path may spell the same file differently, e.g. Windows
+          // 8.3 short names or drive letter case).
+          _deleteGenerated(NgxCompiler.generatedPathFor(f.path), stats);
+        }
+      } else if (output.file != null) {
         stats.unchangedFiles++;
-      } else {
-        out.writeAsStringSync(file.content);
-        stats.writtenFiles++;
-        stats.writtenPaths.add(file.path);
       }
+      if (output.file != null) stats.compiledLibraries++;
+      stats.diagnostics.addAll(output.diagnostics);
+      stats.translationDiagnostics.addAll(output.translationDiagnostics);
     }
-    // Remove generated files whose source no longer has annotations.
-    for (final f in sources) {
-      if (producing.contains(f.path)) continue;
-      final gen = NgxCompiler.generatedPathFor(f.path);
-      final g = File(gen);
-      if (g.existsSync() && g.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
-        g.deleteSync();
-        stats.deletedFiles++;
-        stats.deletedPaths.add(gen);
-      }
+    // Sources deleted since the last build.
+    for (final path in [..._outputs.keys]) {
+      if (discovered.contains(path)) continue;
+      if (_outputs.remove(path)?.file != null) _deleteGenerated(NgxCompiler.generatedPathFor(path), stats);
     }
-    _generated
-      ..clear()
-      ..addAll(produced);
-    stats.diagnostics.addAll(result.diagnostics);
-    for (final d in result.diagnostics) {
+    for (final d in stats.diagnostics) {
       if (d.isError) {
         stats.errors++;
       } else {
@@ -133,12 +199,51 @@ class Builder {
       }
       if (options.printDiagnostics) stderr.writeln(d);
     }
+    for (final t in stats.translationDiagnostics) {
+      if (t.startsWith('error')) {
+        stats.errors++;
+      } else {
+        stats.warnings++;
+      }
+      if (options.printDiagnostics) stderr.writeln(t);
+    }
     stats
       ..scannedFiles = _program.libraries.length
       ..scannedBytes = _program.scannedBytes
       ..elapsed = sw.elapsed
       ..peakRssBytes = ProcessInfo.maxRss;
     return stats;
+  }
+
+  /// Compiles [lib], recording the resources it reads and the translation
+  /// diagnostics of its messages.
+  _LibraryOutput _compile(LibraryNode lib) {
+    final result = CompileResult();
+    final resources = _program.resourceReads = <String>{};
+    final GeneratedFile? file;
+    try {
+      file = _compiler.compileLibrary(lib, result);
+    } finally {
+      _program.resourceReads = null;
+    }
+    final translationDiagnostics = <String>[];
+    for (final tr in _translators) {
+      for (final m in tr.diagnostics.messages) {
+        final error = m.type == DiagnosticType.error;
+        translationDiagnostics.add('${error ? 'error' : 'warning'} [${tr.locale}]: ${m.message}');
+      }
+      tr.diagnostics.messages.clear();
+    }
+    return _LibraryOutput(lib.uri, file, result.diagnostics, translationDiagnostics, resources);
+  }
+
+  static void _deleteGenerated(String path, BuildStats stats) {
+    final g = File(path);
+    if (g.existsSync() && g.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
+      g.deleteSync();
+      stats.deletedFiles++;
+      stats.deletedPaths.add(path);
+    }
   }
 
   /// Rebuilds on file changes until the returned subscription is cancelled.
@@ -160,15 +265,29 @@ class Builder {
       debounce = Timer(const Duration(milliseconds: 50), () {
         final changed = Set<String>.of(pending);
         pending.clear();
-        // Resource changes (templateUrl/styleUrls) invalidate their owners.
-        final dartChanges = {for (final p in changed) if (p.endsWith('.dart')) p};
-        onBuild(build(changedPaths: dartChanges.length == changed.length ? dartChanges : null));
+        onBuild(build(changedPaths: changed));
       });
     });
   }
 }
 
 /// Tiny stream merger (avoids a dependency on package:async).
+/// The output of one source library in the last build.
+class _LibraryOutput {
+  _LibraryOutput(this.library, this.file, this.diagnostics, this.translationDiagnostics, this.resources);
+
+  /// Canonical URI of the library.
+  final Uri library;
+
+  /// Its generated library, or null when it has nothing annotated.
+  final GeneratedFile? file;
+  final List<NgxDiagnostic> diagnostics;
+  final List<String> translationDiagnostics;
+
+  /// Templates and stylesheets read while compiling it.
+  final Set<String> resources;
+}
+
 abstract final class StreamGroupLite {
   static Stream<T> merge<T>(List<Stream<T>> streams) {
     late StreamController<T> controller;
@@ -187,4 +306,25 @@ abstract final class StreamGroupLite {
     );
     return controller.stream;
   }
+}
+
+/// Compiles [entry] (e.g. `web/main.dart`) with dart2js once per locale of
+/// [BuildOptions.translations] into `<outDir>/<locale>/<entry name>.js`, with
+/// `-Dngx.locale=<locale>` so only that locale's inlined translations are kept (Angular CLI
+/// `localize` per-locale output). Returns the exit code of the first failing compilation, else 0.
+Future<int> compileLocales(BuildOptions options, String entry, String outDir, {List<String> extraArgs = const []}) async {
+  final name = entry.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'\.dart$'), '');
+  for (final locale in options.translations.keys) {
+    final out = '$outDir/$locale/$name.js';
+    final args = ['compile', 'js', '-Dngx.locale=$locale', ...extraArgs, '-o', out, entry];
+    stdout.writeln('ngx: dart ${args.join(' ')}');
+    final r = await Process.run(Platform.resolvedExecutable, args, workingDirectory: options.root.path);
+    if (r.exitCode != 0) {
+      stderr
+        ..write(r.stdout)
+        ..write(r.stderr);
+      return r.exitCode;
+    }
+  }
+  return 0;
 }

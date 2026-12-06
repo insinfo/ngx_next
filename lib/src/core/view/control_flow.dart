@@ -21,10 +21,22 @@ import 'view.dart';
 /// Generated code calls [update] with the index of the branch that should be
 /// displayed (or -1 for none) and a factory creating that branch's view.
 class ConditionalContainer extends ViewContainer {
-  ConditionalContainer(super.hostView, super.anchor, [this.factory]);
+  ConditionalContainer(super.hostView, super.anchor, [this.factory, this.branchAnchors]);
 
   /// Creates the view of a branch (generated per block).
   final View Function(int branch)? factory;
+
+  /// One anchor per branch, when the branches are rendered at different
+  /// places: the branches of a block inside an i18n message are placed by
+  /// the translation (Angular renders each `@if` / `@case` branch in the
+  /// container of its own template).
+  final List<Object>? branchAnchors;
+
+  @override
+  Object get anchor {
+    final anchors = branchAnchors;
+    return anchors == null || _activeBranch < 0 ? super.anchor : anchors[_activeBranch];
+  }
 
   /// Switches to [branch] using [factory].
   @pragma('vm:prefer-inline')
@@ -183,13 +195,23 @@ abstract class TemplateView<P extends View, C> extends EmbeddedView<P> implement
 
   @override
   C context;
+
+  /// The template this view was created from (set by
+  /// [TemplateRef.createEmbeddedView]; hydration matches server-rendered
+  /// views by template).
+  TemplateRef<Object?>? templateRef;
 }
 
 /// A reference to an `<ng-template>` (Angular's `TemplateRef`).
 class TemplateRef<C> {
-  TemplateRef(this.declarationView, this._factory, {this.elementRef, this.injector});
+  TemplateRef(this.declarationView, this._factory, {this.elementRef, this.injector}) {
+    declarationView.renderer.hydration?.templateRefCreated(this);
+  }
 
   final View declarationView;
+
+  /// Id of the template in the hydration data (Angular's `TView.ssrId`).
+  String? ssrId;
   final TemplateView<View, C> Function(C context) _factory;
   final ElementRef<Object>? elementRef;
 
@@ -237,12 +259,18 @@ class TemplateRef<C> {
   ///
   /// With [injector], the view's directives resolve tokens from it after the
   /// element injectors and before the environment injector.
-  EmbeddedViewRef<C> createEmbeddedView(C context, [Injector? injector]) {
+  ///
+  /// [container] is the container the view is created for: the view
+  /// hydrates a matching server-rendered view of it (Angular's
+  /// `createEmbeddedViewImpl` with a dehydrated view).
+  EmbeddedViewRef<C> createEmbeddedView(C context, [Injector? injector, ViewContainer? container]) {
     final view = _factory(context);
+    view.templateRef = this;
     if (injector != null) view.embeddedInjector = injector;
     view.declarationQueries = _queries;
     _views.add(view);
     view.onDestroy(() => _views.remove(view));
+    if (container != null) container.renderer.hydration?.prepareView(container, view);
     view.create();
     return view;
   }
@@ -270,7 +298,7 @@ class ViewContainerRef {
   ViewRef? get(int index) => index < container.length ? container.get(index) : null;
 
   EmbeddedViewRef<C> createEmbeddedView<C>(TemplateRef<C> templateRef, C context, {int? index, Injector? injector}) {
-    final view = templateRef.createEmbeddedView(context, injector);
+    final view = templateRef.createEmbeddedView(context, injector, container);
     container.insert(view as View, index);
     return view;
   }
@@ -289,7 +317,8 @@ class ViewContainerRef {
     // The host element is created by the default renderer (Angular's
     // `createHostElement` with `createRenderer(null, null)`): it does not
     // get the encapsulation attributes of the container's component.
-    final host = renderer.createRenderer(null, null).createElement(_tagFromSelector(def.selector));
+    final host = renderer.hydration?.claimComponentHost(container, def) ??
+        renderer.createRenderer(null, null).createElement(_tagFromSelector(def.selector));
     // Like `ComponentFactory.create`: the style host of the new element.
     renderer.addStyleHost(host);
     final contextInjector = injector ?? this.injector;

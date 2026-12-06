@@ -11,6 +11,8 @@ import 'dart:async';
 import '../../../common/errors.dart' show RuntimeError;
 import '../../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../../core/di/injector.dart';
+import '../../../core/hydration/dom.dart' show HydrationDom;
+import '../../../core/hydration/hooks.dart' show HydrationHooks;
 import '../../../core/render/renderer.dart';
 import '../../../core/render/shared_styles_host.dart' show StyleDom;
 import '../../../core/view/change_detection_scheduler.dart' show ChangeDetectionScheduler, NotificationSource;
@@ -184,6 +186,12 @@ class AsyncAnimationRendererFactory extends Renderer implements OnDestroy {
   @override
   void addStyleHost(Object hostElement) => _platformRenderer.addStyleHost(hostElement);
   @override
+  HydrationDom? get hydrationDom => _platformRenderer.hydrationDom;
+  @override
+  HydrationHooks? get hydration => _platformRenderer.hydration;
+  @override
+  set hydration(HydrationHooks? value) => _platformRenderer.hydration = value;
+  @override
   StyleDom? get styleDom => _platformRenderer.styleDom;
   @override
   ElementHandle elementHandle(Object element) => _platformRenderer.elementHandle(element);
@@ -309,6 +317,12 @@ class DynamicDelegationRenderer extends Renderer implements TypedAnimationRender
   StyleDom? get styleDom => _delegate.styleDom;
   @override
   void addStyleHost(Object hostElement) => _delegate.addStyleHost(hostElement);
+  @override
+  HydrationDom? get hydrationDom => _delegate.hydrationDom;
+  @override
+  HydrationHooks? get hydration => _delegate.hydration;
+  @override
+  set hydration(HydrationHooks? value) => _delegate.hydration = value;
 
   // ----- factory members -----
 

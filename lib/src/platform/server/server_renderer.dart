@@ -8,7 +8,10 @@ import '../../core/render/dom_renderer_factory.dart';
 import '../../core/render/renderer.dart';
 import '../../core/view/view.dart' show ngDevModeEnabled;
 import '../../core/render/shared_styles_host.dart';
+import '../../core/hydration/dom.dart' show HydrationDom;
+import '../../core/hydration/hooks.dart' show HydrationHooks;
 import 'dom.dart';
+import 'server_hydration_dom.dart';
 import 'server_debug_node.dart';
 
 /// DOM properties that reflect to attributes when rendered on the server.
@@ -82,6 +85,15 @@ class ServerRenderer extends Renderer {
 
   @override
   StyleDom get styleDom => _factory.dom;
+
+  @override
+  HydrationDom get hydrationDom => ServerHydrationDom.instance;
+
+  @override
+  HydrationHooks? get hydration => _factory.hydration;
+
+  @override
+  set hydration(HydrationHooks? value) => _factory.hydration = value;
 
   @override
   Object createElement(String name, [String? namespace]) => SElement(name, namespace);

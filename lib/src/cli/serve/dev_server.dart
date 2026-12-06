@@ -217,13 +217,12 @@ class DevServer {
 
     final gate = _busy = Completer<void>();
     try {
-      // 2. Template compiler. Templates/styles invalidate their owners,
-      //    which only a full build can resolve (as in `ngx watch`).
+      // 2. Template compiler (incremental: templates and styles invalidate
+      //    the libraries that read them, as in `ngx watch`).
       final sources = {for (final p in paths) if (p.endsWith('.dart') || p.endsWith('.html') || p.endsWith('.css')) p};
       var ngx = BuildStepResult();
       if (sources.isNotEmpty) {
-        final dartOnly = sources.every((p) => p.endsWith('.dart'));
-        ngx = await buildStep.build(changedPaths: dartOnly ? sources : null);
+        ngx = await buildStep.build(changedPaths: sources);
         _ngxDiagnostics = ngx.diagnostics;
       }
 
