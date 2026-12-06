@@ -259,30 +259,30 @@ dart compile exe benchmark/styles/minify_bench.dart -o /tmp/minify_bench
   node_modules/@angular/material/prebuilt-themes/{azure-blue,indigo-pink,deeppurple-amber}.css
 ```
 
-Results (Dart 3.6.2 AOT, esbuild 0.28.2 on Node 24.21, Apple Silicon; a
-shared machine, so timings vary by about ±30% between runs):
+Results (Dart 3.6.2 AOT, esbuild 0.28.2 on Node 24.21, Apple Silicon, one
+run; the machine was shared, so timings vary by about ±30% between runs):
 
 | Stylesheet | Input | Minified | gzip | ngx | ngx + map | esbuild | esbuild + map | Identical |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| bootstrap.css | 274.0 KB | 227.2 KB | 30.2 KB | 19.2 ms | 26.7 ms | 14.7 ms | 22.7 ms | yes |
-| bootstrap-grid.css | 68.7 KB | 50.6 KB | 5.8 KB | 5.34 ms | 8.38 ms | 4.85 ms | 6.00 ms | yes |
-| bootstrap-reboot.css | 11.9 KB | 10.1 KB | 3.1 KB | 0.41 ms | 0.61 ms | 1.04 ms | 1.56 ms | yes |
-| bootstrap-utilities.css | 105.4 KB | 83.3 KB | 10.7 KB | 7.75 ms | 8.85 ms | 4.06 ms | 10.3 ms | yes |
-| azure-blue.css | 7.2 KB | 6.7 KB | 1.3 KB | 0.18 ms | 0.60 ms | 1.22 ms | 1.31 ms | yes |
-| indigo-pink.css | 108.2 KB | 101.4 KB | 9.3 KB | 4.36 ms | 8.09 ms | 5.21 ms | 8.01 ms | yes |
-| deeppurple-amber.css | 108.8 KB | 101.8 KB | 9.4 KB | 3.55 ms | 7.48 ms | 5.45 ms | 6.03 ms | yes |
-| synthetic app (1,000 stylesheets) | 112.3 KB | 84.0 KB | 97.7 KB | 8.93 ms | 14.1 ms | 516 ms | 297 ms | yes |
+| bootstrap.css | 274.0 KB | 227.2 KB | 30.2 KB | 21.1 ms | 24.7 ms | 9.56 ms | 12.0 ms | yes |
+| bootstrap-grid.css | 68.7 KB | 50.6 KB | 5.8 KB | 3.53 ms | 4.70 ms | 2.51 ms | 3.50 ms | yes |
+| bootstrap-reboot.css | 11.9 KB | 10.1 KB | 3.1 KB | 0.37 ms | 0.59 ms | 0.56 ms | 0.75 ms | yes |
+| bootstrap-utilities.css | 105.4 KB | 83.3 KB | 10.7 KB | 4.41 ms | 12.8 ms | 3.29 ms | 5.01 ms | yes |
+| azure-blue.css | 7.2 KB | 6.7 KB | 1.3 KB | 0.16 ms | 0.29 ms | 0.70 ms | 0.75 ms | yes |
+| indigo-pink.css | 108.2 KB | 101.4 KB | 9.3 KB | 8.03 ms | 9.03 ms | 2.43 ms | 4.82 ms | yes |
+| deeppurple-amber.css | 108.8 KB | 101.8 KB | 9.4 KB | 5.45 ms | 11.9 ms | 3.54 ms | 4.52 ms | yes |
+| synthetic app (1,000 stylesheets) | 112.3 KB | 84.0 KB | 97.7 KB | 6.04 ms | 9.68 ms | 376 ms | 454 ms | yes |
 
 | Synthetic app, 1,000 components | Full build | Component styles in generated code |
 |---|---:|---:|
-| no configuration (styles as compiled) | 1,191 ms | 180.7 KB |
-| `production` (minified) | 1,199 ms | 140.6 KB |
-| `development` (inline source maps) | 1,204 ms | 908.2 KB |
+| no configuration (styles as compiled) | 1,056 ms | 180.7 KB |
+| `production` (minified) | 1,056 ms | 140.6 KB |
+| `development` (inline source maps) | 1,058 ms | 908.2 KB |
 
 - The output is byte-identical to esbuild's for every stylesheet (and for
   the 20 edge-case goldens and 1,307 `css_parser_test.go` expectations of
   `test/third_party/esbuild_css/`), so sizes are the CLI's.
-- On large stylesheets the port runs at 1–2.5× esbuild's time (native Go);
+- On large stylesheets the port takes 1.3–3× esbuild's time (native Go);
   on small ones it is faster, since a minification is a function call and
   not a round trip to the esbuild service process (about 0.5 ms each, which
   dominates the 1,000 component stylesheets).
