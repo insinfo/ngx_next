@@ -377,36 +377,41 @@ The two platforms:
 
 ### Results
 
-Same machine; medians of 15 runs after 5 warm-up runs, in milliseconds.
-Columns: Dart VM (server renderer), dart2js and dart2wasm (DOM renderer,
-headless Chrome 158).
+Same machine (load average 5–8 from other worktrees); medians in
+milliseconds. Columns: Dart VM (server renderer; 30 runs after 5 warm-up
+runs, `--iterations 30`, as the JIT numbers vary more under load),
+dart2js and dart2wasm (DOM renderer, headless Chrome 158; 15 runs after 5
+warm-up runs).
 
 | Benchmark | VM (server DOM) | dart2js | dart2wasm |
 |---|---:|---:|---:|
-| create 1k rows | 0.88 | 3.5 | 5.4 |
-| replace all 1k rows | 3.90 | 4.0 | 6.4 |
-| partial update (every 10th of 1k) | 0.05 | 0.1 | 0.1 |
-| select row | 0.04 | 0.1 | 0.1 |
-| swap rows | 0.05 | 0.1 | 0.1 |
-| remove row | 0.12 | 0.2 | 0.2 |
-| create 10k rows | 26.46 | 33.3 | 61.3 |
-| append 1k rows to 10k | 1.30 | 3.9 | 7.2 |
-| clear 1k rows | 0.12 | 0.5 | 1.1 |
-| clear 10k rows | 1.76 | 6.3 | 14.2 |
-| tree: create (2047 nodes) | 2.02 | 3.6 | 3.9 |
-| tree: update values | 0.49 | 0.5 | 0.5 |
-| tree: destroy | 0.46 | 0.5 | 0.6 |
-| tree: detect changes (no change) | 0.43 | 0.4 | 0.3 |
-| largetable: create (200 x 40) | 7.16 | 7.0 | 8.3 |
-| largetable: update | 1.19 | 1.9 | 2.6 |
-| largetable: destroy | 0.31 | 1.3 | 0.8 |
+| create 1k rows | 0.75 | 2.6 | 4.7 |
+| replace all 1k rows | 2.95 | 2.9 | 5.0 |
+| partial update (every 10th of 1k) | 0.06 | 0.1 | 0.1 |
+| select row | 0.05 | 0.1 | 0.1 |
+| swap rows | 0.06 | 0.1 | 0.1 |
+| remove row | 0.10 | 0.1 | 0.2 |
+| create 10k rows | 14.89 | 23.4 | 49.3 |
+| append 1k rows to 10k | 2.11 | 3.5 | 5.7 |
+| clear 1k rows | 0.07 | 0.4 | 0.5 |
+| clear 10k rows | 1.25 | 4.2 | 5.1 |
+| tree: create (2047 nodes) | 1.25 | 2.2 | 3.3 |
+| tree: update values | 0.46 | 0.3 | 0.4 |
+| tree: destroy | 0.47 | 0.3 | 0.3 |
+| tree: detect changes (no change) | 0.55 | 0.2 | 0.2 |
+| largetable: create (200 x 40) | 4.05 | 4.2 | 7.2 |
+| largetable: update | 1.10 | 0.8 | 2.0 |
+| largetable: destroy | 0.29 | 0.6 | 0.6 |
 
 What the numbers show:
 
 - **Browser (dart2js and dart2wasm):** costs scale linearly with the number
   of rows, cells or nodes. dart2js is faster than dart2wasm on every
   creation benchmark. Each DOM call from Wasm crosses the JS boundary, and
-  the runtime is dominated by DOM calls.
+  the runtime is dominated by DOM calls; the strings passed to them are
+  converted between Dart and JS (the renderer keeps the JS strings of the
+  templates' names and static values, see
+  [Runtime](#what-the-numbers-show) below).
 - **VM server DOM:** costs scale linearly too. `SParentNode` keeps its
   children in an intrusive doubly linked list, so `appendChild`,
   `insertBefore`, `removeChild` and sibling navigation are O(1). (With the
@@ -771,9 +776,10 @@ compiles and runs with dart2wasm as well.
 
 #### Runtime results
 
-One session, after the last merge of `main`, in headless Chrome 158 on
-the same machine. The load average was 10.1 before and 6.5 after, from
-other worktrees' builds. 3 rounds in rotating order. The table shows the
+One session, after the runtime work described under
+[Runtime](#what-the-numbers-show) below, in headless Chrome 158 on the
+same machine. The load average was 8.8 before and 7.7 after, from other
+worktrees' builds. 3 rounds in rotating order. The table shows the
 medians of the 45 timed runs (3 x 15, each round after 5 warm-up runs),
 in milliseconds (`dart run benchmark/angulardart/runtime_bench.dart
 --rounds 3`). Chrome rounds `performance.now()` to 0.1 ms, so values of
@@ -781,27 +787,30 @@ in milliseconds (`dart run benchmark/angulardart/runtime_bench.dart
 
 | Benchmark | ngx_next dart2js | Angular 22 (esbuild) | ngdart dart2js | ngx_dart dart2js | ngx_next dart2wasm | ngx_dart dart2wasm |
 |---|---:|---:|---:|---:|---:|---:|
-| create 1k rows | 3.9 | 3.1 | 2.7 | 2.8 | 5.4 | 4.6 |
-| replace all 1k rows | 4.6 | 3.4 | 2.8 | 2.8 | 6.5 | 4.8 |
+| create 1k rows | 2.7 | 3.2 | 2.9 | 3.0 | 4.7 | 4.8 |
+| replace all 1k rows | 3.0 | 3.6 | 3.0 | 3.0 | 5.0 | 4.9 |
 | partial update (every 10th of 1k) | 0.1 | 0.1 | 0.1 | 0.1 | 0.1 | 0.1 |
-| select row | 0.1 | 0.1 | 0.1 | 0.0 | 0.1 | 0.1 |
-| swap rows | 0.1 | 0.1 | 4.1 | 4.0 | 0.1 | 4.0 |
-| remove row | 0.2 | 0.1 | 0.1 | 0.1 | 0.2 | 0.2 |
-| create 10k rows | 39.8 | 29.4 | 28.1 | 30.2 | 57.3 | 49.4 |
-| append 1k rows to 10k | 4.9 | 3.6 | 3.8 | 4.6 | 6.8 | 6.1 |
-| clear 1k rows | 0.6 | 0.4 | 0.5 | 0.5 | 1.0 | 0.5 |
-| clear 10k rows | 6.7 | 4.6 | 6.5 | 6.6 | 12.2 | 6.7 |
-| tree: create (2047 nodes) | 3.7 | 3.2 | 1.7 | 1.8 | 3.7 | 2.7 |
-| tree: update values | 0.5 | 0.5 | 0.2 | 0.2 | 0.5 | 0.3 |
-| tree: destroy | 0.6 | 0.4 | 0.2 | 0.2 | 0.6 | 0.5 |
-| tree: detect changes (no change) | 0.5 | 0.3 | 0.1 | 0.1 | 0.4 | 0.1 |
-| largetable: create (200 x 40) | 7.7 | 5.5 | 5.9 | 5.9 | 8.6 | 8.5 |
-| largetable: update | 2.2 | 1.0 | 1.5 | 1.5 | 2.5 | 2.5 |
-| largetable: destroy | 1.3 | 0.6 | 0.7 | 0.8 | 0.6 | 0.6 |
+| select row | 0.1 | 0.1 | 0.1 | 0.1 | 0.1 | 0.1 |
+| swap rows | 0.1 | 0.1 | 4.2 | 4.2 | 0.1 | 4.1 |
+| remove row | 0.1 | 0.1 | 0.1 | 0.1 | 0.2 | 0.2 |
+| create 10k rows | 24.7 | 29.9 | 29.7 | 31.0 | 49.6 | 50.8 |
+| append 1k rows to 10k | 3.4 | 4.6 | 4.3 | 5.2 | 5.7 | 6.7 |
+| clear 1k rows | 0.4 | 0.4 | 0.5 | 0.5 | 0.5 | 0.6 |
+| clear 10k rows | 4.3 | 4.9 | 6.6 | 6.6 | 5.4 | 6.9 |
+| tree: create (2047 nodes) | 2.2 | 3.3 | 1.7 | 1.8 | 3.4 | 2.7 |
+| tree: update values | 0.3 | 0.5 | 0.3 | 0.3 | 0.4 | 0.3 |
+| tree: destroy | 0.3 | 0.4 | 0.3 | 0.3 | 0.3 | 0.5 |
+| tree: detect changes (no change) | 0.2 | 0.3 | 0.2 | 0.2 | 0.2 | 0.1 |
+| largetable: create (200 x 40) | 4.1 | 5.5 | 5.9 | 6.2 | 7.1 | 8.7 |
+| largetable: update | 0.8 | 1.0 | 1.6 | 1.5 | 2.0 | 2.5 |
+| largetable: destroy | 0.6 | 0.7 | 0.8 | 0.8 | 0.6 | 0.7 |
 
-An earlier session, before the last merge of `main`, gave the same
-numbers to within 1 ms for ngx_next, ngdart and ngx_dart (within 2.5 ms
-for the 10k-row benchmarks).
+Before that work (main at 80cb719, same command, load average 10.1
+before and 6.5 after), ngx_next took 3.9 / 39.8 ms to create 1k / 10k
+rows with dart2js (57.3 ms with dart2wasm), 6.7 ms to clear 10k rows
+(12.2 ms), 3.7 ms to create the tree, 0.5 ms to check the unchanged tree,
+7.7 ms to create the large table and 2.2 ms to update it; the other
+frameworks' numbers were within the noise of the ones above.
 
 Bundle sizes of the same benchmark app (the three benchmark components
 and the suite; the Dart harnesses use `package:web`; the Angular build
@@ -809,11 +818,11 @@ has no lazy chunks):
 
 | Bundle | Size | gzip -9 |
 |---|---:|---:|
-| ngx_next, dart2js `main.dart.js` | 216.3 KB | 70.0 KB |
+| ngx_next, dart2js `main.dart.js` | 213.8 KB | 69.3 KB |
 | Angular 22, `ng build` `main.js` | 119.1 KB | 40.0 KB |
 | ngdart, dart2js `main.dart.js` | 220.7 KB | 65.3 KB |
 | ngx_dart, dart2js `main.dart.js` | 163.8 KB | 52.4 KB |
-| ngx_next, dart2wasm `main.wasm` + `main.mjs` | 253.7 + 20.0 KB | 88.6 + 4.7 KB |
+| ngx_next, dart2wasm `main.wasm` + `main.mjs` | 253.3 + 20.2 KB | 88.7 + 4.7 KB |
 | ngx_dart, dart2wasm `main.wasm` + `main.mjs` | 203.4 + 18.6 KB | 70.8 + 4.3 KB |
 
 (gzip -9 is zlib level 9, `GZipCodec(level: 9)`.)
@@ -858,32 +867,98 @@ Compiler:
 
 Runtime:
 
-- **Angular 22 and classic AngularDart create views faster than
-  ngx_next.** With dart2js, ngx_next is 15–40% slower than Angular on
-  creation: 1k rows 3.9 vs 3.1 ms, 10k rows 39.8 vs 29.4 ms, the tree
-  3.7 vs 3.2 ms, the large table 7.7 vs 5.5 ms. It is 2.2x slower on the
-  large table update (2.2 vs 1.0 ms) and 1.5x on clearing 10k rows (6.7 vs
-  4.6 ms). ngdart is as fast as Angular or faster on creation (10k rows
-  28.1 ms, the tree 1.7 ms) and on change detection of the unchanged tree
-  (0.1 ms, against 0.3 ms for Angular and 0.5 ms for ngx_next).
-  The view code that Angular and AngularDart generate calls the DOM
-  directly. ngx_next's generated code goes through its renderer interfaces
-  (`renderer` / `nodeRenderer`, which also back the server DOM), one
-  indirection per node operation. That is a likely contributor, not a
-  measured cause. `TODO(runtime)`: profile the creation and update paths
-  (element and text creation, binding initialization, the `@for`
-  reconciler on large tables) against these numbers.
+- **dart2js:** ngx_next is now the fastest of the four on creation, except
+  the tree: 1k rows 2.7 ms (Angular 3.2, ngdart 2.9), 10k rows 24.7 ms
+  (29.9, 29.7), the large table 4.1 ms (5.5, 5.9), appending 1k rows
+  3.4 ms (4.6, 4.3), clearing 10k rows 4.3 ms (4.9, 6.6) and updating the
+  large table 0.8 ms (1.0, 1.6). The tree is faster than Angular's
+  (2.2 vs 3.3 ms) but slower than both AngularDarts' (1.7–1.8 ms); its
+  updates, destruction and unchanged checks are at their level (0.2–0.3
+  ms).
+- **What was measured and changed** (CPU profiles of each benchmark in
+  headless Chrome, the generated JS, and A/B runs of each change; the
+  commit messages have the before/after numbers):
+  - *Casts in the renderer:* about 15% of creating 10k rows went to
+    dart2js checks of the casts to `package:web` types (`as web.Node`,
+    interceptor-based). The renderer's DOM methods trust them
+    (`dart2js:as:trust`), as do the repeater and the loop variable cast,
+    whose values come from the typed collection.
+  - *Template check on each append:* `appendChild` / `insertBefore` check
+    for a `<template>` parent (Angular's `isTemplateNode`). Comparing
+    `nodeName` costs 16 ns, `'content' in node` 44 ns (a miss through the
+    whole prototype chain, megamorphic across element types); dart2wasm
+    tests the property with a converted-once name instead.
+  - *Megamorphic view state:* every generated view is its own JS class, so
+    the base-class code that change detection, insertion and destruction
+    run for every view (flags, consumer, containers, components...) made
+    megamorphic property accesses: 0.22 ms vs 0.10 ms for the same
+    traversal with the state in one class (JS microbenchmark). The state
+    moved to a single `_ViewData` class, as ngdart's `ViewData`: one
+    megamorphic load per method. This halved tree checks and large table
+    updates.
+  - *Allocations per view:* the node walks of insertion and removal used
+    `sync*` generators; the reactive consumer was allocated per view (now
+    borrowed from a pool for each refresh and kept only by views that
+    read a signal, as Angular's `getOrBorrowReactiveLViewConsumer`);
+    `@if` / `@switch` branch factories were bound closures created per
+    container (now static generated functions taking the host view).
+  - *Bookkeeping per view:* the change detection scheduler was looked up
+    through the view tree on each insertion (now cached); the renderer's
+    `begin()` / `end()` ran per refreshed view (now per checked root, as
+    Angular's `detectChangesInternal`); after-content / after-view hooks
+    were tested per instance on every check (now a bit mask computed
+    once); removal read the parent node before `removeChild` (now
+    `node.remove()`, as Angular).
+  - *Styles:* removing an inline style property costs about 100 ns even
+    when the element has none; a `[style.x]` binding's first update to an
+    empty value (half the cells of the striped table) skips it when the
+    element has no `style` attribute.
+  - *dart2wasm:* converting a Dart string to JS copies it character by
+    character across the boundary (about 16% of creating rows); the
+    renderer keeps the JS strings of tag, attribute, class, style and
+    event names and static attribute values (bounded caches). The
+    repeater's casts to `ForView<View, T>` were full generic subtype tests
+    (12% of the large table update); it now uses a non-generic interface.
+  - *Hypotheses that did not hold:* the renderer indirection itself
+    (dart2js devirtualizes the calls; the cost was in the casts and the
+    template check), dev-mode code in prod builds (tree-shaken), hydration
+    and animation hooks (tree-shaken when unused).
+- **Remaining gaps:** creating the tree is still 30% slower than
+  AngularDart (2.2 vs 1.7 ms with dart2js, 3.4 vs 2.7 ms with dart2wasm):
+  per node, ngx_next creates a `ComponentRef` and a node injector (the
+  Angular model; ngdart instantiates child components directly) and
+  allocates the lists of its containers, components and root nodes. The
+  next candidate is cloning prototype DOM for static template subtrees
+  (cloneNode plus navigation took 11 ms against 15–18 ms for
+  createElement in a raw JS test of 10k rows); it has to stay out of
+  hydration, directives, i18n and animations, so it is a compiler and
+  renderer feature of its own. With dart2wasm, ngx_dart is still ahead on
+  the tree (create, update and unchanged check).
 - **Keyed moves:** swapping two rows of 1k takes 0.1 ms in ngx_next and
-  Angular, and 4.0–4.1 ms in both AngularDart versions. Their `NgFor` (the
+  Angular, and 4.1–4.2 ms in both AngularDart versions. Their `NgFor` (the
   classic `DefaultIterableDiffer`) makes far more DOM moves than the two
   needed. ngx_next's `@for` reconciler is Angular's current one.
 - Updates, selection and removal are at or below Chrome's 0.1 ms timer
   resolution for all four.
-- **dart2wasm:** ngx_dart also runs with dart2wasm and is faster there than
-  ngx_next on most benchmarks (10k rows 49.4 vs 57.3 ms, clearing 10k rows
-  6.7 vs 12.2 ms), except swapping rows (0.1 vs 4.0 ms). Both are slower
-  than with dart2js on most benchmarks.
+- **dart2wasm:** ngx_next is now at or ahead of ngx_dart on rows (10k rows
+  49.6 vs 50.8 ms, clearing them 5.4 vs 6.9 ms) and the large table
+  (create 7.1 vs 8.7 ms, update 2.0 vs 2.5 ms), and behind on the tree.
+  Both are slower than with dart2js on most benchmarks.
 - **Bundle size:** Angular's `main.js` is the smallest (119.1 KB, 40.0 KB
-  gzipped). Gzipped, ngx_next's dart2js bundle (216.3 KB, 70.0 KB) is 75%
-  larger than Angular's, 7% larger than ngdart's (65.3 KB) and 34% larger
-  than ngx_dart's (52.4 KB).
+  gzipped). Gzipped, ngx_next's dart2js bundle (213.8 KB, 69.3 KB) is 73%
+  larger than Angular's, 6% larger than ngdart's (65.3 KB) and 32% larger
+  than ngx_dart's (52.4 KB). Attributing the minified output to its
+  sources (source map) shows 32 KB of ngx_next code, 9 KB of benchmark
+  code, the harness's `Uri.parse` (13 KB, as in the AngularDart
+  harnesses), the Dart runtime (type representation, async, collections)
+  and 57 KB the map leaves unattributed (class and type tables,
+  constants). About 5.7 KB gzipped (18 KB
+  minified) comes from services every application registers although this
+  one never injects them: the location services (`Location`,
+  `PathLocationStrategy`, `BrowserPlatformLocation`, `ViewportScroller`;
+  4.4 KB gzipped with the stream and `RegExp` code they bring),
+  `TransferState` (JSON decoding, 1 KB) and `Title` / `Meta` / `Seo`.
+  Angular declares them `providedIn: 'root'`, so they are only bundled
+  when injected; Dart `Type` tokens carry no static metadata the injector
+  could find, so ngx_next registers their defaults at bootstrap
+  (`TODO(runtime)` in `platform/browser/bootstrap.dart`).

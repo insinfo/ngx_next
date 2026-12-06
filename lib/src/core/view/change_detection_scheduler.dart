@@ -118,7 +118,10 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
   void Function()? _cancelScheduledCallback;
   bool _runningTick = false;
   bool _disabled = false;
-  final Set<NotificationSource> _pendingSources = {};
+  /// The sources notified since [takePendingSources], one bit per
+  /// [NotificationSource.index] (notified on every view insertion and
+  /// dirty marking: a hash set costs more).
+  int _pendingSources = 0;
 
   NgZone? _ngZone;
   bool _zonelessEnabled = true;
@@ -137,9 +140,12 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
   /// Notifications received while ticking that require another pass are
   /// handled by ApplicationRef's synchronize loop.
   Set<NotificationSource> takePendingSources() {
-    final s = Set<NotificationSource>.of(_pendingSources);
-    _pendingSources.clear();
-    return s;
+    final bits = _pendingSources;
+    _pendingSources = 0;
+    return {
+      for (final source in NotificationSource.values)
+        if (bits & (1 << source.index) != 0) source,
+    };
   }
 
   /// Makes the scheduler work with [ngZone] (the application's `NgZone`
@@ -167,7 +173,7 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
   @override
   void notify(NotificationSource source) {
     if (_disabled) return;
-    _pendingSources.add(source);
+    _pendingSources |= 1 << source.index;
     if (_runningTick || _pendingRenderTaskId != null) return;
     if (_isApplicationTicking?.call() ?? false) return;
     final zone = _ngZone;
