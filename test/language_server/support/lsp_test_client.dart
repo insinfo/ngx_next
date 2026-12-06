@@ -84,6 +84,10 @@ class LspTestClient {
   final Future<int> exitCode;
   late final StreamSubscription<List<int>> _subscription;
   Future<void> Function()? _closeInput;
+
+  /// Set once [close] shut the server's input: like a disconnected client,
+  /// nothing more is written (server requests still in flight go unanswered).
+  bool _inputClosed = false;
   Process? process;
   List<String> stderrOutput = const [];
 
@@ -124,22 +128,25 @@ class LspTestClient {
     _pending.remove(json['id'])?.complete(json);
   }
 
-  void _write(Map<String, Object?> message) => _send(encodeMessage(message));
+  void _write(Map<String, Object?> message) {
+    if (!_inputClosed) _send(encodeMessage(message));
+  }
 
   /// Sends raw bytes (for framing tests).
   void sendBytes(List<int> bytes) => _send(bytes);
 
   /// Sends a request and returns the raw response message.
-  Future<Map<String, Object?>> requestRaw(String method, [Object? params, Object? id]) {
+  Future<Map<String, Object?>> requestRaw(String method,
+      [Object? params, Object? id, Duration timeout = const Duration(seconds: 10)]) {
     final requestId = id ?? _nextId++;
     final c = _pending[requestId] = Completer<Map<String, Object?>>();
     _write({'jsonrpc': '2.0', 'id': requestId, 'method': method, if (params != null) 'params': params});
-    return c.future.timeout(const Duration(seconds: 10));
+    return c.future.timeout(timeout);
   }
 
   /// Sends a request and returns its result, or throws the [ResponseError].
-  Future<Object?> request(String method, [Object? params]) async {
-    final response = await requestRaw(method, params);
+  Future<Object?> request(String method, [Object? params, Duration timeout = const Duration(seconds: 10)]) async {
+    final response = await requestRaw(method, params, null, timeout);
     final error = response['error'];
     if (error is Map<String, Object?>) {
       throw ResponseError(error['code']! as int, error['message']! as String, error['data']);
@@ -189,7 +196,9 @@ class LspTestClient {
           for (final f in workspaceFolders) {'uri': pathToUri(f), 'name': basename(f)},
         ],
       if (initializationOptions != null) 'initializationOptions': initializationOptions,
-    });
+    },
+        // The first request also waits for a spawned server process to start.
+        const Duration(seconds: 60));
     notify('initialized', <String, Object?>{});
     return result! as Map<String, Object?>;
   }
@@ -213,6 +222,7 @@ class LspTestClient {
   /// Closes the server's input; a server process gets a few seconds to exit
   /// on its own before it is killed.
   Future<void> close() async {
+    _inputClosed = true;
     await _closeInput?.call();
     final p = process;
     if (p != null) {

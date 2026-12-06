@@ -213,6 +213,14 @@ abstract interface class OnChanges {
   void ngOnChanges(Map<String, SimpleChange> changes);
 }
 
+/// AngularDart's `AfterChanges` lifecycle hook (exported by
+/// `package:ngx_next/compat/ngdart/angular.dart` as `AfterChanges`): called
+/// after inputs of the directive changed (including the first time they are
+/// set), before `ngOnInit` and `ngDoCheck`.
+abstract interface class AfterChangesHook {
+  void ngAfterChanges();
+}
+
 abstract interface class DoCheck {
   void ngDoCheck();
 }

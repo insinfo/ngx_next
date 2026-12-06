@@ -19,7 +19,7 @@ class _Scope implements ExpressionScope {
   @override
   String? resolveLocal(String name) => locals[name];
   @override
-  String pipe(String name, String valueCode, List<String> argCodes, e.BindingPipe ast) {
+  String pipe(String name, String valueCode, List<String> argCodes, e.AST ast) {
     pipes.add(name);
     return '_pipe${pipes.length - 1}($valueCode${argCodes.map((a) => ', $a').join()})';
   }
@@ -34,6 +34,20 @@ class _Scope implements ExpressionScope {
 
   @override
   void error(String message, e.AST ast) => errors.add(message);
+
+  /// AngularDart dialect (`$pipe` calls, exports).
+  bool dart = false;
+  final Set<String> exports = {};
+  @override
+  bool get angularDart => dart;
+  @override
+  String? resolveExport(String name) => exports.contains(name) ? name : null;
+
+  @override
+  String? staticMember(String name) => null;
+  final Set<String> methods = {};
+  @override
+  String? methodTearOff(String name) => methods.contains(name) ? '_to_$name' : null;
 
   /// Narrowed path keys (non-null).
   final Set<String> narrowed = {};
