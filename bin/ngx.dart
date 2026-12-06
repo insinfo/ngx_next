@@ -1,10 +1,11 @@
 /// The ngx command line tool.
 ///
 ///   ngx build [--root <dir>] [-v] [--no-cache]  compile templates into *.ngx.dart files
+///     [-c|--configuration <name>[,<name>]] [--[no-]optimization] [--[no-]source-map]
 ///     [--inline-style-language css|scss|sass] [--style-include-path <dir>]...
 ///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
 ///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
-///   ngx watch [--root <dir>]        rebuild incrementally on changes
+///   ngx watch [--root <dir>]        rebuild incrementally on changes (-c development by default)
 ///   ngx clean [--root <dir>]        delete generated *.ngx.dart files and the build cache
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
@@ -47,6 +48,12 @@ Options:
                  which lets a build only recompile what changed since the last one).
 
 Styles (build, watch; defaults from ngx.json, see README):
+  -c, --configuration <name>[,<name>...]  Apply ngx.json configurations in order
+                                 (built in: production = minified styles, no source maps;
+                                 development = source maps). Default: none for build,
+                                 development for watch.
+  --[no-]optimization            Minify stylesheets (optimization.styles).
+  --[no-]source-map              Generate stylesheet source maps (sourceMap.styles).
   --inline-style-language <css|scss|sass>  Language of inline component styles
                                  (default: css).
   --style-include-path <dir>     Extra Sass load path (relative to the package root);
@@ -128,7 +135,7 @@ Future<void> main(List<String> args) async {
     exitCode = 64;
     return;
   }
-  final StyleOptionsOrError styles = _styleOptions(root.path, args);
+  final StyleOptionsOrError styles = _styleOptions(root.path, args, defaultConfiguration: command == 'watch' ? 'development' : null);
   if (styles.error != null) {
     stderr.writeln('ngx: ${styles.error}');
     exitCode = 64;
@@ -167,8 +174,13 @@ Future<void> main(List<String> args) async {
             n++;
           }
         } else if (e is File && e.path.endsWith('.css') && !e.path.contains('/.dart_tool/') && !e.path.contains('/node_modules/')) {
-          // Global stylesheets compiled from web/**/*.scss.
+          // Global stylesheets compiled from web/**/*.scss, and their maps.
           if (isGeneratedCss(e.readAsStringSync())) {
+            final map = File('${e.path}.map');
+            if (map.existsSync()) {
+              map.deleteSync();
+              n++;
+            }
             e.deleteSync();
             n++;
           }
@@ -184,14 +196,29 @@ Future<void> main(List<String> args) async {
 
 typedef StyleOptionsOrError = ({StyleOptions? options, String? error});
 
-/// Stylesheet options: ngx.json overridden by the command line.
-StyleOptionsOrError _styleOptions(String root, List<String> args) {
+/// The last of the boolean flags `--<name>` / `--no-<name>`, if any.
+bool? _flag(List<String> args, String name) {
+  bool? value;
+  for (final a in args) {
+    if (a == '--$name') value = true;
+    if (a == '--no-$name') value = false;
+  }
+  return value;
+}
+
+/// Stylesheet options: ngx.json and its configurations (`-c`, else
+/// [defaultConfiguration]) overridden by the command line.
+StyleOptionsOrError _styleOptions(String root, List<String> args, {String? defaultConfiguration}) {
   final language = _optionValues(args, '--inline-style-language');
+  final configurations = parseConfigurations([..._optionValues(args, '-c'), ..._optionValues(args, '--configuration')]);
   try {
     return (
       options: loadStyleOptions(root,
           inlineStyleLanguage: language.isEmpty ? null : language.last,
-          includePaths: _optionValues(args, '--style-include-path')),
+          includePaths: _optionValues(args, '--style-include-path'),
+          configurations: configurations.isEmpty && defaultConfiguration != null ? [defaultConfiguration] : configurations,
+          optimization: _flag(args, 'optimization'),
+          sourceMap: _flag(args, 'source-map')),
       error: null,
     );
   } on FormatException catch (e) {

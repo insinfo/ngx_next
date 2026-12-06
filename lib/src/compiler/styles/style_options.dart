@@ -1,6 +1,8 @@
 // Stylesheet options of a build: the Angular CLI application builder's
-// `inlineStyleLanguage` and `stylePreprocessorOptions` (`includePaths` and
-// `sass.{silence,fatal,future}Deprecations`).
+// `inlineStyleLanguage`, `stylePreprocessorOptions` (`includePaths` and
+// `sass.{silence,fatal,future}Deprecations`), `optimization.styles`
+// (`minify`, `removeSpecialComments`, `inlineCritical`) and the style part of
+// `sourceMap` (`styles`, `hidden`, `vendor`, `sourcesContent`).
 import 'dart:convert';
 import 'dart:io';
 
@@ -61,6 +63,13 @@ class StyleOptions {
     this.fatalDeprecations = const [],
     this.futureDeprecations = const [],
     String? sassPath,
+    this.minify = false,
+    this.removeSpecialComments = false,
+    this.inlineCritical = false,
+    this.sourceMap = false,
+    this.sourceMapHidden = false,
+    this.sourceMapVendor = false,
+    this.sourcesContent = true,
   }) : sassPath = sassPath ?? Platform.environment['SASS_PATH'] {
     // Fails early (and in one place) on unknown deprecation ids.
     _deprecations(silenceDeprecations, 'silenceDeprecations');
@@ -100,6 +109,68 @@ class StyleOptions {
   /// which is the package root when ngx is run from it).
   final String? sassPath;
 
+  /// Minifies component and global stylesheets with the esbuild CSS
+  /// minifier port (`optimization.styles.minify`; Angular CLI default: on in
+  /// production). See `lib/src/third_party/esbuild_css/`.
+  final bool minify;
+
+  /// Removes legal comments (`/*! ... */`, `@license`, `@preserve`) from
+  /// global stylesheets instead of keeping them in place
+  /// (`optimization.styles.removeSpecialComments`, esbuild `legalComments`
+  /// `none` instead of `inline`). Component stylesheets always move them to
+  /// the end of the stylesheet (esbuild's default `eof`), as in the CLI.
+  final bool removeSpecialComments;
+
+  /// `optimization.styles.inlineCritical`: accepted for angular.json
+  /// parity; it has no effect yet.
+  ///
+  /// TODO(styles): critical CSS inlining (the CLI runs Beasties on the
+  /// generated `index.html`: it inlines the rules matching the document's
+  /// initial markup in a `<style>` element and turns the global stylesheet
+  /// `<link>`s into `media="print" onload="this.media='all'"` links with a
+  /// `<noscript>` fallback). ngx does not generate `index.html` (pages in
+  /// `web/` are served and deployed as written), so this needs an HTML
+  /// output step for `ngx build` first (and SSR route rendering for the
+  /// server manifest's `inlineCriticalCss`); then a port of Beasties
+  /// (`beasties` 0.3: its CSS selector matching against the parsed HTML,
+  /// `pruneSource`, `mergeStylesheets`, the `media` preload strategy and
+  /// the `keyframes`/`fonts` options the CLI sets).
+  final bool inlineCritical;
+
+  /// Generates source maps for stylesheets (`sourceMap.styles`): an inline
+  /// `data:` URL map per component stylesheet, and a `.css.map` file next to
+  /// each global stylesheet (served by `ngx serve`). Sources are
+  /// package-relative paths (never absolute ones).
+  final bool sourceMap;
+
+  /// `sourceMap.hidden`: global stylesheet maps are written without the
+  /// `sourceMappingURL` comment; component stylesheets get no map (the CLI
+  /// disables them: an inline map could not be hidden).
+  final bool sourceMapHidden;
+
+  /// `sourceMap.vendor`: also map third-party stylesheets (in
+  /// `node_modules` or in Dart packages outside the package root) back to
+  /// their own sources by following their `sourceMappingURL` comments;
+  /// without it third-party sources are listed in the map's
+  /// `x_google_ignoreList`.
+  ///
+  /// In the CLI `vendor` only selects whether script maps of
+  /// `node_modules` files are followed (stylesheet maps are always composed
+  /// with esbuild's input maps and get no ignore list); ngx has no script
+  /// maps, so it applies the same meaning to stylesheets.
+  final bool sourceMapVendor;
+
+  /// `sourceMap.sourcesContent`: embeds the sources in the maps (default
+  /// true, as in the CLI).
+  final bool sourcesContent;
+
+  /// Whether component stylesheets are processed by the esbuild CSS port
+  /// (minified and/or mapped). Otherwise the compiled CSS is used as is.
+  bool get processComponentStyles => minify || (sourceMap && !sourceMapHidden);
+
+  /// Whether global stylesheets are processed by the esbuild CSS port.
+  bool get processGlobalStyles => minify || sourceMap;
+
   Set<Deprecation> get silencedDeprecations => _deprecations(silenceDeprecations, 'silenceDeprecations');
   Set<Deprecation> get fatalDeprecationSet => _deprecations(fatalDeprecations, 'fatalDeprecations', allowVersions: true);
   Set<Deprecation> get futureDeprecationSet => _deprecations(futureDeprecations, 'futureDeprecations');
@@ -113,6 +184,13 @@ class StyleOptions {
         'fatalDeprecations': fatalDeprecations,
         'futureDeprecations': futureDeprecations,
         'SASS_PATH': sassPath,
+        'minify': minify,
+        'removeSpecialComments': removeSpecialComments,
+        'inlineCritical': inlineCritical,
+        'sourceMap': sourceMap,
+        'sourceMapHidden': sourceMapHidden,
+        'sourceMapVendor': sourceMapVendor,
+        'sourcesContent': sourcesContent,
       });
 
   /// A copy with the given fields replaced.
@@ -122,6 +200,13 @@ class StyleOptions {
     List<String>? silenceDeprecations,
     List<String>? fatalDeprecations,
     List<String>? futureDeprecations,
+    bool? minify,
+    bool? removeSpecialComments,
+    bool? inlineCritical,
+    bool? sourceMap,
+    bool? sourceMapHidden,
+    bool? sourceMapVendor,
+    bool? sourcesContent,
   }) =>
       StyleOptions(
         inlineStyleLanguage: inlineStyleLanguage ?? this.inlineStyleLanguage,
@@ -130,6 +215,13 @@ class StyleOptions {
         fatalDeprecations: fatalDeprecations ?? this.fatalDeprecations,
         futureDeprecations: futureDeprecations ?? this.futureDeprecations,
         sassPath: sassPath,
+        minify: minify ?? this.minify,
+        removeSpecialComments: removeSpecialComments ?? this.removeSpecialComments,
+        inlineCritical: inlineCritical ?? this.inlineCritical,
+        sourceMap: sourceMap ?? this.sourceMap,
+        sourceMapHidden: sourceMapHidden ?? this.sourceMapHidden,
+        sourceMapVendor: sourceMapVendor ?? this.sourceMapVendor,
+        sourcesContent: sourcesContent ?? this.sourcesContent,
       );
 
   static Set<Deprecation> _deprecations(List<String> ids, String option, {bool allowVersions = false}) {
