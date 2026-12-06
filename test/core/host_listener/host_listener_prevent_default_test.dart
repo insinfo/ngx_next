@@ -90,6 +90,22 @@ void main() {
     expect(prevented(fixture, '#host-true', 'keydown'), isFalse);
   });
 
+  test('a template listener whose expression is false prevents the default action', () {
+    final fixture = TestBed.createComponent(HostListenerAppNgDef)..detectChanges();
+    expect(prevented(fixture, '#tpl-call-false', 'click'), isTrue);
+    expect(prevented(fixture, '#tpl-literal-false', 'click'), isTrue);
+    expect(prevented(fixture, '#tpl-assign-false', 'click'), isTrue);
+    expect(fixture.componentInstance.flag, isFalse);
+    // `flag` is false now.
+    expect(prevented(fixture, '#tpl-member-false', 'click'), isTrue);
+    expect(prevented(fixture, '#tpl-call-true', 'click'), isFalse);
+    expect(prevented(fixture, '#tpl-call-void', 'click'), isFalse);
+    expect(fixture.componentInstance.clicks, 1);
+    // Statements run in order; only a single expression's value counts.
+    expect(prevented(fixture, '#tpl-chain', 'click'), isFalse);
+    expect(fixture.componentInstance.clicks, 2);
+  });
+
   test('submitting an NgForm or a FormGroupDirective form does not reload the page', () {
     final fixture = TestBed.createComponent(HostListenerAppNgDef)..detectChanges();
     expect(prevented(fixture, '#ng-form', 'submit'), isTrue);

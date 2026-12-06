@@ -708,7 +708,7 @@ lib/feature_0000/cmp_0001.dart:42:36: error: Too many positional arguments: 0 al
                                    ^^^^^^^^^
 Try removing the extra positional arguments.
 Error occurs in the template of component Cmp1 lib/feature_0000/cmp_0001.dart:51:7.
-Reported by cfe in the generated code at lib/feature_0000/cmp_0001.ngx.dart:144:87.
+Reported by cfe in the generated code at lib/feature_0000/cmp_0001.ngx.dart:130:48.
 ngx check: 1 errors, 0 warnings (ngx build 285 ms, Dart front end 328 ms)
 ```
 
@@ -833,8 +833,9 @@ each running the three frameworks back to back, size by size:
   so the 5,000-component rows are less precise than the others (two cold
   starts of `ngx serve` took 135 s and 246 s, for example).
 
-The `js` step is not measured at 5,000 components: dart2js needed 3.6 GB
-at 1,000 components (and 77 s), and grows with the program.
+The `js` step is not measured at 5,000 components: dart2js needed 2.6 GB
+at 1,000 components (and 46 s; 3.3 GB and 62.5 s before the generated code
+was reduced ³), and grows with the program.
 
 `ng serve` failed at 5,000 components (see the note under the table).
 
@@ -843,21 +844,21 @@ the medians):
 
 | Components | Pipeline | Time | Peak RSS |
 |---:|---|---:|---:|
-| 100 | ngx_next: `ngx build` + `dart analyze`, empty cache | 126 ms + 5.64 s = **5.76 s** | 1,019 MB |
-| 100 | ngx_next: `ngx build` + `dart analyze`, warm cache | 126 ms + 830 ms = **956 ms** | 288 MB |
-| 100 | ngx_next: `ngx check`, empty caches ² | **4.05 s** (`ngx build` + `dart analyze`: 119 ms + 4.19 s) | 1,122 MB |
-| 100 | ngx_next: `ngx check`, warm caches ² | **759 ms** (`dart analyze` warm: 761 ms) | 294 MB |
-| 100 | ngx_next: `ngx check --checker cfe` ² | **743 ms** | 299 MB |
+| 100 | ngx_next: `ngx build` + `dart analyze`, empty cache ³ | 125 ms + 4.38 s = **4.51 s** | 993 MB |
+| 100 | ngx_next: `ngx build` + `dart analyze`, warm cache ³ | 125 ms + 789 ms = **914 ms** | 272 MB |
+| 100 | ngx_next: `ngx check`, empty caches ² ³ | **4.51 s** | 1,083 MB |
+| 100 | ngx_next: `ngx check`, warm caches ² ³ | **796 ms** | 312 MB |
+| 100 | ngx_next: `ngx check --checker cfe` ² ³ | **793 ms** | 303 MB |
 | 100 | Angular: `ngc -p` (type check + JS emit) | **1.81 s** | 536 MB |
 | 100 | Angular: `ngc -p`, `noEmit` (type check only) | **1.35 s** | 504 MB |
 | 100 | Angular: `tsc -p`, `noEmit` (no template type checking) | 457 ms | 297 MB |
 | 100 | ngdart: `build_runner build` + `dart analyze`, empty cache | 6.53 s + 4.95 s = **11.5 s** | 1,049 MB |
 | 100 | ngdart: `build_runner build` + `dart analyze`, warm cache | 6.53 s + 898 ms = **7.43 s** | 508 MB |
-| 1,000 | ngx_next: `ngx build` + `dart analyze`, empty cache | 728 ms + 20.3 s = **21.0 s** | 1,551 MB |
-| 1,000 | ngx_next: `ngx build` + `dart analyze`, warm cache | 728 ms + 1.40 s = **2.13 s** | 408 MB |
-| 1,000 | ngx_next: `ngx check`, empty caches ² | **19.5 s** (`ngx build` + `dart analyze`: 936 ms + 20.5 s) | 1,676 MB |
-| 1,000 | ngx_next: `ngx check`, warm caches ² | **1.39 s** (`dart analyze` warm: 1.42 s) | 439 MB |
-| 1,000 | ngx_next: `ngx check --checker cfe` ² | **5.45 s** | 1,035 MB |
+| 1,000 | ngx_next: `ngx build` + `dart analyze`, empty cache ³ | 956 ms + 17.8 s = **18.8 s** | 1,527 MB |
+| 1,000 | ngx_next: `ngx build` + `dart analyze`, warm cache ³ | 956 ms + 1.38 s = **2.34 s** | 394 MB |
+| 1,000 | ngx_next: `ngx check`, empty caches ² ³ | **18.8 s** | 1,684 MB |
+| 1,000 | ngx_next: `ngx check`, warm caches ² ³ | **1.44 s** | 441 MB |
+| 1,000 | ngx_next: `ngx check --checker cfe` ² ³ | **5.51 s** | 935 MB |
 | 1,000 | Angular: `ngc -p` (type check + JS emit) | **8.05 s** | 1,495 MB |
 | 1,000 | Angular: `ngc -p`, `noEmit` (type check only) | **4.68 s** | 1,048 MB |
 | 1,000 | Angular: `tsc -p`, `noEmit` (no template type checking) | 993 ms | 431 MB |
@@ -871,16 +872,30 @@ the medians):
 | 5,000 | ngdart: `build_runner build` + `dart analyze`, empty cache | 58.8 s + 82.1 s = **140.9 s** | 6,067 MB |
 | 5,000 | ngdart: `build_runner build` + `dart analyze`, warm cache | 58.8 s + 13.7 s = **72.5 s** | 1,592 MB |
 
-² Measured in a later session (Dart 3.6.2, `--runs 3`, load average
-4–6, Node not available: `ngc` not re-run), with the two-step ngx_next
-pipeline measured again next to it (in parentheses). `ngx check` costs
-what its two steps cost: the template maps are written by the build
+² Added in a later session (`ngx check` did not exist before). `ngx
+check` costs what its two steps cost: the template maps are written by the build
 (10–15% of the template compiler's time, see the error matrix above) and
 read only for the diagnostics. `--checker cfe` runs the Dart front end
 without the analyzer's lints and caches: at 100 components it is faster
-than `ngc -p` with `noEmit` (0.74 s vs 1.35 s), at 1,000 slower (5.45 s
+than `ngc -p` with `noEmit` (0.79 s vs 1.35 s), at 1,000 slower (5.51 s
 vs 4.68 s) but faster than `ngc -p` with emit (8.05 s), and in both cases
-5.5x and 3.6x faster than the analyzer without a cache.
+5.5x and 3.2x faster than the analyzer without a cache.
+
+³ The ngx_next rows at 100 and 1,000 components (here and in the tables
+below) were measured again after the generated view code was reduced
+(shared creation instructions, one closure per listener, embedded views
+without a class; see [Generated code](#generated-code)), in a later
+session (Dart 3.6.2, `--runs 3`, load average 4–5, Node not available:
+`ngc`, `ng` and build_runner not re-run). In that session, the code
+before and after the change, back to back at 1,000 components: `dart
+analyze` with an empty cache 17.6 s before and 16.1 s after, dart2js
+62.5 s and 45.1 s (peak RSS 3.3 GB and 2.6 GB), JavaScript 11,525 KB
+(1,138 KB gzipped) and 7,756 KB (900 KB), `ngx serve`'s cold start
+14.6 s and 13.6 s (18.6 s in the run of the table: it varies by a few
+seconds from run to run) and its API edit of the shared library 18.4 s
+and 16.6 s (peak RSS 3.5 GB and 3.1 GB). `ngx build` itself is slower than in the first
+session (0.96 s vs 0.73 s) because it now also records the template
+spans (see the error matrix).
 
 - "Warm" means nothing changed since the analysis cache was written, the
   best case of the analyzer's cache. `ngc`'s equivalent, a new process
@@ -890,35 +905,70 @@ vs 4.68 s) but faster than `ngc -p` with emit (8.05 s), and in both cases
   Angular's own work, the template type-check blocks included.
 - The empty-cache `dart analyze` first builds summaries of the Dart SDK
   and of ngx_next, then analyzes the sources and the generated
-  `.ngx.dart` files (about 7x the size of the sources: 1.8 MB for the
+  `.ngx.dart` files (about 6x the size of the sources: 1.5 MB for the
   254 KB of the 100-component app).
 
 JavaScript for production, cold:
 
 | Components | Pipeline | Time | Peak RSS | JavaScript (gzip) |
 |---:|---|---:|---:|---:|
-| 100 | ngx_next: `ngx build` + `dart compile js -O4` | 117 ms + 11.1 s = **11.2 s** | 857 MB | 1,274 KB (197 KB) |
+| 100 | ngx_next: `ngx build` + `dart compile js -O4` ³ | 95 ms + 7.62 s = **7.72 s** | 805 MB | 946 KB (154 KB) |
 | 100 | Angular: `ng build` (production) | **2.56 s** | 825 MB | 466 KB (70 KB) |
 | 100 | ngdart: `build_runner build` + `dart compile js -O4` | 6.42 s + 6.95 s = **13.4 s** | 698 MB | 987 KB (94 KB) |
-| 1,000 | ngx_next: `ngx build` + `dart compile js -O4` | 690 ms + 76.4 s = **77.1 s** | 3,562 MB | 7,659 KB (727 KB) |
+| 1,000 | ngx_next: `ngx build` + `dart compile js -O4` ³ | 875 ms + 45.1 s = **46.0 s** | 2,602 MB | 7,756 KB (900 KB) |
 | 1,000 | Angular: `ng build` (production) | **9.35 s** | 2,168 MB | 3,414 KB (265 KB) |
 | 1,000 | ngdart: `build_runner build` + `dart compile js -O4` | 18.7 s + 55.5 s = **74.1 s** | 2,893 MB | 8,773 KB (505 KB) |
 
 - dart2js is a whole-program optimizing compiler; `ng build` is
-  TypeScript's per-file emit plus esbuild. The ngx_next bundle is about
-  2.8x Angular's gzipped size and 1.4–2.1x ngdart's for the same
-  templates (`TODO(compiler)`: the generated view code is large; per
-  component it is also slower for dart2js than ngdart's).
+  TypeScript's per-file emit plus esbuild. ngx_next is compiled in its
+  production mode (`-Dngx.prod=true`), and the sizes include the deferred
+  parts of the `@defer` blocks (68 files at 1,000 components), as
+  Angular's include its lazy chunks (ngdart has no `@defer`). The first
+  session's ngx_next rows counted `main.dart.js` only, in development
+  mode. The ngx_next JavaScript is 2.2x (100 components) to 3.4x (1,000)
+  Angular's gzipped size and 1.6–1.8x ngdart's for the same templates:
+  per additional component about 7.6 KB (0.8 KB gzipped), against 3.3 KB
+  (0.2 KB) for Angular and 8.6 KB (0.5 KB) for ngdart (`TODO(compiler)`:
+  the generated views still compile to more code than Angular's template
+  functions, see [Generated code](#generated-code)).
+
+##### Generated code
+
+The generated views are most of the JavaScript of the synthetic apps.
+Their size at 100 components, change by change (dart2js `-O4`, production
+mode, every output file; the JavaScript column of the table above):
+
+| Generated code | JavaScript (gzip) |
+|---|---:|
+| Before | 1,318 KB (178 KB) |
+| The views' `late` fields trusted (`@pragma('dart2js:late:trust')`: each is assigned in the creation pass before any read) | 1,175 KB (173 KB) |
+| One closure per DOM listener (`View.listen` marks the view dirty, reports errors and turns a `false` result into `preventDefault()`, as Angular's `wrapListener`) | 1,148 KB (168 KB) |
+| Shared creation instructions (`appendElement`, `appendText`, `appendAnchor`; static attributes as constant lists), signal inputs written through `applyValueUntracked` | 1,080 KB (165 KB) |
+| Child components, output subscriptions and pure pipes created through shared helpers | 1,022 KB (158 KB) |
+| Embedded views without static bindings as a creation function (`StaticEmbeddedView`), not a class | 957 KB (155 KB) |
+| `@for` item factories as static functions, trivial `track` functions shared | 953 KB (154 KB) |
+| One call registers and creates an element's only directive | 946 KB (154 KB) |
+
+The generated source went from 1.75 MB to 1.53 MB, the runtime benchmark
+did not change (see [Runtime](#runtime)), and the template type errors
+are the same (the error matrix above). The analyzer's time follows the
+number of generated libraries and classes more than their size (without
+the generated libraries, `dart analyze` of the 1,000-component app takes
+about 4 s of 17 s), so it improved less (8% at 1,000 components, ³).
+`TODO(compiler)`: Angular compiles a template to one function per view
+with instructions over constant arrays (`ɵɵelementStart`, `consts`);
+ngx_next still emits one class per component view and per embedded view
+with bindings, and a field per binding.
 
 Development server (wall time from the file write to the rebuilt output;
 in parentheses, the build time the tool reports):
 
 | Components | Dev server | Cold start | Template edit | Class edit | Shared library comment edit | Shared library API edit | Peak RSS |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 100 | ngx_next: `ngx serve` (DDC) | 2.43 s | 245 ms (111 ms) | 259 ms (112 ms) | 165 ms (10 ms) | 1.93 s (1.88 s) | 673 MB |
+| 100 | ngx_next: `ngx serve` (DDC) ³ | 2.06 s | 238 ms (81 ms) | 238 ms (82 ms) | 163 ms (6 ms) | 1.62 s (1.46 s) | 633 MB |
 | 100 | Angular: `ng serve` | 2.22 s | 228 ms (112 ms) | 222 ms (106 ms) | 907 ms (790 ms) | 1.21 s (1.09 s) | 1,355 MB |
 | 100 | ngdart: `build_runner watch` + build_web_compilers (DDC) | 23.7 s | 1.08 s (760 ms) | 1.13 s (850 ms) | 2.85 s (2.50 s) | 4.00 s (3.70 s) | 1,034 MB |
-| 1,000 | ngx_next: `ngx serve` (DDC) | 20.7 s | 296 ms (140 ms) | 307 ms (151 ms) | 189 ms (32 ms) | 18.3 s (18.1 s) | 3,474 MB |
+| 1,000 | ngx_next: `ngx serve` (DDC) ³ | 18.6 s | 288 ms (131 ms) | 289 ms (131 ms) | 186 ms (30 ms) | 16.7 s (16.0 s) | 3,114 MB |
 | 1,000 | Angular: `ng serve` | 8.68 s | 588 ms (469 ms) | 582 ms (461 ms) | 6.61 s (6.49 s) | 9.60 s (9.48 s) | 4,512 MB |
 | 1,000 | ngdart: `build_runner watch` + build_web_compilers (DDC) | 57.4 s | 4.15 s (3.80 s) | 4.25 s (3.90 s) | 19.9 s (19.5 s) | 33.6 s (33.3 s) | 2,103 MB |
 | 5,000 | ngx_next: `ngx serve` (DDC) | 190.5 s | 687 ms (590 ms) | 602 ms (539 ms) | 530 ms (412 ms) | 196.6 s (196.4 s) | 8,325 MB |
@@ -949,9 +999,9 @@ to the end of the analysis server's re-analysis):
 
 | Components | Loop | Initial analysis | Template edit | Class edit | Shared library comment edit | Shared library API edit | Peak RSS (builder + analysis server) |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 100 | ngx_next: `ngx watch` + analysis server | 6.12 s | 171 ms / 326 ms | 69 ms / 209 ms | 152 ms / 204 ms | 214 ms / 2.12 s | 70 MB + 807 MB |
+| 100 | ngx_next: `ngx watch` + analysis server ³ | 5.12 s | 173 ms / 299 ms | 174 ms / 298 ms | 166 ms / 214 ms | 249 ms / 1.52 s | 73 MB + 906 MB |
 | 100 | ngdart: `build_runner watch` + analysis server | 5.11 s | 434 ms / 698 ms | 493 ms / 542 ms | 2.40 s / 2.57 s | 3.00 s / 3.57 s | 547 MB + 968 MB |
-| 1,000 | ngx_next: `ngx watch` + analysis server | 22.7 s | 85 ms / 263 ms | 174 ms / 343 ms | 166 ms / 211 ms | 623 ms / 15.1 s | 171 MB + 1,472 MB |
+| 1,000 | ngx_next: `ngx watch` + analysis server ³ | 20.1 s | 194 ms / 334 ms | 187 ms / 328 ms | 176 ms / 216 ms | 1.90 s / 13.3 s | 188 MB + 1,485 MB |
 | 1,000 | ngdart: `build_runner watch` + analysis server | 21.6 s | 547 ms / 759 ms | 530 ms / 624 ms | 9.40 s / 9.99 s | 12.8 s / 16.4 s | 1,110 MB + 1,651 MB |
 | 5,000 | ngx_next: `ngx watch` + analysis server | 102.7 s | 206 ms / 1.14 s | 200 ms / 983 ms | 192 ms / 421 ms | 3.58 s / 85.1 s | 552 MB + 4,785 MB |
 | 5,000 | ngdart: `build_runner watch` + analysis server | 96.7 s | 1.03 s / 1.98 s | 736 ms / 1.12 s | 48.8 s / 53.6 s | 72.0 s / 106.4 s | 3,052 MB + 5,272 MB |
@@ -1068,7 +1118,7 @@ has no lazy chunks):
 
 | Bundle | Size | gzip -9 |
 |---|---:|---:|
-| ngx_next, dart2js `main.dart.js` | 213.8 KB | 69.3 KB |
+| ngx_next, dart2js `main.dart.js` | 212.5 KB | 68.8 KB |
 | Angular 22, `ng build` `main.js` | 119.1 KB | 40.0 KB |
 | ngdart, dart2js `main.dart.js` | 220.7 KB | 65.3 KB |
 | ngx_dart, dart2js `main.dart.js` | 163.8 KB | 52.4 KB |
@@ -1122,54 +1172,54 @@ same result for every framework; the gap of the template compiler alone
 does not carry over):
 
 - **Type-checked, cold:** `ngx build` + `dart analyze` with an empty
-  analysis cache (a fresh CI machine) is 2.6–3.7x *slower* than `ngc -p`
-  (5.8 s vs 1.8 s at 100 components, 21 s vs 8.1 s at 1,000, 120 s vs
-  32 s at 5,000). `ngx build` is 2–4% of that time; the rest is the Dart
+  analysis cache (a fresh CI machine) is 2.3–3.7x *slower* than `ngc -p`
+  (4.5 s vs 1.8 s at 100 components, 18.8 s vs 8.1 s at 1,000, 120 s vs
+  32 s at 5,000). `ngx build` is 3–5% of that time; the rest is the Dart
   analyzer, which also re-reads the SDK and ngx_next and checks the
   generated code. With a warm analysis cache and nothing changed it is
-  faster than `ngc`, even with `noEmit` (0.96 s vs 1.35 s, 2.1 s vs
+  faster than `ngc`, even with `noEmit` (0.91 s vs 1.35 s, 2.3 s vs
   4.7 s, 14 s vs 17 s), because the analyzer's cache works where a new
   `ngc` process with `.tsbuildinfo` does not. Against ngdart it is faster
   in every case: build_runner alone takes 6.5–59 s. `ngx check` runs the
   same two steps in one command and reports the template type errors at
   the template, as `ngc` does; with the Dart front end as the type checker
-  (`--checker cfe`, no cache needed) a cold check takes 0.74 s at 100
-  components and 5.45 s at 1,000 (vs `ngc -p` `noEmit`: 1.35 s and
+  (`--checker cfe`, no cache needed) a cold check takes 0.79 s at 100
+  components and 5.51 s at 1,000 (vs `ngc -p` `noEmit`: 1.35 s and
   4.68 s).
 - **Production JavaScript:** dart2js dominates, and the ngx_next pipeline
-  is 4.4x (100 components) to 8.2x (1,000) *slower* than `ng build`
-  (11.2 s vs 2.6 s, 77 s vs 9.4 s), needs more memory (3.6 GB vs 2.2 GB at
-  1,000) and produces 2.8x Angular's gzipped JavaScript. At 1,000
-  components it takes as long as ngdart's pipeline (74 s), whose
-  build_runner step is slower but whose generated code dart2js compiles
-  faster.
+  is 3.0x (100 components) to 4.9x (1,000) *slower* than `ng build`
+  (7.7 s vs 2.6 s, 46 s vs 9.4 s), needs more memory (2.6 GB vs 2.2 GB at
+  1,000) and produces 2.2–3.4x Angular's gzipped JavaScript. At 1,000
+  components it is faster than ngdart's pipeline (74 s, whose dart2js
+  step alone took 55.5 s in the first session) but produces 1.8x its
+  gzipped JavaScript.
 - **Development server:** `ngx serve` (DDC, type-checked by the Dart front
-  end) starts about as fast as `ng serve` at 100 components (2.4 s vs
-  2.2 s) and 2.4x slower at 1,000 (20.7 s vs 8.7 s; 190 s vs 39 s at
+  end) starts about as fast as `ng serve` at 100 components (2.1 s vs
+  2.2 s) and 2.1x slower at 1,000 (18.6 s vs 8.7 s; 190 s vs 39 s at
   5,000), since DDC compiles every library to its own module. After that
   it is as fast or faster for most edits: template and class edits take
-  the same time as Angular's at 100 components (0.25 s), half of it at
-  1,000 (0.3 s vs 0.59 s) and about a fifth at 5,000 (0.6–0.7 s vs
+  the same time as Angular's at 100 components (0.24 s), half of it at
+  1,000 (0.29 s vs 0.59 s) and about a fifth at 5,000 (0.6–0.7 s vs
   3.2–3.3 s reported); a comment or function-body edit of a library
-  that every component imports is ready in 0.17–0.53 s, against
+  that every component imports is ready in 0.16–0.53 s, against
   0.9–6.6 s for `ng serve`, because
   `ngx` and frontend_server recompile only that library. A real API
-  change of that library is 1.6–1.9x slower than `ng serve` (18 s vs
+  change of that library is 1.3–1.7x slower than `ng serve` (17 s vs
   9.6 s at 1,000 components; 197 s at 5,000, where `ng serve` failed),
   as frontend_server recompiles every dependent library. It uses less
-  memory than `ng serve` up to 1,000 components (0.7 GB vs 1.4 GB, 3.5 GB
+  memory than `ng serve` up to 1,000 components (0.6 GB vs 1.4 GB, 3.1 GB
   vs 4.5 GB) and 8.3 GB at 5,000. ngdart's build_runner and
   build_web_compilers are slower than both at every size.
 - **Editor loop:** with `ngx watch` and the Dart analysis server running,
   a template or class edit is type-checked 0.2–0.35 s after the save up
   to 1,000 components (about 1 s at 5,000), and a comment edit of the
   shared library 0.2–0.4 s (ngdart: 2.6–54 s). An API edit of the shared
-  library takes the analysis server 2–85 s; `ngx watch`'s own part is
+  library takes the analysis server 1.5–85 s; `ngx watch`'s own part is
   0.2–3.6 s.
 - **Memory:** `ngx build`'s 7–10x lower memory does not carry over to the
   pipelines: the Dart tools around it peak at 1–4.7 GB (`dart analyze`),
-  3.6 GB at 1,000 components (dart2js), 3.5–8.3 GB (frontend_server in
-  `ngx serve`) and 0.8–4.8 GB (analysis server), the same range as
+  2.6 GB at 1,000 components (dart2js), 3.1–8.3 GB (frontend_server in
+  `ngx serve`) and 0.9–4.8 GB (analysis server), the same range as
   Angular's (0.5–4.5 GB, 6.6 GB for `ng serve` at 5,000).
 - **Errors:** the Dart tools report every template error `ngc` reports,
   but type errors in templates point into the generated `.ngx.dart`, and
@@ -1264,8 +1314,8 @@ Runtime:
   (create 7.1 vs 8.7 ms, update 2.0 vs 2.5 ms), and behind on the tree.
   Both are slower than with dart2js on most benchmarks.
 - **Bundle size:** Angular's `main.js` is the smallest (119.1 KB, 40.0 KB
-  gzipped). Gzipped, ngx_next's dart2js bundle (213.8 KB, 69.3 KB) is 73%
-  larger than Angular's, 6% larger than ngdart's (65.3 KB) and 32% larger
+  gzipped). Gzipped, ngx_next's dart2js bundle (212.5 KB, 68.8 KB) is 72%
+  larger than Angular's, 5% larger than ngdart's (65.3 KB) and 31% larger
   than ngx_dart's (52.4 KB). Attributing the minified output to its
   sources (source map) shows 32 KB of ngx_next code, 9 KB of benchmark
   code, the harness's `Uri.parse` (13 KB, as in the AngularDart

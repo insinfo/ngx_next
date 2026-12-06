@@ -71,6 +71,18 @@ class InputSignalWithTransform<T, TransformT> extends ReactiveNode implements Si
     _setInternal(v);
   }
 
+  /// [applyValue] without a reactive consumer, as a template binding writes
+  /// an input (Angular's `writeToDirectiveInput` clears the active consumer:
+  /// the transform may read signals). Called by generated code only.
+  void applyValueUntracked(TransformT value) {
+    final previous = setActiveConsumer(null);
+    try {
+      applyValue(value);
+    } finally {
+      setActiveConsumer(previous);
+    }
+  }
+
   void _setInternal(T v) {
     if (!producerUpdatesAllowed()) {
       throw StateError('NG0600: Writing to signals is not allowed in a `computed`.');

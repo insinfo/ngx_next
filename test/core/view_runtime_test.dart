@@ -4,6 +4,7 @@ import 'package:ngx_next/src/core/application_ref.dart';
 import 'package:ngx_next/src/core/authoring.dart' show input;
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/metadata.dart';
+import 'package:ngx_next/src/core/render/renderer.dart' show Renderer;
 import 'package:ngx_next/src/core/signals/signals.dart';
 import 'package:ngx_next/src/core/view/control_flow.dart';
 import 'package:ngx_next/src/core/view/view.dart';
@@ -59,7 +60,7 @@ final class _CounterView extends ComponentView<CounterComponent> {
     r.appendChild(host, e4);
     final a1 = r.createComment('');
     r.appendChild(e4, a1);
-    addContainer(_c1 = RepeaterContainer<String>(this, a1, (i, item) => item, (item, i, n) => _ForView0(this, item, i, n)));
+    addContainer(_c1 = RepeaterContainer<String>(this, a1, (i, item) => item, (host, item, i, n) => _ForView0(host as _CounterView, item, i, n)));
   }
 
   @override
@@ -200,6 +201,55 @@ final effectHostDef = ComponentDef<EffectHostComponent>(
   template: _EffectHostView.new,
 );
 
+class StaticBranchComponent {
+  final on = signal(true);
+}
+
+// <p>@if (on()) { <b class="x">on</b> } @else { <i>off</i>tail }</p>, the
+// branches being static: StaticEmbeddedViews running creation functions.
+final class _StaticBranchView extends ComponentView<StaticBranchComponent> {
+  _StaticBranchView(super.ref);
+
+  late final NodeInjector _i0;
+  late final ConditionalContainer _c0;
+
+  static View _branches(View host, int branch) => switch (branch) {
+        0 => StaticEmbeddedView(host, _on, (host as _StaticBranchView)._i0),
+        _ => StaticEmbeddedView(host, _off),
+      };
+
+  @override
+  void createView() {
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, hostElement, 'p');
+    _i0 = NodeInjector(injector, e0, renderer: renderer, view: this);
+    addContainer(_c0 = ConditionalContainer(this, appendAnchor(nr, e0), _branches));
+  }
+
+  @override
+  void updateView() => _c0.branch(ctx.on() ? 0 : 1);
+}
+
+void _on(StaticEmbeddedView view, Renderer nr) {
+  final e0 = view.appendElementWithAttributes(nr, null, 'b', const ['class', 'x']);
+  view.root(e0);
+  view.appendText(nr, e0, 'on');
+}
+
+void _off(StaticEmbeddedView view, Renderer nr) {
+  final e0 = view.appendElement(nr, null, 'i');
+  view.root(e0);
+  view.appendText(nr, e0, 'off');
+  view.root(view.appendText(nr, null, 'tail'));
+}
+
+final staticBranchDef = ComponentDef<StaticBranchComponent>(
+  type: StaticBranchComponent,
+  selector: 'app-counter',
+  factory: StaticBranchComponent.new,
+  template: _StaticBranchView.new,
+);
+
 Future<(ApplicationRef, SDocument)> boot() async {
   final doc = SDocument();
   doc.body.appendChild(SElement('app-counter'));
@@ -279,6 +329,23 @@ void main() {
     ref.instance.label.set('c');
     await app.whenStable();
     expect(log, ['run a', 'cleanup', 'run b', 'cleanup']);
+  });
+
+  test('static embedded views run their creation function', () async {
+    final (app, doc) = await boot();
+    final ref = app.bootstrap(staticBranchDef);
+    final host = doc.querySelector('app-counter')!;
+    expect(host.outerHtml, '<app-counter><p><b class="x">on</b><!----></p></app-counter>');
+    final view = ref.hostView as _StaticBranchView;
+    final on = view._c0.views.single as StaticEmbeddedView;
+    // The injector of the block's declaration point, when given.
+    expect(on.declarationInjector, same(view._i0));
+
+    ref.instance.on.set(false);
+    await app.whenStable();
+    expect(host.outerHtml, '<app-counter><p><i>off</i>tail<!----></p></app-counter>');
+    final off = view._c0.views.single as StaticEmbeddedView;
+    expect(off.declarationInjector, same(view.injector));
   });
 
   test('destroy tears down views', () async {
