@@ -12,8 +12,7 @@ class ServerHydrationDom extends HydrationDom {
   @override
   Object? firstChild(Object node) {
     if (node is! SParentNode) return null;
-    final children = node.children;
-    return children.isEmpty ? null : children.first;
+    return node.firstChild;
   }
 
   @override
@@ -21,11 +20,7 @@ class ServerHydrationDom extends HydrationDom {
 
   @override
   Object? previousSibling(Object node) {
-    final n = node as SNode;
-    final parent = n.parent;
-    if (parent == null) return null;
-    final i = parent.children.indexOf(n);
-    return i > 0 ? parent.children[i - 1] : null;
+    return (node as SNode).previousSibling;
   }
 
   @override

@@ -208,23 +208,23 @@ headless Chrome 158).
 
 | Benchmark | VM (server DOM) | dart2js | dart2wasm |
 |---|---:|---:|---:|
-| create 1k rows | 1.62 | 3.5 | 5.4 |
-| replace all 1k rows | 7.69 | 4.0 | 6.4 |
+| create 1k rows | 0.88 | 3.5 | 5.4 |
+| replace all 1k rows | 3.90 | 4.0 | 6.4 |
 | partial update (every 10th of 1k) | 0.05 | 0.1 | 0.1 |
 | select row | 0.04 | 0.1 | 0.1 |
 | swap rows | 0.05 | 0.1 | 0.1 |
-| remove row | 0.11 | 0.2 | 0.2 |
-| create 10k rows | 77.56 | 33.3 | 61.3 |
-| append 1k rows to 10k | 16.20 | 3.9 | 7.2 |
-| clear 1k rows | 0.62 | 0.5 | 1.1 |
-| clear 10k rows | 56.59 | 6.3 | 14.2 |
-| tree: create (2047 nodes) | 1.65 | 3.6 | 3.9 |
-| tree: update values | 0.51 | 0.5 | 0.5 |
-| tree: destroy | 0.53 | 0.5 | 0.6 |
-| tree: detect changes (no change) | 0.51 | 0.4 | 0.3 |
-| largetable: create (200 x 40) | 5.26 | 7.0 | 8.3 |
-| largetable: update | 1.24 | 1.9 | 2.6 |
-| largetable: destroy | 0.40 | 1.3 | 0.8 |
+| remove row | 0.12 | 0.2 | 0.2 |
+| create 10k rows | 26.46 | 33.3 | 61.3 |
+| append 1k rows to 10k | 1.30 | 3.9 | 7.2 |
+| clear 1k rows | 0.12 | 0.5 | 1.1 |
+| clear 10k rows | 1.76 | 6.3 | 14.2 |
+| tree: create (2047 nodes) | 2.02 | 3.6 | 3.9 |
+| tree: update values | 0.49 | 0.5 | 0.5 |
+| tree: destroy | 0.46 | 0.5 | 0.6 |
+| tree: detect changes (no change) | 0.43 | 0.4 | 0.3 |
+| largetable: create (200 x 40) | 7.16 | 7.0 | 8.3 |
+| largetable: update | 1.19 | 1.9 | 2.6 |
+| largetable: destroy | 0.31 | 1.3 | 0.8 |
 
 What the numbers show:
 
@@ -232,11 +232,8 @@ What the numbers show:
   of rows, cells or nodes. dart2js is faster than dart2wasm on every
   creation benchmark. Each DOM call from Wasm crosses the JS boundary, and
   the runtime is dominated by DOM calls.
-- **VM server DOM:** clearing 10k rows and appending 1k rows to 10k are
-  quadratic. Clearing 1k rows takes 0.6 ms but clearing 10k takes 57 ms.
-  `SParentNode` stores its children in a `List`, so `removeChild` and
-  `insertBefore` are O(children).
-  - `TODO(server)`: a linked child list, or an index map, would make both
-    O(1).
-  - SSR renders each page once and rarely removes nodes, so this mainly
-    matters for long-lived server-side views.
+- **VM server DOM:** costs scale linearly too. `SParentNode` keeps its
+  children in an intrusive doubly linked list, so `appendChild`,
+  `insertBefore`, `removeChild` and sibling navigation are O(1). (With the
+  previous `List`, clearing 10k rows took 57 ms and appending 1k rows to 10k
+  took 16 ms.)
