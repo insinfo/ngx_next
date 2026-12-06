@@ -10,7 +10,7 @@ import '../../../core/metadata.dart';
 import '../../../core/render/renderer.dart';
 import '../../../core/signals/signals.dart';
 import '../../../core/view/view.dart' show ElementRef;
-import '../../directives/control_directive_host.dart';
+import '../../../core/view/control.dart' show ControlDirectiveHost;
 import '../../directives/control_value_accessor.dart';
 import '../../directives/ng_control.dart';
 import '../../directives/shared.dart' show selectValueAccessor;
@@ -49,7 +49,7 @@ void _FormField$setInput(FormField instance, String name, Object? value) {
       instance.field.applyValue(ngx.typedValue(value));
   }
 }
-const _FormField$debugInfo = ngx.ClassDebugInfo(className: 'FormField', filePath: 'package:ngx_next/src/forms/signals/directive/form_field.dart', lineNumber: 75, properties: _FormField$debugProps);
+const _FormField$debugInfo = ngx.ClassDebugInfo(className: 'FormField', filePath: 'package:ngx_next/src/forms/signals/directive/form_field.dart', lineNumber: 62, properties: _FormField$debugProps);
 List<ngx.DebugProperty> _FormField$debugProps() {
   return [
     ngx.DebugProperty('field', (o) => (o as FormField).field),

@@ -8,11 +8,24 @@ import 'debug/debug_registry.dart' as debug;
 import 'debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import 'di/chained_injector.dart';
 import 'di/injector.dart';
-import 'signals/signals.dart' show EffectScheduler, QueueEffectScheduler, SchedulableEffect, effectSchedulerResolver, destroyRegistrarResolver, DestroyRegistrar;
+import 'signals/signals.dart'
+    show
+        EffectScheduler,
+        QueueEffectScheduler,
+        SchedulableEffect,
+        effectSchedulerResolver,
+        destroyRegistrarResolver,
+        DestroyRegistrar,
+        viewEffectResolver;
+import 'render/dom_adapter.dart';
+import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
+import 'render/shared_styles_host.dart';
 import 'view/change_detection_scheduler.dart';
 import 'view/control_flow.dart' show ComponentHostView;
 import 'view/view.dart';
+import 'zone/ng_zone.dart';
+import 'zone/ng_zone_scheduling.dart';
 
 /// The platform's document (browser `Document` or server `SDocument`).
 const InjectionToken<Object> DOCUMENT = InjectionToken<Object>('DocumentToken');
@@ -21,6 +34,24 @@ const InjectionToken<Object> DOCUMENT = InjectionToken<Object>('DocumentToken');
 const InjectionToken<String> PLATFORM_ID = InjectionToken<String>('Platform ID');
 
 const InjectionToken<String> APP_ID = InjectionToken<String>('AppId');
+
+/// The [Content Security Policy](https://web.dev/strict-csp/) nonce applied
+/// to the inline styles and scripts the framework inserts. When not provided,
+/// it is read from the `ngCspNonce` attribute of the application root node
+/// (Angular's `CSP_NONCE`).
+// ignore: constant_identifier_names
+const InjectionToken<String?> CSP_NONCE = InjectionToken<String?>('CSP nonce', factory: _cspNonceFromDocument);
+
+String? _cspNonceFromDocument() {
+  // The token is used by renderers, so it must be available before the root
+  // component exists: look the root node up in the document (a shallow
+  // search, the app is not rendered yet).
+  final dom = inject<DomAdapter?>(DomAdapter, optional: true);
+  if (dom == null) return null;
+  final root = dom.querySelector(dom.body, '[ngCspNonce]');
+  final nonce = root == null ? null : dom.getAttribute(root, 'ngCspNonce');
+  return nonce == null || nonce.isEmpty ? null : nonce;
+}
 
 /// Functions run (and awaited) before the root component is bootstrapped.
 const InjectionToken<List<Object?>> APP_INITIALIZER = InjectionToken<List<Object?>>('Application Initializer');
@@ -139,6 +170,9 @@ class ApplicationRef {
   bool _runningTick = false;
   bool _destroyed = false;
 
+  /// False with `provideZoneChangeDetection` (Angular's `ZONELESS_ENABLED`).
+  bool _zonelessEnabled = true;
+
   /// Flushes root effects; installed by the signals integration.
   RootEffectFlusher? rootEffectFlusher;
   bool Function()? hasDirtyRootEffects;
@@ -181,8 +215,15 @@ class ApplicationRef {
   }
 
   /// Bootstraps [def] into [hostElement] (or the element matching its
-  /// selector). Angular's `ApplicationRef.bootstrap`.
+  /// selector), inside the application's `NgZone`. Angular's
+  /// `ApplicationRef.bootstrap`.
   ComponentRef<C> bootstrap<C>(ComponentDef<C> def, {Object? hostElement}) {
+    final ngZone = injector.get<NgZone?>(NgZone, optional: true);
+    if (ngZone == null || ngZone is NoopNgZone) return _bootstrap(def, hostElement);
+    return ngZone.run(() => _bootstrap(def, hostElement));
+  }
+
+  ComponentRef<C> _bootstrap<C>(ComponentDef<C> def, Object? hostElement) {
     if (ngDevModeEnabled) {
       debug.debugRegisterApplication(this);
       if (profilerEnabled) profiler(ProfilerEvent.bootstrapComponentStart);
@@ -255,6 +296,11 @@ class ApplicationRef {
   /// Tick triggered by the scheduler (targeted unless globally requested).
   void _scheduledTick(NotificationSource source) {
     if (_destroyed || _runningTick) return;
+    // With zones, a scheduled tick that refreshes views is a global check
+    // (Angular keeps this for backwards compatibility).
+    if (!_zonelessEnabled && _dirtyFlags & AppDirtyFlags.viewTreeAny != 0) {
+      _dirtyFlags |= AppDirtyFlags.viewTreeGlobal;
+    }
     _runningTick = true;
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
     try {
@@ -374,6 +420,7 @@ Future<ApplicationRef> createApplicationRef({
 }) async {
   if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationStart);
   _installEffectResolvers();
+  ensureRendererInjectables();
   final tasks = PendingTasks();
   late ApplicationRef app;
   late final _AppEffectScheduler effects = _AppEffectScheduler(() => app);
@@ -387,40 +434,112 @@ Future<ApplicationRef> createApplicationRef({
       FactoryProvider(ApplicationRef, () => app),
       FactoryProvider(ChangeDetectionScheduler, () => app.scheduler),
       FactoryProvider(EffectScheduler, () => effects),
+      // Zoneless by default (Angular's `provideZonelessChangeDetectionInternal`);
+      // `provideZoneChangeDetection()` in [providers] overrides it.
+      ...provideZonelessChangeDetectionInternal(),
+      ..._zoneSchedulingProviders(() => app, tasks),
+      // Angular's SHARED_STYLES_HOST: destroyed (removing its styles) with
+      // the application.
+      FactoryProvider(SharedStylesHost, () => _createSharedStylesHost(renderer, platformId)),
       ...providers,
     ],
     Injector.nullInjector,
     name: 'Environment Injector',
     scopes: const {'root', 'platform'},
+    // They run inside the NgZone, which the injector provides.
+    runEnvironmentInitializers: false,
   );
-  final errorHandler = injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
-  app = ApplicationRef._(injector, renderer, tasks, errorHandler);
-  app._afterRender.errorHandler = errorHandler;
-  // `notify` updates the app dirty flags before scheduling a tick.
-  app.scheduler = _NotifyingScheduler(app, frameScheduler);
-  app.rootEffectFlusher = effects.flush;
-  app.hasDirtyRootEffects = () => effects.hasPendingEffects;
+  final ngZone = injector.get<NgZone>(NgZone);
+  // Angular's `bootstrap`: the application is initialized in its zone.
+  return ngZone.run(() async {
+    // The renderer is the application's renderer factory.
+    renderer.attachApplication(injector);
+    final errorHandler = injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
+    app = ApplicationRef._(injector, renderer, tasks, errorHandler);
+    app._afterRender.errorHandler = errorHandler;
+    // `notify` updates the app dirty flags before scheduling a tick.
+    final scheduler = app.scheduler = _NotifyingScheduler(app, frameScheduler);
+    app.rootEffectFlusher = effects.flush;
+    app.hasDirtyRootEffects = () => effects.hasPendingEffects;
+    if (ngZone is! NoopNgZone) _connectNgZone(app, ngZone, scheduler);
 
-  final initializers = injector.get<List<Object?>?>(APP_INITIALIZER, optional: true);
-  if (initializers != null) {
-    final futures = <Future<void>>[];
-    for (final init in initializers) {
-      final r = injector.runInContext(() => (init! as FutureOr<void> Function())());
-      if (r is Future<void>) futures.add(r);
+    injector.resolveInjectorInitializers();
+    final initializers = injector.get<List<Object?>?>(APP_INITIALIZER, optional: true);
+    if (initializers != null) {
+      final futures = <Future<void>>[];
+      for (final init in initializers) {
+        final r = injector.runInContext(() => (init! as FutureOr<void> Function())());
+        if (r is Future<void>) futures.add(r);
+      }
+      await Future.wait(futures);
     }
-    await Future.wait(futures);
+    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationEnd);
+    return app;
+  });
+}
+
+/// The zone-based scheduling services (created only when
+/// `provideZoneChangeDetection` initializes them).
+List<Provider> _zoneSchedulingProviders(ApplicationRef Function() app, PendingTasks tasks) => [
+      FactoryProvider(
+          NgZoneChangeDetectionScheduler,
+          () => NgZoneChangeDetectionScheduler(
+                inject<NgZone>(NgZone),
+                app().scheduler,
+                isApplicationTicking: () => app()._runningTick,
+                tick: () {
+                  final a = app();
+                  if (!a._destroyed) a.tick();
+                },
+                errorHandler: app().errorHandler,
+              )),
+      FactoryProvider(ZoneStablePendingTask, () => ZoneStablePendingTask(inject<NgZone>(NgZone), tasks)),
+    ];
+
+/// Wires an application to its (non-noop) [NgZone]: hybrid scheduling, zone
+/// errors to the ErrorHandler (Angular's `bootstrap`).
+void _connectNgZone(ApplicationRef app, NgZone ngZone, ZonelessScheduler scheduler) {
+  final injector = app.injector;
+  final zonelessEnabled = injector.get<bool>(ZONELESS_ENABLED);
+  app._zonelessEnabled = zonelessEnabled;
+  scheduler.attachZone(ngZone,
+      zonelessEnabled: zonelessEnabled,
+      scheduleInRootZone: injector.get<bool?>(SCHEDULE_IN_ROOT_ZONE, optional: true) ?? false);
+  if (ngDevModeEnabled && injector.get<bool>(PROVIDED_ZONELESS) && injector.get<bool>(PROVIDED_NG_ZONE)) {
+    // ignore: avoid_print
+    print('NG0408: Both provideZoneChangeDetection and provideZonelessChangeDetection are provided. '
+        'This is likely a mistake. Update the application providers to use only one of the two.');
   }
-  if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationEnd);
-  return app;
+  // Outside the zone: these listeners must not re-enter it (Dart stream
+  // listeners run in the zone they subscribed in).
+  final tickSubscription = ngZone.runOutsideAngular(() => app.afterTick.listen((_) => scheduler.applicationTicked()));
+  final removeErrorListener =
+      ngZone.runOutsideAngular(() => listenToNgZoneErrors(ngZone, app.errorHandler.handleError));
+  injector.onDestroy(() {
+    tickSubscription.cancel();
+    removeErrorListener();
+  });
+}
+
+SharedStylesHost? _createSharedStylesHost(Renderer renderer, String platformId) {
+  final dom = renderer.styleDom;
+  if (dom == null) return null;
+  return SharedStylesHost(dom, inject<String>(APP_ID),
+      nonce: inject<String?>(CSP_NONCE, optional: true), serverMode: isPlatformServer(platformId));
 }
 
 class _NotifyingScheduler extends ZonelessScheduler {
   _NotifyingScheduler(this._app, void Function(void Function())? frameScheduler)
-      : super(_app._scheduledTick, _app.pendingTasks, frameScheduler: frameScheduler);
+      : super(_app._scheduledTick, _app.pendingTasks,
+            frameScheduler: frameScheduler, isApplicationTicking: () => _app._runningTick);
   final ApplicationRef _app;
 
   @override
   void notify(NotificationSource source) {
+    // With zones, listeners do not notify: they usually run inside the
+    // Angular zone, which ticks when it stabilizes (they still mark their
+    // view dirty, for OnPush components).
+    if (!zonelessEnabled && source == NotificationSource.listener) return;
     _app._notify(source);
     super.notify(source);
   }
@@ -428,6 +547,10 @@ class _NotifyingScheduler extends ZonelessScheduler {
 
 /// Root-effect scheduler of one application: effects are flushed as part of
 /// `ApplicationRef.tick` (Angular's `ZoneAwareEffectScheduler` without zones).
+// TODO(zone): Angular queues root effects per zone (the zone current when
+// the effect was created) and flushes each queue inside its zone; here they
+// run in the zone of the tick (the Angular zone for zone and scheduler
+// ticks, the caller's zone for a manual `tick()` from outside it).
 class _AppEffectScheduler extends QueueEffectScheduler {
   _AppEffectScheduler(this._app);
   final ApplicationRef Function() _app;
@@ -442,10 +565,16 @@ class _AppEffectScheduler extends QueueEffectScheduler {
 bool _resolversInstalled = false;
 
 /// Makes `effect()` use the scheduler and DestroyRef of the current
-/// injection context.
+/// injection context, and create a view effect when that context is the
+/// injector of an element of a view (Angular: `inject(ViewContext)`).
 void _installEffectResolvers() {
   if (_resolversInstalled) return;
   _resolversInstalled = true;
+  viewEffectResolver = (fn) {
+    final injector = getCurrentInjector();
+    if (injector is! NodeInjector) return null;
+    return injector.view?.createViewEffect(fn);
+  };
   effectSchedulerResolver = () =>
       getCurrentInjector()?.get<EffectScheduler?>(EffectScheduler, optional: true);
   destroyRegistrarResolver = () {

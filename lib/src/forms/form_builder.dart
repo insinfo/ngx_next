@@ -171,6 +171,7 @@ final class _NonNullableFormBuilder extends FormBuilder implements NonNullableFo
 /// with `{nonNullable: true}` and are non-nullable.
 ///
 /// Injecting it returns `inject(FormBuilder).nonNullable`.
+@Injectable(useFactory: nonNullableFormBuilderFactory)
 abstract class NonNullableFormBuilder {
   /// Similar to [FormBuilder.group], except any implicitly constructed
   /// [FormControl] will be non-nullable (i.e. it will have `nonNullable` set
@@ -204,13 +205,5 @@ class UntypedFormBuilder extends FormBuilder {
   UntypedFormBuilder();
 }
 
-/// `providedIn: 'root'` definitions of the form builders.
-final InjectableDef<FormBuilder> formBuilderInjectable =
-    InjectableDef<FormBuilder>(token: FormBuilder, factory: FormBuilder.new);
-
-/// `NonNullableFormBuilder` resolves to `inject(FormBuilder).nonNullable`.
-final InjectableDef<NonNullableFormBuilder> nonNullableFormBuilderInjectable = InjectableDef<NonNullableFormBuilder>(
-    token: NonNullableFormBuilder, factory: () => inject<FormBuilder>(FormBuilder).nonNullable);
-
-final InjectableDef<UntypedFormBuilder> untypedFormBuilderInjectable =
-    InjectableDef<UntypedFormBuilder>(token: UntypedFormBuilder, factory: UntypedFormBuilder.new);
+/// The `useFactory` of [NonNullableFormBuilder]: `inject(FormBuilder).nonNullable`.
+NonNullableFormBuilder nonNullableFormBuilderFactory() => inject<FormBuilder>(FormBuilder).nonNullable;

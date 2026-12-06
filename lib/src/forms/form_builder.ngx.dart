@@ -16,6 +16,13 @@ const FormBuilderNgInjectable = ngx.InjectableDef<FormBuilder>(
 );
 FormBuilder _FormBuilder$factory() => (() => FormBuilder())();
 
+const NonNullableFormBuilderNgInjectable = ngx.InjectableDef<NonNullableFormBuilder>(
+  token: NonNullableFormBuilder,
+  factory: _NonNullableFormBuilder$factory,
+  providedIn: 'root',
+);
+NonNullableFormBuilder _NonNullableFormBuilder$factory() => ngx.typedValue((nonNullableFormBuilderFactory)());
+
 const UntypedFormBuilderNgInjectable = ngx.InjectableDef<UntypedFormBuilder>(
   token: UntypedFormBuilder,
   factory: _UntypedFormBuilder$factory,
@@ -30,5 +37,6 @@ void ngxInit() {
   if (_ngxInitialized) return;
   _ngxInitialized = true;
   ngx.registerInjectable(FormBuilderNgInjectable);
+  ngx.registerInjectable(NonNullableFormBuilderNgInjectable);
   ngx.registerInjectable(UntypedFormBuilderNgInjectable);
 }

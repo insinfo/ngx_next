@@ -80,22 +80,30 @@ void main() {
     });
 
     test('should support an async validator alongside validateStandardSchema', () async {
-      final f = form(signal<M>({'first': 'a'}), (p) {
-        validateStandardSchema(p, MinLengths({'first': 2}));
-        validateAsync(
-            p.child<String>('first'),
-            AsyncValidatorOptions<String, String, bool>(
-              params: (ctx) => ctx.value(),
-              factory: (params) => resource<bool?, String>(params: (_) => params(), loader: (_) async => false),
-              onSuccess: (ok, ctx) => ok ? null : ValidationError('server'),
-              onError: (e, ctx) => null,
-            ));
-      }, opts());
+      // The async validator's resource is created while the managed metadata
+      // of a child field materializes inside a resource params function:
+      // this must not throw NG0992.
+      final model = signal<M>({'first': 'a'});
+      late FieldTree<M> f;
+      expect(() {
+        f = form(model, (p) {
+          validateStandardSchema(p, MinLengths({'first': 2}));
+          validateAsync(
+              p.child<String>('first'),
+              AsyncValidatorOptions<String, String, bool>(
+                params: (ctx) => ctx.value(),
+                factory: (params) => resource<bool?, String>(params: (_) => params(), loader: (_) async => false),
+                onSuccess: (ok, ctx) => ok ? null : ValidationError('server'),
+                onError: (e, ctx) => null,
+              ));
+        }, opts());
+      }, returnsNormally);
       await whenStable();
-      expect(f['first']().errors().map((e) => e.kind), ['standardSchema', 'server']);
-    },
-        skip: 'Needs setInParamsFunction() exported by common/http/resource/resource.dart: the child field is '
-            'materialized inside a resource params function and its managed metadata creates a resource '
-            '(TODO(forms) in field/metadata.dart).');
+      // Async validation only runs once the field is valid synchronously.
+      expect(f['first']().errors().map((e) => e.kind), ['standardSchema']);
+      model.set({'first': 'ab'});
+      await whenStable();
+      expect(f['first']().errors().map((e) => e.kind), ['server']);
+    });
   });
 }

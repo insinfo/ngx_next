@@ -10,6 +10,7 @@
 //   5. emit     — one generated library per source library
 import '../dart_scanner/dart_scanner.dart';
 import '../codegen/code_writer.dart';
+import 'component_id.dart' show computeComponentId;
 import 'metadata.dart';
 import 'program.dart';
 
@@ -32,7 +33,8 @@ abstract class TemplateCompiler {
 
 /// Result of compiling a component's template and styles.
 class CompiledTemplate {
-  CompiledTemplate(this.viewClass, this.ngContentSelectors, this.styles);
+  CompiledTemplate(this.viewClass, this.ngContentSelectors, this.styles,
+      {this.externalStyles = const [], this.encapsulation});
 
   /// Name of the component view class.
   final String viewClass;
@@ -40,8 +42,16 @@ class CompiledTemplate {
   /// Selectors of the `<ng-content>` slots, in slot order.
   final List<String> ngContentSelectors;
 
-  /// Component styles, already scoped for the component's encapsulation.
+  /// Component styles, already scoped for the component's encapsulation
+  /// (with the `%COMP%` and `%NS%` placeholders).
   final List<String> styles;
+
+  /// URLs of the external runtime stylesheets.
+  final List<String> externalStyles;
+
+  /// The effective encapsulation (emulated components without styles are
+  /// compiled with none), or null for the declared one.
+  final Encapsulation? encapsulation;
 }
 
 /// A directive/component/pipe visible from a component's template, with the
@@ -198,13 +208,27 @@ class _LibraryEmitter {
     }
 
     // ngxInit: registers this library's injectables and those of every
-    // generated library reachable through the source's imports.
+    // generated library reachable through the source's imports. Libraries
+    // without generated code (barrels such as `package:ngx_next/forms.dart`)
+    // are looked through: the generated libraries they export are what the
+    // importer sees, so their `providedIn` injectables (e.g. `FormBuilder`)
+    // are registered too, as Angular's `ɵprov` makes them available to
+    // whoever can name the class.
+    final visited = <LibraryNode>{lib};
+    void addInit(LibraryNode? target) {
+      if (target == null || target.isPart || !visited.add(target)) return;
+      if (!compiler.metaOf(target).isEmpty) {
+        initCalls.add('${_generatedPrefixFor(target)}ngxInit();');
+        return;
+      }
+      for (final d in target.info.directives) {
+        if (d.kind == DartDirectiveKind.export) addInit(program.load(program.resolveDirective(target, d.uri)));
+      }
+    }
+
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.import && d.kind != DartDirectiveKind.export) continue;
-      final target = program.load(program.resolveDirective(lib, d.uri));
-      if (target == null || target.isPart) continue;
-      if (compiler.metaOf(target).isEmpty) continue;
-      initCalls.add('${_generatedPrefixFor(target)}ngxInit();');
+      addInit(program.load(program.resolveDirective(lib, d.uri)));
     }
     body
       ..line('bool _ngxInitialized = false;')
@@ -311,7 +335,15 @@ class _LibraryEmitter {
       w.line('providedIn: ${m.providedIn == null ? 'null' : _str(m.providedIn!)},');
     });
     w.line(');');
-    w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    final use = m.useSource;
+    final body = switch (m.useKind) {
+      'useFactory' => 'ngx.typedValue(($use)())',
+      'useExisting' => 'ngx.inject($use)',
+      'useValue' => 'ngx.typedValue($use)',
+      'useClass' => '$use()',
+      _ => '(${_factory(m)})()',
+    };
+    w.line('${m.typeName} _${m.name}\$factory() => $body;');
   }
 
   void _emitPipe(PipeMeta m, CodeWriter w) {
@@ -468,7 +500,10 @@ class _LibraryEmitter {
       if (compiled.styles.isNotEmpty) {
         w.line('styles: [${compiled.styles.map(_str).join(', ')}],');
       }
-      w.line('encapsulation: ngx.ViewEncapsulation.${m.encapsulation.name},');
+      if (compiled.externalStyles.isNotEmpty) {
+        w.line('externalStyles: [${compiled.externalStyles.map(_str).join(', ')}],');
+      }
+      w.line('encapsulation: ngx.ViewEncapsulation.${(compiled.encapsulation ?? m.encapsulation).name},');
       if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
       if (contentQueries != null) {
         w.line('createContentQuery: ${contentQueries}Create,');
@@ -493,17 +528,9 @@ class _LibraryEmitter {
     }
   }
 
-  /// Stable component id from library URI + class name (Angular derives it
-  /// from the component metadata hash).
-  String componentId(ComponentMeta m) {
-    final s = '${lib.uri}#${m.name}';
-    var h = 0x811c9dc5;
-    for (final c in s.codeUnits) {
-      h ^= c;
-      h = (h * 0x01000193) & 0xFFFFFFFF;
-    }
-    return 'c${h.toRadixString(36)}';
-  }
+  /// The component id, computed like Angular's `getComponentId` (see
+  /// [computeComponentId]).
+  String componentId(ComponentMeta m) => computeComponentId(m);
 
   static (String?, String)? _identifierOf(ConstExpr e) {
     if (e is Identifier) return (e.prefix, e.name);
@@ -518,33 +545,36 @@ class _LibraryEmitter {
   /// and pipes (Angular's standalone scope reader).
   CompilationScope _resolveScope(ComponentMeta m) {
     final scope = CompilationScope();
+    late void Function(LibraryNode unit, ConstExpr e, ConstExpr at) addElement;
+
     void addDecl(Declaration decl, ConstExpr at) {
       final declMeta = compiler.metaOf(decl.library);
-      final gp = _generatedPrefixFor(decl.library);
-      final sp = '';
+      // The generated library is imported only when it declares the
+      // directive or pipe (not for a library that only holds a const list).
+      String? gp;
+      const sp = '';
       var found = false;
       for (final d in declMeta.directives) {
         if (d.name == decl.name) {
-          scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp, sp));
+          scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp));
           found = true;
         }
       }
       for (final p in declMeta.pipes) {
         if (p.name == decl.name) {
-          scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp, sp);
+          scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp ??= _generatedPrefixFor(decl.library), sp);
           found = true;
         }
       }
       if (!found && decl.kind == DeclarationKind.variable) {
-        // A top-level const list of imports (Angular's importable arrays).
+        // A top-level const list of imports (Angular's importable arrays),
+        // possibly built from spreads of other lists (`CommonModule`).
         for (final unit in [decl.library, ...program.partsOf(decl.library)]) {
           for (final v in unit.info.variables) {
             final init = v.initializerExpression;
             if (v.name != decl.name || init is! ListLiteral) continue;
             for (final el in init.elements) {
-              final ref = _identifierOf(el);
-              final inner = ref == null ? null : program.resolve(unit, ref.$2, prefix: ref.$1);
-              if (inner != null) addDecl(inner, at);
+              addElement(unit, el, at);
             }
             found = true;
           }
@@ -557,24 +587,43 @@ class _LibraryEmitter {
       }
     }
 
+    /// Adds an element of an imports list declared in [unit]: a reference,
+    /// a nested list (Angular flattens nested arrays) or a spread. [at] is
+    /// where diagnostics are reported (the entry of the component's own
+    /// `imports`).
+    addElement = (LibraryNode unit, ConstExpr e, ConstExpr at) {
+      final report = identical(unit, lib) ? e : at;
+      if (e is ListLiteral) {
+        for (final el in e.elements) {
+          addElement(unit, el, at);
+        }
+        return;
+      }
+      if (e is SpreadElement) {
+        addElement(unit, e.expression, at);
+        return;
+      }
+      final ref = _identifierOf(e);
+      if (ref == null) {
+        diagnostics.add(
+            NgxDiagnostic(m.sourceUnit, report.offset, report.end, 'Unsupported entry in imports', code: 'NG2012'));
+        return;
+      }
+      final decl = program.resolve(unit, ref.$2, prefix: ref.$1);
+      if (decl == null) {
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, report.offset, report.end,
+            "Cannot resolve '${ref.$2}' in imports of ${m.name}",
+            code: 'NG2012'));
+        return;
+      }
+      addDecl(decl, report);
+    };
+
     // The component itself is always in its own scope (recursive templates).
     // (Scope order matters for directive matching order.)
     scope.directives.add(ScopeEntry<DirectiveMeta>(m, '', ''));
     for (final e in m.imports) {
-      final ref = _identifierOf(e);
-      final prefix = ref?.$1;
-      final name = ref?.$2;
-      if (name == null) {
-        diagnostics.add(NgxDiagnostic(m.sourceUnit, e.offset, e.end, 'Unsupported entry in imports', code: 'NG2012'));
-        continue;
-      }
-      final decl = program.resolve(lib, name, prefix: prefix);
-      if (decl == null) {
-        diagnostics.add(NgxDiagnostic(m.sourceUnit, e.offset, e.end, "Cannot resolve '$name' in imports of ${m.name}",
-            code: 'NG2012'));
-        continue;
-      }
-      addDecl(decl, e);
+      addElement(lib, e, e);
     }
     return scope;
   }

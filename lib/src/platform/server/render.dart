@@ -3,6 +3,7 @@
 // isHostAllowed) and transfer_state.ts (serializeTransferStateFactory).
 import 'dart:async';
 
+import '../../common/http/server/server_http.dart' show serverHttpProviders;
 import '../../core/application_ref.dart';
 import '../../core/di/injector.dart';
 import '../../core/render/dom_adapter.dart';
@@ -99,6 +100,11 @@ Future<ApplicationRef> bootstrapServerApplication(
       // Before the user's providers, so a custom Sanitizer wins.
       ...provideServerSanitization(),
       ...providers,
+      // Relative HttpClient URLs resolve against the rendered URL. After the
+      // application's providers, as Angular merges the server config
+      // (`provideServerRendering()`) last: root interceptors such as the
+      // transfer cache see the URL as the application wrote it.
+      ...serverHttpProviders,
     ],
   );
 }

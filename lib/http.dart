@@ -72,13 +72,15 @@
 ///
 /// `provideHttpClient()` picks the platform backend with a conditional
 /// import: `fetch` in the browser (`withXhr()` selects XMLHttpRequest) and
-/// `dart:io` on the server/VM. Server rendering additionally needs
-/// `serverHttpProviders()` from `package:ngx_next/http_server.dart`.
+/// `dart:io` on the server/VM. During server rendering, relative URLs
+/// resolve against the rendered URL (the server platform includes
+/// `serverHttpProviders` from `package:ngx_next/http_server.dart`).
 ///
 /// ## Resources
 ///
 /// [httpResource] creates signal-based resources. The generic [resource]
-/// API it builds on is exported here until core provides it.
+/// API it builds on is core's (`package:ngx_next/core.dart`), re-exported
+/// here for convenience.
 library;
 
 export 'src/common/http/backend.dart';
@@ -116,7 +118,7 @@ export 'src/common/http/provider.dart';
 export 'src/common/http/request.dart' show HttpRequest, HttpTransferCacheRequestOptions;
 export 'src/common/http/resource/http_resource.dart'
     show HttpResourceRequest, HttpResourceRef, HttpResourceVariant, HttpResourceFn, httpResource;
-export 'src/common/http/resource/resource.dart'
+export 'src/core/resource/resource.dart'
     show
         ResourceStatus,
         ResourceStreamItem,
@@ -140,7 +142,6 @@ export 'src/common/http/resource/resource.dart'
         ResourceStreamingLoader,
         resource;
 export 'src/common/http/response.dart';
-export 'src/common/http/url.dart' show HTTP_LOCATION_HREF;
 export 'src/common/http/transfer_cache.dart'
     show HttpTransferCacheOptions, HTTP_TRANSFER_CACHE_ORIGIN_MAP, withHttpTransferCache;
 export 'src/common/http/xsrf.dart'

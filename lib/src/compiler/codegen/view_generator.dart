@@ -37,11 +37,19 @@ import '../render3/r3_ast.dart' as t;
 import '../render3/template.dart' show ParseTemplateOptions, ParsedTemplate, makeBindingParser, parseTemplate;
 import '../render3/util.dart' show createCssSelectorFromNode;
 import '../schema/dom_element_schema_registry.dart';
-import '../shadow_css.dart' show compileStyles;
+import '../shadow_css.dart' show CONTENT_ATTR, HOST_ATTR, compileStyles, namespaceCssVariables;
 import 'code_writer.dart';
 import 'expression_translator.dart';
 
 part 'i18n_codegen.dart';
+
+/// Styles of a component compiled for its effective encapsulation.
+class _ComponentStyles {
+  _ComponentStyles(this.styles, this.externalStyles, this.encapsulation);
+  final List<String> styles;
+  final List<String> externalStyles;
+  final Encapsulation encapsulation;
+}
 
 /// Parsed template of a component, cached per component.
 class _TemplateInfo {
@@ -64,9 +72,20 @@ class _TemplateInfo {
 }
 
 class ViewGenerator implements TemplateCompiler {
-  ViewGenerator(this.program, {this.translators = const []});
+  ViewGenerator(this.program, {this.externalRuntimeStyles = false, this.translators = const []});
 
   final Program program;
+
+  /// Port of ngtsc's `externalRuntimeStyles` option: `styleUrls` are not
+  /// inlined but emitted as URLs the component links at runtime
+  /// (`<link rel="stylesheet">`, Angular's `ɵɵExternalStylesFeature`), for
+  /// development servers that hot-swap stylesheets.
+  ///
+  /// TODO(dev-server): `ngx serve` does not encapsulate the stylesheets it
+  /// serves yet (Angular's dev server shims requests carrying the `ngcomp`
+  /// and `e` search parameters with `encapsulateStyle`), so emulated
+  /// components linking external styles are not scoped.
+  final bool externalRuntimeStyles;
 
   /// Translations inlined at build time, one translator per locale (see `i18n_codegen.dart`).
   final List<CompileTimeTranslator> translators;
@@ -194,7 +213,7 @@ class ViewGenerator implements TemplateCompiler {
   CompiledTemplate compileComponent(
       ComponentMeta meta, String componentId, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics) {
     final info = _template(meta, diagnostics);
-    final styles = _styles(meta, componentId, info, diagnostics);
+    final styles = _styles(meta, info, diagnostics);
     final c = _Component(this, meta, componentId, scope, info, diagnostics);
     if (info != null) {
       for (final err in info.parsed.errors ?? const <ParseError>[]) {
@@ -205,31 +224,85 @@ class ViewGenerator implements TemplateCompiler {
       c.compile(const []);
     }
     c.emit(out);
-    return CompiledTemplate(c.rootView.className, info?.contentSelectors ?? const [], styles);
+    return CompiledTemplate(c.rootView.className, info?.contentSelectors ?? const [], styles.styles,
+        externalStyles: styles.externalStyles, encapsulation: styles.encapsulation);
   }
 
-  List<String> _styles(ComponentMeta m, String id, _TemplateInfo? info, List<NgxDiagnostic> diagnostics) {
-    final raw = <String>[...m.styles];
-    for (final url in m.styleUrls) {
+  /// Collects and compiles the styles of [m], as ngtsc's component handler
+  /// (`resolve`) and `compileComponentFromMetadata` do:
+  ///
+  /// * order: `styleUrls` (decorator, then `<link rel="stylesheet">` of the
+  ///   template) precede inline `styles`, then the template's `<style>`s;
+  /// * CSS variables get the `%NS%` namespace placeholder
+  ///   (`namespaceCssVariables`);
+  /// * emulated styles are scoped with ShadowCss for the `%COMP%`
+  ///   placeholder attributes, replaced at runtime with
+  ///   `<appId>-<componentId>`;
+  /// * an emulated component without styles is compiled with no
+  ///   encapsulation (no attributes are added to its elements).
+  _ComponentStyles _styles(ComponentMeta m, _TemplateInfo? info, List<NgxDiagnostic> diagnostics) {
+    final styles = <String>[];
+    final externalStyles = <String>[];
+    for (final url in [...m.styleUrls, ...?info?.parsed.styleUrls]) {
+      if (externalRuntimeStyles) {
+        externalStyles.add(_externalStyleUrl(m, url));
+        continue;
+      }
       final css = _readResource(m, url, diagnostics, template: false);
-      if (css != null) raw.add(css);
+      if (css != null) styles.add(css);
     }
-    if (info != null) raw.addAll(info.parsed.styles);
-    final nonEmpty = [for (final s in raw) if (s.trim().isNotEmpty) s];
-    if (nonEmpty.isEmpty) return const [];
-    switch (m.encapsulation) {
-      case Encapsulation.emulated:
-        return compileStyles(nonEmpty, '_ngcontent-$id', '_nghost-$id');
-      case Encapsulation.none:
-        return nonEmpty;
-      case Encapsulation.shadowDom:
-        // TODO(shadow-dom): attach a shadow root in the renderers and render
-        // styles into it (Angular's ShadowDomRenderer).
-        diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
-            'ViewEncapsulation.shadowDom is not supported yet; styles are applied globally',
-            isError: false, code: 'NGX0002'));
-        return nonEmpty;
+    styles.addAll(m.styles);
+    if (info != null) styles.addAll(info.parsed.styles);
+
+    var encapsulation = m.encapsulation;
+    if (encapsulation == Encapsulation.shadowDom || encapsulation == Encapsulation.experimentalIsolatedShadowDom) {
+      final selector = m.selector;
+      final error = selector == null ? null : _checkCustomElementSelectorForErrors(selector);
+      if (error != null) {
+        diagnostics.add(NgxDiagnostic(
+            m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length, error,
+            code: 'NG2009'));
+      }
     }
+    var compiled = const <String>[];
+    if (styles.isNotEmpty) {
+      final namespaced = [for (final s in styles) namespaceCssVariables(s)];
+      final values =
+          encapsulation == Encapsulation.emulated ? compileStyles(namespaced, CONTENT_ATTR, HOST_ATTR) : namespaced;
+      compiled = [for (final s in values) if (s.trim().isNotEmpty) s];
+    }
+    if (compiled.isEmpty && externalStyles.isEmpty && encapsulation == Encapsulation.emulated) {
+      // No styles: no CSS selectors on the elements.
+      encapsulation = Encapsulation.none;
+    }
+    return _ComponentStyles(compiled, externalStyles, encapsulation);
+  }
+
+  /// The URL a component links for its external stylesheet [url]: resolved
+  /// against the component's library, `package:` URIs mapped to the
+  /// `packages/` path development servers serve them at.
+  String _externalStyleUrl(ComponentMeta m, String url) {
+    final resolved = m.library.uri.resolve(url);
+    if (resolved.scheme == 'package') return 'packages/${resolved.path}';
+    return url;
+  }
+
+  /// Port of ngtsc's `checkCustomElementSelectorForErrors`: shadow DOM
+  /// components need a valid custom element name as selector.
+  static String? _checkCustomElementSelectorForErrors(String selector) {
+    // Attribute and class selectors are not checked (not bulletproof, like
+    // Angular: `foo[]bar` passes).
+    if (selector.contains('.') || (selector.contains('[') && selector.contains(']'))) return null;
+    if (!RegExp('^[a-z]').hasMatch(selector)) {
+      return 'Selector of a ShadowDom-encapsulated component must start with a lower case letter.';
+    }
+    if (RegExp('[A-Z]').hasMatch(selector)) {
+      return 'Selector of a ShadowDom-encapsulated component must all be in lower case.';
+    }
+    if (!selector.contains('-')) {
+      return 'Selector of a component that uses ViewEncapsulation.ShadowDom must contain a hyphen.';
+    }
+    return null;
   }
 
   /// `<ng-content>` selectors of [m], for slot assignment in parents.
@@ -425,8 +498,6 @@ class _Component {
     queries.add(q);
     return q;
   }
-
-  String? get contentAttr => meta.encapsulation == Encapsulation.emulated ? '_ngcontent-$id' : null;
 
   String get className => meta.typeName;
 
@@ -849,8 +920,6 @@ class _View {
     create.line('final $el = r.createElement(${dartString(local)}${ns == null ? '' : ', ${dartString(ns)}'});');
     _emitTriggerField(n, el);
     _staticAttributes(el, n.attributes);
-    final contentAttr = comp.contentAttr;
-    if (contentAttr != null) create.line("r.setAttribute($el, '$contentAttr', '');");
     final i18nTag = _i18nOpenTag(parent, n, n.i18n);
     if (i18nTag == null) {
       final a = parent.append(el);
@@ -869,7 +938,9 @@ class _View {
     );
     _references(n.references, host, elementNative: el);
     _staticInputs(n.attributes, host);
+    final controlUpdate = _controlCreate(n, host, el);
     _inputs(n, n.inputs, host, el, tagName: n.name);
+    if (controlUpdate != null) update.line(controlUpdate);
     _outputs(n.outputs, host, el, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: el, inj: inj, transparent: false);
@@ -949,17 +1020,31 @@ class _View {
       return host;
     }
     final attrsCode = _i18nAttrMapCode(staticAttrs);
-    final providers = [
+    // Providers of the element, resolved once per element site (Angular
+    // resolves them in the first create pass): a lazily initialized static
+    // of the view class. A component host without directive providers uses
+    // the table cached for the component definition.
+    final directiveProviders = [
       for (final d in directives)
-        if (d.meta.providersSource != null) '...?${d.defRef}.providers?.call()',
+        if (d.meta.providersSource != null) '${d.defRef}.providers!()',
     ];
+    String? providers;
+    if (directiveProviders.isNotEmpty) {
+      providers = next('_np');
+      final componentArgs = component == null
+          ? ''
+          : 'viewProviders: ${component.defRef}.viewProviders?.call(), '
+              'componentProviders: ${component.defRef}.providers?.call(), ';
+      extraMembers.add('static final ngx.NodeProviders $providers = '
+          'ngx.NodeProviders.resolve(${componentArgs}directiveProviders: [${directiveProviders.join(', ')}]);');
+    }
     if (component != null) {
       final cf = next('_cmp');
       fields.add('late final ngx.ComponentRef<${component.classType}> $cf;');
       create.line('$cf = ngx.ComponentRef.create(${component.defRef}, renderer: r, hostElement: $native, '
           'parentInjector: $inj, parentView: this, deferView: true'
           '${attrsCode == null ? '' : ', attributes: $attrsCode'}'
-          '${providers.isEmpty ? '' : ', hostProviders: [${providers.join(', ')}]'});');
+          '${providers == null ? '' : ', nodeProviders: $providers'});');
       create.line('addComponent($cf);');
       host
         ..componentField = cf
@@ -968,9 +1053,9 @@ class _View {
       final i = next('_i');
       fields.add('late final ngx.NodeInjector $i;');
       create.line('$i = ngx.NodeInjector($inj, $native, renderer: r, view: this'
-          '${providers.isEmpty ? '' : ', providers: [${providers.join(', ')}]'})'
+          '${providers == null ? '' : ', providers: $providers'})'
           '${attrsCode == null ? '' : '..attributes = $attrsCode'};');
-      if (providers.isNotEmpty) create.line('addCleanup($i.destroy);');
+      if (providers != null) create.line('addCleanup($i.destroy);');
       host.injector = i;
       if (anchorContainer && directives.isNotEmpty) {
         // ViewContainerRef on <ng-container>/<ng-template> uses its anchor.
@@ -1068,6 +1153,165 @@ class _View {
     }
   }
 
+  // ----- control directives ------------------------------------------------
+
+  /// Port of the template pipeline's `specializeControlProperties` phase and
+  /// of `ɵɵcontrolCreate`'s first create pass (core/view/control.dart):
+  /// when [n] binds one of these properties and a control directive matches
+  /// it, creates its `ControlDirectiveHost` and calls `ngControlCreate`.
+  /// Returns the update-pass statement calling `ngControlUpdate`, if any.
+  String? _controlCreate(t.Element n, _Host host, String native) {
+    var eligible = false;
+    for (final b in n.inputs) {
+      final kinds = _controlProperties[b.name];
+      if (kinds != null && kinds.contains(b.type == e.BindingType.TwoWay ? 'twoWay' : b.type == e.BindingType.Property ? 'property' : '')) {
+        eligible = true;
+      }
+    }
+    for (final a in n.attributes) {
+      if (_controlProperties[a.name]?.contains('attribute') ?? false) eligible = true;
+    }
+    if (!eligible) return null;
+    ScopeEntry<DirectiveMeta>? control;
+    for (final d in host.all) {
+      if (d.meta.isControlDirective) {
+        control = d;
+        break;
+      }
+    }
+    if (control == null) return null;
+
+    final args = <String>[];
+    final component = host.component;
+    final tag = dartString('<${n.name}>');
+    args.add(component == null
+        ? 'descriptor: $tag'
+        : 'descriptor: ngx.ngDevModeEnabled ? ${dartString('Component ${component.meta.name}')} : $tag');
+
+    // Pass-through: another directive of the element has the control
+    // directive's pass-through input.
+    final passThrough = control.meta.controlPassThroughInput;
+    final hasPassThrough =
+        passThrough != null && host.all.where((d) => d.meta.inputByBinding(passThrough) != null).length > 1;
+    if (hasPassThrough) {
+      args.add('hasPassThrough: true');
+    } else {
+      // Custom control: the first directive with a `value` (else `checked`)
+      // model, i.e. an input and a `<name>Change` output
+      // (`initializeCustomControlStatus`).
+      // TODO(forms): custom controls exposed through host directives, once
+      // the ngx compiler supports `hostDirectives`.
+      ScopeEntry<DirectiveMeta>? custom;
+      String? model;
+      for (final d in host.all) {
+        for (final name in const ['value', 'checked']) {
+          if (d.meta.inputByBinding(name) != null && d.meta.outputByBinding('${name}Change') != null) {
+            custom = d;
+            model = name;
+            break;
+          }
+        }
+        if (custom != null) break;
+      }
+      if (custom != null) {
+        final cc = host.instanceOf(custom);
+        args.add('customControl: $cc');
+        final inputNames = {for (final i in custom.meta.inputs) i.bindingPropertyName};
+        args.add('customControlInputs: const {${inputNames.map(dartString).join(', ')}}');
+        final modelOutput = custom.meta.outputByBinding('${model}Change')!;
+        args.add('listenModel: (l) { ${_controlListen(cc, modelOutput, native, '(\$event) { l(\$event); }')} }');
+        final cases = [
+          for (final o in custom.meta.outputs)
+            'case ${dartString(o.bindingPropertyName)}: ${_controlListen(cc, o, native, '(_) { l(); }')}',
+        ];
+        args.add('listenOutput: (name, l) { switch (name) { ${cases.join(' ')} } }');
+        final modelInput = custom.meta.inputByBinding(model!)!;
+        args.add('setModel: (v) { ${_controlWriteInput(host, custom, modelInput, 'v')} }');
+      }
+    }
+
+    // Inputs of the element's other directives, by public name.
+    final byName = <String, List<(ScopeEntry<DirectiveMeta>, InputMeta)>>{};
+    for (final d in host.all) {
+      if (identical(d, control)) continue;
+      for (final i in d.meta.inputs) {
+        (byName[i.bindingPropertyName] ??= []).add((d, i));
+      }
+    }
+    if (byName.isNotEmpty) {
+      final b = StringBuffer('setInputs: (name, v, p) { switch (name) {');
+      byName.forEach((name, targets) {
+        b.write(' case ${dartString(name)}: var set = false;');
+        for (final (d, input) in targets) {
+          final inst = host.instanceOf(d);
+          b.write(' if (p == null || p(${_controlReadInput(inst, d.meta, input)}, $inst)) '
+              '{ ${_controlWriteInput(host, d, input, 'v')} set = true; }');
+        }
+        b.write(' return set;');
+      });
+      b.write(' } return false; }');
+      args.add(b.toString());
+    }
+
+    final ch = next('_ch');
+    fields.add('late final ngx.ElementControlHost $ch;');
+    create.line('$ch = ngx.ElementControlHost(this, $native, ${args.join(', ')});');
+    final inst = host.instanceOf(control);
+    create.line('$inst.ngControlCreate($ch);');
+    if (!control.meta.hasControlUpdate) return null;
+    return 'if (ngx.controlUpdatesEnabled) $inst.ngControlUpdate($ch);';
+  }
+
+  /// The properties whose bindings make an element a control directive host,
+  /// with the binding kinds that count (`ELIGIBLE_CONTROL_PROPERTIES`).
+  static const Map<String, Set<String>> _controlProperties = {
+    'formField': {'property'},
+    'formControl': {'property'},
+    'formControlName': {'property', 'attribute'},
+    'ngModel': {'attribute', 'property', 'twoWay'},
+  };
+
+  /// Subscribes [handler] to output [o] of [instance] for the lifetime of
+  /// the view (Angular's `listenToDirectiveOutput` + `wrapListener`).
+  String _controlListen(String instance, OutputMeta o, String native, String handler) {
+    final source = '$instance.${o.classPropertyName}';
+    final listener = 'outputListener($native, ${dartString(o.bindingPropertyName)}, $handler)';
+    if (o.kind == OutputKind.stream) {
+      final sub = next('sub');
+      return 'final $sub = $source.listen($listener); addCleanup(() { $sub.cancel(); });';
+    }
+    return 'addCleanup($source.subscribe($listener).unsubscribe);';
+  }
+
+  /// The current value of [input] of [instance] (Angular's
+  /// `readInputFromDirective`): an unset required signal input reads null.
+  static String _controlReadInput(String instance, DirectiveMeta meta, InputMeta input) {
+    final prop = input.classPropertyName;
+    if (input.isSignal) return '$instance.$prop.rawValue';
+    if (input.kind == InputKind.setter &&
+        !meta.classInfo.methods.any((m) => m.name == prop && m.kind == DartMethodKind.getter) &&
+        !meta.classInfo.fields.any((f) => f.name == prop)) {
+      // A write-only input (or one whose getter is inherited).
+      // TODO(forms): read getters declared in superclasses.
+      return 'null';
+    }
+    return '$instance.$prop';
+  }
+
+  /// Writes [v] (an `Object?`) to [input] of directive [d] untracked, with
+  /// the `ngOnChanges` record and the OnPush dirty mark of a template binding
+  /// (Angular's `writeToDirectiveInput` / `setDirectiveInput`).
+  String _controlWriteInput(_Host host, ScopeEntry<DirectiveMeta> d, InputMeta input, String v) {
+    final inst = host.instanceOf(d);
+    final b = StringBuffer('final c = ngx.setActiveConsumer(null); try {');
+    final rec = _recordChange(host, d, input, _controlReadInput(inst, d.meta, input), v);
+    if (rec != null) b.write(' $rec');
+    b.write(' ${_assignInput(inst, input, 'ngx.typedValue($v)')}');
+    if (identical(d, host.component)) b.write(' ${host.componentField}.markInputChanged();');
+    b.write(' } finally { ngx.setActiveConsumer(c); }');
+    return b.toString();
+  }
+
   // ----- inputs --------------------------------------------------------------
 
   /// Static attributes initialize directive inputs at creation (Angular's
@@ -1092,7 +1336,9 @@ class _View {
 
   String? _recordChange(_Host host, ScopeEntry<DirectiveMeta> d, InputMeta input, String prev, String v) {
     if (!_hasOnChanges(d.meta)) return null;
-    final name = dartString(input.bindingPropertyName);
+    // SimpleChanges are keyed by the declared (class property) name, not the
+    // public alias (Angular's `NgOnChangesFeature`: `declaredInputs`).
+    final name = dartString(input.classPropertyName);
     if (identical(d, host.component)) return '${host.componentField}.recordChange($name, $prev, $v);';
     final ref = host.directiveFields[d]?.$2;
     return ref == null ? null : '$ref.recordChange($name, $prev, $v);';
@@ -1325,8 +1571,10 @@ class _View {
       final target = _unwrap(ev.handler);
       final code = tr.actionExpression(ev.handler);
       if (target is e.PropertyRead && target.receiver is e.ImplicitReceiver && resolve(target.name) == null) {
-        if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return ' $code.set(\$event); ';
-        if (ViewGenerator.isPlainMember(comp.meta, target.name)) return ' $code = \$event; ';
+        // The output's event type may be wider than the member's (e.g.
+        // `ngModelChange` emits `Object?`): cast, as Angular's `any` allows.
+        if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return ' $code.set(ngx.typedValue(\$event)); ';
+        if (ViewGenerator.isPlainMember(comp.meta, target.name)) return ' $code = ngx.typedValue(\$event); ';
       }
       return ' if (!ngx.twoWaySet($code, \$event)) { $code = ngx.typedValue(\$event); } ';
     }

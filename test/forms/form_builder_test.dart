@@ -6,13 +6,15 @@
 // * Plain-object options (`{updateOn: 'blur'}`) → Dart maps with the same
 //   keys (accepted by FormBuilder like Angular's object literals).
 // * RxJS `of(x)` → `Stream.value(x)` (asynchronous in Dart).
-// * TestBed component injection → `Injector.create(providers: ...)`.
+// * TestBed component injection → a root environment injector, after the
+//   generated `ngxInit` of `form_builder.ngx.dart` registered the
+//   `providedIn: 'root'` builders (what a compiled component importing forms
+//   does before it is created).
 import 'dart:async';
 
 import 'package:ngx_next/forms.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
-import 'package:ngx_next/src/forms/form_builder.dart'
-    show formBuilderInjectable, nonNullableFormBuilderInjectable;
+import 'package:ngx_next/src/forms/form_builder.ngx.dart' as form_builder_ngx;
 import 'package:test/test.dart';
 
 ValidationErrors? syncValidator(AbstractControl<Object?> c) => null;
@@ -286,11 +288,12 @@ void main() {
     });
 
     // Adapted: Angular injects the builder into a TestBed component
-    // (ReactiveFormsModule); here it is resolved from an environment
+    // (ReactiveFormsModule); here it is resolved from a root environment
     // injector. The TypeScript value-type assertions are expressed through
     // the explicit type argument.
     test('should be injectable', () async {
-      final injector = Injector.create(providers: [formBuilderInjectable, nonNullableFormBuilderInjectable]);
+      form_builder_ngx.ngxInit();
+      final injector = EnvironmentInjector(const [], Injector.nullInjector, scopes: const {'root'});
       final fb = injector.get<FormBuilder>(FormBuilder);
 
       expect(fb, isA<FormBuilder>());
@@ -301,7 +304,8 @@ void main() {
     });
 
     test('should be injectable as NonNullableFormBuilder', () async {
-      final injector = Injector.create(providers: [formBuilderInjectable, nonNullableFormBuilderInjectable]);
+      form_builder_ngx.ngxInit();
+      final injector = EnvironmentInjector(const [], Injector.nullInjector, scopes: const {'root'});
       final fb = injector.get<NonNullableFormBuilder>(NonNullableFormBuilder);
 
       expect(fb, isA<FormBuilder>());

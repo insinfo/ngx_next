@@ -8,7 +8,6 @@ import '../../core/render/renderer.dart';
 import '../../core/view/view.dart' show ElementRef;
 import 'control_value_accessor.dart';
 import 'select_control_value_accessor.dart' show CompareWithFn, checkCompareWith;
-import 'select_options.dart';
 
 const Provider selectMultipleValueAccessor =
     ExistingProvider(NG_VALUE_ACCESSOR, SelectMultipleControlValueAccessor, multi: true);
@@ -93,7 +92,7 @@ class SelectMultipleControlValueAccessor extends BuiltInControlValueAccessor {
   void registerOnChange(void Function(Object? value) fn) {
     onChange = (element) {
       final selected = <Object?>[];
-      final values = element is DomEventTarget ? selectedOptionValues(element) : null;
+      final values = element is DomEventTarget ? element.selectedOptionValues : null;
       if (values != null) {
         for (final optionValue in values) {
           selected.add(getOptionValue(optionValue));

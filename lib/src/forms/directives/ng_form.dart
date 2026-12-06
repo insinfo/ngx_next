@@ -202,8 +202,11 @@ class NgForm extends ControlContainer implements Form, AfterViewInit {
 
   /// Retrieves the `FormGroup` for a provided `NgModelGroup` directive
   /// instance.
+  ///
+  /// Groups are registered asynchronously (see [addFormGroup]): until then
+  /// this is null.
   @override
-  FormGroup getFormGroup(AbstractFormGroupDirective dir) => form.get(dir.path) as FormGroup;
+  FormGroup? getFormGroup(AbstractFormGroupDirective dir) => form.get(dir.path) as FormGroup?;
 
   /// Sets the new value for the provided `NgControl` directive.
   @override

@@ -10,6 +10,7 @@ export 'src/core/application_ref.dart'
         DOCUMENT,
         PLATFORM_ID,
         APP_ID,
+        CSP_NONCE,
         APP_INITIALIZER,
         APP_BOOTSTRAP_LISTENER,
         provideAppInitializer,
@@ -39,12 +40,44 @@ export 'src/core/di/injector.dart'
         inject,
         runInInjectionContext,
         assertInInjectionContext;
+export 'src/core/event_emitter.dart' show EventEmitter;
 export 'src/core/defer/defer.dart'
     show DeferBlockState, DeferBlockBehavior, DeferBlockConfig, DEFER_BLOCK_CONFIG, DependencyResolverFn;
 export 'src/core/defer/triggers.dart' show DeferTriggers;
 export 'src/core/metadata.dart';
+export 'src/core/hydration/cache.dart' show CacheState, CACHE_ACTIVE;
 export 'src/core/render/dom_adapter.dart' show DomAdapter;
-export 'src/core/render/renderer.dart' show Renderer, RendererStyleFlags, DomEvent, DomEventTarget;
+export 'src/core/resource/debounce.dart' show debounced, DebounceTimer, DebounceWaitFn;
+export 'src/core/resource/from_snapshots.dart' show resourceFromSnapshots;
+export 'src/core/resource/resource.dart'
+    show
+        ResourceStatus,
+        ResourceStreamItem,
+        ResourceStreamValue,
+        ResourceStreamError,
+        ResourceSnapshot,
+        ResourceValueSnapshot,
+        ResourceErrorSnapshot,
+        Resource,
+        WritableResource,
+        ResourceRef,
+        ResourceImpl,
+        ResourceValueError,
+        ResourceDependencyError,
+        ResourceParamsStatus,
+        ResourceParamsContext,
+        ResourceAbortedException,
+        ResourceAbortSignal,
+        ResourceAbortController,
+        ResourceLoaderParams,
+        ResourceLoader,
+        ResourceStreamingLoader,
+        isInParamsFunction,
+        setInParamsFunction,
+        resource;
+export 'src/core/render/dom_renderer_factory.dart'
+    show REMOVE_STYLES_ON_COMPONENT_DESTROY, CSS_VAR_NAMESPACE, provideCssVarNamespacing, CssVarNamespacer;
+export 'src/core/render/renderer.dart' show Renderer, RendererType, RendererStyleFlags, DomEvent, DomEventTarget;
 export 'src/core/signals/signals.dart';
 export 'src/core/transfer_state.dart';
 export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;
@@ -63,6 +96,8 @@ export 'src/core/view/query.dart'
         ViewChildren,
         ContentChild,
         ContentChildren;
+export 'src/core/zone/ng_zone.dart' show NgZone, NoopNgZone;
+export 'src/core/zone/ng_zone_scheduling.dart' show provideZoneChangeDetection, provideZonelessChangeDetection;
 export 'src/core/view/view.dart'
     show
         ChangeDetectorRef,

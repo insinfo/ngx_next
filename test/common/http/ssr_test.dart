@@ -113,7 +113,6 @@ void main() {
       providers: [
         provideHttpClient(),
         withHttpTransferCache(),
-        serverHttpProviders(),
       ],
     );
 
@@ -150,7 +149,7 @@ void main() {
       document: _shell,
       url: '$origin/products/cafe',
       allowedHosts: ['127.0.0.1'],
-      providers: [provideHttpClient(), withHttpTransferCache(), serverHttpProviders()],
+      providers: [provideHttpClient(), withHttpTransferCache()],
     );
     final json = RegExp(r'<script id="ng-state" type="application/json">(.*?)</script>').firstMatch(html)!.group(1)!;
     final clientState = TransferState()..store.addAll((jsonDecode(json) as Map).cast<String, Object?>());
@@ -182,23 +181,25 @@ void main() {
       document: _shell,
       url: '/products/cafe',
       providers: [
-        provideHttpClient([
-          withInterceptors([
-            (req, next) => next(req),
-          ]),
-        ]),
-        serverHttpProviders(),
-        // Observe the resolved URL after the relative URL transformer and
-        // answer without the network.
-        ValueProvider(HTTP_ROOT_INTERCEPTOR_FNS, (HttpRequest<Object?> req, HttpHandlerFn next) {
-          seen.add(req.url);
-          return Stream<HttpEvent<Object?>>.value(HttpResponse<Object?>(body: {'name': req.url}, url: req.url));
-        }, multi: true),
+        provideHttpClient(),
+        // Observe the URL reaching the backend (after the server's relative
+        // URL transformer) and answer without the network.
+        ValueProvider(HttpBackend, _RecordingBackend(seen)),
       ],
     );
     expect(seen, unorderedEquals(['http://localhost/api/product', 'http://localhost/api/resource']));
     expect(html, contains('<h1>http://localhost/api/product</h1>'));
   });
+}
+
+class _RecordingBackend implements HttpBackend {
+  const _RecordingBackend(this.seen);
+  final List<String> seen;
+  @override
+  Stream<HttpEvent<Object?>> handle(HttpRequest<Object?> req) {
+    seen.add(req.url);
+    return Stream<HttpEvent<Object?>>.value(HttpResponse<Object?>(body: {'name': req.url}, url: req.url));
+  }
 }
 
 class _FailingBackend implements HttpBackend {

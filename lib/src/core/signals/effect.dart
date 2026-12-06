@@ -10,7 +10,10 @@
 ///   a [QueueEffectScheduler] that it flushes during `tick`).
 /// * Automatic cleanup uses a pluggable [DestroyRegistrar] (Angular uses the
 ///   injector's `DestroyRef`), see [setDestroyRegistrar].
-/// * View effects and `afterRenderEffect` are out of scope.
+/// * View effects (Angular's `createViewEffect`) are created by the view
+///   layer through [viewEffectResolver]; this file only provides the
+///   view-agnostic [ViewEffectNode].
+/// * `afterRenderEffect` is out of scope.
 library;
 
 import 'dart:async';
@@ -64,6 +67,12 @@ DestroyRegistrar? getDestroyRegistrar() => _destroyRegistrar;
 /// fallbacks ([EffectScheduler.instance], [setDestroyRegistrar]) are used.
 EffectScheduler? Function()? effectSchedulerResolver;
 DestroyRegistrar? Function()? destroyRegistrarResolver;
+
+/// Creates the effect of [fn] when the current injection context belongs to
+/// a view (Angular: `inject(ViewContext)` succeeds and `effect()` calls
+/// `createViewEffect`), or returns null for a root effect. Installed by the
+/// framework.
+ViewEffectNode? Function(void Function(EffectCleanupRegisterFn onCleanup) fn)? viewEffectResolver;
 
 /// Schedules and runs root effects.
 abstract class EffectScheduler {
@@ -209,11 +218,24 @@ EffectRef effect(
         'effect inside the component constructor.',
   );
 
+  final registrar = manualCleanup ? null : (destroyRegistrarResolver?.call() ?? _destroyRegistrar);
+
+  final viewNode = viewEffectResolver?.call(fn);
+  if (viewNode != null) {
+    // A view effect: run by change detection of its view (and destroyed
+    // with it), after the view's template update.
+    viewNode.debugName = debugName;
+    runPostProducerCreatedFn(viewNode);
+    if (registrar != null) {
+      viewNode.onDestroyFns = <void Function()>[registrar(viewNode.destroy)];
+    }
+    return viewNode;
+  }
+
   final node = _RootEffectNode(fn, effectSchedulerResolver?.call() ?? EffectScheduler.instance);
   node.debugName = debugName;
   runPostProducerCreatedFn(node);
 
-  final registrar = manualCleanup ? null : (destroyRegistrarResolver?.call() ?? _destroyRegistrar);
   if (registrar != null) {
     node.onDestroyFns = <void Function()>[registrar(node.destroy)];
   }
@@ -222,23 +244,32 @@ EffectRef effect(
   return node;
 }
 
-final class _RootEffectNode extends BaseEffectNode
-    implements EffectRef, SchedulableEffect {
-  _RootEffectNode(this.userFn, this.scheduler);
-
-  final void Function(EffectCleanupRegisterFn onCleanup) userFn;
-  final EffectScheduler scheduler;
-  List<EffectCleanupFn>? cleanupFns;
-  List<void Function()>? onDestroyFns;
-
-  late final EffectCleanupRegisterFn _onCleanup = _registerCleanup;
-
-  void _registerCleanup(EffectCleanupFn cleanupFn) {
-    (cleanupFns ??= <EffectCleanupFn>[]).add(cleanupFn);
-  }
+/// An effect attached to a view (port of Angular's `ViewEffectNode` /
+/// `VIEW_EFFECT_NODE`): instead of being queued in an [EffectScheduler], it
+/// marks its view for traversal when it becomes dirty and is run by the
+/// view's change detection (`runEffectsInView`).
+///
+/// The view layer supplies [onDirty] (flag the view and notify the change
+/// detection scheduler) and [onDestroy] (forget the effect).
+final class ViewEffectNode extends BaseEffectNode with _EffectCleanups implements EffectRef, SchedulableEffect {
+  ViewEffectNode(this.userFn, {required this.onDirty, required this.onDestroy});
 
   @override
-  void fn() => userFn(_onCleanup);
+  final void Function(EffectCleanupRegisterFn onCleanup) userFn;
+
+  /// Called when the effect becomes dirty (Angular's `consumerMarkedDirty`
+  /// of a view effect: `HasChildViewsToRefresh`, `markAncestorsForTraversal`,
+  /// `notifier.notify(ViewEffect)`).
+  final void Function(ViewEffectNode node) onDirty;
+
+  /// Called once when the effect is destroyed, to detach it from its view.
+  final void Function(ViewEffectNode node) onDestroy;
+
+  List<void Function()>? onDestroyFns;
+  bool _destroyed = false;
+
+  /// Whether [destroy] was called.
+  bool get destroyed => _destroyed;
 
   @override
   void run() {
@@ -249,6 +280,46 @@ final class _RootEffectNode extends BaseEffectNode
     }
     runEffect(this);
   }
+
+  @override
+  void consumerMarkedDirty() => onDirty(this);
+
+  @override
+  void destroy() {
+    if (_destroyed) return;
+    _destroyed = true;
+    consumerDestroy(this);
+
+    final destroyFns = onDestroyFns;
+    if (destroyFns != null) {
+      onDestroyFns = null;
+      for (final f in destroyFns) {
+        f();
+      }
+    }
+
+    cleanup();
+    onDestroy(this);
+  }
+
+  @override
+  String toString() => '[ViewEffect${debugName != null ? ' ($debugName)' : ''}]';
+}
+
+/// The cleanup bookkeeping shared by root and view effects (Angular's
+/// `EFFECT_NODE.cleanup` / `createEffectFn`).
+mixin _EffectCleanups on BaseEffectNode {
+  void Function(EffectCleanupRegisterFn onCleanup) get userFn;
+  List<EffectCleanupFn>? cleanupFns;
+
+  late final EffectCleanupRegisterFn _onCleanup = _registerCleanup;
+
+  void _registerCleanup(EffectCleanupFn cleanupFn) {
+    (cleanupFns ??= <EffectCleanupFn>[]).add(cleanupFn);
+  }
+
+  @override
+  void fn() => userFn(_onCleanup);
 
   @override
   void cleanup() {
@@ -266,6 +337,25 @@ final class _RootEffectNode extends BaseEffectNode
       cleanupFns = null;
       setActiveConsumer(prevConsumer);
     }
+  }
+}
+
+final class _RootEffectNode extends BaseEffectNode with _EffectCleanups implements EffectRef, SchedulableEffect {
+  _RootEffectNode(this.userFn, this.scheduler);
+
+  @override
+  final void Function(EffectCleanupRegisterFn onCleanup) userFn;
+  final EffectScheduler scheduler;
+  List<void Function()>? onDestroyFns;
+
+  @override
+  void run() {
+    if (isInNotificationPhase()) {
+      throw StateError(
+        'Schedulers cannot synchronously execute watches while scheduling.',
+      );
+    }
+    runEffect(this);
   }
 
   @override

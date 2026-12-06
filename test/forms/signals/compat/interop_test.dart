@@ -1,10 +1,16 @@
 // Port of the ControlValueAccessor parts of
 // angular/packages/forms/signals/test/web/interop.spec.ts that do not need a
 // compiled template: `[formField]` hosts with `NG_VALUE_ACCESSOR`s (or an
-// accessor set on the injected `NgControl`) are bound through the fallback
-// control directive host, so the accessors are driven directly here. Plus
-// unit tests of the `NgControl` provided by `[formField]`
-// (`InteropNgControl`).
+// accessor set on the injected `NgControl`) are bound by running the control
+// directive hooks with a test `ControlDirectiveHost`, so the accessors are
+// driven directly here. Plus unit tests of the `NgControl` provided by
+// `[formField]` (`InteropNgControl`).
+//
+// The cases forwarding field state to the inputs of the host's other
+// directives (`ControlDirectiveHost.setInputOnDirectives`: "should be able to
+// set the `name` input on a custom CVA", "properties should bind to directive
+// inputs") need compiled templates: they are covered by
+// test/compiler/e2e/forms_e2e_test.dart.
 import 'dart:async';
 
 import 'package:ngx_next/forms.dart';
@@ -101,7 +107,7 @@ FormField bindCva(
   dir = runInInjectionContext(injector, FormField.new);
   dir.field.applyValue(field);
   if (beforeInit != null) runInInjectionContext(injector, beforeInit);
-  dir.ngOnInit();
+  runControlHooks(dir, el, el.tagName);
   tick();
   return dir;
 }
@@ -330,15 +336,7 @@ void main() {
       expect(control.writeValues, isEmpty);
     });
 
-    test('should be able to set the `name` input on a custom CVA', () {},
-        skip: 'TODO(forms): forwarding field state to the inputs of the host directives '
-            '(ControlDirectiveHost.setInputOnDirectives) needs the compiler.');
-
     group('properties', () {
-      test('should bind to directive inputs', () {},
-          skip: 'TODO(forms): forwarding field state to the inputs of the host directives '
-              '(ControlDirectiveHost.setInputOnDirectives) needs the compiler.');
-
       test('disabled should not bind to native property', () {
         final isDisabled = signal(false);
         final f = form(signal(''), (p) => disabled(p, when: (_) => isDisabled()), opts());

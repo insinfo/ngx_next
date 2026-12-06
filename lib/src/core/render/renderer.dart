@@ -2,6 +2,9 @@
 // api_flags.ts. Nodes are opaque `Object`s so the same generated code drives
 // the browser DOM (package:web) and the server DOM (platform/server/dom.dart).
 import '../debug/debug_node.dart' show DebugNodeAdapter;
+import '../di/injector.dart' show Injector;
+import '../metadata.dart' show ViewEncapsulation;
+import 'shared_styles_host.dart' show StyleDom;
 
 /// Flags for style operations (Angular's `RendererStyleFlags2`).
 abstract final class RendererStyleFlags {
@@ -18,7 +21,32 @@ const Map<String, String> namespaceUris = {
   'math': 'http://www.w3.org/1998/Math/MathML',
 };
 
+/// What a renderer factory needs to know about a component to render its
+/// view (Angular's `RendererType2`). Implemented by `ComponentDef`.
+abstract interface class RendererType {
+  /// The component id (`c<hash>`), unique per component type.
+  String get id;
+  ViewEncapsulation get encapsulation;
+
+  /// The component styles, compiled for [encapsulation]: with emulated
+  /// encapsulation they are scoped with the `%COMP%` placeholder, replaced at
+  /// runtime by `<appId>-<id>`. CSS variables carry the `%NS%` namespace
+  /// placeholder.
+  List<String> get styles;
+
+  /// URLs of the component's external runtime stylesheets, with the
+  /// encapsulation id as `ngcomp` search parameter (Angular's
+  /// `ComponentDef.getExternalStyles`, set by `ɵɵExternalStylesFeature`), or
+  /// null when it has none.
+  List<String>? getExternalStyles([String? encapsulationId]);
+}
+
 /// Renderer used by compiled views. Mirrors Angular's `Renderer2`.
+///
+/// The renderer an application is created with is also its renderer factory
+/// (Angular's `RendererFactory2`): [createRenderer] returns the renderer of a
+/// component's view, which applies the component's view encapsulation and
+/// tracks the usage of its styles.
 abstract class Renderer {
   /// The document node (used by SEO services: Title/Meta).
   Object get document;
@@ -61,9 +89,41 @@ abstract class Renderer {
   void begin() {}
   void end() {}
 
-  /// Called by the framework when a component with styles is first rendered.
-  /// The renderer adds the styles to the document once per [componentId].
-  void registerStyles(String componentId, List<String> styles) {}
+  // ----- renderer factory (Angular's `RendererFactory2`) -----
+
+  /// Returns the renderer for the view of a component of [type] hosted by
+  /// [hostElement] (Angular's `RendererFactory2.createRenderer`), or the
+  /// default renderer when either is null.
+  ///
+  /// Renderers of emulated components add the component's `_ngcontent-*`
+  /// attribute to the elements they create, and the factory adds its
+  /// `_nghost-*` attribute to [hostElement]. Shadow DOM components get a
+  /// renderer that renders into a shadow root of [hostElement]. Each call
+  /// adds a usage of the component's styles, released by [destroy].
+  Renderer createRenderer(Object? hostElement, RendererType? type) => this;
+
+  /// Called when the view of the component this renderer was created for
+  /// (by [createRenderer]) is destroyed (Angular's `Renderer2.destroy`): it
+  /// releases the component's styles usage, or the shadow root's styles.
+  void destroy() {}
+
+  /// Makes the style host of [hostElement] receive the component styles of
+  /// the application: the document head, or the shadow root [hostElement] is
+  /// in. Called for components created outside a template (bootstrapped, or
+  /// created with `ViewContainerRef.createComponent`), as in Angular's
+  /// `ComponentFactory.create`.
+  void addStyleHost(Object hostElement) {}
+
+  /// Binds this renderer factory to the environment [injector] of the
+  /// application, from which it reads `APP_ID`, `CSP_NONCE`, `PLATFORM_ID`,
+  /// `REMOVE_STYLES_ON_COMPONENT_DESTROY`, `CSS_VAR_NAMESPACE` and the
+  /// `SharedStylesHost` (Angular injects them into `DomRendererFactory2`).
+  /// Called by `createApplicationRef`.
+  void attachApplication(Injector injector) {}
+
+  /// Low-level DOM access for the component styles machinery
+  /// (`SharedStylesHost`), or null when the platform does not render styles.
+  StyleDom? get styleDom => null;
 
   /// A typed handle to [element], the value of a template reference to a
   /// plain element (`<input #box>` → `box.value`, `box.focus()`).
@@ -109,6 +169,12 @@ abstract class DomEventTarget {
   String get value;
   bool get checked;
   String? getAttribute(String name);
+
+  /// The `value`s of the selected `<option>`s of a `<select>` element, in
+  /// document order (`HTMLSelectElement.selectedOptions`, or the `selected`
+  /// entries of `options`), or null when the target is not a `<select>`.
+  /// Read by `SelectMultipleControlValueAccessor`.
+  List<String>? get selectedOptionValues;
 
   /// The underlying platform node.
   Object get native;

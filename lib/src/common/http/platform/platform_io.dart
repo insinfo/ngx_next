@@ -27,7 +27,4 @@ List<Object> jsonpBackendProviders() => const [
       ClassProvider(JsonpClientBackend, UnsupportedJsonpClientBackend.new),
     ];
 
-/// The server's page URL comes from the render (see `serverHttpProviders`).
-String? locationHref() => null;
-
 HttpBlob createPlatformBlob(Uint8List bytes, String type) => BytesHttpBlob(bytes, type: type);

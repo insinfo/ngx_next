@@ -290,7 +290,12 @@ class ViewContainerRef {
       List<List<Object>>? projectableNodes}) {
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentStart);
     final renderer = container.renderer;
-    final host = renderer.createElement(_tagFromSelector(def.selector));
+    // The host element is created by the default renderer (Angular's
+    // `createHostElement` with `createRenderer(null, null)`): it does not
+    // get the encapsulation attributes of the container's component.
+    final host = renderer.createRenderer(null, null).createElement(_tagFromSelector(def.selector));
+    // Like `ComponentFactory.create`: the style host of the new element.
+    renderer.addStyleHost(host);
     final contextInjector = injector ?? this.injector;
     final ref = def.create(
         renderer: renderer,

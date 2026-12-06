@@ -203,6 +203,21 @@ class DirectiveMeta extends ClassMeta {
   /// Implemented lifecycle interfaces (OnInit, DoCheck...).
   final Set<String> lifecycle = {};
 
+  /// Whether the class declares `ngControlCreate` (Angular's
+  /// `ɵngControlCreate`, which installs `ɵɵControlFeature`): a control
+  /// directive gets the `ngControlCreate`/`ngControlUpdate` hooks on elements
+  /// binding `[formField]`, `[formControl]`, `formControlName` or `ngModel`.
+  bool isControlDirective = false;
+
+  /// The pass-through input of a control directive (Angular's
+  /// `ControlDirectiveHost<'formField'>` type argument), declared as
+  /// `static const ngControlPassThroughInput = 'formField';`.
+  String? controlPassThroughInput;
+
+  /// Whether the control directive declares `ngControlUpdate` (Angular's
+  /// optional `ɵngControlUpdate`).
+  bool hasControlUpdate = false;
+
   InputMeta? inputByBinding(String name) {
     for (final i in inputs) {
       if (i.bindingPropertyName == name) return i;
@@ -218,7 +233,8 @@ class DirectiveMeta extends ClassMeta {
   }
 }
 
-enum Encapsulation { emulated, none, shadowDom }
+/// `ViewEncapsulation` of a component, as declared in its metadata.
+enum Encapsulation { emulated, none, shadowDom, experimentalIsolatedShadowDom }
 
 class ComponentMeta extends DirectiveMeta {
   ComponentMeta(LibraryNode library, DartClassInfo classInfo) : super(library, classInfo, isComponent: true);
@@ -247,6 +263,11 @@ class PipeMeta extends ClassMeta {
 class InjectableMeta extends ClassMeta {
   InjectableMeta(super.library, super.classInfo, this.providedIn);
   final String? providedIn;
+
+  /// Source text of `useFactory:`, `useExisting:`, `useValue:` or
+  /// `useClass:` (at most one), with its kind.
+  String? useSource;
+  String? useKind;
 }
 
 /// Everything annotated in one library.
@@ -318,6 +339,18 @@ class MetadataExtractor {
         final providedIn = _namedString(inj.arguments, 'providedIn', defaultValue: 'root', nullable: true);
         final m = InjectableMeta(lib, c, providedIn);
         m.deps = _deps(lib, c, meta);
+        for (final kind in const ['useFactory', 'useExisting', 'useValue', 'useClass']) {
+          final e = inj.arguments?.named[kind];
+          if (e == null) continue;
+          if (m.useKind != null) {
+            meta.diagnostics.add(NgxDiagnostic(lib, e.offset, e.end,
+                '@Injectable() accepts only one of useFactory, useExisting, useValue and useClass'));
+            continue;
+          }
+          m
+            ..useKind = kind
+            ..useSource = _exported(lib, e, meta, c.name, kind);
+        }
         meta.injectables.add(m);
       }
     }
@@ -419,11 +452,13 @@ class MetadataExtractor {
     final enc = args?.named['encapsulation'];
     if (enc != null) {
       final s = _src(lib, enc);
-      m.encapsulation = s.endsWith('none')
-          ? Encapsulation.none
-          : s.endsWith('shadowDom')
-              ? Encapsulation.shadowDom
-              : Encapsulation.emulated;
+      m.encapsulation = s.endsWith('experimentalIsolatedShadowDom')
+          ? Encapsulation.experimentalIsolatedShadowDom
+          : s.endsWith('none')
+              ? Encapsulation.none
+              : s.endsWith('shadowDom')
+                  ? Encapsulation.shadowDom
+                  : Encapsulation.emulated;
     }
     final pw = args?.named['preserveWhitespaces'];
     if (pw is BoolLiteral) m.preserveWhitespaces = pw.value;
@@ -448,6 +483,22 @@ class MetadataExtractor {
       if (_lifecycleInterfaces.contains(base)) m.lifecycle.add(base);
     }
     if (c.methods.any((mm) => mm.name == 'ngOnDestroy')) m.lifecycle.add('OnDestroy');
+    // Control directives (port of ngtsc's `extractControlDirectiveDefinition`).
+    if (c.methods.any((mm) => mm.name == 'ngControlCreate' && !mm.isStatic)) {
+      m.isControlDirective = true;
+      m.hasControlUpdate = c.methods.any((mm) => mm.name == 'ngControlUpdate' && !mm.isStatic);
+      for (final f in c.fields) {
+        if (f.name != 'ngControlPassThroughInput' || !f.isStatic) continue;
+        final init = f.initializerExpression;
+        if (f.isConst && init is StringLiteral && !init.isInterpolated) {
+          m.controlPassThroughInput = init.value;
+        } else {
+          meta.diagnostics.add(NgxDiagnostic(lib, f.offset, f.end,
+              'ngControlPassThroughInput must be a static const String literal',
+              code: 'NGX0004'));
+        }
+      }
+    }
 
     // Decorator-level inputs/outputs: ['name', 'name: alias'].
     for (final s in _stringList(lib, args?.named['inputs'], meta, 'inputs')) {
