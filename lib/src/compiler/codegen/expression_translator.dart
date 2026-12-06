@@ -39,6 +39,21 @@ abstract class ExpressionScope {
 
   /// Reports a diagnostic for an unsupported construct.
   void error(String message, e.AST ast);
+
+  /// Whether reads may be narrowed in this scope (see [narrow]); false
+  /// skips the narrowing lookups.
+  bool get narrows => false;
+
+  /// A key identifying the template-local [name] (the same from every view
+  /// it is visible in), for narrowing; null if [name] is not local.
+  String? localKey(String name) => null;
+
+  /// Code reading the value of the path [key] (see
+  /// [ExpressionTranslator.pathKey]) narrowed by the template guards in
+  /// effect (Angular's TCB guards: TypeScript narrows `ctx.user` inside
+  /// `if (ctx.user) { ... }`), or null when the path is not narrowed.
+  /// [code] reads it unnarrowed.
+  String? narrow(String key, String code) => null;
 }
 
 /// Prefix of the runtime library import in generated code.
@@ -98,6 +113,11 @@ class ExpressionTranslator extends e.AstVisitor {
   /// Whether a constant literal is being emitted (nested literals omit
   /// their own `const`).
   bool _inConst = false;
+
+  /// A read whose value is checked for null where it is used (receiver of
+  /// `?.`, operand of `??`, `!` or `==`): not narrowed, so narrowing never
+  /// changes what the expression does when the value is null.
+  e.AST? _skipNarrow;
 
   /// Translates a value expression.
   String value(e.AST ast) => _v(ast).code;
@@ -176,6 +196,140 @@ class ExpressionTranslator extends e.AstVisitor {
 
   String _tmp() => '\$\$t${_temp++}';
 
+  // ----- narrowing -------------------------------------------------------------
+
+  /// Translates [ast] without narrowing the read it is (see [_skipNarrow]).
+  _Code _vNullChecked(e.AST ast) {
+    final prev = _skipNarrow;
+    _skipNarrow = _unwrap(ast);
+    try {
+      return _v(ast);
+    } finally {
+      _skipNarrow = prev;
+    }
+  }
+
+  /// Applies the narrowing of [ast]'s path, if any, to [code].
+  _Code _narrowed(e.AST ast, _Code code) {
+    if (!scope.narrows || identical(ast, _skipNarrow)) return code;
+    final key = pathKey(ast);
+    if (key == null) return code;
+    final narrowed = scope.narrow(key, code.code);
+    return narrowed == null ? code : _Code(narrowed, isBool: code.isBool);
+  }
+
+  /// The key of a narrowable reference: a chain of property reads (`a.b?.c`)
+  /// from a component member or a template local (Angular narrows what
+  /// TypeScript narrows: references, not calls). Null otherwise.
+  String? pathKey(e.AST ast) {
+    final a = _unwrap(ast);
+    if (a is e.NonNullAssert) return pathKey(a.expression);
+    if (a is e.PropertyRead) {
+      if (a.receiver is e.ThisReceiver) return 'ctx.${a.name}';
+      if (_isImplicit(a.receiver)) {
+        if (_isLocal(a.name) || a.name == r'$event' && scope.eventVar != null) return null;
+        final local = scope.localKey(a.name);
+        if (local != null) return local;
+        if (scope.resolveLocal(a.name) != null) return null;
+        return 'ctx.${a.name}';
+      }
+      final r = pathKey(a.receiver);
+      return r == null ? null : '$r.${a.name}';
+    }
+    if (a is e.SafePropertyRead) {
+      final r = pathKey(a.receiver);
+      return r == null ? null : '$r.${a.name}';
+    }
+    return null;
+  }
+
+  /// The path of [ast], known non-null, and the receivers of its `?.` reads
+  /// (`a?.b` non-null implies `a` non-null; the receiver of a plain `a.b` is
+  /// already non-null where `a.b` type-checks).
+  void _pathAndReceivers(e.AST ast, Set<String> out) {
+    var a = _unwrap(ast);
+    var known = true;
+    while (true) {
+      final key = pathKey(a);
+      if (key == null) return;
+      if (known) out.add(key);
+      if (a is e.NonNullAssert) {
+        a = _unwrap(a.expression);
+      } else if (a is e.PropertyRead && !_isImplicit(a.receiver)) {
+        a = _unwrap(a.receiver);
+        known = false;
+      } else if (a is e.SafePropertyRead) {
+        a = _unwrap(a.receiver);
+        known = true;
+      } else {
+        return;
+      }
+    }
+  }
+
+  static bool _isNullLiteral(e.AST ast) {
+    final a = ast is e.ASTWithSource ? ast.ast : ast;
+    return a is e.LiteralPrimitive && (a.value == null || a.value is e.Undefined);
+  }
+
+  static bool _isNonNullLiteral(e.AST ast) {
+    final a = ast is e.ASTWithSource ? ast.ast : ast;
+    return a is e.LiteralPrimitive && a.value != null && a.value is! e.Undefined;
+  }
+
+  /// Paths known to be non-null where [ast] is truthy (the null narrowing
+  /// TypeScript applies to `if (ast)`): a truthy reference, both sides of
+  /// `&&`, what both sides of `||` narrow, `x != null`, `x == 'literal'`,
+  /// `!falsy`. The receivers of a non-null path are non-null too.
+  Set<String> whenTruthy(e.AST ast) {
+    final a = _unwrap(ast);
+    final out = <String>{};
+    if (a is e.PrefixNot) return whenFalsy(a.expression);
+    if (a is e.Binary && a is! e.Unary) {
+      switch (a.operation) {
+        case '&&':
+          return {...whenTruthy(a.left), ...whenTruthy(a.right)};
+        case '||':
+          return whenTruthy(a.left).intersection(whenTruthy(a.right));
+        case '!=':
+        case '!==':
+          if (_isNullLiteral(a.right)) _pathAndReceivers(a.left, out);
+          if (_isNullLiteral(a.left)) _pathAndReceivers(a.right, out);
+          return out;
+        case '==':
+        case '===':
+          if (_isNonNullLiteral(a.right)) _pathAndReceivers(a.left, out);
+          if (_isNonNullLiteral(a.left)) _pathAndReceivers(a.right, out);
+          return out;
+      }
+      return out;
+    }
+    _pathAndReceivers(a, out);
+    return out;
+  }
+
+  /// Paths known to be non-null where [ast] is falsy (`!x`, `x == null`,
+  /// `a || b`...).
+  Set<String> whenFalsy(e.AST ast) {
+    final a = _unwrap(ast);
+    final out = <String>{};
+    if (a is e.PrefixNot) return whenTruthy(a.expression);
+    if (a is e.Binary && a is! e.Unary) {
+      switch (a.operation) {
+        case '||':
+          return {...whenFalsy(a.left), ...whenFalsy(a.right)};
+        case '&&':
+          return whenFalsy(a.left).intersection(whenFalsy(a.right));
+        case '==':
+        case '===':
+          if (_isNullLiteral(a.right)) _pathAndReceivers(a.left, out);
+          if (_isNullLiteral(a.left)) _pathAndReceivers(a.right, out);
+          return out;
+      }
+    }
+    return out;
+  }
+
   // ---------------------------------------------------------------------------
 
   @override
@@ -230,12 +384,12 @@ class ExpressionTranslator extends e.AstVisitor {
   dynamic visitPropertyRead(e.PropertyRead ast, dynamic context) {
     if (_isImplicit(ast.receiver)) {
       final local = _localCode(ast.name);
-      if (local != null) return _Code(local);
+      if (local != null) return _narrowed(ast, _Code(local));
       final type = scope.memberType(ast.name);
-      return _Code('${scope.contextExpr}.${ast.name}', isBool: type == 'bool');
+      return _narrowed(ast, _Code('${scope.contextExpr}.${ast.name}', isBool: type == 'bool'));
     }
     final recv = _v(ast.receiver).code;
-    return _Code('$recv.${ast.name}', isBool: _knownBoolProperty(ast.name));
+    return _narrowed(ast, _Code('$recv.${ast.name}', isBool: _knownBoolProperty(ast.name)));
   }
 
   bool _knownBoolProperty(String name) =>
@@ -243,7 +397,7 @@ class ExpressionTranslator extends e.AstVisitor {
 
   @override
   dynamic visitSafePropertyRead(e.SafePropertyRead ast, dynamic context) {
-    return _Code('${_v(ast.receiver).code}?.${ast.name}');
+    return _narrowed(ast, _Code('${_vNullChecked(ast.receiver).code}?.${ast.name}'));
   }
 
   @override
@@ -252,7 +406,7 @@ class ExpressionTranslator extends e.AstVisitor {
 
   @override
   dynamic visitSafeKeyedRead(e.SafeKeyedRead ast, dynamic context) =>
-      _Code('${_v(ast.receiver).code}?[${_v(ast.key).code}]');
+      _Code('${_vNullChecked(ast.receiver).code}?[${_v(ast.key).code}]');
 
   @override
   dynamic visitPipe(e.BindingPipe ast, dynamic context) {
@@ -360,6 +514,9 @@ class ExpressionTranslator extends e.AstVisitor {
     if (e.Binary.isAssignmentOperation(op)) return _assignment(ast);
     if (_comparison.contains(op)) {
       final dartOp = op == '===' ? '==' : (op == '!==' ? '!=' : op);
+      if (dartOp == '==' || dartOp == '!=') {
+        return _Code('(${_vNullChecked(ast.left).code} $dartOp ${_vNullChecked(ast.right).code})', isBool: true);
+      }
       return _Code('(${_v(ast.left).code} $dartOp ${_v(ast.right).code})', isBool: true);
     }
     switch (op) {
@@ -373,7 +530,7 @@ class ExpressionTranslator extends e.AstVisitor {
         final guard = op == '||' ? '$rt.truthy($t)' : '!$rt.truthy($t)';
         return _Code('(switch (${l.code}) { final $t when $guard => $t, _ => ${r.code} })');
       case '??':
-        return _Code('(${_v(ast.left).code} ?? ${_v(ast.right).code})');
+        return _Code('(${_vNullChecked(ast.left).code} ?? ${_v(ast.right).code})');
       case '**':
         return _Code('$rt.pow(${_v(ast.left).code}, ${_v(ast.right).code})');
       case 'in':
@@ -451,7 +608,7 @@ class ExpressionTranslator extends e.AstVisitor {
       _Code('$rt.voidOf(${_v(ast.expression).code})');
 
   @override
-  dynamic visitNonNullAssert(e.NonNullAssert ast, dynamic context) => _Code('${_v(ast.expression).code}!');
+  dynamic visitNonNullAssert(e.NonNullAssert ast, dynamic context) => _Code('${_vNullChecked(ast.expression).code}!');
 
   @override
   dynamic visitCall(e.Call ast, dynamic context) {
@@ -472,7 +629,7 @@ class ExpressionTranslator extends e.AstVisitor {
   @override
   dynamic visitSafeCall(e.SafeCall ast, dynamic context) {
     final args = [for (final a in ast.args) _v(a).code].join(', ');
-    return _Code('${_v(ast.receiver).code}?.call($args)');
+    return _Code('${_vNullChecked(ast.receiver).code}?.call($args)');
   }
 
   @override
