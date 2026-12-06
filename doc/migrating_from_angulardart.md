@@ -3,10 +3,53 @@
 ngx_next can compile AngularDart applications (`package:ngdart` 8,
 `package:ngforms` 5 and `package:ngrouter` 4, or their `ngx_dart` /
 `ngx_forms` / `ngx_router` forks) with few or no source changes. You
-don't need `build_runner`, the analyzer or `package:ngtest`: the `ngx`
-compiler generates the code, and your components keep their AngularDart
-semantics. Over time you can rewrite them one at a time as Angular-style
+don't need `build_runner` or the analyzer: the `ngx` compiler generates
+the code, and your components keep their AngularDart semantics. Tests
+written with `package:ngtest` (or its `ngx_test` fork) keep working. Over time you can rewrite them one at a time as Angular-style
 (v22) components; both kinds work in the same application.
+
+## Migrating with `ngx migrate`
+
+Steps 1 and 2 below are mechanical. `ngx migrate` does them for you:
+
+```sh
+dart pub global activate --source path <ngx_next>   # once; or: dart run <ngx_next>/bin/ngx.dart
+cd my_app
+ngx migrate --from=ngdart --dry-run   # prints the changes
+ngx migrate --from=ngdart             # applies them
+dart pub get
+dart run ngx_next:ngx build
+```
+
+`ngx migrate`:
+
+- rewrites the `import` and `export` URIs (and those of their
+  `if (dart.library...)` configurations) of the package's Dart files. It
+  reads them with the Dart scanner the compiler uses, so comments and other
+  strings are not touched. Generated `.ngx.dart` / `.template.dart` files,
+  `build/` and hidden directories are skipped.
+- removes the AngularDart packages and `ngcompiler`, `build_runner`,
+  `build_web_compilers`, `build_test` and `sass_builder` from the
+  dependencies, dev dependencies and dependency overrides of
+  `pubspec.yaml`. Then it adds `ngx_next` (and `test`, when the package has
+  tests). Other lines, comments included, are kept as they are.
+- deletes `build.yaml`, which only `build_runner` reads. It reports the
+  builder options that are not carried over, such as `dart2js_args` and
+  the source globs.
+- migrates the packages nested in the package that use AngularDart, such
+  as an `example/` package, the same way.
+- reports what it could not migrate:
+  - imports of AngularDart libraries the compatibility layer does not
+    provide (`package:ngdart/src/...`);
+  - flow-style dependency maps;
+  - dependencies that themselves use AngularDart. Migrate those too and
+    depend on the migrated copy, through a path dependency or
+    `dependency_overrides`.
+
+Running it again changes nothing. By default the `ngx_next` dependency is a
+path dependency on the ngx_next package that runs the command. Pass
+`--path <dir>`, `--git <url> [--ref <ref>]` or `--version <constraint>` to
+choose another. `--root <dir>` migrates another package.
 
 ## 1. Switch the dependencies
 
@@ -37,7 +80,8 @@ the same name:
 | `package:ngforms/ngforms.dart`                 | `package:ngx_next/compat/ngforms/ngforms.dart`             |
 | `package:ngrouter/ngrouter.dart`               | `package:ngx_next/compat/ngrouter/ngrouter.dart`           |
 | `package:ngrouter/testing.dart`                | `package:ngx_next/compat/ngrouter/testing.dart`            |
-| `package:ngx_dart/...`, `ngx_forms`, `ngx_router` | `package:ngx_next/compat/ngx_dart/...`, `ngx_forms`, `ngx_router` |
+| `package:ngtest/ngtest.dart` (`angular_test.dart`, `compatibility.dart`) | `package:ngx_next/compat/ngtest/ngtest.dart` (...) |
+| `package:ngx_dart/...`, `ngx_forms`, `ngx_router`, `ngx_test` | `package:ngx_next/compat/ngx_dart/...`, `ngx_forms`, `ngx_router`, `ngx_test` |
 
 A text replacement does the job, for example
 `package:ngdart/` → `package:ngx_next/compat/ngdart/`.
@@ -109,6 +153,9 @@ Each kind can use the other:
 - `$event`:
   - for DOM events, it is the native event, typed `dynamic`;
   - for component outputs, it is the emitted value.
+- An event handler that names a method without calling it
+  (`(click)="save"`) calls it as ngcompiler did: with `$event` if the method
+  takes one parameter, with no arguments otherwise.
 - An attribute without a value sets a `bool` input to `true`
   (`<my-check disabled>`).
 
@@ -160,6 +207,10 @@ Each kind can use the other:
   - `Module(include: ..., provide: ...)` groups providers, as in ngdart;
   - `Injector.map`, `Injector.empty`, `provideType` and `provideToken` are
     available.
+- Change detection: when the change detection of a view throws, the error
+  goes to the `ExceptionHandler` and to `NgZone.onUncaughtError`. The view
+  is then detached, as AngularDart's crash detection did, so a broken
+  template does not throw again on every tick.
 - `runApp(factory, createInjector: ...)` and
   `runAppAsync(..., beforeComponentCreated: ...)` start the application in
   the browser. They provide:
@@ -180,10 +231,51 @@ keep these APIs:
 
 ## Testing
 
-Components compiled with ngx are tested with ngx_next's `TestBed`
-(`package:ngx_next/testing.dart`). `TestBed` replaces `package:ngtest`'s
-`NgTestBed`. The tests run in the VM against the server DOM, or in a browser
-with `dart test -p chrome`.
+### `package:ngtest` and `package:ngx_test`
+
+ngtest's API is ported: `NgTestBed`, `NgTestFixture`, the stabilizers
+(`NgTestStabilizer`, `RealTimeNgZoneStabilizer`, `FakeTimeNgZoneStabilizer`,
+...), `TimerHookZone` and `disposeAnyRunningTest`. It keeps ngtest's
+semantics:
+
+- each test creates an AngularDart application;
+- `update` and `query` run in its zone and wait until it is stable;
+- errors reach the test through `NgZone.onUncaughtError`;
+- the component's host is appended to the document's body unless you pass
+  one.
+
+```dart
+import 'package:ngx_next/compat/ngtest/ngtest.dart';
+import 'package:test/test.dart';
+
+import 'hello.template.dart' as ng;
+
+void main() {
+  tearDown(disposeAnyRunningTest);
+
+  test('greets', () async {
+    final testBed = NgTestBed(ng.HelloComponentNgFactory);
+    final fixture = await testBed.create();
+    expect(fixture.text, contains('Hello'));
+    await fixture.update((c) => c.name = 'ngx');
+    expect(fixture.text, contains('ngx'));
+  });
+}
+```
+
+- **`package:ngx_next/compat/ngtest/ngtest.dart`** does not depend on a DOM
+  library. Its tests run in the VM, against the server DOM of ngx_next's
+  test platform, and in a browser with `dart test -p chrome`.
+  `NgTestFixture.rootElement` and `NgTestBed`'s `host` are `dynamic`.
+- **`package:ngx_next/compat/ngx_test/ngx_test.dart`** is the API of the
+  `ngx_test` fork. Its `rootElement` and `host` are `package:web`
+  elements, so its tests run in browsers only.
+
+### TestBed
+
+New tests can use ngx_next's `TestBed` (`package:ngx_next/testing.dart`). It
+works with AngularDart components too. The tests run in the VM against the
+server DOM, or in a browser with `dart test -p chrome`.
 
 ```dart
 import 'package:ngx_next/testing.dart';
@@ -202,14 +294,12 @@ void main() {
 ```
 
 `runApp` needs a browser. In the VM it throws: create the components with
-`TestBed` instead.
+`NgTestBed` or `TestBed` instead.
 
 ## Not supported yet
 
 Each of these gaps is also marked `TODO(compat)` in the sources.
 
-- **`package:ngtest`:** `NgTestBed` and `NgTestFixture` are not provided.
-  Port the tests to `TestBed`.
 - **Testability and dev tools:** `Testability`, `TestabilityRegistry`,
   `enableDevTools`, `debugCheckBindings` and `DeprecatedChangeDetectorRef`
   are not ported.
