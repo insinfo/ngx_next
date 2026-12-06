@@ -3,9 +3,12 @@
 ngx_next can compile AngularDart applications (`package:ngdart` 8,
 `package:ngforms` 5 and `package:ngrouter` 4, or their `ngx_dart` /
 `ngx_forms` / `ngx_router` forks) with few or no source changes. You
-don't need `build_runner`, the analyzer or `package:ngtest`: the `ngx`
-compiler generates the code, and your components keep their AngularDart
-semantics. Over time you can rewrite them one at a time as Angular-style
+don't need `build_runner`, `package:analyzer` or `package:ngtest`: the
+`ngx` compiler generates the code, and your components keep their
+AngularDart semantics. As with AngularDart, type errors in templates are
+reported by `dart analyze` (or your editor) and the Dart compilers on the
+generated code; `ngx build` itself checks the template structure, not
+types. Over time you can rewrite them one at a time as Angular-style
 (v22) components; both kinds work in the same application.
 
 ## 1. Switch the dependencies

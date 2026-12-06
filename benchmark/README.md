@@ -33,6 +33,11 @@ dart run benchmark/styles/minify_bench.dart <file.css>... [--synthetic 1000] [--
 # ngx_dart 9) next to ngx_next: compiler and runtime.
 dart run benchmark/angulardart/compiler_bench.dart [--sizes 100,1000,5000] [--frameworks ngx_next,angular,ngdart,ngx_dart] [--runs 3] [--edits 5] [--work-dir <dir>]
 dart run benchmark/angulardart/runtime_bench.dart [--frameworks ngx_next,angular,ngdart,ngx_dart] [--compilers dart2js,dart2wasm] [--rounds 1] [--chrome <path>]
+
+# End-to-end pipelines (type-checked, to JavaScript, dev server, editor loop) and
+# which tool reports which template error.
+dart run benchmark/angulardart/pipeline_bench.dart [--sizes 100,1000,5000] [--frameworks ngx_next,angular,ngdart] [--steps check,js,dev,ide] [--runs 3] [--js-runs <n>] [--edits 3] [--work-dir <dir>] [--json-out <file>]
+dart run benchmark/angulardart/error_matrix.dart [--frameworks ngx_next,angular,ngdart] [--only <error id>,...] [--work-dir <dir>]
 ```
 
 ## Compiler benchmark
@@ -162,7 +167,16 @@ What the numbers show:
     cached graph finds the dependents of a changed library without loading
     them, and the cached shapes are the "before" shapes.
 
-### Angular ngc comparison
+### Angular ngc comparison (template compiler only)
+
+This compares `ngx build` with `ngc -p`, and they do not do the same
+work: `ngc` type-checks the whole TypeScript program, including a
+type-check block for every template, and emits JavaScript for every file;
+`ngx build` parses declarations, compiles templates to typed Dart and
+leaves type checking and JavaScript to the Dart tools. See
+[What each tool does](#what-each-tool-does) and the
+[end-to-end pipelines](#end-to-end-pipelines), which compare the same
+results (type-checked, JavaScript, development server).
 
 `ngc_bench.dart` writes the same app as an Angular project:
 
@@ -200,8 +214,11 @@ current one, from the table above):
 | 1,000 | 6.43 s | 29 ms | 6.71 s / 6.70 s / 7.07 s | 16 ms / 11 ms / 7.3 ms |
 | 5,000 | 42.9 s | 113 ms | 61.2 s / 32.1 s / 31.0 s | 38 ms / 38 ms / 36 ms |
 
-- Cold builds: `ngx` is about 10x faster than `ngc` from 1,000
-  components up, and needs 7.5–10x less memory.
+- Cold builds: `ngx build` is about 10x faster than `ngc` from 1,000
+  components up, and needs 7.5–10x less memory. That is the template
+  compiler alone against a type checker and JavaScript emitter; with the
+  Dart type checking and compilation it leaves out, the gap is much
+  smaller (see [End-to-end pipelines](#end-to-end-pipelines)).
 - The shared edit of both benchmarks is a comment in the shared pipes file
   (no API change), which `ngx watch` handles by recompiling that file
   only.
@@ -421,6 +438,19 @@ pubspec gains no dependency.
 
 ### Compiler
 
+Two comparisons:
+
+- **Template compiler only** (`compiler_bench.dart`, below): `ngx build`
+  against `ngc -p` and against the AngularDart template builders. These
+  tools do different amounts of work (see
+  [What each tool does](#what-each-tool-does)), so these numbers say how
+  fast each tool is, not how long it takes to get a checked or runnable
+  app.
+- **End-to-end pipelines** (`pipeline_bench.dart`, see
+  [End-to-end pipelines](#end-to-end-pipelines)): the same results for
+  all three frameworks: a type-checked app, a production JavaScript
+  bundle, a development server, and the type-checked editor loop.
+
 `compiler_bench.dart` writes the synthetic app of the compiler benchmark
 (`writeAngularDartApp` in `synthetic_app.dart`: same tree, files, feature
 folders, class members, pipes and directive) in classic AngularDart syntax
@@ -512,7 +542,7 @@ ngx_next as a reference in every session):
   ngx_next (one process) the numbers are `build_bench.dart`'s; ngc runs in
   one Node process.
 
-#### Compiler results
+#### Compiler results (template compiler only)
 
 Same machine (10 cores), median of 3 cold runs. Builds and tests of
 other worktrees ran at the same time, so the load average was never
@@ -602,6 +632,77 @@ grew towards Node's heap limit (2.9 GB RSS).
 A new `ngc` process with an up-to-date `.tsbuildinfo` (the no-op row) was
 not faster than a cold build at 1,000 and 5,000 components in these
 sessions, and its peak RSS was higher (4.2 GB at 5,000 components).
+
+#### What each tool does
+
+| | `ngx build` (ngx_next) | `ngc -p` (Angular) | `build_runner build` (ngdart's ngcompiler) |
+|---|---|---|---|
+| Reads the sources | Its own structural Dart scanner: imports, exports, declarations, members and annotation arguments. Function bodies are skipped (matched brackets), no Dart expression outside metadata is parsed. | The whole TypeScript program: every source file and the `.d.ts` files of the libraries it uses. | package:analyzer: each library with a component is resolved to the analyzer's element model, with summaries of everything it imports. |
+| Resolves the program's types | No. It only resolves names through the import/export graph (which class `Cmp4` or `TruncatePipe` in `imports:` is). | Yes: a full TypeScript type check of every file (`strict`). | Yes, to read the metadata (types of inputs and members), but it does not report Dart type errors. |
+| Template structure (syntax, unknown elements, properties, inputs and pipes, `exportAs`, control-flow and `@defer` rules) | Checked (DOM schema and the directives in scope), errors at the template. | Checked, errors at the template. | Checked, errors at the template. |
+| Types in template expressions (members, operands, input and `$event` types, nullability, arguments) | Not checked. Templates become typed Dart (inferred template variables, type constructors for generic directives); the Dart tools check that code later, and report errors in the generated `.ngx.dart` file. | Checked: a type-check block per template (`strictTemplates`), errors at the template. | Unknown members are reported by the build. The rest becomes Dart and is checked later in the generated `.template.dart`; `$event` types and some nullable accesses are not checked at all. |
+| Output | `*.ngx.dart` (Dart source) | One `.js` file per source file (ES2022, not bundled) | `*.template.dart` (Dart source) |
+| Type checking and JavaScript, after it | `dart analyze` (type check, lints), `dart compile js` (dart2js), `ngx serve` (DDC through frontend_server; both run the Dart front end, which type-checks) | Done (`ng build` / `ng serve` bundle with esbuild, and run `ngc`'s compilation themselves) | `dart analyze`; dart2js or DDC (build_web_compilers, `webdev serve`) |
+
+So `ngx build` alone is closer to "parse + template compile" than to
+`ngc -p`. The Dart type checking that `ngc` does in the same process is
+done by `dart analyze`, by the analysis server in an editor, or by the
+front end of the Dart compilers.
+
+The `ngx language-server` (editor) adds some checks the build does not
+run: missing required inputs (NG8008), unknown members read by a
+template (NGX2339, from its own lightweight type model), invalid
+banana-in-box (NG8101) and unused standalone imports (NG8113).
+
+#### Template errors: which tool reports them
+
+`error_matrix.dart` injects one error at a time into component 1 of the
+20-component synthetic app (the same error in the three syntaxes) and
+runs each tool. "template" means the error is reported at the template
+(the inline template in the `.dart` / `.ts` file); `.ngx.dart` and
+`.template.dart` mean it is reported in the generated file, not mapped
+back to the template. "build fails" means the template compiler already
+failed (the later tools are not meaningful).
+
+| Injected error | `ngx build` | ngx_next: `dart analyze`, `dart compile js` | ngx_next: `ngx serve` (DDC) | Angular: `ngc -p` | ngdart: `build_runner build` | ngdart: `dart analyze`, `dart compile js` |
+|---|---|---|---|---|---|---|
+| expression syntax (`{{ title( }}`) | template | build fails | template | template | template | build fails |
+| unknown component member (`{{ missingMember() }}`) | – | `.ngx.dart` | `.ngx.dart` | template | template | build fails |
+| unknown property of a `@for` item (`{{ item.missing }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
+| wrong operand type (`{{ title() - 1 }}`, a string) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
+| access through a nullable value (`{{ list().nativeElement }}`) | – | `.ngx.dart` | `.ngx.dart` | template | – | – |
+| wrong input type (`[title]="42"` for a `String` input) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
+| unknown input of a child component (`[nope]`) | template | build fails | template | template | template | build fails |
+| unknown DOM property (`<footer [fooBar]>`) | template | build fails | template | template | template | build fails |
+| unknown element (`<app-missing>`) | template | build fails | template | template | template | build fails |
+| wrong `$event` type (`(picked)="search($event)"`, an `Item` to a `String`) | – | `.ngx.dart` | `.ngx.dart` | template | – | – |
+| wrong argument count (`(click)="toggle(1)"`) | – | `.ngx.dart` | crash ¹ | template | – | `.template.dart` |
+| unknown pipe (`{{ title() \| nope }}`) | template | build fails | template | template | template | build fails |
+| wrong pipe argument type (`truncate:'x'`, an `int` parameter) | – | `.ngx.dart` | `.ngx.dart` | template | – | `.template.dart` |
+| type error in the class, outside the template (`int bad = 'x'`) | – | the class | the class | the class | – | the class |
+
+¹ Dart 3.6.2's DDC throws (`Unsupported invalid type InvalidType`) on the
+generated listener closure, frontend_server exits and `ngx serve` stops
+reporting builds (it keeps running without printing the error).
+`dart analyze` and dart2js report it normally. `TODO(serve)`: report a
+frontend_server crash as a build error.
+
+What this shows:
+
+- Every error `ngc` reports is also reported for ngx_next, but only
+  after `ngx build`: by `dart analyze`, the Dart compilers or `ngx serve`.
+  ngx_next relies on the Dart type checker for template types, so a
+  type-checked ngx_next build is `ngx build` plus one of those.
+- `ngc` points at the template; for type errors in template expressions
+  ngx_next points at the generated `.ngx.dart` code (the message names
+  the member and types, but the location is generated code).
+  `TODO(compiler)`: map Dart diagnostics in generated code back to the
+  template (Angular maps type-check block diagnostics with source
+  spans in the generated code).
+- ngdart misses some type errors entirely (`$event` types, a nullable
+  access), since its generated code is less precisely typed.
+
+<!-- end-to-end pipelines -->
 
 ### Runtime
 

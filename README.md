@@ -50,7 +50,11 @@ Instead of Ivy's instruction arrays (`LView`/`TView`), each template compiles to
 **typed Dart class**. Its fields hold the DOM nodes and previous binding values, and it
 has `createView()`/`updateView()` methods. Dart's type inference gives template
 variables (`@for` items, `@if ... as x`, `@let`) their static types, so the
-Dart compiler type-checks templates without a separate type checker.
+Dart tools type-check templates without a separate type checker. `ngx` itself
+checks template structure (syntax, unknown elements, properties and pipes) but
+not types: type errors in template expressions are reported by `dart analyze`,
+the analysis server, `dart compile` or `ngx serve`, in the generated
+`.ngx.dart` file (see [benchmark/README.md](benchmark/README.md#what-each-tool-does)).
 
 The runtime ports Angular's change-detection semantics as they are:
 - the `RefreshView`/`HasChildViewsToRefresh`/`Dirty` flags;
@@ -396,7 +400,6 @@ Done or mostly done:
 
 In progress or not started:
 - [ ] Forms (classic and signal forms)
-- [ ] Benchmark numbers against Angular `ngc` (the script exists; it needs Node.js)
 
 ## Development
 
