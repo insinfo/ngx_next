@@ -8,7 +8,7 @@ import '../../errors.dart';
 import '../../model/model.dart';
 import '../../util/event_emitter.dart';
 import '../../validators.dart';
-import '../control_directive_host.dart';
+import '../../../core/view/control.dart' show ControlDirectiveHost;
 import '../control_value_accessor.dart';
 import '../ng_control.dart';
 import '../shared.dart';

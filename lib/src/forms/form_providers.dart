@@ -6,10 +6,8 @@
 // component).
 import '../core/di/injector.dart';
 import 'directives.dart';
-import 'directives/radio_control_value_accessor.dart' show RadioControlRegistry, radioControlRegistryInjectable;
 import 'directives/reactive_directives/form_control_directive.dart' show NG_MODEL_WITH_FORM_CONTROL_WARNING;
 import 'directives/shared.dart' show CALL_SET_DISABLED_STATE, SetDisabledStateOption, setDisabledStateDefault;
-import 'form_builder.dart';
 
 /// Exports the required providers and directives for template-driven forms,
 /// making them available for import by components (Angular's
@@ -28,7 +26,6 @@ const List<Type> ReactiveFormsModule = <Type>[...SHARED_FORM_DIRECTIVES, ...REAC
 /// [callSetDisabledState] configures the default `setDisabledState`
 /// behavior (default: [SetDisabledStateOption.always]).
 List<Provider> formsModuleWithConfig({SetDisabledStateOption? callSetDisabledState}) {
-  ensureFormsInjectables();
   return <Provider>[
     ValueProvider(CALL_SET_DISABLED_STATE, callSetDisabledState ?? setDisabledStateDefault),
   ];
@@ -42,29 +39,8 @@ List<Provider> formsModuleWithConfig({SetDisabledStateOption? callSetDisabledSta
 /// default `setDisabledState` behavior.
 List<Provider> reactiveFormsModuleWithConfig(
     {String? warnOnNgModelWithFormControl, SetDisabledStateOption? callSetDisabledState}) {
-  ensureFormsInjectables();
   return <Provider>[
     ValueProvider(NG_MODEL_WITH_FORM_CONTROL_WARNING, warnOnNgModelWithFormControl ?? 'always'),
     ValueProvider(CALL_SET_DISABLED_STATE, callSetDisabledState ?? setDisabledStateDefault),
   ];
-}
-
-bool _registered = false;
-
-/// Registers the `providedIn: 'root'` services of forms ([FormBuilder],
-/// [NonNullableFormBuilder], [UntypedFormBuilder], [RadioControlRegistry]),
-/// as Angular's `@Injectable({providedIn: 'root'})` metadata does.
-/// Idempotent; called by [formsModuleWithConfig] and
-/// [reactiveFormsModuleWithConfig].
-// TODO(core): the ngx compiler registers `@Injectable` classes of
-// applications; hand-written framework services need an equivalent (e.g.
-// registration by the platform bootstrap), so that `inject(FormBuilder)`
-// works without calling this first.
-void ensureFormsInjectables() {
-  if (_registered) return;
-  _registered = true;
-  injectableRegistry.putIfAbsent(FormBuilder, () => formBuilderInjectable);
-  injectableRegistry.putIfAbsent(NonNullableFormBuilder, () => nonNullableFormBuilderInjectable);
-  injectableRegistry.putIfAbsent(UntypedFormBuilder, () => untypedFormBuilderInjectable);
-  injectableRegistry.putIfAbsent(RadioControlRegistry, () => radioControlRegistryInjectable);
 }

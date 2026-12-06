@@ -6,30 +6,17 @@
 // compiler tells the directive whether the host is a native control, a
 // custom control (`FormValueControl`/`FormCheckboxControl`), a
 // ControlValueAccessor or a pass-through, and calls the update hook during
-// the template update pass. This directive implements those hooks
-// ([FormField.ngControlCreate]/[FormField.ngControlUpdate], taking the
-// forms-level [ControlDirectiveHost]). ngx_next's compiler does not call
-// them yet, so when no host was given by `ngOnInit` the directive binds
-// itself with a fallback host:
-//  * ControlValueAccessor hosts (`NG_VALUE_ACCESSOR` on the element, or an
-//    accessor set on the injected `NgControl`) and native
-//    `<input>`/`<select>`/`<textarea>` hosts are bound through the
-//    [Renderer] and DOM events (platform-neutral);
-//  * the update pass runs in an effect instead of the template update pass;
-//  * every other host is treated as a pass-through.
-//
-// TODO(forms): the compiler must implement `ControlDirectiveHost` for
-// `[formField]` and call `ngControlCreate`/`ngControlUpdate`: custom
-// controls (FormUiControl components on the host), pass-through detection
-// (INVALID_FIELD_DIRECTIVE_HOST for other hosts) and `setInputOnDirectives`
-// (field state forwarded to the inputs of the host's directives) need it.
+// the template update pass. The ngx compiler does the same (see
+// core/view/control.dart): [FormField.ngControlCreate] runs once the
+// element's directives exist and [FormField.ngControlUpdate] after the
+// element's input bindings, on every update pass.
 import '../../../core/authoring.dart';
 import '../../../core/di/injector.dart';
 import '../../../core/metadata.dart';
 import '../../../core/render/renderer.dart';
 import '../../../core/signals/signals.dart';
 import '../../../core/view/view.dart' show ElementRef;
-import '../../directives/control_directive_host.dart';
+import '../../../core/view/control.dart' show ControlDirectiveHost;
 import '../../directives/control_value_accessor.dart';
 import '../../directives/ng_control.dart';
 import '../../directives/shared.dart' show selectValueAccessor;
@@ -72,7 +59,7 @@ class FormFieldBindingOptions {
     FactoryProvider(NgControl, interopNgControlFactory),
   ],
 )
-class FormField implements FormFieldBinding, FormControlIntegration, OnInit {
+class FormField implements FormFieldBinding, FormControlIntegration {
   FormField()
       : renderer = inject<Renderer>(Renderer),
         destroyRef = inject<DestroyRef>(DestroyRef),
@@ -84,6 +71,11 @@ class FormField implements FormFieldBinding, FormControlIntegration, OnInit {
     final tag = _handle.tagName.toUpperCase();
     nativeControl = isNativeFormElement(tag) ? NativeControlInfo.of(_handle) : null;
   }
+
+  /// The pass-through input of this control directive (Angular's
+  /// `ControlDirectiveHost<'formField'>`): when another directive of the
+  /// host also has a `formField` input, the host is a pass-through.
+  static const String ngControlPassThroughInput = 'formField';
 
   /// The bound field.
   final InputSignal<FieldTree<Object?>> field = input.required<FieldTree<Object?>>(alias: 'formField');
@@ -121,7 +113,6 @@ class FormField implements FormFieldBinding, FormControlIntegration, OnInit {
     return selectValueAccessor(interopNgControl, accessors);
   }
 
-  bool _controlCreated = false;
   void Function()? _controlUpdate;
 
   /// Facts about the host when it is a native form control.
@@ -195,24 +186,9 @@ class FormField implements FormFieldBinding, FormControlIntegration, OnInit {
     _parseErrorsResetCallback?.call(state().value());
   }
 
-  @override
-  void ngOnInit() {
-    if (_controlCreated) return;
-    // No compiler-provided host: bind CVA and native hosts with a fallback
-    // host, and run the update pass in an effect.
-    // TODO(forms): other hosts are pass-throughs or custom controls, which
-    // only a compiler-provided host can tell apart (see the file comment).
-    if (controlValueAccessor == null && nativeControl == null) return;
-    final host = _FallbackControlDirectiveHost(this);
-    ngControlCreate(host);
-    final update = _controlUpdate;
-    if (update != null) _addEffect((_) => ngControlUpdate(host));
-  }
-
   /// Control directive creation hook (Angular's `ɵngControlCreate`): binds
   /// the host control described by [host].
   void ngControlCreate(ControlDirectiveHost host) {
-    _controlCreated = true;
     if (host.hasPassThrough) return;
     if (controlValueAccessor != null) {
       _controlUpdate = _cvaControlCreate(host);
@@ -274,7 +250,10 @@ class FormField implements FormFieldBinding, FormControlIntegration, OnInit {
         _effects.clear();
       });
     }
-    _effects.add(effect(fn, manualCleanup: true));
+    // `effect(fn, {injector: this.injector})`: created in the context of the
+    // host's node injector, so it is a view effect run by change detection
+    // of the host's view after its bindings (inputs) are written.
+    _effects.add(runInInjectionContext(injector, () => effect(fn, manualCleanup: true)));
   }
 
   void _installClassBindingEffect() {
@@ -492,47 +471,3 @@ class FormField implements FormFieldBinding, FormControlIntegration, OnInit {
 }
 
 Object? interopNgControlFactory() => inject<FormField>(FormField).interopNgControl;
-
-/// The host used when the compiler did not provide one: a ControlValueAccessor
-/// or native control host, without pass-through or custom control.
-class _FallbackControlDirectiveHost implements ControlDirectiveHost {
-  _FallbackControlDirectiveHost(this._formField);
-
-  final FormField _formField;
-
-  @override
-  String get descriptor => '<${_formField._handle.tagName.toLowerCase()}>';
-
-  @override
-  bool get hasPassThrough => false;
-
-  @override
-  Object? get customControl => null;
-
-  @override
-  Object get nativeElement => _formField.element;
-
-  // TODO(forms): forwarding the field state to the inputs of the host's
-  // directives (e.g. `[formField]` on a component with a `disabled` input)
-  // needs the compiler; the fallback host reports that no input was set, so
-  // native hosts get the DOM properties instead.
-  @override
-  bool setInputOnDirectives(String inputName, Object? value,
-          [bool Function(Object? currentValue, Object directive)? writePredicate]) =>
-      false;
-
-  @override
-  bool customControlHasInput(String inputName) => false;
-
-  @override
-  void listenToCustomControlModel(void Function(Object? value) listener) =>
-      throw StateError('The fallback [formField] host has no custom control.');
-
-  @override
-  void listenToCustomControlOutput(String outputName, void Function() listener) =>
-      throw StateError('The fallback [formField] host has no custom control.');
-
-  @override
-  void setCustomControlModelInput(Object? value) =>
-      throw StateError('The fallback [formField] host has no custom control.');
-}

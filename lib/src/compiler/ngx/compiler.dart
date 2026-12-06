@@ -208,13 +208,27 @@ class _LibraryEmitter {
     }
 
     // ngxInit: registers this library's injectables and those of every
-    // generated library reachable through the source's imports.
+    // generated library reachable through the source's imports. Libraries
+    // without generated code (barrels such as `package:ngx_next/forms.dart`)
+    // are looked through: the generated libraries they export are what the
+    // importer sees, so their `providedIn` injectables (e.g. `FormBuilder`)
+    // are registered too, as Angular's `ɵprov` makes them available to
+    // whoever can name the class.
+    final visited = <LibraryNode>{lib};
+    void addInit(LibraryNode? target) {
+      if (target == null || target.isPart || !visited.add(target)) return;
+      if (!compiler.metaOf(target).isEmpty) {
+        initCalls.add('${_generatedPrefixFor(target)}ngxInit();');
+        return;
+      }
+      for (final d in target.info.directives) {
+        if (d.kind == DartDirectiveKind.export) addInit(program.load(program.resolveDirective(target, d.uri)));
+      }
+    }
+
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.import && d.kind != DartDirectiveKind.export) continue;
-      final target = program.load(program.resolveDirective(lib, d.uri));
-      if (target == null || target.isPart) continue;
-      if (compiler.metaOf(target).isEmpty) continue;
-      initCalls.add('${_generatedPrefixFor(target)}ngxInit();');
+      addInit(program.load(program.resolveDirective(lib, d.uri)));
     }
     body
       ..line('bool _ngxInitialized = false;')
@@ -321,7 +335,15 @@ class _LibraryEmitter {
       w.line('providedIn: ${m.providedIn == null ? 'null' : _str(m.providedIn!)},');
     });
     w.line(');');
-    w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
+    final use = m.useSource;
+    final body = switch (m.useKind) {
+      'useFactory' => 'ngx.typedValue(($use)())',
+      'useExisting' => 'ngx.inject($use)',
+      'useValue' => 'ngx.typedValue($use)',
+      'useClass' => '$use()',
+      _ => '(${_factory(m)})()',
+    };
+    w.line('${m.typeName} _${m.name}\$factory() => $body;');
   }
 
   void _emitPipe(PipeMeta m, CodeWriter w) {

@@ -1,6 +1,7 @@
 // Shared helpers for the signal forms specs (Angular's TestBed equivalents).
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/signals/effect.dart';
+import 'package:ngx_next/src/core/view/control.dart';
 import 'package:ngx_next/src/forms/signals/signals.dart';
 
 /// A fresh environment injector (Angular's `TestBed.inject(Injector)`).
@@ -30,4 +31,51 @@ Future<void> whenStable([int rounds = 10]) async {
     await Future<void>.delayed(Duration.zero);
   }
   tick();
+}
+
+/// The [ControlDirectiveHost] the compiler creates for a native control or a
+/// ControlValueAccessor host without other directive inputs (e.g.
+/// `<input [formField]="f">`).
+class ElementHost implements ControlDirectiveHost {
+  ElementHost(this.nativeElement, String tagName) : descriptor = '<${tagName.toLowerCase()}>';
+
+  @override
+  final Object nativeElement;
+
+  @override
+  final String descriptor;
+
+  @override
+  bool get hasPassThrough => false;
+
+  @override
+  Object? get customControl => null;
+
+  @override
+  bool setInputOnDirectives(String inputName, Object? value,
+          [bool Function(Object? currentValue, Object directive)? writePredicate]) =>
+      false;
+
+  @override
+  bool customControlHasInput(String inputName) => false;
+
+  @override
+  void listenToCustomControlModel(void Function(Object? value) listener) => throw StateError('no custom control');
+
+  @override
+  void listenToCustomControlOutput(String outputName, void Function() listener) =>
+      throw StateError('no custom control');
+
+  @override
+  void setCustomControlModelInput(Object? value) => throw StateError('no custom control');
+}
+
+/// Runs the control directive hooks of [dir] as a compiled view does:
+/// `ngControlCreate` once, then `ngControlUpdate` on every "update pass" (an
+/// effect standing in for the template's reactive consumer).
+void runControlHooks(FormField dir, Object element, String tagName) {
+  final host = ElementHost(element, tagName);
+  dir.ngControlCreate(host);
+  final ref = effect((_) => dir.ngControlUpdate(host), manualCleanup: true);
+  dir.destroyRef.onDestroy(ref.destroy);
 }

@@ -429,6 +429,36 @@ class ServerElementHandle implements ElementHandle {
   String? getAttribute(String name) => element.getAttribute(name);
 
   @override
+  List<String>? get selectedOptionValues {
+    if (element.tagName.toLowerCase() != 'select') return null;
+    final values = <String>[];
+    _collectSelectedOptions(element, values);
+    return values;
+  }
+
+  static void _collectSelectedOptions(SParentNode parent, List<String> values) {
+    for (final child in parent.children) {
+      if (child is! SElement) continue;
+      if (child.tagName.toLowerCase() == 'option') {
+        final selected = child.properties['selected'];
+        if (selected is bool ? selected : child.hasAttribute('selected')) values.add(_optionValue(child));
+      } else {
+        _collectSelectedOptions(child, values);
+      }
+    }
+  }
+
+  /// `HTMLOptionElement.value`: the `value` property or attribute, else the
+  /// text with whitespace stripped and collapsed.
+  static String _optionValue(SElement option) {
+    final property = option.properties['value'];
+    if (property != null) return property.toString();
+    final attribute = option.getAttribute('value');
+    if (attribute != null) return attribute;
+    return option.textContent.trim().split(RegExp(r'[ \t\n\f\r]+')).join(' ');
+  }
+
+  @override
   void setAttribute(String name, String value) => element.setAttribute(name, value);
 
   @override

@@ -57,10 +57,6 @@ class RadioControlRegistry {
   }
 }
 
-/// `providedIn: 'root'` definition of [RadioControlRegistry].
-final InjectableDef<RadioControlRegistry> radioControlRegistryInjectable =
-    InjectableDef<RadioControlRegistry>(token: RadioControlRegistry, factory: RadioControlRegistry.new);
-
 /// The [ControlValueAccessor] for writing radio control values and
 /// listening to radio control changes. The value accessor is used by the
 /// `FormControlDirective`, `FormControlName`, and `NgModel` directives.
@@ -81,16 +77,11 @@ final InjectableDef<RadioControlRegistry> radioControlRegistryInjectable =
 class RadioControlValueAccessor extends BuiltInControlValueAccessor implements OnChanges, OnInit, OnDestroy {
   /// Must be created in the injection context of the host element.
   RadioControlValueAccessor()
-      : _registry = _injectRegistry(),
+      : _registry = inject<RadioControlRegistry>(RadioControlRegistry),
         _injector = inject<Injector>(Injector),
         _callSetDisabledState =
             inject<SetDisabledStateOption?>(CALL_SET_DISABLED_STATE, optional: true) ?? setDisabledStateDefault,
         super();
-
-  static RadioControlRegistry _injectRegistry() {
-    injectableRegistry.putIfAbsent(RadioControlRegistry, () => radioControlRegistryInjectable);
-    return inject<RadioControlRegistry>(RadioControlRegistry);
-  }
 
   final RadioControlRegistry _registry;
   final Injector _injector;

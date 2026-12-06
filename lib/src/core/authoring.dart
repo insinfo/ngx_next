@@ -51,6 +51,11 @@ class InputSignalWithTransform<T, TransformT> extends ReactiveNode implements Si
     return _value;
   }
 
+  /// The current value without tracking, or null while a required input is
+  /// unset (Angular reads `node.value`, `REQUIRED_UNSET_VALUE` as
+  /// `undefined`). Used by generated code (`ControlDirectiveHost`).
+  Object? get rawValue => _hasValue ? _value : null;
+
   Never _throwRequired() {
     final name = debugNameOrNull ?? _alias;
     throw RequiredInputError(
