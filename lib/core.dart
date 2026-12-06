@@ -81,7 +81,7 @@ export 'src/core/render/renderer.dart' show Renderer, RendererType, RendererStyl
 export 'src/core/signals/signals.dart';
 export 'src/core/transfer_state.dart';
 export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;
-export 'src/core/view/control_flow.dart' show TemplateRef, ViewContainerRef;
+export 'src/core/view/control_flow.dart' show NonNullInTemplate, TemplateRef, ViewContainerRef;
 export 'src/core/view/query.dart'
     show
         QueryList,
