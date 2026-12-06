@@ -6,9 +6,12 @@
 //
 // `ngx build` / `ngx watch` write the CSS files (marked as generated, like
 // `*.ngx.dart`, and removed by `ngx clean`; see `Builder`, which records
-// them in the build cache); `ngx serve` serves the compiled CSS at the `.css`
-// URL without writing it and hot-swaps it when the stylesheet or anything it
-// loads changes.
+// them in the build cache), minified with `optimization.styles.minify` and
+// with a source map next to them with `sourceMap.styles` (`styles.css.map`,
+// linked by a `sourceMappingURL` comment unless `sourceMap.hidden`; removed
+// with its CSS file); `ngx serve` serves the compiled CSS (and its map) at
+// the `.css` URL without writing it and hot-swaps it when the stylesheet or
+// anything it loads changes.
 import 'dart:io';
 
 import '../compiler/styles/stylesheet_compiler.dart';
@@ -67,9 +70,24 @@ String? sassSourceForCss(String cssPath) {
   return null;
 }
 
-/// The generated CSS file contents for the CSS compiled from [source].
+/// The generated CSS file contents for the CSS compiled from [source]: the
+/// marker line, then [css] (ending with a newline).
 String generatedCss(String source, String css) =>
-    '$generatedCssMarker Compiled by ngx from ${_basename(source)}. */\n$css\n';
+    '$generatedCssMarker Compiled by ngx from ${_basename(source)}. */\n$css${css.endsWith('\n') ? '' : '\n'}';
+
+/// The source map file of the generated CSS file [cssPath].
+String sourceMapPathFor(String cssPath) => '$cssPath.map';
+
+/// The source map file contents for the [sourceMap] of CSS written with
+/// [generatedCss]: its mappings start one line down, after the marker line.
+String generatedSourceMap(String sourceMap) {
+  // The `mappings` key of `sourceMapJson` (a key cannot occur within the
+  // JSON strings of sources, whose quotes are escaped).
+  const key = '"mappings": "';
+  final at = sourceMap.indexOf(key);
+  if (at < 0) return sourceMap;
+  return '${sourceMap.substring(0, at + key.length)};${sourceMap.substring(at + key.length)}';
+}
 
 /// The error reported for [source] when another stylesheet already compiles
 /// to [output] (`x.scss` and `x.sass`).
@@ -90,11 +108,24 @@ StylesheetDiagnostic handWrittenCss(String source, String text, String output) =
     text: text);
 
 /// Removes the generated `.css` files of [webDir] whose stylesheet no
-/// longer exists (other than [outputs], the CSS files of this build).
+/// longer exists, and the source maps of generated `.css` files this build
+/// did not write (other than [outputs], the CSS and map files of this
+/// build).
 void deleteStaleGeneratedCss(String webDir, Set<String> outputs, BuildStats stats) {
   final dir = Directory(webDir);
   if (!dir.existsSync()) return;
-  for (final e in dir.listSync(recursive: true, followLinks: false)) {
+  final entries = dir.listSync(recursive: true, followLinks: false);
+  // Maps first, while the CSS files that mark them as generated exist.
+  for (final e in entries) {
+    if (e is! File || !e.path.endsWith('.css.map') || outputs.contains(e.path)) continue;
+    final css = File(e.path.substring(0, e.path.length - '.map'.length));
+    if (_isGeneratedCssFile(css)) {
+      e.deleteSync();
+      stats.deletedFiles++;
+      stats.deletedPaths.add(e.path);
+    }
+  }
+  for (final e in entries) {
     if (e is! File || !e.path.endsWith('.css') || outputs.contains(e.path)) continue;
     final base = e.path.substring(0, e.path.length - '.css'.length);
     if (File('$base.scss').existsSync() || File('$base.sass').existsSync()) continue;
