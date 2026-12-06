@@ -72,8 +72,9 @@
 ///
 /// `provideHttpClient()` picks the platform backend with a conditional
 /// import: `fetch` in the browser (`withXhr()` selects XMLHttpRequest) and
-/// `dart:io` on the server/VM. Server rendering additionally needs
-/// `serverHttpProviders()` from `package:ngx_next/http_server.dart`.
+/// `dart:io` on the server/VM. During server rendering, relative URLs
+/// resolve against the rendered URL (the server platform includes
+/// `serverHttpProviders` from `package:ngx_next/http_server.dart`).
 ///
 /// ## Resources
 ///
@@ -141,7 +142,6 @@ export 'src/core/resource/resource.dart'
         ResourceStreamingLoader,
         resource;
 export 'src/common/http/response.dart';
-export 'src/common/http/url.dart' show HTTP_LOCATION_HREF;
 export 'src/common/http/transfer_cache.dart'
     show HttpTransferCacheOptions, HTTP_TRANSFER_CACHE_ORIGIN_MAP, withHttpTransferCache;
 export 'src/common/http/xsrf.dart'

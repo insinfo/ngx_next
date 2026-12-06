@@ -5,9 +5,11 @@
 /// final html = await renderApplication(App, document: doc, url: '/page', providers: [
 ///   provideHttpClient(),
 ///   withHttpTransferCache(),
-///   serverHttpProviders(), // resolves relative URLs against `url`
 /// ]);
 /// ```
+///
+/// Relative request URLs resolve against `url` (the server platform includes
+/// [serverHttpProviders]).
 library;
 
 export 'src/common/http/server/io_backend.dart' show IoHttpBackend, IO_HTTP_CLIENT, closeSharedIoHttpClient;

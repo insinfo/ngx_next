@@ -5,8 +5,6 @@
 // `http:path`. Used for same-origin checks (XSRF) and server-side URL
 // resolution, where a different interpretation than the browser's would be
 // a security problem.
-import '../../core/di/injector.dart';
-import 'platform/platform.dart' as platform;
 
 const Set<String> _specialSchemes = {'http', 'https', 'ws', 'wss', 'ftp', 'file'};
 
@@ -78,16 +76,3 @@ String urlOrigin(Uri uri) {
   final port = uri.hasPort && _defaultPorts[scheme] != uri.port ? ':${uri.port}' : '';
   return '$scheme://${uri.host.toLowerCase()}$port';
 }
-
-/// The URL of the current page (Angular's `PlatformLocation.href`), used by
-/// the XSRF interceptor for same-origin checks. In the browser it is
-/// `window.location.href`; the server providers (`serverHttpProviders()`)
-/// derive it from the URL being rendered. Returns null when unknown.
-///
-/// TODO(http): replace with `PlatformLocation` once `@angular/common`'s
-/// location services are ported.
-// ignore: constant_identifier_names
-const InjectionToken<String? Function()> HTTP_LOCATION_HREF =
-    InjectionToken<String? Function()>('HTTP_LOCATION_HREF', factory: _defaultLocationHref);
-
-String? Function() _defaultLocationHref() => platform.locationHref;

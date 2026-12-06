@@ -2,6 +2,8 @@
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_testing.dart';
+import 'package:ngx_next/common.dart' show PlatformLocation;
+import 'package:ngx_next/router.dart' show ServerPlatformLocation;
 // Angular's ɵHttpXsrfCookieExtractor is private API.
 import 'package:ngx_next/src/common/cookie.dart' show parseCookieValue;
 import 'package:ngx_next/src/common/http/xsrf.dart' show HttpXsrfCookieExtractor;
@@ -38,7 +40,7 @@ void main() {
         ValueProvider(HttpXsrfTokenExtractor, SampleTokenExtractor(token)),
         const ValueProvider(XSRF_HEADER_NAME, 'X-XSRF-TOKEN'),
         const ValueProvider(XSRF_ENABLED, true),
-        ValueProvider(HTTP_LOCATION_HREF, () => 'http://sub.example.com/'),
+        ValueProvider(PlatformLocation, ServerPlatformLocation(url: 'http://sub.example.com/')),
         const ClassProvider(HttpClientTestingBackend, HttpClientTestingBackend.new),
         const ClassProvider(HttpXsrfInterceptor, HttpXsrfInterceptor.new),
       ]);
@@ -178,7 +180,7 @@ void main() {
         withXsrfConfiguration(cookieName: 'C', headerName: 'X-C')
       ], [
         ValueProvider(DomAdapter, FakeDomAdapter({'C': 'tok'})),
-        ValueProvider(HTTP_LOCATION_HREF, () => 'http://localhost/'),
+        ValueProvider(PlatformLocation, ServerPlatformLocation(url: 'http://localhost/')),
       ]);
       final res = s.client.post<Object?>('/api', 1).first;
       final req = s.backend.expectOne('/api');
@@ -192,7 +194,7 @@ void main() {
         withNoXsrfProtection()
       ], [
         ValueProvider(DomAdapter, FakeDomAdapter({'XSRF-TOKEN': 'tok'})),
-        ValueProvider(HTTP_LOCATION_HREF, () => 'http://localhost/'),
+        ValueProvider(PlatformLocation, ServerPlatformLocation(url: 'http://localhost/')),
       ]);
       final res = s.client.post<Object?>('/api', 1).first;
       final req = s.backend.expectOne('/api');
