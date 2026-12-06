@@ -88,8 +88,6 @@ import 'validators.dart' show ValidatorFn;
     ExistingProvider(ControlContainer, NgFormModel),
   ],
   exportAs: 'ngForm',
-  // Inherited from AbstractForm in ngforms (see its TODO(compat)).
-  host: {'(submit)': r'onSubmit($event)', '(reset)': r'onReset($event)'},
 )
 class NgFormModel extends AbstractForm<AbstractControlGroup<dynamic>> implements AfterChangesHook {
   final ValidatorFn? _validator;
@@ -111,14 +109,6 @@ class NgFormModel extends AbstractForm<AbstractControlGroup<dynamic>> implements
   NgFormModel(
     @Optional() @Self() @Inject(ngValidators) List<Object?>? validators,
   ) : _validator = composeValidators(validators);
-
-  @override
-  @Output()
-  Stream<AbstractControlGroup<dynamic>> get ngSubmit => super.ngSubmit;
-
-  @override
-  @Output()
-  Stream<AbstractControlGroup<dynamic>> get ngBeforeSubmit => super.ngBeforeSubmit;
 
   @override
   void ngAfterChanges() {

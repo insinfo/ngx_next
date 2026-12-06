@@ -32,10 +32,10 @@ const Set<String> _preserveElements = {'pre', 'textarea', 'script', 'style'};
 /// The attribute keeping the whitespace of an element's content.
 const String _preserveWhitespaceAttribute = '@preserveWhitespace';
 
-final RegExp _whitespaceRun = RegExp('[ \t\n\r\f]{2,}');
-final RegExp _blank = RegExp(r'^[ \t\n\r\f]*$');
-final RegExp _leading = RegExp('^[ \t\n\r\f]+');
-final RegExp _trailing = RegExp(r'[ \t\n\r\f]+$');
+/// ngast `_allWhitespace`.
+final RegExp _whitespaceRun = RegExp(r'\s\s+', multiLine: true);
+const String _nbsp = ' ';
+const String _preservedNbsp = '';
 
 /// Applies the AngularDart dialect to [nodes] (in place), minimizing
 /// whitespace unless [preserveWhitespace] (`@Component(preserveWhitespace:
@@ -44,74 +44,83 @@ List<html.Node> angularDartTemplateNodes(List<html.Node> nodes, {required bool p
     _process(nodes, !preserveWhitespace);
 
 List<html.Node> _process(List<html.Node> nodes, bool minimize) {
+  // Comments are not rendered by AngularDart: they are ignored as siblings.
+  final siblings = [for (final n in nodes) if (n is! html.Comment) n];
   final out = <html.Node>[];
-  for (var i = 0; i < nodes.length; i++) {
-    final node = nodes[i];
-    if (node is html.Element) {
-      if (node.name == 'template') node.name = 'ng-template';
-      var minimizeChildren = minimize && !_preserveElements.contains(node.name);
-      final preserve = node.attrs.indexWhere((a) => a.name == _preserveWhitespaceAttribute);
-      if (preserve >= 0) {
-        node.attrs = [...node.attrs]..removeAt(preserve);
-        minimizeChildren = false;
-      }
-      node.children = _process(node.children, minimizeChildren);
+  // ngast `_visitRemovingWhitespace`: the text nodes of this level are
+  // minimized first, each against the previous node as kept (null when
+  // removed) and the next node as written, then the elements recursively.
+  html.Node? previous;
+  var s = 0;
+  for (final node in nodes) {
+    if (node is html.Comment) {
       out.add(node);
-    } else if (node is html.Text) {
-      final text = minimize ? _minimize(node, _sibling(nodes, i, -1), _sibling(nodes, i, 1)) : node;
-      if (text != null) out.add(_replaceNgsp(text));
+      continue;
+    }
+    final next = s + 1 < siblings.length ? siblings[s + 1] : null;
+    s++;
+    html.Node? kept = node;
+    if (node is html.Text) {
+      kept = minimize ? _minimize(node, previous, next) : node;
+      if (kept != null) out.add(_replaceNgsp(kept as html.Text));
     } else {
       out.add(node);
     }
+    previous = kept;
+  }
+  for (final node in out) {
+    if (node is! html.Element) continue;
+    if (node.name == 'template') node.name = 'ng-template';
+    var minimizeChildren = minimize && !_preserveElements.contains(node.name);
+    final preserve = node.attrs.indexWhere((a) => a.name == _preserveWhitespaceAttribute);
+    if (preserve >= 0) {
+      node.attrs = [...node.attrs]..removeAt(preserve);
+      minimizeChildren = false;
+    }
+    node.children = _process(node.children, minimizeChildren);
   }
   return out;
 }
 
-/// The sibling of `nodes[i]` in direction [step], comments skipped (they
-/// are not rendered).
-html.Node? _sibling(List<html.Node> nodes, int i, int step) {
-  for (var j = i + step; j >= 0 && j < nodes.length; j += step) {
-    if (nodes[j] is! html.Comment) return nodes[j];
-  }
-  return null;
-}
-
 /// Whether whitespace next to [node] can be removed (ngast
 /// `_shouldCollapseAdjacentTo`): the start or end of the parent, a
-/// non-inline element, or a template / container whose adjacent edge is.
-bool _collapsible(html.Node? node, {required bool before}) {
+/// non-inline element, or a template / container whose edge child (the
+/// last one when [last]) is.
+bool _collapsible(html.Node? node, {bool last = false}) {
   if (node == null) return true;
-  if (node is html.Element) {
-    final name = node.name;
-    if (name == 'ng-template' || name == 'template' || name == 'ng-container') {
-      final children = node.children;
-      if (children.isEmpty) return true;
-      return _collapsible(_sibling(children, before ? children.length : -1, before ? -1 : 1), before: before);
-    }
-    return !_inlineElements.contains(name);
+  if (node is! html.Element) return false;
+  final name = node.name;
+  if (name != 'ng-template' && name != 'template' && name != 'ng-container') return !_inlineElements.contains(name);
+  // ngast `_shouldCollapseWrapperNode`.
+  final children = [for (final c in node.children) if (c is! html.Comment) c];
+  if (children.isEmpty) return false;
+  var edge = last ? children.last : children.first;
+  if (edge is html.Text && edge.value.trim().isEmpty) {
+    if (children.length == 1) return false;
+    edge = last ? children[children.length - 2] : children[1];
   }
-  // Text and interpolations, ICU expressions.
-  return false;
+  return _collapsible(edge);
 }
 
 html.Text? _minimize(html.Text text, html.Node? previous, html.Node? next) {
-  final collapseBefore = _collapsible(previous, before: true);
-  final collapseAfter = _collapsible(next, before: false);
-  if (_blank.hasMatch(text.value)) {
-    // ngast: removed between collapsible nodes, otherwise a single space.
-    if (collapseBefore && collapseAfter) return null;
-    final space = Token(TokenType.TEXT, [' '], text.sourceSpan);
-    return html.Text(' ', text.sourceSpan, [space], text.i18n);
-  }
+  final trimLeft = _collapsible(previous, last: true);
+  final trimRight = _collapsible(next);
+  if (trimLeft && trimRight && text.value.trim().isEmpty && !text.value.contains(_nbsp)) return null;
+  // ngast `_collapseWhitespace`, on the text tokens (interpolations kept).
   final tokens = [
     for (final t in text.tokens)
-      t.type == TokenType.TEXT ? Token(t.type, [t.parts[0].replaceAll(_whitespaceRun, ' ')], t.sourceSpan) : t,
+      t.type == TokenType.TEXT
+          ? Token(t.type, [t.parts[0].replaceAll(_nbsp, _preservedNbsp).replaceAll(_whitespaceRun, ' ')], t.sourceSpan)
+          : t,
   ];
-  if (tokens.isNotEmpty && collapseBefore && tokens.first.type == TokenType.TEXT) {
-    tokens.first.parts = [tokens.first.parts[0].replaceFirst(_leading, '')];
+  if (trimLeft && tokens.isNotEmpty && tokens.first.type == TokenType.TEXT) {
+    tokens.first.parts = [tokens.first.parts[0].trimLeft()];
   }
-  if (tokens.isNotEmpty && collapseAfter && tokens.last.type == TokenType.TEXT) {
-    tokens.last.parts = [tokens.last.parts[0].replaceFirst(_trailing, '')];
+  if (trimRight && tokens.isNotEmpty && tokens.last.type == TokenType.TEXT) {
+    tokens.last.parts = [tokens.last.parts[0].trimRight()];
+  }
+  for (final t in tokens) {
+    if (t.type == TokenType.TEXT) t.parts = [t.parts[0].replaceAll(_preservedNbsp, _nbsp)];
   }
   tokens.removeWhere((t) => t.type == TokenType.TEXT && t.parts[0].isEmpty);
   final value = _valueOf(tokens);
