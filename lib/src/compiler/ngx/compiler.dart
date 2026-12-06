@@ -518,33 +518,36 @@ class _LibraryEmitter {
   /// and pipes (Angular's standalone scope reader).
   CompilationScope _resolveScope(ComponentMeta m) {
     final scope = CompilationScope();
+    late void Function(LibraryNode unit, ConstExpr e, ConstExpr at) addElement;
+
     void addDecl(Declaration decl, ConstExpr at) {
       final declMeta = compiler.metaOf(decl.library);
-      final gp = _generatedPrefixFor(decl.library);
-      final sp = '';
+      // The generated library is imported only when it declares the
+      // directive or pipe (not for a library that only holds a const list).
+      String? gp;
+      const sp = '';
       var found = false;
       for (final d in declMeta.directives) {
         if (d.name == decl.name) {
-          scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp, sp));
+          scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp));
           found = true;
         }
       }
       for (final p in declMeta.pipes) {
         if (p.name == decl.name) {
-          scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp, sp);
+          scope.pipes[p.pipeName] = ScopeEntry<PipeMeta>(p, gp ??= _generatedPrefixFor(decl.library), sp);
           found = true;
         }
       }
       if (!found && decl.kind == DeclarationKind.variable) {
-        // A top-level const list of imports (Angular's importable arrays).
+        // A top-level const list of imports (Angular's importable arrays),
+        // possibly built from spreads of other lists (`CommonModule`).
         for (final unit in [decl.library, ...program.partsOf(decl.library)]) {
           for (final v in unit.info.variables) {
             final init = v.initializerExpression;
             if (v.name != decl.name || init is! ListLiteral) continue;
             for (final el in init.elements) {
-              final ref = _identifierOf(el);
-              final inner = ref == null ? null : program.resolve(unit, ref.$2, prefix: ref.$1);
-              if (inner != null) addDecl(inner, at);
+              addElement(unit, el, at);
             }
             found = true;
           }
@@ -557,24 +560,43 @@ class _LibraryEmitter {
       }
     }
 
+    /// Adds an element of an imports list declared in [unit]: a reference,
+    /// a nested list (Angular flattens nested arrays) or a spread. [at] is
+    /// where diagnostics are reported (the entry of the component's own
+    /// `imports`).
+    addElement = (LibraryNode unit, ConstExpr e, ConstExpr at) {
+      final report = identical(unit, lib) ? e : at;
+      if (e is ListLiteral) {
+        for (final el in e.elements) {
+          addElement(unit, el, at);
+        }
+        return;
+      }
+      if (e is SpreadElement) {
+        addElement(unit, e.expression, at);
+        return;
+      }
+      final ref = _identifierOf(e);
+      if (ref == null) {
+        diagnostics.add(
+            NgxDiagnostic(m.sourceUnit, report.offset, report.end, 'Unsupported entry in imports', code: 'NG2012'));
+        return;
+      }
+      final decl = program.resolve(unit, ref.$2, prefix: ref.$1);
+      if (decl == null) {
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, report.offset, report.end,
+            "Cannot resolve '${ref.$2}' in imports of ${m.name}",
+            code: 'NG2012'));
+        return;
+      }
+      addDecl(decl, report);
+    };
+
     // The component itself is always in its own scope (recursive templates).
     // (Scope order matters for directive matching order.)
     scope.directives.add(ScopeEntry<DirectiveMeta>(m, '', ''));
     for (final e in m.imports) {
-      final ref = _identifierOf(e);
-      final prefix = ref?.$1;
-      final name = ref?.$2;
-      if (name == null) {
-        diagnostics.add(NgxDiagnostic(m.sourceUnit, e.offset, e.end, 'Unsupported entry in imports', code: 'NG2012'));
-        continue;
-      }
-      final decl = program.resolve(lib, name, prefix: prefix);
-      if (decl == null) {
-        diagnostics.add(NgxDiagnostic(m.sourceUnit, e.offset, e.end, "Cannot resolve '$name' in imports of ${m.name}",
-            code: 'NG2012'));
-        continue;
-      }
-      addDecl(decl, e);
+      addElement(lib, e, e);
     }
     return scope;
   }
