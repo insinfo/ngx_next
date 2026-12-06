@@ -2,6 +2,8 @@
 // api_flags.ts. Nodes are opaque `Object`s so the same generated code drives
 // the browser DOM (package:web) and the server DOM (platform/server/dom.dart).
 import '../debug/debug_node.dart' show DebugNodeAdapter;
+import '../hydration/dom.dart' show HydrationDom;
+import '../hydration/hooks.dart' show HydrationHooks;
 import '../di/injector.dart' show InjectionToken, Injector;
 import '../metadata.dart' show ViewEncapsulation;
 import '../../common/errors.dart' show RuntimeError;
@@ -168,6 +170,18 @@ abstract class Renderer {
   /// Node access for the dev-mode debug utilities (`getComponent`,
   /// DevTools...). Null when the platform does not support them.
   DebugNodeAdapter? get debugNodeAdapter => null;
+
+  /// DOM navigation used by hydration, or null when the platform does not
+  /// support hydration.
+  HydrationDom? get hydrationDom => null;
+
+  /// The hydration runtime of the application, installed by
+  /// `provideClientHydration()` on the renderer factory (shared by the
+  /// renderers it creates). Null otherwise: views are then created without
+  /// any hydration bookkeeping.
+  HydrationHooks? get hydration => null;
+  set hydration(HydrationHooks? value) =>
+      throw UnsupportedError('Hydration is not supported by $runtimeType');
 }
 
 /// Platform-neutral view of a DOM event, typed for use in templates as

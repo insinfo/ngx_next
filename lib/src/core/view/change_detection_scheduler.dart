@@ -150,8 +150,8 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
         }));
   }
 
-  /// Called after every application tick in zone mode (Angular's
-  /// `afterTick` subscription): a tick this scheduler did not run (manual
+  /// Called after every application tick (Angular's `afterTick`
+  /// subscription): a tick this scheduler did not run (manual
   /// `ApplicationRef.tick()`, the zone's tick) makes the scheduled one
   /// redundant.
   void applicationTicked() {
@@ -200,14 +200,14 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
       }
     }
 
-    if (zone == null) {
-      schedule();
-      return;
-    }
     _cancelScheduledCallback = () {
       ran = true;
       timer?.cancel();
     };
+    if (zone == null) {
+      schedule();
+      return;
+    }
     // Outside the Angular zone: the scheduled callback must not keep the
     // zone unstable nor make it tick.
     if (_scheduleInRootZone) {

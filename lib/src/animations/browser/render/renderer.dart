@@ -8,6 +8,8 @@
 // by all the renderers of the application (Angular's factory fields).
 import '../../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../../core/di/injector.dart' show Injector;
+import '../../../core/hydration/dom.dart' show HydrationDom;
+import '../../../core/hydration/hooks.dart' show HydrationHooks;
 import '../../../core/render/renderer.dart';
 import '../../../core/render/shared_styles_host.dart' show StyleDom;
 import '../../animation_event.dart';
@@ -159,6 +161,17 @@ class BaseAnimationRenderer extends Renderer implements TypedAnimationRenderer {
 
   @override
   void addStyleHost(Object hostElement) => delegate.addStyleHost(hostElement);
+
+  @override
+  HydrationDom? get hydrationDom => delegate.hydrationDom;
+
+  // The hydration runtime is installed on the platform renderer factory,
+  // shared by the renderers it creates.
+  @override
+  HydrationHooks? get hydration => delegate.hydration;
+
+  @override
+  set hydration(HydrationHooks? value) => delegate.hydration = value;
 
   // ----- factory members, shared by the renderers of the factory -----
 

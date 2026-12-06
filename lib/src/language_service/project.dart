@@ -133,7 +133,7 @@ class LsProject {
   }
 
   bool _isRootSource(String path) {
-    for (final d in const ['lib', 'web', 'bin', 'test', 'example']) {
+    for (final d in const ['lib', 'web', 'bin', 'test', 'example', 'benchmark']) {
       if (path.startsWith('$root/$d/')) return !path.endsWith('.ngx.dart');
     }
     return false;

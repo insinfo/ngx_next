@@ -17,6 +17,9 @@ import '../../core/render/renderer.dart';
 import '../../core/view/view.dart' show ngDevModeEnabled;
 import '../../core/render/shared_styles_host.dart';
 import '../../core/zone/ng_zone.dart' show bindEventListenerToZone;
+import '../../core/hydration/dom.dart' show HydrationDom;
+import '../../core/hydration/hooks.dart' show HydrationHooks;
+import 'browser_hydration_dom.dart';
 import 'browser_debug_node.dart';
 
 /// The browser renderer of an application: the default renderer and the
@@ -56,6 +59,15 @@ class DomRenderer extends Renderer {
 
   @override
   StyleDom get styleDom => _factory.dom;
+
+  @override
+  HydrationDom get hydrationDom => BrowserHydrationDom.instance;
+
+  @override
+  HydrationHooks? get hydration => _factory.hydration;
+
+  @override
+  set hydration(HydrationHooks? value) => _factory.hydration = value;
 
   @override
   Object createElement(String name, [String? namespace]) {
