@@ -281,3 +281,50 @@ List<Diagnostic> parseNgxOutput(String output, {String? root}) {
   }
   return result;
 }
+
+/// Parses `dart analyze --format=machine` output:
+/// `SEVERITY|TYPE|CODE|FILE|LINE|COLUMN|LENGTH|MESSAGE` per line (`|` and
+/// `\` in fields escaped with `\`). Severities `ERROR`, `WARNING` and `INFO`
+/// (lints and hints); other lines are ignored. The code is the lower-case
+/// analyzer code (`argument_type_not_assignable`), as `dart analyze` prints
+/// it.
+List<Diagnostic> parseAnalyzerMachineOutput(String output, {String? root}) {
+  final result = <Diagnostic>[];
+  for (final raw in output.split('\n')) {
+    final line = raw.endsWith('\r') ? raw.substring(0, raw.length - 1) : raw;
+    final fields = <String>[];
+    final b = StringBuffer();
+    for (var i = 0; i < line.length; i++) {
+      final c = line[i];
+      if (c == r'\' && i + 1 < line.length) {
+        b.write(line[++i]);
+      } else if (c == '|') {
+        fields.add(b.toString());
+        b.clear();
+      } else {
+        b.write(c);
+      }
+    }
+    fields.add(b.toString());
+    if (fields.length < 8) continue;
+    final severity = switch (fields[0]) {
+      'ERROR' => Severity.error,
+      'WARNING' => Severity.warning,
+      'INFO' => Severity.info,
+      _ => null,
+    };
+    final l = int.tryParse(fields[4]);
+    final col = int.tryParse(fields[5]);
+    if (severity == null || l == null || col == null) continue;
+    result.add(Diagnostic(
+      source: 'analyzer',
+      severity: severity,
+      message: fields.sublist(7).join('|'),
+      file: root == null ? fields[3] : relativizePath(fields[3], root),
+      line: l,
+      column: col,
+      code: fields[2].toLowerCase(),
+    ));
+  }
+  return result;
+}

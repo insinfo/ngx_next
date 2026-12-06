@@ -11,11 +11,13 @@ import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/fingerprint.dart';
 import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
+import '../compiler/ngx/source_spans.dart' show GeneratedSourceMap;
 import '../compiler/styles/style_options.dart';
 import '../compiler/styles/stylesheet_compiler.dart';
 import '../localize/tools/diagnostics.dart';
 import 'build_cache.dart';
 import 'global_styles.dart';
+import 'template_maps.dart';
 
 /// The options of a build.
 ///
@@ -353,11 +355,12 @@ class Builder {
           continue;
         }
         _dirty = true;
-        final (compiled, content, companion) = _compile(lib);
+        final (compiled, content, companion, sourceMap) = _compile(lib);
         output = _outputs[f.path] = compiled;
         stats.recompiledPaths.add(f.path);
         if (content != null) {
-          _writeGenerated(compiled, content, stats);
+          final bytes = _writeGenerated(compiled, content, stats);
+          _writeTemplateMap(compiled.generatedPath!, bytes, sourceMap);
           _writeCompanion(compiled, companion, stats);
         } else {
           // Remove the generated file of a source that no longer has
@@ -365,6 +368,7 @@ class Builder {
           // library path may spell the same file differently, e.g. Windows
           // 8.3 short names or drive letter case).
           _deleteGenerated(NgxCompiler.generatedPathFor(f.path), stats);
+          deleteTemplateMap(options.root.path, NgxCompiler.generatedPathFor(f.path));
         }
       } else if (output.generatedPath != null) {
         stats.unchangedFiles++;
@@ -379,6 +383,7 @@ class Builder {
       _dirty = true;
       if (_outputs.remove(path)?.generatedPath != null) {
         _deleteGenerated(NgxCompiler.generatedPathFor(path), stats);
+        deleteTemplateMap(options.root.path, NgxCompiler.generatedPathFor(path));
       }
     }
     if (options.globalStyles && options.dirs.contains('web')) _buildGlobalStyles(changed, stats);
@@ -498,7 +503,7 @@ class Builder {
 
   /// Compiles [lib], recording the resources it reads and the translation
   /// diagnostics of its messages. Returns its output and generated code.
-  (LibraryOutput, String?, String?) _compile(LibraryNode lib) {
+  (LibraryOutput, String?, String?, GeneratedSourceMap?) _compile(LibraryNode lib) {
     final result = CompileResult();
     final resources = _program.resourceReads = <String>{};
     final GeneratedFile? file;
@@ -518,13 +523,25 @@ class Builder {
     return (
       LibraryOutput(lib.uri, file?.path, null, result.diagnostics, translationDiagnostics, resources),
       file?.content,
-      file?.companion
+      file?.companion,
+      file?.sourceMap,
     );
   }
 
+  /// Writes the template map of the generated library [path] (see
+  /// `template_maps.dart`; a library without spans has an empty map).
+  void _writeTemplateMap(String path, Uint8List bytes, GeneratedSourceMap? map) {
+    try {
+      writeTemplateMap(options.root.path, path, bytes, map ?? GeneratedSourceMap(const [], const []));
+    } on FileSystemException catch (e) {
+      // Diagnostics of the Dart tools are then reported in generated code.
+      if (options.verbose) stderr.writeln('ngx: could not write the template map of $path: $e');
+    }
+  }
+
   /// Writes the generated library of [output] unless the file already has
-  /// [content], and records the file.
-  static void _writeGenerated(LibraryOutput output, String content, BuildStats stats) {
+  /// [content], and records the file. Returns the content's bytes.
+  static Uint8List _writeGenerated(LibraryOutput output, String content, BuildStats stats) {
     final path = output.generatedPath!;
     final bytes = utf8.encode(content);
     final out = File(path);
@@ -532,7 +549,7 @@ class Builder {
     if (st.type == FileSystemEntityType.file && st.size == bytes.length && _sameBytes(out.readAsBytesSync(), bytes)) {
       stats.unchangedFiles++;
       output.generated = FileRecord(_millis(st), st.size, Fingerprint.ofBytes(bytes));
-      return;
+      return bytes;
     }
     out.writeAsBytesSync(bytes);
     stats.writtenFiles++;
@@ -541,6 +558,7 @@ class Builder {
     output.generated = written.size == bytes.length
         ? FileRecord(_millis(written), written.size, Fingerprint.ofBytes(bytes))
         : FileRecord.unknown;
+    return bytes;
   }
 
   /// Writes (or, when [content] is null, deletes) the `.template.dart`
@@ -853,7 +871,9 @@ class Builder {
         final current = record == null ? null : _verify(g, record);
         final companion = output.companion;
         final currentCompanion = companion == null ? null : _verify(NgxCompiler.templatePathFor(g), companion);
-        if (current == null || (companion != null && currentCompanion == null)) {
+        if (current == null ||
+            (companion != null && currentCompanion == null) ||
+            !hasTemplateMap(options.root.path, g)) {
           forced.add(path);
         } else {
           if (!identical(current, record)) {
