@@ -32,12 +32,9 @@ final class _LazyBlockView extends ngx.ComponentView<LazyBlock> {
   _LazyBlockView(super.ref);
 
   late final ngx.ConditionalContainer _c2;
-  ngx.View _if3(int branch) {
-    switch (branch) {
-      case 0:
-        return _LazyBlockIf0(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if3(ngx.View host, int branch) {
+    return _LazyBlockIf0(host as _LazyBlockView);
   }
 
   @override
@@ -206,19 +203,13 @@ final class _LazyUserView extends ngx.ComponentView<LazyUser> {
   late final ngx.ConditionalContainer _c32;
   late final _tc9 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
   late final _tc25 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
-  ngx.View _if17(int branch) {
-    switch (branch) {
-      case 0:
-        return _LazyUserIf1(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if17(ngx.View host, int branch) {
+    return _LazyUserIf1(host as _LazyUserView);
   }
-  ngx.View _if33(int branch) {
-    switch (branch) {
-      case 0:
-        return _LazyUserIf3(this);
-    }
-    throw StateError('unknown branch $branch');
+  @pragma('dart2js:as:trust')
+  static ngx.View _if33(ngx.View host, int branch) {
+    return _LazyUserIf3(host as _LazyUserView);
   }
   void _qc0(List<Object?> out) {
     out.add(_cmp5.instance);
