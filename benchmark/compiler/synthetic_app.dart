@@ -6,9 +6,12 @@
 // with arguments, a shared attribute directive with host bindings, inputs,
 // outputs and view queries.
 //
-// The same app is emitted as an ngx_next package (Dart) and as an Angular
-// project (TypeScript, for benchmark/compiler/ngc_bench.dart): the
-// templates only differ in the expression syntax of the two languages.
+// The same app is emitted as an ngx_next package (Dart), as an Angular
+// project (TypeScript, for benchmark/compiler/ngc_bench.dart; the templates
+// only differ in the expression syntax of the two languages) and as a
+// classic AngularDart package for ngdart or ngx_dart (for
+// benchmark/angulardart/compiler_bench.dart; see [angularDartTemplateOf]
+// for how the constructs AngularDart lacks are mapped).
 import 'dart:convert';
 import 'dart:io';
 
@@ -370,3 +373,292 @@ bootstrapApplication(AppComponent);
 
 /// Path of the TypeScript file of component [i] in an app written to [dir].
 String tsComponentPath(Directory dir, int i) => '${dir.path}/src/app/${featureOf(i)}/cmp_${_id(i)}.ts';
+
+/// A classic (build_runner based) AngularDart framework the synthetic app
+/// can be written for (benchmark/angulardart/compiler_bench.dart).
+enum AngularDartFlavor {
+  /// `package:ngdart` (the last community release of AngularDart, on
+  /// `dart:html`), compiled by `package:ngcompiler`.
+  ngdart('ngdart', '8.0.0-dev.4', "import 'dart:html';", 'HtmlElement'),
+
+  /// `package:ngx_dart` (a fork of ngdart on `package:web`), compiled by
+  /// `package:ngx_compiler`.
+  ngxDart('ngx_dart', '9.0.0-dev.2', "import 'package:web/web.dart';", 'HTMLElement');
+
+  const AngularDartFlavor(this.package, this.version, this.domImport, this.elementType);
+
+  /// Name of the framework package (also the prefix of its builders).
+  final String package;
+
+  /// Pinned version of [package].
+  final String version;
+
+  /// Import of the DOM library whose element type queries use.
+  final String domImport;
+
+  /// Element type of the `@ViewChild` query.
+  final String elementType;
+}
+
+/// Pinned build_runner version of the AngularDart apps.
+const String buildRunnerVersion = '2.4.15';
+
+/// Template of component [i] in classic AngularDart syntax: the template of
+/// [templateOf] with each construct AngularDart lacks mapped to its closest
+/// equivalent (see benchmark/README.md, "AngularDart comparison"):
+///
+/// * `@if`/`@else` becomes two `*ngIf`s (NgIf has no `else`);
+/// * `@for` becomes `*ngFor` with `trackBy`, `index` and `last`; `@empty`
+///   becomes an `*ngIf` on the empty list;
+/// * `@switch` becomes `[ngSwitch]` on a `<div>` (AngularDart only
+///   supports `*` bindings on `<ng-container>`);
+/// * `@let` becomes the expression itself;
+/// * signal reads become plain field reads;
+/// * pipes use AngularDart's `$pipe.name(value, args)` syntax (ngdart 7
+///   removed `value | name:args`);
+/// * `@defer` is dropped (ngdart 8 removed `@deferred`), the child is
+///   rendered directly.
+String angularDartTemplateOf(int i, int count) {
+  final b = StringBuffer()
+    ..writeln('<section class="card" [class.active]="active" [attr.aria-label]="title" [tooltip]="title">')
+    ..writeln('  <header>')
+    ..writeln('    <h2 [title]="title">{{ \$pipe.truncate(title, 24) }}</h2>')
+    ..writeln('    <span *ngIf="loading" class="spinner">Loading</span>')
+    ..writeln(
+        '    <span *ngIf="!loading" class="count">{{ items.length }} items, {{ \$pipe.money(total, \'EUR\') }}</span>')
+    ..writeln('  </header>')
+    ..writeln('  <input #box [value]="query" (keyup.enter)="search(box.value)" placeholder="Search">')
+    ..writeln('  <ul #list>')
+    ..writeln('    <li *ngFor="let item of filtered; trackBy: trackById; let i = index; let last = last" '
+        '[class.last]="last" [class.selected]="item.id == selectedId" (click)="select(item)" [tooltip]="item.name">')
+    ..writeln('      {{ i + 1 }}. {{ \$pipe.shout(item.name) }} - {{ \$pipe.money(item.price, \'USD\') }}')
+    ..writeln('      <strong *ngIf="item.id == selectedId">selected</strong>')
+    ..writeln('    </li>')
+    ..writeln('    <li *ngIf="filtered.isEmpty" class="empty">No items</li>')
+    ..writeln('  </ul>')
+    ..writeln('  <div [ngSwitch]="mode">')
+    ..writeln('    <div *ngSwitchCase="\'grid\'" class="grid" [style.width.px]="width">grid</div>')
+    ..writeln('    <div *ngSwitchCase="\'list\'" class="list">list</div>')
+    ..writeln('    <div *ngSwitchDefault class="other">{{ mode }}</div>')
+    ..writeln('  </div>')
+    ..writeln('  <footer>')
+    ..writeln('    <span>{{ items.length * 2 }}</span>')
+    ..writeln('    <button type="button" (click)="toggle()" [disabled]="loading">Toggle</button>')
+    ..writeln('  </footer>');
+  final children = childrenOf(i, count);
+  for (var k = 0; k < children.length; k++) {
+    final c = children[k];
+    b.writeln('  <app-cmp-$c [title]="title + \'/$k\'" (picked)="select(\$event)"></app-cmp-$c>');
+  }
+  b.writeln('</section>');
+  return b.toString();
+}
+
+/// Writes the classic AngularDart app of [count] components for [flavor]
+/// to [dir]: a package depending on the pinned framework and build_runner
+/// versions (run `dart pub get` in it), whose `build.yaml` runs only the
+/// framework's template and stylesheet compilers (see
+/// [angularDartBuildYaml]). Returns the source files written.
+List<File> writeAngularDartApp(Directory dir, int count, AngularDartFlavor flavor, {bool buildToSource = false}) {
+  final files = <File>[];
+  void write(String rel, String content) {
+    final f = File('${dir.path}/$rel')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(content);
+    files.add(f);
+  }
+
+  final pkg = flavor.package;
+  write('pubspec.yaml', angularDartPubspec('synthetic_app', flavor, web: flavor == AngularDartFlavor.ngxDart));
+  write('build.yaml', angularDartBuildYaml(flavor, buildToSource: buildToSource));
+  write('lib/shared/models.dart', '''
+class Item {
+  const Item(this.id, this.name, this.price);
+  final int id;
+  final String name;
+  final double price;
+}
+
+List<Item> sampleItems(int seed) => [
+      for (var i = 0; i < 5; i++) Item(seed * 10 + i, 'item \${seed * 10 + i}', (seed + i) * 1.5),
+    ];
+''');
+  write('lib/shared/pipes.dart', '''
+import 'package:$pkg/angular.dart';
+
+@Pipe('truncate')
+class TruncatePipe {
+  String transform(String value, [int length = 10]) =>
+      value.length <= length ? value : '\${value.substring(0, length)}...';
+}
+
+@Pipe('money')
+class MoneyPipe {
+  String transform(num value, [String currency = 'USD']) => '\$currency \${value.toStringAsFixed(2)}';
+}
+
+@Pipe('shout')
+class ShoutPipe {
+  String transform(String value) => value.toUpperCase();
+}
+''');
+  write('lib/shared/tooltip.dart', '''
+import 'package:$pkg/angular.dart';
+
+@Directive(selector: '[tooltip]')
+class TooltipDirective {
+  @Input()
+  String tooltip = '';
+
+  @HostBinding('attr.data-tooltip')
+  String get hostTooltip => tooltip;
+
+  bool visible = false;
+
+  @HostListener('mouseenter')
+  void show() => visible = true;
+
+  @HostListener('mouseleave')
+  void hide() => visible = false;
+}
+''');
+  for (var i = 0; i < count; i++) {
+    final children = childrenOf(i, count);
+    final imports = StringBuffer()
+      ..writeln("import 'dart:async';")
+      ..writeln()
+      ..writeln(flavor.domImport)
+      ..writeln()
+      ..writeln("import 'package:$pkg/angular.dart';")
+      ..writeln()
+      ..writeln("import '../shared/models.dart';")
+      ..writeln("import '../shared/pipes.dart';")
+      ..writeln("import '../shared/tooltip.dart';");
+    for (final c in children) {
+      final path = featureOf(c) == featureOf(i) ? 'cmp_${_id(c)}.dart' : '../${featureOf(c)}/cmp_${_id(c)}.dart';
+      imports.writeln("import '$path';");
+    }
+    final template = angularDartTemplateOf(i, count).replaceAll(r'$', r'\$');
+    final directives = [
+      for (final c in children) 'Cmp$c',
+      'NgFor', 'NgIf', 'NgSwitch', 'NgSwitchWhen', 'NgSwitchDefault', 'TooltipDirective', //
+    ];
+    write('lib/${featureOf(i)}/cmp_${_id(i)}.dart', '''
+$imports
+@Component(
+  selector: 'app-cmp-$i',
+  directives: [${directives.join(', ')}],
+  pipes: [TruncatePipe, MoneyPipe, ShoutPipe],
+  template: \'\'\'
+$template\'\'\',
+  styles: ['.card { padding: 4px; border: 1px solid #ccc; } .active { color: #c00; } .selected { font-weight: bold; }'],
+)
+class Cmp$i {
+  @Input()
+  String title = 'Component $i';
+
+  final _picked = StreamController<Item>();
+
+  @Output()
+  Stream<Item> get picked => _picked.stream;
+
+  List<Item> items = sampleItems($i);
+  String query = '';
+  bool loading = false;
+  int selectedId = -1;
+  String mode = '${const ['grid', 'list', 'other'][i % 3]}';
+  bool active = false;
+  int width = ${100 + i % 50};
+
+  // The closest equivalents of the two `computed`s: a getter memoized until
+  // its input changes, and a plain getter.
+  List<Item>? _filtered;
+  List<Item> get filtered => _filtered ??= [
+        for (final item in items)
+          if (item.name.contains(query)) item,
+      ];
+  double get total => items.fold<double>(0, (sum, item) => sum + item.price);
+
+  @ViewChild('list')
+  ${flavor.elementType}? list;
+
+  Object? trackById(int index, dynamic item) => (item as Item).id;
+
+  void select(Item item) {
+    selectedId = item.id;
+    _picked.add(item);
+  }
+
+  void search(String? value) {
+    query = value ?? '';
+    _filtered = null;
+  }
+
+  void toggle() => active = !active;
+}
+''');
+  }
+  write('lib/app.dart', '''
+import 'package:$pkg/angular.dart';
+
+import '${featureOf(0)}/cmp_0000.dart';
+
+@Component(selector: 'app-root', directives: [Cmp0], template: '<app-cmp-0 title="Synthetic app"></app-cmp-0>')
+class AppComponent {}
+''');
+  write('web/main.dart', '''
+import 'package:$pkg/angular.dart';
+import 'package:synthetic_app/app.template.dart' as ng;
+
+void main() {
+  runApp(ng.AppComponentNgFactory);
+}
+''');
+  return files;
+}
+
+/// `pubspec.yaml` of an AngularDart package named [name] depending on the
+/// pinned [flavor] and build_runner versions (and on `package:web` when
+/// [web] is true).
+String angularDartPubspec(String name, AngularDartFlavor flavor, {bool web = false}) => '''
+name: $name
+publish_to: none
+environment:
+  sdk: '>=3.6.2 <4.0.0'
+dependencies:
+  ${flavor.package}: ${flavor.version}
+${web ? '  web: ^1.1.0\n' : ''}dev_dependencies:
+  build_runner: $buildRunnerVersion
+''';
+
+/// `build.yaml` running only [flavor]'s template and stylesheet compilers.
+///
+/// The framework's own builder is `is_optional`: it only runs when a later
+/// builder, such as build_web_compilers' module builders, reads its outputs.
+/// Without build_web_compilers it would never run, so the package declares
+/// the same builder factories as a required root-package builder and
+/// disables the original. [buildToSource] writes the generated files next to
+/// the sources instead of to build_runner's hidden cache
+/// (`.dart_tool/build/generated`, the framework's default).
+String angularDartBuildYaml(AngularDartFlavor flavor, {bool buildToSource = false}) {
+  final pkg = flavor.package;
+  return '''
+builders:
+  template_compiler:
+    import: "package:$pkg/src/build.dart"
+    builder_factories: [templatePlaceholder, templateCompiler, stylesheetCompiler]
+    auto_apply: root_package
+    is_optional: false
+    build_to: ${buildToSource ? 'source' : 'cache'}
+    required_inputs: [".css"]
+    build_extensions:
+      .css: [".css.dart", ".css.shim.dart"]
+      .dart: [".template.dart", ".ng_placeholder"]
+    applies_builders: ["$pkg:placeholder_cleanup"]
+targets:
+  \$default:
+    builders:
+      $pkg:$pkg:
+        enabled: false
+''';
+}
