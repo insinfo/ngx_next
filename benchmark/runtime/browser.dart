@@ -94,8 +94,10 @@ String? findChrome() {
   return null;
 }
 
-Future<void> compile(String compiler, Directory root, Directory out, {required bool prod}) async {
-  final entry = 'benchmark/runtime/web/main.dart';
+/// Compiles [entry] (relative to [root], the package to compile in) with
+/// [compiler] into [out], next to an `index.html` that loads it.
+Future<void> compile(String compiler, Directory root, Directory out,
+    {required bool prod, String entry = 'benchmark/runtime/web/main.dart'}) async {
   final defines = [if (prod) '-Dngx.prod=true'];
   final List<String> command;
   final String page;

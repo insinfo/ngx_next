@@ -19,3 +19,6 @@ analyzer:
     # The DevTools extension is a separate package (analyze it from
     # devtools/ after `dart pub get` and its ngx build).
     - devtools/**
+    # Classic AngularDart (ngdart / ngx_dart) app, built and run by
+    # benchmark/angulardart/runtime_bench.dart in its own package.
+    - benchmark/angulardart/app/**

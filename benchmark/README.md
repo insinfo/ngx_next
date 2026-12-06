@@ -3,7 +3,9 @@
 Two suites: the **compiler** (`ngx build` on synthetic apps, with an
 Angular `ngc` comparison) and the **runtime** (js-framework-benchmark
 operations and Angular's `tree` / `largetable` benchmarks, in the VM and in
-the browser).
+the browser). Both are also compared with Angular 22 (TypeScript) and
+classic AngularDart (`ngdart` and `ngx_dart`), see
+[Angular and AngularDart comparison](#angular-and-angulardart-comparison).
 
 ```sh
 # Compiler: 100, 1k and 5k components (cold, no-op and incremental builds).
@@ -26,6 +28,11 @@ dart run benchmark/sass/compile_bench.dart <bootstrap>/scss/bootstrap.scss [--lo
 
 # Stylesheet minification (the esbuild 0.28.2 CSS port) against esbuild; synthetic app builds per configuration.
 dart run benchmark/styles/minify_bench.dart <file.css>... [--synthetic 1000] [--runs 20] [--warmup 5] [--esbuild <node_modules/esbuild>] [--node <path>]
+
+# Angular 22 (TypeScript; needs Node.js and npm) and classic AngularDart (ngdart 8,
+# ngx_dart 9) next to ngx_next: compiler and runtime.
+dart run benchmark/angulardart/compiler_bench.dart [--sizes 100,1000,5000] [--frameworks ngx_next,angular,ngdart,ngx_dart] [--runs 3] [--edits 5] [--work-dir <dir>]
+dart run benchmark/angulardart/runtime_bench.dart [--frameworks ngx_next,angular,ngdart,ngx_dart] [--compilers dart2js,dart2wasm] [--rounds 1] [--chrome <path>]
 ```
 
 ## Compiler benchmark
@@ -388,3 +395,394 @@ What the numbers show:
   `insertBefore`, `removeChild` and sibling navigation are O(1). (With the
   previous `List`, clearing 10k rows took 57 ms and appending 1k rows to 10k
   took 16 ms.)
+
+## Angular and AngularDart comparison
+
+`benchmark/angulardart/` compares ngx_next with Angular 22 (TypeScript)
+and with the two classic, build_runner based AngularDart releases:
+
+- **Angular 22** (@angular/core and @angular/compiler-cli 22.3.2,
+  @angular/build 22.3.0, TypeScript 6.0.3, Node v24.21.0), installed with
+  npm in the work directory; it needs `node` and `npm` on the PATH and is
+  skipped otherwise;
+- **ngdart 8.0.0-dev.4** (compiler: ngcompiler 3.0.0-dev.3), the last
+  community release of AngularDart, built on `dart:html`;
+- **ngx_dart 9.0.0-dev.2** (compiler: ngx_compiler 9.0.0-dev.2), a fork of
+  ngdart ported to `package:web`.
+
+Both AngularDart releases compile templates with build_runner 2.4.15 and
+package:analyzer.
+They resolve on Dart 3.6.2 without `dependency_overrides` (analyzer 6.11.0,
+build 2.4.2, build_resolvers 2.4.4, build_runner_core 8.0.0, source_gen
+1.5.0, dart_style 2.3.8). The benchmark apps are packages with their own
+pubspec, written to a work directory and resolved with
+`dart pub get --offline` (falling back to `dart pub get`). ngx_next's own
+pubspec gains no dependency.
+
+### Compiler
+
+`compiler_bench.dart` writes the synthetic app of the compiler benchmark
+(`writeAngularDartApp` in `synthetic_app.dart`: same tree, files, feature
+folders, class members, pipes and directive) in classic AngularDart syntax
+for each framework. Only the framework's template and stylesheet builders
+run. There is no build_web_compilers, so no DDC or dart2js. For Angular it
+uses the TypeScript app of `ngc_bench.dart` (same templates apart from
+`===`, `strictTemplates`, TypeScript's `incremental` mode).
+
+The frameworks' builder is `is_optional`: it only runs when a later
+builder (build_web_compilers' module builders, in a normal app) reads its
+outputs. Without those it never runs. Each app's `build.yaml` therefore
+declares the same builder factories (`templatePlaceholder`,
+`templateCompiler`, `stylesheetCompiler`) as a required root-package
+builder and disables the original. The outputs stay in build_runner's
+hidden cache, the frameworks' default (`build_to: cache`).
+
+Differences between the ngx_next app and the AngularDart apps (the closest
+AngularDart equivalent of each construct):
+
+| ngx_next | ngdart / ngx_dart |
+|---|---|
+| `@if (loading()) {...} @else {...}` | two `*ngIf`s (`loading` / `!loading`); NgIf has no `else` |
+| `@for (item of filtered(); track item.id; let i = $index, last = $last)` | `*ngFor="let item of filtered; trackBy: trackById; let i = index; let last = last"`, with a `trackById` method |
+| `@empty` | `<li *ngIf="filtered.isEmpty">` |
+| `@switch` / `@case` / `@default` | `<div [ngSwitch]>` with `*ngSwitchCase` / `*ngSwitchDefault`; one extra `<div>`, since AngularDart only allows `*` bindings on `<ng-container>` |
+| `@let doubled = items().length * 2;` | the expression inline: `{{ items.length * 2 }}` |
+| `@defer (on idle) {...} @placeholder {...}` in every fifth component | dropped: the child is rendered directly (ngdart 8 removed `@deferred`) |
+| `{{ title() \| truncate:24 }}` | `{{ $pipe.truncate(title, 24) }}` (ngdart 7 removed the `\|` pipe syntax) |
+| signal reads `title()` | field reads `title` |
+| `input('...')`, `output<Item>()` | `@Input() String title`, `@Output() Stream<Item> get picked` backed by a `StreamController<Item>` |
+| `signal(...)` state | plain fields |
+| `computed` `filtered` / `total` | a getter memoized until `search()` changes the query / a plain getter |
+| `viewChild<ElementRef<Object>>('list')` | `@ViewChild('list') HtmlElement? list` (ngdart, `dart:html`) / `HTMLElement? list` (ngx_dart, `package:web`) |
+| `imports: [...]` | `directives: [children, NgFor, NgIf, NgSwitch, NgSwitchWhen, NgSwitchDefault, TooltipDirective]`, `pipes: [...]` |
+| directive `host: {...}`, `input('')` | `@HostBinding('attr.data-tooltip')`, `@HostListener`, `@Input()` |
+| `search(String value)` | `search(String? value)` (`dart:html`'s `InputElement.value` is nullable) |
+
+At 20 components both generated apps pass `dart analyze` (no errors) and
+compile with dart2js.
+
+Measured per framework and size, back to back within a session (with
+ngx_next as a reference in every session):
+
+- **Cold build:** for Angular, `ngc -p tsconfig.json` without its output
+  and `.tsbuildinfo` (wall time, as `ngc_bench.dart`). For AngularDart,
+  `dart run build_runner build --delete-conflicting-outputs` after deleting
+  `.dart_tool/build` (build script, asset graph and the generated files).
+  Median of 3 for both. build_runner is reported both ways:
+  - the wall time of the command, which includes generating and compiling
+    the build script (a one-time cost after `pub get` or a dependency
+    change; shown separately), building the asset graph and starting the
+    process;
+  - build_runner's own `Succeeded after` time (the build phase alone).
+    The analyzer's SDK summary (about 2 s) is built in this phase on the
+    first cold run only; it lives in `.dart_tool/build_resolvers`.
+
+  build_runner itself is compiled before the first measurement
+  (`dart run build_runner help`), so `dart run`'s own snapshot compile is
+  not included.
+- **No-op build:** the same command with everything up to date (for ngc,
+  a new process reusing `.tsbuildinfo`).
+- **Incremental, Angular:** an `ngc -p tsconfig.json --watch --diagnostics`
+  session, Angular's own watch mode for the compiler alone (the CLI's
+  `ng build --watch` / `ng serve` also bundle with esbuild, which neither
+  `ngx watch` nor `build_runner watch` without build_web_compilers does).
+  Reported: the `Total time` ngc prints after each compilation (two
+  significant digits), and the wall time from the file write to
+  `Compilation complete`, which adds the watcher's latency and ngc's
+  250 ms debounce. At 5,000 components it needs more than Node's default
+  heap (see the results).
+- **Incremental, AngularDart:** a `build_runner watch` session with the
+  four edits of `incremental_worker.dart` (template edit of a leaf
+  component, class edit, comment edit and API edit of the shared pipes
+  library), each repeated 5 times (3 at 5,000 components), one second
+  apart; the Angular session makes the same edits. Reported:
+  build_runner's `Succeeded after` time of each rebuild (the equivalent of
+  the in-process build time ngx's worker reports) and, in parentheses, the
+  wall time from the file write to the end of the rebuild (adds the file
+  watcher's latency). Edits are written atomically (a new file renamed over the source, as editors
+  save; the same for ngc); with in-place writes, build_runner rebuilds
+  failed more often (the watcher can see the file between truncation and
+  write).
+- **Peak RSS of the process tree:** `TreeRssSampler` (`process_tree.dart`)
+  polls `ps` every 100 ms and sums the RSS of the root process and all its
+  descendants; the reported peak is the larger of that and the root's exact
+  peak from `/usr/bin/time -l`. `dart run build_runner` runs the build
+  script in an isolate of the same process, but compiles it in a separate
+  frontend-server process, which `/usr/bin/time` alone would miss. For
+  ngx_next (one process) the numbers are `build_bench.dart`'s; ngc runs in
+  one Node process.
+
+#### Compiler results
+
+Same machine (10 cores), median of 3 cold runs. Builds and tests of
+other worktrees ran at the same time, so the load average was never
+low. Each session measured its frameworks back to back, size by size, but
+the rows come from four sessions:
+
+- ngdart and ngx_dart: one session (load average 3.5–8.8);
+- Angular at 100 and 1,000 components: one session (load average
+  8.6–14);
+- Angular at 5,000 components: two sessions (load average 10–22, see
+  note ²);
+- ngx_next: re-measured after the last merge of `main`, all sizes in one
+  session (load average 3.9–6.6).
+
+Every Angular and AngularDart session also ran ngx_next as a reference.
+Its results moved with the load: at 5,000 components, over seven
+sessions, the cold build took 3.2–4.5 s, a template edit 25–52 ms and the
+shared API edit 1.45–4.1 s. Run back to back at a load of 4–5, the
+revisions before and after the merge gave the same times (cold 3.1–3.3 s,
+template edit 26–29 ms).
+
+Build times (wall time of the command; for build_runner also its own
+`Succeeded after` time and the build script compile that the wall time
+includes; for ngx_next, `build_bench.dart`'s reported time):
+
+| Components | Framework | Cold: wall | Cold: build time | Build script compile | Cold peak RSS | No-op: wall | No-op: build time |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 100 | ngx_next | 97 ms | 80 ms | – | 68 MB | 21 ms (97 ms `--no-cache`) | – |
+| 100 | Angular 22 (`ngc`) | 1.82 s | – | – | 542 MB | 1.56 s | – |
+| 100 | ngdart | 10.6 s | 5.70 s | 2.10 s | 737 MB | 1.41 s | 35 ms |
+| 100 | ngx_dart | 7.88 s | 4.50 s | 2.00 s | 732 MB | 1.50 s | 40 ms |
+| 1,000 | ngx_next | 661 ms | 644 ms | – | 144 MB | 27 ms (621 ms `--no-cache`) | – |
+| 1,000 | Angular 22 (`ngc`) | 10.0 s | – | – | 1,506 MB | 13.0 s | – |
+| 1,000 | ngdart | 19.6 s | 15.8 s | 2.10 s | 728 MB | 2.11 s | 129 ms |
+| 1,000 | ngx_dart | 20.3 s | 16.8 s | 2.10 s | 756 MB | 1.54 s | 80 ms |
+| 5,000 | ngx_next | 3.96 s | 3.93 s | – | 482 MB | 96 ms (4.35 s `--no-cache`) | – |
+| 5,000 | Angular 22 (`ngc`) ² | 69.6 s | – | – | 3,139 MB | 88.8 s | – |
+| 5,000 | ngdart | 69.6 s | 64.0 s | 2.30 s | 1,616 MB | 3.24 s | 300 ms |
+| 5,000 | ngx_dart | 65.4 s | 61.0 s | 1.90 s | 1,792 MB | 2.18 s | 160 ms |
+
+Incremental rebuilds in watch mode, median of 5 edits (3 at 5,000
+components). For build_runner and ngc: the build tool's own time, and in
+parentheses the wall time from the file write to the end of the rebuild.
+For ngx_next: the in-process rebuild time `build_bench.dart` reports.
+
+| Components | Framework | Template edit | Class edit | Shared library comment edit | Shared library API edit | Watch peak RSS |
+|---:|---|---:|---:|---:|---:|---:|
+| 100 | ngx_next | 3.0 ms | 2.8 ms | 0.6 ms | 32 ms | 66 MB |
+| 100 | Angular 22 (`ngc --watch`) | 246 ms (510 ms) | 248 ms (510 ms) | 992 ms (1.25 s) | 681 ms (935 ms) | 1,111 MB |
+| 100 | ngdart | 122 ms (485 ms) ¹ | 103 ms (459 ms) | 907 ms (1.27 s) | 1.10 s (1.40 s) | 585 MB |
+| 100 | ngx_dart | 189 ms (555 ms) | 117 ms (472 ms) | 1.00 s (1.34 s) | 1.20 s (1.53 s) | 640 MB |
+| 1,000 | ngx_next | 7.3 ms | 6.8 ms | 4.2 ms | 332 ms | 148 MB |
+| 1,000 | Angular 22 (`ngc --watch`) | 3.60 s (3.89 s) | 6.70 s (6.97 s) | 14.0 s (14.5 s) | 12.0 s (12.5 s) | 2,911 MB |
+| 1,000 | ngdart | 294 ms (661 ms) ¹ | 282 ms (632 ms) | 9.10 s (9.43 s) | 10.5 s (10.9 s) | 1,387 MB |
+| 1,000 | ngx_dart | 177 ms (542 ms) ¹ | 163 ms (526 ms) | 8.60 s (8.93 s) | 10.3 s (10.7 s) | 1,693 MB |
+| 5,000 | ngx_next | 43 ms | 46 ms | 32 ms | 3.21 s | 486 MB |
+| 5,000 | Angular 22 (`ngc --watch`) ² | 39 s | 21 s | out of memory | out of memory | over 4 GB (heap limit) |
+| 5,000 | ngdart | 867 ms (1.13 s) | 447 ms (740 ms) | 41.9 s (42.2 s) | 45.6 s (46.0 s) | 3,918 MB |
+| 5,000 | ngx_dart | 442 ms (807 ms) ¹ | 383 ms (680 ms) | 56.1 s (56.3 s) | 57.7 s (58.0 s) | 4,513 MB |
+
+¹ One of the rebuilds of this kind failed during the session with
+`Invalid constant value` (or `Could not resolve`) in a generated file and
+was repaired by an unmeasured follow-up edit, so the median comes from the
+successful rebuilds. This happened in 4 of the 6 AngularDart watch
+sessions, always on a template edit. It is a build_runner watch problem,
+not a measurement artifact: the next save succeeds.
+
+² At 5,000 components `ngc --watch` ran out of memory (`FATAL ERROR:
+Ineffective mark-compacts near heap limit ... JavaScript heap out of
+memory`) in both sessions:
+
+- with Node's default heap limit (4.2 GB on this machine), after the
+  initial compilation (94 s) and six rebuilds: template edits of 77, 39
+  and 25 s, class edits of 15, 38 and 21 s (`Total time`; the medians are
+  in the table). The times include garbage collection near the heap
+  limit. It crashed on the first shared library edit;
+- with `NODE_OPTIONS=--max-old-space-size=8192` as well.
+
+The cold and no-op Angular rows at 5,000 components come from the 8 GB
+session. Its cold runs took 52.6, 69.6 and 128.3 s, while the load
+average went up to 22.
+
+At 1,000 components the `ngc --watch` rebuilds varied widely (template
+edits 2.1–4.7 s, shared library comment edits 12–28 s) as the process
+grew towards Node's heap limit (2.9 GB RSS).
+
+A new `ngc` process with an up-to-date `.tsbuildinfo` (the no-op row) was
+not faster than a cold build at 1,000 and 5,000 components in these
+sessions, and its peak RSS was higher (4.2 GB at 5,000 components).
+
+### Runtime
+
+`runtime_bench.dart` runs the runtime suite for the four frameworks in
+headless Chrome, back to back, and reports the bundle sizes:
+
+- **ngx_next:** `benchmark/runtime/web/main.dart`, compiled exactly like
+  `browser.dart` does (prod mode, `-Dngx.prod=true`).
+- **ngdart / ngx_dart:** `benchmark/angulardart/app` (excluded from the
+  repository's analysis), written to the work directory as a package with
+  the `package:ngdart/` imports rewritten for ngx_dart, generated with
+  `build_runner build` and compiled from `web/main.dart`. AngularDart's dev
+  mode follows assertions, which `dart compile js -O4` drops: the apps run
+  in prod mode (the page checks and reports it).
+- **Angular 22:** `benchmark/angulardart/angular_app` (TypeScript), written
+  to the work directory as an Angular CLI project and built for
+  production with `ng build` (the `@angular/build:application` builder:
+  esbuild, `optimization: true`, no source maps, no output hashing).
+
+The Angular components (`angular_app/src/components.ts`) are the
+TypeScript originals of `runtime/components.dart`: js-framework-benchmark's
+`angular-cf` app (`@for ... track item.id`) and Angular's `tree` and
+`largetable` benchmarks, with plain fields. Differences:
+
+- Angular 22 made `OnPush` the default change detection strategy. The
+  originals rely on checking every component (mutated plain fields, then
+  a tick), so the components declare `ChangeDetectionStrategy.Eager` (the
+  former `Default`), the strategy of the Dart versions.
+- Angular 22 applications are zoneless by default, and so is the suite
+  (`createApplication` with `provideZonelessChangeDetection()`, no
+  zone.js). Without zone.js `ApplicationRef.tick()` only refreshes views
+  marked dirty, so the timed part is the state change, `markForCheck()` on
+  the component and `ApplicationRef.tick()`: what a template event
+  listener of the originals does (it marks its component dirty) before
+  the scheduler ticks.
+- The row labels come from a seeded mulberry32 generator instead of
+  Dart's `Random(42)`: the same word lists and distribution, other words.
+
+The AngularDart components (`app/lib/components.dart`) have the markup,
+data and operations of `runtime/components.dart`, in AngularDart idioms:
+
+- `JsBenchmarkApp`: `*ngFor="let item of data; trackBy: itemById"` for the
+  keyed rows (the original's `@for ... track item.id`);
+- `TreeComponent`: `<tree *ngIf="data.right != null" [data]="data.right!">`,
+  the same anchor plus embedded view as `@if`; `directives: [NgIf,
+  TreeComponent]` for the recursion;
+- `LargeTableComponent`: nested `*ngFor`s with a `trackByIndex` function
+  (`track $index`).
+
+The suites (`app/lib/suite.dart`, `angular_app/src/suite.ts`) have the
+same benchmarks, setups, 5 warm-up and 15 timed runs per benchmark, each
+in a fresh application, and report medians. In AngularDart each run
+bootstraps with `runApp` (a new injector, `NgZone` and `ApplicationRef`)
+on a new host element. The timed part is `zone.run(op)`: the state change
+runs inside the app's zone, and when the zone's turn ends `NgZone` emits
+`onMicrotaskEmpty` synchronously and `ApplicationRef` runs `tick()`. That
+is what happens after a click handler of the original apps, and it is the
+AngularDart way to run change detection synchronously
+(`ApplicationRef.tick()` is `@protected`). After the first run of each
+benchmark both suites check the DOM (row, cell or node counts, updated
+text), which proves that change detection ran inside the timed part.
+
+dart2wasm: ngdart is built on `dart:html`, which dart2wasm does not
+support, so it only runs with dart2js. ngx_dart (on `package:web`)
+compiles and runs with dart2wasm as well.
+
+#### Runtime results
+
+One session, after the last merge of `main`, in headless Chrome 158 on
+the same machine. The load average was 10.1 before and 6.5 after, from
+other worktrees' builds. 3 rounds in rotating order. The table shows the
+medians of the 45 timed runs (3 x 15, each round after 5 warm-up runs),
+in milliseconds (`dart run benchmark/angulardart/runtime_bench.dart
+--rounds 3`). Chrome rounds `performance.now()` to 0.1 ms, so values of
+0.0–0.2 ms are coarse.
+
+| Benchmark | ngx_next dart2js | Angular 22 (esbuild) | ngdart dart2js | ngx_dart dart2js | ngx_next dart2wasm | ngx_dart dart2wasm |
+|---|---:|---:|---:|---:|---:|---:|
+| create 1k rows | 3.9 | 3.1 | 2.7 | 2.8 | 5.4 | 4.6 |
+| replace all 1k rows | 4.6 | 3.4 | 2.8 | 2.8 | 6.5 | 4.8 |
+| partial update (every 10th of 1k) | 0.1 | 0.1 | 0.1 | 0.1 | 0.1 | 0.1 |
+| select row | 0.1 | 0.1 | 0.1 | 0.0 | 0.1 | 0.1 |
+| swap rows | 0.1 | 0.1 | 4.1 | 4.0 | 0.1 | 4.0 |
+| remove row | 0.2 | 0.1 | 0.1 | 0.1 | 0.2 | 0.2 |
+| create 10k rows | 39.8 | 29.4 | 28.1 | 30.2 | 57.3 | 49.4 |
+| append 1k rows to 10k | 4.9 | 3.6 | 3.8 | 4.6 | 6.8 | 6.1 |
+| clear 1k rows | 0.6 | 0.4 | 0.5 | 0.5 | 1.0 | 0.5 |
+| clear 10k rows | 6.7 | 4.6 | 6.5 | 6.6 | 12.2 | 6.7 |
+| tree: create (2047 nodes) | 3.7 | 3.2 | 1.7 | 1.8 | 3.7 | 2.7 |
+| tree: update values | 0.5 | 0.5 | 0.2 | 0.2 | 0.5 | 0.3 |
+| tree: destroy | 0.6 | 0.4 | 0.2 | 0.2 | 0.6 | 0.5 |
+| tree: detect changes (no change) | 0.5 | 0.3 | 0.1 | 0.1 | 0.4 | 0.1 |
+| largetable: create (200 x 40) | 7.7 | 5.5 | 5.9 | 5.9 | 8.6 | 8.5 |
+| largetable: update | 2.2 | 1.0 | 1.5 | 1.5 | 2.5 | 2.5 |
+| largetable: destroy | 1.3 | 0.6 | 0.7 | 0.8 | 0.6 | 0.6 |
+
+An earlier session, before the last merge of `main`, gave the same
+numbers to within 1 ms for ngx_next, ngdart and ngx_dart (within 2.5 ms
+for the 10k-row benchmarks).
+
+Bundle sizes of the same benchmark app (the three benchmark components
+and the suite; the Dart harnesses use `package:web`; the Angular build
+has no lazy chunks):
+
+| Bundle | Size | gzip -9 |
+|---|---:|---:|
+| ngx_next, dart2js `main.dart.js` | 216.3 KB | 70.0 KB |
+| Angular 22, `ng build` `main.js` | 119.1 KB | 40.0 KB |
+| ngdart, dart2js `main.dart.js` | 220.7 KB | 65.3 KB |
+| ngx_dart, dart2js `main.dart.js` | 163.8 KB | 52.4 KB |
+| ngx_next, dart2wasm `main.wasm` + `main.mjs` | 253.7 + 20.0 KB | 88.6 + 4.7 KB |
+| ngx_dart, dart2wasm `main.wasm` + `main.mjs` | 203.4 + 18.6 KB | 70.8 + 4.3 KB |
+
+(gzip -9 is zlib level 9, `GZipCodec(level: 9)`.)
+
+### What the numbers show
+
+Compiler:
+
+- **Cold builds:** ngx_next is 15–19x faster than Angular's `ngc` in wall
+  time (97 ms vs 1.82 s at 100 components, 3.96 s vs 69.6 s at 5,000).
+  Against build_runner it is 16–71x faster than the build phase alone and
+  16–109x faster in wall time. build_runner's wall time adds about 2 s to
+  compile the build script (once per checkout or dependency change) and
+  2–3 s more for the asset graph and process start.
+- **Memory:** a cold build peaks at 68–482 MB for ngx_next, 0.5–3.1 GB
+  for `ngc` and 0.7–1.8 GB for build_runner. In watch mode ngx_next stays
+  at 66–486 MB. `ngc --watch` grows to 1.1 GB at 100 components and
+  2.9 GB at 1,000, and runs out of memory at 5,000, even with an 8 GB
+  heap. build_runner watch grows to 3.9 GB (ngdart) and 4.5 GB (ngx_dart)
+  at 5,000.
+- **No-op builds:** with its build cache, ngx_next finishes in 21–96 ms.
+  build_runner's own no-op phase takes 35–300 ms (it compares digests in
+  its asset graph), but its wall time is 1.4–3.2 s (process start, reading
+  the graph). A new `ngc` process is not faster than a cold one (1.56 s at
+  100 components, 88.8 s at 5,000).
+- **Local edits:** a template or class edit costs ngx_next 3–46 ms. It
+  costs build_runner 0.1–0.9 s, or 0.5–1.1 s from save to output; it
+  rebuilds the edited library and the libraries whose resolved imports
+  changed. `ngc --watch` takes 0.25 s at 100 components, 3.6–6.7 s at
+  1,000 and 15–77 s at 5,000 (near its heap limit, before it crashed).
+- **Shared library edits:** any change to a library that every component
+  imports, even a comment, makes build_runner rebuild every component
+  (N + 2 outputs): 42–56 s at 5,000 components. `ngc --watch` takes 1.0 s
+  at 100 components and 14 s at 1,000. ngx_next takes 0.6–32 ms: it
+  compares the shape of the changed library and recompiles only that
+  library. A real API change rebuilds every dependent library in all
+  three: 3.2 s for ngx_next at 5,000 components, against 46–58 s for
+  build_runner (`ngc`: 12 s at 1,000).
+- **ngdart and ngx_dart** compile at about the same speed. ngx_dart's
+  `package:web` dependency is larger to analyze, and its watch sessions use
+  more memory.
+
+Runtime:
+
+- **Angular 22 and classic AngularDart create views faster than
+  ngx_next.** With dart2js, ngx_next is 15–40% slower than Angular on
+  creation: 1k rows 3.9 vs 3.1 ms, 10k rows 39.8 vs 29.4 ms, the tree
+  3.7 vs 3.2 ms, the large table 7.7 vs 5.5 ms. It is 2.2x slower on the
+  large table update (2.2 vs 1.0 ms) and 1.5x on clearing 10k rows (6.7 vs
+  4.6 ms). ngdart is as fast as Angular or faster on creation (10k rows
+  28.1 ms, the tree 1.7 ms) and on change detection of the unchanged tree
+  (0.1 ms, against 0.3 ms for Angular and 0.5 ms for ngx_next).
+  The view code that Angular and AngularDart generate calls the DOM
+  directly. ngx_next's generated code goes through its renderer interfaces
+  (`renderer` / `nodeRenderer`, which also back the server DOM), one
+  indirection per node operation. That is a likely contributor, not a
+  measured cause. `TODO(runtime)`: profile the creation and update paths
+  (element and text creation, binding initialization, the `@for`
+  reconciler on large tables) against these numbers.
+- **Keyed moves:** swapping two rows of 1k takes 0.1 ms in ngx_next and
+  Angular, and 4.0–4.1 ms in both AngularDart versions. Their `NgFor` (the
+  classic `DefaultIterableDiffer`) makes far more DOM moves than the two
+  needed. ngx_next's `@for` reconciler is Angular's current one.
+- Updates, selection and removal are at or below Chrome's 0.1 ms timer
+  resolution for all four.
+- **dart2wasm:** ngx_dart also runs with dart2wasm and is faster there than
+  ngx_next on most benchmarks (10k rows 49.4 vs 57.3 ms, clearing 10k rows
+  6.7 vs 12.2 ms), except swapping rows (0.1 vs 4.0 ms). Both are slower
+  than with dart2js on most benchmarks.
+- **Bundle size:** Angular's `main.js` is the smallest (119.1 KB, 40.0 KB
+  gzipped). Gzipped, ngx_next's dart2js bundle (216.3 KB, 70.0 KB) is 75%
+  larger than Angular's, 7% larger than ngdart's (65.3 KB) and 34% larger
+  than ngx_dart's (52.4 KB).
