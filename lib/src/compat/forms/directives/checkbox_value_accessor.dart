@@ -24,9 +24,6 @@ const Provider checkboxValueAccessor = ExistingProvider(ngValueAccessor, Checkbo
   providers: [checkboxValueAccessor],
   host: {
     '(change)': r'handleChange($event.target!.checked)',
-    // TODO(compat): inherited from TouchHandler in ngforms; drop once the ngx
-    // compiler merges the member metadata of mixins.
-    '(blur)': 'touchHandler()',
   },
 )
 class CheckboxControlValueAccessor extends Object

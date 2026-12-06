@@ -2,7 +2,7 @@
 // `lib/src/directives/control_value_accessor.dart`.
 // Copyright (c) 2014-2020 Dart Project Authors. MIT license: see the
 // LICENSE file in the parent directory.
-import '../../../core/di/injector.dart' show InjectionToken;
+import '../../core/di.dart' show MultiToken;
 import '../../../core/metadata.dart' show HostListener;
 
 /// A bridge between a control and a native element.
@@ -51,15 +51,11 @@ abstract class ControlValueAccessor<T> {
 ///
 /// A multi token: every provider of it must be a multi provider (in ngx_next
 /// core terms, `ExistingProvider(ngValueAccessor, MyAccessor, multi: true)`).
-// TODO(compat): declare it as
-// `MultiToken<ControlValueAccessor<dynamic>>('NgValueAccessor')` once the
-// compat core (lib/compat/ngdart) provides `MultiToken` as a subtype of
-// `InjectionToken<List<T>>`, so `ExistingProvider.forToken(ngValueAccessor,
-// X)` of AngularDart code registers a multi provider. The type argument keeps
-// it distinct from Angular's `NG_VALUE_ACCESSOR`
-// (`InjectionToken<List<Object?>>('NgValueAccessor')`, lib/src/forms).
-const InjectionToken<List<ControlValueAccessor<dynamic>>> ngValueAccessor =
-    InjectionToken<List<ControlValueAccessor<dynamic>>>('NgValueAccessor');
+// `ExistingProvider.forToken(ngValueAccessor, X)` of AngularDart code
+// registers a multi provider. The type argument keeps it distinct from
+// Angular's `NG_VALUE_ACCESSOR` (`InjectionToken<List<Object?>>('NgValueAccessor')`,
+// lib/src/forms).
+const ngValueAccessor = MultiToken<ControlValueAccessor<dynamic>>('NgValueAccessor');
 
 /// Type of the function to be called when the control receives a change event.
 typedef ChangeFunction<T> = dynamic Function(T value, {String rawValue});
@@ -70,10 +66,6 @@ typedef TouchFunction = dynamic Function();
 /// A mixin to add touch support to a [ControlValueAccessor].
 ///
 /// **NOTE**: This will add a [HostListener] on the `blur` event.
-// TODO(compat): the ngx compiler only reads the member metadata of the
-// directive class itself, not of its superclasses and mixins (AngularDart
-// merges them). Until it does, directives using this mixin must also declare
-// `host: {'(blur)': 'touchHandler()'}` (the built-in accessors do).
 mixin class TouchHandler {
   // TODO(alorenzen): Make this private.
   // ignore: prefer_function_declarations_over_variables

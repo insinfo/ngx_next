@@ -928,7 +928,7 @@ class SelectOptionValueMapTest {
 @Component(selector: 'select-trackby-test', imports: [formDirectives, NgForOf], template: '''
 <div>
   <select [(ngModel)]="selectedCity">
-    <option *ngFor="let c of cities; trackBy:trackByIndex" [ngValue]="c">{{c}}</option>
+    <option *ngFor="let c of cities; trackBy:customTrackBy" [ngValue]="c">{{c}}</option>
   </select>
 </div>''')
 class SelectTrackByTest {
@@ -944,11 +944,7 @@ class SelectTrackByTest {
     return index;
   }
 
-  // TODO(compat): bind `customTrackBy` directly once template bindings of
-  // method tear-offs are stable in ngx_next (a Dart tear-off is a new
-  // closure on every read: `==` but not `identical`, so the dev-mode
-  // checkNoChanges pass reports NG0100).
-  late final TrackByFunction<dynamic> trackByIndex = customTrackBy;
+
 }
 
 @Component(selector: 'custom-accessor-test', imports: [formDirectives, WrappedAccessor], template: '''

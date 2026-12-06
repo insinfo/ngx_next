@@ -5,6 +5,7 @@
 // testing providers.
 
 import '../../core/di/injector.dart';
+import '../core/di.dart' show Module;
 import 'constants.dart' show createLocation, createRouterImpl;
 import 'location.dart';
 import 'location/testing/mock_location_strategy.dart';
@@ -31,6 +32,5 @@ const List<Provider> routerProvidersTest = [
   ClassProvider(Router, createRouterImpl),
 ];
 
-// TODO(compat): `routerTestModule` (`Module(provide: routerProvidersTest)`)
-// needs the AngularDart `Module` of the compatibility core; use
-// [routerProvidersTest].
+/// The [Router] providers for tests, as a [Module].
+const routerTestModule = Module(provide: routerProvidersTest);
