@@ -13,15 +13,38 @@ enum ChangeDetectionStrategy {
   onPush,
 }
 
+/// Style encapsulation policies of a component (Angular's `ViewEncapsulation`).
 enum ViewEncapsulation {
-  /// Styles are scoped with generated `_ngcontent-*`/`_nghost-*` attributes.
+  /// Emulates Shadow DOM: the component's host element gets a
+  /// `_nghost-<appId>-<componentId>` attribute, the elements of its template
+  /// a `_ngcontent-<appId>-<componentId>` attribute, and its styles are
+  /// rewritten to only match those attributes. The default.
   emulated,
 
-  /// Styles are global.
+  /// No encapsulation: the component's styles apply to the whole document.
   none,
 
-  /// Uses the browser's Shadow DOM.
+  /// Uses the browser's Shadow DOM: the component's view is rendered in a
+  /// shadow root of its host element, together with its styles and the
+  /// styles of the other components of the application. Rendered as
+  /// [emulated] on the server.
   shadowDom,
+
+  /// Like [shadowDom], but the shadow root only gets the component's own
+  /// styles: no other style of the application leaks into it.
+  ///
+  /// Experimental (Angular 21).
+  experimentalIsolatedShadowDom;
+
+  /// Angular's numeric value of this policy (`ViewEncapsulation.Emulated` is
+  /// 0, `None` 2, `ShadowDom` 3, `ExperimentalIsolatedShadowDom` 4), used
+  /// by the debug APIs and in component ids.
+  int get code => switch (this) {
+        ViewEncapsulation.emulated => 0,
+        ViewEncapsulation.none => 2,
+        ViewEncapsulation.shadowDom => 3,
+        ViewEncapsulation.experimentalIsolatedShadowDom => 4,
+      };
 }
 
 /// Marks a class as an Angular directive.

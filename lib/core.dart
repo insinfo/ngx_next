@@ -75,7 +75,9 @@ export 'src/core/resource/resource.dart'
         isInParamsFunction,
         setInParamsFunction,
         resource;
-export 'src/core/render/renderer.dart' show Renderer, RendererStyleFlags, DomEvent, DomEventTarget;
+export 'src/core/render/dom_renderer_factory.dart'
+    show REMOVE_STYLES_ON_COMPONENT_DESTROY, CSS_VAR_NAMESPACE, provideCssVarNamespacing, CssVarNamespacer;
+export 'src/core/render/renderer.dart' show Renderer, RendererType, RendererStyleFlags, DomEvent, DomEventTarget;
 export 'src/core/signals/signals.dart';
 export 'src/core/transfer_state.dart';
 export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;

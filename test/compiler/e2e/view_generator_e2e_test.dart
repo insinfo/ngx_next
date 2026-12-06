@@ -46,15 +46,19 @@ void main() {
     expect(html, contains('role="note"'));
     expect(html, contains('class="hl"'));
     expect(html, contains('>Total 2</p>'));
-    expect(html, contains('<span id="user"'));
+    // Emulated encapsulation: the content attribute is added on creation,
+    // before the static attributes (as Angular's emulated renderer).
+    expect(html, matches(RegExp(r'<span _ngcontent-ng-c\d+="" id="user"')));
     expect(html, contains('>Ann</span>'));
     expect(html, contains('>0:a</li>'));
     expect(html, contains('data-last="yes"'));
     expect(html, contains('>1:b</li>'));
     expect(html, contains('>A</b>'));
-    expect(html, matches(RegExp(r'<header _ngcontent-c\w+=""><h2 card-title=""')));
+    // <x-card> has no styles: compiled without encapsulation, its elements
+    // get no attribute; the projected <h2> belongs to the emulated app.
+    expect(html, matches(RegExp(r'<header><h2 _ngcontent-ng-c\d+="" card-title=""')));
     expect(html, matches(RegExp(r'<section[^>]*><p[^>]*>body Hello</p></section>')));
-    expect(html, matches(RegExp(r'<footer _ngcontent-c\w+="">no footer<!---->')));
+    expect(html, contains('<footer>no footer<!---->'));
     expect(html, contains('>Clicks: 1</button>'));
     expect(html, contains('<em _ngcontent'));
     expect(html, contains('>Hello</em>'));
@@ -98,8 +102,9 @@ void main() {
 
   test('component styles are scoped and registered once', () {
     final head = out[2];
-    expect(head, contains('<style'));
-    expect(head, matches(RegExp(r'h1\[_ngcontent-c[0-9a-z]+\]')));
+    expect(head, contains('<style ng-app-id="ng">'));
+    expect(head, matches(RegExp(r'h1\[_ngcontent-ng-c\d+\]')));
+    expect(RegExp('<style').allMatches(head), hasLength(1));
   });
 
   test('incremental builds pick up template edits', () {

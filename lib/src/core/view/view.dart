@@ -13,6 +13,7 @@
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import '../di/injector.dart';
 import '../metadata.dart';
+import '../render/component_id.dart' show checkComponentIdCollision;
 import '../render/renderer.dart';
 import '../signals/signals.dart' show ReactiveNode, ReactiveViewConsumer, setActiveConsumer;
 import '../../common/util/console.dart' show consoleError;
@@ -908,7 +909,7 @@ class DirectiveRef<D> {
 
 /// Compiled definition of a component (Angular's `ɵcmp`), emitted as a
 /// `const` by the ngx compiler.
-class ComponentDef<C> {
+class ComponentDef<C> implements RendererType {
   const ComponentDef({
     required this.type,
     required this.selector,
@@ -923,6 +924,7 @@ class ComponentDef<C> {
     this.refreshContentQuery,
     this.ngContentSelectors = const [],
     this.styles = const [],
+    this.externalStyles = const [],
     this.encapsulation = ViewEncapsulation.emulated,
     this.onPush = false,
     this.exportAs = const [],
@@ -976,7 +978,10 @@ class ComponentDef<C> {
   /// Creates the component's view.
   final ComponentView<C> Function(ComponentRef<C> ref) template;
 
-  /// Unique component id (used for style scoping: `_ngcontent-<id>`).
+  /// Unique component id (`c<hash>`, computed by the compiler like
+  /// Angular's `getComponentId`), used for style scoping
+  /// (`_ngcontent-<appId>-<id>`).
+  @override
   final String id;
 
   /// Public input name → class property name.
@@ -1000,7 +1005,17 @@ class ComponentDef<C> {
   /// Refreshes decorator content query [index] and assigns its results.
   final void Function(int index, C instance, Query<Object?> query)? refreshContentQuery;
   final List<String> ngContentSelectors;
+
+  /// The component styles, compiled for [encapsulation] (see
+  /// [RendererType.styles]).
+  @override
   final List<String> styles;
+
+  /// URLs of the external runtime stylesheets of the component (compiled
+  /// with `externalRuntimeStyles`, Angular's `ɵɵExternalStylesFeature`).
+  final List<String> externalStyles;
+
+  @override
   final ViewEncapsulation encapsulation;
   final bool onPush;
   final List<String> exportAs;
@@ -1013,6 +1028,17 @@ class ComponentDef<C> {
   /// Dev-mode debug metadata (class name, source location, member
   /// accessors for DevTools). Only read by dev-mode code.
   final ClassDebugInfo? debugInfo;
+
+  /// Port of `ɵɵExternalStylesFeature`'s `getExternalStyles`: the
+  /// [externalStyles] URLs with the `ngcomp` search parameter (the
+  /// encapsulation id) and the encapsulation mode, which servers use to
+  /// encapsulate the stylesheets and track their usage.
+  @override
+  List<String>? getExternalStyles([String? encapsulationId]) {
+    if (externalStyles.isEmpty) return null;
+    final ngcomp = encapsulationId == null || encapsulationId.isEmpty ? '' : '=${Uri.encodeComponent(encapsulationId)}';
+    return [for (final url in externalStyles) '$url?ngcomp$ngcomp&e=${encapsulation.code}'];
+  }
 }
 
 /// Compiled definition of a directive (Angular's `ɵdir`).
@@ -1065,7 +1091,7 @@ class PipeDef<P> {
 /// Base class of generated component views.
 abstract class ComponentView<C> extends View {
   ComponentView(this.ref)
-      : super(ref.renderer, ref.parentView, checkAlways: !ref.def.onPush);
+      : super(ref.componentRenderer, ref.parentView, checkAlways: !ref.def.onPush);
 
   final ComponentRef<C> ref;
 
@@ -1129,7 +1155,8 @@ Iterable<Object> collectNativeNodes(Object item) sync* {
 
 /// Port of Angular's `ComponentRef`.
 class ComponentRef<C> {
-  ComponentRef._(this.def, this.renderer, this.hostElement, this.parentView, this.injector, this.projectableNodes);
+  ComponentRef._(this.def, this.renderer, this.componentRenderer, this.hostElement, this.parentView, this.injector,
+      this.projectableNodes);
 
   /// Creates a component on [hostElement]. Runs [ComponentDef.factory] in the
   /// component's node injector.
@@ -1153,28 +1180,31 @@ class ComponentRef<C> {
     List<Object>? hostProviders,
   }) {
     def.ngxInit?.call();
+    if (ngDevModeEnabled) checkComponentIdCollision(def);
     final providers = def.providers?.call();
     final viewProviders = def.viewProviders?.call();
+    for (var i = 0; i + 1 < def.hostAttrs.length; i += 2) {
+      renderer.setAttribute(hostElement, def.hostAttrs[i], def.hostAttrs[i + 1]);
+    }
+    // Components created outside a template (Angular's
+    // `ComponentFactory.create`) register the style host of their element.
+    if (parentView == null) renderer.addStyleHost(hostElement);
+    // The renderer of the component's view applies its encapsulation (host
+    // attribute, styles usage, shadow root).
+    final componentRenderer = renderer.createRenderer(hostElement, def);
     // Providers of directives on the host element share the element's
     // injector with the component (Angular's single node injector per
     // element).
     final injector = NodeInjector(parentInjector, hostElement,
-        providers: [...?hostProviders, ...?providers, ...?viewProviders], renderer: renderer, view: parentView)
+        providers: [...?hostProviders, ...?providers, ...?viewProviders], renderer: componentRenderer, view: parentView)
       ..attributes = attributes;
-    final ref = ComponentRef<C>._(def, renderer, hostElement, parentView, injector, projectableNodes)
+    final ref = ComponentRef<C>._(def, renderer, componentRenderer, hostElement, parentView, injector, projectableNodes)
       ..errorHandler = errorHandler
       ..scheduler = scheduler
       // Resolved once per root component from the parent injector (Angular:
       // `rootViewInjector.get(Sanitizer)` in ComponentFactory.create).
       ..sanitization = parentView?.sanitization ?? SanitizationEnvironment.fromInjector(parentInjector);
     injector.componentRef = ref;
-    for (var i = 0; i + 1 < def.hostAttrs.length; i += 2) {
-      renderer.setAttribute(hostElement, def.hostAttrs[i], def.hostAttrs[i + 1]);
-    }
-    if (def.encapsulation == ViewEncapsulation.emulated && def.styles.isNotEmpty) {
-      renderer.setAttribute(hostElement, '_nghost-${def.id}', '');
-    }
-    if (def.styles.isNotEmpty) renderer.registerStyles(def.id, def.styles);
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = def.template(ref);
@@ -1200,7 +1230,12 @@ class ComponentRef<C> {
   }
 
   final ComponentDef<C> def;
+
+  /// The renderer of the view hosting the component's element.
   final Renderer renderer;
+
+  /// The renderer of the component's view (`renderer.createRenderer`).
+  final Renderer componentRenderer;
   final Object hostElement;
   final View? parentView;
   final NodeInjector injector;
@@ -1396,6 +1431,9 @@ class ComponentRef<C> {
         i.ngOnDestroy();
       }
     }
+    // Component views destroy their renderer (Angular's `cleanUpView`):
+    // releases the component's styles.
+    componentRenderer.destroy();
     injector.destroy();
   }
 }

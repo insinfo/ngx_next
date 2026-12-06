@@ -13,10 +13,15 @@ class BuildOptions {
       {required this.root,
       this.dirs = const ['lib', 'web', 'bin', 'test', 'example'],
       this.verbose = false,
-      this.printDiagnostics = true});
+      this.printDiagnostics = true,
+      this.externalRuntimeStyles = false});
   final Directory root;
   final List<String> dirs;
   final bool verbose;
+
+  /// Emits `styleUrls` as linked external stylesheets instead of inlining
+  /// them (see `ViewGenerator.externalRuntimeStyles`).
+  final bool externalRuntimeStyles;
 
   /// Whether [Builder.build] writes diagnostics to stderr (they are always
   /// available in [BuildStats.diagnostics]).
@@ -61,7 +66,10 @@ class Builder {
 
   final BuildOptions options;
   Program _program;
-  late NgxCompiler _compiler = NgxCompiler(_program, ViewGenerator(_program));
+  late NgxCompiler _compiler = _newCompiler();
+
+  NgxCompiler _newCompiler() =>
+      NgxCompiler(_program, ViewGenerator(_program, externalRuntimeStyles: options.externalRuntimeStyles));
 
   /// Previously generated files (to remove stale outputs).
   final Set<String> _generated = {};
@@ -75,7 +83,7 @@ class Builder {
       }
     } else {
       _program = Program(PackageResolver.load(options.root));
-      _compiler = NgxCompiler(_program, ViewGenerator(_program));
+      _compiler = _newCompiler();
     }
     final result = CompileResult();
     final sources = Program.discoverSources(options.root, dirs: options.dirs);

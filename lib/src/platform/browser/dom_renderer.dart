@@ -1,19 +1,39 @@
 // Browser renderer on top of package:web.
 // Port of angular/packages/platform-browser/src/dom/dom_renderer.ts
-// (DefaultDomRenderer2), events/dom_events.ts and the KeyEventsPlugin wiring.
+// (DefaultDomRenderer2, NoneEncapsulationDomRenderer,
+// EmulatedEncapsulationDomRenderer2, ShadowDomRenderer; the factory part is
+// shared with the server in core/render/dom_renderer_factory.dart),
+// events/dom_events.ts and the KeyEventsPlugin wiring.
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../../core/di/injector.dart' show Injector;
+import '../../core/render/dom_renderer_factory.dart';
 import '../../core/render/key_events.dart';
 import '../../core/debug/debug_node.dart' show DebugNodeAdapter;
 import '../../core/render/renderer.dart';
+import '../../core/render/shared_styles_host.dart';
 import '../../core/zone/ng_zone.dart' show bindEventListenerToZone;
 import 'browser_debug_node.dart';
 
+/// The browser renderer of an application: the default renderer and the
+/// renderer factory creating the renderers of component views (see
+/// [createRenderer]).
 class DomRenderer extends Renderer {
-  DomRenderer([web.Document? document]) : document = document ?? web.document;
+  DomRenderer([web.Document? document]) : this._root(document ?? web.document);
+
+  DomRenderer._root(this.document) : _factory = _BrowserRendererFactory(document) {
+    _factory.defaultRenderer = this;
+  }
+
+  /// A renderer of a component type, sharing the document and the factory
+  /// of [base] (the per-type renderers of `DomRendererFactory2`). State
+  /// shared by all the renderers of the application belongs in the factory.
+  DomRenderer._derived(DomRenderer base)
+      : document = base.document,
+        _factory = base._factory;
 
   /// Node access for the dev-mode debug utilities.
   @override
@@ -22,7 +42,19 @@ class DomRenderer extends Renderer {
   @override
   final web.Document document;
 
-  final Set<String> _registeredStyles = {};
+  final _BrowserRendererFactory _factory;
+
+  @override
+  Renderer createRenderer(Object? hostElement, RendererType? type) => _factory.createRenderer(hostElement, type);
+
+  @override
+  void addStyleHost(Object hostElement) => _factory.addStyleHost(hostElement);
+
+  @override
+  void attachApplication(Injector injector) => _factory.attach(injector);
+
+  @override
+  StyleDom get styleDom => _factory.dom;
 
   @override
   Object createElement(String name, [String? namespace]) {
@@ -116,7 +148,9 @@ class DomRenderer extends Renderer {
   @override
   void setStyle(Object el, String style, String value, [int flags = 0]) {
     final s = (el as web.HTMLElement).style;
-    if (flags & (RendererStyleFlags.dashCase | RendererStyleFlags.important) != 0) {
+    final isVariable = style.startsWith('--');
+    if (isVariable) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
+    if (isVariable || flags & (RendererStyleFlags.dashCase | RendererStyleFlags.important) != 0) {
       s.setProperty(style, value, flags & RendererStyleFlags.important != 0 ? 'important' : '');
     } else {
       s.setProperty(style, value);
@@ -125,6 +159,7 @@ class DomRenderer extends Renderer {
 
   @override
   void removeStyle(Object el, String style, [int flags = 0]) {
+    if (style.startsWith('--')) style = namespaceStyleProperty(style, _factory.cssVarNamespace);
     (el as web.HTMLElement).style.removeProperty(style);
   }
 
@@ -179,15 +214,163 @@ class DomRenderer extends Renderer {
   @override
   void clearChildren(Object el) => (el as web.Node).textContent = '';
 
+}
+
+/// [DomRendererFactory] of the browser.
+class _BrowserRendererFactory extends DomRendererFactory {
+  _BrowserRendererFactory(web.Document document)
+      : dom = _BrowserStyleDom(document),
+        super(serverMode: false);
+
   @override
-  void registerStyles(String componentId, List<String> styles) {
-    if (styles.isEmpty || !_registeredStyles.add(componentId)) return;
-    // Reuse styles emitted by SSR for this component, if present.
-    if (document.querySelector('style[ng-style-id="$componentId"]') != null) return;
-    final style = document.createElement('style')
-      ..setAttribute('ng-style-id', componentId)
-      ..textContent = styles.join('\n');
-    document.head!.appendChild(style);
+  final _BrowserStyleDom dom;
+
+  @override
+  late final DomRenderer defaultRenderer;
+
+  @override
+  Renderer createNoneRenderer(ComponentStyles styles) => _NoneEncapsulationDomRenderer(defaultRenderer, styles);
+
+  @override
+  Renderer createEmulatedRenderer(ComponentStyles styles, String contentAttr) =>
+      _EmulatedEncapsulationDomRenderer(defaultRenderer, styles, contentAttr);
+
+  @override
+  Renderer createShadowRenderer(Object hostElement, Object shadowRoot, SharedStylesHost? stylesHost) =>
+      _ShadowDomRenderer(defaultRenderer, hostElement as web.Element, shadowRoot as web.ShadowRoot, stylesHost);
+}
+
+/// Renderer of a component without encapsulation: releases the
+/// component's styles when its view is destroyed (Angular's
+/// `NoneEncapsulationDomRenderer`).
+class _NoneEncapsulationDomRenderer extends DomRenderer {
+  _NoneEncapsulationDomRenderer(super.base, ComponentStyles styles)
+      : _styles = styles,
+        super._derived();
+
+  final ComponentStyles _styles;
+
+  @override
+  void destroy() => _styles.release();
+}
+
+/// Renderer of an emulated component: adds the component's
+/// `_ngcontent-*` attribute to the elements it creates (Angular's
+/// `EmulatedEncapsulationDomRenderer2`).
+class _EmulatedEncapsulationDomRenderer extends _NoneEncapsulationDomRenderer {
+  _EmulatedEncapsulationDomRenderer(super.base, super.styles, this._contentAttr);
+
+  final String _contentAttr;
+
+  @override
+  Object createElement(String name, [String? namespace]) {
+    final el = super.createElement(name, namespace);
+    (el as web.Element).setAttribute(_contentAttr, '');
+    return el;
+  }
+}
+
+/// Renderer of a shadow DOM component: the children of the host element go
+/// into its shadow root (Angular's `ShadowDomRenderer`).
+class _ShadowDomRenderer extends DomRenderer {
+  _ShadowDomRenderer(super.base, this._hostEl, this._shadowRoot, this._stylesHost) : super._derived();
+
+  final web.Element _hostEl;
+  final web.ShadowRoot _shadowRoot;
+  final SharedStylesHost? _stylesHost;
+
+  Object _nodeOrShadowRoot(Object node) => node == _hostEl ? _shadowRoot : node;
+
+  @override
+  void appendChild(Object parent, Object newChild) => super.appendChild(_nodeOrShadowRoot(parent), newChild);
+
+  @override
+  void insertBefore(Object parent, Object newChild, Object? refChild) =>
+      super.insertBefore(_nodeOrShadowRoot(parent), newChild, refChild);
+
+  @override
+  void removeChild(Object? parent, Object oldChild) => super.removeChild(null, oldChild);
+
+  @override
+  Object? parentNode(Object node) {
+    final parent = super.parentNode(_nodeOrShadowRoot(node));
+    return parent == null ? null : _nodeOrShadowRoot(parent);
+  }
+
+  @override
+  void destroy() => _stylesHost?.removeHost(_shadowRoot);
+}
+
+/// [StyleDom] over the browser DOM.
+class _BrowserStyleDom implements StyleDom {
+  _BrowserStyleDom(this.document);
+
+  final web.Document document;
+
+  @override
+  Object get head => document.head!;
+
+  @override
+  Object createElement(String tagName) => document.createElement(tagName);
+
+  @override
+  String localName(Object element) => (element as web.Element).localName;
+
+  @override
+  String? getAttribute(Object element, String name) => (element as web.Element).getAttribute(name);
+
+  @override
+  void setAttribute(Object element, String name, String value) => (element as web.Element).setAttribute(name, value);
+
+  @override
+  void removeAttribute(Object element, String name) => (element as web.Element).removeAttribute(name);
+
+  @override
+  String textContent(Object node) => (node as web.Node).textContent ?? '';
+
+  @override
+  void setTextContent(Object node, String text) => (node as web.Node).textContent = text;
+
+  @override
+  void appendChild(Object parent, Object child) => (parent as web.Node).appendChild(child as web.Node);
+
+  @override
+  void remove(Object node) {
+    final n = node as web.Node;
+    n.parentNode?.removeChild(n);
+  }
+
+  @override
+  Object? parentNode(Object node) => (node as web.Node).parentNode;
+
+  @override
+  List<Object> querySelectorAll(Object root, String selector) {
+    // Document, Element and ShadowRoot share the ParentNode mixin; viewing
+    // the root as an Element only selects the static members.
+    final list = (root as web.Element).querySelectorAll(selector);
+    return [for (var i = 0; i < list.length; i++) list.item(i)!];
+  }
+
+  @override
+  Object styleHostOf(Object hostElement) {
+    final root = (hostElement as web.Node).getRootNode();
+    // Connected to a document: its head. In a shadow root (a document
+    // fragment with a host): the shadow root. Disconnected: the document.
+    if (root.nodeType == web.Node.DOCUMENT_NODE) return (root as web.Document).head ?? head;
+    if (root.nodeType == web.Node.DOCUMENT_FRAGMENT_NODE && (root as JSObject).has('host')) return root;
+    return head;
+  }
+
+  @override
+  Object attachShadow(Object element) => (element as web.Element).attachShadow(web.ShadowRootInit(mode: 'open'));
+
+  @override
+  String? get baseHref {
+    // Angular's BrowserDomAdapter.getBaseHref: the path of the `<base>`
+    // href resolved against the document.
+    final href = document.querySelector('base')?.getAttribute('href');
+    if (href == null) return null;
+    return Uri.parse(document.baseURI).resolve(href).path;
   }
 }
 

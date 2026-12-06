@@ -183,7 +183,7 @@ JSAny? _metadataToJs(DirectiveDebugMetadata? m) {
     'name': m.name.toJS,
     'inputs': toJsDebugValue(m.inputs),
     'outputs': toJsDebugValue(m.outputs),
-    if (m.encapsulation != null) 'encapsulation': m.encapsulation!.index.toJS,
+    if (m.encapsulation != null) 'encapsulation': m.encapsulation!.code.toJS,
     if (m.onPush != null) 'onPush': m.onPush!.toJS,
     'framework': 'angular'.toJS,
   });

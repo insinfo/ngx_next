@@ -10,6 +10,7 @@
 //   5. emit     — one generated library per source library
 import '../dart_scanner/dart_scanner.dart';
 import '../codegen/code_writer.dart';
+import 'component_id.dart' show computeComponentId;
 import 'metadata.dart';
 import 'program.dart';
 
@@ -32,7 +33,8 @@ abstract class TemplateCompiler {
 
 /// Result of compiling a component's template and styles.
 class CompiledTemplate {
-  CompiledTemplate(this.viewClass, this.ngContentSelectors, this.styles);
+  CompiledTemplate(this.viewClass, this.ngContentSelectors, this.styles,
+      {this.externalStyles = const [], this.encapsulation});
 
   /// Name of the component view class.
   final String viewClass;
@@ -40,8 +42,16 @@ class CompiledTemplate {
   /// Selectors of the `<ng-content>` slots, in slot order.
   final List<String> ngContentSelectors;
 
-  /// Component styles, already scoped for the component's encapsulation.
+  /// Component styles, already scoped for the component's encapsulation
+  /// (with the `%COMP%` and `%NS%` placeholders).
   final List<String> styles;
+
+  /// URLs of the external runtime stylesheets.
+  final List<String> externalStyles;
+
+  /// The effective encapsulation (emulated components without styles are
+  /// compiled with none), or null for the declared one.
+  final Encapsulation? encapsulation;
 }
 
 /// A directive/component/pipe visible from a component's template, with the
@@ -468,7 +478,10 @@ class _LibraryEmitter {
       if (compiled.styles.isNotEmpty) {
         w.line('styles: [${compiled.styles.map(_str).join(', ')}],');
       }
-      w.line('encapsulation: ngx.ViewEncapsulation.${m.encapsulation.name},');
+      if (compiled.externalStyles.isNotEmpty) {
+        w.line('externalStyles: [${compiled.externalStyles.map(_str).join(', ')}],');
+      }
+      w.line('encapsulation: ngx.ViewEncapsulation.${(compiled.encapsulation ?? m.encapsulation).name},');
       if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
       if (contentQueries != null) {
         w.line('createContentQuery: ${contentQueries}Create,');
@@ -493,17 +506,9 @@ class _LibraryEmitter {
     }
   }
 
-  /// Stable component id from library URI + class name (Angular derives it
-  /// from the component metadata hash).
-  String componentId(ComponentMeta m) {
-    final s = '${lib.uri}#${m.name}';
-    var h = 0x811c9dc5;
-    for (final c in s.codeUnits) {
-      h ^= c;
-      h = (h * 0x01000193) & 0xFFFFFFFF;
-    }
-    return 'c${h.toRadixString(36)}';
-  }
+  /// The component id, computed like Angular's `getComponentId` (see
+  /// [computeComponentId]).
+  String componentId(ComponentMeta m) => computeComponentId(m);
 
   static (String?, String)? _identifierOf(ConstExpr e) {
     if (e is Identifier) return (e.prefix, e.name);

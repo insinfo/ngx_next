@@ -21,12 +21,7 @@ class DevToolsError implements Exception {
 }
 
 /// Angular's numeric `ViewEncapsulation`.
-int? _encapsulationIndex(ViewEncapsulation? e) => switch (e) {
-      null => null,
-      ViewEncapsulation.emulated => 0,
-      ViewEncapsulation.none => 2,
-      ViewEncapsulation.shadowDom => 3,
-    };
+int? _encapsulationIndex(ViewEncapsulation? e) => e?.code;
 
 /// `DirectiveMetadata` JSON of [instance] (Angular's backend
 /// `getDirectiveMetadata`).
