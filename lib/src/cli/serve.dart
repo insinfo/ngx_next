@@ -5,7 +5,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../compiler/styles/style_options.dart';
 import 'paths.dart';
+import 'project_config.dart';
 import 'serve/build_step.dart';
 import 'serve/dart2js_compiler.dart';
 import 'serve/ddc_compiler.dart';
@@ -13,6 +15,7 @@ import 'serve/dev_server.dart';
 import 'serve/ngx_build_step.dart';
 import 'serve/options.dart';
 import 'serve/ssr_process.dart';
+import 'serve/stylesheets.dart';
 import 'serve/web_compiler.dart';
 
 export 'serve/options.dart' show serveUsage;
@@ -43,6 +46,14 @@ Future<int> runServe(List<String> args) async {
   final ssrEntry = o.ssr == null ? null : _abs(root, o.ssr!);
   if (ssrEntry != null && !File(ssrEntry).existsSync()) return _fail('SSR entrypoint $ssrEntry does not exist.');
 
+  final StyleOptions styles;
+  try {
+    styles = loadStyleOptions(root,
+        inlineStyleLanguage: o.inlineStyleLanguage, includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths);
+  } on FormatException catch (e) {
+    return _fail(e.message);
+  }
+
   final DartSdk sdk;
   try {
     sdk = DartSdk.detect(override: o.dartSdk);
@@ -59,7 +70,7 @@ Future<int> runServe(List<String> args) async {
     WebCompilerKind.dart2wasm => Dart2WasmCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, optimizationLevel: o.optimizationLevel ?? 0),
   };
-  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose);
+  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose, styles: styles);
   final ssr = ssrEntry == null
       ? null
       : SsrProcess(entry: ssrEntry, root: root, dartExecutable: sdk.vm, packagesFile: packagesFile);
@@ -80,6 +91,7 @@ Future<int> runServe(List<String> args) async {
     buildStep: buildStep,
     compiler: compiler,
     ssr: ssr,
+    stylesheets: DevStylesheets(root: root, webDir: webDir, options: styles),
   );
 
   stdout.writeln('ngx serve: building ${_rel(entry, root)} with ${compiler.name}${ssr == null ? '' : ' (SSR: ${_rel(ssrEntry!, root)})'}...');

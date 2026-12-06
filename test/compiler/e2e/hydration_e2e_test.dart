@@ -97,7 +97,7 @@ void main() {
       expect(html, contains('<p id="never-main">never</p><!--ngh=d2-->'));
       // Blocks without hydrate triggers render their placeholder.
       expect(html, contains('<i id="regular-ph">ph</i>'));
-      expect(html, contains('"__nghDeferData__":{"d0":{"r":1,"s":2},"d1":{"r":1,"s":2},"d2":{"r":1,"s":2}}'));
+      expect(html, contains('"__nghDeferData__":{"d0":{"r":1,"s":2},"d1":{"r":1,"s":2},"d2":{"r":1,"s":2},"d3":{"r":1,"s":2}}'));
       expect(html, contains('window.__jsaction_bootstrap(document.body,"ng",["click","keydown"],[]);'));
     });
 
@@ -146,6 +146,10 @@ void main() {
       'hydrate on interaction keeps node',
       'hydrate never kept',
       'hydrated block is live',
+      'deferred dependencies rendered by the server',
+      'deferred dependencies wait for the hydrate trigger',
+      'deferred dependencies loaded before hydrating',
+      'hydrated deferred component is live',
     ]);
   });
 
@@ -164,6 +168,34 @@ void main() {
     // The early event contract the server inlined, read back by event replay.
     expect(js, contains('_ejsas'));
     expect(js, contains('__nghData__'));
+    // The deferred library of the `@defer (hydrate ...)` block.
+    final parts = [
+      for (final f in Directory('${dir.path}/build').listSync())
+        if (f is File && f.path.endsWith('.part.js')) f.readAsStringSync(),
+    ];
+    // (The parent view creates the host element; the component's view and
+    // template are in the part file.)
+    expect(parts.where((p) => p.contains('_LazyPanelView')), hasLength(1));
+    expect(js, isNot(contains('_LazyPanelView')));
+  });
+
+  group('@boundary', () {
+    test('the server renders the main content or the matching @error block', () {
+      final html = sections['BOUNDARY SERVER']!;
+      expect(html, matches(RegExp(r'<p id="bnd-main">main ok</p><!--[^>]*-->')));
+      expect(html, contains('<p id="bnd-fallback">fallback Bad state: always</p>'));
+      expect(html, isNot(contains('bnd-late')));
+    });
+
+    test('the client hydrates the boundaries and routes later errors to them', () {
+      expectChecks([
+        'boundary main content hydrated',
+        'boundary fallback rendered once',
+        'boundary no dehydrated views left',
+        'boundary client error reported',
+        'boundary catches errors after hydration',
+      ]);
+    });
   });
 
   test('every check ran', () {
@@ -172,6 +204,6 @@ void main() {
         if (e.value != 'ok') e.key: e.value,
     };
     expect(failed, isEmpty);
-    expect(checks.length, greaterThanOrEqualTo(34));
+    expect(checks.length, greaterThanOrEqualTo(43));
   });
 }

@@ -37,12 +37,16 @@ const String codeMissingPipe = 'NG8004';
 List<NgxDiagnostic> compilerDiagnostics(LsProject project, LibraryNode lib) =>
     project.cached(('compile', lib.path), () {
       final result = CompileResult();
+      final resources = project.program.resourceReads = <String>{};
       try {
         project.compiler.compileLibrary(lib, result);
+        project.resourcesByLibrary[lib.path] = {for (final r in resources) normalizePath(r)};
       } on Object catch (error) {
         // The compiler must never take the editor down; surface the failure.
         result.diagnostics.add(
             NgxDiagnostic(lib, 0, 0, 'ngx compiler failed on this library: $error', isError: true, code: 'NGX0000'));
+      } finally {
+        project.program.resourceReads = null;
       }
       return result.diagnostics;
     });
@@ -71,6 +75,21 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
     for (final c in project.componentsInDartFile(p)) {
       final a = project.analysisOf(c);
       if (a != null) out.addAll(unusedImportChecks(a));
+    }
+  } else if (isStylesheetPath(p)) {
+    // Stylesheets (Sass errors and warnings, located in the file).
+    final lines = project.lineIndex(p);
+    for (final lib in librariesReadingStylesheet(project, p)) {
+      for (final d in compilerDiagnostics(project, lib)) {
+        final fp = d.filePath;
+        if (fp == null || normalizePath(fp) != p) continue;
+        out.add(LsDiagnostic(
+          lines.rangeOf(d.offset, d.end < d.offset ? d.offset : d.end),
+          d.isError ? LsSeverity.error : LsSeverity.warning,
+          d.code ?? 'NGX',
+          d.message,
+        ));
+      }
     }
   } else {
     final seenLibs = <String>{};
@@ -115,6 +134,23 @@ LsRange _rangeOfCompilerDiagnostic(NgxDiagnostic d, List<ComponentAnalysis> anal
   }
   return lines.rangeOf(d.offset, d.end < d.offset ? d.offset : d.end);
 }
+
+/// The libraries whose compilation reads the stylesheet [path] (directly,
+/// or as a partial / module loaded by Sass).
+List<LibraryNode> librariesReadingStylesheet(LsProject project, String path) {
+  final out = <LibraryNode>[];
+  for (final lib in project.librariesWithStyles()) {
+    // Compiling (memoized) records what the library reads.
+    compilerDiagnostics(project, lib);
+    if (project.resourcesByLibrary[lib.path]?.contains(path) ?? false) out.add(lib);
+  }
+  return out;
+}
+
+/// Whether [path] is a stylesheet whose diagnostics the language service
+/// reports.
+bool isStylesheetPath(String path) =>
+    path.endsWith('.scss') || path.endsWith('.sass') || path.endsWith('.css') || path.endsWith('.less');
 
 /// The LS-side template checks of [a].
 List<LsDiagnostic> templateChecks(ComponentAnalysis a) => a.project.cached(

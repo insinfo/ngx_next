@@ -48,6 +48,7 @@ class PluralApp {
 <section id="template"><ng-template i18n tplRef>Hello {{ name() }}</ng-template></section>
 <section id="if"><div i18n>Content: @if (count() === 0) {before<span>zero</span>after} @else if (count() === 1) {before<div>one</div>after} @else {before<button>otherwise</button>after}!</div></section>
 <section id="switch"><div i18n>Content: @switch (count()) {@case (0) {before<span>zero</span>after}@case (1) {before<div>one</div>after}@default {before<button>otherwise</button>after}}</div></section>
+<section id="boundary"><div i18n>Content: @boundary {before<span>{{ check() }}</span>after} @error {before<b>failed</b>after}!</div></section>
 <section id="for"><div i18n>Content: @for (item of items(); track item) {before<span>middle</span>after}@empty {before<div>empty</div>after}!</div></section>
 <section id="defer"><div i18n>Content: @defer (when loaded()) {before<span>middle</span>after} @placeholder {before<div>placeholder</div>after}!</div></section>
 <section id="icu-root">{count(), select, 10 {ten} 20 {twenty} other {other}}</section>
@@ -84,4 +85,9 @@ class App {
   final items = signal(<int>[1, 2, 3]);
   final animal = signal('fish');
   final missing = signal<String?>(null);
+
+  String check() {
+    if (count() == 1) throw StateError('one');
+    return 'ok';
+  }
 }

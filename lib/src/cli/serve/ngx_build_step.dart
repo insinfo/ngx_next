@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import '../../compiler/styles/style_options.dart';
 import '../build.dart';
 import 'build_step.dart';
 import 'diagnostics.dart';
@@ -14,9 +15,10 @@ class IsolateNgxBuildStep implements NgxBuildStep {
     _receive.listen(_onMessage);
   }
 
-  static Future<IsolateNgxBuildStep> spawn({required String root, bool verbose = false}) async {
+  static Future<IsolateNgxBuildStep> spawn({required String root, bool verbose = false, StyleOptions? styles}) async {
     final step = IsolateNgxBuildStep._(root);
-    step._isolate = await Isolate.spawn(_workerMain, [step._receive.sendPort, root, verbose], debugName: 'ngx build');
+    step._isolate =
+        await Isolate.spawn(_workerMain, [step._receive.sendPort, root, verbose, styles], debugName: 'ngx build');
     step._send = await step._ready.future;
     return step;
   }
@@ -72,16 +74,19 @@ class IsolateNgxBuildStep implements NgxBuildStep {
   }
 }
 
-/// Worker: [sendPort, root, verbose]. Requests are `[id, changed paths or
+/// Worker: [sendPort, root, verbose, style options]. Requests are `[id, changed paths or
 /// null]`; `null` stops it. Answers are
 /// `[id, changed outputs, stderr text, summary, elapsed us, failure]`.
 void _workerMain(List<Object?> args) {
   final reply = args[0] as SendPort;
   final root = args[1] as String;
   final verbose = args[2] as bool;
+  final styles = args[3] as StyleOptions?;
   final requests = ReceivePort('ngx-build-requests');
   reply.send(requests.sendPort);
-  final options = BuildOptions(root: Directory(root), verbose: verbose, printDiagnostics: false);
+  // Global stylesheets are compiled and served by the dev server instead.
+  final options =
+      BuildOptions(root: Directory(root), verbose: verbose, printDiagnostics: false, styles: styles, globalStyles: false);
   Builder? builder;
   requests.listen((message) {
     if (message == null) {
@@ -99,9 +104,10 @@ void _workerMain(List<Object?> args) {
     try {
       final fresh = builder == null;
       final b = builder ??= Builder(options);
-      // The constructor just loaded the program: the first build can
-      // reuse it instead of reloading it (`{}` = nothing invalidated).
-      final stats = b.build(changedPaths: fresh ? <String>{} : changed);
+      // The first build of a builder finds what changed since the last
+      // build through the build cache (a restarted `ngx serve` only
+      // recompiles what changed); later ones get the watched changes.
+      final stats = b.build(changedPaths: fresh ? null : changed);
       summary = stats.toString();
       // Same text as `ngx build` prints, parsed by parseNgxOutput.
       output = stats.diagnostics.map((d) => '$d\n').join();

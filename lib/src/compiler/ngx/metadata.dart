@@ -46,6 +46,52 @@ class NgxDiagnostic {
 
 enum InputKind { field, setter, signal, model }
 
+/// Kinds of Angular template guards (`TemplateGuardMeta.type`).
+enum TemplateGuardKind {
+  /// `ngTemplateGuard_x = 'binding'`: the bound expression itself narrows
+  /// the template (NgIf: rendered only while the expression is truthy).
+  binding,
+
+  /// `ngTemplateGuard_x(dir, value)`: the guard's return type is the type
+  /// the bound expression has in the template (TypeScript's `value is X`).
+  invocation,
+}
+
+/// A directive's `static ngTemplateContextGuard(dir, ctx)`: its return type
+/// is the type of the context of the `<ng-template>` the directive is on
+/// (TypeScript's `ctx is NgForOfContext<T>` type predicate). Generated views
+/// call it with the directive instance and the view's context, and read the
+/// template variables from the result.
+class ContextGuardMeta {
+  ContextGuardMeta(this.returnType, this.nonNullMembers);
+
+  /// Return type source text (in the directive library's scope).
+  final String? returnType;
+
+  /// Members of the context type declared `NonNullInTemplate<X>`, non-null
+  /// while the template renders (Angular's `Exclude<T, null | ...>` in
+  /// NgIf's guard): generated views read them with `!`.
+  final Set<String> nonNullMembers;
+}
+
+/// One parameter of a directive's type constructor.
+class TypeCtorInput {
+  TypeCtorInput(this.input, this.type, {this.boundType});
+  final InputMeta input;
+
+  /// The input's write type (mentions type parameters of the class).
+  final String type;
+
+  /// For an input typed by a type parameter whose bound mentions other type
+  /// parameters: that bound (nullable). The same expression is given as a
+  /// second witness of this type so the other parameters are inferred.
+  final String? boundType;
+
+  /// Name of the type constructor parameter.
+  String get parameter => input.classPropertyName;
+  String get boundParameter => '${input.classPropertyName}\$bound';
+}
+
 class InputMeta {
   InputMeta({
     required this.classPropertyName,
@@ -218,6 +264,92 @@ class DirectiveMeta extends ClassMeta {
   /// optional `ɵngControlUpdate`).
   bool hasControlUpdate = false;
 
+  /// The directive's `static ngTemplateContextGuard` (Angular's
+  /// `hasNgTemplateContextGuard`), or null. Generated views read the
+  /// variables of the `<ng-template>` the directive is on through it, typed.
+  ContextGuardMeta? contextGuard;
+
+  /// Template guards (Angular's `ngTemplateGuards`): input binding name →
+  /// kind, from `static const ngTemplateGuard_<input> = 'binding';` or a
+  /// `static ngTemplateGuard_<input>(dir, value)` method.
+  final Map<String, TemplateGuardKind> templateGuards = {};
+
+  /// Inputs whose write type mentions a type parameter of the class, with
+  /// that type (source text in the directive library's scope): the
+  /// parameters of the directive's type constructor (Angular's inline type
+  /// constructor, `TcbDirectiveCtorOp`). Empty for non-generic classes.
+  late final List<TypeCtorInput> typeCtorInputs = _typeCtorInputs();
+
+  /// Whether generated views infer the type arguments of this generic class
+  /// from the inputs bound on each element (see [typeCtorInputs]).
+  bool get hasTypeCtor => typeCtorInputs.isNotEmpty;
+
+  List<TypeCtorInput> _typeCtorInputs() {
+    final params = parseTypeParameters(classInfo.typeParameters);
+    if (params == null || params.isEmpty) return const [];
+    final names = {for (final p in params) p.name};
+    final bounds = {for (final p in params) p.name: p.bound};
+    final out = <TypeCtorInput>[];
+    final seen = <String>{};
+    for (final i in inputs) {
+      if (!seen.add(i.classPropertyName)) continue;
+      final type = inputWriteType(i);
+      if (type == null || !mentionsTypeParameter(type, names)) continue;
+      // Dart 3.6 does not infer a type parameter from the bound of another
+      // one (`inference-using-bounds` is Dart 3.7), as TypeScript does from
+      // Angular's `U & NgIterable<T>`: an input typed by a type parameter
+      // whose bound mentions other parameters also constrains them through
+      // that bound.
+      var param = type.trim();
+      final nullable = param.endsWith('?');
+      if (nullable) param = param.substring(0, param.length - 1).trim();
+      final bound = bounds[param];
+      out.add(
+          TypeCtorInput(i, type, boundType: bound != null && mentionsTypeParameter(bound, names) ? '$bound?' : null));
+    }
+    return out;
+  }
+
+  /// The type a binding writes to input [i] (source text in the scope of
+  /// the declaring library), or null when unknown: the field type, the
+  /// setter parameter type, the value type of a signal input or model, or
+  /// the transform's input type.
+  String? inputWriteType(InputMeta i) {
+    if (i.isSignal) {
+      if (i.transformSource != null) return i.transformInputType;
+      if (i.type != null) return i.type;
+      // `final x = input<T>(...)` without type arguments: the declared
+      // `InputSignal<T>` / `InputSignalWithTransform<T, W>` / `ModelSignal<T>`.
+      for (final f in classInfo.fields) {
+        if (f.name != i.classPropertyName || f.isStatic) continue;
+        final declared = f.type;
+        if (declared == null) return null;
+        final lt = declared.indexOf('<');
+        if (lt < 0 || !declared.trimRight().endsWith('>')) return null;
+        final base = declared.substring(0, lt).split('.').last.trim();
+        final args = splitTypeArguments(declared.substring(lt + 1, declared.trimRight().length - 1));
+        if (base == 'InputSignalWithTransform') return args.length == 2 ? args[1] : null;
+        if (base == 'InputSignal' || base == 'ModelSignal') return args.length == 1 ? args.first : null;
+        return null;
+      }
+      return null;
+    }
+    // TODO(typed-templates): the parameter type of a decorator `transform`
+    // function (Angular types such inputs by the transform's parameter).
+    if (i.transformSource != null) return null;
+    if (i.type != null) return i.type;
+    // Decorator-level `inputs: [...]`: the member's declared type.
+    for (final f in classInfo.fields) {
+      if (f.name == i.classPropertyName && !f.isStatic) return f.type;
+    }
+    for (final m in classInfo.methods) {
+      if (m.name == i.classPropertyName && !m.isStatic && m.isSetter && m.parameters.isNotEmpty) {
+        return m.parameters.first.type;
+      }
+    }
+    return null;
+  }
+
   InputMeta? inputByBinding(String name) {
     for (final i in inputs) {
       if (i.bindingPropertyName == name) return i;
@@ -246,6 +378,10 @@ class ComponentMeta extends DirectiveMeta {
   int? templateOffset;
   String? templateUrl;
   final List<String> styles = [];
+
+  /// Offset of the string literal of each of [styles] in the Dart source
+  /// (for mapping stylesheet diagnostics back).
+  final List<int> styleOffsets = [];
   final List<String> styleUrls = [];
   List<ConstExpr> imports = const [];
   String? viewProvidersSource;
@@ -438,7 +574,15 @@ class MetadataExtractor {
     }
     m.styles.addAll(_stringList(lib, args?.named['styles'], meta, 'styles'));
     final styleSingle = args?.named['styles'];
-    if (styleSingle is StringLiteral) m.styles.add(styleSingle.value);
+    if (styleSingle is ListLiteral) {
+      for (final el in styleSingle.elements) {
+        if (el is StringLiteral && !el.isInterpolated) m.styleOffsets.add(el.offset);
+      }
+    }
+    if (styleSingle is StringLiteral) {
+      m.styles.add(styleSingle.value);
+      m.styleOffsets.add(styleSingle.offset);
+    }
     m.styleUrls.addAll(_stringList(lib, args?.named['styleUrls'], meta, 'styleUrls'));
     final styleUrl = _namedString(args, 'styleUrl');
     if (styleUrl != null) m.styleUrls.add(styleUrl);
@@ -505,6 +649,8 @@ class MetadataExtractor {
       }
     }
 
+    _templateGuards(lib, c, m);
+
     // Decorator-level inputs/outputs: ['name', 'name: alias'].
     for (final s in _stringList(lib, args?.named['inputs'], meta, 'inputs')) {
       final (prop, alias) = _splitBinding(s);
@@ -530,6 +676,57 @@ class MetadataExtractor {
     _members(lib, c, m, meta);
     m.deps = _deps(lib, c, meta);
     return m;
+  }
+
+  /// Port of ngtsc's `extractDirectiveGuards`: `ngTemplateContextGuard`
+  /// and `ngTemplateGuard_<input>` static members.
+  void _templateGuards(LibraryNode lib, DartClassInfo c, DirectiveMeta m) {
+    const prefix = 'ngTemplateGuard_';
+    for (final mt in c.methods) {
+      if (!mt.isStatic) continue;
+      if (mt.name == 'ngTemplateContextGuard' && mt.kind == DartMethodKind.method) {
+        m.contextGuard = ContextGuardMeta(mt.returnType, _nonNullContextMembers(lib, mt.returnType));
+      } else if (mt.name.startsWith(prefix) && mt.name.length > prefix.length) {
+        final input = mt.name.substring(prefix.length);
+        if (mt.kind == DartMethodKind.method) {
+          m.templateGuards[input] = TemplateGuardKind.invocation;
+        } else if (mt.isGetter) {
+          // `static String get ngTemplateGuard_x => 'binding';`
+          m.templateGuards[input] = TemplateGuardKind.binding;
+        }
+      }
+    }
+    for (final f in c.fields) {
+      if (!f.isStatic || !f.name.startsWith(prefix) || f.name.length == prefix.length) continue;
+      final init = f.initializerExpression;
+      if (init is StringLiteral && init.value == 'binding') {
+        m.templateGuards[f.name.substring(prefix.length)] = TemplateGuardKind.binding;
+      }
+    }
+  }
+
+  /// Members of the class-like type [type] (written in [lib]) declared with
+  /// the `NonNullInTemplate<X>` marker type.
+  Set<String> _nonNullContextMembers(LibraryNode lib, String? type) {
+    if (type == null) return const {};
+    var name = type.trim();
+    if (name.endsWith('?')) name = name.substring(0, name.length - 1);
+    final lt = name.indexOf('<');
+    if (lt >= 0) name = name.substring(0, lt);
+    final dot = name.indexOf('.');
+    final decl = dot < 0
+        ? program.resolve(lib, name.trim())
+        : program.resolve(lib, name.substring(dot + 1).trim(), prefix: name.substring(0, dot).trim());
+    final info = decl?.classInfo;
+    if (info == null) return const {};
+    // TODO(typed-templates): members inherited by the context type.
+    bool marked(String? t) => t != null && RegExp(r'^(?:[A-Za-z_$][\w$]*\.)?NonNullInTemplate\s*<').hasMatch(t.trim());
+    return {
+      for (final f in info.fields)
+        if (!f.isStatic && marked(f.type)) f.name,
+      for (final g in info.methods)
+        if (!g.isStatic && g.isGetter && marked(g.returnType)) g.name,
+    };
   }
 
   static (String, String) _splitBinding(String s) {
@@ -836,28 +1033,11 @@ class MetadataExtractor {
 /// bounds are replaced by their instantiation, and parameters in a bound
 /// cycle (`T extends Comparable<T>`) by `dynamic`.
 String? instantiateToBounds(String? typeParameters) {
-  if (typeParameters == null) return null;
-  final inner = typeParameters.trim();
-  final body = inner.substring(1, inner.length - 1);
-  final params = <(String, String?)>[];
-  for (var part in _splitTopLevel(body)) {
-    part = part.trim();
-    // Metadata on type parameters (`@A() T`) has no effect on the type.
-    while (part.startsWith('@')) {
-      var i = 1;
-      while (i < part.length && RegExp(r'[\w$.]').hasMatch(part[i])) {
-        i++;
-      }
-      if (i < part.length && part[i] == '(') i = _closing(part, i) + 1;
-      part = part.substring(i).trim();
-    }
-    final m = RegExp(r'^(?:(?:in|out|inout)\s+)?([A-Za-z_$][\w$]*)(?:\s+extends\s+([\s\S]+))?$').firstMatch(part);
-    if (m == null) return null;
-    params.add((m.group(1)!, m.group(2)?.trim()));
-  }
-  final names = [for (final p in params) p.$1];
+  final params = parseTypeParameters(typeParameters);
+  if (params == null) return null;
+  final names = [for (final p in params) p.name];
   final pattern = RegExp('(?<![\\w\$.])(${names.map(RegExp.escape).join('|')})(?![\\w\$])');
-  final values = <String, String>{for (final p in params) p.$1: p.$2 ?? 'dynamic'};
+  final values = <String, String>{for (final p in params) p.name: p.bound ?? 'dynamic'};
   bool refersToParams(String text) => pattern.hasMatch(text);
   // Resolve parameters whose bounds refer only to resolved ones; what is left
   // is a cycle, whose references become `dynamic`.
@@ -882,6 +1062,48 @@ String? instantiateToBounds(String? typeParameters) {
   }
   return '<${names.map((n) => values[n]).join(', ')}>';
 }
+
+/// The parameters of a type parameter list (`<T extends B, ...>`, source
+/// text): names and bounds (source text), or null when the list can't be
+/// split.
+List<({String name, String? bound})>? parseTypeParameters(String? typeParameters) {
+  if (typeParameters == null) return null;
+  final inner = typeParameters.trim();
+  if (!inner.startsWith('<') || !inner.endsWith('>')) return null;
+  final body = inner.substring(1, inner.length - 1);
+  final params = <({String name, String? bound})>[];
+  for (var part in _splitTopLevel(body)) {
+    part = part.trim();
+    // Metadata on type parameters (`@A() T`) has no effect on the type.
+    while (part.startsWith('@')) {
+      var i = 1;
+      while (i < part.length && RegExp(r'[\w$.]').hasMatch(part[i])) {
+        i++;
+      }
+      if (i < part.length && part[i] == '(') i = _closing(part, i) + 1;
+      part = part.substring(i).trim();
+    }
+    final m = RegExp(r'^(?:(?:in|out|inout)\s+)?([A-Za-z_$][\w$]*)(?:\s+extends\s+([\s\S]+))?$').firstMatch(part);
+    if (m == null) return null;
+    params.add((name: m.group(1)!, bound: m.group(2)?.trim()));
+  }
+  return params;
+}
+
+/// Whether the type [text] (source) names one of [typeParameters].
+bool mentionsTypeParameter(String text, Set<String> typeParameters) {
+  for (final m in RegExp(r'(?<![\w$.])[A-Za-z_$][\w$]*').allMatches(text)) {
+    if (typeParameters.contains(m.group(0))) return true;
+  }
+  return false;
+}
+
+/// Splits the inside of a type argument list (`A, B<C, D>`) at top-level
+/// commas.
+List<String> splitTypeArguments(String text) => [
+      for (final p in _splitTopLevel(text))
+        if (p.trim().isNotEmpty) p.trim(),
+    ];
 
 List<String> _splitTopLevel(String text) {
   final parts = <String>[];

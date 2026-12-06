@@ -16,6 +16,10 @@ Options:
   --ref <ref>       Git branch, tag or commit (with --git).
   --dir <dir>       Parent directory (default: current directory).
   --force           Write into an existing non-empty directory.
+  --style <css|scss|sass>
+                    Stylesheet language (default: css). With scss or sass the
+                    app uses web/styles.<ext> and lib/app.<ext>, and ngx.json
+                    sets inlineStyleLanguage (like `ng new --style`).
   --no-pub          Do not run `dart pub get`.
 ''';
 
@@ -30,7 +34,16 @@ const Set<String> _reserved = {
 };
 
 class NewProjectOptions {
-  NewProjectOptions({required this.name, this.path, this.git, this.ref, this.parent = '.', this.force = false, this.pubGet = true});
+  NewProjectOptions(
+      {required this.name,
+      this.path,
+      this.git,
+      this.ref,
+      this.parent = '.',
+      this.force = false,
+      this.pubGet = true,
+      this.style = 'css'})
+      : assert(style == 'css' || style == 'scss' || style == 'sass');
   final String name;
   final String? path;
   final String? git;
@@ -38,6 +51,9 @@ class NewProjectOptions {
   final String parent;
   final bool force;
   final bool pubGet;
+
+  /// Stylesheet language: `css`, `scss` or `sass`.
+  final String style;
 }
 
 Future<int> runNew(List<String> args) async {
@@ -48,6 +64,7 @@ Future<int> runNew(List<String> args) async {
   var parent = '.';
   var force = false;
   var pub = true;
+  var style = 'css';
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String value() {
@@ -69,6 +86,11 @@ Future<int> runNew(List<String> args) async {
           force = true;
         case '--no-pub':
           pub = false;
+        case '--style':
+          style = value();
+          if (style != 'css' && style != 'scss' && style != 'sass') {
+            throw FormatException('--style must be css, scss or sass, got "$style".');
+          }
         case '-h':
         case '--help':
           stdout.write(newUsage);
@@ -101,7 +123,8 @@ Future<int> runNew(List<String> args) async {
     }
   }
   try {
-    final dir = createProject(NewProjectOptions(name: name, path: path, git: git, ref: ref, parent: parent, force: force, pubGet: pub));
+    final dir = createProject(NewProjectOptions(
+        name: name, path: path, git: git, ref: ref, parent: parent, force: force, pubGet: pub, style: style));
     stdout.writeln('ngx new: created ${dir.path}');
     if (pub) {
       stdout.writeln('ngx new: running dart pub get...');
@@ -159,6 +182,8 @@ Directory createProject(NewProjectOptions o) {
     final p = toPosixPath(absolutePath(o.path!));
     dependency = '  ngx_next:\n    path: ${_yamlString(p)}';
   }
+  final style = o.style;
+  final sass = style != 'css';
   final files = <String, String>{
     'pubspec.yaml': '''
 name: $name
@@ -177,6 +202,12 @@ $dependency
 .dart_tool/
 build/
 *.ngx.dart
+${sass ? '# Compiled by ngx build from web/styles.$style\nweb/styles.css\n' : ''}''',
+    if (sass)
+      'ngx.json': '''
+{
+  "inlineStyleLanguage": "$style"
+}
 ''',
     'analysis_options.yaml': '''
 analyzer:
@@ -198,11 +229,46 @@ analyzer:
 </body>
 </html>
 ''',
-    'web/styles.css': '''
+    if (style == 'css')
+      'web/styles.css': '''
 body {
   font-family: system-ui, sans-serif;
   margin: 2rem;
 }
+''',
+    if (style == 'scss')
+      'web/styles.scss': '''
+// Global styles, compiled to styles.css (linked by index.html).
+\$font-stack: system-ui, sans-serif;
+
+body {
+  font-family: \$font-stack;
+  margin: 2rem;
+}
+''',
+    if (style == 'sass')
+      'web/styles.sass': '''
+// Global styles, compiled to styles.css (linked by index.html).
+\$font-stack: system-ui, sans-serif
+
+body
+  font-family: \$font-stack
+  margin: 2rem
+''',
+    if (style == 'scss')
+      'lib/app.scss': '''
+\$brand: #c3002f;
+
+h1 {
+  color: \$brand;
+}
+''',
+    if (style == 'sass')
+      'lib/app.sass': '''
+\$brand: #c3002f
+
+h1
+  color: \$brand
 ''',
     'web/main.dart': '''
 import 'package:ngx_next/browser.dart';
@@ -219,7 +285,7 @@ import 'package:ngx_next/core.dart';
     <h1>{{ title }}</h1>
     <button (click)="increment()">Clicked {{ count() }} times</button>
   \'\'\',
-  styles: ['h1 { color: #c3002f; }'],
+  ${sass ? "styleUrl: 'app.$style'," : "styles: ['h1 { color: #c3002f; }'],"}
 )
 class App {
   final title = 'Welcome to $name!';

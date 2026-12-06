@@ -207,6 +207,13 @@ Object? twoWayValue(Object? value) => value is WritableSignal<Object?> ? value()
 @pragma('dart2js:prefer-inline')
 T typedValue<T>(Object? value) => value as T;
 
+/// [instance] typed by [factory], the factory that created it (a generic
+/// component's type constructor result): generated views keep the instance
+/// with its inferred type arguments.
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+T typedInstance<T>(Object? instance, T Function() factory) => instance as T;
+
 /// Port of `ɵɵtwoWayBindingSet`: writes [value] into [target] when it is a
 /// writable signal and returns true; otherwise generated code assigns.
 bool twoWaySet(Object? target, Object? value) {
@@ -235,8 +242,10 @@ void preventDefaultIfFalse(DomEvent event, dynamic Function() handler) {
 /// Reads a `let-x="name"` variable from an `<ng-template>` context: Angular
 /// contexts are objects (e.g. `NgForOfContext`) or object literals (maps in
 /// Dart, e.g. `[ngTemplateOutletContext]="{$implicit: x}"`).
-// TODO(typed-template-context): type contexts from the structural
-// directive (Angular's `ngTemplateContextGuard`) instead of dynamic reads.
+///
+/// Templates whose structural directive declares a context guard
+/// (`ngTemplateContextGuard`) read their variables typed, through the guard;
+/// this dynamic read is for the others (Angular types them `any`).
 Object? contextRead(Object? context, String name, Object? Function(dynamic context) read) {
   if (context == null) return null;
   if (context is Map<Object?, Object?>) return context[name];

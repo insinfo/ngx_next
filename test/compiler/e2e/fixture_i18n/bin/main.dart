@@ -21,6 +21,12 @@ class NoTriggers extends DeferTriggers {
   void Function() onViewport(Object element, void Function() callback, Map<String, Object?>? options) => () {};
 }
 
+/// Records errors (`@boundary` blocks report the errors they catch).
+class QuietErrorHandler extends ErrorHandler {
+  @override
+  void handleError(Object error, [StackTrace? stackTrace]) {}
+}
+
 String body(SDocument doc) => doc.body.outerHtml
     .replaceAll('<!---->', '')
     .replaceAll(RegExp(r' _ng(host|content)-[\w-]+=""'), '');
@@ -43,7 +49,11 @@ Future<void> main(List<String> args) async {
     renderer: ServerRenderer(doc),
     platformId: 'browser',
     document: doc,
-    providers: [ValueProvider(DeferTriggers, NoTriggers()), ...provideServerSanitization()],
+    providers: [
+      ValueProvider(DeferTriggers, NoTriggers()),
+      ValueProvider(ErrorHandler, QuietErrorHandler()),
+      ...provideServerSanitization(),
+    ],
   );
   final ref = app.bootstrap(AppNgDef);
   await app.whenStable();
