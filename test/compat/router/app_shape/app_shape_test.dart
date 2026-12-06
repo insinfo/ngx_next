@@ -170,10 +170,22 @@ void main() {
       expect(classesOf(homeLink), {'active'});
       expect(classesOf(processoLink), isEmpty);
 
-      // A modified click is left to the browser (new tab).
-      final defaultAllowed = dispatchEvent(homeLink, 'click', ctrlKey: true);
+      // A modified click is left to the browser (new tab). In a browser the
+      // default action of a click dispatched on an anchor is a real
+      // navigation, which would unload the test page: a listener added after
+      // RouterLink's records whether RouterLink prevented it, then prevents
+      // it itself.
+      bool? preventedByRouterLink;
+      final unlisten = fixture.fixture.componentRef.injector
+          .get<Renderer>(Renderer)
+          .listen(homeLink, 'click', (event) {
+        preventedByRouterLink = event.defaultPrevented;
+        event.preventDefault();
+      });
+      dispatchEvent(homeLink, 'click', ctrlKey: true);
+      unlisten();
       await fixture.update();
-      expect(defaultAllowed, isTrue);
+      expect(preventedByRouterLink, isFalse);
       expect(locationStrategy.path(), '/restrito/home');
     });
 
@@ -260,7 +272,9 @@ void main() {
     });
   });
 
-  group('server rendering', () {
+  // Server rendering: renderApplication runs on the server platform (the
+  // Dart VM), as in production.
+  group('server rendering', testOn: 'vm', () {
     const document = '<!doctype html><html><head><base href="/"></head><body><app></app></body></html>';
 
     Future<String> render(String url, {bool authenticated = true}) => renderApplication(
