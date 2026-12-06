@@ -1,6 +1,7 @@
 // Helpers shared by the server annotation and the browser hydration of
 // views in containers (Angular's views.ts and parts of annotate.ts).
 import '../defer/defer.dart' show DeferBlock;
+import '../view/boundary.dart' show BoundaryContainer;
 import '../view/control_flow.dart';
 import '../view/view.dart';
 import 'dom.dart';
@@ -13,6 +14,7 @@ import 'interfaces.dart';
 String? hydrationTemplateKey(ViewContainer container, View view, String? Function(TemplateRef<Object?> ref) templateId) {
   if (view is ComponentHostView) return '$componentTemplateIdPrefix${view.ref.def.id}';
   if (container is ConditionalContainer) return 'b${container.activeBranch}';
+  if (container is BoundaryContainer) return 'b${container.activeBranch}';
   if (container is RepeaterContainer<Object?>) return 'f';
   if (container is DeferBlock) {
     final state = container.state;
@@ -73,6 +75,4 @@ Set<Object>? projectedNodesOf(
 }
 
 /// The native root nodes of [view], in DOM order.
-List<Object> nativeRootNodes(View view) => [
-      for (final n in view.rootNodes) ...collectNativeNodes(n),
-    ];
+List<Object> nativeRootNodes(View view) => viewNativeNodes(view).toList();

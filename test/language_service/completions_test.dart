@@ -75,6 +75,17 @@ class App {
     expect(f.textAt('lib/app.dart', name.replacementRange!), 'n');
   });
 
+  test('members of a template variable typed by the context guard', () {
+    f.edit(
+        'lib/app.dart',
+        "import 'package:ngx_next/common.dart';\n${f.texts['lib/app.dart']!}"
+            .replaceFirst('imports: [Counter,', 'imports: [NgForOf, Counter,'));
+    final items = complete('<p *ngFor="let h of heroes; let i = index">{{ h.n¦ }}</p>');
+    expect(labels(items), containsAll(['name', 'id', 'greet']));
+    final variable = complete('<p *ngFor="let h of heroes; let i = index">{{ ¦ }}</p>').firstWhere((i) => i.label == 'h');
+    expect(variable.detail, contains('Hero'));
+  });
+
   test('nullable receivers complete with ?.', () {
     final items = complete('{{ selected.¦ }}');
     final name = items.firstWhere((i) => i.label == 'name');

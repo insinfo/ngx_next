@@ -1,7 +1,11 @@
 import 'dart:io';
 
+import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
+import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:test/test.dart';
+
+import '../compiler/e2e/fixture_support.dart';
 
 void main() {
   late Directory parent;
@@ -60,5 +64,35 @@ void main() {
     createProject(NewProjectOptions(name: 'dup', path: '/x', parent: parent.path));
     expect(() => createProject(NewProjectOptions(name: 'dup', path: '/x', parent: parent.path)), throwsArgumentError);
     createProject(NewProjectOptions(name: 'dup', path: '/x', parent: parent.path, force: true));
+  });
+
+  for (final style in ['scss', 'sass']) {
+    test('--style=$style: Sass component and global styles, inlineStyleLanguage, builds cleanly', () {
+      final dir = createProject(NewProjectOptions(name: 'fixture', path: '/x', parent: parent.path, style: style));
+      String read(String p) => File('${dir.path}/$p').readAsStringSync();
+      expect(read('lib/app.dart'), contains("styleUrl: 'app.$style',"));
+      expect(File('${dir.path}/web/styles.css').existsSync(), isFalse);
+      expect(read('web/index.html'), contains('href="styles.css"'));
+      expect(read('.gitignore'), contains('web/styles.css'));
+      expect(loadStyleOptions(dir.path).inlineStyleLanguage.name, style);
+      // Build the generated app (against this ngx_next).
+      final files = {
+        for (final f in dir.listSync(recursive: true).whereType<File>())
+          f.path.substring(dir.path.length + 1): f.readAsStringSync(),
+      };
+      final pkg = setUpPackage(files);
+      addTearDown(() => pkg.deleteSync(recursive: true));
+      final stats = Builder(BuildOptions(root: pkg, styles: loadStyleOptions(pkg.path), printDiagnostics: false)).build();
+      expect([...stats.diagnostics, ...stats.styleDiagnostics], isEmpty);
+      expect(File('${pkg.path}/lib/app.ngx.dart').readAsStringSync(), contains('color: #c3002f;'));
+      expect(File('${pkg.path}/web/styles.css').readAsStringSync(), contains('font-family: system-ui, sans-serif;'));
+    });
+  }
+
+  test('--style=css keeps CSS', () {
+    final dir = createProject(NewProjectOptions(name: 'plain', path: '/x', parent: parent.path));
+    expect(File('${dir.path}/web/styles.css').existsSync(), isTrue);
+    expect(File('${dir.path}/ngx.json').existsSync(), isFalse);
+    expect(File('${dir.path}/lib/app.dart').readAsStringSync(), contains("styles: ['h1 { color: #c3002f; }'],"));
   });
 }

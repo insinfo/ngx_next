@@ -40,10 +40,9 @@ class ListComponent {
 
   void add(String title) => tasks.add(Task(tasks.length + 1, title));
 
-  // TODO(compiler): `(int index, Task task)` once generic directives get
-  // their type arguments inferred from the bound inputs (Angular's TCB
-  // infers `NgForOf<T>` from `ngForOf`); they are instantiated to bounds.
-  Object? trackById(int index, Object? task) => (task as Task).id;
+  // `NgForOf<Task, List<Task>>` is inferred from `ngForOf` (Angular's type
+  // constructor), so the trackBy function is typed by the item type.
+  Object? trackById(int index, Task task) => task.id;
 }
 """;
 
