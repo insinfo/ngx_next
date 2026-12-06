@@ -154,7 +154,7 @@ void main() {
       expect(compiler.generation, greaterThan(1));
     });
 
-    test('a template change triggers a full ngx build', () async {
+    test('a template change triggers an incremental ngx build', () async {
       await startServer();
       final sse = await SseListener.connect(url);
       addTearDown(sse.close);
@@ -162,7 +162,7 @@ void main() {
       build.next = BuildStepResult(changedOutputs: {p('lib/a.ngx.dart')});
       await server.onChanges({p('lib/a.html')});
       await sse.next('reload');
-      expect(build.calls.last, isNull);
+      expect(build.calls.last, {p('lib/a.html')});
       expect(compiler.recompiles.last, {p('lib/a.ngx.dart')});
     });
 
@@ -177,7 +177,7 @@ void main() {
       expect((css.json as Map)['version'], 1);
       // ngx build still runs (a component could use the file), but nothing
       // was regenerated, so there is no recompile and no reload.
-      expect(build.calls.last, isNull);
+      expect(build.calls.last, {p('web/styles.css')});
       expect(compiler.recompiles, isEmpty);
       expect(sse.events.where((e) => e.name == 'reload'), isEmpty);
       await server.onChanges({p('web/nested/theme.css')});

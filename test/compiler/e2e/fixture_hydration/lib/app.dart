@@ -30,6 +30,13 @@ class Skip {
   int n = 0;
 }
 
+/// Uses an i18n block: rendered from scratch in the browser (no i18n
+/// hydration support).
+@Component(selector: 'i18n-cmp', template: '<p class="i18n" i18n>Hi {{ name }}!</p>')
+class I18nCmp {
+  String name = 'ngx';
+}
+
 @Component(selector: 'dyn-cmp', template: '<em class="dyn">dyn</em>')
 class Dyn {}
 
@@ -63,7 +70,7 @@ class Show {
 
 @Component(
   selector: 'app-root',
-  imports: [Child, Slots, Only, Skip, VcrHost, Show, NgTemplateOutlet],
+  imports: [Child, Slots, Only, Skip, I18nCmp, VcrHost, Show, NgTemplateOutlet],
   template: '''
 <h1 id="title" [title]="name">Hello {{ name }}!</h1>
 <p id="texts">{{ empty }}<ng-container>{{ a }}</ng-container>x<ng-container>y</ng-container>{{ b }}</p>
@@ -78,6 +85,7 @@ class Show {
 <div id="outlet"><ng-container *ngTemplateOutlet="tpl"></ng-container></div>
 <div id="show"><p *xShow="flag()" id="shown">shown</p></div>
 <skip-cmp ngSkipHydration [n]="3"></skip-cmp>
+<i18n-cmp></i18n-cmp>
 <div id="vcr" vcrHost></div>
 <button id="btn" (click)="clicks = clicks + 1">clicks {{ clicks }}</button>
 <section id="nested">@for (row of rows; track row) {<div class="row">@for (c of row; track c) {<span>{{ c }}</span>}</div>}</section>

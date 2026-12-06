@@ -66,6 +66,8 @@ void main() {
       expect(html, contains('"__nghData__":['));
       // Skipped components are not annotated, nor their content.
       expect(html, contains('<skip-cmp ngskiphydration=""><span class="skip">skip 3</span></skip-cmp>'));
+      // So are components using i18n blocks (no i18n hydration support).
+      expect(html, contains('<i18n-cmp ngskiphydration=""><p class="i18n">Hi ngx!</p></i18n-cmp>'));
       // Consecutive identical @for views are serialized once.
       expect(html, contains('"i":"f","r":1,"x":3'));
     });
@@ -124,7 +126,8 @@ void main() {
     ]);
   });
 
-  test('ngSkipHydration components render from scratch', () => expectChecks(['skip component re-rendered']));
+  test('ngSkipHydration and i18n components render from scratch',
+      () => expectChecks(['skip component re-rendered', 'i18n component re-rendered']));
 
   test('annotations and markers are removed, unclaimed views cleaned up',
       () => expectChecks(['no ngh attribute left', 'no text markers left', 'no dehydrated views left']));
@@ -169,6 +172,6 @@ void main() {
         if (e.value != 'ok') e.key: e.value,
     };
     expect(failed, isEmpty);
-    expect(checks.length, greaterThanOrEqualTo(33));
+    expect(checks.length, greaterThanOrEqualTo(34));
   });
 }

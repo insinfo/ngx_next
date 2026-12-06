@@ -67,4 +67,9 @@ abstract class HydrationHooks {
 
   /// A template listener was registered (event replay).
   void listen(View view, Object target, String eventName, void Function(DomEvent event) listener);
+
+  /// [view] started an i18n block (`ɵɵi18nStart`). Without i18n hydration
+  /// support, the components using i18n blocks are rendered from scratch
+  /// in the browser.
+  void i18nBlockCreated(View view);
 }

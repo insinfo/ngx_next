@@ -94,6 +94,23 @@ class PackageResolver {
     return root.resolve(segments.skip(1).join('/'));
   }
 
+  /// The path of [fileUri] relative to the root directory of the package
+  /// containing it (`test/foo.dart`), or null when it is in no package.
+  /// Used for files outside `lib/`, which have no `package:` URI, so that
+  /// generated code does not embed machine-specific absolute paths.
+  String? packageRelativePath(Uri fileUri) {
+    final s = fileUri.toString();
+    String? best;
+    for (final libDir in _roots.values) {
+      final root = libDir.resolve('..').toString();
+      if (s.startsWith(root)) {
+        final rel = s.substring(root.length);
+        if (best == null || rel.length < best.length) best = rel;
+      }
+    }
+    return best;
+  }
+
   /// file URI → `package:` URI when it lives under a package's lib/.
   Uri canonicalize(Uri fileUri) {
     final s = fileUri.toString();
@@ -130,7 +147,7 @@ class Program {
   /// `file:`). Returns null for `dart:` libraries and missing files.
   LibraryNode? load(Uri uri) {
     if (uri.scheme == 'dart') return null;
-    final canonical = uri.scheme == 'package' ? uri : packages.canonicalize(uri);
+    final canonical = canonicalize(uri);
     if (_libraries.containsKey(canonical)) return _libraries[canonical];
     final fileUri = canonical.scheme == 'package' ? packages.resolve(canonical) : canonical;
     if (fileUri == null) return _libraries[canonical] = null;
@@ -144,15 +161,86 @@ class Program {
     return node;
   }
 
-  /// Replaces the source of a library (watch mode / tests).
+  /// Canonical form of [uri]: `package:` when the file is under a
+  /// package's lib/, otherwise the file URI.
+  Uri canonicalize(Uri uri) => uri.scheme == 'package' || uri.scheme == 'dart' ? uri : packages.canonicalize(uri);
+
+  /// Replaces the source of a library (watch mode / tests). Drops every
+  /// derived namespace; see [invalidateChanged] for a precise invalidation.
   void invalidate(Uri uri) {
-    final canonical = uri.scheme == 'package' ? uri : packages.canonicalize(uri);
-    _libraries.remove(canonical);
+    _libraries.remove(canonicalize(uri));
     // Namespaces depend on other libraries: drop all derived data.
     for (final l in libraries) {
       l._declarations = null;
       l._exportNamespace = null;
     }
+  }
+
+  /// Resource files (templates, stylesheets) read through [readResource]
+  /// while this set is non-null; the incremental builder records them per
+  /// compiled library to know which libraries a resource change affects.
+  Set<String>? resourceReads;
+
+  /// Reads a component resource (templateUrl / styleUrls), recording it in
+  /// [resourceReads].
+  String? readResource(String path) {
+    resourceReads?.add(path);
+    return readFile(path);
+  }
+
+  /// Canonical URIs of the libraries [lib] names in its directives
+  /// (imports, exports and parts, including configurable-import
+  /// alternatives), whether or not they exist: a library that is missing
+  /// now may be created later.
+  Iterable<Uri> directDependencies(LibraryNode lib) sync* {
+    for (final d in lib.info.directives) {
+      if (d.kind == DartDirectiveKind.library || d.kind == DartDirectiveKind.partOf) continue;
+      yield canonicalize(resolveDirective(lib, d.uri));
+      for (final c in d.configurations) {
+        yield canonicalize(resolveDirective(lib, c.uri));
+      }
+    }
+  }
+
+  /// Invalidates the libraries whose sources [changed] (created, edited or
+  /// deleted) and returns every loaded library that can observe the change:
+  /// those reaching a changed library through imports, exports or parts.
+  /// Only their derived namespaces are dropped; the rest of the program
+  /// (and its scanned sources) is kept.
+  ///
+  /// Everything the compiler derives for a library (namespaces, metadata,
+  /// generated code) only depends on the libraries it reaches through its
+  /// directives, so the returned set is exactly what must be recompiled.
+  ///
+  /// TODO(compiler): like ngtsc's semantic dependency graph, skip the
+  /// dependents of a library whose observable shape (declarations, members,
+  /// annotations, directives) did not change, e.g. after an edit inside a
+  /// function body of a library every component imports.
+  Set<Uri> invalidateChanged(Iterable<Uri> changed) {
+    final dependents = <Uri, List<Uri>>{};
+    for (final lib in libraries) {
+      for (final dep in directDependencies(lib)) {
+        (dependents[dep] ??= []).add(lib.uri);
+      }
+    }
+    final affected = <Uri>{};
+    final queue = [for (final u in changed) canonicalize(u)];
+    while (queue.isNotEmpty) {
+      final u = queue.removeLast();
+      if (!affected.add(u)) continue;
+      final ds = dependents[u];
+      if (ds != null) queue.addAll(ds);
+    }
+    for (final u in changed) {
+      _libraries.remove(canonicalize(u));
+    }
+    for (final u in affected) {
+      final l = _libraries[u];
+      if (l == null) continue;
+      l._declarations = null;
+      l._exportNamespace = null;
+    }
+    return affected;
   }
 
   Uri resolveDirective(LibraryNode from, String uri) {
@@ -268,7 +356,7 @@ class Program {
   }
 
   /// Files of the root package that may contain components (lib/, web/, bin/, test/).
-  static List<File> discoverSources(Directory root, {List<String> dirs = const ['lib', 'web', 'bin', 'test', 'example']}) {
+  static List<File> discoverSources(Directory root, {List<String> dirs = const ['lib', 'web', 'bin', 'test', 'example', 'benchmark']}) {
     final out = <File>[];
     for (final d in dirs) {
       final dir = Directory('${root.path}/$d');

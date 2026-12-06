@@ -31,28 +31,26 @@
 //
 // Translation: two modes, chosen per build
 // ----------------------------------------
-// A. Compile-time translation ("inline", the default for production; Angular CLI `localize`).
-//    The translation files of each target locale are loaded once per build
-//    (`loadTranslationBundles`: XLIFF 1.2/2.0, XTB, JSON, ARB detected from content; several files
-//    per locale are merged, earlier files win). While generating a component view for locale L,
-//    the code generator calls `CompileTimeTranslator.translateMessage(message, phExpr)` for every
-//    i18n message and emits the result directly:
-//      * a message without placeholders becomes a plain `const String` (no runtime i18n cost at
-//        all: no `$localize`, no id hashing, no lookup, no message parsing);
-//      * a message with placeholders becomes the translated static parts interleaved with the
-//        (possibly re-ordered / repeated / dropped) placeholder values, i.e. the input of the i18n
-//        runtime instructions (element/ICU/block placeholders) or a string concatenation for
-//        attributes;
-//      * ICU sub-messages are translated the same way; the ICU runtime (lib/src/localize/icu.dart)
-//        only selects cases with the locale plural rules.
-//    One output per locale: `ngx build --localize=fr,de` runs the code generator once per locale
-//    into `build/i18n/<locale>/` (an overlay of the package with the generated `*.ngx.dart` files
-//    for that locale plus a generated entrypoint that registers the locale data and provides
-//    `LOCALE_ID` = L and sets `$localize.locale` = L), and `dart compile js` is run per overlay.
-//    The program scan, metadata extraction, template parsing and i18n meta passes are shared
-//    by all locales (only the final emission is per locale), so N locales cost far less than N
-//    builds. Missing translations follow `missingTranslation` (error | warning | ignore) and fall
-//    back to the source text; placeholder mismatches are errors.
+// Both modes share the same generated view code (lib/src/compiler/codegen/i18n_codegen.dart, a
+// port of the template pipeline i18n phases): each message becomes a static field of the
+// component's root view holding the runtime message string (with Angular's `�#1�` /
+// `�*2:1�` / `�0�` markers, post-processed by `i18nPostprocess`), consumed by the
+// ported i18n runtime (lib/src/core/i18n/i18n.dart: `ɵɵi18nStart/End/Exp/Apply` semantics,
+// translations that move / remove elements, ICU switching with the plural rules of `LOCALE_ID`).
+// A. Compile-time translation ("inline", Angular CLI `localize`).
+//    `ngx build --translation fr=messages.fr.xlf [--missing-translation error|warning|ignore]`
+//    loads the translation files of each target locale once per build (`loadTranslationBundles`:
+//    XLIFF 1.2/2.0, XTB, JSON, ARB detected from content; several files per locale are merged,
+//    earlier files win). The code generator translates every message with
+//    `CompileTimeTranslator.translateMessage` and emits, per message,
+//      `ngx.i18nLocale == 'fr' ? '<translated runtime string>' : ... : <runtime form (B)>`
+//    where `ngx.i18nLocale` is `String.fromEnvironment('ngx.locale')`: compiling with
+//    `-Dngx.locale=fr` folds the selection, so only the French strings are kept (no `$localize`,
+//    no id hashing, no lookup). `$localize.locale` defaults to the same define (plural rules;
+//    the locale data must be registered). `ngx build --localize web/main.dart` then runs
+//    `dart compile js -Dngx.locale=<L>` once per locale into `build/i18n/<L>/` (`--output-path`).
+//    Missing translations follow `missingTranslation` and fall back to the source text;
+//    placeholder mismatches are errors (`BuildStats.translationDiagnostics`).
 // B. Runtime translation (`loadTranslations`, Angular's `@angular/localize/init` mode).
 //    The generated code keeps `$localize(const TemplateStringsArray(cooked, raw), [values])`
 //    calls (cooked/raw strings identical to Angular's tagged templates) and the application calls
@@ -62,11 +60,9 @@
 //    TODO(i18n): emit the precomputed message id next to the parts (ngx-only `$localize` entry
 //    point) so that the runtime does not fingerprint the message on first translation.
 //
-// Build options (to be added to `BuildOptions` by the CLI owner): `sourceLocale` (default
-// 'en-US'), `localize` (list of target locales, or all), `translationFiles` (locale -> paths),
-// `missingTranslation` and `duplicateTranslation` (DiagnosticHandlingStrategy), `i18nMode`
-// (inline | runtime), `enableI18nLegacyMessageIdFormat` (true), `i18nNormalizeLineEndingsInICUs`
-// (false), `preserveSignificantWhitespace` (true).
+// TODO(i18n): build options not ported yet: `sourceLocale`, `duplicateTranslation`,
+// `i18nNormalizeLineEndingsInICUs`; automatic registration of the locale data of each target
+// locale (the Angular CLI imports `@angular/common/locales/global/<L>`).
 // =================================================================================================
 
 export 'compile_time_translation.dart';

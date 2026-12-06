@@ -1230,8 +1230,8 @@ abstract class ComponentView<C> extends View {
   }
 }
 
-/// Port of `collectNativeNodes`: expands a projectable item (a native node or
-/// a [ViewContainer]) into native nodes in DOM order.
+/// Port of `collectNativeNodes`: expands a projectable item (a native node,
+/// a [ViewContainer] or a [DynamicNodeGroup]) into native nodes in DOM order.
 Iterable<Object> collectNativeNodes(Object item) sync* {
   if (item is ViewContainer) {
     for (final v in item.views) {
@@ -1240,9 +1240,19 @@ Iterable<Object> collectNativeNodes(Object item) sync* {
       }
     }
     yield item.anchor;
+  } else if (item is DynamicNodeGroup) {
+    yield* item.nativeNodes;
   } else {
     yield item;
   }
+}
+
+/// A root or projected item whose native nodes change over time, such as an
+/// i18n ICU expression (its active case followed by its anchor). Angular
+/// collects them through `TNodeType.Icu` (`icuContainerIterate`).
+abstract interface class DynamicNodeGroup {
+  /// The current native nodes, in DOM order.
+  Iterable<Object> get nativeNodes;
 }
 
 /// Port of Angular's `ComponentRef`.
@@ -1580,6 +1590,10 @@ class NodeInjector extends Injector {
   /// The providers of the element's component and directives.
   final NodeProviders? _providers;
 
+  /// The tokens of the providers and view providers declared by the
+  /// directives of the element (for `DebugNode.providerTokens`).
+  List<Object> get debugProviderTokens => _providers?.tokens ?? const [];
+
   /// Instances of [_providers], created on first injection (Angular keeps
   /// `NodeInjectorFactory`s in the LView until then).
   List<Object?>? _providerValues;
@@ -1712,7 +1726,7 @@ class NodeInjector extends Injector {
         value = di_profiler.runInInjectorProfilerContext(
             this, _providers.tokens[index], () => _debugCreateProvider(record, index));
       } else {
-        value = _createProvider(record);
+        value = _createProvider(record, index);
       }
       values[index] = value;
       return value;
@@ -1728,12 +1742,23 @@ class NodeInjector extends Injector {
 
   Object? _debugCreateProvider(NodeProviderRecord record, int index) {
     di_profiler.emitInjectorToCreateInstanceEvent(_providers!.tokens[index]);
-    final value = _createProvider(record);
+    final value = _createProvider(record, index);
     di_profiler.emitInstanceCreatedByInjectorEvent(value);
     return value;
   }
 
-  Object? _createProvider(NodeProviderRecord record) {
+  Object? _createProvider(NodeProviderRecord record, int index) {
+    if (ngDevModeEnabled) {
+      // TestBed's `overrideProvider` (Angular patches the provider lists of
+      // the definitions; the provider tables here are shared by every
+      // instance of a template, so the override applies on creation).
+      final override = debugProviderOverrides?[_providers!.tokens[index]];
+      if (override != null) {
+        final value = providerFactory(override)();
+        if (override is ClassProvider && value is OnDestroy) (_providerDestroyables ??= []).add(value);
+        return override.multi ? <Object?>[value] : value;
+      }
+    }
     final multi = record.multi;
     if (multi == null) {
       final value = record.factory!();

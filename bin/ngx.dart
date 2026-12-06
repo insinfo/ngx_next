@@ -1,6 +1,8 @@
 /// The ngx command line tool.
 ///
 ///   ngx build [--root <dir>] [-v]   compile templates into *.ngx.dart files
+///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
+///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes
 ///   ngx clean [--root <dir>]        delete generated *.ngx.dart files
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
@@ -16,6 +18,7 @@ import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
 import 'package:ngx_next/src/cli/serve.dart';
 import 'package:ngx_next/src/language_server/language_server.dart';
+import 'package:ngx_next/src/localize/tools/diagnostics.dart';
 
 const _usage = '''
 Usage: ngx <command> [options]
@@ -33,7 +36,25 @@ Commands:
 Options:
   --root <dir>   Package root (default: current directory).
   -v, --verbose  Verbose output.
+
+i18n (build, watch):
+  --translation <locale>=<file>  Inline the translations of <file> (XLIFF 1.2/2.0, XTB,
+                                 JSON or ARB) for <locale>; repeat for more files/locales.
+                                 Select the locale at compile time with -Dngx.locale=<locale>.
+  --missing-translation <error|warning|ignore>  Report missing translations (default: warning).
+  --localize <entry.dart>        After building, compile <entry.dart> with dart2js once per
+                                 locale into <output-path>/<locale>/ (build only).
+  --output-path <dir>            Output of --localize (default: build/i18n).
 ''';
+
+/// The value of option [name] (`--name value` or `--name=value`), if any.
+List<String> _optionValues(List<String> args, String name) => [
+      for (var i = 0; i < args.length; i++)
+        if (args[i] == name && i + 1 < args.length)
+          args[i + 1]
+        else if (args[i].startsWith('$name='))
+          args[i].substring(name.length + 1),
+    ];
 
 Future<void> main(List<String> args) async {
   if (args.isNotEmpty && args.first == 'extract-i18n') {
@@ -68,13 +89,42 @@ Future<void> main(List<String> args) async {
   if (rootIdx >= 0 && rootIdx + 1 < args.length) root = Directory(args[rootIdx + 1]);
   root = root.absolute;
   final verbose = args.contains('-v') || args.contains('--verbose');
-  final options = BuildOptions(root: root, verbose: verbose);
+  final translations = <String, List<String>>{};
+  for (final t in _optionValues(args, '--translation')) {
+    final eq = t.indexOf('=');
+    if (eq <= 0) {
+      stderr.writeln('ngx: --translation expects <locale>=<file>, got "$t".');
+      exitCode = 64;
+      return;
+    }
+    (translations[t.substring(0, eq)] ??= []).add(t.substring(eq + 1));
+  }
+  final missing = _optionValues(args, '--missing-translation');
+  final missingTranslation = DiagnosticHandlingStrategy.values
+      .where((s) => missing.isNotEmpty && s.name == missing.last)
+      .firstOrNull;
+  if (missing.isNotEmpty && missingTranslation == null) {
+    stderr.writeln('ngx: --missing-translation must be error, warning or ignore.');
+    exitCode = 64;
+    return;
+  }
+  final options = BuildOptions(
+    root: root,
+    verbose: verbose,
+    translations: translations,
+    missingTranslation: missingTranslation ?? DiagnosticHandlingStrategy.warning,
+  );
 
   switch (command) {
     case 'build':
       final stats = Builder(options).build();
       stdout.writeln(stats);
       exitCode = stats.errors > 0 ? 1 : 0;
+      final entry = _optionValues(args, '--localize');
+      if (exitCode == 0 && entry.isNotEmpty) {
+        final out = _optionValues(args, '--output-path');
+        exitCode = await compileLocales(options, entry.last, out.isEmpty ? 'build/i18n' : out.last);
+      }
     case 'watch':
       final builder = Builder(options);
       stdout.writeln(builder.build());

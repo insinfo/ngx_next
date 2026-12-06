@@ -119,6 +119,17 @@ class NgxCompiler {
     program.invalidate(uri);
   }
 
+  /// Invalidates the libraries whose sources [changed] and returns the
+  /// libraries whose generated code may differ (see
+  /// [Program.invalidateChanged]); metadata of the others stays cached.
+  Set<Uri> invalidateChanged(Iterable<Uri> changed) {
+    final affected = program.invalidateChanged(changed);
+    for (final u in affected) {
+      _metaCache.remove(u);
+    }
+    return affected;
+  }
+
   /// Compiles [lib] into its generated library, or returns null when it
   /// has nothing annotated.
   GeneratedFile? compileLibrary(LibraryNode lib, CompileResult result) {
@@ -403,8 +414,13 @@ class _LibraryEmitter {
   void _emitDebugInfo(DirectiveMeta m, CodeWriter w) {
     final unit = m.sourceUnit;
     final line = '\n'.allMatches(unit.source.substring(0, m.classInfo.nameOffset)).length + 1;
+    // `package:` URIs for lib/; files elsewhere (test/, benchmark/, bin/)
+    // are relative to their package root: no absolute local paths.
+    final filePath = unit.uri.scheme == 'file'
+        ? program.packages.packageRelativePath(unit.uri) ?? unit.uri.pathSegments.last
+        : unit.uri.toString();
     w.line('const _${m.name}\$debugInfo = ngx.ClassDebugInfo(className: ${_str(m.name)}, '
-        'filePath: ${_str(unit.uri.toString())}, lineNumber: $line, properties: _${m.name}\$debugProps);');
+        'filePath: ${_str(filePath)}, lineNumber: $line, properties: _${m.name}\$debugProps);');
     final props = <String, ({bool read, bool write, bool getter})>{};
     void addClass(LibraryNode from, DartClassInfo info, Set<DartClassInfo> seen) {
       if (!seen.add(info)) return;
@@ -545,6 +561,7 @@ class _LibraryEmitter {
   /// and pipes (Angular's standalone scope reader).
   CompilationScope _resolveScope(ComponentMeta m) {
     final scope = CompilationScope();
+    final included = <DirectiveMeta>{m};
     late void Function(LibraryNode unit, ConstExpr e, ConstExpr at) addElement;
 
     void addDecl(Declaration decl, ConstExpr at) {
@@ -556,7 +573,11 @@ class _LibraryEmitter {
       var found = false;
       for (final d in declMeta.directives) {
         if (d.name == decl.name) {
-          scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp));
+          // A directive imported more than once (itself, or through two
+          // lists) is in the scope once, as Angular deduplicates imports.
+          if (included.add(d)) {
+            scope.directives.add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp));
+          }
           found = true;
         }
       }
