@@ -1,10 +1,11 @@
 /// The ngx command line tool.
 ///
-///   ngx build [--root <dir>] [-v]   compile templates into *.ngx.dart files
+///   ngx build [--root <dir>] [-v] [--no-cache]  compile templates into *.ngx.dart files
+///     [--inline-style-language css|scss|sass] [--style-include-path <dir>]...
 ///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
 ///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes
-///   ngx clean [--root <dir>]        delete generated *.ngx.dart files
+///   ngx clean [--root <dir>]        delete generated *.ngx.dart files and the build cache
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
 ///   ngx new <name> [options]        create an app (ngx new --help)
@@ -13,10 +14,13 @@
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
+import 'package:ngx_next/src/cli/global_styles.dart' show isGeneratedCss;
 import 'package:ngx_next/src/cli/extract_i18n.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
+import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/cli/serve.dart';
+import 'package:ngx_next/src/compiler/styles/style_options.dart' show StyleOptions;
 import 'package:ngx_next/src/language_server/language_server.dart';
 import 'package:ngx_next/src/localize/tools/diagnostics.dart';
 
@@ -26,7 +30,7 @@ Usage: ngx <command> [options]
 Commands:
   build    Compile components, directives, pipes and injectables.
   watch    Build, then rebuild incrementally when sources change.
-  clean    Remove generated *.ngx.dart files.
+  clean    Remove generated *.ngx.dart files and the build cache.
   extract-i18n  Extract i18n messages (ngx extract-i18n --help).
   serve    Serve the app with live reload, rebuilding on changes.
   new      Create a new app.
@@ -36,6 +40,14 @@ Commands:
 Options:
   --root <dir>   Package root (default: current directory).
   -v, --verbose  Verbose output.
+  --no-cache     Neither read nor write the build cache (.dart_tool/ngx/build_cache.bin,
+                 which lets a build only recompile what changed since the last one).
+
+Styles (build, watch; defaults from ngx.json, see README):
+  --inline-style-language <css|scss|sass>  Language of inline component styles
+                                 (default: css).
+  --style-include-path <dir>     Extra Sass load path (relative to the package root);
+                                 repeat for more.
 
 i18n (build, watch):
   --translation <locale>=<file>  Inline the translations of <file> (XLIFF 1.2/2.0, XTB,
@@ -108,11 +120,19 @@ Future<void> main(List<String> args) async {
     exitCode = 64;
     return;
   }
+  final StyleOptionsOrError styles = _styleOptions(root.path, args);
+  if (styles.error != null) {
+    stderr.writeln('ngx: ${styles.error}');
+    exitCode = 64;
+    return;
+  }
   final options = BuildOptions(
     root: root,
     verbose: verbose,
+    styles: styles.options,
     translations: translations,
     missingTranslation: missingTranslation ?? DiagnosticHandlingStrategy.warning,
+    useCache: !args.contains('--no-cache'),
   );
 
   switch (command) {
@@ -138,11 +158,35 @@ Future<void> main(List<String> args) async {
             e.deleteSync();
             n++;
           }
+        } else if (e is File && e.path.endsWith('.css') && !e.path.contains('/.dart_tool/') && !e.path.contains('/node_modules/')) {
+          // Global stylesheets compiled from web/**/*.scss.
+          if (isGeneratedCss(e.readAsStringSync())) {
+            e.deleteSync();
+            n++;
+          }
         }
       }
-      stdout.writeln('ngx: removed $n generated files');
+      final cache = Builder.deleteCache(root);
+      stdout.writeln('ngx: removed $n generated files${cache ? ' and the build cache' : ''}');
     default:
       stderr.write('Unknown command "$command".\n\n$_usage');
       exitCode = 64;
+  }
+}
+
+typedef StyleOptionsOrError = ({StyleOptions? options, String? error});
+
+/// Stylesheet options: ngx.json overridden by the command line.
+StyleOptionsOrError _styleOptions(String root, List<String> args) {
+  final language = _optionValues(args, '--inline-style-language');
+  try {
+    return (
+      options: loadStyleOptions(root,
+          inlineStyleLanguage: language.isEmpty ? null : language.last,
+          includePaths: _optionValues(args, '--style-include-path')),
+      error: null,
+    );
+  } on FormatException catch (e) {
+    return (options: null, error: e.message);
   }
 }
