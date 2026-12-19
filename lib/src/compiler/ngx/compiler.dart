@@ -119,6 +119,10 @@ class ScopeEntry<M extends ClassMeta> {
 
   String get defRef => '${deferredPrefix ?? generatedPrefix}${meta.name}${meta is PipeMeta ? 'NgPipe' : 'NgDef'}';
 
+  /// The generated constant of the `transform:` of [input].
+  String transformRef(InputMeta input) =>
+      '${deferredPrefix ?? generatedPrefix}${meta.name}${input.transformConstant}';
+
   /// The class, reached through the generated library (which re-exports its
   /// source library), so it is nameable even when the component imports it
   /// indirectly (importable arrays).
@@ -1009,6 +1013,12 @@ class _LibraryEmitter {
     if (m.inputs.isNotEmpty) {
       w.line('inputs: {${m.inputs.map((i) => '${_str(i.bindingPropertyName)}: ${_str(i.classPropertyName)}').join(', ')}},');
       w.line('setInput: _${m.name}\$setInput,');
+      if (m.isComponent && m.inputs.any(m.isReadable)) w.line('readInput: _${m.name}\$readInput,');
+      final transforms = m.inputs.where((i) => i.hasDecoratorTransform);
+      if (transforms.isNotEmpty) {
+        w.line('inputTransforms: {${transforms.map((i) => '${_str(i.bindingPropertyName)}: '
+            '_${m.name}\$transform\$${i.classPropertyName}').join(', ')}},');
+      }
     }
     if (m.outputs.isNotEmpty) {
       w.line('readOutput: _${m.name}\$readOutput,');
@@ -1023,6 +1033,18 @@ class _LibraryEmitter {
           '_ => null };');
     }
     if (m.inputs.isEmpty) return;
+    final readable = m.inputs.where(m.isReadable);
+    if (m.isComponent && readable.isNotEmpty) {
+      w.line('Object? _${m.name}\$readInput(${m.typeName} instance, String name) => switch (name) { '
+          '${readable.map((i) => '${_str(i.bindingPropertyName)} => instance.${i.classPropertyName}${i.isSignal ? '()' : ''}').join(', ')}, '
+          '_ => null };');
+    }
+    for (final i in m.inputs) {
+      if (!i.hasDecoratorTransform) continue;
+      w.line('const ${m.name}${i.transformConstant} = ${i.transformSource};');
+      w.line('Object? _${m.name}\$transform\$${i.classPropertyName}(Object? value) => '
+          '${m.name}${i.transformConstant}(ngx.typedValue(value));');
+    }
     w.block('void _${m.name}\$setInput(${m.typeName} instance, String name, Object? value)', () {
       w.block('switch (name)', () {
         for (final i in m.inputs) {

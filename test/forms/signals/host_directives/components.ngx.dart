@@ -196,12 +196,14 @@ const ComposedControlNgDef = ngx.ComponentDef<ComposedControl>(
   hostDirectives: [ngx.HostDirectiveDef(_ngx0.FormFieldNgDef, inputs: {'formField': 'formField'})],
   inputs: {'value': 'value', 'disabled': 'disabled', 'dirty': 'dirty'},
   setInput: _ComposedControl$setInput,
+  readInput: _ComposedControl$readInput,
   readOutput: _ComposedControl$readOutput,
   outputs: {'valueChange': 'value'},
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComposedControl$debugInfo : null,
 );
 Object? _ComposedControl$readOutput(ComposedControl instance, String name) => switch (name) { 'valueChange' => instance.value, _ => null };
+Object? _ComposedControl$readInput(ComposedControl instance, String name) => switch (name) { 'value' => instance.value(), 'disabled' => instance.disabled(), 'dirty' => instance.dirty(), _ => null };
 void _ComposedControl$setInput(ComposedControl instance, String name, Object? value) {
   switch (name) {
     case 'value':

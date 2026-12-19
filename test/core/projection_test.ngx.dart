@@ -14,21 +14,22 @@ import 'package:test/test.dart';
 import 'projection_test.ngx.dart';
 import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx0;
 import 'package:ngx_next/src/common/directives/ng_class.ngx.dart' as _ngx1;
-import 'package:ngx_next/src/common/pipes/date_pipe.ngx.dart' as _ngx10;
-import 'package:ngx_next/src/common/pipes/i18n_plural_pipe.ngx.dart' as _ngx11;
-import 'package:ngx_next/src/common/pipes/i18n_select_pipe.ngx.dart' as _ngx12;
-import 'package:ngx_next/src/common/pipes/json_pipe.ngx.dart' as _ngx13;
-import 'package:ngx_next/src/common/pipes/keyvalue_pipe.ngx.dart' as _ngx14;
-import 'package:ngx_next/src/common/pipes/number_pipe.ngx.dart' as _ngx15;
-import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx16;
+import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx10;
+import 'package:ngx_next/src/common/pipes/date_pipe.ngx.dart' as _ngx11;
+import 'package:ngx_next/src/common/pipes/i18n_plural_pipe.ngx.dart' as _ngx12;
+import 'package:ngx_next/src/common/pipes/i18n_select_pipe.ngx.dart' as _ngx13;
+import 'package:ngx_next/src/common/pipes/json_pipe.ngx.dart' as _ngx14;
+import 'package:ngx_next/src/common/pipes/keyvalue_pipe.ngx.dart' as _ngx15;
+import 'package:ngx_next/src/common/pipes/number_pipe.ngx.dart' as _ngx16;
+import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx17;
 import 'package:ngx_next/src/common/directives/ng_component_outlet.ngx.dart' as _ngx2;
 import 'package:ngx_next/src/common/directives/ng_for_of.ngx.dart' as _ngx3;
-import 'package:ngx_next/src/common/directives/ng_plural.ngx.dart' as _ngx4;
-import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx5;
-import 'package:ngx_next/src/common/directives/ng_switch.ngx.dart' as _ngx6;
-import 'package:ngx_next/src/common/directives/ng_template_outlet.ngx.dart' as _ngx7;
-import 'package:ngx_next/src/common/pipes/async_pipe.ngx.dart' as _ngx8;
-import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx9;
+import 'package:ngx_next/src/common/directives/ng_optimized_image/ng_optimized_image.ngx.dart' as _ngx4;
+import 'package:ngx_next/src/common/directives/ng_plural.ngx.dart' as _ngx5;
+import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx6;
+import 'package:ngx_next/src/common/directives/ng_switch.ngx.dart' as _ngx7;
+import 'package:ngx_next/src/common/directives/ng_template_outlet.ngx.dart' as _ngx8;
+import 'package:ngx_next/src/common/pipes/async_pipe.ngx.dart' as _ngx9;
 export 'projection_test.dart';
 
 final class _LazyBlockView extends ngx.ComponentView<LazyBlock> {
@@ -407,4 +408,5 @@ void ngxInit() {
   _ngx14.ngxInit();
   _ngx15.ngxInit();
   _ngx16.ngxInit();
+  _ngx17.ngxInit();
 }

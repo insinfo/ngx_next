@@ -21,7 +21,7 @@ import '../core/defer/defer.dart' show DEFER_BLOCK_CONFIG, DeferBlockBehavior, D
 import '../core/di/chained_injector.dart';
 import '../core/di/injector.dart';
 import '../core/di/injector.dart' as di show inject;
-import '../core/view/dynamic_component.dart' show Binding, createDynamicComponent;
+import '../core/view/dynamic_component.dart' show Binding, DirectiveWithBindings, createDynamicComponent;
 import '../core/view/view.dart';
 import '../core/zone/ng_zone.dart' show NgZone;
 import '../compiler/directive_matching.dart' show CssSelector;
@@ -118,6 +118,15 @@ abstract final class TestBed {
           {bool? inferTagName, List<Binding> bindings = const []}) =>
       TestBedImpl.instance.createComponent(component, inferTagName: inferTagName, bindings: bindings);
 
+  /// Creates [directive] on a new root element and returns its fixture
+  /// (Angular's `TestBed.createDirective`). The element is named after the
+  /// selector of the directive, or [tagName], required when the selector has
+  /// no element name or several. [bindings] bind the inputs and outputs of
+  /// the directive.
+  static DirectiveFixture<D> createDirective<D>(DirectiveDef<D> directive,
+          {String? tagName, List<Binding> bindings = const []}) =>
+      TestBedImpl.instance.createDirective(directive, tagName: tagName, bindings: bindings);
+
   /// The last fixture created by [createComponent].
   static ComponentFixture<C> getLastFixture<C>() => TestBedImpl.instance.getLastFixture<C>();
 
@@ -209,7 +218,7 @@ class TestBedImpl {
   ApplicationRef? _testAppRef;
   TestComponentRenderer? _testRenderer;
   Future<void>? _initializing;
-  List<ComponentFixture<Object?>> _activeFixtures = [];
+  List<AbstractFixture<Object?>> _activeFixtures = [];
 
   /// The test platform (the default one unless [initTestEnvironment] was
   /// called).
@@ -314,12 +323,45 @@ class TestBedImpl {
   /// See [TestBed.createComponent].
   ComponentFixture<C> createComponent<C>(ComponentDef<C> component,
       {bool? inferTagName, List<Binding> bindings = const []}) {
+    final shouldInferTagName = inferTagName ?? _instanceInferTagName ?? false;
+    return _createFixture(component, shouldInferTagName ? inferTagNameFromDefinition(component) : null,
+        bindings: bindings, createFixture: ComponentFixture<C>.new);
+  }
+
+  /// See [TestBed.createDirective].
+  DirectiveFixture<D> createDirective<D>(DirectiveDef<D> directive,
+      {String? tagName, List<Binding> bindings = const []}) {
+    tagName ??= _tagNameOfSelector(directive);
+    return _createFixture<Object?, DirectiveFixture<D>>(_directiveTestHostDef, tagName,
+        directives: [DirectiveWithBindings(directive, bindings)],
+        createFixture: (ref) => DirectiveFixture<D>(ref, ref.injector.get<D>(directive.type, self: true)));
+  }
+
+  static final RegExp _elementName = RegExp(r'^[a-zA-Z][\w-]*');
+
+  static String _tagNameOfSelector(DirectiveDef<Object?> directive) {
+    final names = {
+      for (final selector in directive.selector.split(','))
+        if (_elementName.stringMatch(selector.trim()) case final name?) name,
+    };
+    if (names.length == 1) return names.single;
+    if (names.isEmpty) {
+      throw StateError('Cannot determine tag name for ${directive.type}, because one was not set in the options and '
+          'the selector for ${directive.type} does not include a tag name. Specify which tag name should be used '
+          'via the `tagName` option.');
+    }
+    throw StateError('Directive ${directive.type} specifies multiple tag names in its selector (${names.join(', ')}). '
+        'Specify which tag name should be used via the `tagName` option.');
+  }
+
+  F _createFixture<C, F extends AbstractFixture<C>>(ComponentDef<C> component, String? tagName,
+      {List<Object> directives = const [],
+      List<Binding> bindings = const [],
+      required F Function(ComponentRef<C> ref) createFixture}) {
     final app = _testModule;
     final renderer = _testRenderer!;
-    final shouldInferTagName = inferTagName ?? _instanceInferTagName ?? false;
-    final tagName = shouldInferTagName ? inferTagNameFromDefinition(component) : null;
     final host = renderer.insertRootElement('root${_nextRootElementId++}', tagName);
-    ComponentFixture<C> initComponent() {
+    F initComponent() {
       final ref = createDynamicComponent(
         component,
         renderer: renderer,
@@ -329,9 +371,10 @@ class TestBedImpl {
         parentInjector: ChainedInjector(Injector.nullInjector, app.injector),
         errorHandler: app.errorHandler,
         scheduler: app.scheduler,
+        directives: directives,
         bindings: bindings,
       );
-      return runInInjectionContext(() => ComponentFixture<C>(ref));
+      return runInInjectionContext(() => createFixture(ref));
     }
 
     // Created in the application's zone (a no-op zone when zoneless), unless
@@ -450,7 +493,7 @@ class TestBedImpl {
       } catch (e, st) {
         errorCount++;
         // ignore: avoid_print
-        print('Error during cleanup of component ${fixture.componentInstance}: $e\n$st');
+        print('Error during cleanup of component ${fixture is DirectiveFixture<Object?> ? fixture.directiveInstance : fixture.hostRef.instance}: $e\n$st');
       }
     }
     _activeFixtures = [];
@@ -484,4 +527,24 @@ String inferTagNameFromDefinition(ComponentDef<Object?> def) {
   final selectors = CssSelector.parse(def.selector);
   final element = selectors.isEmpty ? null : selectors.first.element;
   return (element == null || element.isEmpty || element == '*' ? 'div' : element).toLowerCase();
+}
+
+/// The component hosting the directive of a [DirectiveFixture].
+class _DirectiveTestHost {}
+
+final ComponentDef<Object?> _directiveTestHostDef = ComponentDef<Object?>(
+  type: _DirectiveTestHost,
+  selector: 'ng-directive-test-host',
+  factory: _DirectiveTestHost.new,
+  template: _DirectiveTestHostView.new,
+);
+
+final class _DirectiveTestHostView extends ComponentView<Object?> {
+  _DirectiveTestHostView(super.ref);
+
+  @override
+  void createView() {}
+
+  @override
+  void updateView() {}
 }

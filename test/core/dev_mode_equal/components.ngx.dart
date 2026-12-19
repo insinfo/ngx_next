@@ -46,9 +46,11 @@ const DmeChildNgDef = ngx.ComponentDef<DmeChild>(
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'items': 'items', 'options': 'options'},
   setInput: _DmeChild$setInput,
+  readInput: _DmeChild$readInput,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DmeChild$debugInfo : null,
 );
+Object? _DmeChild$readInput(DmeChild instance, String name) => switch (name) { 'items' => instance.items, 'options' => instance.options, _ => null };
 void _DmeChild$setInput(DmeChild instance, String name, Object? value) {
   switch (name) {
     case 'items':

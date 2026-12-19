@@ -12,9 +12,12 @@ class ComponentMirror<C> {
   Type get type => _def.type;
   bool get isStandalone => true;
 
-  /// The inputs: property and template names.
-  List<({String propName, String templateName})> get inputs =>
-      [for (final e in _def.inputs.entries) (propName: e.value, templateName: e.key)];
+  /// The inputs: property and template names, and the `transform:` function
+  /// of the `@Input` annotation (signal inputs apply their own).
+  List<({String propName, String templateName, Object? Function(Object? value)? transform})> get inputs => [
+        for (final e in _def.inputs.entries)
+          (propName: e.value, templateName: e.key, transform: _def.inputTransforms[e.key]),
+      ];
 
   /// The outputs: property and template names.
   List<({String propName, String templateName})> get outputs =>

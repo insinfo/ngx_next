@@ -19,21 +19,20 @@ import 'debug_element.dart';
 import 'defer_fixture.dart';
 import 'test_bed_common.dart';
 
-/// A component created by `TestBed.createComponent`, with the APIs to
-/// detect changes, wait for stability and inspect it (Angular's
-/// `ComponentFixture`).
-class ComponentFixture<C> {
-  /// Created by `TestBed.createComponent`.
-  ComponentFixture(this.componentRef)
-      : _appRef = componentRef.injector.get<ApplicationRef>(ApplicationRef),
-        _pendingTasks = componentRef.injector.get<PendingTasksInternal>(PendingTasksInternal),
+/// What the fixtures of components and of directives have in common: the
+/// APIs to detect changes, wait for stability and inspect the host element
+/// (Angular's `AbstractFixture`).
+abstract class AbstractFixture<C> {
+  AbstractFixture(this.hostRef)
+      : _appRef = hostRef.injector.get<ApplicationRef>(ApplicationRef),
+        _pendingTasks = hostRef.injector.get<PendingTasksInternal>(PendingTasksInternal),
         _appErrorHandler =
-            componentRef.injector.get<TestBedApplicationErrorHandler>(TestBedApplicationErrorHandler),
-        _ngZone = componentRef.injector.get<NgZone>(NgZone),
-        _zonelessEnabled = componentRef.injector.get<bool>(ZONELESS_ENABLED),
-        _noZoneOptionIsSet = componentRef.injector.get<bool?>(ComponentFixtureNoNgZone, optional: true) ?? false {
-    _hostView = componentRef.rootView ?? componentRef.hostView;
-    _autoDetect = componentRef.injector.get<bool?>(ComponentFixtureAutoDetect, optional: true) ?? _zonelessEnabled;
+            hostRef.injector.get<TestBedApplicationErrorHandler>(TestBedApplicationErrorHandler),
+        _ngZone = hostRef.injector.get<NgZone>(NgZone),
+        _zonelessEnabled = hostRef.injector.get<bool>(ZONELESS_ENABLED),
+        _noZoneOptionIsSet = hostRef.injector.get<bool?>(ComponentFixtureNoNgZone, optional: true) ?? false {
+    _hostView = hostRef.rootView ?? hostRef.hostView;
+    _autoDetect = hostRef.injector.get<bool?>(ComponentFixtureAutoDetect, optional: true) ?? _zonelessEnabled;
     _appRef.allTestViews.add(_hostView);
     if (_autoDetect) {
       _appRef.autoDetectTestViews.add(_hostView);
@@ -51,8 +50,9 @@ class ComponentFixture<C> {
     });
   }
 
-  /// The component's ref (`componentRef.setInput(...)` sets inputs).
-  final ComponentRef<C> componentRef;
+  /// The component of the fixture: the tested one, or the host of the tested
+  /// directive.
+  final ComponentRef<C> hostRef;
 
   final ApplicationRef _appRef;
   final PendingTasksInternal _pendingTasks;
@@ -68,21 +68,18 @@ class ComponentFixture<C> {
   /// [ComponentFixtureNoNgZone].
   NgZone? get ngZone => _noZoneOptionIsSet ? null : _ngZone;
 
-  /// The component instance.
-  C get componentInstance => componentRef.instance;
-
   /// The host element of the component (a `web.Element` in the browser, an
   /// `SElement` on the server).
-  Object get nativeElement => componentRef.hostElement;
+  Object get nativeElement => hostRef.hostElement;
 
   /// The [DebugElement] of the host element.
-  DebugElement get debugElement => DebugElement(componentRef.hostElement);
+  DebugElement get debugElement => DebugElement(hostRef.hostElement);
 
   /// The [ElementRef] of the host element.
-  ElementRef<Object> get elementRef => componentRef.location;
+  ElementRef<Object> get elementRef => hostRef.location;
 
   /// The change detector of the component's root view.
-  ChangeDetectorRef get changeDetectorRef => componentRef.changeDetectorRef;
+  ChangeDetectorRef get changeDetectorRef => hostRef.changeDetectorRef;
 
   /// Runs change detection: an application tick including this fixture
   /// (and the other fixtures), followed in dev mode by the check that
@@ -164,6 +161,32 @@ class ComponentFixture<C> {
   /// none yet, so this is [whenStable]).
   Future<bool> whenRenderingDone() => whenStable();
 
+  /// Destroys the component.
+  void destroy() {
+    _appRef.autoDetectTestViews.remove(_hostView);
+    _appRef.allTestViews.remove(_hostView);
+    if (!_isDestroyed) {
+      hostRef.destroy();
+      _isDestroyed = true;
+    }
+  }
+
+  /// Returns the injector of the component's host element.
+  Injector get injector => hostRef.injector;
+}
+
+/// A component created by `TestBed.createComponent` (Angular's
+/// `ComponentFixture`).
+class ComponentFixture<C> extends AbstractFixture<C> {
+  /// Created by `TestBed.createComponent`.
+  ComponentFixture(super.hostRef);
+
+  /// The component's ref (`componentRef.setInput(...)` sets inputs).
+  ComponentRef<C> get componentRef => hostRef;
+
+  /// The component instance.
+  C get componentInstance => hostRef.instance;
+
   /// The `@defer` blocks of the component's template and of the components
   /// it renders, outside of other `@defer` blocks (Angular's
   /// `getDeferBlocks`).
@@ -172,17 +195,17 @@ class ComponentFixture<C> {
     collectDeferBlocks(componentRef.hostView, blocks);
     return Future.value([for (final b in blocks) DeferBlockFixture(b, this)]);
   }
+}
 
-  /// Destroys the component.
-  void destroy() {
-    _appRef.autoDetectTestViews.remove(_hostView);
-    _appRef.allTestViews.remove(_hostView);
-    if (!_isDestroyed) {
-      componentRef.destroy();
-      _isDestroyed = true;
-    }
-  }
+/// A directive created by `TestBed.createDirective` on a host element of its
+/// own (Angular's `DirectiveFixture`).
+class DirectiveFixture<D> extends AbstractFixture<Object?> {
+  /// Created by `TestBed.createDirective`.
+  DirectiveFixture(super.hostRef, this.directiveInstance);
 
-  /// Returns the injector of the component's host element.
-  Injector get injector => componentRef.injector;
+  /// The instance of the directive.
+  final D directiveInstance;
+
+  /// Registers a callback called when the fixture is destroyed.
+  void onDestroy(void Function() callback) => hostRef.onDestroy(callback);
 }

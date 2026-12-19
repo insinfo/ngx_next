@@ -2292,13 +2292,7 @@ class _View {
   static String _controlReadInput(String instance, DirectiveMeta meta, InputMeta input) {
     final prop = input.classPropertyName;
     if (input.isSignal) return '$instance.$prop.rawValue';
-    if (input.kind == InputKind.setter &&
-        !meta.classInfo.methods.any((m) => m.name == prop && m.kind == DartMethodKind.getter) &&
-        !meta.classInfo.fields.any((f) => f.name == prop)) {
-      // A write-only input (or one whose getter is inherited).
-      // TODO(forms): read getters declared in superclasses.
-      return 'null';
-    }
+    if (!meta.isReadable(input)) return 'null';
     return '$instance.$prop';
   }
 
@@ -2308,9 +2302,10 @@ class _View {
   String _controlWriteInput(_Host host, ScopeEntry<DirectiveMeta> d, InputMeta input, String v) {
     final inst = host.instanceOf(d);
     final b = StringBuffer('final c = ngx.setActiveConsumer(null); try {');
-    final rec = _recordChange(host, d, input, _controlReadInput(inst, d.meta, input), v);
+    final rec = _recordChange(host, d, input, _controlReadInput(inst, d.meta, input),
+        _transformed(d, input, input.hasDecoratorTransform ? 'ngx.typedValue($v)' : v));
     if (rec != null) b.write(' $rec');
-    b.write(' ${_assignInput(inst, input, 'ngx.typedValue($v)')}');
+    b.write(' ${_assignInput(inst, input, _transformed(d, input, 'ngx.typedValue($v)'))}');
     if (identical(d, host.component)) b.write(' ${host.componentField}.markInputChanged();');
     b.write(' } finally { ngx.setActiveConsumer(c); }');
     return b.toString();
@@ -2334,12 +2329,17 @@ class _View {
         if (d.meta.isCompat && a.value.isEmpty && (type == 'bool' || type == 'bool?')) v = 'true';
         // Angular's `checkTypeOfAttributes`: a text attribute binds a string.
         host.typeCtorSites[d]?.bind(input, v, const {});
+        v = _transformed(d, input, v);
         create.line(comp.spannedAt(_assignInput(target, input, v), a.sourceSpan));
         final rec = _recordChange(host, d, input, 'null', v);
         if (rec != null) create.line(rec);
       }
     }
   }
+
+  /// [v] through the `transform:` of the annotation of [input], if any.
+  static String _transformed(ScopeEntry<DirectiveMeta> d, InputMeta input, String v) =>
+      input.hasDecoratorTransform ? '${d.transformRef(input)}($v)' : v;
 
   String _assignInput(String target, InputMeta input, String v) => input.isSignal
       ? '$target.${input.classPropertyName}.applyValue($v);'
@@ -2423,9 +2423,16 @@ class _View {
         update.block('try', () {
           for (final d in consumers) {
             final input = d.meta.inputByBinding(b.name)!;
-            final rec = _recordChange(host, d, input, prev, v);
+            var value = v;
+            var previous = prev;
+            if (input.hasDecoratorTransform) {
+              value = next('v');
+              update.line(comp.spannedAt('final $value = ${_transformed(d, input, v)};', b.sourceSpan));
+              previous = 'identical($prev, ngx.unset) ? null : ${_transformed(d, input, 'ngx.typedValue($prev)')}';
+            }
+            final rec = _recordChange(host, d, input, previous, value);
             if (rec != null) update.line(rec);
-            update.line(comp.spannedAt(_assignInput(host.instanceOf(d), input, v), b.sourceSpan));
+            update.line(comp.spannedAt(_assignInput(host.instanceOf(d), input, value), b.sourceSpan));
             if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
           }
         }, close: '} finally {');

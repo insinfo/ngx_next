@@ -1217,9 +1217,11 @@ const ThrowingHookNgDef = ngx.ComponentDef<ThrowingHook>(
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'shouldThrow': 'shouldThrow'},
   setInput: _ThrowingHook$setInput,
+  readInput: _ThrowingHook$readInput,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingHook$debugInfo : null,
 );
+Object? _ThrowingHook$readInput(ThrowingHook instance, String name) => switch (name) { 'shouldThrow' => instance.shouldThrow, _ => null };
 void _ThrowingHook$setInput(ThrowingHook instance, String name, Object? value) {
   switch (name) {
     case 'shouldThrow':

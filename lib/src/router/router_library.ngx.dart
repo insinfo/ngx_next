@@ -66,9 +66,16 @@ const RouterLinkNgDef = ngx.DirectiveDef<RouterLink>(
   factory: _RouterLink$factory,
   inputs: {'browserUrl': 'browserUrl', 'scroll': 'scroll', 'target': 'target', 'queryParams': 'queryParams', 'fragment': 'fragment', 'queryParamsHandling': 'queryParamsHandling', 'state': 'state', 'info': 'info', 'relativeTo': 'relativeTo', 'preserveFragment': 'preserveFragment', 'skipLocationChange': 'skipLocationChange', 'replaceUrl': 'replaceUrl', 'routerLink': 'routerLink'},
   setInput: _RouterLink$setInput,
+  inputTransforms: {'preserveFragment': _RouterLink$transform$preserveFragment, 'skipLocationChange': _RouterLink$transform$skipLocationChange, 'replaceUrl': _RouterLink$transform$replaceUrl},
   hostBindings: _RouterLink$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _RouterLink$debugInfo : null,
 );
+const RouterLinkNgTransform$preserveFragment = booleanAttribute;
+Object? _RouterLink$transform$preserveFragment(Object? value) => RouterLinkNgTransform$preserveFragment(ngx.typedValue(value));
+const RouterLinkNgTransform$skipLocationChange = booleanAttribute;
+Object? _RouterLink$transform$skipLocationChange(Object? value) => RouterLinkNgTransform$skipLocationChange(ngx.typedValue(value));
+const RouterLinkNgTransform$replaceUrl = booleanAttribute;
+Object? _RouterLink$transform$replaceUrl(Object? value) => RouterLinkNgTransform$replaceUrl(ngx.typedValue(value));
 void _RouterLink$setInput(RouterLink instance, String name, Object? value) {
   switch (name) {
     case 'browserUrl':

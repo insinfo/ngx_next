@@ -119,6 +119,18 @@ class InputMeta {
   final String? transformInputType;
 
   bool get isSignal => kind == InputKind.signal || kind == InputKind.model;
+
+  /// Whether writing the input applies the `transform:` of its annotation.
+  /// (Signal inputs apply their own.)
+  bool get hasDecoratorTransform => !isSignal && transformSource != null;
+
+  /// Suffix, after the class name, of the generated constant holding the
+  /// `transform:` function: `FooNgTransform$disabled`. The function itself
+  /// may only be named in the library of the directive.
+  //
+  // TODO(compiler): the transform of an input inherited from a class of
+  // another library must be in scope in the library of the subclass too.
+  String get transformConstant => 'NgTransform\$$classPropertyName';
 }
 
 enum OutputKind { emitterRef, model, stream }
@@ -426,6 +438,13 @@ class DirectiveMeta extends ClassMeta {
     }
     return null;
   }
+
+  /// Whether the value of [i] can be read back: not a setter alone.
+  // TODO(forms): read getters declared in superclasses.
+  bool isReadable(InputMeta i) =>
+      i.kind != InputKind.setter ||
+      classInfo.methods.any((m) => m.name == i.classPropertyName && m.kind == DartMethodKind.getter) ||
+      classInfo.fields.any((f) => f.name == i.classPropertyName);
 
   InputMeta? inputByBinding(String name) {
     for (final i in inputs) {

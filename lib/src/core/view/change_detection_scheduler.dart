@@ -229,8 +229,10 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
     if (_isApplicationTicking?.call() ?? false) return;
     final zone = _ngZone;
     // Inside this application's Angular zone: the zone will stabilize
-    // eventually and run change detection.
-    if (zone != null && !_zonelessEnabled && (_zoneOnly || isInNgZone(zone))) return;
+    // eventually and run change detection. Custom elements always schedule a
+    // tick outside of it.
+    final forced = source == NotificationSource.customElement;
+    if (zone != null && !_zonelessEnabled && (_zoneOnly && !forced || isInNgZone(zone))) return;
     final taskId = _pendingRenderTaskId = _tasks.add();
     var ran = false;
     Timer? timer;

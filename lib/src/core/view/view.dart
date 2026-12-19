@@ -1458,6 +1458,10 @@ class DirectiveRef<D> with PostOrderHooks {
 
   Map<String, SimpleChange>? _pendingChanges;
 
+  /// Whether `ngOnChanges` was called: its first call has the first changes,
+  /// even when it comes after the initialization.
+  bool _changesDelivered = false;
+
   /// Whether an input changed since `ngAfterChanges` (AngularDart).
   bool _afterChanges = false;
   bool _initialized = false;
@@ -1475,7 +1479,7 @@ class DirectiveRef<D> with PostOrderHooks {
     changes[propertyName] = SimpleChange(
       existing != null ? existing.previousValue : (identical(previous, unset) ? null : previous),
       current,
-      !_initialized,
+      !_changesDelivered,
     );
   }
 
@@ -1492,6 +1496,7 @@ class DirectiveRef<D> with PostOrderHooks {
     try {
       if (changes != null && i is OnChanges) {
         _pendingChanges = null;
+        _changesDelivered = true;
         if (ngDevModeEnabled && profilerEnabled) {
           _profileHook(i, 'ngOnChanges', () => i.ngOnChanges(changes));
         } else {
@@ -1567,6 +1572,8 @@ class ComponentDef<C> implements RendererType {
     this.outputs = const {},
     this.setInput,
     this.hostBindings,
+    this.inputTransforms = const {},
+    this.readInput,
     this.readOutput,
     this.hostDirectives = const [],
     this.createContentQuery,
@@ -1647,6 +1654,13 @@ class ComponentDef<C> implements RendererType {
   /// Sets an input by public name (used by `ComponentRef.setInput`, routing
   /// and dynamic creation; templates set inputs directly with typed code).
   final void Function(C instance, String name, Object? value)? setInput;
+
+  /// The `transform:` functions of `@Input` annotations, by public name: to
+  /// apply to the values given to [setInput] (signal inputs apply their own).
+  final Map<String, Object? Function(Object? value)> inputTransforms;
+
+  /// Reads an input by public name (the value of a signal input).
+  final Object? Function(C instance, String name)? readInput;
   final HostBindings<C> Function()? hostBindings;
 
   /// Reads an output by public name: an `OutputRef` or a `Stream`.
@@ -1717,6 +1731,7 @@ class DirectiveDef<D> {
     this.outputs = const {},
     this.setInput,
     this.hostBindings,
+    this.inputTransforms = const {},
     this.readOutput,
     this.hostDirectives = const [],
     this.createContentQuery,
@@ -1732,6 +1747,9 @@ class DirectiveDef<D> {
   final Map<String, String> inputs;
   final Map<String, String> outputs;
   final void Function(D instance, String name, Object? value)? setInput;
+
+  /// See [ComponentDef.inputTransforms].
+  final Map<String, Object? Function(Object? value)> inputTransforms;
   final HostBindings<D> Function()? hostBindings;
 
   /// Reads an output by public name: an `OutputRef` or a `Stream`.
@@ -1798,8 +1816,11 @@ final class DynamicDirective {
   bool writeInput(String name, Object? previous, Object? value) {
     final names = _names(name, exposedInputs, def.inputs);
     for (final public in names) {
-      def.writeInput(ref.instance, public, value);
-      ref.recordChange(def.inputs[public]!, previous, value);
+      final transform = def.inputTransforms[public];
+      final v = transform == null ? value : transform(value);
+      def.writeInput(ref.instance, public, v);
+      ref.recordChange(
+          def.inputs[public]!, transform == null || identical(previous, unset) ? previous : transform(previous), v);
     }
     return names.isNotEmpty;
   }
@@ -2172,6 +2193,10 @@ class ComponentRef<C> with PostOrderHooks {
 
   Map<String, SimpleChange>? _pendingChanges;
 
+  /// Whether `ngOnChanges` was called: its first call has the first changes,
+  /// even when it comes after the initialization.
+  bool _changesDelivered = false;
+
   /// Whether an input changed since `ngAfterChanges` (AngularDart).
   bool _afterChanges = false;
   bool _initialized = false;
@@ -2185,22 +2210,25 @@ class ComponentRef<C> with PostOrderHooks {
   /// Port of `ComponentRef.setInput`: setting the same value again
   /// (`Object.is`) does nothing; an unknown input is reported in dev mode
   /// (NG0303) and ignored.
-  void setInput(String name, Object? value) {
+  void setInput(String name, Object? value) => setInputIfChanged(name, value);
+
+  /// [setInput], telling whether the input was set.
+  bool setInputIfChanged(String name, Object? value) {
     final previous = _previousInputValues;
-    if (previous != null && previous.containsKey(name) && looseIdentical(previous[name], value)) return;
+    if (previous != null && previous.containsKey(name) && looseIdentical(previous[name], value)) return false;
     final dynamicDirectives = this.dynamicDirectives;
     if (ngDevModeEnabled && hasInputBindings) {
       throw StateError('NG0317: Cannot call `setInput` on a component that is using the `inputBinding` or '
           '`twoWayBinding` functions.');
     }
-    final set = def.inputs.containsKey(name) ? def.setInput : null;
-    if (set == null && !(dynamicDirectives?.any((d) => d.hasInput(name)) ?? false)) {
+    final isInput = def.inputs.containsKey(name);
+    if (!isInput && !(dynamicDirectives?.any((d) => d.hasInput(name)) ?? false)) {
       if (ngDevModeEnabled) {
         consoleError("NG0303: Can't set value of the '$name' input on the '${def.type}' component. "
             "Make sure that the '$name' property is declared as an input using the input() or model() "
             'function or the @Input() decorator.');
       }
-      return;
+      return false;
     }
     final values = _previousInputValues ??= {};
     final prev = values.containsKey(name) ? values[name] : unset;
@@ -2212,26 +2240,33 @@ class ComponentRef<C> with PostOrderHooks {
           d.writeInput(name, prev, value);
         }
       }
-      if (set != null) {
-        set(instance, name, value);
-        // Like the NgOnChangesFeature input setters: a SimpleChange for the
-        // next ngOnChanges, keyed by the declared property name.
-        recordChange(def.inputs[name]!, prev, value);
-      }
+      if (isInput) writeBoundInput(name, prev, value);
     } finally {
       setActiveConsumer(prevConsumer);
     }
     markViewDirty(hostView, NotificationSource.setInput);
+    return true;
   }
 
-  /// Writes input [name] if the component has it, for a binding created by
-  /// `createComponent`. Called untracked.
+  /// Writes input [name] if the component has it, for [setInput] or a
+  /// binding created by `createComponent`. Called untracked.
   void writeBoundInput(String name, Object? previous, Object? value) {
     final property = def.inputs[name];
     if (property == null) return;
+    final transform = def.inputTransforms[name];
+    if (transform != null) {
+      if (!identical(previous, unset)) previous = transform(previous);
+      value = transform(value);
+    }
     def.setInput!(instance, name, value);
+    // Like the NgOnChangesFeature input setters: a SimpleChange for the next
+    // ngOnChanges, keyed by the declared property name.
     recordChange(property, previous, value);
   }
+
+  /// The value of the input with the public name [name]; null for an unknown
+  /// input and one that only has a setter.
+  Object? readInput(String name) => def.readInput?.call(instance, name);
 
   /// The output with the public name [name], or null.
   Object? readOutput(String name) => def.readOutput?.call(instance, name);
@@ -2263,7 +2298,7 @@ class ComponentRef<C> with PostOrderHooks {
     changes[propertyName] = SimpleChange(
       existing != null ? existing.previousValue : (identical(previous, unset) ? null : previous),
       current,
-      !_initialized,
+      !_changesDelivered,
     );
   }
 
@@ -2278,6 +2313,7 @@ class ComponentRef<C> with PostOrderHooks {
     try {
       if (changes != null && i is OnChanges) {
         _pendingChanges = null;
+        _changesDelivered = true;
         if (ngDevModeEnabled && profilerEnabled) {
           _profileHook(i, 'ngOnChanges', () => i.ngOnChanges(changes));
         } else {

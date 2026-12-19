@@ -50,6 +50,7 @@ export 'src/core/defer/defer.dart'
     show DeferBlockState, DeferBlockBehavior, DeferBlockConfig, DEFER_BLOCK_CONFIG, DependencyResolverFn;
 export 'src/core/defer/idle_service.dart' show IDLE_SERVICE, IdleService, provideIdleServiceWith;
 export 'src/core/defer/triggers.dart' show DeferTriggers;
+export 'src/core/image_config.dart' show IMAGE_CONFIG, ImageConfig;
 export 'src/core/metadata.dart';
 export 'src/core/hydration/cache.dart' show CacheState, CACHE_ACTIVE;
 export 'src/core/render/after_render.dart'

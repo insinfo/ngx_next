@@ -220,12 +220,14 @@ const ReflectedCompNgDef = ngx.ComponentDef<ReflectedComp>(
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'inputName': 'inputPropName'},
   setInput: _ReflectedComp$setInput,
+  readInput: _ReflectedComp$readInput,
   readOutput: _ReflectedComp$readOutput,
   outputs: {'outputName': 'outputPropName'},
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReflectedComp$debugInfo : null,
 );
 Object? _ReflectedComp$readOutput(ReflectedComp instance, String name) => switch (name) { 'outputName' => instance.outputPropName, _ => null };
+Object? _ReflectedComp$readInput(ReflectedComp instance, String name) => switch (name) { 'inputName' => instance.inputPropName, _ => null };
 void _ReflectedComp$setInput(ReflectedComp instance, String name, Object? value) {
   switch (name) {
     case 'inputName':

@@ -49,9 +49,11 @@ const V22ChildNgDef = ngx.ComponentDef<V22Child>(
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'value': 'value'},
   setInput: _V22Child$setInput,
+  readInput: _V22Child$readInput,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _V22Child$debugInfo : null,
 );
+Object? _V22Child$readInput(V22Child instance, String name) => switch (name) { 'value' => instance.value(), _ => null };
 void _V22Child$setInput(V22Child instance, String name, Object? value) {
   switch (name) {
     case 'value':

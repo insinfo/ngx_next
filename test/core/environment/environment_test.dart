@@ -121,7 +121,7 @@ void main() {
   test('reflectComponentType', () {
     final mirror = reflectComponentType(ReflectedCompNgDef);
     expect((mirror.selector, mirror.type, mirror.isStandalone), ('reflected-comp', ReflectedComp, true));
-    expect(mirror.inputs, [(propName: 'inputPropName', templateName: 'inputName')]);
+    expect(mirror.inputs, [(propName: 'inputPropName', templateName: 'inputName', transform: null)]);
     expect(mirror.outputs, [(propName: 'outputPropName', templateName: 'outputName')]);
     expect(mirror.ngContentSelectors, ['*', 'content-selector-a']);
   });

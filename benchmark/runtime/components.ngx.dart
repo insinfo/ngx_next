@@ -267,9 +267,11 @@ const TreeComponentNgDef = ngx.ComponentDef<TreeComponent>(
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'data': 'data'},
   setInput: _TreeComponent$setInput,
+  readInput: _TreeComponent$readInput,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TreeComponent$debugInfo : null,
 );
+Object? _TreeComponent$readInput(TreeComponent instance, String name) => switch (name) { 'data' => instance.data, _ => null };
 void _TreeComponent$setInput(TreeComponent instance, String name, Object? value) {
   switch (name) {
     case 'data':

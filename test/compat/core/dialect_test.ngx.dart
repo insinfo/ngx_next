@@ -1894,9 +1894,11 @@ const CompatChildNgDef = ngx.ComponentDef<CompatChild>(
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'value': 'value'},
   setInput: _CompatChild$setInput,
+  readInput: _CompatChild$readInput,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompatChild$debugInfo : null,
 );
+Object? _CompatChild$readInput(CompatChild instance, String name) => switch (name) { 'value' => instance.value, _ => null };
 void _CompatChild$setInput(CompatChild instance, String name, Object? value) {
   switch (name) {
     case 'value':

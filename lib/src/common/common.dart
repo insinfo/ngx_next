@@ -28,6 +28,18 @@ export 'directives/ng_class.dart' show NgClass;
 export 'directives/ng_component_outlet.dart' show NgComponentOutlet;
 export 'directives/ng_for_of.dart' show NgFor, NgForOf, NgForOfContext;
 export 'directives/ng_if.dart' show NgIf, NgIfContext;
+export 'directives/ng_optimized_image/image_loader.dart'
+    show
+        IMAGE_LOADER,
+        ImageLoader,
+        ImageLoaderConfig,
+        provideCloudflareLoader,
+        provideCloudinaryLoader,
+        provideImageKitLoader,
+        provideImgixLoader,
+        provideNetlifyLoader;
+export 'directives/ng_optimized_image/image_services.dart' show PRECONNECT_CHECK_BLOCKLIST;
+export 'directives/ng_optimized_image/ng_optimized_image.dart' show ImagePlaceholderConfig, NgOptimizedImage;
 export 'directives/ng_plural.dart' show NgPlural, NgPluralCase;
 export 'directives/ng_style.dart' show NgStyle;
 export 'directives/ng_switch.dart' show NgSwitch, NgSwitchCase, NgSwitchDefault, SwitchView;

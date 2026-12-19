@@ -23,6 +23,7 @@ presets:
     # specific behavior.
     paths:
       - test/animations/web_animations_driver_browser_test.dart
+      - test/common/directives/optimized_image/ng_optimized_image_browser_test.dart
       - test/common/http/browser_backend_test.dart
       - test/common/util/browser_console_test.dart
       # The AngularDart compat layer (and its ngtest port) as apps run it.
@@ -33,4 +34,5 @@ presets:
       - test/core/event_dispatch/eventcontract_test.dart
       - test/core/i18n/icu/icu_test.dart
       - test/core/sanitization/browser_sanitization_test.dart
+      - test/elements/elements_browser_test.dart
       - test/platform/browser/dom_renderer_browser_test.dart

@@ -158,9 +158,11 @@ const ChildWithLifeCyclesNgDef = ngx.ComponentDef<ChildWithLifeCycles>(
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'name': 'name'},
   setInput: _ChildWithLifeCycles$setInput,
+  readInput: _ChildWithLifeCycles$readInput,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildWithLifeCycles$debugInfo : null,
 );
+Object? _ChildWithLifeCycles$readInput(ChildWithLifeCycles instance, String name) => switch (name) { 'name' => instance.name, _ => null };
 void _ChildWithLifeCycles$setInput(ChildWithLifeCycles instance, String name, Object? value) {
   switch (name) {
     case 'name':

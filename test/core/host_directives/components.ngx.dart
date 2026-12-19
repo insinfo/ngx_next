@@ -442,9 +442,11 @@ const HookCompNgDef = ngx.ComponentDef<HookComp>(
   hostDirectives: [ngx.HostDirectiveDef(HookHostDirNgDef, inputs: {'value': 'some'})],
   inputs: {'some': 'some'},
   setInput: _HookComp$setInput,
+  readInput: _HookComp$readInput,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookComp$debugInfo : null,
 );
+Object? _HookComp$readInput(HookComp instance, String name) => switch (name) { 'some' => instance.some, _ => null };
 void _HookComp$setInput(HookComp instance, String name, Object? value) {
   switch (name) {
     case 'some':
@@ -1489,6 +1491,7 @@ const RootCompNgDef = ngx.ComponentDef<RootComp>(
   hostDirectives: [ngx.HostDirectiveDef(RootInputDirNgDef, inputs: {'value': 'aliased'})],
   inputs: {'value': 'value', 'aliased': 'aliased', 'plain': 'plain', 'two': 'two'},
   setInput: _RootComp$setInput,
+  readInput: _RootComp$readInput,
   readOutput: _RootComp$readOutput,
   outputs: {'twoChange': 'two', 'event': 'event'},
   onPush: true,
@@ -1496,6 +1499,7 @@ const RootCompNgDef = ngx.ComponentDef<RootComp>(
   debugInfo: ngx.ngDevModeEnabled ? _RootComp$debugInfo : null,
 );
 Object? _RootComp$readOutput(RootComp instance, String name) => switch (name) { 'twoChange' => instance.two, 'event' => instance.event, _ => null };
+Object? _RootComp$readInput(RootComp instance, String name) => switch (name) { 'value' => instance.value(), 'aliased' => instance.aliased(), 'plain' => instance.plain, 'two' => instance.two(), _ => null };
 void _RootComp$setInput(RootComp instance, String name, Object? value) {
   switch (name) {
     case 'value':

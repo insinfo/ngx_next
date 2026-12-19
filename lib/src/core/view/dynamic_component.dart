@@ -11,6 +11,7 @@ import '../authoring.dart' show OutputRef;
 import '../di/chained_injector.dart';
 import '../di/injector.dart';
 import '../di/node_providers.dart';
+import '../metadata.dart' show ViewEncapsulation;
 import '../render/renderer.dart';
 import '../signals/api.dart' show WritableSignal;
 import '../signals/primitives/graph.dart' show setActiveConsumer;
@@ -103,7 +104,7 @@ ComponentRef<C> createComponent<C>(
   final ref = createDynamicComponent(
     component,
     renderer: renderer,
-    hostElement: hostElement == null ? createHostElement(renderer, component) : renderer.selectRootElement(hostElement),
+    hostElement: hostElement == null ? createHostElement(renderer, component) : renderer.selectRootElement(hostElement, preserveContent: usesShadowDom(component)),
     parentInjector: ChainedInjector(elementInjector ?? Injector.nullInjector, environmentInjector),
     errorHandler: environmentInjector.get<ErrorHandler?>(ErrorHandler, optional: true),
     scheduler: environmentInjector.get<ChangeDetectionScheduler?>(ChangeDetectionScheduler, optional: true),
@@ -114,6 +115,12 @@ ComponentRef<C> createComponent<C>(
   if (onError != null) ref.rootView!.onError = onError;
   return ref;
 }
+
+/// Whether the content of the host element of [def] is not replaced by its
+/// view (Angular's `preserveContent` of `locateHostElement`).
+bool usesShadowDom(ComponentDef<Object?> def) =>
+    def.encapsulation == ViewEncapsulation.shadowDom ||
+    def.encapsulation == ViewEncapsulation.experimentalIsolatedShadowDom;
 
 final RegExp _selectorTag = RegExp(r'^[a-zA-Z][\w-]*');
 final RegExp _selectorPart =

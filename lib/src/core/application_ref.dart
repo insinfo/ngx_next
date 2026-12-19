@@ -25,7 +25,7 @@ import 'render/shared_styles_host.dart';
 import 'platform.dart';
 import 'tracing.dart';
 import 'view/change_detection_scheduler.dart';
-import 'view/dynamic_component.dart' show Binding, createDynamicComponent;
+import 'view/dynamic_component.dart' show Binding, createDynamicComponent, usesShadowDom;
 import 'view/view.dart';
 import 'zone/ng_zone.dart';
 import 'zone/ng_zone_scheduling.dart';
@@ -230,7 +230,7 @@ class ApplicationRef {
     // With hydration, the server-rendered content of the host is kept and
     // claimed by the component's views (Angular's `shouldClearHostElement`).
     final hydration = renderer.hydration;
-    final host = renderer.selectRootElement(hostElement ?? def.selector, preserveContent: hydration != null);
+    final host = renderer.selectRootElement(hostElement ?? def.selector, preserveContent: hydration != null || usesShadowDom(def));
     hydration?.prepareRoot(host);
     final ref = createDynamicComponent(
       def,

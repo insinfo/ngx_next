@@ -31,6 +31,24 @@ abstract final class RuntimeErrorCode {
   static const int unknownZoneWidth = 2310;
   static const int invalidToDateConversion = 2311;
 
+  // Image directive errors
+  static const int unexpectedSrcAttr = 2950;
+  static const int unexpectedSrcsetAttr = 2951;
+  static const int invalidInput = 2952;
+  static const int unexpectedInputChange = 2953;
+  static const int requiredInputMissing = 2954;
+  static const int lcpImgMissingPriority = 2955;
+  static const int priorityImgMissingPreconnectTag = 2956;
+  static const int invalidLoaderArguments = 2959;
+  static const int oversizedImage = 2960;
+  static const int tooManyPreloadedImages = 2961;
+  static const int missingBuiltinLoader = 2962;
+  static const int missingNecessaryLoader = 2963;
+  static const int lcpImgNgsrcModified = 2964;
+  static const int oversizedPlaceholder = 2965;
+  static const int tooManyPriorityAttributes = 2966;
+  static const int placeholderDimensionLimitExceeded = 2967;
+
   // Core codes (packages/core/src/errors.ts) used by the ported core pieces.
   static const int invalidI18nStructure = 700;
   static const int missingLocaleData = 701;

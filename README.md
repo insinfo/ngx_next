@@ -363,6 +363,8 @@ semantics and work next to Angular-style ones. See
 | `lib/animations_browser.dart` | Animation engine, drivers and `provideAnimations()` / `provideAnimationsAsync()` / `provideNoopAnimations()` |
 | `lib/animations_testing.dart` | `MockAnimationDriver` and `MockNativeAnimationPlatform` for tests |
 | `lib/testing.dart` | Testing library: `TestBed`, `ComponentFixture`, `DebugElement`/`By`, `fakeAsync`, `DeferBlockFixture` (VM and browser) |
+| `lib/router_testing.dart` | `RouterTestingHarness` |
+| `lib/elements.dart` | Angular Elements: components as custom elements (browser) |
 | `lib/runtime.dart` | Internal API used by generated code |
 | `lib/src/core/` | DI (R3Injector port), signals, view runtime and change detection, list reconciliation, scheduler |
 | `lib/src/compiler/` | Ported Angular compiler: markup and expression parsers, schema, render3 transform, ShadowCss, directive matching |
@@ -401,7 +403,12 @@ Done or mostly done:
 - [x] Dev server, language service and VS Code extension, DevTools
 - [x] i18n in templates: `i18n`/`i18n-<attr>`, ICU messages, runtime (`loadTranslations`) and
       compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
-- [x] Testing library (`TestBed`, `ComponentFixture`, `DebugElement`, `fakeAsync`, `DeferBlockFixture`)
+- [x] Testing library (`TestBed`, `ComponentFixture`, `DirectiveFixture`, `DebugElement`, `fakeAsync`,
+      `DeferBlockFixture`, `RouterTestingHarness`)
+- [x] Platforms (`platformBrowser`, `createPlatform`), environment injectors and initializers, `rxjs-interop` on
+      Dart streams (`takeUntilDestroyed`, `outputToStream`, `streamResource`)
+- [x] Angular Elements (`createCustomElement`)
+- [x] `NgOptimizedImage` and its image loaders
 - [x] Compiler and runtime benchmarks ([benchmark/README.md](benchmark/README.md))
 - [x] Non-destructive hydration (`provideClientHydration()`), incremental hydration (`hydrate` triggers of
       `@defer`) and event replay (`withEventReplay()`); i18n hydration and dart2wasm are not supported yet
@@ -414,8 +421,7 @@ Done or mostly done:
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
-- [ ] Angular Elements, `NgOptimizedImage`, `RouterTestingHarness`, the `override*` APIs of `TestBed`, and other
-      smaller APIs
+- [ ] The `override*` APIs of `TestBed`, router resources (`withRouterResources`), and other smaller APIs
 
 ## Development
 
