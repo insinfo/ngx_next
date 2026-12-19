@@ -22,6 +22,8 @@ import '../core/application_ref.dart';
 import '../core/authoring.dart';
 import '../core/di/injector.dart';
 import '../core/metadata.dart';
+import '../core/resource/from_snapshots.dart';
+import '../core/resource/resource.dart';
 import '../core/render/dom_adapter.dart';
 import '../core/render/renderer.dart';
 import '../core/signals/signals.dart';

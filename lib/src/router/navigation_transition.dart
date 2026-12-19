@@ -211,6 +211,8 @@ class NavigationTransitions {
       inject<CreateViewTransition?>(CREATE_VIEW_TRANSITION, optional: true);
   final NavigationErrorHandler? navigationErrorHandler =
       inject<NavigationErrorHandler?>(NAVIGATION_ERROR_HANDLER, optional: true);
+  final RouterResourcesFeatureImplementation? _routerResourcesFeature =
+      inject<RouterResourcesFeatureImplementation?>(ROUTER_RESOURCES_FEATURE, optional: true);
 
   int navigationId = 0;
 
@@ -484,14 +486,16 @@ class NavigationTransitions {
     });
     _checkOpen(run);
 
-    // ----- loadComponents -----
+    // ----- loadComponents and setupAndRunResources -----
     final loaders = _collectComponentLoaders(t.targetRouterState!.rootNode, configLoader);
+    final routerResourcesFeature = _routerResourcesFeature;
+    if (routerResourcesFeature != null) {
+      loaders.add(routerResourcesFeature.setupAndRunResources(t, run.abortController.signal));
+    }
     if (loaders.isNotEmpty) {
-      await Future.wait(loaders);
+      await Future.wait(loaders, eagerError: true);
       _checkOpen(run);
     }
-    // TODO(router): `withRouterResources()` (setupAndRunResources) needs the
-    // core Resource API.
 
     // ----- afterPreactivation (switchTap) -----
     final afterPre = afterPreactivation();
@@ -698,8 +702,13 @@ NavigationExtras _asExtras(NavigationBehaviorOptions e) => e is NavigationExtras
 bool isBrowserTriggeredNavigation(NavigationTrigger source) => source != NavigationTrigger.imperative;
 
 void _rollbackState(NavigationTransition t, bool resetFutureSnapshots) {
-  // TODO(router): destroy `ActivatedRoute._localInjector` of newly created
-  // routes once route resources exist.
+  final newlyCreatedRoutes = t.newlyCreatedRoutes;
+  if (newlyCreatedRoutes != null) {
+    for (final route in newlyCreatedRoutes) {
+      route._localInjector?.destroy();
+      route._localInjector = null;
+    }
+  }
   _resetPendingRoutes(t.targetRouterState, resetFutureSnapshots);
 }
 
@@ -847,6 +856,9 @@ class ActivateRoutes {
       context.attachRef = null;
       context.route = null;
     }
+    // Not reached by the routes that a `RouteReuseStrategy` detaches, which
+    // keep their resources (see [destroyDetachedRouteHandle]).
+    route.value._localInjector?.destroy();
   }
 
   void _activateChildRoutes(

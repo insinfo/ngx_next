@@ -153,6 +153,13 @@ abstract interface class Resource<T> {
   bool hasValue();
 }
 
+/// A resource that tells the type of its value, when it is only known as a
+/// `Resource<Object?>`.
+abstract interface class GenericResource<T> implements Resource<T> {
+  /// Calls [fn] with this resource and the type of its value.
+  R withValueType<R>(R Function<V>(Resource<V> resource) fn);
+}
+
 /// A [Resource] with a mutable value (Angular's `WritableResource`).
 abstract interface class WritableResource<T> implements Resource<T> {
   @override
@@ -531,7 +538,7 @@ final class _ResourceValueSignal<T> implements WritableSignal<T> {
 /// loader.
 ///
 /// Subclasses (`httpResource`) override [load].
-class ResourceImpl<T, R> implements ResourceRef<T> {
+class ResourceImpl<T, R> implements ResourceRef<T>, GenericResource<T> {
   /// [request] computes the request; [loaderFn] loads it (unless [load] is
   /// overridden). [getInitialStream] can provide the initial value
   /// synchronously (e.g. from a transfer cache). [transferCacheKey] stores
@@ -754,6 +761,9 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
 
   @override
   bool hasValue() => _isValueDefined();
+
+  @override
+  V withValueType<V>(V Function<W>(Resource<W> resource) fn) => fn<T>(this);
 
   @override
   Resource<T> asReadonly() => this;

@@ -70,7 +70,6 @@ RouterFeature withInMemoryScrolling([InMemoryScrollingOptions options = const In
 // TODO(router): `withExperimentalPlatformNavigation` needs the
 // `NavigationStateManager` and `NavigationAdapterForLocation` (Navigation
 // API integration), which are not ported.
-// TODO(router): `withRouterResources` needs the core Resource API.
 
 /// The bootstrap listener of `provideRouter`: starts the initial navigation
 /// (unless blocking or disabled), the preloader and the scroller once the
@@ -241,7 +240,10 @@ RouterFeature withExperimentalAutoCleanupInjectors() => withAutoCleanupInjectors
 RouterFeature withComponentInputBinding(
         [ComponentInputBindingOptions options = const ComponentInputBindingOptions()]) =>
     RouterFeature(RouterFeatureKind.componentInputBindingFeature, <Object>[
-      FactoryProvider(INPUT_BINDER, () => RoutedComponentInputBinder(options)),
+      FactoryProvider(
+          INPUT_BINDER,
+          () => RoutedComponentInputBinder(
+              options, inject<RouterResourcesFeatureImplementation?>(ROUTER_RESOURCES_FEATURE, optional: true))),
     ]);
 
 /// Enables view transitions in the Router by running the route activation
@@ -257,6 +259,24 @@ RouterFeature withViewTransitions([ViewTransitionsFeatureOptions? options]) =>
                 skipNextTransition: options?.skipInitialTransition ?? false,
                 onViewTransitionCreated: options?.onViewTransitionCreated,
               )),
+    ]);
+
+/// Enables the [Route.resources] of the routes (Angular's
+/// `withRouterResources`).
+///
+/// ```dart
+/// final routes = [
+///   Route(path: 'user/:id', component: UserNgDef, resources: (ctx) => {
+///     'user': resource(
+///       params: (_) => ctx.params()['id'],
+///       loader: (request) => fetchUser(request.params as String),
+///     ),
+///   }),
+/// ];
+/// provideRouter(routes, [withRouterResources(), withComponentInputBinding()])
+/// ```
+RouterFeature withRouterResources() => const RouterFeature(RouterFeatureKind.routerResourcesFeature, <Object>[
+      ValueProvider(ROUTER_RESOURCES_FEATURE, RouterResourcesFeatureImpl()),
     ]);
 
 /// Options of the router error boundaries (Angular's `ErrorBoundaryOptions`,

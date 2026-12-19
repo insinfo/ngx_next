@@ -399,7 +399,8 @@ Done or mostly done:
       option of `createComponent`/`createEmbeddedView` and `ErrorHandler.onViewError`, with SSR, hydration and i18n;
       `@content` blocks need foreign components, which Angular does not export publicly yet
 - [x] Sanitization
-- [x] Router, with error boundaries (`withErrorBoundaries`, `errorComponent`)
+- [x] Router, with error boundaries (`withErrorBoundaries`, `errorComponent`) and route resources
+      (`withRouterResources`, `resources: (ctx) => {...}`)
 - [x] Dev server, language service and VS Code extension, DevTools
 - [x] i18n in templates: `i18n`/`i18n-<attr>`, ICU messages, runtime (`loadTranslations`) and
       compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
@@ -421,7 +422,7 @@ Done or mostly done:
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
-- [ ] The `override*` APIs of `TestBed`, router resources (`withRouterResources`), and other smaller APIs
+- [ ] The `override*` APIs of `TestBed`, and other smaller APIs
 
 ## Development
 

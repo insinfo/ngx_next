@@ -379,15 +379,15 @@ const InjectionToken<RoutedComponentInputBinder> INPUT_BINDER =
 /// The component inputs are set from the route data, path params and query
 /// params (when enabled), in that order of precedence.
 class RoutedComponentInputBinder {
-  RoutedComponentInputBinder(this._options);
+  RoutedComponentInputBinder(this._options, [this._resourcesFeature]);
 
   final ComponentInputBindingOptions _options;
+  final RouterResourcesFeatureImplementation? _resourcesFeature;
   final Map<RouterOutlet, _RouteDataSubscription> _outletDataSubscriptions =
       <RouterOutlet, _RouteDataSubscription>{};
   final Map<RouterOutlet, Set<String>> _outletSeenKeys = <RouterOutlet, Set<String>>{};
 
-  // TODO(router): the resources feature (`withRouterResources`) adds
-  // resource-bound inputs (`createResourceOutletBindingEffects`).
+  final Map<RouterOutlet, List<EffectRef>> _outletEffects = <RouterOutlet, List<EffectRef>>{};
 
   void bindActivatedRouteToOutletComponent(RouterOutlet outlet) {
     unsubscribeFromRouteData(outlet);
@@ -397,10 +397,25 @@ class RoutedComponentInputBinder {
   void unsubscribeFromRouteData(RouterOutlet outlet) {
     _outletDataSubscriptions.remove(outlet)?.cancel();
     _outletSeenKeys.remove(outlet);
+    final effects = _outletEffects.remove(outlet);
+    if (effects != null) {
+      for (final effect in effects) {
+        effect.destroy();
+      }
+    }
   }
 
   void _subscribeToRouteData(RouterOutlet outlet) {
     final activatedRoute = outlet.activatedRoute;
+    var boundToResources = const <String>{};
+    final resourcesFeature = _resourcesFeature;
+    final activated = outlet.activatedComponentRef;
+    if (resourcesFeature != null && activated != null) {
+      final (effects, handledInputs) = resourcesFeature.createResourceOutletBindingEffects(
+          activated, activatedRoute, outlet.isErrorComponentActive);
+      if (effects.isNotEmpty) _outletEffects[outlet] = effects;
+      boundToResources = handledInputs;
+    }
     // Set when a value arrives for an outlet that no longer shows the route
     // (the first value is delivered while the subscription is created).
     var stale = false;
@@ -417,6 +432,7 @@ class RoutedComponentInputBinder {
       }
       final behavior = _options.unmatchedInputBehavior ?? UnmatchedInputBehavior.alwaysUndefined;
       for (final templateName in componentRef.def.inputs.keys) {
+        if (boundToResources.contains(templateName)) continue;
         if (outlet.isErrorComponentActive && templateName == 'error') continue;
         final value = data[templateName];
         if (data.containsKey(templateName) || behavior == UnmatchedInputBehavior.alwaysUndefined || seenKeys.contains(templateName)) {
@@ -446,7 +462,8 @@ class _RouteDataSubscription {
   _RouteDataSubscription(ActivatedRoute route, bool includeQueryParams, this._onData)
       : _latestQueryParams = includeQueryParams ? route.queryParamsSubject.value : const <String, Object?>{},
         _latestParams = route.paramsSubject.value,
-        _latestData = route.dataSubject.value {
+        _latestData = route.dataSubject.value,
+        _route = route {
     if (includeQueryParams) {
       _subscriptions.add(route.queryParamsSubject.changes.listen((v) {
         _latestQueryParams = v;
@@ -464,6 +481,7 @@ class _RouteDataSubscription {
     _emit();
   }
 
+  final ActivatedRoute _route;
   final void Function(Map<Object, Object?> data) _onData;
   final List<StreamSubscription<Object?>> _subscriptions = <StreamSubscription<Object?>>[];
   Params _latestQueryParams;
@@ -474,8 +492,12 @@ class _RouteDataSubscription {
   bool _cancelled = false;
 
   void _emit() {
-    final merged = <Object, Object?>{..._latestQueryParams, ..._latestParams, ..._latestData};
-    // TODO(router): `...activatedRoute.resources` (router resources).
+    final merged = <Object, Object?>{
+      ..._latestQueryParams,
+      ..._latestParams,
+      ..._latestData,
+      ...?_route.resources,
+    };
     final i = _index++;
     final g = ++_generation;
     if (i == 0) {

@@ -144,6 +144,22 @@ class ActivatedRoute {
 
   // ----- signals (Angular v22 `paramsSignal`, ... and `pending`) -----
 
+  // ----- resources -----
+
+  /// The resources of this route, including those inherited from its
+  /// ancestors, with `withRouterResources` (see [Route.resources]).
+  ///
+  /// The map and the resources stay the same as long as the route is reused:
+  /// their signals give the new state.
+  RouterResources? get resources => _resources;
+  RouterResources? _resources;
+  RouterResources? _ownResources;
+  WritableSignal<ResourceResult?>? _ownRawResourcesSignal;
+  Signal<ResourceResult>? _resourceContextSignal;
+
+  /// The injector of the resources, destroyed with the route.
+  EnvironmentInjector? _localInjector;
+
   WritableSignal<bool>? _pending;
   Signal<Params>? _paramsSignal;
   Signal<Params>? _queryParamsSignal;
@@ -297,6 +313,10 @@ class ActivatedRouteSnapshot implements PartialMatchRouteSnapshot {
   /// The static and resolved data of this route.
   @override
   Data data;
+
+  /// The resources of the route (see [ActivatedRoute.resources]).
+  RouterResources? get resources => _resources;
+  RouterResources? _resources;
 
   /// The outlet name of the route.
   @override
@@ -520,10 +540,11 @@ class DetachedRouteHandleInternal implements DetachedRouteHandle {
   final TreeNode<ActivatedRoute> route;
 }
 
-/// Destroys the component of a detached route.
+/// Destroys the component and the resources of a detached route.
 void destroyDetachedRouteHandle(DetachedRouteHandle? handle) {
   if (handle is DetachedRouteHandleInternal) {
     handle.componentRef.destroy();
+    handle.route.value._localInjector?.destroy();
   }
 }
 

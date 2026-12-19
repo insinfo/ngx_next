@@ -36,6 +36,9 @@ enum QueryParamsHandling {
   replace,
 }
 
+/// Creates the resources of a route (see [Route.resources]).
+typedef RouteResourcesFn = FutureOr<ResourceResult> Function(ResourceContext context);
+
 /// The result of a guard: `bool`, [UrlTree] or [RedirectCommand]
 /// (Angular's `GuardResult`).
 typedef GuardResult = Object;
@@ -230,6 +233,7 @@ class Route {
     this.canLoad,
     this.data,
     this.resolve,
+    this.resources,
     this.children,
     this.loadChildren,
     this.runGuardsAndResolvers,
@@ -286,6 +290,14 @@ class Route {
   /// Resolvers, by data key.
   final ResolveData? resolve;
 
+  /// Creates the resources of the route, when `withRouterResources` is
+  /// enabled (Angular's `resources`).
+  ///
+  /// It runs once, in an injection context, while the route is loaded. The
+  /// navigation waits for the resources to load, unless they are
+  /// [nonBlocking].
+  final RouteResourcesFn? resources;
+
   /// Child routes.
   final Routes? children;
 
@@ -336,6 +348,7 @@ class Route {
         canLoad: canLoad,
         data: data,
         resolve: resolve,
+        resources: resources,
         children: children ?? this.children,
         loadChildren: loadChildren,
         runGuardsAndResolvers: runGuardsAndResolvers,

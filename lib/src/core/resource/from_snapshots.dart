@@ -14,7 +14,7 @@ Resource<T> resourceFromSnapshots<T>(Object source) {
   throw ArgumentError.value(source, 'source', 'Expected a Signal<ResourceSnapshot<$T>> or a function returning one');
 }
 
-final class _SnapshotResource<T> implements Resource<T> {
+final class _SnapshotResource<T> implements GenericResource<T> {
   _SnapshotResource(this.snapshot) {
     value = computed<T>(() => switch (snapshot()) {
           ResourceValueSnapshot<T>(:final value) => value,
@@ -49,4 +49,7 @@ final class _SnapshotResource<T> implements Resource<T> {
 
   @override
   bool hasValue() => _isValueDefined();
+
+  @override
+  R withValueType<R>(R Function<V>(Resource<V> resource) fn) => fn<T>(this);
 }
