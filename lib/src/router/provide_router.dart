@@ -71,8 +71,6 @@ RouterFeature withInMemoryScrolling([InMemoryScrollingOptions options = const In
 // `NavigationStateManager` and `NavigationAdapterForLocation` (Navigation
 // API integration), which are not ported.
 // TODO(router): `withRouterResources` needs the core Resource API.
-// TODO(router): `withErrorBoundaries` needs per-component error routing in
-// core (`ErrorDetails` / `onError` of `createComponent`).
 
 /// The bootstrap listener of `provideRouter`: starts the initial navigation
 /// (unless blocking or disabled), the preloader and the scroller once the
@@ -259,4 +257,41 @@ RouterFeature withViewTransitions([ViewTransitionsFeatureOptions? options]) =>
                 skipNextTransition: options?.skipInitialTransition ?? false,
                 onViewTransitionCreated: options?.onViewTransitionCreated,
               )),
+    ]);
+
+/// Options of the router error boundaries (Angular's `ErrorBoundaryOptions`,
+/// see [withErrorBoundaries]).
+class ErrorBoundaryOptions {
+  const ErrorBoundaryOptions({this.defaultErrorComponent, this.onError});
+
+  /// The component rendered when an error occurs in a route that does not have
+  /// its own `errorComponent`.
+  final ComponentDef<Object?>? defaultErrorComponent;
+
+  /// Called when a route-level error is caught by the router error boundaries.
+  ///
+  /// It runs in the root injection context, so it can use `inject` to get the
+  /// providers available at the root of the application. The details are null
+  /// when the creation of the component failed.
+  final void Function(Object error, ErrorDetails? details)? onError;
+}
+
+/// Enables error boundaries in the router (Angular's `withErrorBoundaries`).
+///
+/// The router outlets become error boundaries: the `errorComponent` of the
+/// route is rendered in place of a component that failed, and receives the
+/// caught error in its `error` input (if it has one). A [RedirectCommand]
+/// thrown by a routed component starts a navigation.
+///
+/// ```dart
+/// provideRouter(routes, [
+///   withErrorBoundaries(ErrorBoundaryOptions(defaultErrorComponent: GlobalErrorNgDef)),
+/// ])
+/// ```
+RouterFeature withErrorBoundaries([ErrorBoundaryOptions options = const ErrorBoundaryOptions()]) =>
+    RouterFeature(RouterFeatureKind.errorBoundariesFeature, <Object>[
+      FactoryProvider(
+          ROUTER_ERROR_BOUNDARY_HANDLER,
+          () => ErrorBoundaryHandler(
+              inject<Router>(Router), inject<EnvironmentInjector>(EnvironmentInjector), options)),
     ]);

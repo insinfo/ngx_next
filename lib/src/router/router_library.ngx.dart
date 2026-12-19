@@ -8,6 +8,7 @@ library;
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'router_library.dart';
 import 'dart:async';
+import '../common/util/console.dart' show consoleError;
 import '../common/errors.dart' show RuntimeError, formatRuntimeError;
 import '../common/location/injectables.dart';
 import '../common/location/location.dart';

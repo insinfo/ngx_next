@@ -259,7 +259,7 @@ class Route {
   final ComponentDef<Object?>? component;
 
   /// Component rendered in place of [component] when it throws during
-  /// rendering (Angular's `errorComponent`, see `withExperimentalErrorBoundaries`).
+  /// rendering (Angular's `errorComponent`, see [withErrorBoundaries]).
   final ComponentDef<Object?>? errorComponent;
 
   /// Lazily loads the component of the route.

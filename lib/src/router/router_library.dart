@@ -8,6 +8,7 @@ library;
 
 import 'dart:async';
 
+import '../common/util/console.dart' show consoleError;
 import '../common/errors.dart' show RuntimeError, formatRuntimeError;
 import '../common/location/injectables.dart';
 import '../common/location/location.dart';
@@ -50,6 +51,7 @@ part 'provide_router.dart';
 part 'recognize.dart';
 part 'router.dart';
 part 'router_config.dart';
+part 'router_error_boundary.dart';
 part 'router_outlet_context.dart';
 part 'router_preloader.dart';
 part 'router_scroller.dart';

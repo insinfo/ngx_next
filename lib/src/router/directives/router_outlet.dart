@@ -87,7 +87,8 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
       : _parentContexts = inject<ChildrenOutletContexts>(ChildrenOutletContexts),
         _location = inject<ViewContainerRef>(ViewContainerRef),
         _changeDetector = inject<ChangeDetectorRef>(ChangeDetectorRef),
-        _inputBinder = inject<RoutedComponentInputBinder?>(INPUT_BINDER, optional: true);
+        _inputBinder = inject<RoutedComponentInputBinder?>(INPUT_BINDER, optional: true),
+        _errorBoundaryHandler = inject<RouterErrorBoundaryHandler?>(ROUTER_ERROR_BOUNDARY_HANDLER, optional: true);
 
   ComponentRef<Object?>? _activated;
 
@@ -98,10 +99,8 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
 
   bool _isErrorComponentActive = false;
 
-  /// Whether the error component of the route is displayed.
-  // TODO(router): error boundaries (`withErrorBoundaries`,
-  // `ROUTER_ERROR_BOUNDARY_HANDLER`) are not ported: they need per-component
-  // error routing in core (`ErrorDetails` / `onError` of createComponent).
+  /// Whether the error component of the route is displayed (see
+  /// [withErrorBoundaries]).
   @override
   bool get isErrorComponentActive => _isErrorComponentActive;
 
@@ -129,6 +128,7 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
   final ViewContainerRef _location;
   final ChangeDetectorRef _changeDetector;
   final RoutedComponentInputBinder? _inputBinder;
+  final RouterErrorBoundaryHandler? _errorBoundaryHandler;
 
   @override
   bool get supportsBindingToComponentInputs => true;
@@ -268,20 +268,65 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
     final component = snapshot.component!;
     final childContexts = _parentContexts.getOrCreateContext(name).children;
 
-    if (ngDevModeEnabled && snapshot.routeConfig?.errorComponent != null && !_warnedAboutMissingErrorBoundaries) {
+    // The error handling only exists when the application opts in to it with
+    // `withErrorBoundaries`. Without it, errors propagate as usual.
+    final errorBoundaryHandler = _errorBoundaryHandler;
+    if (ngDevModeEnabled &&
+        errorBoundaryHandler == null &&
+        snapshot.routeConfig?.errorComponent != null &&
+        !_warnedAboutMissingErrorBoundaries) {
       // ignore: avoid_print
       print("The route '${snapshot.routeConfig!.path ?? ''}' defines an 'errorComponent', but router "
-          'error boundaries are not supported by ngx_next yet: it is ignored.');
+          "error boundaries are not enabled. Add 'withErrorBoundaries()' to 'provideRouter' "
+          'for it to take effect.');
       _warnedAboutMissingErrorBoundaries = true;
     }
 
-    final location = _location;
-    final injector = OutletInjector(activatedRoute, childContexts, location.injector, routerOutletData);
-    final componentRef = _activated = location.createComponent<Object?>(component,
-        index: location.length, injector: injector, environmentInjector: environmentInjector);
+    final ComponentRef<Object?> componentRef;
+    if (errorBoundaryHandler == null) {
+      componentRef = _activateComponent(component, activatedRoute, environmentInjector, childContexts, null);
+    } else {
+      void onError(Object error, ErrorDetails? details) => errorBoundaryHandler.handleError(
+          error, details, this, activatedRoute, environmentInjector, childContexts);
+      try {
+        componentRef = _activateComponent(component, activatedRoute, environmentInjector, childContexts, onError);
+      } catch (error, stackTrace) {
+        try {
+          onError(error, null);
+        } catch (e) {
+          // Not handled: the error keeps the stack trace of where it was
+          // thrown.
+          if (identical(e, error)) Error.throwWithStackTrace(error, stackTrace);
+          rethrow;
+        }
+        return;
+      }
+    }
     _changeDetector.markForCheck();
-    _inputBinder?.bindActivatedRouteToOutletComponent(this);
     activateEvents.emit(componentRef.instance);
+  }
+
+  /// Creates [component] for [activatedRoute] and makes it the component
+  /// rendered by this outlet, binding the route data to its inputs (Angular's
+  /// `activateComponent`).
+  ///
+  /// Shared by the regular activation and by the error boundaries, which
+  /// render the route's `errorComponent` in place of the component that
+  /// failed.
+  ComponentRef<Object?> _activateComponent(
+      ComponentDef<Object?> component,
+      ActivatedRoute activatedRoute,
+      EnvironmentInjector environmentInjector,
+      ChildrenOutletContexts childContexts,
+      ViewErrorCallback? onError) {
+    final location = _location;
+    final componentRef = _activated = location.createComponent<Object?>(component,
+        index: location.length,
+        injector: OutletInjector(activatedRoute, childContexts, location.injector, routerOutletData),
+        environmentInjector: environmentInjector,
+        onError: onError);
+    _inputBinder?.bindActivatedRouteToOutletComponent(this);
+    return componentRef;
   }
 
   /// Destroys the activated component (if any), emitting `deactivate`.
