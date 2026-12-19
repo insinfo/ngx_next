@@ -388,6 +388,7 @@ final class _TestGroupComponentTemplate0 extends ngx.TemplateView<_TestGroupComp
     _dr11 = addDirectiveRef(_d10, e5, _ngx8.DefaultValueAccessorNgDef);
     _d8.name = 'one';
     _dr9.recordChange('name', null, 'one');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -452,6 +453,7 @@ final class _TestGroupComponentTemplate1 extends ngx.TemplateView<_TestGroupComp
     _dr11 = addDirectiveRef(_d10, e5, _ngx8.DefaultValueAccessorNgDef);
     _d8.name = 'two';
     _dr9.recordChange('name', null, 'two');
+    moveHooksToEnd(_dr4);
   }
 
   @override

@@ -187,7 +187,7 @@ final class BuildCacheData {
   static File cacheFile(Directory root) => File('${root.path}/.dart_tool/ngx/build_cache.bin');
 
   /// Bumped on any change of the format or of what it records.
-  static const int formatVersion = 4;
+  static const int formatVersion = 5;
 
   static const List<int> _magic = [0x4E, 0x47, 0x58, 0x42]; // NGXB
 

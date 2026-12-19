@@ -126,6 +126,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     _dr24 = addDirectiveRef(_d23, e20, _ngx1.NgControlGroupNgDef);
     _d25 = _i22.directive<MatchingPasswordsValidator>(MatchingPasswordsValidator);
     _r4 = _d23;
+    moveHooksToEnd(_dr9);
     _tpl13.queries = [_vq1];
     _vq0.setDirty();
     _vq1.setDirty();

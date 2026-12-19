@@ -72,12 +72,17 @@ final class NodeProviders {
   factory NodeProviders.resolve({
     List<Object>? viewProviders,
     List<Object>? componentProviders,
+    List<List<Object>?> hostDirectiveProviders = const [],
     List<List<Object>?> directiveProviders = const [],
   }) {
     final table = NodeProviders._();
     // viewProviders first: they have priority over providers (see
     // `initializeDirectives`).
     if (viewProviders != null) table._resolve(viewProviders, isComponent: true, isViewProvider: true);
+    // The component overrides the directives it hosts, which come before it.
+    for (final p in hostDirectiveProviders) {
+      if (p != null) table._resolve(p, isComponent: false, isViewProvider: false);
+    }
     if (componentProviders != null) table._resolve(componentProviders, isComponent: true, isViewProvider: false);
     for (final p in directiveProviders) {
       if (p != null) table._resolve(p, isComponent: false, isViewProvider: false);

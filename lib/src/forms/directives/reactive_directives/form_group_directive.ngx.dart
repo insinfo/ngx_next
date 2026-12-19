@@ -31,12 +31,14 @@ const FormGroupDirectiveNgDef = ngx.DirectiveDef<FormGroupDirective>(
   factory: _FormGroupDirective$factory,
   inputs: {'formGroup': 'form'},
   setInput: _FormGroupDirective$setInput,
+  readOutput: _FormGroupDirective$readOutput,
   outputs: {'ngSubmit': 'ngSubmit'},
   exportAs: ['ngForm'],
   providers: _FormGroupDirective$providers,
   hostBindings: _FormGroupDirective$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _FormGroupDirective$debugInfo : null,
 );
+Object? _FormGroupDirective$readOutput(FormGroupDirective instance, String name) => switch (name) { 'ngSubmit' => instance.ngSubmit, _ => null };
 void _FormGroupDirective$setInput(FormGroupDirective instance, String name, Object? value) {
   switch (name) {
     case 'formGroup':

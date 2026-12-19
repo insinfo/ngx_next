@@ -37,12 +37,14 @@ const NgFormModelNgDef = ngx.DirectiveDef<NgFormModel>(
   factory: _NgFormModel$factory,
   inputs: {'ngFormModel': 'form'},
   setInput: _NgFormModel$setInput,
+  readOutput: _NgFormModel$readOutput,
   outputs: {'ngSubmit': 'ngSubmit', 'ngBeforeSubmit': 'ngBeforeSubmit'},
   exportAs: ['ngForm'],
   providers: _NgFormModel$providers,
   hostBindings: _NgFormModel$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _NgFormModel$debugInfo : null,
 );
+Object? _NgFormModel$readOutput(NgFormModel instance, String name) => switch (name) { 'ngSubmit' => instance.ngSubmit, 'ngBeforeSubmit' => instance.ngBeforeSubmit, _ => null };
 void _NgFormModel$setInput(NgFormModel instance, String name, Object? value) {
   switch (name) {
     case 'ngFormModel':

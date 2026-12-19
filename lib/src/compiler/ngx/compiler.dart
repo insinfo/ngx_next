@@ -13,6 +13,7 @@ import '../codegen/code_writer.dart';
 import 'compat_dialect.dart' show CompatProviderScanner;
 import 'component_id.dart' show computeComponentId;
 import 'deferred_dependencies.dart';
+import 'host_directives.dart';
 import 'metadata.dart';
 import 'program.dart';
 import 'source_spans.dart';
@@ -102,6 +103,14 @@ class ScopeEntry<M extends ClassMeta> {
   /// and the component itself).
   ConstExpr? importExpr;
 
+  /// The host directives [meta] applies to its elements, in application
+  /// order (see `host_directives.dart`).
+  List<HostDirectiveEntry> hostDirectives = const [];
+
+  /// Whether the directive is applied by another directive of the node (its
+  /// [meta] then only has the exposed inputs and outputs).
+  bool isHostDirective = false;
+
   /// Prefix of the `deferred as` import of the generated library defining
   /// its NgDef, when only `@defer` blocks use it (code splitting, see
   /// `deferred_dependencies.dart`). Its definition is then reachable once
@@ -121,6 +130,25 @@ class ScopeEntry<M extends ClassMeta> {
   /// The type constructor of a generic directive (see
   /// [DirectiveMeta.typeCtorInputs]).
   String get typeCtorRef => '$generatedPrefix${meta.name}NgTypeCtor';
+}
+
+/// A host directive of a [ScopeEntry], reachable from the generated library.
+class HostDirectiveEntry {
+  HostDirectiveEntry(this.use, this.generatedPrefix);
+  final HostDirectiveUse use;
+
+  /// See [ScopeEntry.generatedPrefix].
+  final String generatedPrefix;
+
+  /// See [ScopeEntry.deferredPrefix].
+  String? deferredPrefix;
+
+  /// The directive as a match of a node, exposing [exposed]'s inputs and
+  /// outputs ([use] merged with the other hosts of the node).
+  ScopeEntry<DirectiveMeta> toMatch(HostDirectiveUse exposed) =>
+      ScopeEntry<DirectiveMeta>(use.meta.exposing(exposed.inputs, exposed.outputs), generatedPrefix, '')
+        ..deferredPrefix = deferredPrefix
+        ..isHostDirective = true;
 }
 
 /// Template scope of a component: the directives and pipes it imports.
@@ -161,6 +189,7 @@ class NgxCompiler {
   final TemplateCompiler templates;
   late final MetadataExtractor _extractor = MetadataExtractor(program);
   final Map<Uri, LibraryMeta> _metaCache = {};
+  late final HostDirectivesResolver hostDirectives = HostDirectivesResolver(program, metaOf);
 
   /// Metadata of [lib] (cached).
   LibraryMeta metaOf(LibraryNode lib) =>
@@ -333,13 +362,20 @@ class _LibraryEmitter {
       if (!tracker.canDefer(import)) continue;
       entry.deferredPrefix = '${_deferredPrefixFor(entry.meta.library)}.';
       _deferredImportDirectives.add(import);
+      // Its host directives are loaded with it.
+      for (final h in entry.hostDirectives) {
+        if (h.use.meta.library.uri != lib.uri) h.deferredPrefix = '${_deferredPrefixFor(h.use.meta.library)}.';
+      }
     }
     usages.forEach((m, usage) {
       final scope = _scopeOf(m);
       usage.blocks.forEach((block, used) {
         final prefixes = <String>{
-          for (final entry in used)
+          for (final entry in used) ...[
             if (entry.deferredPrefix case final prefix?) prefix.substring(0, prefix.length - 1),
+            for (final h in entry.hostDirectives)
+              if (h.deferredPrefix case final prefix?) prefix.substring(0, prefix.length - 1),
+          ],
         };
         if (prefixes.isNotEmpty) scope.deferBlockDependencies[block] = prefixes.toList()..sort();
       });
@@ -896,6 +932,7 @@ class _LibraryEmitter {
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
       if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
+      _emitHostDirectives(m, w);
       if (contentQueries != null) {
         w.line('createContentQuery: ${contentQueries}Create,');
         w.line('refreshContentQuery: ${contentQueries}Refresh,');
@@ -974,11 +1011,17 @@ class _LibraryEmitter {
       w.line('setInput: _${m.name}\$setInput,');
     }
     if (m.outputs.isNotEmpty) {
+      w.line('readOutput: _${m.name}\$readOutput,');
       w.line('outputs: {${m.outputs.map((o) => '${_str(o.bindingPropertyName)}: ${_str(o.classPropertyName)}').join(', ')}},');
     }
   }
 
   void _emitSetInput(DirectiveMeta m, CodeWriter w) {
+    if (m.outputs.isNotEmpty) {
+      w.line('Object? _${m.name}\$readOutput(${m.typeName} instance, String name) => switch (name) { '
+          '${m.outputs.map((o) => '${_str(o.bindingPropertyName)} => instance.${o.classPropertyName}').join(', ')}, '
+          '_ => null };');
+    }
     if (m.inputs.isEmpty) return;
     w.block('void _${m.name}\$setInput(${m.typeName} instance, String name, Object? value)', () {
       w.block('switch (name)', () {
@@ -1032,6 +1075,7 @@ class _LibraryEmitter {
       }
       w.line('encapsulation: ngx.ViewEncapsulation.${(compiled.encapsulation ?? m.encapsulation).name},');
       if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
+      _emitHostDirectives(m, w);
       if (contentQueries != null) {
         w.line('createContentQuery: ${contentQueries}Create,');
         w.line('refreshContentQuery: ${contentQueries}Refresh,');
@@ -1090,6 +1134,31 @@ class _LibraryEmitter {
     return null;
   }
 
+  ScopeEntry<DirectiveMeta> _withHostDirectives(ScopeEntry<DirectiveMeta> entry) {
+    final uses = compiler.hostDirectives.resolve(entry.meta);
+    if (uses.isNotEmpty) {
+      entry.hostDirectives = [for (final u in uses) HostDirectiveEntry(u, _generatedPrefixFor(u.meta.library))];
+    }
+    return entry;
+  }
+
+  /// The `hostDirectives:` argument of a definition: read when the directive
+  /// is created outside a template (templates apply host directives
+  /// statically).
+  void _emitHostDirectives(DirectiveMeta m, CodeWriter w) {
+    if (m.hostDirectives.isEmpty) return;
+    compiler.hostDirectives.validate(m, diagnostics);
+    String map(Map<String, String> names) => '{${names.entries.map((e) => '${_str(e.key)}: ${_str(e.value)}').join(', ')}}';
+    final entries = <String>[
+      for (final config in m.hostDirectives)
+        if (compiler.hostDirectives.directiveOf(config) case final d? when !d.isComponent)
+          'ngx.HostDirectiveDef(${_generatedPrefixFor(d.library)}${d.name}NgDef'
+              '${config.inputs.isEmpty ? '' : ', inputs: ${map(config.inputs)}'}'
+              '${config.outputs.isEmpty ? '' : ', outputs: ${map(config.outputs)}'})',
+    ];
+    if (entries.isNotEmpty) w.line('hostDirectives: [${entries.join(', ')}],');
+  }
+
   /// Resolves `imports: [...]` of a standalone component into directives
   /// and pipes (Angular's standalone scope reader).
   CompilationScope _resolveScope(ComponentMeta m) {
@@ -1109,8 +1178,8 @@ class _LibraryEmitter {
           // A directive imported more than once (itself, or through two
           // lists) is in the scope once, as Angular deduplicates imports.
           if (included.add(d)) {
-            scope.directives
-                .add(ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp, importExpr: direct));
+            scope.directives.add(_withHostDirectives(
+                ScopeEntry<DirectiveMeta>(d, gp ??= _generatedPrefixFor(decl.library), sp, importExpr: direct)));
           } else {
             // Also reached through another entry: not a deferrable candidate.
             for (final e in scope.directives) {
@@ -1193,7 +1262,7 @@ class _LibraryEmitter {
 
     // The component itself is always in its own scope (recursive templates).
     // (Scope order matters for directive matching order.)
-    scope.directives.add(ScopeEntry<DirectiveMeta>(m, '', ''));
+    scope.directives.add(_withHostDirectives(ScopeEntry<DirectiveMeta>(m, '', '')));
     for (final e in m.imports) {
       addElement(lib, e, e);
     }

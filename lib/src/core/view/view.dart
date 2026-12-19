@@ -66,8 +66,7 @@ bool _checkNoChangesMode = false;
 bool get isInCheckNoChangesMode => _checkNoChangesMode;
 
 class ExpressionChangedAfterItHasBeenCheckedError extends Error {
-  ExpressionChangedAfterItHasBeenCheckedError(this.oldValue, this.newValue, [this.location])
-      : creationMode = false;
+  ExpressionChangedAfterItHasBeenCheckedError(this.oldValue, this.newValue, [this.location]) : creationMode = false;
 
   /// The error of a binding checked by checkNoChanges before change
   /// detection ever ran on its view (Angular's `throwErrorIfNoChangesMode`
@@ -328,7 +327,8 @@ abstract class View implements ViewRef, DestroyRef {
   /// Sanitizers of the application this view belongs to, shared by all the
   /// views of a root component (Angular's `LView[ENVIRONMENT].sanitizer`).
   /// Generated bindings pass it to `sanitizeHtml` & co.
-  SanitizationEnvironment get sanitization => parentView?.sanitization ?? SanitizationEnvironment.fromInjector(injector);
+  SanitizationEnvironment get sanitization =>
+      parentView?.sanitization ?? SanitizationEnvironment.fromInjector(injector);
 
   /// Lazily creates a view container anchored right after [element] (an
   /// element of this view), for `ViewContainerRef` injection on elements
@@ -371,8 +371,33 @@ abstract class View implements ViewRef, DestroyRef {
   // ----- registration API used by generated code -----
 
   void addContainer(ViewContainer c) => (_containers ??= []).add(c);
-  void addComponent(ComponentRef<Object?> c) => (_components ??= []).add(c);
-  void addDirective(DirectiveRef<Object?> d) => (_directives ??= []).add(d);
+  void addComponent(ComponentRef<Object?> c) {
+    (_components ??= []).add(c);
+    _addPostOrderHooks(c);
+  }
+
+  /// [addComponent] for a component whose instance does not exist yet: its
+  /// hooks are added once it is created.
+  void addRootComponent(ComponentRef<Object?> c) => (_components ??= []).add(c);
+
+  void addDirective(DirectiveRef<Object?> d) {
+    (_directives ??= []).add(d);
+    _addPostOrderHooks(d);
+  }
+
+  void _addPostOrderHooks(PostOrderHooks ref) {
+    if (ref._hooks != 0) (_d.postOrderHooks ??= []).add(ref);
+  }
+
+  /// Runs the content and view hooks of [ref] after those already added:
+  /// called at the end of an element whose content has directives.
+  void moveHooksToEnd(PostOrderHooks ref) {
+    if (ref._hooks == 0) return;
+    _d.postOrderHooks!
+      ..remove(ref)
+      ..add(ref);
+  }
+
   void addCleanup(Teardown t) => (_cleanup ??= []).add(t);
 
   /// Registers a DOM listener whose handler marks this view dirty (as
@@ -458,7 +483,7 @@ abstract class View implements ViewRef, DestroyRef {
 
   /// Dev-mode introspection: directives with lifecycle/host bindings
   /// instantiated on elements of this view.
-  List<DirectiveRef<Object?>> get debugDirectives => _directives ?? const [];
+  List<DirectiveRef<Object?>> get debugDirectives => [...?_d.componentHostDirectives, ...?_directives];
 
   /// Dev-mode introspection: the reactive consumer of the template.
   ReactiveViewConsumer? get debugReactiveConsumer => _consumer;
@@ -590,6 +615,16 @@ abstract class View implements ViewRef, DestroyRef {
   DirectiveRef<D> addDirectiveRef<D>(D instance, Object hostElement, DirectiveDef<D> def) {
     final ref = DirectiveRef<D>(instance, hostElement, this, def.hostBindings?.call());
     addDirective(ref);
+    return ref;
+  }
+
+  /// [addDirectiveRef] for a directive applied by the component of
+  /// [hostElement] (its `hostDirectives`): its host bindings and hooks run
+  /// before the component's.
+  DirectiveRef<D> addHostDirectiveRef<D>(D instance, Object hostElement, DirectiveDef<D> def) {
+    final ref = DirectiveRef<D>(instance, hostElement, this, def.hostBindings?.call());
+    (_d.componentHostDirectives ??= []).add(ref);
+    _addPostOrderHooks(ref);
     return ref;
   }
 
@@ -913,11 +948,21 @@ abstract class View implements ViewRef, DestroyRef {
   /// its directives, in creation order (part of [destroyInternal], after
   /// the views of its containers are destroyed). The views of AngularDart
   /// components override it to destroy in AngularDart's order.
+  //
+  // TODO(core): Angular destroys the views of all components first, then runs
+  // `ngOnDestroy` in the order of the content and view hooks
+  // (`executeOnDestroys`).
   void destroyComponentsAndDirectives() {
     final comps = _components;
     if (comps != null) {
       for (final c in comps) {
         c.destroy();
+      }
+    }
+    final hostDirs = _d.componentHostDirectives;
+    if (hostDirs != null) {
+      for (final d in hostDirs) {
+        d.destroy();
       }
     }
     final dirs = _directives;
@@ -970,10 +1015,11 @@ abstract class View implements ViewRef, DestroyRef {
       _containers = null;
       _components = null;
       _directives = null;
+      _d.componentHostDirectives = null;
+      _d.postOrderHooks = null;
     }
   }
 }
-
 
 /// The mutable state of a [View], outside the view object (as ngdart's
 /// `ViewData`).
@@ -1005,6 +1051,14 @@ final class _ViewData {
 
   /// Directives (non-component) instantiated on elements of this view.
   List<DirectiveRef<Object?>>? directives;
+
+  /// The host directives of [components].
+  List<DirectiveRef<Object?>>? componentHostDirectives;
+
+  /// The components and directives of this view with `ngAfter*` hooks, in the
+  /// order these run: those of the content of an element before its own
+  /// (Angular's `registerPostOrderHooks`).
+  List<PostOrderHooks>? postOrderHooks;
 
   /// Listener teardowns, pipe/destroy callbacks.
   List<Teardown>? cleanup;
@@ -1063,48 +1117,42 @@ final class _ViewData {
   }
 
   void runContentHooks() {
+    final hooks = postOrderHooks;
+    if (hooks == null) return;
     final first = flags & ViewFlags.initPhaseContentDone == 0;
-    final dirs = directives;
-    if (dirs != null) {
-      for (var i = 0; i < dirs.length; i++) {
-        dirs[i].afterContentHooks(first);
-      }
-    }
-    final comps = components;
-    if (comps != null) {
-      for (var i = 0; i < comps.length; i++) {
-        comps[i].afterContentHooks(first);
-      }
+    for (var i = 0; i < hooks.length; i++) {
+      hooks[i].afterContentHooks(first);
     }
   }
 
   void runViewHooks() {
+    final hooks = postOrderHooks;
+    if (hooks == null) return;
     final first = flags & ViewFlags.initPhaseViewDone == 0;
-    final dirs = directives;
-    if (dirs != null) {
-      for (var i = 0; i < dirs.length; i++) {
-        dirs[i].afterViewHooks(first);
-      }
-    }
-    final comps = components;
-    if (comps != null) {
-      for (var i = 0; i < comps.length; i++) {
-        comps[i].afterViewHooks(first);
-      }
+    for (var i = 0; i < hooks.length; i++) {
+      hooks[i].afterViewHooks(first);
     }
   }
 
+  // On an element, the component overrides its host directives and the other
+  // directives override the component (Angular's directive order).
   void processHostBindings() {
-    final dirs = directives;
-    if (dirs != null) {
-      for (var i = 0; i < dirs.length; i++) {
-        dirs[i].updateHostBindings();
+    final hostDirs = componentHostDirectives;
+    if (hostDirs != null) {
+      for (var i = 0; i < hostDirs.length; i++) {
+        hostDirs[i].updateHostBindings();
       }
     }
     final comps = components;
     if (comps != null) {
       for (var i = 0; i < comps.length; i++) {
         comps[i].updateHostBindings();
+      }
+    }
+    final dirs = directives;
+    if (dirs != null) {
+      for (var i = 0; i < dirs.length; i++) {
+        dirs[i].updateHostBindings();
       }
     }
   }
@@ -1228,8 +1276,7 @@ bool get isRefreshingViews => _isRefreshingViews;
 /// notifies the scheduler. Outside of change detection `RefreshView` is set
 /// too, so a synchronous targeted rerun picks the views up.
 void markViewDirty(View view, NotificationSource source) {
-  final dirtyBitsToUse =
-      _isRefreshingViews ? ViewFlags.dirty : ViewFlags.refreshView | ViewFlags.dirty;
+  final dirtyBitsToUse = _isRefreshingViews ? ViewFlags.dirty : ViewFlags.refreshView | ViewFlags.dirty;
   view.scheduler?.notify(source);
   View? v = view;
   while (v != null) {
@@ -1315,6 +1362,63 @@ int _contentAndViewHooksOf(Object? i) =>
     (i is AfterViewInit ? _Hook.afterViewInit : 0) |
     (i is AfterViewChecked ? _Hook.afterViewChecked : 0);
 
+/// The content and view hooks of a component or directive instance.
+mixin PostOrderHooks {
+  Object? get instance;
+
+  /// The `ngAfter*` hooks the instance has ([_Hook] bits), tested once:
+  /// they are called on every refresh.
+  late final int _hooks = _contentAndViewHooksOf(instance);
+
+  void afterContentHooks(bool first) {
+    if (_hooks & (first ? _Hook.afterContent : _Hook.afterContentChecked) == 0) return;
+    final i = instance;
+    final prev = setActiveConsumer(null);
+    try {
+      if (first && i is AfterContentInit) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterContentInit', i.ngAfterContentInit);
+        } else {
+          i.ngAfterContentInit();
+        }
+      }
+      if (i is AfterContentChecked) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterContentChecked', i.ngAfterContentChecked);
+        } else {
+          i.ngAfterContentChecked();
+        }
+      }
+    } finally {
+      setActiveConsumer(prev);
+    }
+  }
+
+  void afterViewHooks(bool first) {
+    if (_hooks & (first ? _Hook.afterView : _Hook.afterViewChecked) == 0) return;
+    final i = instance;
+    final prev = setActiveConsumer(null);
+    try {
+      if (first && i is AfterViewInit) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterViewInit', i.ngAfterViewInit);
+        } else {
+          i.ngAfterViewInit();
+        }
+      }
+      if (i is AfterViewChecked) {
+        if (ngDevModeEnabled && profilerEnabled) {
+          _profileHook(i, 'ngAfterViewChecked', i.ngAfterViewChecked);
+        } else {
+          i.ngAfterViewChecked();
+        }
+      }
+    } finally {
+      setActiveConsumer(prev);
+    }
+  }
+}
+
 /// Generated per directive: applies host bindings to the host element.
 /// `create` runs once (static host attributes, listeners); `update` runs on
 /// every refresh of the declaring view.
@@ -1324,7 +1428,7 @@ abstract class HostBindings<D> {
 }
 
 /// A directive instance living on an element of a [View].
-class DirectiveRef<D> {
+class DirectiveRef<D> with PostOrderHooks {
   DirectiveRef(this.instance, this.hostElement, this.declarationView, [this.hostBindings]) {
     hostBindings?.create(instance, hostElement, declarationView);
   }
@@ -1333,11 +1437,6 @@ class DirectiveRef<D> {
   final Object hostElement;
   final View declarationView;
   final HostBindings<D>? hostBindings;
-
-  /// The content and view hooks [instance] implements ([_Hook] bits),
-  /// tested once: views run the hooks of their directives on every
-  /// refresh.
-  late final int _hooks = _contentAndViewHooksOf(instance);
 
   Map<String, SimpleChange>? _pendingChanges;
 
@@ -1413,54 +1512,6 @@ class DirectiveRef<D> {
     }
   }
 
-  void afterContentHooks(bool first) {
-    if (_hooks & (first ? _Hook.afterContent : _Hook.afterContentChecked) == 0) return;
-    final i = instance;
-    final prev = setActiveConsumer(null);
-    try {
-      if (first && i is AfterContentInit) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterContentInit', i.ngAfterContentInit);
-        } else {
-          i.ngAfterContentInit();
-        }
-      }
-      if (i is AfterContentChecked) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterContentChecked', i.ngAfterContentChecked);
-        } else {
-          i.ngAfterContentChecked();
-        }
-      }
-    } finally {
-      setActiveConsumer(prev);
-    }
-  }
-
-  void afterViewHooks(bool first) {
-    if (_hooks & (first ? _Hook.afterView : _Hook.afterViewChecked) == 0) return;
-    final i = instance;
-    final prev = setActiveConsumer(null);
-    try {
-      if (first && i is AfterViewInit) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterViewInit', i.ngAfterViewInit);
-        } else {
-          i.ngAfterViewInit();
-        }
-      }
-      if (i is AfterViewChecked) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterViewChecked', i.ngAfterViewChecked);
-        } else {
-          i.ngAfterViewChecked();
-        }
-      }
-    } finally {
-      setActiveConsumer(prev);
-    }
-  }
-
   void updateHostBindings() {
     final hb = hostBindings;
     if (hb == null) return;
@@ -1498,6 +1549,8 @@ class ComponentDef<C> implements RendererType {
     this.outputs = const {},
     this.setInput,
     this.hostBindings,
+    this.readOutput,
+    this.hostDirectives = const [],
     this.createContentQuery,
     this.refreshContentQuery,
     this.ngContentSelectors = const [],
@@ -1534,6 +1587,7 @@ class ComponentDef<C> implements RendererType {
     Map<String, String>? attributes,
     NodeProviders? nodeProviders,
     void Function(ComponentRef<C> ref)? createRootView,
+    void Function(NodeInjector injector)? registerDirectives,
   }) =>
       ComponentRef.create<C>(this,
           renderer: renderer,
@@ -1546,7 +1600,8 @@ class ComponentDef<C> implements RendererType {
           deferView: deferView,
           attributes: attributes,
           nodeProviders: nodeProviders,
-          createRootView: createRootView);
+          createRootView: createRootView,
+          registerDirectives: registerDirectives);
 
   /// Registers the injectables reachable from this component's library
   /// (generated `ngxInit`). Called before the component is first created.
@@ -1575,6 +1630,13 @@ class ComponentDef<C> implements RendererType {
   /// and dynamic creation; templates set inputs directly with typed code).
   final void Function(C instance, String name, Object? value)? setInput;
   final HostBindings<C> Function()? hostBindings;
+
+  /// Reads an output by public name: an `OutputRef` or a `Stream`.
+  final Object? Function(C instance, String name)? readOutput;
+
+  /// The directives applied to the host element of the directive. Read when
+  /// it is created outside a template: templates apply them statically.
+  final List<HostDirectiveDef> hostDirectives;
 
   /// Creates content query [index] of an instance with the [collect]
   /// function generated by the declaring template, binding query signals to
@@ -1637,6 +1699,8 @@ class DirectiveDef<D> {
     this.outputs = const {},
     this.setInput,
     this.hostBindings,
+    this.readOutput,
+    this.hostDirectives = const [],
     this.createContentQuery,
     this.refreshContentQuery,
     this.exportAs = const [],
@@ -1652,6 +1716,22 @@ class DirectiveDef<D> {
   final void Function(D instance, String name, Object? value)? setInput;
   final HostBindings<D> Function()? hostBindings;
 
+  /// Reads an output by public name: an `OutputRef` or a `Stream`.
+  final Object? Function(D instance, String name)? readOutput;
+
+  /// The directives applied to the host element of the directive. Read when
+  /// it is created outside a template: templates apply them statically.
+  final List<HostDirectiveDef> hostDirectives;
+
+  // [setInput] and [readOutput] called with the definition's own type
+  // argument: callers hold a `DirectiveDef<Object?>`, through which these
+  // functions cannot be read.
+  void writeInput(Object? instance, String name, Object? value) => setInput!(instance as D, name, value);
+  Object? outputOf(Object? instance, String name) => readOutput?.call(instance as D, name);
+  DirectiveRef<D> addTo(View view, Object? instance, Object element, {required bool ofComponent}) => ofComponent
+      ? view.addHostDirectiveRef(instance as D, element, this)
+      : view.addDirectiveRef(instance as D, element, this);
+
   /// See [ComponentDef.createContentQuery].
   final Query<Object?> Function(int index, D instance, void Function(List<Object?> out) collect, View view)?
       createContentQuery;
@@ -1665,6 +1745,52 @@ class DirectiveDef<D> {
   final ClassDebugInfo? debugInfo;
 }
 
+/// A directive applied by another one (Angular's `HostDirectiveDef`).
+class HostDirectiveDef {
+  const HostDirectiveDef(this.directive, {this.inputs = const {}, this.outputs = const {}});
+
+  final DirectiveDef<Object?> directive;
+
+  /// The exposed inputs: public name → exposed name.
+  final Map<String, String> inputs;
+
+  /// The exposed outputs: public name → exposed name.
+  final Map<String, String> outputs;
+}
+
+/// A directive applied to a component created outside a template: one of its
+/// host directives, or a directive given to `createComponent`.
+final class DynamicDirective {
+  /// [exposedInputs] and [exposedOutputs] map exposed names to public ones.
+  /// They are null for a directive exposing everything.
+  DynamicDirective(this.def, this.exposedInputs, this.exposedOutputs);
+
+  final DirectiveDef<Object?> def;
+  final Map<String, List<String>>? exposedInputs;
+  final Map<String, List<String>>? exposedOutputs;
+  late final DirectiveRef<Object?> ref;
+
+  List<String> _names(String name, Map<String, List<String>>? exposed, Map<String, String> all) =>
+      exposed == null ? [if (all.containsKey(name)) name] : exposed[name] ?? const [];
+
+  bool hasInput(String name) => _names(name, exposedInputs, def.inputs).isNotEmpty;
+
+  /// Writes the input exposed as [name], if any, recording the change for
+  /// `ngOnChanges`. Called untracked.
+  bool writeInput(String name, Object? previous, Object? value) {
+    final names = _names(name, exposedInputs, def.inputs);
+    for (final public in names) {
+      def.writeInput(ref.instance, public, value);
+      ref.recordChange(def.inputs[public]!, previous, value);
+    }
+    return names.isNotEmpty;
+  }
+
+  /// The outputs exposed as [name].
+  Iterable<Object?> outputs(String name) =>
+      _names(name, exposedOutputs, def.outputs).map((public) => def.outputOf(ref.instance, public));
+}
+
 /// Compiled definition of a pipe (Angular's `ɵpipe`).
 class PipeDef<P> {
   const PipeDef({required this.type, required this.name, required this.factory, this.pure = true});
@@ -1676,8 +1802,7 @@ class PipeDef<P> {
 
 /// Base class of generated component views.
 abstract class ComponentView<C> extends View {
-  ComponentView(this.ref)
-      : super(ref.componentRenderer, ref.parentView, checkAlways: !ref.def.onPush);
+  ComponentView(this.ref) : super(ref.componentRenderer, ref.parentView, checkAlways: !ref.def.onPush);
 
   final ComponentRef<C> ref;
 
@@ -1869,7 +1994,7 @@ abstract interface class DynamicNodeGroup {
 }
 
 /// Port of Angular's `ComponentRef`.
-class ComponentRef<C> {
+class ComponentRef<C> with PostOrderHooks {
   ComponentRef._(this.def, this.renderer, this.componentRenderer, this.hostElement, this.parentView, this.injector,
       this.projectableNodes);
 
@@ -1931,28 +2056,20 @@ class ComponentRef<C> {
       // Resolved once per root component from the parent injector (Angular:
       // `rootViewInjector.get(Sanitizer)` in ComponentFactory.create).
       ..sanitization = parentView?.sanitization ?? SanitizationEnvironment.fromInjector(parentInjector);
+    ref._factory = factory ?? def.factory;
     injector.componentRef = ref;
-    // The other directives of the host element can be injected by the
-    // component: they are created on demand (Angular's `getNodeInjectable`).
-    registerDirectives?.call(injector);
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
     ref.hostView = (template ?? def.template)(ref);
     createRootView?.call(ref);
     renderer.hydration?.componentCreated(ref);
-    // The component sees its own view providers.
-    final previousInclude = _includeViewProviders;
-    _includeViewProviders = true;
-    try {
-      if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
-        ref.instance = di_profiler.runInInjectorProfilerContext(
-            injector, def.type, () => runInInjectionContext(injector, factory ?? def.factory));
-      } else {
-        ref.instance = runInInjectionContext(injector, factory ?? def.factory);
-      }
-    } finally {
-      _includeViewProviders = previousInclude;
-    }
+    // The other directives of the host element can be injected by the
+    // component: they are created on demand (Angular's `getNodeInjectable`).
+    // The component's host directives are created here, before it, and can
+    // inject it the same way.
+    registerDirectives?.call(injector);
+    ref._ensureInstance();
+    ref.rootView?._addPostOrderHooks(ref);
     if (ngDevModeEnabled) debug.debugRegisterComponent(ref);
     final hb = def.hostBindings;
     if (hb != null) {
@@ -1961,6 +2078,37 @@ class ComponentRef<C> {
     if (!deferView) ref.renderView(projectableNodes);
     return ref;
   }
+
+  /// Creates [instance], unless a directive of the host element injecting it
+  /// already did.
+  C _ensureInstance() {
+    final factory = _factory;
+    if (factory == null) {
+      if (_creatingInstance) throw StateError('NG0200: Circular dependency in DI detected for ${def.type}.');
+      return instance;
+    }
+    _factory = null;
+    _creatingInstance = true;
+    // The component sees its own view providers.
+    final previousInclude = _includeViewProviders;
+    _includeViewProviders = true;
+    try {
+      if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
+        instance = di_profiler.runInInjectorProfilerContext(
+            injector, def.type, () => runInInjectionContext(injector, factory));
+      } else {
+        instance = runInInjectionContext(injector, factory);
+      }
+    } finally {
+      _includeViewProviders = previousInclude;
+    }
+    _creatingInstance = false;
+    return instance;
+  }
+
+  /// The factory of [instance] until it is called.
+  C Function()? _factory;
+  bool _creatingInstance = false;
 
   /// Runs the creation pass of the component view.
   void renderView([List<List<Object>>? projectableNodes]) {
@@ -1997,9 +2145,6 @@ class ComponentRef<C> {
   @pragma('dart2js:late:trust')
   late final ComponentView<C> hostView;
 
-  /// See [DirectiveRef._hooks].
-  late final int _hooks = _contentAndViewHooksOf(instance);
-
   /// The view hosting the component's host element when the component was
   /// created outside a template (bootstrap, `createComponent`): Angular's
   /// root LView. Checking it runs the component's lifecycle hooks and host
@@ -2025,8 +2170,13 @@ class ComponentRef<C> {
   void setInput(String name, Object? value) {
     final previous = _previousInputValues;
     if (previous != null && previous.containsKey(name) && looseIdentical(previous[name], value)) return;
-    final set = def.setInput;
-    if (set == null || !def.inputs.containsKey(name)) {
+    final dynamicDirectives = this.dynamicDirectives;
+    if (ngDevModeEnabled && hasInputBindings) {
+      throw StateError('NG0317: Cannot call `setInput` on a component that is using the `inputBinding` or '
+          '`twoWayBinding` functions.');
+    }
+    final set = def.inputs.containsKey(name) ? def.setInput : null;
+    if (set == null && !(dynamicDirectives?.any((d) => d.hasInput(name)) ?? false)) {
       if (ngDevModeEnabled) {
         consoleError("NG0303: Can't set value of the '$name' input on the '${def.type}' component. "
             "Make sure that the '$name' property is declared as an input using the input() or model() "
@@ -2039,17 +2189,44 @@ class ComponentRef<C> {
     values[name] = value;
     final prevConsumer = setActiveConsumer(null);
     try {
-      set(instance, name, value);
-      // Like the NgOnChangesFeature input setters: a SimpleChange for the
-      // next ngOnChanges, keyed by the declared property name.
-      recordChange(def.inputs[name]!, prev, value);
+      if (dynamicDirectives != null) {
+        for (final d in dynamicDirectives) {
+          d.writeInput(name, prev, value);
+        }
+      }
+      if (set != null) {
+        set(instance, name, value);
+        // Like the NgOnChangesFeature input setters: a SimpleChange for the
+        // next ngOnChanges, keyed by the declared property name.
+        recordChange(def.inputs[name]!, prev, value);
+      }
     } finally {
       setActiveConsumer(prevConsumer);
     }
     markViewDirty(hostView, NotificationSource.setInput);
   }
 
+  /// Writes input [name] if the component has it, for a binding created by
+  /// `createComponent`. Called untracked.
+  void writeBoundInput(String name, Object? previous, Object? value) {
+    final property = def.inputs[name];
+    if (property == null) return;
+    def.setInput!(instance, name, value);
+    recordChange(property, previous, value);
+  }
+
+  /// The output with the public name [name], or null.
+  Object? readOutput(String name) => def.readOutput?.call(instance, name);
+
   Map<String, Object?>? _previousInputValues;
+
+  /// The directives applied to the host element of a component created
+  /// outside a template, in application order (see `dynamic_component.dart`).
+  List<DynamicDirective>? dynamicDirectives;
+
+  /// Whether inputs of the component are bound by `createComponent` bindings
+  /// (they cannot be set with [setInput] then).
+  bool hasInputBindings = false;
 
   /// Called by generated code after a template input binding of this
   /// component changed (Angular's `markDirtyIfOnPush`): the parent is being
@@ -2114,54 +2291,6 @@ class ComponentRef<C> {
           _profileHook(i, 'ngDoCheck', i.ngDoCheck);
         } else {
           i.ngDoCheck();
-        }
-      }
-    } finally {
-      setActiveConsumer(prev);
-    }
-  }
-
-  void afterContentHooks(bool first) {
-    if (_hooks & (first ? _Hook.afterContent : _Hook.afterContentChecked) == 0) return;
-    final i = instance;
-    final prev = setActiveConsumer(null);
-    try {
-      if (first && i is AfterContentInit) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterContentInit', i.ngAfterContentInit);
-        } else {
-          i.ngAfterContentInit();
-        }
-      }
-      if (i is AfterContentChecked) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterContentChecked', i.ngAfterContentChecked);
-        } else {
-          i.ngAfterContentChecked();
-        }
-      }
-    } finally {
-      setActiveConsumer(prev);
-    }
-  }
-
-  void afterViewHooks(bool first) {
-    if (_hooks & (first ? _Hook.afterView : _Hook.afterViewChecked) == 0) return;
-    final i = instance;
-    final prev = setActiveConsumer(null);
-    try {
-      if (first && i is AfterViewInit) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterViewInit', i.ngAfterViewInit);
-        } else {
-          i.ngAfterViewInit();
-        }
-      }
-      if (i is AfterViewChecked) {
-        if (ngDevModeEnabled && profilerEnabled) {
-          _profileHook(i, 'ngAfterViewChecked', i.ngAfterViewChecked);
-        } else {
-          i.ngAfterViewChecked();
         }
       }
     } finally {
@@ -2478,8 +2607,8 @@ class NodeInjector extends Injector {
 
   void _debugProvidersConfigured(NodeProviders providers) {
     for (final (provider, isViewProvider) in providers.declared) {
-      di_profiler.runInInjectorProfilerContext<void>(this, null,
-          () => di_profiler.emitProviderConfiguredEvent(provider, isViewProvider: isViewProvider));
+      di_profiler.runInInjectorProfilerContext<void>(
+          this, null, () => di_profiler.emitProviderConfiguredEvent(provider, isViewProvider: isViewProvider));
     }
   }
 
@@ -2527,7 +2656,7 @@ class NodeInjector extends Injector {
       if (i >= 0) return _provider(i);
     }
     if (hideLocal && localDirectiveTokens!.contains(token)) return notFound;
-    if (cmp != null && token == cmp.def.type) return cmp.instance;
+    if (cmp != null && token == cmp.def.type) return cmp._ensureInstance();
     if (hostOnly) return notFound;
     final dirs = _directives;
     if (dirs != null && dirs.containsKey(token)) return dirs[token];
@@ -2728,8 +2857,7 @@ class _ProviderMarker {
 /// `<ng-template>`). [P] is the declaring view type, giving typed access to
 /// the component context and to enclosing template variables.
 abstract class EmbeddedView<P extends View> extends View {
-  EmbeddedView(this.declaration)
-      : super(declaration.renderer, declaration, checkAlways: true);
+  EmbeddedView(this.declaration) : super(declaration.renderer, declaration, checkAlways: true);
 
   /// The view that declared the template.
   final P declaration;
@@ -2977,5 +3105,4 @@ ViewNodeAnimations? viewNodeAnimations;
 
 /// Port of `requiresRefreshOrTraversal`.
 bool requiresRefreshOrTraversal(View view) =>
-    view._flags & (ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0 ||
-    (view._consumer?.dirty ?? false);
+    view._flags & (ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0 || (view._consumer?.dirty ?? false);

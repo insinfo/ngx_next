@@ -38,12 +38,14 @@ const MemorizedFormNgDef = ngx.DirectiveDef<MemorizedForm>(
   factory: _MemorizedForm$factory,
   inputs: {'ngDisabled': 'disabled'},
   setInput: _MemorizedForm$setInput,
+  readOutput: _MemorizedForm$readOutput,
   outputs: {'ngSubmit': 'ngSubmit', 'ngBeforeSubmit': 'ngBeforeSubmit'},
   exportAs: ['ngForm'],
   providers: _MemorizedForm$providers,
   hostBindings: _MemorizedForm$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _MemorizedForm$debugInfo : null,
 );
+Object? _MemorizedForm$readOutput(MemorizedForm instance, String name) => switch (name) { 'ngSubmit' => instance.ngSubmit, 'ngBeforeSubmit' => instance.ngBeforeSubmit, _ => null };
 void _MemorizedForm$setInput(MemorizedForm instance, String name, Object? value) {
   switch (name) {
     case 'ngDisabled':

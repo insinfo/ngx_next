@@ -8,6 +8,7 @@ import '../di/chained_injector.dart';
 import '../di/injector.dart';
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import 'change_detection_scheduler.dart' show ChangeDetectionScheduler;
+import 'dynamic_component.dart';
 import 'list_reconciliation.dart';
 import 'query.dart' show Query;
 import 'view.dart';
@@ -378,31 +379,33 @@ class ViewContainerRef {
   /// [onError] intercepts the errors thrown while the component is checked
   /// (lifecycle hooks, template, effects); errors of its constructor and
   /// creation pass are thrown by this call.
+  ///
+  /// [directives] (definitions or [DirectiveWithBindings]) are applied to the
+  /// component's host element, and [bindings] bind its inputs and outputs.
   ComponentRef<C> createComponent<C>(ComponentDef<C> def,
       {int? index,
       Injector? injector,
       EnvironmentInjector? environmentInjector,
       List<List<Object>>? projectableNodes,
+      List<Object> directives = const [],
+      List<Binding> bindings = const [],
       ViewErrorCallback? onError}) {
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentStart);
     final renderer = container.renderer;
-    // The host element is created by the default renderer (Angular's
-    // `createHostElement` with `createRenderer(null, null)`): it does not
-    // get the encapsulation attributes of the container's component.
-    final host = renderer.hydration?.claimComponentHost(container, def) ??
-        renderer.createRenderer(null, null).createElement(_tagFromSelector(def.selector));
+    final host = renderer.hydration?.claimComponentHost(container, def) ?? createHostElement(renderer, def);
     // Like `ComponentFactory.create`: the style host of the new element.
     renderer.addStyleHost(host);
     final contextInjector = injector ?? this.injector;
-    late final ComponentHostView hostView;
-    final ref = def.create(
+    final ref = createDynamicComponent(def,
         renderer: renderer,
         hostElement: host,
         parentInjector:
             environmentInjector == null ? contextInjector : ChainedInjector(contextInjector, environmentInjector),
         parentView: container.hostView,
         projectableNodes: projectableNodes,
-        createRootView: (ref) => hostView = ComponentHostView(ref, container.hostView));
+        directives: directives,
+        bindings: bindings);
+    final hostView = ref.rootView!;
     if (onError != null) hostView.onError = onError;
     container.insert(hostView, index);
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentEnd, ref);
@@ -431,11 +434,6 @@ class ViewContainerRef {
   void clear() => container.clear();
 }
 
-String _tagFromSelector(String selector) {
-  final m = RegExp(r'^[a-zA-Z][\w-]*').firstMatch(selector.split(',').first.trim());
-  return m?.group(0) ?? 'div';
-}
-
 /// Host view of a component created outside a template: a bootstrapped
 /// root component, or one created by [ViewContainerRef.createComponent]
 /// (Angular's root LView holding the component's host node).
@@ -445,7 +443,7 @@ String _tagFromSelector(String selector) {
 /// content/view hooks and its host bindings.
 class ComponentHostView extends View {
   ComponentHostView(this.ref, View? parent) : super(ref.renderer, parent, checkAlways: true) {
-    addComponent(ref);
+    addRootComponent(ref);
     // Dirty marking of the component's view reaches this view (targeted
     // change detection starts from the roots).
     ref.hostView.parentView = this;

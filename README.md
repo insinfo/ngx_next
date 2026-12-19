@@ -388,6 +388,9 @@ Done or mostly done:
 - [x] View generator (templates → typed Dart view classes), library packages compiled ahead of their users
 - [x] `@angular/common` pipes, directives and locale data
 - [x] Queries (`viewChild`, `contentChildren`, ...)
+- [x] Host directives (`hostDirectives: [HostDirective(Dir, inputs: ['value: alias'])]`), and `createComponent` with
+      `directives` and `inputBinding`/`outputBinding`/`twoWayBinding`
+- [x] Forms: template-driven, reactive and signal forms
 - [x] `@defer`: placeholder/loading/error blocks, `minimum`/`after`, all triggers and prefetching, code
       splitting of the block dependencies with deferred imports (see [Code splitting with `@defer`](#code-splitting-with-defer))
 - [x] Error boundaries: `@boundary`/`@error` blocks (`$error`, `$reset`, `when` conditions), the `onError`
@@ -411,7 +414,8 @@ Done or mostly done:
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
-- [ ] Forms (classic and signal forms)
+- [ ] Angular Elements, `NgOptimizedImage`, `RouterTestingHarness`, the `override*` APIs of `TestBed`, and other
+      smaller APIs
 
 ## Development
 

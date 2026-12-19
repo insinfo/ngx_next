@@ -145,12 +145,14 @@ const RouterLinkActiveNgDef = ngx.DirectiveDef<RouterLinkActive>(
   factory: _RouterLinkActive$factory,
   inputs: {'routerLinkActiveOptions': 'routerLinkActiveOptions', 'ariaCurrentWhenActive': 'ariaCurrentWhenActive', 'routerLinkActive': 'routerLinkActive'},
   setInput: _RouterLinkActive$setInput,
+  readOutput: _RouterLinkActive$readOutput,
   outputs: {'isActiveChange': 'isActiveChange'},
   exportAs: ['routerLinkActive'],
   createContentQuery: _RouterLinkActive$contentQueryCreate,
   refreshContentQuery: _RouterLinkActive$contentQueryRefresh,
   debugInfo: ngx.ngDevModeEnabled ? _RouterLinkActive$debugInfo : null,
 );
+Object? _RouterLinkActive$readOutput(RouterLinkActive instance, String name) => switch (name) { 'isActiveChange' => instance.isActiveChange, _ => null };
 void _RouterLinkActive$setInput(RouterLinkActive instance, String name, Object? value) {
   switch (name) {
     case 'routerLinkActiveOptions':
@@ -179,10 +181,12 @@ const RouterOutletNgDef = ngx.DirectiveDef<RouterOutlet>(
   factory: _RouterOutlet$factory,
   inputs: {'name': 'name', 'routerOutletData': 'routerOutletData'},
   setInput: _RouterOutlet$setInput,
+  readOutput: _RouterOutlet$readOutput,
   outputs: {'activate': 'activateEvents', 'deactivate': 'deactivateEvents', 'attach': 'attachEvents', 'detach': 'detachEvents'},
   exportAs: ['outlet'],
   debugInfo: ngx.ngDevModeEnabled ? _RouterOutlet$debugInfo : null,
 );
+Object? _RouterOutlet$readOutput(RouterOutlet instance, String name) => switch (name) { 'activate' => instance.activateEvents, 'deactivate' => instance.deactivateEvents, 'attach' => instance.attachEvents, 'detach' => instance.detachEvents, _ => null };
 void _RouterOutlet$setInput(RouterOutlet instance, String name, Object? value) {
   switch (name) {
     case 'name':

@@ -69,8 +69,40 @@ class Directive {
   /// Static attributes (`'role': 'button'`), property bindings
   /// (`'[class.active]': 'isActive'`) and listeners (`'(click)': 'onClick()'`).
   final Map<String, String> host;
+
+  /// Directives applied to every host element of this directive, before it:
+  /// directive classes (none of their inputs and outputs is exposed) or
+  /// [HostDirective]s naming the inputs and outputs templates can bind.
   final List<Object> hostDirectives;
   final bool standalone;
+}
+
+/// An entry of [Directive.hostDirectives] exposing some inputs and outputs of
+/// [directive] (Angular's `{directive, inputs, outputs}` object).
+///
+/// ```dart
+/// @Directive(
+///   selector: '[menu]',
+///   hostDirectives: [
+///     HostDirective(Tooltip, inputs: ['text: menuTooltip'], outputs: ['opened']),
+///     Focusable,
+///   ],
+/// )
+/// class Menu {}
+/// ```
+class HostDirective {
+  const HostDirective(this.directive, {this.inputs = const [], this.outputs = const []});
+
+  /// The directive class.
+  final Type directive;
+
+  /// Public names of the exposed inputs, optionally renamed
+  /// (`'publicName: alias'`).
+  final List<String> inputs;
+
+  /// Public names of the exposed outputs, optionally renamed
+  /// (`'publicName: alias'`).
+  final List<String> outputs;
 }
 
 /// Marks a class as an Angular component and supplies its template.

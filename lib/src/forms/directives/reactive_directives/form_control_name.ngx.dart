@@ -36,10 +36,12 @@ const FormControlNameNgDef = ngx.DirectiveDef<FormControlName>(
   factory: _FormControlName$factory,
   inputs: {'formControlName': 'name', 'ngModel': 'model', 'disabled': 'isDisabled'},
   setInput: _FormControlName$setInput,
+  readOutput: _FormControlName$readOutput,
   outputs: {'ngModelChange': 'update'},
   providers: _FormControlName$providers,
   debugInfo: ngx.ngDevModeEnabled ? _FormControlName$debugInfo : null,
 );
+Object? _FormControlName$readOutput(FormControlName instance, String name) => switch (name) { 'ngModelChange' => instance.update, _ => null };
 void _FormControlName$setInput(FormControlName instance, String name, Object? value) {
   switch (name) {
     case 'formControlName':

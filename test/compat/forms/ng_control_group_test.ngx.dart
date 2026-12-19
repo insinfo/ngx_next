@@ -89,6 +89,8 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     _d24 = _i21.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
     _dr25 = addDirectiveRef(_d24, e19, _ngx8.DefaultValueAccessorNgDef);
     _r2 = r.elementHandle(e19);
+    moveHooksToEnd(_dr14);
+    moveHooksToEnd(_dr7);
     _vq0.setDirty();
   }
 

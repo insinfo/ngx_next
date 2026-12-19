@@ -86,6 +86,7 @@ final class _NgControlNameTestView extends ngx.ComponentView<NgControlNameTest> 
     _d17.required = '';
     final sub24 = _d13.update.listen(outputListener(e10, 'ngModelChange', ($event) { ctx.loginValue = ngx.typedValue($event); }));
     addCleanup(() { sub24.cancel(); });
+    moveHooksToEnd(_dr7);
     _vq0.setDirty();
   }
 
@@ -220,6 +221,7 @@ final class _NgControlNameInitTestView extends ngx.ComponentView<NgControlNameIn
     _d12 = _i9.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
     _dr13 = addDirectiveRef(_d12, e7, _ngx8.DefaultValueAccessorNgDef);
     _d14 = _i9.directive<TestAccessor>(TestAccessor);
+    moveHooksToEnd(_dr6);
     _vq0.setDirty();
     _vq1.setDirty();
   }

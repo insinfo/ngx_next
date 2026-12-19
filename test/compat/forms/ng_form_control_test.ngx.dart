@@ -81,6 +81,7 @@ final class _NgFormControlTestView extends ngx.ComponentView<NgFormControlTest> 
     _r1 = _d11;
     _r2 = r.elementHandle(e8);
     _d15.required = '';
+    moveHooksToEnd(_dr7);
     _vq0.setDirty();
   }
 
@@ -191,6 +192,7 @@ final class _NgFormControlInitTestView extends ngx.ComponentView<NgFormControlIn
     _d13 = _i8.directive<DummyControlValueAccessor>(DummyControlValueAccessor);
     _d9.model = 'Test';
     _dr10.recordChange('model', null, 'Test');
+    moveHooksToEnd(_dr5);
     _vq0.setDirty();
   }
 

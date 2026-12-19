@@ -26,21 +26,39 @@ import 'symbols.dart';
 /// A directive or component visible to (or importable into) a template.
 class ScopeDirective implements t2.DirectiveMeta {
   ScopeDirective(this.meta, {this.importExpr, this.isInScope = true})
-      : inputs = ClassPropertyMapping.fromMappedObject<InputOrOutput>({
-          for (final i in meta.inputs)
-            i.classPropertyName: InputOrOutput(
-                classPropertyName: i.classPropertyName, bindingPropertyName: i.bindingPropertyName, isSignal: i.isSignal),
-        }),
-        outputs = ClassPropertyMapping.fromMappedObject<InputOrOutput>({
-          for (final o in meta.outputs)
-            o.classPropertyName: InputOrOutput(
-                classPropertyName: o.classPropertyName,
-                bindingPropertyName: o.bindingPropertyName,
-                isSignal: o.kind != OutputKind.stream),
-        });
+      : _declared = meta,
+        matchSource = t2.MatchSource.Selector,
+        inputs = _inputsOf(meta),
+        outputs = _outputsOf(meta);
+
+  /// A host directive of a directive in scope: [meta] has the inputs and
+  /// outputs its host exposes, under their exposed names.
+  ScopeDirective.host(this._declared, this.meta)
+      : importExpr = null,
+        isInScope = true,
+        matchSource = t2.MatchSource.HostDirective,
+        inputs = _inputsOf(meta),
+        outputs = _outputsOf(meta);
+
+  static ClassPropertyMapping _inputsOf(DirectiveMeta meta) => ClassPropertyMapping.fromMappedObject<InputOrOutput>({
+        for (final i in meta.inputs)
+          i.classPropertyName: InputOrOutput(
+              classPropertyName: i.classPropertyName, bindingPropertyName: i.bindingPropertyName, isSignal: i.isSignal),
+      });
+
+  static ClassPropertyMapping _outputsOf(DirectiveMeta meta) => ClassPropertyMapping.fromMappedObject<InputOrOutput>({
+        for (final o in meta.outputs)
+          o.classPropertyName: InputOrOutput(
+              classPropertyName: o.classPropertyName,
+              bindingPropertyName: o.bindingPropertyName,
+              isSignal: o.kind != OutputKind.stream),
+      });
 
   /// The ngx metadata of the class.
   final DirectiveMeta meta;
+
+  /// [meta] with all its inputs and outputs, under their public names.
+  final DirectiveMeta _declared;
 
   /// The `imports:` entry that brought it into scope (null for the
   /// component itself or out-of-scope directives).
@@ -85,10 +103,22 @@ class ScopeDirective implements t2.DirectiveMeta {
   t2.LegacyAnimationTriggerNames? get animationTriggerNames => null;
 
   @override
-  t2.MatchSource get matchSource => t2.MatchSource.Selector;
+  final t2.MatchSource matchSource;
 
   @override
-  t2.DirectiveMeta withMergedBindings(ClassPropertyMapping inputs, ClassPropertyMapping outputs) => this;
+  t2.DirectiveMeta withMergedBindings(ClassPropertyMapping inputs, ClassPropertyMapping outputs) {
+    final exposedInputs = {for (final i in inputs) i.classPropertyName: i.bindingPropertyName};
+    final exposedOutputs = {for (final o in outputs) o.classPropertyName: o.bindingPropertyName};
+    return ScopeDirective.host(
+        _declared,
+        _declared.exposing({
+          for (final i in _declared.inputs)
+            if (exposedInputs[i.classPropertyName] case final name?) i.bindingPropertyName: name,
+        }, {
+          for (final o in _declared.outputs)
+            if (exposedOutputs[o.classPropertyName] case final name?) o.bindingPropertyName: name,
+        }));
+  }
 
   @override
   String toString() => 'ScopeDirective(${meta.name})';
@@ -294,7 +324,11 @@ class ComponentAnalysis {
       final sel = d.selector;
       if (sel == null || sel.isEmpty) continue;
       try {
-        m.addSelectables(CssSelector.parse(sel), [d]);
+        m.addSelectables(CssSelector.parse(sel), [
+          for (final h in project.compiler.hostDirectives.resolve(d.meta))
+            ScopeDirective.host(h.meta, h.meta.exposing(h.inputs, h.outputs)),
+          d,
+        ]);
       } on Object {
         // Invalid selectors are reported by the compiler (NG2009).
       }

@@ -21,7 +21,7 @@ import '../core/defer/defer.dart' show DEFER_BLOCK_CONFIG, DeferBlockBehavior, D
 import '../core/di/chained_injector.dart';
 import '../core/di/injector.dart';
 import '../core/di/injector.dart' as di show inject;
-import '../core/view/control_flow.dart' show ComponentHostView;
+import '../core/view/dynamic_component.dart' show Binding, createDynamicComponent;
 import '../core/view/view.dart';
 import '../core/zone/ng_zone.dart' show NgZone;
 import '../compiler/directive_matching.dart' show CssSelector;
@@ -111,8 +111,12 @@ abstract final class TestBed {
   /// (Angular's `TestBed.createComponent`). Change detection does not run
   /// synchronously: call `fixture.detectChanges()` or await
   /// `fixture.whenStable()`.
-  static ComponentFixture<C> createComponent<C>(ComponentDef<C> component, {bool? inferTagName}) =>
-      TestBedImpl.instance.createComponent(component, inferTagName: inferTagName);
+  ///
+  /// [bindings] bind the inputs and outputs of the component (see
+  /// `inputBinding`).
+  static ComponentFixture<C> createComponent<C>(ComponentDef<C> component,
+          {bool? inferTagName, List<Binding> bindings = const []}) =>
+      TestBedImpl.instance.createComponent(component, inferTagName: inferTagName, bindings: bindings);
 
   /// The last fixture created by [createComponent].
   static ComponentFixture<C> getLastFixture<C>() => TestBedImpl.instance.getLastFixture<C>();
@@ -305,18 +309,19 @@ class TestBedImpl {
   R runInInjectionContext<R>(R Function() fn) => _testModule.injector.runInContext(fn);
 
   /// See [TestBed.execute].
-  Object? execute(List<Object> tokens, Function fn) =>
-      Function.apply(fn, [for (final t in tokens) inject<Object?>(t)]);
+  Object? execute(List<Object> tokens, Function fn) => Function.apply(fn, [for (final t in tokens) inject<Object?>(t)]);
 
   /// See [TestBed.createComponent].
-  ComponentFixture<C> createComponent<C>(ComponentDef<C> component, {bool? inferTagName}) {
+  ComponentFixture<C> createComponent<C>(ComponentDef<C> component,
+      {bool? inferTagName, List<Binding> bindings = const []}) {
     final app = _testModule;
     final renderer = _testRenderer!;
     final shouldInferTagName = inferTagName ?? _instanceInferTagName ?? false;
     final tagName = shouldInferTagName ? inferTagNameFromDefinition(component) : null;
     final host = renderer.insertRootElement('root${_nextRootElementId++}', tagName);
     ComponentFixture<C> initComponent() {
-      final ref = component.create(
+      final ref = createDynamicComponent(
+        component,
         renderer: renderer,
         hostElement: host,
         // As a root component: element-only lookups stop at the root, then
@@ -324,9 +329,7 @@ class TestBedImpl {
         parentInjector: ChainedInjector(Injector.nullInjector, app.injector),
         errorHandler: app.errorHandler,
         scheduler: app.scheduler,
-        // The root view runs the component's lifecycle hooks and host
-        // bindings.
-        createRootView: (ref) => ComponentHostView(ref, null),
+        bindings: bindings,
       );
       return runInInjectionContext(() => ComponentFixture<C>(ref));
     }

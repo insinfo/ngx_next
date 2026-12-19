@@ -31,12 +31,14 @@ const FormArrayDirectiveNgDef = ngx.DirectiveDef<FormArrayDirective>(
   factory: _FormArrayDirective$factory,
   inputs: {'formArray': 'form'},
   setInput: _FormArrayDirective$setInput,
+  readOutput: _FormArrayDirective$readOutput,
   outputs: {'ngSubmit': 'ngSubmit'},
   exportAs: ['ngForm'],
   providers: _FormArrayDirective$providers,
   hostBindings: _FormArrayDirective$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _FormArrayDirective$debugInfo : null,
 );
+Object? _FormArrayDirective$readOutput(FormArrayDirective instance, String name) => switch (name) { 'ngSubmit' => instance.ngSubmit, _ => null };
 void _FormArrayDirective$setInput(FormArrayDirective instance, String name, Object? value) {
   switch (name) {
     case 'formArray':

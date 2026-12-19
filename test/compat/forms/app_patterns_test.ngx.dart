@@ -362,6 +362,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     addCleanup(() { sub116.cancel(); });
     final e117 = appendElementWithAttributes(nr, e4, 'button', const ['type', 'submit']);
     appendText(nr, e117, 'Save');
+    moveHooksToEnd(_dr8);
     _vq0.setDirty();
     _vq1.setDirty();
   }
@@ -770,6 +771,8 @@ final class _FormModelComponentView extends ngx.ComponentView<FormModelComponent
     _dr26 = addDirectiveRef(_d25, e20, _ngx8.DefaultValueAccessorNgDef);
     _d23.name = 'street';
     _dr24.recordChange('name', null, 'street');
+    moveHooksToEnd(_dr19);
+    moveHooksToEnd(_dr4);
   }
 
   @override

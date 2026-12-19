@@ -311,13 +311,17 @@ class DirectiveMeta extends ClassMeta {
   final List<QueryMeta> viewQueries = [];
   final List<QueryMeta> contentQueries = [];
 
-  /// Source text of `providers: [...]` / `hostDirectives: [...]`.
+  /// Source text of `providers: [...]`.
   String? providersSource;
 
   /// The `providers:` expression (AngularDart dialect: scanned for the
   /// classes and functions whose factories are generated).
   ConstExpr? providersExpr;
-  List<ConstExpr> hostDirectives = const [];
+
+  /// The `hostDirectives:` of the class, after those inherited from its
+  /// annotated superclasses (Angular's `ɵɵHostDirectivesFeature`, inherited
+  /// by `ɵɵInheritDefinitionFeature`). See `host_directives.dart`.
+  final List<HostDirectiveConfig> hostDirectives = [];
 
   /// Implemented lifecycle interfaces (OnInit, DoCheck...).
   final Set<String> lifecycle = {};
@@ -436,6 +440,73 @@ class DirectiveMeta extends ClassMeta {
     }
     return null;
   }
+
+  /// This directive as applied by a host exposing only [inputs] and
+  /// [outputs] (public name to exposed name): its metadata with the other
+  /// inputs and outputs removed and the exposed ones renamed.
+  DirectiveMeta exposing(Map<String, String> inputs, Map<String, String> outputs) {
+    final m = DirectiveMeta(sourceUnit, classInfo, isComponent: isComponent)
+      ..isCompat = isCompat
+      ..visibilityAll = visibilityAll
+      ..selector = selector
+      ..exportAs = exportAs
+      ..providersSource = providersSource
+      ..providersExpr = providersExpr
+      ..isControlDirective = isControlDirective
+      ..controlPassThroughInput = controlPassThroughInput
+      ..hasControlUpdate = hasControlUpdate
+      ..contextGuard = contextGuard
+      ..deps = deps;
+    m.instanceMethods.addAll(instanceMethods);
+    m.host
+      ..attributes.addAll(host.attributes)
+      ..properties.addAll(host.properties)
+      ..listeners.addAll(host.listeners);
+    m.viewQueries.addAll(viewQueries);
+    m.contentQueries.addAll(contentQueries);
+    m.hostDirectives.addAll(hostDirectives);
+    m.lifecycle.addAll(lifecycle);
+    for (final i in this.inputs) {
+      final name = inputs[i.bindingPropertyName];
+      if (name == null) continue;
+      m.inputs.add(InputMeta(
+        classPropertyName: i.classPropertyName,
+        bindingPropertyName: name,
+        kind: i.kind,
+        required: i.required,
+        type: i.type,
+        transformSource: i.transformSource,
+        transformInputType: i.transformInputType,
+      ));
+      if (templateGuards[i.bindingPropertyName] case final guard?) m.templateGuards[name] = guard;
+    }
+    for (final o in this.outputs) {
+      final name = outputs[o.bindingPropertyName];
+      if (name == null) continue;
+      m.outputs.add(OutputMeta(
+          classPropertyName: o.classPropertyName, bindingPropertyName: name, kind: o.kind, eventType: o.eventType));
+    }
+    return m;
+  }
+}
+
+/// An entry of `hostDirectives: [...]`: `Dir` or `HostDirective(Dir, inputs:
+/// [...], outputs: [...])`.
+class HostDirectiveConfig {
+  HostDirectiveConfig(this.unit, this.expr, this.directive, this.inputs, this.outputs);
+
+  /// The file declaring the entry: [directive] resolves in its scope.
+  final LibraryNode unit;
+
+  /// The whole entry, where diagnostics are reported.
+  final ConstExpr expr;
+
+  /// The directive class.
+  final ConstExpr directive;
+
+  /// Public name → exposed name.
+  final Map<String, String> inputs;
+  final Map<String, String> outputs;
 }
 
 /// `ViewEncapsulation` of a component, as declared in its metadata.
@@ -842,7 +913,9 @@ class MetadataExtractor {
     // AngularDart's `<template>` is `<ng-template>` (see
     // `angular_dart_dialect.dart`): so are the element names of selectors.
     if (m.isCompat) m.selector = m.selector?.replaceAllMapped(_templateElementSelector, (x) => '${x[1]}ng-template');
-    if (m.selector == null && !m.isComponent) {
+    // Without a selector the directive only applies as a host directive, or
+    // is a base class.
+    if (m.selector == '' && !m.isComponent) {
       meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Directive ${c.name} has no selector, please add it!',
           code: 'NG2001'));
     }
@@ -857,8 +930,6 @@ class MetadataExtractor {
       final visibility = args?.named['visibility'];
       m.visibilityAll = visibility != null && _src(lib, visibility).endsWith('all');
     }
-    final hd = args?.named['hostDirectives'];
-    if (hd is ListLiteral) m.hostDirectives = hd.elements;
     for (final i in c.interfaces) {
       final base = i.split('<').first.split('.').last.trim();
       if (_lifecycleInterfaces.contains(base)) m.lifecycle.add(base);
@@ -882,15 +953,28 @@ class MetadataExtractor {
     }
 
     _templateGuards(lib, c, m);
+    _members(lib, c, args, m, meta);
+    m.deps = _deps(lib, c, meta, compat: m.isCompat);
+    return m;
+  }
 
+  /// The inputs, outputs, host bindings and host directives declared by the
+  /// annotation arguments [args] of a class: [m]'s own, or those of an
+  /// annotated superclass, which [m] inherits (Angular's
+  /// `ɵɵInheritDefinitionFeature`).
+  void _annotationMembers(LibraryNode lib, DartArguments? args, DirectiveMeta m, LibraryMeta meta) {
     // Decorator-level inputs/outputs: ['name', 'name: alias'].
     for (final s in _stringList(lib, args?.named['inputs'], meta, 'inputs')) {
       final (prop, alias) = _splitBinding(s);
-      m.inputs.add(InputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: InputKind.field));
+      m.inputs
+        ..removeWhere((i) => i.classPropertyName == prop)
+        ..add(InputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: InputKind.field));
     }
     for (final s in _stringList(lib, args?.named['outputs'], meta, 'outputs')) {
       final (prop, alias) = _splitBinding(s);
-      m.outputs.add(OutputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: OutputKind.emitterRef));
+      m.outputs
+        ..removeWhere((o) => o.classPropertyName == prop)
+        ..add(OutputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: OutputKind.emitterRef));
     }
     final host = args?.named['host'];
     if (host is MapLiteral) {
@@ -904,10 +988,36 @@ class MetadataExtractor {
         _addHost(m.host, k.value, v.value);
       }
     }
+    final hostDirectives = args?.named['hostDirectives'];
+    if (hostDirectives is ListLiteral) {
+      for (final e in hostDirectives.elements) {
+        _hostDirective(lib, e, m, meta);
+      }
+    } else if (hostDirectives != null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, hostDirectives.offset, hostDirectives.end,
+          'hostDirectives must be a list literal', code: 'NG2013'));
+    }
+  }
 
-    _members(lib, c, m, meta);
-    m.deps = _deps(lib, c, meta, compat: m.isCompat);
-    return m;
+  /// An element of `hostDirectives:`, or of a constant list spread in it.
+  void _hostDirective(LibraryNode lib, ConstExpr e, DirectiveMeta m, LibraryMeta meta) {
+    if (e is Instantiation && e.typeName.split('.').last == 'HostDirective') {
+      final args = e.arguments;
+      final directive = args.positional.firstOrNull;
+      if (directive != null) {
+        Map<String, String> exposed(String name) => {
+              for (final s in _stringList(lib, args.named[name], meta, name))
+                if (_splitBinding(s) case (final prop, final alias)) prop: alias,
+            };
+        m.hostDirectives.add(HostDirectiveConfig(lib, e, directive, exposed('inputs'), exposed('outputs')));
+        return;
+      }
+    } else if (e is Identifier || e is PropertyAccess) {
+      m.hostDirectives.add(HostDirectiveConfig(lib, e, e, const {}, const {}));
+      return;
+    }
+    meta.diagnostics.add(NgxDiagnostic(lib, e.offset, e.end,
+        'Host directives must be directive classes or HostDirective(...) entries', code: 'NG2013'));
   }
 
   /// Port of ngtsc's `extractDirectiveGuards`: `ngTemplateContextGuard`
@@ -977,13 +1087,14 @@ class MetadataExtractor {
     }
   }
 
-  void _members(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta) {
+  void _members(LibraryNode lib, DartClassInfo c, DartArguments? args, DirectiveMeta m, LibraryMeta meta) {
     // The member metadata of superclasses and mixins is merged, the class's
     // own members last (they override): Angular's `ɵɵInheritDefinitionFeature`
     // (inputs, outputs, host bindings and listeners, queries of decorated
     // base classes; Dart mixins are treated as base classes), AngularDart's
     // ngcompiler `_collectInheritableMetadata`.
     _inheritedMembers(lib, c, m, meta, {c});
+    _annotationMembers(lib, args, m, meta);
     _ownMembers(lib, c, m, meta);
   }
 
@@ -1003,6 +1114,10 @@ class MetadataExtractor {
         if (u.info.classes.contains(info)) unit = u;
       }
       _inheritedMembers(unit, info, m, meta, seen);
+      final annotation = _find(unit, info.annotations, 'Directive') ?? _find(unit, info.annotations, 'Component');
+      if (annotation != null && !_isCompatAnnotation(unit, annotation)) {
+        _annotationMembers(unit, annotation.arguments, m, meta);
+      }
       _ownMembers(unit, info, m, meta);
     }
   }

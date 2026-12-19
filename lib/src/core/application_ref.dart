@@ -24,7 +24,7 @@ import 'render/renderer.dart';
 import 'render/shared_styles_host.dart';
 import 'tracing.dart';
 import 'view/change_detection_scheduler.dart';
-import 'view/control_flow.dart' show ComponentHostView;
+import 'view/dynamic_component.dart' show Binding, createDynamicComponent;
 import 'view/view.dart';
 import 'zone/ng_zone.dart';
 import 'zone/ng_zone_scheduling.dart';
@@ -207,13 +207,17 @@ class ApplicationRef {
   /// one of its descendants (Angular's `ComponentFactory.create` with an
   /// environment injector; AngularDart's `runApp` creates the user's
   /// injector under the application's one).
-  ComponentRef<C> bootstrap<C>(ComponentDef<C> def, {Object? hostElement, Injector? environmentInjector}) {
+  ///
+  /// [bindings] bind the inputs and outputs of the component.
+  ComponentRef<C> bootstrap<C>(ComponentDef<C> def,
+      {Object? hostElement, Injector? environmentInjector, List<Binding> bindings = const []}) {
     final ngZone = injector.get<NgZone?>(NgZone, optional: true);
-    if (ngZone == null || ngZone is NoopNgZone) return _bootstrap(def, hostElement, environmentInjector);
-    return ngZone.run(() => _bootstrap(def, hostElement, environmentInjector));
+    if (ngZone == null || ngZone is NoopNgZone) return _bootstrap(def, hostElement, environmentInjector, bindings);
+    return ngZone.run(() => _bootstrap(def, hostElement, environmentInjector, bindings));
   }
 
-  ComponentRef<C> _bootstrap<C>(ComponentDef<C> def, Object? hostElement, Injector? environmentInjector) {
+  ComponentRef<C> _bootstrap<C>(
+      ComponentDef<C> def, Object? hostElement, Injector? environmentInjector, List<Binding> bindings) {
     if (ngDevModeEnabled) {
       debug.debugRegisterApplication(this);
       if (profilerEnabled) profiler(ProfilerEvent.bootstrapComponentStart);
@@ -223,8 +227,8 @@ class ApplicationRef {
     final hydration = renderer.hydration;
     final host = renderer.selectRootElement(hostElement ?? def.selector, preserveContent: hydration != null);
     hydration?.prepareRoot(host);
-    late final ComponentHostView rootView;
-    final ref = def.create(
+    final ref = createDynamicComponent(
+      def,
       renderer: renderer,
       hostElement: host,
       // Angular's createRootViewInjector: element-only lookups
@@ -233,10 +237,9 @@ class ApplicationRef {
       parentInjector: ChainedInjector(Injector.nullInjector, environmentInjector ?? injector),
       errorHandler: errorHandler,
       scheduler: scheduler,
-      // The root view runs the component's lifecycle hooks and host bindings
-      // (Angular's root LView, which exists before the component).
-      createRootView: (ref) => rootView = ComponentHostView(ref, null),
+      bindings: bindings,
     );
+    final rootView = ref.rootView!;
     components.add(ref);
     componentTypes.add(def.type);
     attachView(rootView);
@@ -457,8 +460,8 @@ ApplicationRef createApplicationRefSync({
   final injector = EnvironmentInjector(
     [
       ValueProvider(PendingTasksInternal, tasks),
-      FactoryProvider(PendingTasks,
-          () => PendingTasks(tasks, app.scheduler, app.errorHandler, inject<DestroyRef>(DestroyRef))),
+      FactoryProvider(
+          PendingTasks, () => PendingTasks(tasks, app.scheduler, app.errorHandler, inject<DestroyRef>(DestroyRef))),
       ValueProvider(PLATFORM_RENDERER, renderer),
       ValueProvider(Renderer, renderer),
       ValueProvider(DOCUMENT, document),
@@ -491,9 +494,8 @@ ApplicationRef createApplicationRefSync({
     // renderer factory of `provideAnimations()` wrapping [PLATFORM_RENDERER]).
     final appRenderer = injector.get<Renderer>(Renderer);
     appRenderer.attachApplication(injector);
-    final internalErrorHandler = injector.get<void Function(Object, StackTrace?)?>(
-        INTERNAL_APPLICATION_ERROR_HANDLER,
-        optional: true);
+    final internalErrorHandler =
+        injector.get<void Function(Object, StackTrace?)?>(INTERNAL_APPLICATION_ERROR_HANDLER, optional: true);
     final errorHandler = internalErrorHandler != null
         ? _InternalErrorHandler(internalErrorHandler)
         : injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
@@ -633,8 +635,7 @@ void _installEffectResolvers() {
     final injector = getCurrentInjector();
     return injector == null ? null : viewOfInjector(injector)?.createViewEffect(fn);
   };
-  effectSchedulerResolver = () =>
-      getCurrentInjector()?.get<EffectScheduler?>(EffectScheduler, optional: true);
+  effectSchedulerResolver = () => getCurrentInjector()?.get<EffectScheduler?>(EffectScheduler, optional: true);
   destroyRegistrarResolver = () {
     final ref = getCurrentInjector()?.get<DestroyRef?>(DestroyRef, optional: true);
     if (ref == null) return null;

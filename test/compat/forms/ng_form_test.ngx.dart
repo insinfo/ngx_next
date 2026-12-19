@@ -202,6 +202,7 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     _d24 = _i21.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
     _dr25 = addDirectiveRef(_d24, e19, _ngx8.DefaultValueAccessorNgDef);
     _r1 = r.elementHandle(e19);
+    moveHooksToEnd(_dr6);
     declaration._vq1.setDirty();
   }
 
@@ -516,6 +517,7 @@ final class _OnPushControlGroupTestTemplate0 extends ngx.TemplateView<_OnPushCon
     _d8.name = 'name';
     _dr9.recordChange('name', null, 'name');
     _d12.required = '';
+    moveHooksToEnd(_dr4);
   }
 
   @override

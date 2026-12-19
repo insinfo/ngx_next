@@ -81,6 +81,7 @@ final class _NgModelTestView extends ngx.ComponentView<NgModelTest> {
     _d14.required = '';
     final sub17 = _d10.update.listen(outputListener(e7, 'ngModelChange', ($event) { ctx.loginValue = ngx.typedValue($event); }));
     addCleanup(() { sub17.cancel(); });
+    moveHooksToEnd(_dr6);
     _vq0.setDirty();
   }
 

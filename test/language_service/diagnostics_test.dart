@@ -63,22 +63,26 @@ class App {
   });
 
   test('unknown element (compiler NG8001) is mapped to the tag', () {
-    final d = only(diagnose(appWith('<x-counter label="a"></x-counter><x-nope></x-nope>{{ title | shout }}')), 'NG8001');
+    final d =
+        only(diagnose(appWith('<x-counter label="a"></x-counter><x-nope></x-nope>{{ title | shout }}')), 'NG8001');
     expect(d.severity, LsSeverity.error);
     expect(f.textAt(rel, d.range), '<x-nope>');
   });
 
   test('compiler diagnostics map through escapes and raw strings', () {
     // `\n` escape and unicode escapes before the error shift decoded offsets.
-    final src = appWith(r'<p title="\u0041\u{42}">\n</p><x-counter label="a"></x-counter><x-nope></x-nope>{{ title | shout }}');
+    final src =
+        appWith(r'<p title="\u0041\u{42}">\n</p><x-counter label="a"></x-counter><x-nope></x-nope>{{ title | shout }}');
     final d = only(diagnose(src), 'NG8001');
     expect(f.textAt(rel, d.range), '<x-nope>');
-    final raw = appWith('<x-counter label="a"></x-counter><x-nope></x-nope>{{ title | shout }}').replaceFirst("template: '''", "template: r'''");
+    final raw = appWith('<x-counter label="a"></x-counter><x-nope></x-nope>{{ title | shout }}')
+        .replaceFirst("template: '''", "template: r'''");
     expect(f.textAt(rel, only(diagnose(raw), 'NG8001').range), '<x-nope>');
   });
 
   test('missing pipe (NG8004)', () {
-    final d = only(diagnose(appWith('<x-counter label="a"></x-counter>{{ title | shout }}{{ title | lower }}')), 'NG8004');
+    final d =
+        only(diagnose(appWith('<x-counter label="a"></x-counter>{{ title | shout }}{{ title | lower }}')), 'NG8004');
     expect(f.textAt(rel, d.range), 'title | lower');
   });
 
@@ -89,7 +93,8 @@ class App {
   });
 
   test('invalid banana in box (NG8101)', () {
-    final d = only(diagnose(appWith('<x-counter label="a" ([count])="count"></x-counter>{{ title | shout }}')), 'NG8101');
+    final d =
+        only(diagnose(appWith('<x-counter label="a" ([count])="count"></x-counter>{{ title | shout }}')), 'NG8101');
     expect(d.severity, LsSeverity.warning);
     expect(d.message, contains("'[(count)]=\"count\"'"));
   });
@@ -158,7 +163,8 @@ class Typed {
   void toggle() {}
 }
 ''');
-    final result = await runCheck(BuildOptions(root: Directory(f.path('')), printDiagnostics: false), checker: TypeChecker.cfe);
+    final result =
+        await runCheck(BuildOptions(root: Directory(f.path('')), printDiagnostics: false), checker: TypeChecker.cfe);
     // (The fixture's other files have template errors of their own.)
     expect(result.diagnostics.where((d) => d.file == 'lib/typed.dart'), hasLength(2),
         reason: result.diagnostics.join('\n'));
@@ -170,5 +176,76 @@ class Typed {
     // Not shown any more once the file changes (until the next check).
     f.edit('lib/typed.dart', '${f.texts['lib/typed.dart']}\n');
     expect(f.service.getDiagnostics(f.path('lib/typed.dart')), isEmpty);
+  });
+
+  group('host directives', () {
+    String hosting(String hostDirectives, {String template = ''}) => '''
+import 'package:ngx_next/core.dart';
+
+@Directive()
+class Dir {
+  @Input('one')
+  String first = '';
+  @Input()
+  String two = '';
+  final changed = output<String>();
+}
+
+@Directive()
+class RequiredDir {
+  final must = input.required<String>();
+}
+
+@Component(selector: 'x-comp', template: '')
+class Comp {}
+
+@Directive(selector: '[a]', hostDirectives: [HostDirective(Dir, inputs: ['one: x'])])
+class A {}
+
+@Directive(selector: '[b]', hostDirectives: [HostDirective(Dir, inputs: ['one: y'])])
+class B {}
+
+String notADirective() => '';
+
+@Component(
+  selector: 'app-root',
+  imports: [A, B],
+  hostDirectives: [$hostDirectives],
+  template: """$template<i a></i><i b></i>""",
+)
+class App {
+  String title = '';
+}
+''';
+
+    final invalid = {
+      'notADirective': ('NG2013', 'must be a standalone directive'),
+      'Comp': ('NG2015', 'Host directive Comp cannot be a component'),
+      'App': ('NGX0005', 'circular'),
+      "HostDirective(Dir, inputs: ['nope'])": ('NG2017', 'does not have an input with a public name of nope'),
+      "HostDirective(Dir, outputs: ['nope'])": ('NG2017', 'does not have an output with a public name of nope'),
+      "HostDirective(Dir, inputs: ['one: two'])": ('NG2018', 'Cannot alias input one of host directive Dir to two'),
+      'RequiredDir': ('NG2019', "Required input 'must' from host directive RequiredDir must be exposed."),
+    };
+    invalid.forEach((source, expected) {
+      test('$source (${expected.$1})', () {
+        expect(only(diagnose(hosting(source)), expected.$1).message, contains(expected.$2));
+      });
+    });
+
+    test('valid host directives have no diagnostics', () {
+      expect(diagnose(hosting("HostDirective(Dir, inputs: ['one: alias', 'two'], outputs: ['changed'])")), isEmpty);
+    });
+
+    test('exposed inputs are known to the template, others are not (NG8002)', () {
+      expect(diagnose(hosting('', template: '<b a [x]="title"></b>')), isEmpty);
+      only(diagnose(hosting('', template: '<b a [two]="title"></b>')), 'NG8002');
+    });
+
+    test('conflicting exposed names (NG8024)', () {
+      final d = only(diagnose(hosting('', template: '<b a b></b>')), 'NG8024');
+      expect(d.message,
+          contains('Input declared in Dir.first is exposed under the following conflicting names: "x", "y"'));
+    });
   });
 }

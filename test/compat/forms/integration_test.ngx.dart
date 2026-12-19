@@ -106,11 +106,13 @@ const MyInputNgDef = ngx.ComponentDef<MyInput>(
   template: _MyInputView.new,
   id: 'c1439919984',
   encapsulation: ngx.ViewEncapsulation.none,
+  readOutput: _MyInput$readOutput,
   outputs: {'input': 'input'},
   providers: _MyInput$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MyInput$debugInfo : null,
 );
+Object? _MyInput$readOutput(MyInput instance, String name) => switch (name) { 'input' => instance.input, _ => null };
 const _MyInput$debugInfo = ngx.ClassDebugInfo(className: 'MyInput', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 743, properties: _MyInput$debugProps);
 List<ngx.DebugProperty> _MyInput$debugProps() {
   return [
@@ -176,6 +178,7 @@ final class _InputFormTestView extends ngx.ComponentView<InputFormTest> {
     _dr13 = addDirectiveRef(_d12, e7, _ngx8.DefaultValueAccessorNgDef);
     _d10.name = 'login';
     _dr11.recordChange('name', null, 'login');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -390,6 +393,7 @@ final class _InputWithoutTypeTestView extends ngx.ComponentView<InputWithoutType
     _dr13 = addDirectiveRef(_d12, e7, _ngx8.DefaultValueAccessorNgDef);
     _d10.name = 'text';
     _dr11.recordChange('name', null, 'text');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -467,6 +471,7 @@ final class _TextAreaTestView extends ngx.ComponentView<TextAreaTest> {
     _dr13 = addDirectiveRef(_d12, e7, _ngx8.DefaultValueAccessorNgDef);
     _d10.name = 'text';
     _dr11.recordChange('name', null, 'text');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -544,6 +549,7 @@ final class _CheckboxTestView extends ngx.ComponentView<CheckboxTest> {
     _dr13 = addDirectiveRef(_d12, e7, _ngx10.CheckboxControlValueAccessorNgDef);
     _d10.name = 'checkbox';
     _dr11.recordChange('name', null, 'checkbox');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -626,6 +632,7 @@ final class _NumberTestView extends ngx.ComponentView<NumberTest> {
     _dr15 = addDirectiveRef(_d14, e7, _ngx9.NumberValueAccessorNgDef);
     _d10.name = 'num';
     _dr11.recordChange('name', null, 'num');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -713,6 +720,7 @@ final class _NumberRequiredTestView extends ngx.ComponentView<NumberRequiredTest
     _d10.name = 'num';
     _dr11.recordChange('name', null, 'num');
     _d16.required = '';
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -799,6 +807,7 @@ final class _NumberModelTestView extends ngx.ComponentView<NumberModelTest> {
     _dr11.recordChange('name', null, 'num');
     final sub18 = _d10.update.listen(outputListener(e7, 'ngModelChange', ($event) { ctx.data = ngx.typedValue($event); }));
     addCleanup(() { sub18.cancel(); });
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -920,6 +929,7 @@ final class _RadioTestView extends ngx.ComponentView<RadioTest> {
     _dr20.recordChange('name', null, 'foodFish');
     _d23.name = 'food';
     _dr24.recordChange('name', null, 'food');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -1178,6 +1188,7 @@ final class _SelectControlTestView extends ngx.ComponentView<SelectControlTest> 
     _d20 = _i19.createDirective(_ngx7.NgSelectOption, _ngx7.NgSelectOptionNgDef);
     _dr21 = addDirectiveRef(_d20, e18, _ngx7.NgSelectOptionNgDef);
     _d20.value = 'NYC';
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -1273,6 +1284,7 @@ final class _SelectControlDynamicDataTestView extends ngx.ComponentView<SelectCo
     _i17.registerDirectiveFactory(_ngx13.NgForOf, _tc16, _ngx13.NgForOfNgDef);
     _d19;
     _dr20 = addDirectiveRef(_d19, a14, _ngx13.NgForOfNgDef);
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -1708,6 +1720,7 @@ final class _CustomAccessorTestView extends ngx.ComponentView<CustomAccessorTest
     _dr15 = addDirectiveRef(_d14, e7, WrappedAccessorNgDef);
     _d10.name = 'name';
     _dr11.recordChange('name', null, 'name');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -1791,6 +1804,7 @@ final class _MyInputTestView extends ngx.ComponentView<MyInputTest> {
     _d12.name = 'name';
     _dr13.recordChange('name', null, 'name');
     _cmp11.renderView();
+    moveHooksToEnd(_dr6);
     _vq0.setDirty();
   }
 
@@ -1923,6 +1937,7 @@ final class _SyncValidatorsHtmlTestView extends ngx.ComponentView<SyncValidators
     _dr35 = addDirectiveRef(_d34, e27, _ngx12.MaxLengthValidatorNgDef);
     _d30.name = 'max';
     _dr31.recordChange('name', null, 'max');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -2035,6 +2050,8 @@ final class _NestedFormTestView extends ngx.ComponentView<NestedFormTest> {
     _dr18 = addDirectiveRef(_d17, e12, _ngx8.DefaultValueAccessorNgDef);
     _d15.name = 'login';
     _dr16.recordChange('name', null, 'login');
+    moveHooksToEnd(_dr11);
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -2116,6 +2133,7 @@ final class _ComplexNgModelTestView extends ngx.ComponentView<ComplexNgModelTest
     _dr11.recordChange('name', null, 'name');
     final sub16 = _d10.update.listen(outputListener(e7, 'ngModelChange', ($event) { ctx.name = ngx.typedValue($event); }));
     addCleanup(() { sub16.cancel(); });
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -2308,6 +2326,8 @@ final class _TemplateFormTestView extends ngx.ComponentView<TemplateFormTest> {
     _dr18 = addDirectiveRef(_d17, e12, _ngx8.DefaultValueAccessorNgDef);
     _d15.name = 'login';
     _dr16.recordChange('name', null, 'login');
+    moveHooksToEnd(_dr11);
+    moveHooksToEnd(_dr6);
     _vq0.setDirty();
   }
 
@@ -2732,6 +2752,7 @@ final class _RemoveControlGroupTestTemplate0 extends ngx.TemplateView<_RemoveCon
     _dr11 = addDirectiveRef(_d10, e5, _ngx8.DefaultValueAccessorNgDef);
     _d8.name = 'login';
     _dr9.recordChange('name', null, 'login');
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -2801,6 +2822,7 @@ final class _NgModelComplexTestView extends ngx.ComponentView<NgModelComplexTest
     _dr9.recordChange('name', null, 'name');
     final sub14 = _d8.update.listen(outputListener(e5, 'ngModelChange', ($event) { ctx.name = ngx.typedValue($event); }));
     addCleanup(() { sub14.cancel(); });
+    moveHooksToEnd(_dr4);
   }
 
   @override
@@ -3004,6 +3026,7 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr21.recordChange('name', null, 'fish');
     final sub28 = _d20.update.listen(outputListener(e17, 'ngModelChange', ($event) { if (!ngx.twoWaySet(ctx.data['fish1'], $event)) { ctx.data['fish1'] = ngx.typedValue($event); } }));
     addCleanup(() { sub28.cancel(); });
+    moveHooksToEnd(_dr4);
     final e29 = appendElement(nr, host, 'form');
     _i31 = ngx.NodeInjector(injector, e29, renderer: r, view: this, providers: _np30);
     addCleanup(_i31.destroy);
@@ -3045,6 +3068,7 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr50.recordChange('name', null, 'fish');
     final sub57 = _d49.update.listen(outputListener(e46, 'ngModelChange', ($event) { if (!ngx.twoWaySet(ctx.data['fish2'], $event)) { ctx.data['fish2'] = ngx.typedValue($event); } }));
     addCleanup(() { sub57.cancel(); });
+    moveHooksToEnd(_dr33);
   }
 
   @override
@@ -3330,7 +3354,9 @@ final class _NgModelValidityTestView extends ngx.ComponentView<NgModelValidityTe
     _dr17 = addDirectiveRef(_d16, e11, _ngx8.DefaultValueAccessorNgDef);
     _d14.name = 'test';
     _dr15.recordChange('name', null, 'test');
+    moveHooksToEnd(_dr10);
     _t18 = appendText(nr, e1, '');
+    moveHooksToEnd(_dr5);
   }
 
   @override

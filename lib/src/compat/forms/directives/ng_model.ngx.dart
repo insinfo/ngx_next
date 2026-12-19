@@ -24,11 +24,13 @@ const NgModelNgDef = ngx.DirectiveDef<NgModel>(
   factory: _NgModel$factory,
   inputs: {'ngModel': 'model', 'ngDisabled': 'disabled'},
   setInput: _NgModel$setInput,
+  readOutput: _NgModel$readOutput,
   outputs: {'ngModelChange': 'update'},
   exportAs: ['ngForm'],
   providers: _NgModel$providers,
   debugInfo: ngx.ngDevModeEnabled ? _NgModel$debugInfo : null,
 );
+Object? _NgModel$readOutput(NgModel instance, String name) => switch (name) { 'ngModelChange' => instance.update, _ => null };
 void _NgModel$setInput(NgModel instance, String name, Object? value) {
   switch (name) {
     case 'ngModel':

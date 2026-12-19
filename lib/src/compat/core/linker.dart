@@ -20,7 +20,8 @@ library;
 import '../../core/application_ref.dart' show ApplicationRef;
 import '../../core/di/injector.dart' as core;
 import '../../core/render/renderer.dart' show Renderer;
-import '../../core/view/control_flow.dart' as core show TemplateRef, TemplateView, ViewContainerRef, ComponentHostView;
+import '../../core/view/control_flow.dart' as core show TemplateRef, TemplateView, ViewContainerRef;
+import '../../core/view/dynamic_component.dart' show createDynamicComponent, createHostElement;
 import '../../core/view/view.dart' as core;
 import '../../core/zone/ng_zone.dart' show NgZone;
 import 'component_factory.dart';
@@ -116,7 +117,8 @@ extension type ViewContainerRef(core.ViewContainerRef _container) implements cor
 
   ViewRef insert(core.ViewRef viewRef, [int index = -1]) => ViewRef(_container.insert(viewRef, _index(index)));
 
-  void move(core.ViewRef viewRef, [int index = -1]) => _container.move(viewRef, index < 0 ? _container.length - 1 : index);
+  void move(core.ViewRef viewRef, [int index = -1]) =>
+      _container.move(viewRef, index < 0 ? _container.length - 1 : index);
 
   void remove([int index = -1]) => _container.remove(_index(index));
 
@@ -222,20 +224,13 @@ ComponentRef<T> createDetachedComponent<T extends Object>(
   final renderer = injector.get<Renderer>(Renderer);
   final app = injector.get<ApplicationRef?>(ApplicationRef, optional: true);
   final def = factory.def;
-  final host = renderer.createRenderer(null, null).createElement(_tagFromSelector(def.selector));
-  late final core.ComponentHostView rootView;
-  final ref = core.ComponentRef.create<T>(def,
+  final host = createHostElement(renderer, def);
+  final ref = createDynamicComponent<T>(def,
       renderer: renderer,
       hostElement: host,
       parentInjector: injector,
       projectableNodes: projectableNodes,
       errorHandler: app?.errorHandler,
-      scheduler: app?.scheduler,
-      createRootView: (ref) => rootView = core.ComponentHostView(ref, null));
-  return (ComponentRef<T>(ref), rootView);
-}
-
-String _tagFromSelector(String selector) {
-  final m = RegExp(r'^[a-zA-Z][\w-]*').firstMatch(selector.split(',').first.trim());
-  return m?.group(0) ?? 'div';
+      scheduler: app?.scheduler);
+  return (ComponentRef<T>(ref), ref.rootView!);
 }

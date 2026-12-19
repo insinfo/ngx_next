@@ -116,6 +116,7 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
     _d29.required = '';
     final sub32 = _d25.update.listen(outputListener(e22, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub32.cancel(); });
+    moveHooksToEnd(_dr8);
     _vq0.setDirty();
     _vq1.setDirty();
   }
@@ -276,6 +277,7 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
     _d30.pattern = '[A-Za-z]';
     final sub34 = _d26.update.listen(outputListener(e23, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub34.cancel(); });
+    moveHooksToEnd(_dr8);
     _vq0.setDirty();
     _vq1.setDirty();
   }
