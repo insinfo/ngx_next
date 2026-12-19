@@ -10,7 +10,7 @@ import 'router_impl.dart';
 import 'dart:async';
 import '../../../core/di/injector.dart';
 import '../../../core/metadata.dart' show Injectable, Optional;
-import '../../../core/view/change_detection_scheduler.dart' show PendingTasks;
+import '../../../core/view/change_detection_scheduler.dart' show PendingTasksInternal;
 import '../../../core/view/view.dart' show ComponentRef;
 import '../../../third_party/collection/collection.dart' show MapEquality;
 import '../../core/component_factory.dart';

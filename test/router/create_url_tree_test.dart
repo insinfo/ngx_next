@@ -4,7 +4,7 @@ import 'dart:convert';
 
 import 'package:ngx_next/src/common/location/testing/testing.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
-import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasks;
+import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasksInternal;
 import 'package:ngx_next/src/core/view/view.dart' show ComponentDef;
 import 'package:ngx_next/src/router/router_library.dart';
 import 'package:test/test.dart';
@@ -24,7 +24,7 @@ ComponentDef<Object?> cmp([String name = 'cmp']) => ComponentDef<Object?>(
 Router createTestRouter({List<Route> routes = const <Route>[], List<Object> providers = const <Object>[]}) {
   final injector = EnvironmentInjector(
     <Object>[
-      ValueProvider(PendingTasks, PendingTasks()),
+      ValueProvider(PendingTasksInternal, PendingTasksInternal()),
       provideRouter(routes),
       ...provideLocationMocks(),
       ...providers,

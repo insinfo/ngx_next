@@ -52,7 +52,7 @@ class DummyControlValueAccessor with ControlValueAccessor {
 class FormsTestBed {
   FormsTestBed._(this.app, this.document, this.renderer);
 
-  static Future<FormsTestBed> start({List<Object> providers = const []}) async {
+  static Future<FormsTestBed> start({List<Object> providers = const [], String platformId = 'server'}) async {
     // What a compiled component importing forms does before it is created:
     // registers the `providedIn: 'root'` services (`RadioControlRegistry`).
     radio_ngx.ngxInit();
@@ -60,7 +60,7 @@ class FormsTestBed {
     final renderer = ServerRenderer(doc);
     final app = await createApplicationRef(
       renderer: renderer,
-      platformId: 'server',
+      platformId: platformId,
       document: doc,
       providers: providers,
     );

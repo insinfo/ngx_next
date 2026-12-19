@@ -1,9 +1,9 @@
 // Port of angular/packages/core/src/animation/queue.ts.
 //
 // ignore_for_file: constant_identifier_names
-import '../application_ref.dart' show ApplicationRef, PLATFORM_ID, afterNextRender;
+import '../application_ref.dart' show PLATFORM_ID;
 import '../di/injector.dart';
-import '../view/change_detection_scheduler.dart' show NotificationSource;
+import '../render/after_render.dart' show afterNextRender;
 import 'interfaces.dart';
 import 'platform.dart';
 
@@ -86,9 +86,6 @@ void scheduleAnimationQueue(AnimationQueue animationQueue) {
     }
   }, injector: injector);
   animationQueue.isScheduled = true;
-  // Make sure a render happens (Angular's afterNextRender notifies the
-  // scheduler with `RenderHook`).
-  injector.get<ApplicationRef?>(ApplicationRef, optional: true)?.scheduler.notify(NotificationSource.renderHook);
 }
 
 void initializeAnimationQueueScheduler(AnimationQueue animationQueue) {

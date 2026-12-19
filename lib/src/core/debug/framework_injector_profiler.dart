@@ -81,6 +81,11 @@ void _handleEvent(InjectorProfilerEvent event) {
       final injector = context.injector;
       if (injector == null || effect is! ReactiveNode) return;
       (_data.resolverToEffects[injector] ??= <ReactiveNode>[]).add(effect);
+    case AfterRenderEffectPhaseCreatedEvent(:final context, :final effectPhase):
+      // Listed with the effects of the injector (Angular does the same).
+      final injector = context.injector;
+      if (injector == null || effectPhase is! ReactiveNode) return;
+      (_data.resolverToEffects[injector] ??= <ReactiveNode>[]).add(effectPhase);
     case InjectorToCreateInstanceEvent():
       break;
   }

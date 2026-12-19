@@ -21,7 +21,7 @@ import 'dart:async';
 
 import '../../../core/di/injector.dart';
 import '../../../core/metadata.dart' show Injectable, Optional;
-import '../../../core/view/change_detection_scheduler.dart' show PendingTasks;
+import '../../../core/view/change_detection_scheduler.dart' show PendingTasksInternal;
 import '../../../core/view/view.dart' show ComponentRef;
 import '../../../third_party/collection/collection.dart' show MapEquality;
 import '../../core/component_factory.dart';
@@ -54,7 +54,7 @@ class RouterImpl extends Router {
 
   /// The pending tasks of the application (null outside of an injection
   /// context, e.g. a router created by hand in a test).
-  final PendingTasks? _pendingTasks = _injectOptional<PendingTasks>(PendingTasks);
+  final PendingTasksInternal? _pendingTasks = _injectOptional<PendingTasksInternal>(PendingTasksInternal);
 
   /// Completes when the latest navigation request is complete.
   ///

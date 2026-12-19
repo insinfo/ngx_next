@@ -6,13 +6,14 @@
 // `cleanupHydratedDeferBlocks` / `cleanupLContainer` (hydration/cleanup.ts).
 import 'dart:async';
 
-import '../application_ref.dart' show ApplicationRef, afterNextRender;
+import '../application_ref.dart' show ApplicationRef;
+import '../render/after_render.dart' show afterNextRender;
 import '../defer/defer.dart' show DeferBlock;
 import '../defer/registry.dart';
 import '../defer/triggers.dart';
 import '../di/injector.dart';
 import '../transfer_state.dart';
-import '../view/change_detection_scheduler.dart' show ChangeDetectionScheduler, NotificationSource, PendingTasks;
+import '../view/change_detection_scheduler.dart' show PendingTasksInternal;
 import '../view/view.dart';
 import 'annotate.dart' show hoverEventNames, interactionEventNames, jsactionAttribute;
 import 'client.dart';
@@ -89,7 +90,7 @@ Future<void> triggerHydrationFromBlockName(Injector injector, String blockName,
 Future<void> triggerHydrationForBlockQueue(Injector injector, List<String> hydrationQueue,
     [void Function(List<String> hydratedBlocks)? replayQueuedEventsFn]) async {
   final registry = injector.get<DehydratedBlockRegistry>(DEHYDRATED_BLOCK_REGISTRY);
-  final pendingTasks = injector.get<PendingTasks>(PendingTasks);
+  final pendingTasks = injector.get<PendingTasksInternal>(PendingTasksInternal);
   final taskId = pendingTasks.add();
   final lastBlockName = hydrationQueue.last;
   try {
@@ -143,9 +144,6 @@ Future<void> _triggerResourceLoadingForHydration(DeferBlock block) {
 Future<void> _nextRender(Injector injector) {
   final completer = Completer<void>();
   afterNextRender(completer.complete, injector: injector);
-  // Registering a render hook schedules a render (Angular's
-  // `AfterRenderManager.register`).
-  injector.get<ChangeDetectionScheduler>(ChangeDetectionScheduler).notify(NotificationSource.renderHook);
   return completer.future;
 }
 

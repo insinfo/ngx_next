@@ -4,7 +4,9 @@
 // (zone/ng_zone_scheduling.dart).
 import 'dart:async';
 
+import '../di/injector.dart' show DestroyRef;
 import '../zone/ng_zone.dart';
+import 'view.dart' show ErrorHandler;
 
 enum NotificationSource {
   markAncestorsForTraversal,
@@ -32,13 +34,16 @@ abstract class ChangeDetectionScheduler {
 
 /// Tracks pending asynchronous work (HTTP requests, timers registered by
 /// the app, scheduled ticks). SSR waits for it to drain before serializing.
-/// Port of `PendingTasksInternal` / `PendingTasks`.
-class PendingTasks {
+/// Port of `PendingTasksInternal`; applications use [PendingTasks].
+class PendingTasksInternal {
   int _taskId = 0;
   final Set<int> _pending = {};
   final List<Completer<void>> _stableWaiters = [];
 
   bool get hasPendingTasks => _pending.isNotEmpty;
+
+  /// Whether the task [id] is still pending.
+  bool has(int id) => _pending.contains(id);
 
   /// Adds a pending task; returns its id for [remove].
   int add() {
@@ -58,29 +63,53 @@ class PendingTasks {
     }
   }
 
-  /// Runs [fn] and keeps the application unstable until its future completes
-  /// (Angular's `PendingTasks.run`).
-  ///
-  /// TODO(scheduler): Angular's public `PendingTasks` (`add()` and `run`)
-  /// notifies the scheduler (`PendingTaskRemoved`) before removing a task,
-  /// so stability holds until the next tick checks what the task's
-  /// completion changed; this class is `PendingTasksInternal` too and does
-  /// not (`@defer` dependency loading notifies itself).
-  Future<T> run<T>(Future<T> Function() fn) async {
-    final id = add();
-    try {
-      return await fn();
-    } finally {
-      remove(id);
-    }
-  }
-
   /// Completes when there are no pending tasks.
   Future<void> whenStable() {
     if (_pending.isEmpty) return Future.value();
     final c = Completer<void>();
     _stableWaiters.add(c);
     return c.future;
+  }
+}
+
+/// Keeps the application unstable while work that the framework does not know
+/// about is running (Angular's `PendingTasks`): server rendering waits for it
+/// before serializing the page, and tests before `whenStable` completes.
+///
+/// ```dart
+/// final removeTask = inject<PendingTasks>(PendingTasks).add();
+/// // Do the work, then:
+/// removeTask();
+/// ```
+class PendingTasks {
+  PendingTasks(this._tasks, this._scheduler, this._errorHandler, this._destroyRef);
+
+  final PendingTasksInternal _tasks;
+  final ChangeDetectionScheduler _scheduler;
+  final ErrorHandler _errorHandler;
+  final DestroyRef _destroyRef;
+
+  /// Adds a task that blocks the stability of the application. Returns the
+  /// function that removes it.
+  void Function() add() {
+    final id = _tasks.add();
+    return () {
+      // Already removed.
+      if (!_tasks.has(id)) return;
+      // The notification holds stability open until the next tick, which
+      // checks what the completion of the task changed.
+      _scheduler.notify(NotificationSource.pendingTaskRemoved);
+      _tasks.remove(id);
+    };
+  }
+
+  /// Runs [fn] and blocks the stability of the application until its future
+  /// completes. Its errors go to the application's error handler.
+  void run(Future<void> Function() fn) {
+    final removeTask = add();
+    Future<void>.sync(fn).then<void>((_) {}, onError: (Object e, StackTrace st) {
+      if (!_destroyRef.destroyed) _errorHandler.handleError(e, st);
+    }).whenComplete(removeTask);
   }
 }
 
@@ -100,7 +129,7 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
       : _isApplicationTicking = isApplicationTicking;
 
   final void Function(NotificationSource source) _tick;
-  final PendingTasks _tasks;
+  final PendingTasksInternal _tasks;
 
   /// Optional frame-based scheduling (browser: requestAnimationFrame).
   final void Function(void Function() callback)? frameScheduler;

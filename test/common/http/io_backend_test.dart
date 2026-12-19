@@ -8,6 +8,7 @@ import 'dart:io' as io;
 import 'dart:typed_data';
 
 import 'package:ngx_next/core.dart';
+import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasksInternal;
 import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_server.dart';
 import 'package:test/test.dart';
@@ -289,8 +290,8 @@ void main() {
   });
 
   test('requests are pending tasks until they complete', () async {
-    final tasks = PendingTasks();
-    final injector = createInjector([provideHttpClient(), ValueProvider(PendingTasks, tasks)], platformId: 'server');
+    final tasks = PendingTasksInternal();
+    final injector = createInjector([provideHttpClient(), ValueProvider(PendingTasksInternal, tasks)], platformId: 'server');
     final done = injector.get<HttpClient>(HttpClient).get('$base/text', responseType: HttpResponseType.text).first;
     expect(tasks.hasPendingTasks, isTrue);
     await done;

@@ -133,6 +133,15 @@ class EffectCreatedEvent extends InjectorProfilerEvent {
   InjectorProfilerEventType get type => InjectorProfilerEventType.effectCreated;
 }
 
+class AfterRenderEffectPhaseCreatedEvent extends InjectorProfilerEvent {
+  const AfterRenderEffectPhaseCreatedEvent(super.context, this.effectPhase);
+
+  /// The reactive node of the phase.
+  final Object effectPhase;
+  @override
+  InjectorProfilerEventType get type => InjectorProfilerEventType.afterRenderEffectPhaseCreated;
+}
+
 typedef InjectorProfiler = void Function(InjectorProfilerEvent event);
 
 InjectorProfilerContext _context = const InjectorProfilerContext(null, null);
@@ -200,6 +209,9 @@ void emitInjectEvent(Object token, Object? value, InjectFlags flags) =>
     injectorProfiler(InjectedServiceEvent(_context, InjectedService(token: token, value: value, flags: flags)));
 
 void emitEffectCreatedEvent(Object effect) => injectorProfiler(EffectCreatedEvent(_context, effect));
+
+void emitAfterRenderEffectPhaseCreatedEvent(Object effectPhase) =>
+    injectorProfiler(AfterRenderEffectPhaseCreatedEvent(_context, effectPhase));
 
 /// Runs [callback] with ([injector], [token]) as the profiler context
 /// (Angular's `runInInjectorProfilerContext`).

@@ -204,7 +204,7 @@ void main() {
       await fixture.whenStable();
       final tasks = TestBed.inject<PendingTasks>(PendingTasks);
       final done = Completer<void>();
-      unawaited(tasks.run(() => done.future));
+      tasks.run(() => done.future);
       expect(fixture.isStable(), isFalse);
       var stable = false;
       unawaited(fixture.whenStable().then((_) => stable = true));

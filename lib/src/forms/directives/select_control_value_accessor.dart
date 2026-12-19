@@ -1,5 +1,6 @@
 // Port of angular/packages/forms/src/directives/select_control_value_accessor.ts.
 import '../../common/util/js.dart' show jsObjectIs, jsToString, jsTypeOf;
+import '../../core/render/after_render.dart' show AfterRenderPhase, afterNextRender;
 import '../../core/application_ref.dart';
 import '../../core/di/injector.dart';
 import '../../core/metadata.dart';

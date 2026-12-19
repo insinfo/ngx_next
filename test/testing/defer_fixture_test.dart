@@ -159,9 +159,7 @@ void main() {
       expect(fixtures.length, 1);
     });
 
-    test('should resolve defer blocks in components that inject ViewContainerRef',
-        skip: 'TODO(core): root components cannot inject ViewContainerRef yet (their host element has no '
-            'declaring view when the instance is created).', () async {
+    test('should resolve defer blocks in components that inject ViewContainerRef', () async {
       TestBed.configureTestingModule(deferBlockBehavior: DeferBlockBehavior.manual);
       final fixture = TestBed.createComponent(DeferWithViewContainerRefNgDef);
       fixture.detectChanges();

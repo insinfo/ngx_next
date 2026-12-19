@@ -324,9 +324,10 @@ class TestBedImpl {
         parentInjector: ChainedInjector(Injector.nullInjector, app.injector),
         errorHandler: app.errorHandler,
         scheduler: app.scheduler,
+        // The root view runs the component's lifecycle hooks and host
+        // bindings.
+        createRootView: (ref) => ComponentHostView(ref, null),
       );
-      // The root view runs the component's lifecycle hooks and host bindings.
-      ComponentHostView(ref, null);
       return runInInjectionContext(() => ComponentFixture<C>(ref));
     }
 

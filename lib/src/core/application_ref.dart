@@ -1,7 +1,6 @@
 // Port of angular/packages/core/src/application/application_ref.ts
-// (tick / synchronize / synchronizeOnce / dirty flags), application_init.ts,
-// application_tokens.ts and render3/after_render (afterNextRender /
-// afterEveryRender phases).
+// (tick / synchronize / synchronizeOnce / dirty flags), application_init.ts
+// and application_tokens.ts.
 import 'dart:async';
 
 import 'debug/debug_registry.dart' as debug;
@@ -17,11 +16,13 @@ import 'signals/signals.dart'
         destroyRegistrarResolver,
         DestroyRegistrar,
         viewEffectResolver;
+import 'render/after_render.dart';
 import 'render/dom_adapter.dart';
 import '../animations/browser_animation_builder.dart' show ensureAnimationBuilderInjectable;
 import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
 import 'render/shared_styles_host.dart';
+import 'tracing.dart';
 import 'view/change_detection_scheduler.dart';
 import 'view/control_flow.dart' show ComponentHostView;
 import 'view/view.dart';
@@ -86,76 +87,6 @@ abstract final class AppDirtyFlags {
   static const int rootEffects = 1 << 4;
 }
 
-/// Phases of afterRender callbacks (Angular's `AfterRenderPhase`).
-enum AfterRenderPhase { earlyRead, write, mixedReadWrite, read }
-
-class AfterRenderRef {
-  AfterRenderRef._(this._manager, this._hook);
-  final AfterRenderManager _manager;
-  final _AfterRenderHook _hook;
-  void destroy() => _manager._hooks.remove(_hook);
-}
-
-class _AfterRenderHook {
-  _AfterRenderHook(this.phase, this.callback, this.once);
-  final AfterRenderPhase phase;
-  final void Function() callback;
-  final bool once;
-}
-
-class AfterRenderManager {
-  final List<_AfterRenderHook> _hooks = [];
-  ErrorHandler errorHandler = const ErrorHandler();
-
-  AfterRenderRef register(AfterRenderPhase phase, void Function() cb, {required bool once}) {
-    final h = _AfterRenderHook(phase, cb, once);
-    _hooks.add(h);
-    return AfterRenderRef._(this, h);
-  }
-
-  bool get hasHooks => _hooks.isNotEmpty;
-
-  void execute() {
-    if (_hooks.isEmpty) return;
-    for (final phase in AfterRenderPhase.values) {
-      for (final h in List<_AfterRenderHook>.of(_hooks)) {
-        if (h.phase != phase) continue;
-        if (h.once) _hooks.remove(h);
-        try {
-          h.callback();
-        } catch (e, st) {
-          errorHandler.handleError(e, st);
-        }
-      }
-    }
-  }
-}
-
-/// Registers a callback run after the next render (Angular's `afterNextRender`).
-/// Never runs on the server.
-AfterRenderRef afterNextRender(void Function() callback,
-    {AfterRenderPhase phase = AfterRenderPhase.mixedReadWrite, Injector? injector}) {
-  final app = (injector ?? _requireInjector('afterNextRender')).get<ApplicationRef>(ApplicationRef);
-  final ref = app._afterRender.register(phase, callback, once: true);
-  app._dirtyFlags |= AppDirtyFlags.afterRender;
-  return ref;
-}
-
-/// Registers a callback run after every render (Angular's `afterEveryRender`).
-AfterRenderRef afterEveryRender(void Function() callback,
-    {AfterRenderPhase phase = AfterRenderPhase.mixedReadWrite, Injector? injector}) {
-  final app = (injector ?? _requireInjector('afterEveryRender')).get<ApplicationRef>(ApplicationRef);
-  return app._afterRender.register(phase, callback, once: false);
-}
-
-Injector _requireInjector(String fn) {
-  final i = getCurrentInjector();
-  if (i == null) {
-    throw StateError('NG0203: $fn() can only be used within an injection context.');
-  }
-  return i;
-}
-
 /// Hook used by the signals layer to flush dirty root effects during ticks.
 typedef RootEffectFlusher = void Function();
 
@@ -165,10 +96,27 @@ class ApplicationRef {
 
   final EnvironmentInjector injector;
   final Renderer renderer;
-  final PendingTasks pendingTasks;
+  final PendingTasksInternal pendingTasks;
   final ErrorHandler errorHandler;
   late final ZonelessScheduler scheduler;
-  final AfterRenderManager _afterRender = AfterRenderManager();
+  late final AfterRenderImpl _afterRender;
+
+  /// The optional tracing service, and its snapshot of the operation that
+  /// scheduled the next tick (Angular's `tracingSnapshot`).
+  TracingService? _tracing;
+  TracingSnapshot? _tracingSnapshot;
+
+  /// Runs a tick in the context of the operation that scheduled it, if known.
+  void _traceTick(void Function() tick) {
+    final snapshot = _tracingSnapshot;
+    if (snapshot == null) return tick();
+    snapshot.run(TracingAction.changeDetection, tick);
+  }
+
+  void _disposeTracingSnapshot() {
+    _tracingSnapshot?.dispose();
+    _tracingSnapshot = null;
+  }
 
   final List<View> _views = [];
 
@@ -244,6 +192,10 @@ class ApplicationRef {
       case NotificationSource.asyncAnimationsLoaded:
         _dirtyFlags |= AppDirtyFlags.afterRender;
     }
+    // Attributes the resulting change detection to the context that
+    // produced the notification.
+    final tracing = _tracing;
+    if (tracing != null) _tracingSnapshot = tracing.snapshot(_tracingSnapshot);
   }
 
   /// Bootstraps [def] into [hostElement] (or the element matching its
@@ -271,6 +223,7 @@ class ApplicationRef {
     final hydration = renderer.hydration;
     final host = renderer.selectRootElement(hostElement ?? def.selector, preserveContent: hydration != null);
     hydration?.prepareRoot(host);
+    late final ComponentHostView rootView;
     final ref = def.create(
       renderer: renderer,
       hostElement: host,
@@ -280,12 +233,12 @@ class ApplicationRef {
       parentInjector: ChainedInjector(Injector.nullInjector, environmentInjector ?? injector),
       errorHandler: errorHandler,
       scheduler: scheduler,
+      // The root view runs the component's lifecycle hooks and host bindings
+      // (Angular's root LView, which exists before the component).
+      createRootView: (ref) => rootView = ComponentHostView(ref, null),
     );
     components.add(ref);
     componentTypes.add(def.type);
-    // The root view runs the component's lifecycle hooks and host bindings
-    // (Angular attaches the root LView).
-    final rootView = ComponentHostView(ref, null);
     attachView(rootView);
     ref.onDestroy(() {
       components.remove(ref);
@@ -305,8 +258,8 @@ class ApplicationRef {
 
   void attachView(View view) {
     _views.add(view);
-    _dirtyFlags |= AppDirtyFlags.viewTreeCheck;
     scheduler.notify(NotificationSource.viewAttached);
+    view.attachedToApplication();
   }
 
   void detachView(View view) => _views.remove(view);
@@ -316,6 +269,10 @@ class ApplicationRef {
     if (_destroyed) throw StateError('NG0406: This instance of ApplicationRef has already been destroyed.');
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
     if (_runningTick) throw StateError('NG0101: ApplicationRef.tick is called recursively');
+    _traceTick(_tickImpl);
+  }
+
+  void _tickImpl() {
     _runningTick = true;
     try {
       // Explicit tick() is a global check.
@@ -326,6 +283,7 @@ class ApplicationRef {
       errorHandler.handleError(e, st);
     } finally {
       _runningTick = false;
+      _disposeTracingSnapshot();
       _afterTick.add(null);
       if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
     }
@@ -334,11 +292,18 @@ class ApplicationRef {
   /// Tick triggered by the scheduler (targeted unless globally requested).
   void _scheduledTick(NotificationSource source) {
     if (_destroyed || _runningTick) return;
+    // Nothing to do, for example when only the removal of a pending task
+    // notified the scheduler.
+    if (_dirtyFlags == AppDirtyFlags.none && !(hasDirtyRootEffects?.call() ?? false)) return;
     // With zones, a scheduled tick that refreshes views is a global check
     // (Angular keeps this for backwards compatibility).
     if (!_zonelessEnabled && _dirtyFlags & AppDirtyFlags.viewTreeAny != 0) {
       _dirtyFlags |= AppDirtyFlags.viewTreeGlobal;
     }
+    _traceTick(_scheduledTickImpl);
+  }
+
+  void _scheduledTickImpl() {
     _runningTick = true;
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
     try {
@@ -348,6 +313,7 @@ class ApplicationRef {
       errorHandler.handleError(e, st);
     } finally {
       _runningTick = false;
+      _disposeTracingSnapshot();
       _afterTick.add(null);
       if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
     }
@@ -413,9 +379,7 @@ class ApplicationRef {
     }
     if (_dirtyFlags & AppDirtyFlags.afterRender != 0) {
       _dirtyFlags &= ~AppDirtyFlags.afterRender;
-      if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.afterRenderHooksStart);
       _afterRender.execute();
-      if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.afterRenderHooksEnd);
     }
     _syncDirtyFlagsWithViews();
   }
@@ -487,12 +451,14 @@ ApplicationRef createApplicationRefSync({
   _installEffectResolvers();
   ensureRendererInjectables();
   ensureAnimationBuilderInjectable();
-  final tasks = PendingTasks();
+  final tasks = PendingTasksInternal();
   late ApplicationRef app;
   late final _AppEffectScheduler effects = _AppEffectScheduler(() => app);
   final injector = EnvironmentInjector(
     [
-      ValueProvider(PendingTasks, tasks),
+      ValueProvider(PendingTasksInternal, tasks),
+      FactoryProvider(PendingTasks,
+          () => PendingTasks(tasks, app.scheduler, app.errorHandler, inject<DestroyRef>(DestroyRef))),
       ValueProvider(PLATFORM_RENDERER, renderer),
       ValueProvider(Renderer, renderer),
       ValueProvider(DOCUMENT, document),
@@ -501,6 +467,7 @@ ApplicationRef createApplicationRefSync({
       FactoryProvider(ApplicationRef, () => app),
       FactoryProvider(ChangeDetectionScheduler, () => app.scheduler),
       FactoryProvider(EffectScheduler, () => effects),
+      FactoryProvider(AfterRenderImpl, () => app._afterRender),
       // Zoneless by default (Angular's `provideZonelessChangeDetectionInternal`);
       // `provideZoneChangeDetection()` in [providers] overrides it.
       ...provideZonelessChangeDetectionInternal(),
@@ -531,9 +498,10 @@ ApplicationRef createApplicationRefSync({
         ? _InternalErrorHandler(internalErrorHandler)
         : injector.get<ErrorHandler?>(ErrorHandler, optional: true) ?? const ErrorHandler();
     app = ApplicationRef._(injector, appRenderer, tasks, errorHandler);
-    app._afterRender.errorHandler = errorHandler;
     // `notify` updates the app dirty flags before scheduling a tick.
     final scheduler = app.scheduler = _NotifyingScheduler(app, frameScheduler);
+    app._afterRender = AfterRenderImpl(ngZone, scheduler, errorHandler);
+    app._tracing = injector.get<TracingService?>(TRACING_SERVICE, optional: true);
     app.rootEffectFlusher = effects.flush;
     app.hasDirtyRootEffects = () => effects.hasPendingEffects;
     if (ngZone is! NoopNgZone) _connectNgZone(app, ngZone, scheduler);
@@ -550,7 +518,7 @@ ApplicationRef createApplicationRefSync({
 
 /// The zone-based scheduling services (created only when
 /// `provideZoneChangeDetection` initializes them).
-List<Provider> _zoneSchedulingProviders(ApplicationRef Function() app, PendingTasks tasks) => [
+List<Provider> _zoneSchedulingProviders(ApplicationRef Function() app, PendingTasksInternal tasks) => [
       FactoryProvider(
           NgZoneChangeDetectionScheduler,
           () => NgZoneChangeDetectionScheduler(
@@ -663,10 +631,7 @@ void _installEffectResolvers() {
   _resolversInstalled = true;
   viewEffectResolver = (fn) {
     final injector = getCurrentInjector();
-    if (injector is! NodeInjector) return null;
-    // The node injector of a component created outside a template belongs
-    // to the component's root view (Angular's root LView).
-    return (injector.componentRef?.rootView ?? injector.view)?.createViewEffect(fn);
+    return injector == null ? null : viewOfInjector(injector)?.createViewEffect(fn);
   };
   effectSchedulerResolver = () =>
       getCurrentInjector()?.get<EffectScheduler?>(EffectScheduler, optional: true);

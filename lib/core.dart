@@ -15,11 +15,7 @@ export 'src/core/application_ref.dart'
         APP_BOOTSTRAP_LISTENER,
         provideAppInitializer,
         isPlatformBrowser,
-        isPlatformServer,
-        afterNextRender,
-        afterEveryRender,
-        AfterRenderPhase,
-        AfterRenderRef;
+        isPlatformServer;
 export 'src/core/authoring.dart';
 export 'src/core/animation/interfaces.dart'
     show ANIMATIONS_DISABLED, MAX_ANIMATION_TIMEOUT, AnimationCallbackEvent, AnimationFunction;
@@ -48,6 +44,24 @@ export 'src/core/defer/defer.dart'
 export 'src/core/defer/triggers.dart' show DeferTriggers;
 export 'src/core/metadata.dart';
 export 'src/core/hydration/cache.dart' show CacheState, CACHE_ACTIVE;
+export 'src/core/render/after_render.dart'
+    show
+        AfterRenderPhase,
+        AfterRenderRef,
+        RenderPhases,
+        RenderPhasesAfterEarlyRead,
+        RenderPhasesAfterWrite,
+        RenderPhasesAfterMixedReadWrite,
+        RenderEffectPhases,
+        RenderEffectPhasesAfterEarlyRead,
+        RenderEffectPhasesAfterWrite,
+        RenderEffectPhasesAfterMixedReadWrite,
+        afterNextRender,
+        afterNextRenderPhases,
+        afterEveryRender,
+        afterEveryRenderPhases,
+        afterRenderEffect,
+        afterRenderEffectPhases;
 export 'src/core/render/dom_adapter.dart' show DomAdapter;
 export 'src/core/resource/debounce.dart' show debounced, DebounceTimer, DebounceWaitFn;
 export 'src/core/resource/from_snapshots.dart' show resourceFromSnapshots;
@@ -81,6 +95,7 @@ export 'src/core/render/dom_renderer_factory.dart'
     show REMOVE_STYLES_ON_COMPONENT_DESTROY, CSS_VAR_NAMESPACE, provideCssVarNamespacing, CssVarNamespacer;
 export 'src/core/render/renderer.dart' show Renderer, RendererType, RendererStyleFlags, DomEvent, DomEventTarget;
 export 'src/core/signals/signals.dart';
+export 'src/core/tracing.dart' show TRACING_SERVICE, TracingAction, TracingService, TracingSnapshot;
 export 'src/core/transfer_state.dart';
 export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;
 export 'src/core/view/control_flow.dart' show NonNullInTemplate, TemplateRef, ViewContainerRef;

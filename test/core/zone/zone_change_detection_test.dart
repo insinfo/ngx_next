@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:ngx_next/src/core/application_ref.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/metadata.dart';
+import 'package:ngx_next/src/core/render/after_render.dart';
 import 'package:ngx_next/src/core/render/renderer.dart';
 import 'package:ngx_next/src/core/signals/signals.dart';
 import 'package:ngx_next/src/core/view/change_detection_scheduler.dart';
@@ -285,9 +286,6 @@ void main() {
       await a.app.whenStable();
       var renders = 0;
       afterEveryRender(() => renders++, injector: a.app.injector);
-      // TODO(core): registering a render hook does not notify the scheduler
-      // (Angular's `NotificationSource.RenderHook`); tick explicitly.
-      a.app.tick();
       await a.app.whenStable();
       await settle();
       expect(renders, 1);
@@ -495,9 +493,9 @@ void main() {
     });
   });
 
-  group('PendingTasks', () {
+  group('PendingTasksInternal', () {
     test('whenStable completes when ZoneStablePendingTask removes its task', () async {
-      final tasks = PendingTasks();
+      final tasks = PendingTasksInternal();
       final zone = NgZone();
       final stable = ZoneStablePendingTask(zone, tasks);
       zone.run(stable.initialize);

@@ -1,5 +1,5 @@
 // Server-side rendering with HttpClient: renderApplication waits for the
-// requests (PendingTasks), relative URLs are resolved against the rendered
+// requests (PendingTasksInternal), relative URLs are resolved against the rendered
 // URL, and responses are serialized into TransferState for the client.
 @TestOn('vm')
 library;

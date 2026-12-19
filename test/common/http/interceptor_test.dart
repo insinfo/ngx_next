@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:ngx_next/core.dart';
+import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasksInternal;
 import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_testing.dart';
 import 'package:test/test.dart';
@@ -317,10 +318,10 @@ void main() {
   group('stability', () {
     for (final kind in ['functional', 'legacy']) {
       group('$kind interceptor', () {
-        ({HttpClient client, PendingTasks tasks}) configure(HttpInterceptorFn interceptor) {
-          final tasks = PendingTasks();
+        ({HttpClient client, PendingTasksInternal tasks}) configure(HttpInterceptorFn interceptor) {
+          final tasks = PendingTasksInternal();
           final injector = createInjector([
-            ValueProvider(PendingTasks, tasks),
+            ValueProvider(PendingTasksInternal, tasks),
             if (kind == 'functional')
               provideHttpClient([
                 withInterceptors([interceptor])
@@ -377,8 +378,8 @@ void main() {
     }
 
     test('requests made with provideHttpClientTesting() do not contribute to stability', () {
-      final tasks = PendingTasks();
-      final s = setUpHttpTesting([], [ValueProvider(PendingTasks, tasks)]);
+      final tasks = PendingTasksInternal();
+      final s = setUpHttpTesting([], [ValueProvider(PendingTasksInternal, tasks)]);
       s.client.get<Object?>('/test').listen(null);
       expect(tasks.hasPendingTasks, isFalse);
       s.backend.expectOne('/test').flush('');

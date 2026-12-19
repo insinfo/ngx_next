@@ -25,6 +25,7 @@ void main() {
         InjectedServiceEvent(:final service) =>
           'inject ${service.token} optional=${service.flags?.optional}',
         EffectCreatedEvent() => 'effect',
+        AfterRenderEffectPhaseCreatedEvent() => 'after render effect phase',
       });
     });
     final injector = EnvironmentInjector([FactoryProvider(Engine, Engine.new), FactoryProvider(Car, Car.new)], Injector.nullInjector);

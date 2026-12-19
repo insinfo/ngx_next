@@ -37,7 +37,7 @@ class HttpInterceptorHandler implements HttpHandler {
   HttpInterceptorHandler()
       : _backend = inject<HttpHandler>(HttpBackend),
         _injector = inject<EnvironmentInjector>(EnvironmentInjector),
-        _pendingTasks = inject<PendingTasks?>(PendingTasks, optional: true),
+        _pendingTasks = inject<PendingTasksInternal?>(PendingTasksInternal, optional: true),
         _contributeToStability = inject<bool>(REQUESTS_CONTRIBUTE_TO_STABILITY),
         _destroyRef = inject<DestroyRef>(DestroyRef);
 
@@ -48,7 +48,7 @@ class HttpInterceptorHandler implements HttpHandler {
 
   /// Null when the injector has no `PendingTasks` (a bare injector outside
   /// of an application); requests then do not contribute to stability.
-  final PendingTasks? _pendingTasks;
+  final PendingTasksInternal? _pendingTasks;
   final bool _contributeToStability;
   final DestroyRef _destroyRef;
   ChainedInterceptorFn? _chain;

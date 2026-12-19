@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:ngx_next/core.dart';
+import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasksInternal;
 import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_testing.dart';
 import 'package:test/test.dart';
@@ -17,11 +18,11 @@ Future<void> tick() => Future<void>.delayed(Duration.zero);
 void main() {
   late EnvironmentInjector injector;
   late HttpTestingController backend;
-  late PendingTasks tasks;
+  late PendingTasksInternal tasks;
 
   setUp(() {
-    tasks = PendingTasks();
-    injector = createInjector([provideHttpClient(), provideHttpClientTesting(), ValueProvider(PendingTasks, tasks)]);
+    tasks = PendingTasksInternal();
+    injector = createInjector([provideHttpClient(), provideHttpClientTesting(), ValueProvider(PendingTasksInternal, tasks)]);
     backend = injector.get<HttpTestingController>(HttpTestingController);
   });
 
@@ -358,7 +359,7 @@ void main() {
       var cancelled = false;
       final request = signal('/data/0');
       final inj = createInjector([
-        ValueProvider(PendingTasks, tasks),
+        ValueProvider(PendingTasksInternal, tasks),
         provideHttpClient([
           withInterceptors([
             (req, next) => Stream<HttpEvent<Object?>>.multi((c) {
@@ -379,7 +380,7 @@ void main() {
 
     test('a request that completes without a response errors', () async {
       final inj = createInjector([
-        ValueProvider(PendingTasks, tasks),
+        ValueProvider(PendingTasksInternal, tasks),
         provideHttpClient([
           withInterceptors([(req, next) => const Stream<HttpEvent<Object?>>.empty()])
         ]),

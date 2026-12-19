@@ -8,6 +8,7 @@ library;
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'select_control_value_accessor.dart';
 import '../../common/util/js.dart' show jsObjectIs, jsToString, jsTypeOf;
+import '../../core/render/after_render.dart' show AfterRenderPhase, afterNextRender;
 import '../../core/application_ref.dart';
 import '../../core/di/injector.dart';
 import '../../core/metadata.dart';
@@ -43,7 +44,7 @@ void _SelectControlValueAccessor$setInput(SelectControlValueAccessor instance, S
       instance.compareWith = ngx.typedValue(value);
   }
 }
-const _SelectControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'SelectControlValueAccessor', filePath: 'package:ngx_next/src/forms/directives/select_control_value_accessor.dart', lineNumber: 78, properties: _SelectControlValueAccessor$debugProps);
+const _SelectControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'SelectControlValueAccessor', filePath: 'package:ngx_next/src/forms/directives/select_control_value_accessor.dart', lineNumber: 79, properties: _SelectControlValueAccessor$debugProps);
 List<ngx.DebugProperty> _SelectControlValueAccessor$debugProps() {
   return [
     ngx.DebugProperty('onChange', (o) => (o as SelectControlValueAccessor).onChange, write: (o, v) { (o as SelectControlValueAccessor).onChange = ngx.typedValue(v); }),
@@ -73,7 +74,7 @@ void _NgSelectOption$setInput(NgSelectOption instance, String name, Object? valu
       instance.value = ngx.typedValue(value);
   }
 }
-const _NgSelectOption$debugInfo = ngx.ClassDebugInfo(className: 'NgSelectOption', filePath: 'package:ngx_next/src/forms/directives/select_control_value_accessor.dart', lineNumber: 177, properties: _NgSelectOption$debugProps);
+const _NgSelectOption$debugInfo = ngx.ClassDebugInfo(className: 'NgSelectOption', filePath: 'package:ngx_next/src/forms/directives/select_control_value_accessor.dart', lineNumber: 178, properties: _NgSelectOption$debugProps);
 List<ngx.DebugProperty> _NgSelectOption$debugProps() {
   return [
     ngx.DebugProperty('id', (o) => (o as NgSelectOption).id, write: (o, v) { (o as NgSelectOption).id = ngx.typedValue(v); }),

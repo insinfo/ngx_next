@@ -16,6 +16,7 @@ import '../sanitization/sanitization.dart' show SanitizationEnvironment;
 import '../di/injector.dart';
 import '../di/node_providers.dart';
 import '../metadata.dart';
+import '../render/after_render.dart' show AfterRenderSequence;
 import '../render/component_id.dart' show checkComponentIdCollision;
 import '../render/renderer.dart';
 import '../signals/signals.dart'
@@ -664,6 +665,7 @@ abstract class View implements ViewRef, DestroyRef {
       }
       _d.detectChangesInEmbeddedViews(ChangeDetectionMode.targeted);
       _d.detectChangesInChildComponents(ChangeDetectionMode.targeted);
+      if (!isInCheckNoChangesPass && _d.afterRenderSequences != null) _d.addAfterRenderSequences();
     }
   }
 
@@ -730,6 +732,7 @@ abstract class View implements ViewRef, DestroyRef {
       // Only a successful refresh clears the flags (a failed one is retried
       // by the next change detection reaching the view).
       if (!isInCheckNoChangesPass) {
+        if (_d.afterRenderSequences != null) _d.addAfterRenderSequences();
         _flags &= ~(ViewFlags.dirty | ViewFlags.firstPass);
       }
     } catch (e, st) {
@@ -800,6 +803,18 @@ abstract class View implements ViewRef, DestroyRef {
 
   void _onViewEffectDestroyed(ViewEffectNode node) => _effects?.remove(node);
 
+  /// Registers [sequence] once this view has been refreshed (Angular's
+  /// `LView[AFTER_RENDER_SEQUENCES_TO_ADD]`), and makes sure change
+  /// detection reaches it.
+  void scheduleAfterRenderSequence(AfterRenderSequence sequence) {
+    (_d.afterRenderSequences ??= []).add(sequence);
+    markAncestorsForTraversal(this);
+    _flags |= ViewFlags.hasChildViewsToRefresh;
+  }
+
+  /// Forgets [sequence] if it is still waiting for this view.
+  void unscheduleAfterRenderSequence(AfterRenderSequence sequence) => _d.afterRenderSequences?.remove(sequence);
+
   // Port of the profiler calls of `detectChangesInComponent`.
   static void _profiledDetectChangesInComponent(ComponentRef<Object?> ref, ChangeDetectionMode mode) {
     profiler(ProfilerEvent.componentStart);
@@ -825,6 +840,15 @@ abstract class View implements ViewRef, DestroyRef {
     if (_flags & (ViewFlags.dirty | ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0) {
       markAncestorsForTraversal(this);
     }
+  }
+
+  /// Makes the next tick reach this root view if it has pending work (the
+  /// part of Angular's `updateAncestorTraversalFlagsOnAttach` about the
+  /// view): a view that was never checked, or marked for check while it was
+  /// not attached.
+  void attachedToApplication() {
+    if (_flags & ViewFlags.dirty != 0) _flags |= ViewFlags.refreshView;
+    if (requiresRefreshOrTraversal(this)) markAncestorsForTraversal(this);
   }
 
   /// Synchronously checks this view and its children (Angular's
@@ -989,6 +1013,10 @@ final class _ViewData {
   /// (see [View.createViewEffect]).
   Set<ViewEffectNode>? effects;
 
+  /// After-render sequences waiting for the refresh of this view (see
+  /// [View.scheduleAfterRenderSequence]).
+  List<AfterRenderSequence>? afterRenderSequences;
+
   List<void Function()>? onDestroyCallbacks;
 
   /// Only a found scheduler is cached (see [View.scheduler]): a view
@@ -999,6 +1027,15 @@ final class _ViewData {
   ViewAnimationData? animationData;
   List<Query<Object?>>? declarationQueries;
   ViewErrorCallback? onError;
+
+  /// Port of `addAfterRenderSequencesForView`.
+  void addAfterRenderSequences() {
+    final sequences = afterRenderSequences!;
+    afterRenderSequences = null;
+    for (final sequence in sequences) {
+      sequence.impl.addSequence(sequence);
+    }
+  }
 
   // ----- change detection of the children (see View.refreshView) -----
 
@@ -2261,7 +2298,9 @@ class NodeInjector extends Injector {
     if (existing != null) return existing;
     var c = viewContainer;
     if (c == null) {
-      final v = view;
+      // The host element of a component created outside a template belongs
+      // to the component's root view.
+      final v = componentRef?.rootView ?? view;
       if (v == null) return null;
       c = viewContainer = v.createElementContainer(element);
     }
@@ -2618,6 +2657,19 @@ final class EmbeddedViewInjector extends Injector {
   Object? getOrNotFound(Object token, Object? notFound,
           {bool self = false, bool skipSelf = false, bool host = false}) =>
       _lookupFromElement(this, token, notFound, self: self, skipSelf: skipSelf, host: host);
+}
+
+/// The view an [injector] belongs to (Angular's `injector.get(ViewContext)`):
+/// the view declaring the element of a node injector, also through the
+/// environment injectors created under it. The node injector of a component
+/// created outside a template belongs to the component's root view.
+View? viewOfInjector(Injector injector) {
+  Injector? current = injector;
+  while (current is EnvironmentInjector) {
+    current = current.parent;
+  }
+  if (current is! NodeInjector) return null;
+  return current.componentRef?.rootView ?? current.view;
 }
 
 /// Port of `ɵɵinjectAttribute`: the value of a static attribute on the host

@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:ngx_next/src/common/location/testing/testing.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/signals/signals.dart';
-import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasks;
+import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasksInternal;
 import 'package:ngx_next/src/router/router_library.dart';
 import 'package:test/test.dart';
 
@@ -15,7 +15,7 @@ const String protocolRelativeUrlWarning =
 Router createTestRouter([List<Object> providers = const <Object>[]]) {
   final injector = EnvironmentInjector(
     <Object>[
-      ValueProvider(PendingTasks, PendingTasks()),
+      ValueProvider(PendingTasksInternal, PendingTasksInternal()),
       provideRouter(<Route>[]),
       ...provideLocationMocks(),
       ...providers,

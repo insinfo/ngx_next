@@ -472,6 +472,11 @@ class ComponentHostView extends View {
   @override
   void updateView() => ref.ngDoCheckHooks();
 
+  /// The host element, then the anchor of its `ViewContainerRef`, if any.
   @override
-  List<Object> get rootNodes => [ref.hostElement];
+  late final List<Object> rootNodes = [ref.hostElement];
+
+  @override
+  void insertRootNodeAfter(Object reference, Object node) =>
+      rootNodes.insert(rootNodes.indexOf(reference) + 1, node);
 }

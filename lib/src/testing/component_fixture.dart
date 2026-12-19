@@ -11,7 +11,7 @@ import 'dart:async';
 import '../core/application_ref.dart' show ApplicationRef;
 import '../core/defer/defer.dart' show DeferBlock;
 import '../core/di/injector.dart';
-import '../core/view/change_detection_scheduler.dart' show NotificationSource, PendingTasks;
+import '../core/view/change_detection_scheduler.dart' show NotificationSource, PendingTasksInternal;
 import '../core/view/view.dart';
 import '../core/zone/ng_zone.dart' show NgZone;
 import '../core/zone/ng_zone_scheduling.dart' show ZONELESS_ENABLED;
@@ -26,7 +26,7 @@ class ComponentFixture<C> {
   /// Created by `TestBed.createComponent`.
   ComponentFixture(this.componentRef)
       : _appRef = componentRef.injector.get<ApplicationRef>(ApplicationRef),
-        _pendingTasks = componentRef.injector.get<PendingTasks>(PendingTasks),
+        _pendingTasks = componentRef.injector.get<PendingTasksInternal>(PendingTasksInternal),
         _appErrorHandler =
             componentRef.injector.get<TestBedApplicationErrorHandler>(TestBedApplicationErrorHandler),
         _ngZone = componentRef.injector.get<NgZone>(NgZone),
@@ -55,7 +55,7 @@ class ComponentFixture<C> {
   final ComponentRef<C> componentRef;
 
   final ApplicationRef _appRef;
-  final PendingTasks _pendingTasks;
+  final PendingTasksInternal _pendingTasks;
   final TestBedApplicationErrorHandler _appErrorHandler;
   late final View _hostView;
   late bool _autoDetect;

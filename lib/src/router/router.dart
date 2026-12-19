@@ -319,7 +319,7 @@ class Router implements OnDestroy {
   final StateManager _stateManager = inject<StateManager>(StateManager);
   final RouterConfigOptions _options =
       inject<RouterConfigOptions?>(ROUTER_CONFIGURATION, optional: true) ?? const RouterConfigOptions();
-  final PendingTasks _pendingTasks = inject<PendingTasks?>(PendingTasks, optional: true) ?? PendingTasks();
+  final PendingTasksInternal _pendingTasks = inject<PendingTasksInternal?>(PendingTasksInternal, optional: true) ?? PendingTasksInternal();
   final NavigationTransitions _navigationTransitions = inject<NavigationTransitions>(NavigationTransitions);
   final UrlSerializer _urlSerializer = inject<UrlSerializer>(UrlSerializer);
   final Location _location = inject<Location>(Location);

@@ -278,7 +278,12 @@ void main() {
           throwsA(predicate((e) => '$e'.startsWith('NG01201: compareWith must be a function, but received "nope"'))));
     });
 
-    test('re-writes the value after render when options change', () {
+    test('re-writes the value after render when options change', () async {
+      // After-render hooks do not run on the server.
+      tb.destroy();
+      tb = await FormsTestBed.start(platformId: 'browser');
+      select = tb.element('select');
+      accessor = tb.create(select, SelectControlValueAccessor.new);
       accessor.writeValue('B');
       expect(select.getAttribute('value'), 'B');
       option(useNgValue: false, value: 'A');

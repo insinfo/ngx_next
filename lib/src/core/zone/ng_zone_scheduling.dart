@@ -182,14 +182,14 @@ class NgZoneChangeDetectionScheduler implements OnDestroy {
   }
 }
 
-/// Keeps the application unstable ([PendingTasks]) while the Angular zone is
+/// Keeps the application unstable ([PendingTasksInternal]) while the Angular zone is
 /// unstable or has pending microtasks or timers (Angular's
 /// `ZoneStablePendingTask`).
 class ZoneStablePendingTask implements OnDestroy {
   ZoneStablePendingTask(this._zone, this._pendingTasks);
 
   final NgZone _zone;
-  final PendingTasks _pendingTasks;
+  final PendingTasksInternal _pendingTasks;
   final List<StreamSubscription<void>> _subscriptions = [];
   bool _initialized = false;
 

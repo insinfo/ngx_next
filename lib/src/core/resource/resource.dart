@@ -18,7 +18,7 @@ import '../di/injector.dart';
 import '../hydration/cache.dart';
 import '../signals/signals.dart';
 import '../transfer_state.dart';
-import '../view/change_detection_scheduler.dart' show PendingTasks;
+import '../view/change_detection_scheduler.dart' show PendingTasksInternal;
 import '../view/view.dart' show ngDevModeEnabled;
 
 /// Core error codes raised by resources (`RuntimeErrorCode` in
@@ -485,11 +485,11 @@ void rethrowFatalErrors(Object error) {
   if (error is RuntimeError && error.code == ResourceErrorCode.invalidResourceCreationInParams) throw error;
 }
 
-/// Tracks one load in [PendingTasks]; removing it is idempotent.
+/// Tracks one load in [PendingTasksInternal]; removing it is idempotent.
 final class _PendingTask {
   _PendingTask(this._tasks) : _id = _tasks.add();
 
-  final PendingTasks _tasks;
+  final PendingTasksInternal _tasks;
   final int _id;
   bool _done = false;
 
@@ -622,7 +622,7 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
       () => effect((_) => unawaited(_loadEffect()), manualCleanup: true, debugName: _name('loadEffect')),
     );
 
-    _pendingTasks = injector.get<PendingTasks?>(PendingTasks, optional: true);
+    _pendingTasks = injector.get<PendingTasksInternal?>(PendingTasksInternal, optional: true);
 
     // Cancel any pending request when the resource itself is destroyed.
     _unregisterOnDestroy = injector.get<DestroyRef>(DestroyRef).onDestroy(() {
@@ -686,7 +686,7 @@ class ResourceImpl<T, R> implements ResourceRef<T> {
 
   late final WritableSignal<_ResourceState<T>> _state;
   late final EffectRef _effectRef;
-  late final PendingTasks? _pendingTasks;
+  late final PendingTasksInternal? _pendingTasks;
   void Function()? _unregisterOnDestroy;
 
   ResourceAbortController? _pendingController;

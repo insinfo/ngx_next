@@ -13,7 +13,7 @@
 /// * View effects (Angular's `createViewEffect`) are created by the view
 ///   layer through [viewEffectResolver]; this file only provides the
 ///   view-agnostic [ViewEffectNode].
-/// * `afterRenderEffect` is out of scope.
+/// * `afterRenderEffect` is in `render/after_render.dart`.
 library;
 
 import 'dart:async';

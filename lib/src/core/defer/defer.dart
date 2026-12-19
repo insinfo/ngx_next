@@ -18,14 +18,15 @@ import 'dart:async';
 
 import '../../common/errors.dart' show RuntimeError;
 import '../clock.dart' show clockNowMillis;
-import '../application_ref.dart' show AfterRenderPhase, AfterRenderRef, PLATFORM_ID, afterEveryRender, isPlatformServer;
+import '../application_ref.dart' show PLATFORM_ID, isPlatformServer;
+import '../render/after_render.dart' show AfterRenderPhase, AfterRenderRef, afterEveryRender;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/injector.dart';
 import '../hydration/incremental.dart' show triggerHydrationFromBlockName;
 import '../hydration/interfaces.dart' show DeferBlockTrigger, HydrateTriggerDetails;
 import '../hydration/tokens.dart' show IS_INCREMENTAL_HYDRATION_ENABLED;
 import '../signals/primitives/graph.dart' show setActiveConsumer;
-import '../view/change_detection_scheduler.dart' show ChangeDetectionScheduler, NotificationSource, PendingTasks;
+import '../view/change_detection_scheduler.dart' show ChangeDetectionScheduler, NotificationSource, PendingTasksInternal;
 import '../view/js_semantics.dart' show truthy;
 import '../view/view.dart';
 import 'registry.dart';
@@ -596,7 +597,7 @@ class DeferBlock extends ViewContainer {
     // public `PendingTasks.add()`, the removal notifies the scheduler first:
     // stability holds until the next tick, which checks the main content
     // rendered once the dependencies loaded (SSR serializes it checked).
-    final tasks = _injector.get<PendingTasks?>(PendingTasks, optional: true);
+    final tasks = _injector.get<PendingTasksInternal?>(PendingTasksInternal, optional: true);
     final taskId = tasks?.add();
     void removeTask() {
       if (taskId == null) return;
