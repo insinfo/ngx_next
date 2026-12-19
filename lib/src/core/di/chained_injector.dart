@@ -21,8 +21,7 @@ final class ChainedInjector extends Injector {
   final Injector parentInjector;
 
   @override
-  Object? getOrNotFound(Object token, Object? notFound,
-      {bool self = false, bool skipSelf = false, bool host = false}) {
+  Object? getOrNotFound(Object token, Object? notFound, {bool self = false, bool skipSelf = false, bool host = false}) {
     final value =
         injector.getOrNotFound(token, notFoundCheckOnlyElementInjector, self: self, skipSelf: skipSelf, host: host);
     // Found, or the caller is itself a ChainedInjector checking only the

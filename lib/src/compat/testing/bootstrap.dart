@@ -104,6 +104,7 @@ ApplicationRef createTestApplication({core.NgZone Function()? createNgZone}) {
     platformId: platform.platformId,
     document: renderer.document,
     frameScheduler: platform.frameScheduler,
+    platformProviders: platform.platformProviders(renderer),
     providers: [
       ...platform.providers(renderer),
       di.ValueProvider(TestComponentRenderer, renderer),

@@ -409,6 +409,7 @@ class TestBedImpl {
       platformId: platform.platformId,
       document: renderer.document,
       frameScheduler: platform.frameScheduler,
+      platformProviders: platform.platformProviders(renderer),
       providers: [
         ...platform.providers(renderer),
         ValueProvider(TestComponentRenderer, renderer),

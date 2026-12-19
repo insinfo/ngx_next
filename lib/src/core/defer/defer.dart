@@ -30,6 +30,7 @@ import '../view/change_detection_scheduler.dart' show ChangeDetectionScheduler, 
 import '../view/js_semantics.dart' show truthy;
 import '../view/view.dart';
 import 'registry.dart';
+import 'idle_service.dart' show deferTriggersOf;
 import 'triggers.dart';
 
 /// The state of a `@defer` block (Angular's `DeferBlockState`): the index is
@@ -148,8 +149,6 @@ class DeferBlockDetails {
   }
 }
 
-final DeferTriggers _platformTriggers = DeferTriggers.platform();
-
 final Object _unset = Object();
 
 /// An instance of a `@defer` block: a container showing the view of the
@@ -230,7 +229,7 @@ class DeferBlock extends ViewContainer {
   bool get _isIncrementalHydrationEnabled =>
       _injector.get<bool?>(IS_INCREMENTAL_HYDRATION_ENABLED, optional: true) ?? false;
 
-  DeferTriggers get _triggers => _injector.get<DeferTriggers?>(DeferTriggers, optional: true) ?? _platformTriggers;
+  DeferTriggers get _triggers => deferTriggersOf(_injector);
 
   // ---------------------------------------------------------------------------
   // Instructions

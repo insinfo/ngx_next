@@ -5,7 +5,8 @@ import 'package:web/web.dart' as web;
 
 import '../common/location/injectables.dart' show ensureLocationInjectables;
 import '../core/render/renderer.dart';
-import '../platform/browser/bootstrap.dart' show browserPlatformProviders, requestAnimationFrameScheduler;
+import '../platform/browser/bootstrap.dart' 
+    show browserPlatformInjectorProviders, browserPlatformProviders, requestAnimationFrameScheduler;
 import '../platform/browser/dom_renderer.dart';
 import 'observed_renderer.dart';
 import 'test_platform.dart';
@@ -30,6 +31,9 @@ class BrowserTestPlatform extends TestPlatform {
     ensureLocationInjectables();
     return browserPlatformProviders(renderer);
   }
+
+  @override
+  List<Object> platformProviders(TestComponentRenderer renderer) => browserPlatformInjectorProviders();
 
   @override
   void Function(void Function() callback)? get frameScheduler =>

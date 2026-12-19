@@ -53,3 +53,27 @@ abstract class DeferTriggers {
     };
   }
 }
+
+/// Forwards to another [DeferTriggers]; override what changes.
+class ForwardingDeferTriggers implements DeferTriggers {
+  const ForwardingDeferTriggers(this._delegate);
+  final DeferTriggers _delegate;
+
+  @override
+  void Function() onIdle(void Function() callback, {int? timeout}) => _delegate.onIdle(callback, timeout: timeout);
+
+  @override
+  void Function() onTimer(int delay, void Function() callback) => _delegate.onTimer(delay, callback);
+
+  @override
+  void Function() onHover(Object element, void Function() callback, Renderer renderer) =>
+      _delegate.onHover(element, callback, renderer);
+
+  @override
+  void Function() onInteraction(Object element, void Function() callback, Renderer renderer) =>
+      _delegate.onInteraction(element, callback, renderer);
+
+  @override
+  void Function() onViewport(Object element, void Function() callback, Map<String, Object?>? options) =>
+      _delegate.onViewport(element, callback, options);
+}

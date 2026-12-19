@@ -4,6 +4,7 @@
 /// Mirrors `@angular/core` (+ Title/Meta from `@angular/platform-browser`).
 library;
 
+export 'src/core/application_config.dart';
 export 'src/core/application_ref.dart'
     show
         ApplicationRef,
@@ -14,6 +15,7 @@ export 'src/core/application_ref.dart'
         APP_INITIALIZER,
         APP_BOOTSTRAP_LISTENER,
         provideAppInitializer,
+        provideCheckNoChangesConfig,
         isPlatformBrowser,
         isPlatformServer;
 export 'src/core/authoring.dart';
@@ -31,6 +33,9 @@ export 'src/core/di/injector.dart'
         ClassProvider,
         EnvironmentProviders,
         EnvironmentInitializer,
+        makeEnvironmentProviders,
+        provideEnvironmentInitializer,
+        createEnvironmentInjector,
         NullInjectorError,
         CyclicDependencyError,
         DestroyRef,
@@ -38,9 +43,12 @@ export 'src/core/di/injector.dart'
         inject,
         runInInjectionContext,
         assertInInjectionContext;
+export 'src/core/di/host_tokens.dart' show HostAttributeToken, HOST_TAG_NAME;
+export 'src/core/di/inject_async.dart' show injectAsync, onIdle;
 export 'src/core/event_emitter.dart' show EventEmitter;
 export 'src/core/defer/defer.dart'
     show DeferBlockState, DeferBlockBehavior, DeferBlockConfig, DEFER_BLOCK_CONFIG, DependencyResolverFn;
+export 'src/core/defer/idle_service.dart' show IDLE_SERVICE, IdleService, provideIdleServiceWith;
 export 'src/core/defer/triggers.dart' show DeferTriggers;
 export 'src/core/metadata.dart';
 export 'src/core/hydration/cache.dart' show CacheState, CACHE_ACTIVE;
@@ -94,10 +102,23 @@ export 'src/core/resource/resource.dart'
 export 'src/core/render/dom_renderer_factory.dart'
     show REMOVE_STYLES_ON_COMPONENT_DESTROY, CSS_VAR_NAMESPACE, provideCssVarNamespacing, CssVarNamespacer;
 export 'src/core/render/renderer.dart' show Renderer, RendererType, RendererStyleFlags, DomEvent, DomEventTarget;
+export 'src/core/platform.dart'
+    show
+        PLATFORM_INITIALIZER,
+        PlatformRef,
+        assertPlatform,
+        createPlatform,
+        createPlatformFactory,
+        destroyPlatform,
+        getPlatform,
+        providePlatformInitializer;
+export 'src/core/rxjs_interop.dart';
 export 'src/core/signals/signals.dart';
+export 'src/core/stability_debug.dart' show provideStabilityDebugging;
 export 'src/core/tracing.dart' show TRACING_SERVICE, TracingAction, TracingService, TracingSnapshot;
 export 'src/core/transfer_state.dart';
 export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;
+export 'src/core/view/component_mirror.dart' show ComponentMirror, reflectComponentType;
 export 'src/core/view/control_flow.dart' show NonNullInTemplate, TemplateRef, ViewContainerRef;
 export 'src/core/view/dynamic_component.dart'
     show Binding, DirectiveWithBindings, createComponent, inputBinding, outputBinding, twoWayBinding;
@@ -128,7 +149,8 @@ export 'src/core/view/view.dart'
         DirectiveDef,
         PipeDef,
         ErrorHandler,
-        ExpressionChangedAfterItHasBeenCheckedError;
+        ExpressionChangedAfterItHasBeenCheckedError,
+        isDevMode;
 export 'src/core/view/view_errors.dart'
     show ErrorDetails, BoundaryDetails, ViewErrorCallback, ErrorBoundaryWrappedError, BoundaryError;
 export 'src/core/sanitization/security.dart';

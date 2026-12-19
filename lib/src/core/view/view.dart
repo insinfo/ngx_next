@@ -13,11 +13,13 @@
 import '../animation/interfaces.dart' show ViewAnimationData;
 import '../authoring.dart' show OutputRef;
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
+import '../di/host_tokens.dart';
 import '../di/injector.dart';
 import '../di/node_providers.dart';
 import '../metadata.dart';
 import '../render/after_render.dart' show AfterRenderSequence;
 import '../render/component_id.dart' show checkComponentIdCollision;
+import '../render/dom_adapter.dart' show DomAdapter;
 import '../render/renderer.dart';
 import '../signals/signals.dart'
     show EffectCleanupRegisterFn, ReactiveNode, ReactiveViewConsumer, ViewEffectNode, setActiveConsumer;
@@ -61,6 +63,10 @@ class _Unset {
 }
 
 bool _checkNoChangesMode = false;
+
+/// Whether the `checkNoChanges` pass also checks the views that are not
+/// dirty: OnPush components (Angular's `CheckNoChangesMode.Exhaustive`).
+bool _exhaustiveCheckNoChanges = false;
 
 /// True while the dev-mode `checkNoChanges` pass runs.
 bool get isInCheckNoChangesMode => _checkNoChangesMode;
@@ -161,6 +167,10 @@ bool _isJsObject(Object? v) => v != null && v is! bool && v is! num && v is! Str
 
 /// Set to false in production builds: `dart compile js -Dngx.prod=true`.
 const bool ngDevModeEnabled = !bool.fromEnvironment('ngx.prod');
+
+/// Whether the application runs in development mode: false in production
+/// builds (`ngx build -c production`, `-Dngx.prod=true`).
+bool isDevMode() => ngDevModeEnabled;
 
 /// Angular's `renderStringify`: null → '', otherwise `toString()`.
 @pragma('vm:prefer-inline')
@@ -678,6 +688,7 @@ abstract class View implements ViewRef, DestroyRef {
         (flags & ViewFlags.dirty != 0 && mode == ChangeDetectionMode.global && !isInCheckNoChangesPass);
     shouldRefreshView = shouldRefreshView || flags & ViewFlags.refreshView != 0;
     shouldRefreshView = shouldRefreshView || (consumer != null && consumer.dirty && consumer.pollProducersForChange());
+    if (isInCheckNoChangesPass && _exhaustiveCheckNoChanges) shouldRefreshView = true;
 
     consumer?.dirty = false;
     _flags &= ~(ViewFlags.hasChildViewsToRefresh | ViewFlags.refreshView);
@@ -896,14 +907,21 @@ abstract class View implements ViewRef, DestroyRef {
   }
 
   @override
-  void checkNoChanges() {
+  void checkNoChanges() => checkNoChangesInternal(exhaustive: false);
+
+  /// Port of `checkNoChangesInternal`. [exhaustive]: OnPush views are
+  /// checked even when they are not dirty.
+  void checkNoChangesInternal({required bool exhaustive}) {
     if (!ngDevModeEnabled) return;
     final prev = _checkNoChangesMode;
+    final prevExhaustive = _exhaustiveCheckNoChanges;
     _checkNoChangesMode = true;
+    _exhaustiveCheckNoChanges = exhaustive;
     try {
       detectChangesInView(ChangeDetectionMode.global);
     } finally {
       _checkNoChangesMode = prev;
+      _exhaustiveCheckNoChanges = prevExhaustive;
     }
   }
 
@@ -2615,7 +2633,19 @@ class NodeInjector extends Injector {
   @override
   Object? getOrNotFound(Object token, Object? notFound,
           {bool self = false, bool skipSelf = false, bool host = false}) =>
-      _lookupFromElement(this, token, notFound, self: self, skipSelf: skipSelf, host: host);
+      token is HostElementToken
+          ? _hostElementValue(token) ?? notFound
+          : _lookupFromElement(this, token, notFound, self: self, skipSelf: skipSelf, host: host);
+
+  /// The value of [token], which is about this element, whatever the options
+  /// of the lookup are. Null when it has none.
+  String? _hostElementValue(HostElementToken token) {
+    if (token is HostAttributeToken) return attributes?[token.attributeName];
+    final name = get<DomAdapter>(DomAdapter).nodeName(element);
+    if (name.startsWith('#')) return null;
+    // HTML elements have upper case names in browsers.
+    return name == name.toUpperCase() ? name.toLowerCase() : name;
+  }
 
   /// Resolves [token] on this element only (Angular's
   /// `searchTokensOnInjector` for one TNode).

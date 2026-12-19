@@ -22,6 +22,7 @@ import '../animations/browser_animation_builder.dart' show ensureAnimationBuilde
 import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
 import 'render/shared_styles_host.dart';
+import 'platform.dart';
 import 'tracing.dart';
 import 'view/change_detection_scheduler.dart';
 import 'view/dynamic_component.dart' show Binding, createDynamicComponent;
@@ -148,6 +149,10 @@ class ApplicationRef {
 
   int _dirtyFlags = AppDirtyFlags.none;
   bool _runningTick = false;
+
+  /// See [provideCheckNoChangesConfig].
+  late final bool _exhaustiveCheckNoChanges =
+      injector.get<bool?>(_useExhaustiveCheckNoChanges, optional: true) ?? false;
   bool _destroyed = false;
 
   /// False with `provideZoneChangeDetection` (Angular's `ZONELESS_ENABLED`).
@@ -326,7 +331,7 @@ class ApplicationRef {
     final skip = skipCheckNoChangesViews;
     for (final v in _viewsToCheck()) {
       if (skip != null && skip.contains(v)) continue;
-      v.checkNoChanges();
+      v.checkNoChangesInternal(exhaustive: _exhaustiveCheckNoChanges);
     }
   }
 
@@ -419,12 +424,18 @@ class ApplicationRef {
 /// Creates an application without bootstrapping a component
 /// (Angular's `createApplication`). Platforms call this with their renderer
 /// and platform providers.
+///
+/// [onInitialized] is called when the initializers are done, before the
+/// application can become stable: the place to bootstrap its components.
 Future<ApplicationRef> createApplicationRef({
   required Renderer renderer,
   required String platformId,
   required Object document,
   List<Object> providers = const [],
   void Function(void Function())? frameScheduler,
+  Injector? platformInjector,
+  List<Object> platformProviders = const [],
+  void Function(ApplicationRef app)? onInitialized,
 }) async {
   if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationStart);
   final app = createApplicationRefSync(
@@ -432,10 +443,19 @@ Future<ApplicationRef> createApplicationRef({
       platformId: platformId,
       document: document,
       providers: providers,
-      frameScheduler: frameScheduler);
+      frameScheduler: frameScheduler,
+      platformInjector: platformInjector,
+      platformProviders: platformProviders);
   // In the application's zone, like the rest of Angular's `bootstrap`.
-  final initializing = app.injector.get<NgZone>(NgZone).run(() => runApplicationInitializers(app));
-  if (initializing != null) await initializing;
+  // The application is not stable until then.
+  final taskId = app.pendingTasks.add();
+  try {
+    final initializing = app.injector.get<NgZone>(NgZone).run(() => runApplicationInitializers(app));
+    if (initializing != null) await initializing;
+    onInitialized?.call(app);
+  } finally {
+    app.pendingTasks.remove(taskId);
+  }
   if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.bootstrapApplicationEnd);
   return app;
 }
@@ -444,17 +464,32 @@ Future<ApplicationRef> createApplicationRef({
 /// [APP_INITIALIZER]s (see [runApplicationInitializers]). Used by
 /// [createApplicationRef] and by TestBed, whose test module is created
 /// synchronously (Angular's `TestBedCompiler.finalize`).
+///
+/// [platformInjector] is the injector of the platform the application
+/// belongs to, which provides [DOCUMENT] and [PLATFORM_ID]. Without it, the
+/// application gets its own platform, with [platformProviders].
 ApplicationRef createApplicationRefSync({
   required Renderer renderer,
   required String platformId,
   required Object document,
   List<Object> providers = const [],
   void Function(void Function())? frameScheduler,
+  Injector? platformInjector,
+  List<Object> platformProviders = const [],
 }) {
   _installEffectResolvers();
   ensureRendererInjectables();
   ensureAnimationBuilderInjectable();
   final tasks = PendingTasksInternal();
+  EnvironmentInjector? ownPlatform;
+  if (platformInjector == null) {
+    platformInjector = ownPlatform = createPlatformInjector([
+      ValueProvider(DOCUMENT, document),
+      ValueProvider(PLATFORM_ID, platformId),
+      ...platformProviders,
+    ]);
+    runPlatformInitializers(ownPlatform);
+  }
   late ApplicationRef app;
   late final _AppEffectScheduler effects = _AppEffectScheduler(() => app);
   final injector = EnvironmentInjector(
@@ -464,8 +499,6 @@ ApplicationRef createApplicationRefSync({
           PendingTasks, () => PendingTasks(tasks, app.scheduler, app.errorHandler, inject<DestroyRef>(DestroyRef))),
       ValueProvider(PLATFORM_RENDERER, renderer),
       ValueProvider(Renderer, renderer),
-      ValueProvider(DOCUMENT, document),
-      ValueProvider(PLATFORM_ID, platformId),
       const ValueProvider(APP_ID, 'ng'),
       FactoryProvider(ApplicationRef, () => app),
       FactoryProvider(ChangeDetectionScheduler, () => app.scheduler),
@@ -480,12 +513,14 @@ ApplicationRef createApplicationRefSync({
       FactoryProvider(SharedStylesHost, () => _createSharedStylesHost(renderer, platformId)),
       ...providers,
     ],
-    Injector.nullInjector,
+    platformInjector,
     name: 'Environment Injector',
-    scopes: const {'root', 'platform'},
+    scopes: const {'environment', 'root'},
     // They run inside the NgZone, which the injector provides.
     runEnvironmentInitializers: false,
   );
+  if (ownPlatform != null) injector.onDestroy(ownPlatform.destroy);
+  tasks.debugTracker = injector.get<DebugTaskTracker?>(DEBUG_TASK_TRACKER, optional: true);
   final ngZone = injector.get<NgZone>(NgZone);
   // Angular's `bootstrap`: the application is initialized in its zone.
   return ngZone.run(() {
@@ -513,9 +548,57 @@ ApplicationRef createApplicationRefSync({
     // the zone: Dart stream listeners run in the zone they subscribed in.
     final tickSubscription = ngZone.runOutsideAngular(() => app.afterTick.listen((_) => scheduler.applicationTicked()));
     injector.onDestroy(tickSubscription.cancel);
+    // Destroying the platform destroys its applications.
+    final platformListeners = platformInjector!.get<Set<void Function()>?>(PLATFORM_DESTROY_LISTENERS, optional: true);
+    if (platformListeners != null) {
+      void destroyApplication() => app.destroy();
+      platformListeners.add(destroyApplication);
+      injector.onDestroy(() => platformListeners.remove(destroyApplication));
+    }
     injector.resolveInjectorInitializers();
     return app;
   });
+}
+
+const InjectionToken<bool> _useExhaustiveCheckNoChanges = InjectionToken<bool>('exhaustive checkNoChanges');
+
+/// Configures the dev-mode check that expressions did not change after they
+/// were checked (NG0100). By default OnPush components are checked only when
+/// they are dirty; with [exhaustive] they always are, which finds the
+/// expressions that change without notifying Angular. With an [interval] (in
+/// milliseconds, [exhaustive] only) the application is also checked
+/// periodically. Does nothing in production.
+EnvironmentProviders provideCheckNoChangesConfig({required bool exhaustive, int? interval}) {
+  if (interval != null && !exhaustive) {
+    throw ArgumentError.value(interval, 'interval', 'requires exhaustive: true');
+  }
+  return EnvironmentProviders([
+    if (ngDevModeEnabled) ValueProvider(_useExhaustiveCheckNoChanges, exhaustive),
+    if (ngDevModeEnabled && interval != null)
+      EnvironmentInitializer(() => _checkNoChangesPeriodically(Duration(milliseconds: interval))),
+  ]);
+}
+
+/// Port of `exhaustiveCheckNoChangesInterval`.
+void _checkNoChangesPeriodically(Duration interval) {
+  final app = inject<ApplicationRef>(ApplicationRef);
+  final ngZone = inject<NgZone>(NgZone);
+  Timer? timer;
+  void schedule() => timer = Timer(interval, () {
+        if (app.destroyed) return;
+        if (!app.scheduler.hasScheduledTick && !app._runningTick && !app.scheduler.runningTick) {
+          for (final view in app._viewsToCheck()) {
+            try {
+              view.checkNoChangesInternal(exhaustive: true);
+            } catch (e, st) {
+              app.errorHandler.handleError(e, st);
+            }
+          }
+        }
+        schedule();
+      });
+  ngZone.runOutsideAngular(schedule);
+  inject<DestroyRef>(DestroyRef).onDestroy(() => timer?.cancel());
 }
 
 /// The zone-based scheduling services (created only when

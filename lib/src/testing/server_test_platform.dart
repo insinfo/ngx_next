@@ -5,7 +5,7 @@ import '../core/render/key_events.dart';
 import '../core/render/renderer.dart';
 import '../core/zone/ng_zone.dart' show bindEventListenerToZone;
 import '../platform/server/dom.dart';
-import '../platform/server/render.dart' show serverPlatformProviders;
+import '../platform/server/render.dart' show serverPlatformInjectorProviders, serverPlatformProviders;
 import '../platform/server/server_renderer.dart';
 import 'css_selector.dart';
 import 'observed_renderer.dart';
@@ -34,8 +34,12 @@ class ServerTestPlatform extends TestPlatform {
   @override
   List<Object> providers(TestComponentRenderer renderer) {
     ensureLocationInjectables();
-    return serverPlatformProviders((renderer as TestServerRenderer).document, renderer, url: url);
+    return serverPlatformProviders((renderer as TestServerRenderer).document, renderer);
   }
+
+  @override
+  List<Object> platformProviders(TestComponentRenderer renderer) =>
+      serverPlatformInjectorProviders((renderer as TestServerRenderer).document, url: url);
 }
 
 /// The server test platform (Angular's `platformServerTesting()`).

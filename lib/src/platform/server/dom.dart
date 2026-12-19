@@ -266,8 +266,9 @@ class SElement extends SParentNode {
 
   @override
   int get nodeType => 1;
+  // Only the names of HTML elements are upper case.
   @override
-  String get nodeName => tagName.toUpperCase();
+  String get nodeName => namespace == null || namespace == 'html' ? tagName.toUpperCase() : tagName;
 
   // Per the DOM's `setAttribute` and `getAttribute`, names on elements in
   // the HTML namespace are ASCII-lowercased (as browsers and domino do:

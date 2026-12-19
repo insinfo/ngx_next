@@ -18,7 +18,7 @@ import 'package:web/web.dart' as web;
 import '../../common/location/injectables.dart' show ensureLocationInjectables;
 import '../../core/application_ref.dart';
 import '../../core/zone/ng_zone.dart' as ngzone show NgZone;
-import '../../platform/browser/bootstrap.dart' show browserPlatformProviders, requestAnimationFrameScheduler;
+import '../../platform/browser/bootstrap.dart' show browserPlatformInjector, browserPlatformProviders, requestAnimationFrameScheduler;
 import '../../platform/browser/dom_renderer.dart' show DomRenderer;
 import 'application.dart';
 import 'di.dart';
@@ -58,6 +58,7 @@ ApplicationRef _createApplication() {
     platformId: 'browser',
     document: web.document,
     frameScheduler: requestAnimationFrameScheduler,
+    platformInjector: browserPlatformInjector(),
     providers: [
       ...browserPlatformProviders(renderer),
       ...compatApplicationProviders(),

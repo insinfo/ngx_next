@@ -115,8 +115,6 @@ String _classNameOf(Object value) {
   }
   if (metadata.type == 'environment') {
     if (injector is EnvironmentInjector) {
-      // ngx's application injector may carry both scopes (there is no
-      // separate platform injector): 'root' wins.
       if (injector.scopes.contains('root')) return (type: 'environment', name: 'Root', providers: providers);
       if (injector.scopes.contains('platform')) return (type: 'environment', name: 'Platform', providers: providers);
     }

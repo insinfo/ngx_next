@@ -4,7 +4,7 @@
 // (zone/ng_zone_scheduling.dart).
 import 'dart:async';
 
-import '../di/injector.dart' show DestroyRef;
+import '../di/injector.dart' show DestroyRef, InjectionToken;
 import '../zone/ng_zone.dart';
 import 'view.dart' show ErrorHandler;
 
@@ -37,6 +37,9 @@ abstract class ChangeDetectionScheduler {
 /// Port of `PendingTasksInternal`; applications use [PendingTasks].
 class PendingTasksInternal {
   int _taskId = 0;
+
+  /// Records the open tasks (see `provideStabilityDebugging`).
+  DebugTaskTracker? debugTracker;
   final Set<int> _pending = {};
   final List<Completer<void>> _stableWaiters = [];
 
@@ -49,11 +52,13 @@ class PendingTasksInternal {
   int add() {
     final id = _taskId++;
     _pending.add(id);
+    debugTracker?.add(id);
     return id;
   }
 
   void remove(int id) {
     _pending.remove(id);
+    debugTracker?.remove(id);
     if (_pending.isEmpty) {
       final waiters = List<Completer<void>>.of(_stableWaiters);
       _stableWaiters.clear();
@@ -71,6 +76,16 @@ class PendingTasksInternal {
     return c.future;
   }
 }
+
+/// Follows the pending tasks of an application (Angular's
+/// `DEBUG_TASK_TRACKER`).
+abstract interface class DebugTaskTracker {
+  void add(int taskId);
+  void remove(int taskId);
+}
+
+// ignore: constant_identifier_names
+const InjectionToken<DebugTaskTracker> DEBUG_TASK_TRACKER = InjectionToken<DebugTaskTracker>('DEBUG_TASK_TRACKER');
 
 /// Keeps the application unstable while work that the framework does not know
 /// about is running (Angular's `PendingTasks`): server rendering waits for it

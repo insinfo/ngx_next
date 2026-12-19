@@ -66,9 +66,9 @@ Future<String> renderApplication<C>(
       ValueProvider(REQUEST_HEADERS, requestHeaders),
       ...providers,
     ],
+    onInitialized: (app) => app.bootstrap(root),
   );
   try {
-    app.bootstrap(root);
     var stable = app.whenStable();
     if (stabilityTimeout != null) stable = stable.timeout(stabilityTimeout);
     await stable;
@@ -85,6 +85,7 @@ Future<ApplicationRef> bootstrapServerApplication(
   SDocument doc, {
   String url = '/',
   List<Object> providers = const [],
+  void Function(ApplicationRef app)? onInitialized,
 }) {
   // `providedIn` defaults of the location services (Location,
   // LocationStrategy, the server PlatformLocation fed from INITIAL_URL).
@@ -93,9 +94,11 @@ Future<ApplicationRef> bootstrapServerApplication(
   return createApplicationRef(
     renderer: renderer,
     platformId: 'server',
+    onInitialized: onInitialized,
     document: doc,
+    platformProviders: serverPlatformInjectorProviders(doc, url: url),
     providers: [
-      ...serverPlatformProviders(doc, renderer, url: url),
+      ...serverPlatformProviders(doc, renderer),
       ...providers,
       // Relative HttpClient URLs resolve against the rendered URL. After the
       // application's providers, as Angular merges the server config
@@ -106,18 +109,23 @@ Future<ApplicationRef> bootstrapServerApplication(
   );
 }
 
-/// The providers of the server platform for an application rendering into
+/// The providers of the platform injector of a server application rendering
+/// into [doc]: every render has its own platform.
+List<Object> serverPlatformInjectorProviders(SDocument doc, {String url = '/'}) => [
+      ValueProvider(DomAdapter, ServerDomAdapter(doc, url: Uri.parse(url))),
+      ValueProvider(INITIAL_URL, url),
+    ];
+
+/// The providers of a server application rendering into
 /// [doc] with [renderer] (also used by the testing library's server test
 /// platform). Callers must have called `ensureLocationInjectables()`.
-List<Object> serverPlatformProviders(SDocument doc, Renderer renderer, {String url = '/'}) {
-  final dom = ServerDomAdapter(doc, url: Uri.parse(url));
+List<Object> serverPlatformProviders(SDocument doc, Renderer renderer) {
+  DomAdapter dom() => inject<DomAdapter>(DomAdapter);
   return [
-    ValueProvider(DomAdapter, dom),
-    ValueProvider(INITIAL_URL, url),
     FactoryProvider(TransferState, TransferState.new),
-    FactoryProvider(Title, () => Title(dom)),
-    FactoryProvider(Meta, () => Meta(dom, renderer)),
-    FactoryProvider(Seo, () => Seo(dom, renderer, inject<Title>(Title), inject<Meta>(Meta))),
+    FactoryProvider(Title, () => Title(dom())),
+    FactoryProvider(Meta, () => Meta(dom(), renderer)),
+    FactoryProvider(Seo, () => Seo(dom(), renderer, inject<Title>(Title), inject<Meta>(Meta))),
     FactoryProvider(BEFORE_APP_SERIALIZED, () => () => _serializeTransferState(doc, renderer), multi: true),
     // Before the user's providers, so a custom Sanitizer wins.
     ...provideServerSanitization(),

@@ -20,8 +20,12 @@ abstract class TestPlatform {
   /// Creates the renderer of a new test module.
   TestComponentRenderer createRenderer();
 
-  /// The platform providers of a test application using [renderer].
+  /// The providers of a test application using [renderer].
   List<Object> providers(TestComponentRenderer renderer);
+
+  /// The providers of the platform injector of a test application using
+  /// [renderer]. Every test module has its own platform.
+  List<Object> platformProviders(TestComponentRenderer renderer) => const [];
 
   /// Frame scheduler of the zoneless scheduler (browser:
   /// requestAnimationFrame), or null to schedule ticks in microtasks.

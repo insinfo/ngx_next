@@ -109,6 +109,20 @@ class EnvironmentInitializer {
   final void Function() fn;
 }
 
+/// Wraps [providers] that only make sense in an environment injector (an
+/// application, a route), not in the providers of a component.
+EnvironmentProviders makeEnvironmentProviders(List<Object> providers) => EnvironmentProviders(providers);
+
+/// Provides a function run, in the injection context, when the environment
+/// injector it is provided in is created.
+EnvironmentProviders provideEnvironmentInitializer(void Function() initializer) =>
+    EnvironmentProviders([EnvironmentInitializer(initializer)]);
+
+/// Creates an environment injector with [providers], under [parent].
+EnvironmentInjector createEnvironmentInjector(List<Object> providers, EnvironmentInjector parent,
+        [String? debugName]) =>
+    EnvironmentInjector(providers, parent, name: debugName, scopes: const {'environment'});
+
 // ---------------------------------------------------------------------------
 // Injector
 // ---------------------------------------------------------------------------
@@ -118,8 +132,7 @@ class NullInjectorError extends Error {
   final Object token;
   final List<Object> path;
   @override
-  String toString() =>
-      'NG0201: No provider for ${[...path, token].join(' -> ')}!';
+  String toString() => 'NG0201: No provider for ${[...path, token].join(' -> ')}!';
 }
 
 class CyclicDependencyError extends Error {
@@ -151,8 +164,7 @@ abstract class Injector {
 
   /// Lookup primitive implemented by every injector. Returns [notFound] when
   /// the token cannot be resolved.
-  Object? getOrNotFound(Object token, Object? notFound,
-      {bool self = false, bool skipSelf = false, bool host = false});
+  Object? getOrNotFound(Object token, Object? notFound, {bool self = false, bool skipSelf = false, bool host = false});
 
   static const Injector nullInjector = _NullInjector();
 
@@ -298,8 +310,8 @@ class EnvironmentInjector extends Injector implements DestroyRef {
     }
   }
 
-  void _debugProviderConfigured(Object provider) =>
-      di_profiler.runInInjectorProfilerContext<void>(this, null, () => di_profiler.emitProviderConfiguredEvent(provider));
+  void _debugProviderConfigured(Object provider) => di_profiler.runInInjectorProfilerContext<void>(
+      this, null, () => di_profiler.emitProviderConfiguredEvent(provider));
 
   void _addProvider(Provider p) {
     final factory = providerFactory(p);
@@ -327,8 +339,7 @@ class EnvironmentInjector extends Injector implements DestroyRef {
   }
 
   @override
-  Object? getOrNotFound(Object token, Object? notFound,
-      {bool self = false, bool skipSelf = false, bool host = false}) {
+  Object? getOrNotFound(Object token, Object? notFound, {bool self = false, bool skipSelf = false, bool host = false}) {
     if (_destroyed) throw StateError('NG0205: Injector has already been destroyed.');
     if (!skipSelf) {
       var record = _records[token];
