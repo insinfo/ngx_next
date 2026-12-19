@@ -16,6 +16,7 @@ import 'view.dart';
 /// injection context of the element where it is used. Pipes implementing
 /// [OnDestroy] are destroyed with the view.
 P instantiatePipe<P>(PipeDef<P> def, Injector injector, View view) {
+  if (ngDevModeEnabled) def = debugOverriddenDef(def);
   final pipe = runInInjectionContext(injector, def.factory);
   if (pipe is OnDestroy) view.addCleanup(pipe.ngOnDestroy);
   return pipe;

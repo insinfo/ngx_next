@@ -623,6 +623,7 @@ abstract class View implements ViewRef, DestroyRef {
   /// Adds the [DirectiveRef] of [instance], a directive of [def] on
   /// [hostElement] (an element of this view), with its host bindings.
   DirectiveRef<D> addDirectiveRef<D>(D instance, Object hostElement, DirectiveDef<D> def) {
+    if (ngDevModeEnabled) def = debugOverriddenDef(def);
     final ref = DirectiveRef<D>(instance, hostElement, this, def.hostBindings?.call());
     addDirective(ref);
     return ref;
@@ -632,6 +633,7 @@ abstract class View implements ViewRef, DestroyRef {
   /// [hostElement] (its `hostDirectives`): its host bindings and hooks run
   /// before the component's.
   DirectiveRef<D> addHostDirectiveRef<D>(D instance, Object hostElement, DirectiveDef<D> def) {
+    if (ngDevModeEnabled) def = debugOverriddenDef(def);
     final ref = DirectiveRef<D>(instance, hostElement, this, def.hostBindings?.call());
     (_d.componentHostDirectives ??= []).add(ref);
     _addPostOrderHooks(ref);
@@ -1595,6 +1597,10 @@ class ComponentDef<C> implements RendererType {
   final Type type;
   final String selector;
 
+  /// Whether [other] creates a subtype of the component (see TestBed's
+  /// `overrideComponent`).
+  bool canBeReplacedBy(ComponentDef<Object?> other) => other is ComponentDef<C>;
+
   /// Creates a component from this definition (Angular's
   /// `ComponentFactory.create`), with the definition's own type argument:
   /// callers holding a `ComponentDef<Object?>` (routing, dynamic creation)
@@ -1744,6 +1750,10 @@ class DirectiveDef<D> {
   final Type type;
   final String selector;
   final D Function() factory;
+
+  /// Whether [other] creates a subtype of the directive (see TestBed's
+  /// `overrideDirective`).
+  bool canBeReplacedBy(DirectiveDef<Object?> other) => other is DirectiveDef<D>;
   final Map<String, String> inputs;
   final Map<String, String> outputs;
   final void Function(D instance, String name, Object? value)? setInput;
@@ -1837,6 +1847,45 @@ class PipeDef<P> {
   final String name;
   final P Function() factory;
   final bool pure;
+
+  /// Whether [other] creates a subtype of the pipe (see TestBed's
+  /// `overridePipe`).
+  bool canBeReplacedBy(PipeDef<Object?> other) => other is PipeDef<P>;
+}
+
+/// Definitions replaced by others wherever they are used, in dev mode
+/// (installed by TestBed's `overrideComponent`, `overrideDirective` and
+/// `overridePipe`; Angular patches the definitions instead).
+Map<Object, Object>? debugDefinitionOverrides;
+
+/// The definition to use for [def]: its override, if any.
+D debugOverriddenDef<D extends Object>(D def) {
+  final overrides = debugDefinitionOverrides;
+  return overrides == null ? def : (overrides[def] as D?) ?? def;
+}
+
+/// The definition that [def] overrides, if any.
+Object? _debugOriginalDef(Object def) {
+  final overrides = debugDefinitionOverrides;
+  if (overrides == null) return null;
+  for (final MapEntry(:key, :value) in overrides.entries) {
+    if (identical(value, def)) return key;
+  }
+  return null;
+}
+
+/// The slots of [def] for the content projected into the component it
+/// overrides, which templates distribute with the selectors of the latter.
+List<List<Object>> _debugOverriddenSlots(ComponentDef<Object?> def, List<List<Object>> projectableNodes) {
+  final original = _debugOriginalDef(def);
+  if (original is! ComponentDef<Object?>) return projectableNodes;
+  final selectors = original.ngContentSelectors;
+  List<Object> nodesOf(String selector) {
+    final index = selectors.indexOf(selector);
+    return index == -1 || index >= projectableNodes.length ? const [] : projectableNodes[index];
+  }
+
+  return [for (final selector in def.ngContentSelectors) nodesOf(selector)];
 }
 
 /// Base class of generated component views.
@@ -2072,6 +2121,25 @@ class ComponentRef<C> with PostOrderHooks {
     ComponentView<C> Function(ComponentRef<C> ref)? template,
     void Function(NodeInjector injector)? registerDirectives,
   }) {
+    if (ngDevModeEnabled && debugDefinitionOverrides != null) {
+      final override = debugOverriddenDef(def);
+      if (!identical(override, def)) {
+        return override.create(
+            renderer: renderer,
+            hostElement: hostElement,
+            parentInjector: parentInjector,
+            parentView: parentView,
+            projectableNodes: projectableNodes,
+            errorHandler: errorHandler,
+            scheduler: scheduler,
+            deferView: deferView,
+            attributes: attributes,
+            nodeProviders: nodeProviders?.debugWithComponent(
+                viewProviders: override.viewProviders?.call(), providers: override.providers?.call()),
+            createRootView: createRootView,
+            registerDirectives: registerDirectives);
+      }
+    }
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
     for (var i = 0; i + 1 < def.hostAttrs.length; i += 2) {
@@ -2152,6 +2220,10 @@ class ComponentRef<C> with PostOrderHooks {
   /// Runs the creation pass of the component view.
   void renderView([List<List<Object>>? projectableNodes]) {
     if (projectableNodes != null) this.projectableNodes = projectableNodes;
+    if (ngDevModeEnabled && debugDefinitionOverrides != null) {
+      final nodes = this.projectableNodes;
+      if (nodes != null) this.projectableNodes = _debugOverriddenSlots(def, nodes);
+    }
     // `runInInjectionContext(injector, hostView.create)`, without the
     // tear-off.
     final previous = setCurrentInjector(injector);
@@ -2509,8 +2581,16 @@ class NodeInjector extends Injector {
   Map<Object, Object? Function()>? _factories;
   Set<Object>? _resolving;
 
-  /// [def] is used by dev-mode debug utilities only (`getDirectiveMetadata`).
+  /// [def] is used in dev mode only: by the debug utilities
+  /// (`getDirectiveMetadata`) and for TestBed's `overrideDirective`.
   void registerDirectiveFactory(Object token, Object? Function() factory, [DirectiveDef<Object?>? def]) {
+    if (ngDevModeEnabled && def != null && debugDefinitionOverrides != null) {
+      final override = debugOverriddenDef(def);
+      if (!identical(override, def)) {
+        def = override;
+        factory = override.factory;
+      }
+    }
     (_factories ??= {})[token] = factory;
     if (ngDevModeEnabled && def != null) debug.debugRegisterDirectiveDef(token, def);
   }
@@ -2723,6 +2803,11 @@ class NodeInjector extends Injector {
     }
     if (hideLocal && localDirectiveTokens!.contains(token)) return notFound;
     if (cmp != null && token == cmp.def.type) return cmp._ensureInstance();
+    if (ngDevModeEnabled && cmp != null && debugDefinitionOverrides != null) {
+      // The component is also injected as the one it overrides.
+      final original = _debugOriginalDef(cmp.def);
+      if (original is ComponentDef<Object?> && token == original.type) return cmp._ensureInstance();
+    }
     if (hostOnly) return notFound;
     final dirs = _directives;
     if (dirs != null && dirs.containsKey(token)) return dirs[token];

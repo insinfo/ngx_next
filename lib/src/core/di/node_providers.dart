@@ -76,6 +76,9 @@ final class NodeProviders {
     List<List<Object>?> directiveProviders = const [],
   }) {
     final table = NodeProviders._();
+    if (!const bool.fromEnvironment('ngx.prod')) {
+      table._debugDirectives = (host: hostDirectiveProviders, others: directiveProviders);
+    }
     // viewProviders first: they have priority over providers (see
     // `initializeDirectives`).
     if (viewProviders != null) table._resolve(viewProviders, isComponent: true, isViewProvider: true);
@@ -89,6 +92,18 @@ final class NodeProviders {
     }
     return table;
   }
+
+  /// The providers of the directives of the element (dev mode).
+  ({List<List<Object>?> host, List<List<Object>?> others})? _debugDirectives;
+
+  /// The providers of the same element with another component (dev mode): see
+  /// TestBed's `overrideComponent`.
+  NodeProviders debugWithComponent({List<Object>? viewProviders, List<Object>? providers}) => NodeProviders.resolve(
+        viewProviders: viewProviders,
+        componentProviders: providers,
+        hostDirectiveProviders: _debugDirectives?.host ?? const [],
+        directiveProviders: _debugDirectives?.others ?? const [],
+      );
 
   /// Tokens of the slots: `[0, viewProvidersCount)` are view providers.
   final List<Object> tokens = [];

@@ -763,10 +763,34 @@ class _LibraryEmitter {
     return out;
   }
 
+  /// The definitions of the `@Injectable(providedIn: null)` classes listed as
+  /// types by the providers of [m]: `ngxInit` does not register them, so that
+  /// the ones that nothing provides are tree-shaken.
+  List<String> _unregisteredInjectables(DirectiveMeta m, String kind) {
+    final expr = kind == 'viewProviders' ? (m as ComponentMeta).viewProvidersExpr : m.providersExpr;
+    if (expr == null) return const [];
+    final scanner = CompatProviderScanner(program)..scan(m.sourceUnit, expr);
+    return [
+      for (final (unit, c) in scanner.targets.classes.values)
+        if (compiler.metaOf(unit.partOwner ?? unit).injectables.any((i) => i.name == c.name && i.providedIn == null))
+          '${_generatedPrefixFor(unit.partOwner ?? unit)}${c.name}NgInjectable',
+    ];
+  }
+
   /// The `providers:` / `viewProviders:` function of a definition.
   void _emitProviders(DirectiveMeta m, String kind, String source, CodeWriter w) {
     if (!m.isCompat) {
-      w.line('List<Object> _${m.name}\$$kind() => ngx.flattenProviders($source);');
+      final registrations = _unregisteredInjectables(m, kind);
+      if (registrations.isEmpty) {
+        w.line('List<Object> _${m.name}\$$kind() => ngx.flattenProviders($source);');
+        return;
+      }
+      w.block('List<Object> _${m.name}\$$kind()', () {
+        for (final def in registrations) {
+          w.line('ngx.registerInjectable($def);');
+        }
+        w.line('return ngx.flattenProviders($source);');
+      });
       return;
     }
     // The factories of the classes and functions they name are registered

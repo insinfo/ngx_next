@@ -7,13 +7,9 @@
 // platform's renderer and providers, the test module providers and the
 // provider overrides.
 //
-// TODO(testing): `overrideComponent`, `overrideDirective`, `overridePipe`,
-// `overrideTemplate` and `overrideModule` need the compiler: templates and
-// the directives they use are compiled into the generated views. They could
-// be supported by a dev-mode override registry consulted by generated code.
-// TODO(testing): `createComponent` bindings (`inputBinding`, `outputBinding`,
-// `twoWayBinding`) and `createDirective` (Angular v20+) are not ported yet;
-// use `componentRef.setInput` and host components.
+// For the same reason `overrideComponent`, `overrideDirective` and
+// `overridePipe` take another compiled definition instead of metadata, and
+// there is no `overrideTemplate`.
 import 'dart:async';
 
 import '../core/application_ref.dart';
@@ -94,6 +90,41 @@ abstract final class TestBed {
   static TestBedImpl overrideProvider(Object token,
           {Object? useValue = _absent, Object? Function()? useFactory, bool multi = false}) =>
       TestBedImpl.instance.overrideProvider(token, useValue: useValue, useFactory: useFactory, multi: multi);
+
+  /// Uses [replacement] wherever [component] is used: in templates, routes,
+  /// dynamic creation and [createComponent] (Angular's
+  /// `TestBed.overrideComponent` and `overrideTemplate`).
+  ///
+  /// Templates are compiled ahead of time, so the new metadata is given by
+  /// another component, of a subclass of the overridden one (or a class
+  /// implementing it):
+  ///
+  /// ```dart
+  /// @Component(selector: 'user-card', template: 'stub of {{ name }}')
+  /// class UserCardStub extends UserCard {}
+  ///
+  /// TestBed.overrideComponent(UserCardNgDef, UserCardStubNgDef);
+  /// ```
+  ///
+  /// The component is still injected as the overridden class. Templates apply
+  /// the host directives of the overridden component.
+  static TestBedImpl overrideComponent(ComponentDef<Object?> component, ComponentDef<Object?> replacement) =>
+      TestBedImpl.instance.overrideComponent(component, replacement);
+
+  /// Uses [replacement], the directive of a subclass (or of a class
+  /// implementing it), wherever [directive] is used (Angular's
+  /// `TestBed.overrideDirective`). See [overrideComponent].
+  ///
+  /// The providers of [directive] are kept: override them with
+  /// [overrideProvider].
+  static TestBedImpl overrideDirective(DirectiveDef<Object?> directive, DirectiveDef<Object?> replacement) =>
+      TestBedImpl.instance.overrideDirective(directive, replacement);
+
+  /// Uses [replacement], the pipe of a subclass (or of a class implementing
+  /// it), wherever [pipe] is used (Angular's `TestBed.overridePipe`). Both
+  /// must be pure, or impure.
+  static TestBedImpl overridePipe(PipeDef<Object?> pipe, PipeDef<Object?> replacement) =>
+      TestBedImpl.instance.overridePipe(pipe, replacement);
 
   /// Gets [token] from the test application's injector (Angular's
   /// `TestBed.inject`). `TestBed.inject<TestBedImpl>(TestBed)` returns the
@@ -260,6 +291,7 @@ class TestBedImpl {
         // The last renderer stays the active one: tests may inspect the
         // nodes of destroyed fixtures.
         debugProviderOverrides = null;
+        debugDefinitionOverrides = null;
         _providers.clear();
         _imports.clear();
         _providerOverrides.clear();
@@ -305,6 +337,41 @@ class TestBedImpl {
     // registered as a single provider of the list ([multi] documents the
     // intent, as in Angular).
     _providerOverrides[token] = hasValue ? ValueProvider(token, useValue) : FactoryProvider(token, useFactory!);
+    return this;
+  }
+
+  /// See [TestBed.overrideComponent].
+  TestBedImpl overrideComponent(ComponentDef<Object?> component, ComponentDef<Object?> replacement) {
+    _assertNotInstantiated('overrideComponent', 'override component metadata');
+    return _overrideDef(component, replacement, component.canBeReplacedBy(replacement), component.type, replacement.type);
+  }
+
+  /// See [TestBed.overrideDirective].
+  TestBedImpl overrideDirective(DirectiveDef<Object?> directive, DirectiveDef<Object?> replacement) {
+    _assertNotInstantiated('overrideDirective', 'override directive metadata');
+    if (replacement.providers != null) {
+      // TODO(testing): the provider tables of the templates merge the
+      // providers of the directives of an element.
+      throw ArgumentError('The providers of ${replacement.type} cannot replace those of ${directive.type}: remove them '
+          'and use TestBed.overrideProvider.');
+    }
+    return _overrideDef(directive, replacement, directive.canBeReplacedBy(replacement), directive.type, replacement.type);
+  }
+
+  /// See [TestBed.overridePipe].
+  TestBedImpl overridePipe(PipeDef<Object?> pipe, PipeDef<Object?> replacement) {
+    _assertNotInstantiated('overridePipe', 'override pipe metadata');
+    if (pipe.pure != replacement.pure) {
+      throw ArgumentError('The pipes ${pipe.type} and ${replacement.type} must be both pure, or both impure.');
+    }
+    return _overrideDef(pipe, replacement, pipe.canBeReplacedBy(replacement), pipe.type, replacement.type);
+  }
+
+  TestBedImpl _overrideDef(Object def, Object replacement, bool compatible, Type type, Type replacementType) {
+    if (!compatible) {
+      throw ArgumentError('$replacementType cannot replace $type: it must extend or implement it.');
+    }
+    (debugDefinitionOverrides ??= Map.identity())[def] = replacement;
     return this;
   }
 

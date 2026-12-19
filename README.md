@@ -405,7 +405,7 @@ Done or mostly done:
 - [x] i18n in templates: `i18n`/`i18n-<attr>`, ICU messages, runtime (`loadTranslations`) and
       compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
 - [x] Testing library (`TestBed`, `ComponentFixture`, `DirectiveFixture`, `DebugElement`, `fakeAsync`,
-      `DeferBlockFixture`, `RouterTestingHarness`)
+      `DeferBlockFixture`, `RouterTestingHarness`, `overrideComponent`, `overrideProvider`)
 - [x] Platforms (`platformBrowser`, `createPlatform`), environment injectors and initializers, `rxjs-interop` on
       Dart streams (`takeUntilDestroyed`, `outputToStream`, `streamResource`)
 - [x] Angular Elements (`createCustomElement`)
@@ -422,7 +422,7 @@ Done or mostly done:
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
-- [ ] The `override*` APIs of `TestBed`, and other smaller APIs
+- [ ] `waitForAsync`, `PlatformNavigation`, critical CSS inlining, and other smaller APIs
 
 ## Development
 
