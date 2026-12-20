@@ -56,6 +56,20 @@ jobs:
       - name: Run tests (VM)
         run: dart test --reporter expanded
 
+  browser:
+    name: Test (Chrome)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Install dependencies
+        run: dart pub get
+      # The runner's image has Chrome; dart_test.yaml lists the files.
+      - name: Run tests (Chrome)
+        run: dart test -P browser --reporter expanded
+
   cli:
     name: ngx CLI smoke test
     runs-on: ubuntu-latest
