@@ -277,6 +277,21 @@ class TemplateTypes {
   /// inputs (Angular's type constructor). `dynamic` without a guard
   /// (Angular types such contexts `any`).
   DType _templateVariableType(t.Template template, t.Variable v) {
+    final found = _contextMember(template, v);
+    if (found == null) return dynamicType;
+    final (guard, member) = found;
+    final type = member.valueType;
+    return guard.nonNullMembers.contains(member.name) ? type.nonNullable : type;
+  }
+
+  /// The member of the template context that the `let-x` variable [v] reads
+  /// (see [_templateVariableType]), or null.
+  MemberElement? templateVariableMember(t.Variable v) {
+    final owner = bound.getDefinitionNodeOfSymbol(v);
+    return owner is t.Template ? _contextMember(owner, v)?.$2 : null;
+  }
+
+  (ContextGuardMeta, MemberElement)? _contextMember(t.Template template, t.Variable v) {
     // TODO(typed-templates): Angular intersects the context types of several
     // guarding directives; the first one types the context (as in the view
     // generator).
@@ -287,18 +302,16 @@ class TemplateTypes {
         break;
       }
     }
-    if (guarded == null) return dynamicType;
+    if (guarded == null) return null;
     final meta = guarded.meta;
     final name = v.value.isEmpty ? r'$implicit' : v.value;
     final c = ts.classElement(meta.library, meta.classInfo);
     final guard = ts.lookupStatic(c, 'ngTemplateContextGuard')?.type;
-    if (guard is! FunctionType) return dynamicType;
+    if (guard is! FunctionType) return null;
     final directive = directiveInstanceType(meta, template);
     final context = ts.instantiateCall(guard, const [], [directive, dynamicType], const {}).returnType;
     final member = ts.lookupMember(context.nonNullable, name);
-    if (member == null) return dynamicType;
-    final type = member.valueType;
-    return meta.contextGuard!.nonNullMembers.contains(name) ? type.nonNullable : type;
+    return member == null ? null : (meta.contextGuard!, member);
   }
 
   /// The type of the instance of [meta] on [node]: a generic directive is

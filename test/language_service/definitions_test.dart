@@ -7,6 +7,7 @@ import 'support.dart';
 void main() {
   late Fixture f;
   late String app;
+  late String guarded;
   const rel = 'lib/app.dart';
 
   setUpAll(() {
@@ -49,8 +50,26 @@ class App {
   void save() {}
 }
 """,
+      'lib/guarded.dart': r"""
+import 'package:ngx_next/common.dart';
+import 'package:ngx_next/core.dart';
+
+@Component(
+  selector: 'guarded-cmp',
+  imports: [NgForOf],
+  template: '''
+<p *ngFor="let hero of heroes; let i = index">{{ i }}{{ hero }}</p>
+<ng-template ngFor [ngForOf]="heroes" let-n="index">{{ n }}</ng-template>
+<ng-template let-free>{{ free }}</ng-template>
+''',
+)
+class Guarded {
+  final heroes = <String>[];
+}
+""",
     });
     app = f.path(rel);
+    guarded = f.path('lib/guarded.dart');
   });
 
   tearDownAll(() => f.dispose());
@@ -75,6 +94,21 @@ class App {
     final d = defs('hero.name');
     expect(d.single.path, app);
     expect(d.single.range.start, f.at(rel, 'hero of'));
+  });
+
+  test('template variable declarations jump to the property of the context', () {
+    LsLocation at(String needle, {int delta = 1}) =>
+        f.service.getDefinition(guarded, f.at('lib/guarded.dart', needle, delta: delta)).single;
+    for (final (needle, delta) in [('i = index', 1), ('let-n="index"', 5), ('let-n="index"', 8)]) {
+      final d = at(needle, delta: delta);
+      expect(d.path, endsWith('lib/src/common/directives/ng_for_of.dart'), reason: needle);
+      expect(d.range.start, isNot(const LsPosition(0, 0)));
+    }
+    final index = at('i = index'), implicit = at('let hero of', delta: 5);
+    expect(implicit.path, index.path);
+    expect(implicit.range.start.line, lessThan(index.range.start.line));
+    // A template without a typed context.
+    expect(f.service.getDefinition(guarded, f.at('lib/guarded.dart', 'let-free', delta: 5)), isEmpty);
   });
 
   test('@let usage', () {

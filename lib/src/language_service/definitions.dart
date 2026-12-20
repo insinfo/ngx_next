@@ -102,12 +102,13 @@ List<LsLocation> _definitionsOfNode(ComponentAnalysis a, Object node, TemplateTa
       return const [];
     case VariableSymbol():
       final v = symbol.variable;
-      if (symbol.usage != null || !isWithin(target.position, v.keySpan)) {
-        return [a.location(v.keySpan.start.offset, v.keySpan.end.offset)];
+      if (symbol.usage == null) {
+        // At the declaration: the property of the template context it reads.
+        final member = a.types.templateVariableMember(v);
+        if (member != null) return [memberDefinition(project, member)];
+        if (isWithin(target.position, v.keySpan)) return const [];
       }
-      // TODO(ngx): at a `let-x="ctxProp"` declaration Angular jumps to the
-      // template context property; ngx template contexts are untyped.
-      return const [];
+      return [a.location(v.keySpan.start.offset, v.keySpan.end.offset)];
     case LetSymbol():
       final n = symbol.declaration.nameSpan;
       return [a.location(n.start.offset, n.end.offset)];
