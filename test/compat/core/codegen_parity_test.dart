@@ -93,6 +93,30 @@ class Logs implements OnInit {
 )
 class AttributesComp {}
 
+// ----- attributes -----
+
+@Directive(selector: '[host-attributes]')
+class HostAttributes {
+  @HostBinding('attr.data-kind')
+  static const kind = 'static';
+
+  @HostBinding('attr.hidden.if')
+  bool hidden = false;
+}
+
+@Component(
+  selector: 'conditional-attributes',
+  template: '<i host-attributes [attr.disabled.if]="on" [attr.readonly.if]="!on" [attr.title]="text"></i>',
+  directives: [HostAttributes],
+)
+class ConditionalAttributes {
+  bool on = true;
+  String text = 'a';
+
+  @ViewChild(HostAttributes)
+  HostAttributes? host;
+}
+
 void main() {
   registerTestBedHooks(setUp, tearDown);
 
@@ -105,6 +129,18 @@ void main() {
         expect(f.componentInstance.last.defaultPrevented, isFalse);
       });
     }
+  });
+
+  test('[attr.name.if] adds an empty attribute, and static members are host bindings', () {
+    final f = TestBed.createComponent(ConditionalAttributesNgDef)..detectChanges();
+    String html() => outerHtmlOf(querySelector(f.nativeElement, 'i')!);
+    expect(html(), allOf(contains('disabled=""'), contains('title="a"'), contains('data-kind="static"')));
+    expect(html(), allOf(isNot(contains('readonly')), isNot(contains('hidden')), isNot(contains('.if'))));
+    f.componentInstance
+      ..on = false
+      ..host!.hidden = true;
+    f.detectChanges();
+    expect(html(), allOf(contains('readonly=""'), contains('hidden=""'), isNot(contains('disabled'))));
   });
 
   test('the names of keyframes are global', () {

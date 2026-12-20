@@ -197,6 +197,8 @@ Each kind can use the other:
   attributes (`labelKey="name"`) are among the first ones: they too are set by
   the first change detection, once all the directives are created.
 - `@keyframes` names are global, even in encapsulated styles.
+- `[attr.name.if]="condition"` adds and removes an empty attribute, also as a
+  `@HostBinding`. Static members can be host bindings.
 - `NgSwitch` looks up the new value of `[ngSwitch]` with `==`.
 - The `async` pipe keeps listening to a stream that emits an error.
 - The formatting pipes are `const` and can be created in code:

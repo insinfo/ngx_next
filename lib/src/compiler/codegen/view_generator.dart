@@ -2987,6 +2987,15 @@ class _View {
             continue;
           }
           final elc = element();
+          final conditional = comp.meta.isCompat ? conditionalAttribute(local) : null;
+          if (conditional != null) {
+            binding(
+                condition(b.value, host.injector ?? 'injector'),
+                (v, _) => update.line("ngx.setAttributeValue(r, $elc, ${dartString(conditional)}, $v ? '' : null"
+                    "${ns == null ? '' : ', ${dartString(ns)}'});"),
+                'attr.$local');
+            continue;
+          }
           var code =
               _sanitize(b.securityContext, _i18nBindingValue(b, host.injector ?? 'injector'), tagName, b.name, elc);
           if (_isImgVideoSrc(b, tagName)) code = 'ngx.unwrapSafeValue($code)';
@@ -5192,14 +5201,7 @@ class _Scope implements ExpressionScope, LocalAccessChecks, TypeChecks {
   String? resolveExport(String name) => view.comp.exports.contains(name) ? name : null;
 
   @override
-  String? staticMember(String name) {
-    final meta = view.comp.meta;
-    if (!meta.isCompat) return null;
-    final info = meta.classInfo;
-    final isStatic = info.fields.any((f) => f.name == name && f.isStatic) ||
-        info.methods.any((m) => m.name == name && m.isStatic && m.kind != DartMethodKind.setter);
-    return isStatic ? '${meta.name}.$name' : null;
-  }
+  String? staticMember(String name) => _compatStaticMember(view.comp.meta, name);
 
   @override
   void privateMember(e.ASTWithName ast, String name) => view.comp.diagnostic(
@@ -5322,6 +5324,19 @@ class _TrackScope extends _Scope {
 // ---------------------------------------------------------------------------
 // Host bindings
 // ---------------------------------------------------------------------------
+
+/// The attribute that the AngularDart binding `[attr.name.if]` adds when its
+/// value is true, or null for the binding of a value.
+String? conditionalAttribute(String name) => name.endsWith('.if') ? name.substring(0, name.length - 3) : null;
+
+/// The static member [name] of the AngularDart class of [meta], if any.
+String? _compatStaticMember(DirectiveMeta meta, String name) {
+  if (!meta.isCompat) return null;
+  final info = meta.classInfo;
+  final isStatic = info.fields.any((f) => f.name == name && f.isStatic) ||
+      info.methods.any((m) => m.name == name && m.isStatic && m.kind != DartMethodKind.setter);
+  return isStatic ? '${meta.name}.$name' : null;
+}
 
 class _HostBindingsCompiler {
   _HostBindingsCompiler(this.gen, this.meta, this.diagnostics);
@@ -5476,6 +5491,15 @@ class _HostBindingsCompiler {
         case e.BindingType.Attribute:
           final (ns, local) = splitNsName(bound.name, false);
           final name = ns == null ? local : '$ns:$local';
+          final conditional = meta.isCompat ? conditionalAttribute(local) : null;
+          if (conditional != null) {
+            bind(
+                tr.condition(bound.value),
+                (v) => "ngx.setAttributeValue(r, hostElement, ${dartString(conditional)}, $v ? '' : null"
+                    "${ns == null ? '' : ', ${dartString(ns)}'});",
+                'attr.$name');
+            continue;
+          }
           var code = _sanitize(_securityContexts(parser, name, true), name, tr.value(bound.value));
           if (bound.name == 'src') code = 'ngx.hostSrc($code, view.sanitization, hostElement, attribute: true)';
           bind(
@@ -5679,8 +5703,9 @@ class _HostScope implements ExpressionScope, TypeChecks {
   @override
   String? resolveExport(String name) => null;
 
+  // AngularDart binds the static members of the class too.
   @override
-  String? staticMember(String name) => null;
+  String? staticMember(String name) => _compatStaticMember(compiler.meta, name);
 
   @override
   void privateMember(e.ASTWithName ast, String name) =>

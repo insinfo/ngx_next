@@ -1882,11 +1882,26 @@ class MetadataExtractor {
 
   String? _callee(LibraryNode lib, DartField f) => initializerCalleeOf(program, lib, f.initializerCallee);
 
+  /// The `@HostBinding`s of a static member: ngcompiler takes those of the
+  /// class itself, not the inherited ones.
+  void _staticHostBinding(
+      LibraryNode lib, DirectiveMeta m, LibraryMeta meta, List<DartAnnotation> annotations, String name) {
+    if (!m.isCompat) return;
+    final bindings = [
+      for (final a in annotations)
+        if (_isFrameworkAnnotation(lib, a, 'HostBinding')) a,
+    ];
+    if (bindings.isNotEmpty) _memberAnnotations(lib, m, meta, bindings, name, null, isSetter: false);
+  }
+
   /// The members declared by [c], the class of [m] or, with the [scope] of
   /// its types, one it inherits from.
   void _ownMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta, [InheritedTypeScope? scope]) {
     for (final f in c.fields) {
-      if (f.isStatic) continue;
+      if (f.isStatic) {
+        if (scope == null) _staticHostBinding(lib, m, meta, f.annotations, f.name);
+        continue;
+      }
       final callee = _callee(lib, f);
       _signalMember(m, f.name, type: f.type, callee: callee);
       final typeArgs = _typeArgs(f.initializerTypeArgs);
@@ -1959,7 +1974,10 @@ class MetadataExtractor {
       if (!f.isStatic) m.instanceMethods.remove(f.name);
     }
     for (final method in c.methods) {
-      if (method.isStatic) continue;
+      if (method.isStatic) {
+        if (scope == null) _staticHostBinding(lib, m, meta, method.annotations, method.name);
+        continue;
+      }
       if (method.kind == DartMethodKind.method) {
         final positional = method.parameters.where((p) => !p.isNamed).firstOrNull;
         // The type is source text of [lib]: usable by the generated library

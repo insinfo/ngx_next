@@ -367,6 +367,126 @@ List<ngx.DebugProperty> _AttributesComp$debugProps() {
   ];
 }
 
+final class _HostAttributes$HostBindings extends ngx.HostBindings<HostAttributes> {
+  Object? _b0;
+  Object? _b2;
+  @override
+  void update(HostAttributes instance, Object hostElement, ngx.View view) {
+    final r = hostRenderer ?? view.renderer;
+    final v1 = HostAttributes.kind;
+    if (ngxc.bindingUpdated(_b0, v1)) {
+      ngx.setAttributeValue(r, hostElement, 'data-kind', v1);
+      _b0 = v1;
+    }
+    final v3 = instance.hidden;
+    if (ngxc.bindingUpdated(_b2, v3)) {
+      ngx.setAttributeValue(r, hostElement, 'hidden', v3 ? '' : null);
+      _b2 = v3;
+    }
+  }
+}
+
+HostAttributes _HostAttributes$factory() => (() => HostAttributes())();
+const HostAttributesNgDef = ngx.DirectiveDef<HostAttributes>(
+  type: HostAttributes,
+  selector: '[host-attributes]',
+  factory: _HostAttributes$factory,
+  hostBindings: _HostAttributes$HostBindings.new,
+  debugInfo: ngx.ngDevModeEnabled ? _HostAttributes$debugInfo : null,
+);
+const _HostAttributes$debugInfo = ngx.ClassDebugInfo(className: 'HostAttributes', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 99, properties: _HostAttributes$debugProps);
+List<ngx.DebugProperty> _HostAttributes$debugProps() {
+  return [
+    ngx.DebugProperty('hidden', (o) => (o as HostAttributes).hidden, write: (o, v) { (o as HostAttributes).hidden = ngx.typedValue(v); }),
+  ];
+}
+
+final class _ConditionalAttributesView extends ngx.ComponentView<ConditionalAttributes> with ngxc.ViewCrashDetection {
+  _ConditionalAttributesView(super.ref);
+
+  late final ngx.Query<HostAttributes> _vq0;
+  late final ngx.NodeInjector _i2;
+  late final HostAttributes _d3;
+  late final ngx.DirectiveRef<HostAttributes> _dr4;
+  late final Object _e5;
+  Object? _b6;
+  Object? _b8;
+  Object? _b10;
+  void _qc0(List<Object?> out) {
+    out.add(_d3);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<HostAttributes>(_qc0);
+    addCleanup(_vq0.destroy);
+    final e1 = appendElementWithAttributes(nr, host, 'i', const ['host-attributes', '']);
+    _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'host-attributes': ''};
+    _i2.localDirectiveTokens = const <Object>{HostAttributes};
+    _i2.registerDirectiveFactory(HostAttributes, HostAttributesNgDef.factory, HostAttributesNgDef);
+    _d3 = _i2.directive<HostAttributes>(HostAttributes);
+    _dr4 = addDirectiveRef(_d3, e1, HostAttributesNgDef);
+    _e5 = e1;
+    _vq0.setDirty();
+    if (_vq0.refresh()) ctx.host = _vq0.list.firstOrNull;
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      destroyContainers();
+      _dr4.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v7 = ctx.on;
+    if (ngxc.bindingUpdated(_b6, v7)) {
+      ngx.setAttributeValue(r, _e5, 'disabled', v7 ? '' : null);
+      _b6 = v7;
+    }
+    final v9 = !ctx.on;
+    if (ngxc.bindingUpdated(_b8, v9)) {
+      ngx.setAttributeValue(r, _e5, 'readonly', v9 ? '' : null);
+      _b8 = v9;
+    }
+    final v11 = ctx.text;
+    if (ngxc.bindingUpdated(_b10, v11)) {
+      ngx.setAttributeValue(r, _e5, 'title', v11);
+      _b10 = v11;
+    }
+  }
+}
+
+ConditionalAttributes _ConditionalAttributes$factory() => (() => ConditionalAttributes())();
+const ConditionalAttributesNgDef = ngx.ComponentDef<ConditionalAttributes>(
+  type: ConditionalAttributes,
+  selector: 'conditional-attributes',
+  factory: _ConditionalAttributes$factory,
+  template: _ConditionalAttributesView.new,
+  id: 'c3221522991',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _ConditionalAttributes$debugInfo : null,
+);
+const _ConditionalAttributes$debugInfo = ngx.ClassDebugInfo(className: 'ConditionalAttributes', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 112, properties: _ConditionalAttributes$debugProps);
+List<ngx.DebugProperty> _ConditionalAttributes$debugProps() {
+  return [
+    ngx.DebugProperty('on', (o) => (o as ConditionalAttributes).on, write: (o, v) { (o as ConditionalAttributes).on = ngx.typedValue(v); }),
+    ngx.DebugProperty('text', (o) => (o as ConditionalAttributes).text, write: (o, v) { (o as ConditionalAttributes).text = ngx.typedValue(v); }),
+    ngx.DebugProperty('host', (o) => (o as ConditionalAttributes).host, write: (o, v) { (o as ConditionalAttributes).host = ngx.typedValue(v); }),
+  ];
+}
+
 /// The AngularDart factory of [EventsComp].
 const EventsCompNgFactory = ngxc.ComponentFactory<EventsComp>(EventsCompNgDef);
 
@@ -378,6 +498,9 @@ const DefaultsCompNgFactory = ngxc.ComponentFactory<DefaultsComp>(DefaultsCompNg
 
 /// The AngularDart factory of [AttributesComp].
 const AttributesCompNgFactory = ngxc.ComponentFactory<AttributesComp>(AttributesCompNgDef);
+
+/// The AngularDart factory of [ConditionalAttributes].
+const ConditionalAttributesNgFactory = ngxc.ComponentFactory<ConditionalAttributes>(ConditionalAttributesNgDef);
 
 bool _ngxInitialized = false;
 
