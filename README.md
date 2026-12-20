@@ -515,13 +515,13 @@ Done or mostly done:
 - [x] SCSS / Sass component and global stylesheets (Angular CLI importers, `inlineStyleLanguage`,
       `stylePreprocessorOptions`), compiled in process by a Dart Sass port
 - [x] Stylesheet minification and source maps (`optimization.styles`, `sourceMap`, `-c production|development`) by
-      a port of esbuild's CSS minifier; critical CSS inlining is not supported yet
+      a port of esbuild's CSS minifier; critical CSS inlining in server-side rendering (`CriticalCss`)
 - [x] Animations: `animate.enter` / `animate.leave` (removal deferred until leave animations end), and legacy
       `@angular/animations` triggers (`[@trigger]`, `(@trigger.done)`, `[@.disabled]`, `AnimationBuilder`) with
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
-- [ ] Critical CSS inlining, and other smaller APIs
+- [ ] Critical CSS inlining in a static `index.html`, and other smaller APIs
 
 ## Development
 
