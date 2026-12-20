@@ -14,7 +14,6 @@ import 'dart:io';
 
 import '../compiler/dart_scanner/dart_scanner.dart' show mightContainAngularAnnotations;
 import '../compiler/i18n/template_extraction.dart';
-import '../compiler/ml_parser/lexer.dart' show LexerRange;
 import '../compiler/ngx/metadata.dart';
 import '../compiler/ngx/program.dart';
 import '../compiler/parse_util.dart';
@@ -129,7 +128,7 @@ ExtractI18nResult runExtractI18n(
         options: TemplateExtractionOptions(
           preserveWhitespaces: directive.preserveWhitespaces,
           enableI18nLegacyMessageIdFormat: enableI18nLegacyMessageIdFormat,
-          range: source.range,
+          inline: source.inline,
         ),
       );
       for (final e in result.errors) {
@@ -318,22 +317,23 @@ TranslationSerializer _getSerializer(
 }
 
 class _TemplateSource {
-  _TemplateSource(this.template, this.path, this.range);
+  _TemplateSource(this.template, this.path, this.inline);
 
   final String template;
   final String path;
-  final LexerRange? range;
+  final InlineTemplateSource? inline;
 }
 
 _TemplateSource? _templateSource(
     Program program, LibraryNode lib, ComponentMeta component, List<String> errors) {
   final inline = component.template;
   if (inline != null) {
-    final offset = component.templateOffset;
+    final start = component.templateOffset;
+    final end = component.templateEnd;
     return _TemplateSource(
       inline,
       lib.path,
-      offset == null ? null : _inlineTemplateRange(lib.source, offset, inline.length),
+      start == null || end == null ? null : InlineTemplateSource(lib.source, lib.path, start, end, inline),
     );
   }
   final url = component.templateUrl;
@@ -348,42 +348,6 @@ _TemplateSource? _templateSource(
     return null;
   }
   return _TemplateSource(File(path).readAsStringSync(), path, null);
-}
-
-/// The lexer range that makes the line/column numbers of an inline template refer to the Dart
-/// file: [literalOffset] is the offset of the string literal (prefix and quotes included).
-///
-/// TODO(i18n): templates whose literal uses escape sequences (`\n`, `\$`, ...) or adjacent string
-/// concatenation are parsed from their decoded value, so positions after the first escape /
-/// segment drift from the Dart source. Exact mapping needs the scanner to expose the raw literal
-/// segments (then parse with `escapedString`, like Angular does for TypeScript literals).
-LexerRange _inlineTemplateRange(String source, int literalOffset, int length) {
-  var i = literalOffset;
-  if (i < source.length && (source[i] == 'r' || source[i] == 'R')) i++;
-  if (source.startsWith("'''", i) || source.startsWith('"""', i)) {
-    i += 3;
-    // Dart drops the first line of a multi-line string when it only contains whitespace.
-    var j = i;
-    while (j < source.length && (source[j] == ' ' || source[j] == '\t')) {
-      j++;
-    }
-    if (j < source.length && source[j] == '\n') {
-      i = j + 1;
-    } else if (j + 1 < source.length && source[j] == '\r' && source[j + 1] == '\n') {
-      i = j + 2;
-    }
-  } else if (i < source.length && (source[i] == "'" || source[i] == '"')) {
-    i++;
-  }
-  var line = 0;
-  var lineStart = 0;
-  for (var k = 0; k < i && k < source.length; k++) {
-    if (source.codeUnitAt(k) == 0x0a) {
-      line++;
-      lineStart = k + 1;
-    }
-  }
-  return LexerRange(startPos: 0, startLine: line, startCol: i - lineStart, endPos: length);
 }
 
 String _normalizeDir(String path) =>

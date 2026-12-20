@@ -35,16 +35,19 @@ class ListComponent {}
 
 const String _externalTemplate = '<ul>\n  <li i18n>First item</li>\n  <li i18n>Hello i18n!</li>\n</ul>\n';
 
-Directory _setUpPackage() {
+Directory _setUpPackage([
+  Map<String, String> files = const {
+    'lib/hello.dart': _inlineComponent,
+    'lib/list/list.dart': _externalComponent,
+    'lib/list/list.html': _externalTemplate,
+  },
+]) {
   final root = Directory.current;
   final tmp = Directory.systemTemp.createTempSync('ngx_i18n_');
-  File('${tmp.path}/lib/hello.dart')
+  Directory('${tmp.path}/lib').createSync();
+  files.forEach((path, text) => File('${tmp.path}/$path')
     ..createSync(recursive: true)
-    ..writeAsStringSync(_inlineComponent);
-  File('${tmp.path}/lib/list/list.dart')
-    ..createSync(recursive: true)
-    ..writeAsStringSync(_externalComponent);
-  File('${tmp.path}/lib/list/list.html').writeAsStringSync(_externalTemplate);
+    ..writeAsStringSync(text));
   final own = jsonDecode(File('${root.path}/.dart_tool/package_config.json').readAsStringSync())
       as Map<String, Object?>;
   final configDir = Uri.directory('${root.path}/.dart_tool/');
@@ -129,6 +132,60 @@ void main() {
     final migrate = runExtractI18n(dir.path, format: 'legacy-migrate', write: false);
     final mapping = jsonDecode(migrate.content) as Map<String, Object?>;
     expect(mapping.keys.every((k) => RegExp(r'^[0-9a-f]{40}$|^\d+$').hasMatch(k)), isTrue);
+  });
+
+  group('locations in the Dart source', () {
+    late Directory package;
+    setUp(() => package = _setUpPackage({}));
+    tearDown(() => package.deleteSync(recursive: true));
+
+    List<(String?, int, int)> locations(String source) {
+      File('${package.path}/lib/a.dart').writeAsStringSync(source);
+      return [
+        for (final m in runExtractI18n(package.path, write: false).messages)
+          (m.location!.text, m.location!.start.line, m.location!.start.column),
+      ];
+    }
+
+    test('are exact after escape sequences and adjacent literals', () {
+      expect(
+        locations(r'''
+import 'package:ngx_next/core.dart';
+
+@Component(
+  selector: 'a-a',
+  template: '<b>\u{1F600}\n\x41</b><i i18n>one</i>' // <p i18n>no</p>
+      r"<p i18n>two</p>"
+      '<u i18n>\$three</u>\n\n<s i18n>four</s>',
+)
+class A {}
+'''),
+        [('one', 4, 43), ('two', 5, 16), (r'\$three', 6, 15), ('four', 6, 38)],
+      );
+    });
+
+    test('are exact in multi-line strings with Windows line breaks', () {
+      expect(
+        locations("import 'package:ngx_next/core.dart';\r\n"
+            "@Component(selector: 'a-a', template: '''  \r\n"
+            "<p>\\t</p>\r\n"
+            "\\t<p i18n>one</p>\r\n''')\r\n"
+            'class A {}\r\n'),
+        [('one', 3, 10)],
+      );
+    });
+
+    test('are those of the errors too', () {
+      expect(
+        () => locations(r'''
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'a-a', template: '\n\n<p i18n>one</b>')
+class A {}
+'''),
+        throwsA(isA<ExtractI18nException>().having((e) => e.message, 'message', contains('a.dart@2:54'))),
+      );
+    });
   });
 
   test('rejects unknown formats', () {

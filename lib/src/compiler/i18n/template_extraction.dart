@@ -21,10 +21,11 @@
 // The result feeds the `@angular/localize/tools` serializers (lib/src/localize/tools).
 
 import '../../localize/messages.dart';
+import '../dart_scanner/literal_offsets.dart';
 import '../ml_parser/ast.dart' as html;
 import '../ml_parser/html_parser.dart';
 import '../ml_parser/html_whitespaces.dart' show WhitespaceVisitor;
-import '../ml_parser/lexer.dart' show LexerRange, TokenizeOptions;
+import '../ml_parser/lexer.dart' show TokenizeOptions;
 import '../parse_util.dart';
 import 'i18n_ast.dart' as i18n;
 import 'localize_utils.dart';
@@ -42,7 +43,7 @@ class TemplateExtractionOptions {
     this.i18nNormalizeLineEndingsInICUs = false,
     this.enableBlockSyntax = true,
     this.enableLetSyntax = true,
-    this.range,
+    this.inline,
   });
 
   /// The component's `preserveWhitespaces` (Angular default: `false`).
@@ -61,9 +62,76 @@ class TemplateExtractionOptions {
   final bool enableBlockSyntax;
   final bool enableLetSyntax;
 
-  /// Position of the template inside its file (inline templates), so that line/column numbers
-  /// refer to the file that declares the template.
-  final LexerRange? range;
+  /// The Dart source of an inline template, which the locations of its messages and errors refer
+  /// to. Null for a template that is a file.
+  final InlineTemplateSource? inline;
+}
+
+/// Where the places of an inline template are in the Dart library that declares it.
+///
+/// Angular parses the template out of the TypeScript source (`escapedString` and a lexer `range`),
+/// so its spans are places of that file. Here the template is the value of its literal, and
+/// [TemplateSourceMap] gives the place of each character: escape sequences, adjacent literals and
+/// the dropped first line of a multi-line string do not move what follows them.
+class InlineTemplateSource {
+  /// The [template] of the literal (or adjacent literals) from [start] to [end] of [source], the
+  /// library at [path].
+  InlineTemplateSource(String source, String path, this.start, int end, String template)
+      : _file = ParseSourceFile(source, path),
+        _map = _mapOf(source, start, end, template);
+
+  static TemplateSourceMap? _mapOf(String source, int start, int end, String template) {
+    final decoded = decodeDartStringLiteral(source, start, end);
+    return decoded.value == template ? decoded.map : null;
+  }
+
+  final ParseSourceFile _file;
+
+  /// Where the literal starts.
+  final int start;
+
+  /// Null when the source does not decode to the template: its places are then [start].
+  final TemplateSourceMap? _map;
+
+  late final List<int> _lines = [
+    0,
+    for (var i = _file.content.indexOf('\n'); i >= 0; i = _file.content.indexOf('\n', i + 1)) i + 1,
+  ];
+
+  ParseLocation _location(int offset) {
+    var low = 0;
+    var high = _lines.length - 1;
+    while (low < high) {
+      final middle = (low + high + 1) >> 1;
+      if (_lines[middle] <= offset) {
+        low = middle;
+      } else {
+        high = middle - 1;
+      }
+    }
+    return ParseLocation(_file, offset, low, offset - _lines[low]);
+  }
+
+  /// [span], of the template, in the library.
+  ParseSourceSpan spanOf(ParseSourceSpan span) {
+    final map = _map;
+    if (map == null) {
+      final place = _location(start);
+      return ParseSourceSpan(place, place, place, span.details);
+    }
+    final from = map.toFile(span.start.offset);
+    final to = map.toFileEnd(span.end.offset);
+    return ParseSourceSpan(
+      _location(from),
+      _location(to < from ? from : to),
+      _location(map.toFile(span.fullStart.offset)),
+      span.details,
+    );
+  }
+
+  /// The source of [span], of the template: what the library has there, or the text of the template
+  /// when it is not in the library.
+  String textOf(ParseSourceSpan span) => (_map == null ? span : spanOf(span)).toString();
 }
 
 /// The result of [extractTemplateMessages].
@@ -93,7 +161,6 @@ TemplateExtractionResult extractTemplateMessages(
     url,
     TokenizeOptions(
       leadingTriviaChars: LEADING_TRIVIA_CHARS,
-      range: options.range,
       i18nNormalizeLineEndingsInICUs: options.i18nNormalizeLineEndingsInICUs,
       tokenizeExpansionForms: true,
       tokenizeBlocks: options.enableBlockSyntax,
@@ -101,21 +168,25 @@ TemplateExtractionResult extractTemplateMessages(
     ),
   );
   if (parseResult.errors.isNotEmpty) {
-    return TemplateExtractionResult(<ParsedMessage>[], parseResult.errors);
+    return TemplateExtractionResult(<ParsedMessage>[], _errorsIn(options.inline, parseResult.errors));
   }
 
   final rootNodes = runI18nMetaPasses(parseResult.rootNodes, options);
   if (rootNodes.errors.isNotEmpty) {
-    return TemplateExtractionResult(<ParsedMessage>[], rootNodes.errors);
+    return TemplateExtractionResult(<ParsedMessage>[], _errorsIn(options.inline, rootNodes.errors));
   }
 
   final messages = collectLocalizeMessages(rootNodes.nodes);
   final file = filePath ?? url;
   return TemplateExtractionResult(
-    [for (final message in messages) toParsedMessage(message, file)],
+    [for (final message in messages) toParsedMessage(message, file, options.inline)],
     <ParseError>[],
   );
 }
+
+List<ParseError> _errorsIn(InlineTemplateSource? inline, List<ParseError> errors) => inline == null
+    ? errors
+    : [for (final e in errors) ParseError(inline.spanOf(e.span), e.msg, e.level, e.relatedError)];
 
 /// The result of [runI18nMetaPasses].
 class I18nMetaResult {
@@ -261,42 +332,39 @@ class _LocalizeMessageCollector extends html.RecursiveVisitor {
 }
 
 /// Converts [message] into the `ParsedMessage` that `@angular/localize/tools` would extract from
-/// its compiled `$localize` call, with locations in [file].
-ParsedMessage toParsedMessage(i18n.Message message, String file) {
+/// its compiled `$localize` call, with locations in [file]: those of [inline] when the template is
+/// an inline one.
+ParsedMessage toParsedMessage(i18n.Message message, String file, [InlineTemplateSource? inline]) {
   final localized = LocalizedMessage.fromMessage(message);
   final parts = localized.toTemplateStringsArray();
   final messagePartLocations = <SourceLocation?>[
     for (var i = 0; i < localized.messageParts.length; i++)
-      _toSourceLocation(localized.getMessagePartSourceSpan(i), file),
+      _toSourceLocation(localized.getMessagePartSourceSpan(i), file, inline),
   ];
   final expressionLocations = <SourceLocation?>[
     for (var i = 0; i < localized.placeHolderNames.length; i++)
-      _toSourceLocation(localized.getPlaceholderSourceSpan(i), file),
+      _toSourceLocation(localized.getPlaceholderSourceSpan(i), file, inline),
   ];
   return parseMessage(
     parts,
     // The substitution values are irrelevant for extraction; upstream they are the compiled
     // placeholder params.
     List<Object?>.filled(localized.placeHolderNames.length, null),
-    _toSourceLocation(localized.sourceSpan, file),
+    _toSourceLocation(localized.sourceSpan, file, inline),
     messagePartLocations,
     expressionLocations,
   );
 }
 
-SourceLocation? _toSourceLocation(ParseSourceSpan? span, String file) {
+SourceLocation? _toSourceLocation(ParseSourceSpan? span, String file, InlineTemplateSource? inline) {
   if (span == null) return null;
-  final start = span.start;
-  final end = span.end;
-  final content = start.file.content;
-  final text = start.offset <= end.offset && end.offset <= content.length
-      ? content.substring(start.offset, end.offset).trim()
-      : null;
+  final valid = span.start.offset <= span.end.offset && span.end.offset <= span.start.file.content.length;
+  final ParseSourceSpan(:start, :end) = inline?.spanOf(span) ?? span;
   return SourceLocation(
     start: SourcePosition(start.line, start.col),
     end: SourcePosition(end.line, end.col),
     file: file,
     // Upstream (source-mapped location): the trimmed original source text, possibly ''.
-    text: text,
+    text: valid ? (inline?.textOf(span) ?? span.toString()).trim() : null,
   );
 }
