@@ -1,10 +1,12 @@
 // The formatting pipes of AngularDart: the expected texts are those of ngdart
 // 8.0.0-dev.4 with package:intl 0.18.1.
 import 'package:ngx_next/common.dart' show LOCALE_ID, registerLocaleData;
+import 'package:ngx_next/compat/date_formatting.dart';
 import 'package:ngx_next/compat/ngdart/angular.dart';
 import 'package:ngx_next/core.dart' as ng show ValueProvider;
-import 'package:ngx_next/src/common/locales/ar.dart';
-import 'package:ngx_next/src/common/locales/pt.dart';
+import 'package:ngx_next/locales/ar.dart';
+import 'package:ngx_next/locales/ko.dart';
+import 'package:ngx_next/locales/pt.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
@@ -94,6 +96,15 @@ void main() {
       expect(pipe.transform(date, 'short'), '15/06/2015, 21:03');
       expect(pipe.transform(date, 'fullDate'), 'segunda-feira, 15 de junho de 2015');
       expect(_pipe(DatePipe.new, 'ar').transform(date), '١٥ يونيو ٢٠١٥');
+    });
+
+    test('has the patterns of every language after initializeDateFormatting()', () async {
+      registerLocaleData(localeKo);
+      final pipe = _pipe(DatePipe.new, 'ko');
+      expect(() => pipe.transform(date), throwsArgumentError);
+      await initializeDateFormatting('ko');
+      expect(pipe.transform(date), '2015년 6월 15일');
+      expect(pipe.transform(date, 'fullDate'), '2015년 6월 15일 월요일');
     });
 
     test('takes dates and milliseconds only', () {

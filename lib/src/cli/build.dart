@@ -20,7 +20,6 @@ import 'build_cache.dart';
 import 'global_styles.dart';
 import 'hot_update.dart';
 import 'paths.dart';
-import 'serve/processes.dart';
 import 'template_maps.dart';
 import 'watch_tree.dart';
 
@@ -38,6 +37,7 @@ class BuildOptions {
       this.externalRuntimeStyles = false,
       this.translations = const {},
       this.missingTranslation = DiagnosticHandlingStrategy.warning,
+      this.duplicateTranslation = DiagnosticHandlingStrategy.warning,
       StyleOptions? styles,
       this.extendedDiagnostics = const ExtendedDiagnosticsOptions(),
       this.globalStyles = true,
@@ -65,6 +65,10 @@ class BuildOptions {
   /// How a message without translation in one of [translations] is reported (Angular CLI
   /// `i18nMissingTranslation`, default `warning`).
   final DiagnosticHandlingStrategy missingTranslation;
+
+  /// How a message that several files of a locale translate is reported (Angular CLI
+  /// `i18nDuplicateTranslation`, default `warning`).
+  final DiagnosticHandlingStrategy duplicateTranslation;
 
   /// Stylesheet preprocessing (Angular CLI `inlineStyleLanguage` and
   /// `stylePreprocessorOptions`); see [StyleOptions.cacheKey].
@@ -102,6 +106,7 @@ class BuildOptions {
         'dirs ${dirs.join('\x00')}',
         'externalRuntimeStyles $externalRuntimeStyles',
         'missingTranslation ${missingTranslation.name}',
+        'duplicateTranslation ${duplicateTranslation.name}',
         for (final MapEntry(key: locale, value: paths) in translations.entries)
           for (final p in paths) 'translation $locale ${_fileFingerprint(resolveTranslationPath(p))}',
         // inlineStyleLanguage, include paths, deprecation options and the
@@ -231,6 +236,7 @@ class Builder {
     final bundles = loadTranslationBundles(
       [for (final l in locales) [for (final p in options.translations[l]!) options.resolveTranslationPath(p)]],
       translationFileLocales: locales,
+      duplicateTranslation: options.duplicateTranslation,
     );
     return [
       for (final b in bundles) CompileTimeTranslator.forBundle(b, missingTranslation: options.missingTranslation),
@@ -1113,25 +1119,4 @@ abstract final class StreamGroupLite {
     );
     return controller.stream;
   }
-}
-
-/// Compiles [entry] (e.g. `web/main.dart`) with dart2js once per locale of
-/// [BuildOptions.translations] into `<outDir>/<locale>/<entry name>.js`, with
-/// `-Dngx.locale=<locale>` so only that locale's inlined translations are kept (Angular CLI
-/// `localize` per-locale output). Returns the exit code of the first failing compilation, else 0.
-Future<int> compileLocales(BuildOptions options, String entry, String outDir, {List<String> extraArgs = const []}) async {
-  final name = entry.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'\.dart$'), '');
-  for (final locale in options.translations.keys) {
-    final out = '$outDir/$locale/$name.js';
-    final args = ['compile', 'js', '-Dngx.locale=$locale', ...extraArgs, '-o', out, entry];
-    stdout.writeln('ngx: dart ${args.join(' ')}');
-    final r = await runTool(Platform.resolvedExecutable, args, workingDirectory: options.root.path);
-    if (r.exitCode != 0) {
-      stderr
-        ..write(r.stdout)
-        ..write(r.stderr);
-      return r.exitCode;
-    }
-  }
-  return 0;
 }

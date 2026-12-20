@@ -14,7 +14,7 @@
 import '../../core/di/injector.dart';
 import '../../localize/localize.dart' show $localize;
 import '../errors.dart';
-import '../locales/en.dart' show localeEn;
+import '../../../locales/en.dart' show localeEn;
 
 // ignore_for_file: constant_identifier_names
 

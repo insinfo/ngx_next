@@ -5,9 +5,10 @@
 // providing `LOCALE_ID`, from which `NgLocalization` is injected.
 import 'package:ngx_next/src/common/i18n/locale_data_api.dart';
 import 'package:ngx_next/src/common/i18n/localization.dart';
-import 'package:ngx_next/src/common/locales/fr.dart';
-import 'package:ngx_next/src/common/locales/ro.dart';
-import 'package:ngx_next/src/common/locales/sr.dart';
+import 'package:ngx_next/locales/fr.dart';
+import 'package:ngx_next/locales/ro.dart';
+import 'package:ngx_next/locales/sr.dart';
+import 'package:ngx_next/locales/zgh.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:test/test.dart';
 
@@ -16,7 +17,7 @@ void main() {
     setUpAll(() {
       registerLocaleData(localeRo);
       registerLocaleData(localeSr);
-      // registerLocaleData(localeZgh): no `zgh` locale data is available in ngx_next.
+      registerLocaleData(localeZgh);
       registerLocaleData(localeFr);
     });
 
@@ -154,7 +155,7 @@ void main() {
         expect(l10n.getPluralCategory(3), 'other');
         expect(l10n.getPluralCategory(5), 'other');
         expect(l10n.getPluralCategory(10), 'other');
-      }, skip: 'no `zgh` locale data is available in ngx_next (lib/src/common/locales)');
+      });
     });
 
     group('getPluralCategory', () {

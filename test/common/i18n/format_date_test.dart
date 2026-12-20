@@ -4,13 +4,13 @@
 // `DateTime(y, m + 1, d, ...)` (1-based month, local time).
 import 'package:ngx_next/src/common/i18n/format_date.dart';
 import 'package:ngx_next/src/common/i18n/locale_data_api.dart';
-import 'package:ngx_next/src/common/locales/ar.dart';
-import 'package:ngx_next/src/common/locales/de.dart';
-import 'package:ngx_next/src/common/locales/en.dart';
-import 'package:ngx_next/src/common/locales/fi.dart';
-import 'package:ngx_next/src/common/locales/hu.dart';
-import 'package:ngx_next/src/common/locales/sr.dart';
-import 'package:ngx_next/src/common/locales/th.dart';
+import 'package:ngx_next/locales/ar.dart';
+import 'package:ngx_next/locales/de.dart';
+import 'package:ngx_next/locales/en.dart';
+import 'package:ngx_next/locales/fi.dart';
+import 'package:ngx_next/locales/hu.dart';
+import 'package:ngx_next/locales/sr.dart';
+import 'package:ngx_next/locales/th.dart';
 import 'package:ngx_next/src/common/util/console.dart';
 import 'package:test/test.dart';
 

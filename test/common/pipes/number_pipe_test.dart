@@ -1,11 +1,11 @@
 // Port of angular/packages/common/test/pipes/number_pipe_spec.ts.
 import 'package:ngx_next/src/common/i18n/locale_data.dart' show registerLocaleData, unregisterAllLocaleData;
-import 'package:ngx_next/src/common/locales/ar.dart';
-import 'package:ngx_next/src/common/locales/da.dart';
-import 'package:ngx_next/src/common/locales/de_at.dart';
-import 'package:ngx_next/src/common/locales/en.dart';
-import 'package:ngx_next/src/common/locales/es_us.dart';
-import 'package:ngx_next/src/common/locales/fr.dart';
+import 'package:ngx_next/locales/ar.dart';
+import 'package:ngx_next/locales/da.dart';
+import 'package:ngx_next/locales/de_at.dart';
+import 'package:ngx_next/locales/en.dart';
+import 'package:ngx_next/locales/es_us.dart';
+import 'package:ngx_next/locales/fr.dart';
 import 'package:ngx_next/src/common/pipes/number_pipe.dart';
 import 'package:ngx_next/src/common/util/console.dart' as console;
 import 'package:test/test.dart';

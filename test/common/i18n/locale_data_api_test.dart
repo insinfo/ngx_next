@@ -1,10 +1,10 @@
 // Port of angular/packages/common/test/i18n/locale_data_api_spec.ts.
 import 'package:ngx_next/src/common/i18n/locale_data_api.dart';
-import 'package:ngx_next/src/common/locales/en.dart';
-import 'package:ngx_next/src/common/locales/en_au.dart';
-import 'package:ngx_next/src/common/locales/fr.dart';
-import 'package:ngx_next/src/common/locales/he.dart';
-import 'package:ngx_next/src/common/locales/zh.dart';
+import 'package:ngx_next/locales/en.dart';
+import 'package:ngx_next/locales/en_au.dart';
+import 'package:ngx_next/locales/fr.dart';
+import 'package:ngx_next/locales/he.dart';
+import 'package:ngx_next/locales/zh.dart';
 import 'package:test/test.dart';
 
 void main() {

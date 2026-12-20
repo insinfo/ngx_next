@@ -21,6 +21,7 @@ import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/check.dart';
 import 'package:ngx_next/src/cli/global_styles.dart' show isGeneratedCss;
 import 'package:ngx_next/src/cli/extract_i18n.dart';
+import 'package:ngx_next/src/cli/localize.dart';
 import 'package:ngx_next/src/cli/migrate.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
@@ -69,13 +70,19 @@ Styles (build, watch; defaults from ngx.json, see README):
   --style-include-path <dir>     Extra Sass load path (relative to the package root);
                                  repeat for more.
 
-i18n (build, watch):
+i18n (build, watch; the locales and their translations can also be those of "i18n"
+and "localize" in ngx.json, see README):
   --translation <locale>=<file>  Inline the translations of <file> (XLIFF 1.2/2.0, XTB,
                                  JSON or ARB) for <locale>; repeat for more files/locales.
                                  Select the locale at compile time with -Dngx.locale=<locale>.
   --missing-translation <error|warning|ignore>  Report missing translations (default: warning).
+  --duplicate-translation <error|warning|ignore>  Report the messages that several
+                                 files of a locale translate (default: warning).
+  --source-locale <locale>       The locale of the messages in the sources; --localize
+                                 compiles the application for it too.
   --localize <entry.dart>        After building, compile <entry.dart> with dart2js once per
-                                 locale into <output-path>/<locale>/ (build only).
+                                 locale into <output-path>/<locale>/, with the data of the
+                                 locale registered (build only).
   --output-path <dir>            Output of --localize (default: build/i18n).
 ''';
 
@@ -140,28 +147,46 @@ Future<void> main(List<String> args) async {
     }
     (translations[t.substring(0, eq)] ??= []).add(t.substring(eq + 1));
   }
-  final missing = _optionValues(args, '--missing-translation');
-  final missingTranslation = DiagnosticHandlingStrategy.values
-      .where((s) => missing.isNotEmpty && s.name == missing.last)
-      .firstOrNull;
-  if (missing.isNotEmpty && missingTranslation == null) {
-    stderr.writeln('ngx: --missing-translation must be error, warning or ignore.');
-    exitCode = 64;
-    return;
+  final strategies = <String, DiagnosticHandlingStrategy>{};
+  for (final name in const ['--missing-translation', '--duplicate-translation']) {
+    final value = _optionValues(args, name).lastOrNull;
+    if (value == null) continue;
+    final strategy = DiagnosticHandlingStrategy.values.asNameMap()[value];
+    if (strategy == null) {
+      stderr.writeln('ngx: $name must be error, warning or ignore.');
+      exitCode = 64;
+      return;
+    }
+    strategies[name] = strategy;
   }
-  final StyleOptionsOrError styles = _styleOptions(root.path, args, defaultConfiguration: command == 'watch' ? 'development' : null);
+  final ProjectOptionsOrError styles =
+      _projectOptions(root.path, args, defaultConfiguration: command == 'watch' ? 'development' : null);
   if (styles.error != null) {
     stderr.writeln('ngx: ${styles.error}');
     exitCode = 64;
     return;
   }
+  final i18n = styles.i18n;
+  final entry = _optionValues(args, '--localize').lastOrNull;
+  // Without a selection, `--localize` is for all the locales, as in the CLI.
+  final localized = i18n.localize.isEmpty && entry != null && i18n.defined ? i18n.all : i18n.localize;
+  final source = _optionValues(args, '--source-locale').lastOrNull;
+  final outputs = {
+    if (source != null) LocaleOutput(source),
+    ...localized.where((o) => source == null || o != i18n.sourceLocale),
+    for (final locale in translations.keys)
+      if (!localized.any((o) => o.locale == locale)) LocaleOutput(locale),
+  }.toList();
   final options = BuildOptions(
     root: root,
     verbose: verbose,
     styles: styles.options,
     extendedDiagnostics: styles.extendedDiagnostics,
-    translations: translations,
-    missingTranslation: missingTranslation ?? DiagnosticHandlingStrategy.warning,
+    translations: {...i18n.translationsOf(localized), ...translations},
+    missingTranslation:
+        strategies['--missing-translation'] ?? i18n.missingTranslation ?? DiagnosticHandlingStrategy.warning,
+    duplicateTranslation:
+        strategies['--duplicate-translation'] ?? i18n.duplicateTranslation ?? DiagnosticHandlingStrategy.warning,
     useCache: !args.contains('--no-cache'),
     // `ngx check` reports the build's diagnostics with the type checker's.
     printDiagnostics: command != 'check',
@@ -172,10 +197,14 @@ Future<void> main(List<String> args) async {
       final stats = Builder(options).build();
       stdout.writeln(stats);
       exitCode = stats.errors > 0 ? 1 : 0;
-      final entry = _optionValues(args, '--localize');
-      if (exitCode == 0 && entry.isNotEmpty) {
-        final out = _optionValues(args, '--output-path');
-        exitCode = await compileLocales(options, entry.last, out.isEmpty ? 'build/i18n' : out.last);
+      if (exitCode == 0 && entry != null) {
+        if (outputs.isEmpty) {
+          stderr.writeln('ngx: --localize needs the locales, in "i18n" of ngx.json or with --translation.');
+          exitCode = 64;
+          return;
+        }
+        exitCode = await compileLocales(
+            options, entry, outputs, _optionValues(args, '--output-path').lastOrNull ?? 'build/i18n');
       }
     case 'check':
       final checkers = _optionValues(args, '--checker');
@@ -266,7 +295,12 @@ Future<void> main(List<String> args) async {
   }
 }
 
-typedef StyleOptionsOrError = ({StyleOptions? options, ExtendedDiagnosticsOptions extendedDiagnostics, String? error});
+typedef ProjectOptionsOrError = ({
+  StyleOptions? options,
+  ExtendedDiagnosticsOptions extendedDiagnostics,
+  I18nSettings i18n,
+  String? error
+});
 
 /// The last of the boolean flags `--<name>` / `--no-<name>`, if any.
 bool? _flag(List<String> args, String name) {
@@ -278,9 +312,9 @@ bool? _flag(List<String> args, String name) {
   return value;
 }
 
-/// Stylesheet options: ngx.json and its configurations (`-c`, else
+/// The options of the project: ngx.json and its configurations (`-c`, else
 /// [defaultConfiguration]) overridden by the command line.
-StyleOptionsOrError _styleOptions(String root, List<String> args, {String? defaultConfiguration}) {
+ProjectOptionsOrError _projectOptions(String root, List<String> args, {String? defaultConfiguration}) {
   final language = _optionValues(args, '--inline-style-language');
   var configurations = parseConfigurations([..._optionValues(args, '-c'), ..._optionValues(args, '--configuration')]);
   if (configurations.isEmpty && defaultConfiguration != null) configurations = [defaultConfiguration];
@@ -293,9 +327,10 @@ StyleOptionsOrError _styleOptions(String root, List<String> args, {String? defau
           optimization: _flag(args, 'optimization'),
           sourceMap: _flag(args, 'source-map')),
       extendedDiagnostics: loadExtendedDiagnostics(root, configurations: configurations),
+      i18n: loadI18nSettings(root, configurations: configurations),
       error: null,
     );
   } on FormatException catch (e) {
-    return (options: null, extendedDiagnostics: const ExtendedDiagnosticsOptions(), error: e.message);
+    return (options: null, extendedDiagnostics: const ExtendedDiagnosticsOptions(), i18n: const I18nSettings(), error: e.message);
   }
 }

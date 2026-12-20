@@ -47,7 +47,7 @@
 //    where `ngx.i18nLocale` is `String.fromEnvironment('ngx.locale')`: compiling with
 //    `-Dngx.locale=fr` folds the selection, so only the French strings are kept (no `$localize`,
 //    no id hashing, no lookup). `$localize.locale` defaults to the same define (plural rules;
-//    the locale data must be registered). `ngx build --localize web/main.dart` then runs
+//    the locale data must be registered, which `--localize` does). `ngx build --localize web/main.dart` then runs
 //    `dart compile js -Dngx.locale=<L>` once per locale into `build/i18n/<L>/` (`--output-path`).
 //    Missing translations follow `missingTranslation` and fall back to the source text;
 //    placeholder mismatches are errors (`BuildStats.translationDiagnostics`).
@@ -60,9 +60,8 @@
 //    TODO(i18n): emit the precomputed message id next to the parts (ngx-only `$localize` entry
 //    point) so that the runtime does not fingerprint the message on first translation.
 //
-// TODO(i18n): build options not ported yet: `sourceLocale`, `duplicateTranslation`,
-// `i18nNormalizeLineEndingsInICUs`; automatic registration of the locale data of each target
-// locale (the Angular CLI imports `@angular/common/locales/global/<L>`).
+// TODO(i18n): the compiler option `i18nNormalizeLineEndingsInICUs` cannot be set in a build, and
+// `ngx serve` does not translate (the Angular CLI serves one locale).
 // =================================================================================================
 
 export 'compile_time_translation.dart';

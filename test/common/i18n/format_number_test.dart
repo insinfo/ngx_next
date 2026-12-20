@@ -1,10 +1,10 @@
 // Port of angular/packages/common/test/i18n/format_number_spec.ts.
 import 'package:ngx_next/src/common/i18n/format_number.dart';
 import 'package:ngx_next/src/common/i18n/locale_data_api.dart';
-import 'package:ngx_next/src/common/locales/ar.dart';
-import 'package:ngx_next/src/common/locales/en.dart';
-import 'package:ngx_next/src/common/locales/es_us.dart';
-import 'package:ngx_next/src/common/locales/fr.dart';
+import 'package:ngx_next/locales/ar.dart';
+import 'package:ngx_next/locales/en.dart';
+import 'package:ngx_next/locales/es_us.dart';
+import 'package:ngx_next/locales/fr.dart';
 import 'package:test/test.dart';
 
 /// Jasmine's `toThrowError(regexp)`.

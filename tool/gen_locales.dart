@@ -1,5 +1,4 @@
-// Generates Dart locale data (lib/src/common/locales/*.dart) from Angular's
-// TypeScript locale data.
+// Generates Dart locale data (lib/locales/*.dart) from Angular's locale data.
 //
 // Angular's locale files are plain array literals plus a small plural
 // function (see angular/packages/common/locales/generate-locales-tool). This
@@ -26,7 +25,11 @@
 //   dart run tool/gen_locales.dart --currencies     # regenerate currencies.dart
 //
 // Options: --angular=<angular repo root> (default ../referencias/angular),
-//          --out=<dir> (default lib/src/common/locales).
+//          --out=<dir> (default lib/locales).
+//
+// lib/locales has every locale of `@angular/common`, generated with:
+//   dart run tool/gen_locales.dart --dir=<unpacked npm package>/locales --all
+import 'dart:convert';
 import 'dart:io';
 
 const List<String> defaultLocales = [
@@ -37,15 +40,15 @@ const List<String> defaultLocales = [
 
 /// English extra data (`@angular/common/locales/extra/en`). The `en` locale
 /// is built into Angular core (`locale_en.ts`), whose extra data is only
-/// produced at build time from CLDR; it is embedded here verbatim.
+/// produced at build time from CLDR.
 const String enExtraSource = '[[["mi","n","in the morning","in the afternoon","in the evening","at night"],'
     '["midnight","noon","in the morning","in the afternoon","in the evening","at night"],u],'
     '[["midnight","noon","morning","afternoon","evening","night"],u,u],'
-    '["00:00","12:00",["06:00","12:00"],["12:00","18:00"],["18:00","21:00"],["21:00","06:00"]]]';
+    '["00:00","12:00",["00:00","12:00"],["12:00","18:00"],["18:00","21:00"],["21:00","24:00"]]]';
 
 void main(List<String> args) {
   var angularRoot = '../referencias/angular';
-  var outDir = 'lib/src/common/locales';
+  var outDir = 'lib/locales';
   String? dir;
   String? file;
   String? extraFile;
@@ -98,6 +101,18 @@ void main(List<String> args) {
     return;
   }
 
+  if (dir != null && all) {
+    final names = [
+      for (final f in Directory(dir).listSync())
+        if (f is File)
+          if (RegExp(r'^([A-Za-z0-9-]+)\.(?:js|mjs)$').firstMatch(f.uri.pathSegments.last) case final m?) m[1]!,
+    ]..sort();
+    for (final id in names) {
+      _write(outDir, _fromDir(dir, id));
+    }
+    return;
+  }
+
   final closure = ClosureBundle.parse(
       File('$angularRoot/packages/common/locales/closure-locale.ts').readAsStringSync());
   if (list) {
@@ -113,7 +128,7 @@ void main(List<String> args) {
       final data = parseStandaloneLocale(
           File('$angularRoot/packages/core/src/i18n/locale_en.ts').readAsStringSync(), 'locale_en.ts');
       final extra = parseExtraArray(parseLiteral(enExtraSource, 'en extra'), 'en extra');
-      src = LocaleSource('en', data, extra, const ['en-US'], 'core/src/i18n/locale_en.ts');
+      src = LocaleSource('en', data, extra, const ['en-US'], 'angular/packages/core/src/i18n/locale_en.ts');
     } else {
       src = closure.get(id);
     }
@@ -134,9 +149,17 @@ LocaleSource _fromDir(String dir, String id) {
     final data = parseStandaloneLocale(f.readAsStringSync(), f.path);
     final ef = File('$dir/extra/$id$ext');
     final extra = ef.existsSync() ? parseStandaloneExtra(ef.readAsStringSync(), ef.path) : null;
-    return LocaleSource(id, data, extra, const [], f.path);
+    return LocaleSource(id, data, extra, const [], '${_packageVersion(dir)}locales/$id.js');
   }
   throw StateError('No locale file for "$id" in $dir');
+}
+
+/// `@angular/common <version> `, for the `locales` folder of that package.
+String _packageVersion(String dir) {
+  final package = File('$dir/../package.json');
+  if (!package.existsSync()) return '';
+  final json = jsonDecode(package.readAsStringSync()) as Map<String, Object?>;
+  return '${json['name']} ${json['version']} ';
 }
 
 void _write(String outDir, LocaleSource src) {
@@ -321,7 +344,7 @@ class ClosureBundle {
         if (_normalize(l) != _normalize(id) && !l.contains('_')) l,
     ];
     return LocaleSource(id, ParsedLocale(id, arr, fn), extra, aliases,
-        'common/locales/closure-locale.ts ($key)');
+        'angular/packages/common/locales/closure-locale.ts ($key)');
   }
 
   Object? _resolve(String name) {
@@ -519,21 +542,24 @@ class LiteralParser {
 
 String emitLocaleFile(LocaleSource src) {
   final p = pascalFor(src.id);
-  final a = src.data.array;
-  if (a.length != 21 && a.length != 20) {
+  var a = src.data.array;
+  if (a.length == 19) {
+    // The locales that CLDR removed (ff-CM, ff-GN and ff-MR) lack the currency
+    // code and the directionality, which shifts the indices in Angular.
+    a = [...a.take(15), null, ...a.skip(15).take(3), 'ltr', a.last];
+  }
+  if (a.length != 21) {
     throw FormatException('Unexpected locale array length ${a.length} for ${src.id}');
   }
-  // Legacy files (e.g. ff-CM) lack the Directionality entry.
-  final legacy = a.length == 20;
-  final dir = legacy ? 'ltr' : a[19];
+  final dir = a[19];
   final plural = PluralTranslator(src.data.plural).translate();
 
   final sb = StringBuffer()
     ..writeln('// THIS CODE IS GENERATED by tool/gen_locales.dart - DO NOT MODIFY.')
-    ..writeln('// Source: angular/packages/${src.origin}')
+    ..writeln('// Source: ${src.origin}')
     ..writeln('// ignore_for_file: prefer_single_quotes, lines_longer_than_80_chars')
-    ..writeln("import '../i18n/locale_data.dart';");
-  if (plural.usesJsHelpers) sb.writeln("import '../util/js.dart';");
+    ..writeln("import '../src/common/i18n/locale_data.dart';");
+  if (plural.usesJsHelpers) sb.writeln("import '../src/common/util/js.dart';");
   sb
     ..writeln()
     ..write(plural.code)

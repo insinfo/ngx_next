@@ -75,7 +75,7 @@ export 'i18n/format_date.dart' show formatDate;
 export 'i18n/format_number.dart' show formatCurrency, formatNumber, formatPercent;
 export 'i18n/locale_data_api.dart';
 export 'i18n/localization.dart' show NgLocaleLocalization, NgLocalization, getPluralCategory, injectNgLocalization;
-export 'locales/en.dart' show localeEn, localeEnExtra;
+export '../../locales/en.dart' show localeEn, localeEnExtra;
 
 // Pipes.
 export 'pipe_transform.dart' show PipeTransform;

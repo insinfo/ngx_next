@@ -314,6 +314,43 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
   `index.html`, which ngx does not produce.
 - Processed stylesheets are cached like compiled ones: a no-op build processes nothing.
 
+### Translations and locales (i18n)
+
+The locales of the project and their translations (XLIFF 1.2 or 2.0, XTB, JSON or ARB, written by translators from
+the messages of `ngx extract-i18n`) are options of `ngx.json`, with the names and values of `angular.json`:
+
+```json
+{
+  "i18n": {
+    "sourceLocale": "pt",
+    "locales": {
+      "fr": "i18n/messages.fr.xlf",
+      "es-419": {"translation": ["i18n/es.xlf", "i18n/es-419.json"], "subPath": "es"}
+    }
+  },
+  "localize": true,
+  "i18nMissingTranslation": "error"
+}
+```
+
+`ngx build --localize web/main.dart` compiles the application with dart2js once per locale, into `build/i18n/pt/`,
+`build/i18n/fr/` and `build/i18n/es/`. Each one only has the translations of its locale, its `LOCALE_ID`, and its locale
+data registered (that of `pt` for `pt-BR`, with a warning, as in the CLI). `"localize": ["fr"]`, for example in a
+configuration, builds some of them. `--translation fr=messages.fr.xlf` does it without a configuration file.
+
+An application that is not built per locale registers the data of the locales it uses. There is a library for each locale
+of `@angular/common/locales`:
+
+```dart
+import 'package:ngx_next/common.dart';
+import 'package:ngx_next/locales/pt.dart';
+
+void main() {
+  registerLocaleData(localePt, 'pt', localePtExtra);
+  bootstrapApplication(AppNgDef, providers: [ValueProvider(LOCALE_ID, 'pt')]);
+}
+```
+
 ### Packages developed together
 
 `ngx serve` also watches the `lib/` of the packages the application depends on by `path:` (and of those of its
@@ -470,7 +507,8 @@ semantics and work next to Angular-style ones. See
 | `lib/src/compiler/dart_scanner/` | Dependency-free Dart declaration scanner (replaces `package:analyzer`) |
 | `lib/src/compiler/ngx/` | Program model, metadata extraction, library emitter |
 | `lib/src/compiler/codegen/` | Template expression translator and view generator |
-| `lib/src/common/` | `@angular/common` port: pipes, directives, i18n locale data |
+| `lib/src/common/` | `@angular/common` port: pipes, directives, i18n |
+| `lib/locales/` | Locale data (CLDR) of every locale of Angular, one library each |
 | `bin/ngx.dart` | The `ngx` CLI |
 | `benchmark/` | Compiler (`ngx build`, `ngc` comparison) and runtime benchmarks, see [benchmark/README.md](benchmark/README.md) |
 
@@ -504,7 +542,7 @@ Done or mostly done:
       (`withExperimentalPlatformNavigation`, `PlatformNavigation`)
 - [x] Dev server, language service and VS Code extension, DevTools
 - [x] i18n in templates: `i18n`/`i18n-<attr>`, ICU messages, runtime (`loadTranslations`) and
-      compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
+      compile-time translation, per-locale builds (`ngx build --localize`)
 - [x] Testing library (`TestBed`, `ComponentFixture`, `DirectiveFixture`, `DebugElement`, `fakeAsync`,
       `DeferBlockFixture`, `RouterTestingHarness`, `overrideComponent`, `overrideProvider`, `waitForAsync`)
 - [x] Event manager plugins (`EventManagerPlugin`, `provideEventManagerPlugins`)

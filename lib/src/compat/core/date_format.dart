@@ -34,11 +34,10 @@ String _resolve(String pattern, String locale) {
     final i = dateSkeletons.indexOf(text);
     if (i < 0) return text;
     final patterns = _patternsOf(locale);
-    // TODO(compat): the patterns of the languages that ngx_next has no locale
-    // data for.
     if (patterns == null) {
       throw ArgumentError.value(text, 'pattern',
-          'The date pipe has no pattern for these fields in the locale "$locale": write it out (for example "dd/MM/yyyy")');
+          'The date pipe has no pattern for these fields in the locale "$locale": write it out (for example "dd/MM/yyyy"), '
+              'or call initializeDateFormatting()');
     }
     return patterns.patterns[i];
   }
@@ -47,10 +46,19 @@ String _resolve(String pattern, String locale) {
   return parts == null ? skeleton(pattern) : '${skeleton(parts[1]!)}, ${skeleton(parts[2]!)}';
 }
 
+Map<String, DatePatterns> _others = const {};
+
+/// Adds the patterns that [formatCompatDate] does not have.
+void addCompatDatePatterns(Map<String, DatePatterns> patterns) {
+  _others = patterns;
+  _resolved.clear();
+}
+
 DatePatterns? _patternsOf(String locale) {
   final parts = locale.replaceAll('-', '_').split('_');
   final language = parts.first.toLowerCase();
-  return (parts.length < 2 ? null : datePatterns['${language}_${parts.last.toUpperCase()}']) ?? datePatterns[language];
+  DatePatterns? find(String name) => datePatterns[name] ?? _others[name];
+  return (parts.length < 2 ? null : find('${language}_${parts.last.toUpperCase()}')) ?? find(language);
 }
 
 /// Formats the field [letter], written [width] times (intl's

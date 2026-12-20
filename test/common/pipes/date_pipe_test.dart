@@ -4,7 +4,7 @@
 // `DateTime(y, m + 1, d, ...)`.
 import 'package:ngx_next/src/common/i18n/locale_data.dart'
     show LOCALE_ID, registerLocaleData, unregisterAllLocaleData;
-import 'package:ngx_next/src/common/locales/en.dart';
+import 'package:ngx_next/locales/en.dart';
 import 'package:ngx_next/src/common/pipes/date_pipe.dart';
 import 'package:ngx_next/src/common/pipes/date_pipe_config.dart';
 import 'package:ngx_next/src/core/di/injector.dart';

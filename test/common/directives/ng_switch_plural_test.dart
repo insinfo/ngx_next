@@ -2,7 +2,7 @@ import 'package:ngx_next/src/common/directives/ng_plural.dart';
 import 'package:ngx_next/src/common/directives/ng_switch.dart';
 import 'package:ngx_next/src/common/errors.dart';
 import 'package:ngx_next/src/common/i18n/locale_data.dart';
-import 'package:ngx_next/src/common/locales/fr.dart';
+import 'package:ngx_next/locales/fr.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/view/view.dart';
 import 'package:test/test.dart';

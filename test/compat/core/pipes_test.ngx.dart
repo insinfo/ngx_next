@@ -8,10 +8,12 @@ library;
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'pipes_test.dart';
 import 'package:ngx_next/common.dart' show LOCALE_ID, registerLocaleData;
+import 'package:ngx_next/compat/date_formatting.dart';
 import 'package:ngx_next/compat/ngdart/angular.dart';
 import 'package:ngx_next/core.dart' as ng show ValueProvider;
-import 'package:ngx_next/src/common/locales/ar.dart';
-import 'package:ngx_next/src/common/locales/pt.dart';
+import 'package:ngx_next/locales/ar.dart';
+import 'package:ngx_next/locales/ko.dart';
+import 'package:ngx_next/locales/pt.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'pipes_test.ngx.dart';
@@ -132,7 +134,7 @@ const PipesCompNgDef = ngx.ComponentDef<PipesComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PipesComp$debugInfo : null,
 );
-const _PipesComp$debugInfo = ngx.ClassDebugInfo(className: 'PipesComp', filePath: 'test/compat/core/pipes_test.dart', lineNumber: 25, properties: _PipesComp$debugProps);
+const _PipesComp$debugInfo = ngx.ClassDebugInfo(className: 'PipesComp', filePath: 'test/compat/core/pipes_test.dart', lineNumber: 27, properties: _PipesComp$debugProps);
 List<ngx.DebugProperty> _PipesComp$debugProps() {
   return [
     ngx.DebugProperty('day', (o) => (o as PipesComp).day),

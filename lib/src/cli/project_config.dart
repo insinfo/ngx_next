@@ -18,6 +18,12 @@
 //       "defaultCategory": "warning",
 //       "checks": {"unusedLetDeclaration": "suppress"}
 //     },
+//     "i18n": {
+//       "sourceLocale": "pt",
+//       "locales": {"fr": "messages.fr.xlf"}
+//     },
+//     "localize": true,
+//     "i18nMissingTranslation": "warning",
 //     "serve": {"port": 4200, "proxyConfig": "proxy.conf.json"},
 //     "configurations": {
 //       "production": {"optimization": true, "sourceMap": false},
@@ -44,6 +50,14 @@
 // a `data-ng-source-location` attribute telling where their template declares
 // them (`<path>@o:<offset>,l:<line>,c:<column>`, 0-based), for tools.
 //
+// `i18n` is the one of an Angular project: `sourceLocale` (a locale, or
+// `{"code", "subPath"}`; `en-US` by default) and `locales`, with the
+// translation files of each one (a path, an array of paths, or
+// `{"translation", "subPath"}`). `baseHref` is accepted and ignored, as ngx
+// writes no index.html. `localize` selects the locales of a build: true for
+// all of them, or an array; `i18nMissingTranslation` and
+// `i18nDuplicateTranslation` are `warning` (the default), `error` or `ignore`.
+//
 // `serve` has options of the CLI's `serve` target: `port`, `host`, `open`,
 // `ssl`, `sslCert`, `sslKey` and `proxyConfig`.
 //
@@ -58,6 +72,8 @@ import 'dart:io';
 
 import '../compiler/ngx/extended_diagnostics.dart';
 import '../compiler/styles/style_options.dart';
+import '../localize/tools/diagnostics.dart' show DiagnosticHandlingStrategy;
+import 'localize.dart' show LocaleOutput;
 
 /// The name of the project configuration file.
 const String projectConfigFile = 'ngx.json';
@@ -176,6 +192,136 @@ ServeSettings loadServeSettings(String root, {List<String> configurations = cons
     proxyConfig: read<String>('proxyConfig', 'a path'),
   );
 }
+
+/// The locales of `ngx.json` (`i18n`), and how a build uses them.
+class I18nSettings {
+  const I18nSettings({
+    this.sourceLocale = const LocaleOutput('en-US'),
+    this.locales = const {},
+    this.localize = const [],
+    this.defined = false,
+    this.missingTranslation,
+    this.duplicateTranslation,
+  });
+
+  /// The locale of the messages in the sources.
+  final LocaleOutput sourceLocale;
+
+  /// The translation files of the other ones.
+  final Map<LocaleOutput, List<String>> locales;
+
+  /// The locales selected by `localize`, in the order of [all].
+  final List<LocaleOutput> localize;
+
+  /// Whether the project has an `i18n` option.
+  final bool defined;
+  final DiagnosticHandlingStrategy? missingTranslation;
+  final DiagnosticHandlingStrategy? duplicateTranslation;
+
+  List<LocaleOutput> get all => [sourceLocale, ...locales.keys];
+
+  /// The translation files of those of [outputs] that have them.
+  Map<String, List<String>> translationsOf(Iterable<LocaleOutput> outputs) => {
+        for (final o in outputs)
+          if (locales[o] case final files? when files.isNotEmpty) o.locale: files,
+      };
+}
+
+/// The i18n options of the package at [root], with the [configurations]
+/// applied in order. Throws a [FormatException] as [loadStyleOptions] does.
+///
+/// Port of `createI18nOptions` of the Angular CLI
+/// (@angular/build/src/utils/i18n-options.ts).
+I18nSettings loadI18nSettings(String root, {List<String> configurations = const []}) {
+  final options = _loadOptions(root, configurations);
+  Never fail(String message) => throw FormatException('$projectConfigFile: $message');
+  DiagnosticHandlingStrategy? strategy(String name) {
+    final value = options[name];
+    if (value == null) return null;
+    return DiagnosticHandlingStrategy.values.asNameMap()[value] ?? fail('"$name" must be warning, error or ignore.');
+  }
+
+  final i18n = options['i18n'];
+  if (i18n != null && i18n is! Map<String, Object?>) fail('"i18n" must be an object.');
+  i18n as Map<String, Object?>?;
+  _keys(i18n ?? const {}, const {'sourceLocale', 'locales'}, 'i18n');
+
+  LocaleOutput output(String locale, Map<String, Object?> value, String what) {
+    if (!_localeId.hasMatch(locale)) fail('"$what" has an invalid locale "$locale".');
+    final subPath = value['subPath'];
+    if (subPath != null && (subPath is! String || !RegExp(r'^[\w-]*$').hasMatch(subPath))) {
+      fail('"$what.subPath" must be a string of letters, numbers, hyphens and underscores.');
+    }
+    if (value['baseHref'] != null) {
+      if (value['baseHref'] is! String) fail('"$what.baseHref" must be a string.');
+      if (subPath != null) fail('"$what" cannot have both "subPath" and "baseHref".');
+    }
+    return LocaleOutput(locale, subPath: subPath as String?);
+  }
+
+  final source = i18n?['sourceLocale'];
+  final LocaleOutput sourceLocale;
+  switch (source) {
+    case null:
+      sourceLocale = const LocaleOutput('en-US');
+    case String():
+      sourceLocale = output(source, const {}, 'i18n.sourceLocale');
+    case Map<String, Object?>():
+      _keys(source, const {'code', 'baseHref', 'subPath'}, 'i18n.sourceLocale');
+      final code = source['code'] ?? 'en-US';
+      if (code is! String) fail('"i18n.sourceLocale.code" must be a string.');
+      sourceLocale = output(code, source, 'i18n.sourceLocale');
+    default:
+      fail('"i18n.sourceLocale" must be a string or an object.');
+  }
+
+  final locales = <LocaleOutput, List<String>>{};
+  final defined = i18n?['locales'];
+  if (defined != null && defined is! Map<String, Object?>) fail('"i18n.locales" must be an object.');
+  for (final MapEntry(key: locale, :value) in (defined as Map<String, Object?>? ?? const {}).entries) {
+    final what = 'i18n.locales.$locale';
+    final object = value is Map<String, Object?> ? value : {'translation': value};
+    _keys(object, const {'translation', 'baseHref', 'subPath'}, what);
+    if (locale == sourceLocale.locale) fail('the locale "$locale" cannot both be the source locale and have translations.');
+    locales[output(locale, object, what)] = switch (object['translation']) {
+      null => const [],
+      final String path => [path],
+      final List<Object?> paths when paths.every((p) => p is String) => paths.cast<String>(),
+      _ => fail('the translation of "$what" must be a path or an array of paths.'),
+    };
+  }
+  final all = [sourceLocale, ...locales.keys];
+  for (final a in all) {
+    for (final b in all) {
+      if (!identical(a, b) && a.subPath == b.subPath) {
+        fail('the locales "${a.locale}" and "${b.locale}" cannot have the same subPath: "${a.subPath}".');
+      }
+    }
+  }
+
+  final localize = options['localize'] ?? false;
+  final Set<Object?> selected;
+  if (localize is bool) {
+    selected = {if (localize) for (final l in all) l.locale};
+  } else if (localize is List<Object?> && localize.every((l) => l is String)) {
+    selected = localize.toSet();
+    for (final l in selected) {
+      if (!all.any((o) => o.locale == l)) fail('the locale "$l" of "localize" is not defined for the project.');
+    }
+  } else {
+    fail('"localize" must be a boolean or an array of locales.');
+  }
+  return I18nSettings(
+    sourceLocale: sourceLocale,
+    locales: locales,
+    localize: [for (final o in all) if (selected.contains(o.locale)) o],
+    defined: i18n != null,
+    missingTranslation: strategy('i18nMissingTranslation'),
+    duplicateTranslation: strategy('i18nDuplicateTranslation'),
+  );
+}
+
+final RegExp _localeId = RegExp(r'^[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*$');
 
 /// The options of the `ngx.json` at [root], if there is one, with the
 /// [configurations] applied.

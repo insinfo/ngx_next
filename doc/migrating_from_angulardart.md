@@ -362,4 +362,7 @@ Each of these gaps is also marked `TODO(compat)` in the sources.
   `yMMMd`), but they format in the locale of `LOCALE_ID` with ngx_next's locale
   data, not in `package:intl`'s `Intl.defaultLocale`. A few names may differ
   from those of your version of `package:intl`. Skeletons are known for the
-  languages that ngx_next has locale data for.
+  most used languages; `initializeDateFormatting()` of
+  `package:ngx_next/compat/date_formatting.dart` adds those of the others, as
+  the function of `package:intl` does. The names come from the locale data,
+  registered with `registerLocaleData` (`package:ngx_next/locales/`).
