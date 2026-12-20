@@ -163,6 +163,10 @@ class CompilationScope {
   /// Per `@defer` block (its template node), the prefixes of the deferred
   /// generated libraries its dependency function loads.
   final Map<Object, List<String>> deferBlockDependencies = {};
+
+  /// [text], a constant expression of the source of [unit], as the generated
+  /// library of the component names it.
+  late final String Function(LibraryNode unit, String text) sourceText;
 }
 
 class GeneratedFile {
@@ -611,7 +615,10 @@ class _LibraryEmitter {
   /// library: declarations of other libraries through prefixed imports of
   /// their declaring libraries, `dart:` names through the `dart:` imports of
   /// [unit]'s library.
-  String _inScopeOf(LibraryNode unit, String text) {
+  ///
+  /// With [keepVisible], the names with the same meaning in the source
+  /// library, whose imports the generated one copies, are left as written.
+  String _inScopeOf(LibraryNode unit, String text, {bool keepVisible = false}) {
     final owner = unit.partOwner ?? unit;
     if (owner.uri == lib.uri) return text;
     final out = StringBuffer();
@@ -664,16 +671,37 @@ class _LibraryEmitter {
           (previous == 0x28 || previous == 0x2C) &&
           next < text.length &&
           text.codeUnitAt(next) == 0x3A;
-      out.write(isLabel ? name : _scopedName(owner, name, prefix) ?? text.substring(i, j));
+      out.write(isLabel ? name : _scopedName(owner, name, prefix, keepVisible: keepVisible) ?? text.substring(i, j));
       previous = 0x61;
       i = j;
     }
     return out.toString();
   }
 
+  /// [text], a constant expression of the source of [unit] (the library of a
+  /// superclass or of a directive), in the scope of the generated library.
+  String _sourceText(LibraryNode unit, String text) => _inScopeOf(unit, text, keepVisible: true);
+
+  /// Whether [name] (imported with [prefix]), which is [decl] in the scope of
+  /// [owner], is the same in the one of [lib].
+  bool _meansTheSameHere(LibraryNode owner, String name, String? prefix, Declaration? decl) {
+    final Declaration? here;
+    try {
+      here = program.resolve(lib, name, prefix: prefix);
+    } on ProgramError {
+      return false;
+    }
+    if (decl != null) return here != null && here.name == decl.name && here.library.uri == decl.library.uri;
+    // dart:core, unless another `dart:` library may declare the name.
+    return here == null &&
+        prefix == null &&
+        !owner.info.directives
+            .any((d) => d.kind == DartDirectiveKind.import && d.prefix == null && d.uri.startsWith('dart:'));
+  }
+
   /// [name] (imported with [prefix]) of [owner]'s scope, as the generated
   /// library names it.
-  String? _scopedName(LibraryNode owner, String name, String? prefix) {
+  String? _scopedName(LibraryNode owner, String name, String? prefix, {bool keepVisible = false}) {
     if (prefix == null && _reservedWords.contains(name)) return null;
     Declaration? decl;
     try {
@@ -681,6 +709,7 @@ class _LibraryEmitter {
     } on ProgramError {
       decl = null;
     }
+    if (keepVisible && _meansTheSameHere(owner, name, prefix, decl)) return null;
     if (decl != null) {
       final declaring = decl.library.partOwner ?? decl.library;
       if (declaring.uri == lib.uri) return name;
@@ -1070,7 +1099,7 @@ class _LibraryEmitter {
     }
     for (final i in m.inputs) {
       if (!i.hasDecoratorTransform) continue;
-      w.line('const ${m.name}${i.transformConstant} = ${i.transformSource};');
+      w.line('const ${m.name}${i.transformConstant} = ${_sourceText(i.transformUnit!, i.transformSource!)};');
       w.line('Object? _${m.name}\$transform\$${i.classPropertyName}(Object? value) => '
           '${m.name}${i.transformConstant}(ngx.typedValue(value));');
     }
@@ -1216,7 +1245,7 @@ class _LibraryEmitter {
   /// Resolves `imports: [...]` of a standalone component into directives
   /// and pipes (Angular's standalone scope reader).
   CompilationScope _resolveScope(ComponentMeta m) {
-    final scope = CompilationScope();
+    final scope = CompilationScope()..sourceText = _sourceText;
     final included = <DirectiveMeta>{m};
     late void Function(LibraryNode unit, ConstExpr e, ConstExpr at) addElement;
 
@@ -1302,7 +1331,14 @@ class _LibraryEmitter {
             NgxDiagnostic(m.sourceUnit, report.offset, report.end, 'Unsupported entry in imports', code: 'NG2012'));
         return;
       }
-      final decl = program.resolve(unit, ref.$2, prefix: ref.$1);
+      final Declaration? decl;
+      try {
+        decl = program.resolve(unit, ref.$2, prefix: ref.$1);
+      } on ProgramError catch (e) {
+        // Imported from two libraries.
+        diagnostics.add(NgxDiagnostic(m.sourceUnit, report.offset, report.end, e.message, code: 'NG2012'));
+        return;
+      }
       if (decl == null) {
         diagnostics.add(NgxDiagnostic(m.sourceUnit, report.offset, report.end,
             "Cannot resolve '${ref.$2}' in imports of ${m.name}",

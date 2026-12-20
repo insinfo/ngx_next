@@ -131,6 +131,17 @@ class NumView<T extends num> {
     } @else {
       <span>else: {{ other.title }}</span>
     }
+    @switch (current) {
+      @case (null) { <span>switch: none</span> }
+      @case (other) { <span>switch: other {{ current.title }}</span> }
+      @default { <span>switch: {{ current.title }}</span> }
+    }
+    @switch (mode) {
+      @default { <span>mode: {{ mode }}</span> }
+      @case ('a') { <span>mode a: {{ mode.length }}</span> }
+      @case ('bb')
+      @case ('cc') { <span>mode b or c: {{ mode.length }}</span> }
+    }
     <b *repeat="tasks; let item; let n = index">{{ n }}={{ item.id }}</b>
     <b *repeat="tasks; let t">{{ t.subtasks.length }}</b>
     <s *repeat="\$any(raw); let x">{{ x.whatever }}</s>
@@ -152,6 +163,7 @@ class AppComponent {
   ];
   Task? current = Task(3, 'current');
   Task? other;
+  String? mode = 'cc';
   Object? anything = Task(4, 'anything');
   final raw = <Object?>[];
   final words = <String>['typed'];
@@ -313,6 +325,14 @@ void main() {
       expect(html, contains('<em>anything</em>'));
       expect(generated, contains('ctx.current!.title'));
       expect(generated, contains('IfTask.ngTemplateGuard_ifTask(declaration._d'));
+    });
+
+    test('@switch narrows its expression in the cases', () {
+      final html = out[1];
+      expect(html, contains('<span>switch: current</span>'));
+      expect(html, contains('<span>mode b or c: 2</span>'));
+      // Only the null case excludes null from `@default`.
+      expect(generated, contains('ngx.str(ctx.mode)'));
     });
 
     test('generic components: typed inputs and outputs, circular references', () {

@@ -549,9 +549,12 @@ class Builder {
   (LibraryOutput, String?, String?, GeneratedSourceMap?) _compile(LibraryNode lib) {
     final result = CompileResult();
     final resources = _program.resourceReads = <String>{};
-    final GeneratedFile? file;
+    GeneratedFile? file;
     try {
       file = _compiler.compileLibrary(lib, result);
+    } on ProgramError catch (e) {
+      // A name imported from two libraries, where it is not reported closer.
+      result.diagnostics.add(NgxDiagnostic(lib, 0, 0, e.message));
     } finally {
       _program.resourceReads = null;
     }

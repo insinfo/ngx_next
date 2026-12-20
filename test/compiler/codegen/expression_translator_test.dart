@@ -210,6 +210,15 @@ void main() {
       expect(truthy('items.length > 0'), isEmpty);
     });
 
+    test('paths non-null in the cases of a @switch', () {
+      final translator = ExpressionTranslator(_Scope());
+      expect(translator.whenEqual(_ast('user?.kind'), _ast("'a'")), {'ctx.user.kind', 'ctx.user'});
+      expect(translator.whenEqual(_ast('user'), _ast('null')), isEmpty);
+      expect(translator.whenEqual(_ast('user'), _ast('other')), isEmpty);
+      expect(translator.whenDifferent(_ast('user'), _ast('null')), {'ctx.user'});
+      expect(translator.whenDifferent(_ast('kind'), _ast("'a'")), isEmpty);
+    });
+
     test('paths non-null where the guard is falsy', () {
       expect(falsy('user == null'), {'ctx.user'});
       expect(falsy('!user'), {'ctx.user'});

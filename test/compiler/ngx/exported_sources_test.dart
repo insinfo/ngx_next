@@ -65,6 +65,34 @@ Object _factory() => Object();
     ]), reason: '${stats.diagnostics}');
   });
 
+  test('a name imported from two libraries is reported', () {
+    const directive = '''
+import 'package:ngx_next/core.dart';
+
+@Directive(selector: '[a]')
+class Dir {}
+''';
+    final dir = setUpPackage({
+      'lib/one.dart': directive,
+      'lib/two.dart': directive,
+      'lib/a.dart': '''
+import 'package:ngx_next/core.dart';
+import 'one.dart';
+import 'two.dart';
+
+@Component(selector: 'a-cmp', template: '', imports: [Dir])
+class A {}
+
+@Component(selector: 'b-cmp', template: '', schemas: [Dir])
+class B {}
+''',
+    });
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final stats = Builder(BuildOptions(root: dir, dirs: const ['lib'], printDiagnostics: false)).build();
+    expect(stats.errors, isPositive);
+    expect(stats.diagnostics.map((d) => d.message), contains(startsWith("'Dir' is imported from both ")));
+  });
+
   test('the imports are copied without their metadata', () {
     // Without a `library` directive, the annotations of the first import are
     // the library's (package:test's `@TestOn`): they do not apply to the

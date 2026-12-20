@@ -3979,9 +3979,6 @@ class _View {
   }
 
   void _switchBlock(t.SwitchBlock n, _Parent parent, String inj) {
-    // TODO(typed-templates): Angular's TCB narrows the switch expression in
-    // each case (`x === case`), e.g. `@case (null)` makes it non-null in the
-    // following cases and `@default`; only `@if` narrows here.
     final anchors = _branchAnchors(parent, [for (final g in n.groups) g.i18n]);
     final anchor = anchors?.first ?? _anchor(parent);
     final c = next('_c');
@@ -3997,12 +3994,34 @@ class _View {
     final viewObjects = <_View>[];
     var defaultIndex = -1;
     var first = true;
+    // Like the `switch` of Angular's type-check block: a case is narrowed by
+    // the expression being equal to one of its values and different from the
+    // preceding ones, `@default` by it being different from all of them.
+    final narrowing = ExpressionTranslator(scope(inj));
+    final different = <String>{};
+    final allDifferent = {
+      for (final g in n.groups)
+        for (final cs in g.cases)
+          if (cs.expression case final value?) ...narrowing.whenDifferent(n.expression, value),
+    };
     for (var i = 0; i < n.groups.length; i++) {
       final g = n.groups[i];
       final view = comp.newView(this, 'Case', _ViewKind.embedded);
       view._inheritInjector(inj);
       views.add(view.typeName);
       viewObjects.add(view);
+      Set<String>? narrowed;
+      for (final cs in g.cases) {
+        final paths = switch (cs.expression) {
+          null => allDifferent,
+          final value => {...different, ...narrowing.whenEqual(n.expression, value)},
+        };
+        narrowed = narrowed?.intersection(paths) ?? paths;
+        if (cs.expression case final value?) different.addAll(narrowing.whenDifferent(n.expression, value));
+      }
+      for (final key in narrowed ?? const <String>{}) {
+        view.narrowings[key] = const _NonNullNarrowing();
+      }
       final conds = <String>[];
       for (final cs in g.cases) {
         final expr = cs.expression;
@@ -4233,7 +4252,7 @@ class _View {
             return;
           }
         }
-        final provided = _providedToken(directives, q.meta.read!);
+        final provided = _providedToken(directives, q.meta.read!, unit: q.meta.unit);
         if (provided != null) results.add(provided);
       }
     }
@@ -4285,7 +4304,7 @@ class _View {
     // (Angular's `locateDirectiveOrProvider`: `@ViewChild(NgForm)` finds a
     // directive providing `NgForm`).
     if (type != null && q.meta.predicate is String) {
-      final provided = _providedToken(directives, q.meta.predicate as String);
+      final provided = _providedToken(directives, q.meta.predicate as String, unit: q.meta.unit);
       if (provided != null) {
         if (q.readName == null) {
           results.add(provided);
@@ -4299,16 +4318,19 @@ class _View {
 
   static final RegExp _stringLiteral = RegExp('''^r?['"]''');
 
-  /// The token with the source [token], with the value [text] if it is a
-  /// string, when one of [directives] provides it in its `providers`.
-  _ProvidedToken? _providedToken(Iterable<ScopeEntry<DirectiveMeta>> directives, String token, {String? text}) {
+  /// The token with the source [token] (of [unit]), with the value [text] if
+  /// it is a string, when one of [directives] provides it in its `providers`.
+  _ProvidedToken? _providedToken(Iterable<ScopeEntry<DirectiveMeta>> directives, String token,
+      {LibraryNode? unit, String? text}) {
     if (text == null && _stringLiteral.hasMatch(token)) text = decodeDartStringLiteral(token, 0, token.length).value;
     final name = _QueryDef.simpleTypeName(token);
     for (final d in directives) {
       final providers = d.meta.providersExpr;
       if (providers == null) continue;
       final multi = _providesToken(d.meta.sourceUnit, providers, name, text, {});
-      if (multi != null) return _ProvidedToken(token, multi: multi);
+      if (multi != null) {
+        return _ProvidedToken(unit == null ? token : comp.scope.sourceText(unit, token), multi: multi);
+      }
     }
     return null;
   }
@@ -4741,7 +4763,8 @@ final class _ProvidedToken {
 
   final bool multi;
 
-  /// Source of the token (the query's type predicate).
+  /// Source of the token (the query's type predicate), in the scope of the
+  /// generated library.
   final String token;
 }
 

@@ -104,6 +104,7 @@ class InputMeta {
     this.required = false,
     this.type,
     this.transformSource,
+    this.transformUnit,
     this.transformInputType,
   });
 
@@ -118,6 +119,10 @@ class InputMeta {
   /// Source text of a `transform:` function, if any.
   final String? transformSource;
 
+  /// The library (or part) [transformSource] is source of: that of the class
+  /// declaring the input, which may be a superclass of another library.
+  final LibraryNode? transformUnit;
+
   /// Write type of an input with transform (`input.withTransform<T, W>`).
   final String? transformInputType;
 
@@ -130,9 +135,6 @@ class InputMeta {
   /// Suffix, after the class name, of the generated constant holding the
   /// `transform:` function: `FooNgTransform$disabled`. The function itself
   /// may only be named in the library of the directive.
-  //
-  // TODO(compiler): the transform of an input inherited from a class of
-  // another library must be in scope in the library of the subclass too.
   String get transformConstant => 'NgTransform\$$classPropertyName';
 }
 
@@ -158,6 +160,7 @@ class HostMeta {
 
 class QueryMeta {
   QueryMeta({
+    required this.unit,
     required this.propertyName,
     required this.predicate,
     required this.first,
@@ -170,6 +173,9 @@ class QueryMeta {
     this.memberType,
   });
 
+  /// The library (or part) of the class declaring the query: the locator and
+  /// the `read` token are source of it.
+  final LibraryNode unit;
   final String propertyName;
 
   /// Declared type of the member a decorator query assigns (field type or
@@ -503,6 +509,7 @@ class DirectiveMeta extends ClassMeta {
         required: i.required,
         type: i.type,
         transformSource: i.transformSource,
+        transformUnit: i.transformUnit,
         transformInputType: i.transformInputType,
       ));
       if (templateGuards[i.bindingPropertyName] case final guard?) m.templateGuards[name] = guard;
@@ -1515,6 +1522,7 @@ class MetadataExtractor {
     final desc = args.named['descendants'];
     final isChildren = callee.endsWith('Children');
     return QueryMeta(
+      unit: lib,
       propertyName: name,
       predicate: predicate,
       first: !isChildren,
@@ -1544,7 +1552,8 @@ class MetadataExtractor {
             kind: isSetter ? InputKind.setter : InputKind.field,
             required: required,
             type: type,
-            transformSource: transform));
+            transformSource: transform,
+            transformUnit: lib));
       } else if (_isFrameworkAnnotation(lib, a, 'Output')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
         final alias = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
@@ -1591,6 +1600,7 @@ class MetadataExtractor {
           final desc = named['descendants'];
           final distinct = named['emitDistinctChangesOnly'];
           final query = QueryMeta(
+            unit: lib,
             propertyName: name,
             predicate: pred is StringLiteral
                 ? pred.value.split(',').map((s) => s.trim()).toList()

@@ -345,14 +345,10 @@ class ExpressionTranslator extends e.AstVisitor {
           return whenTruthy(a.left).intersection(whenTruthy(a.right));
         case '!=':
         case '!==':
-          if (_isNullLiteral(a.right)) _pathAndReceivers(a.left, out);
-          if (_isNullLiteral(a.left)) _pathAndReceivers(a.right, out);
-          return out;
+          return whenDifferent(a.left, a.right);
         case '==':
         case '===':
-          if (_isNonNullLiteral(a.right)) _pathAndReceivers(a.left, out);
-          if (_isNonNullLiteral(a.left)) _pathAndReceivers(a.right, out);
-          return out;
+          return whenEqual(a.left, a.right);
       }
       return out;
     }
@@ -374,11 +370,27 @@ class ExpressionTranslator extends e.AstVisitor {
           return whenFalsy(a.left).intersection(whenFalsy(a.right));
         case '==':
         case '===':
-          if (_isNullLiteral(a.right)) _pathAndReceivers(a.left, out);
-          if (_isNullLiteral(a.left)) _pathAndReceivers(a.right, out);
-          return out;
+          return whenDifferent(a.left, a.right);
       }
     }
+    return out;
+  }
+
+  /// Paths known to be non-null where [left] and [right] are equal: one is a
+  /// non-null literal.
+  Set<String> whenEqual(e.AST left, e.AST right) {
+    final out = <String>{};
+    if (_isNonNullLiteral(right)) _pathAndReceivers(left, out);
+    if (_isNonNullLiteral(left)) _pathAndReceivers(right, out);
+    return out;
+  }
+
+  /// Paths known to be non-null where [left] and [right] are different: one
+  /// is the null literal.
+  Set<String> whenDifferent(e.AST left, e.AST right) {
+    final out = <String>{};
+    if (_isNullLiteral(right)) _pathAndReceivers(left, out);
+    if (_isNullLiteral(left)) _pathAndReceivers(right, out);
     return out;
   }
 
