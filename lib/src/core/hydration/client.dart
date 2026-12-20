@@ -7,6 +7,7 @@
 // (utils.ts), `findMatchingDehydratedView` / `removeDehydratedViews`
 // (views.ts, cleanup.ts) and `processTextNodeMarkersBeforeHydration`.
 import '../debug/debug_registry.dart' as debug;
+import '../render/node_map.dart';
 import '../render/renderer.dart';
 import '../view/control_flow.dart' show ComponentHostView, TemplateRef;
 import '../view/view.dart';
@@ -47,19 +48,13 @@ class ClientHydration implements HydrationHooks {
 
   // Elements claimed by hydration (component hosts are hydrated only if
   // claimed), and the hosts of components.
-  // TODO(hydration): these Expandos (and the ones keyed by anchors and
-  // elements below) are keyed by DOM nodes, which is correct for the server
-  // DOM and dart2js, where a JS node is the same Dart object every time.
-  // Under dart2wasm, package:web wrappers of the same node are not
-  // `identical`, so hydration needs node keys stored on the JS objects
-  // (as `ListenerStash` does with `__jsaction_fns`) to support wasm.
-  final Expando<bool> _claimed = Expando('ngh-claimed');
-  final Expando<bool> _hosts = Expando('ngh-host');
+  late final NodeMap<bool> _claimed = dom.createNodeMap();
+  late final NodeMap<bool> _hosts = dom.createNodeMap();
 
   // Server-rendered containers located by their view, by anchor (comment
   // anchors) or by element (`ViewContainerRef` on elements).
-  final Expando<ContainerSegment> _segments = Expando('ngh-segment');
-  final Expando<ContainerSegment> _elementSegments = Expando('ngh-element-segment');
+  late final NodeMap<ContainerSegment> _segments = dom.createNodeMap();
+  late final NodeMap<ContainerSegment> _elementSegments = dom.createNodeMap();
 
   // The server-rendered views of containers not claimed yet.
   final Expando<List<DehydratedView>> _dehydrated = Expando('ngh-dehydrated');

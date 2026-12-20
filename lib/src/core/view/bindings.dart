@@ -217,7 +217,12 @@ Object? twoWayValue(Object? value) => value is WritableSignal<Object?> ? value()
 /// `strict-casts`. Without a context type `T` is `dynamic`.
 @pragma('vm:prefer-inline')
 @pragma('dart2js:prefer-inline')
-T typedValue<T>(Object? value) => value as T;
+T typedValue<T>(Object? value) {
+  // With dart2wasm, an integer (of JavaScript, e.g. a property of a custom
+  // element) is not a `double`.
+  if (const bool.fromEnvironment('dart.tool.dart2wasm') && value is int && value is! T) return value.toDouble() as T;
+  return value as T;
+}
 
 /// [instance] typed by [factory], the factory that created it (a generic
 /// component's type constructor result): generated views keep the instance

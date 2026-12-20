@@ -3,6 +3,8 @@
 // nodeType, getAttribute...). Implemented by the browser and the server
 // renderers (see `Renderer.hydrationDom`).
 
+import '../render/node_map.dart';
+
 /// Node types (`Node.nodeType`).
 abstract final class DomNodeType {
   static const int element = 1;
@@ -14,6 +16,12 @@ abstract final class DomNodeType {
 /// Node navigation and inspection for hydration.
 abstract class HydrationDom {
   const HydrationDom();
+
+  /// Whether [a] and [b] are the same node (or both null).
+  bool isSameNode(Object? a, Object? b) => identical(a, b);
+
+  /// An empty map keyed by nodes.
+  NodeMap<V> createNodeMap<V extends Object>() => ExpandoNodeMap<V>();
 
   Object? firstChild(Object node);
   Object? nextSibling(Object node);
@@ -56,7 +64,7 @@ abstract class HydrationDom {
       }
       Object? current = node;
       node = null;
-      while (current != null && !identical(current, root)) {
+      while (current != null && !isSameNode(current, root)) {
         final next = nextSibling(current);
         if (next != null) {
           node = next;
@@ -81,7 +89,7 @@ abstract class HydrationDom {
       }
       Object? current = node;
       node = null;
-      while (current != null && !identical(current, root)) {
+      while (current != null && !isSameNode(current, root)) {
         final next = nextSibling(current);
         if (next != null) {
           node = next;

@@ -7,6 +7,8 @@ import 'package:web/web.dart' as web;
 
 import 'platform_location.dart';
 
+import '../util/js_values.dart';
+
 /// [PlatformLocation] encapsulating all of the direct calls to the DOM APIs
 /// (Angular's `BrowserPlatformLocation`).
 ///
@@ -29,7 +31,7 @@ class BrowserPlatformLocation extends PlatformLocation {
   @override
   void Function() onPopState(LocationChangeListener fn) {
     final listener = ((web.PopStateEvent e) {
-      fn(LocationChangeEvent('popstate', e.state.dartify(), hasUAVisualTransition: _hasUAVisualTransition(e)));
+      fn(LocationChangeEvent('popstate', dartOf(e.state), hasUAVisualTransition: _hasUAVisualTransition(e)));
     }).toJS;
     _window.addEventListener('popstate', listener);
     return () => _window.removeEventListener('popstate', listener);
@@ -38,7 +40,7 @@ class BrowserPlatformLocation extends PlatformLocation {
   @override
   void Function() onHashChange(LocationChangeListener fn) {
     final listener = ((web.Event e) {
-      fn(LocationChangeEvent('hashchange', _history.state.dartify()));
+      fn(LocationChangeEvent('hashchange', dartOf(_history.state)));
     }).toJS;
     _window.addEventListener('hashchange', listener);
     return () => _window.removeEventListener('hashchange', listener);
@@ -88,5 +90,5 @@ class BrowserPlatformLocation extends PlatformLocation {
   void historyGo([int relativePosition = 0]) => _history.go(relativePosition);
 
   @override
-  Object? getState() => _history.state.dartify();
+  Object? getState() => dartOf(_history.state);
 }

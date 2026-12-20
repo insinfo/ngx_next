@@ -10,10 +10,12 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../common/util/js_values.dart';
 import '../core/di/injector.dart';
 import '../core/render/renderer.dart' show DomEvent;
 import '../core/view/component_mirror.dart';
 import '../core/view/view.dart';
+import '../platform/browser/node_map.dart';
 import 'component_element_strategy.dart';
 import 'element_strategy.dart';
 import 'utils.dart';
@@ -82,7 +84,7 @@ NgElementConstructor createCustomElement(
   final inputs = reflectComponentType(component).inputs;
   final factory = strategyFactory ?? ComponentNgElementStrategyFactory(component);
   final attributes = {for (final i in inputs) camelToDashCase(i.templateName): i};
-  final states = Expando<_ElementState>('ngElement');
+  final states = createNodeMap<_ElementState>();
 
   _ElementState stateOf(JSObject element) => states[element] ??= _ElementState(null);
 
@@ -157,7 +159,7 @@ Object? defaultInputToDart(JSAny? value) {
   if (value == null) return null;
   if (value.isA<JSBoxedDartObject>()) return (value as JSBoxedDartObject).toDart;
   if (value.typeofEquals('object') && !value.isA<JSArray<JSAny?>>() && !_isPlainObject(value as JSObject)) return value;
-  return value.dartify();
+  return dartOf(value);
 }
 
 /// The JS value of an input read from a custom element, or of an event.

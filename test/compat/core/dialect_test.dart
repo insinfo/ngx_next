@@ -572,7 +572,7 @@ void main() {
     });
 
     test('ElementRef.nativeElement is the host element', () {
-      expect(f.componentInstance.flag!.element.nativeElement, same(querySelector(f.nativeElement, '#flag')));
+      expect(f.componentInstance.flag!.element.nativeElement, equals(querySelector(f.nativeElement, '#flag')));
     });
   });
 

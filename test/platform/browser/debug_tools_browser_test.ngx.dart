@@ -15,6 +15,7 @@ import 'package:ngx_next/src/platform/browser/debug_global_utils.dart' show publ
 import 'package:test/test.dart';
 import 'package:web/web.dart' as web;
 import 'debug_tools_browser_test.ngx.dart';
+import 'package:ngx_next/src/common/util/js_values.dart';
 export 'debug_tools_browser_test.dart';
 
 final class _DebugAppView extends ngx.ComponentView<DebugApp> {
@@ -54,7 +55,7 @@ const DebugAppNgDef = ngx.ComponentDef<DebugApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DebugApp$debugInfo : null,
 );
-const _DebugApp$debugInfo = ngx.ClassDebugInfo(className: 'DebugApp', filePath: 'test/platform/browser/debug_tools_browser_test.dart', lineNumber: 19, properties: _DebugApp$debugProps);
+const _DebugApp$debugInfo = ngx.ClassDebugInfo(className: 'DebugApp', filePath: 'test/platform/browser/debug_tools_browser_test.dart', lineNumber: 21, properties: _DebugApp$debugProps);
 List<ngx.DebugProperty> _DebugApp$debugProps() {
   return [
     ngx.DebugProperty('checks', (o) => (o as DebugApp).checks, write: (o, v) { (o as DebugApp).checks = ngx.typedValue(v); }),

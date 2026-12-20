@@ -4,11 +4,19 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import '../../core/hydration/dom.dart';
+import '../../core/render/node_map.dart';
+import 'node_map.dart' as nodes;
 
 class BrowserHydrationDom extends HydrationDom {
   const BrowserHydrationDom();
 
   static const BrowserHydrationDom instance = BrowserHydrationDom();
+
+  @override
+  bool isSameNode(Object? a, Object? b) => nodes.isSameNode(a, b);
+
+  @override
+  NodeMap<V> createNodeMap<V extends Object>() => nodes.createNodeMap<V>();
 
   @override
   Object? firstChild(Object node) => (node as web.Node).firstChild;

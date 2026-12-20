@@ -1,7 +1,7 @@
 // The ngtest entry point in browsers compiled with dart:html: as in ngtest
 // 5.0.0-dev.3, `NgTestFixture.rootElement` and the host of `NgTestBed` are
 // `dart:html` elements, so tests infer the types they did with ngtest.
-@TestOn('browser')
+@TestOn('browser && !dart2wasm')
 library;
 
 // ignore: deprecated_member_use

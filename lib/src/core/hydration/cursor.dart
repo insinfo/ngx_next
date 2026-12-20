@@ -16,11 +16,7 @@
 // whatever the template's shape. The walk only depends on data both sides
 // have: the DOM (identical once text node markers are processed), the
 // view's serialized data and the nodes located so far.
-//
-// TODO(hydration): nodes are compared with `identical`, which holds for the
-// server DOM and dart2js but not for package:web wrappers under dart2wasm
-// (see the node-keyed Expandos of ClientHydration); compare through
-// HydrationDom to support wasm.
+import '../render/node_map.dart';
 import 'dom.dart';
 import 'interfaces.dart';
 
@@ -62,7 +58,7 @@ class ContainerSegment {
 /// Walks the DOM segment of a view, in the creation order of its nodes.
 class HydrationCursor {
   HydrationCursor(this.dom, this.data,
-      {required this.parent, required this.start, required this.isHost, Set<Object>? projected})
+      {required this.parent, required this.start, required this.isHost, NodeMap<bool>? projected})
       : _projected = projected;
 
   final HydrationDom dom;
@@ -83,7 +79,7 @@ class HydrationCursor {
 
   /// Nodes projected into the view's component (owned by another view):
   /// the walk steps over them.
-  final Set<Object>? _projected;
+  final NodeMap<bool>? _projected;
 
   /// The located (or created) node of each creation index.
   final List<Object?> nodes = [];
@@ -98,7 +94,7 @@ class HydrationCursor {
   Object? _last;
   Object? _override;
   bool _hasOverride = false;
-  Map<Object, int>? _skipAfter;
+  NodeMap<int>? _skipAfter;
 
   int get nextIndex => nodes.length;
 
@@ -194,23 +190,23 @@ class HydrationCursor {
   /// null when [target] is not under the segment (server side).
   String? computePath(Object target) {
     // The closest located ancestor of the target.
-    final located = Set<Object>.identity();
+    final located = dom.createNodeMap<bool>();
     for (final n in nodes) {
-      if (n != null) located.add(n);
+      if (n != null) located[n] = true;
     }
     final chain = <Object>[];
     Object? current = target;
     while (current != null) {
-      if (!identical(current, target) && located.contains(current)) {
+      if (!dom.isSameNode(current, target) && located[current] == true) {
         return '${_indexOfNode(current)}.${_steps(chain.reversed.toList())}';
       }
       final p = dom.parentNode(current);
       final s = start;
-      if (s != null && identical(p, dom.parentNode(s))) {
+      if (s != null && dom.isSameNode(p, dom.parentNode(s))) {
         // At the level of the segment start: count siblings from it.
         var offset = 0;
         Object? n = s;
-        while (n != null && !identical(n, current)) {
+        while (n != null && !dom.isSameNode(n, current)) {
           n = dom.nextSibling(n);
           offset++;
         }
@@ -226,7 +222,7 @@ class HydrationCursor {
 
   int _indexOfNode(Object node) {
     for (var i = nodes.length - 1; i >= 0; i--) {
-      if (identical(nodes[i], node)) return i;
+      if (dom.isSameNode(nodes[i], node)) return i;
     }
     return -1;
   }
@@ -238,7 +234,7 @@ class HydrationCursor {
       b.write(navigationStepFirstChild);
       var index = 0;
       Object? n = dom.firstChild(dom.parentNode(node)!);
-      while (n != null && !identical(n, node)) {
+      while (n != null && !dom.isSameNode(n, node)) {
         n = dom.nextSibling(n);
         index++;
       }
@@ -260,7 +256,7 @@ class HydrationCursor {
       final sibling = _visible(_nextSibling(current));
       if (sibling != null) return sibling;
       final p = dom.parentNode(current);
-      if (p == null || identical(p, parent)) return null;
+      if (p == null || dom.isSameNode(p, parent)) return null;
       current = p;
     }
   }
@@ -269,7 +265,7 @@ class HydrationCursor {
     final projected = _projected;
     if (projected == null) return node;
     var current = node;
-    while (current != null && projected.contains(current)) {
+    while (current != null && projected[current] == true) {
       current = _nextSibling(current);
     }
     return current;
@@ -289,7 +285,7 @@ class HydrationCursor {
   }
 
   void _addSkip(Object node, int count) {
-    final skips = _skipAfter ??= Map.identity();
+    final skips = _skipAfter ??= dom.createNodeMap();
     skips[node] = (skips[node] ?? 0) + count;
   }
 

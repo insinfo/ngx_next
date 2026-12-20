@@ -3,6 +3,7 @@
 import '../defer/defer.dart' show DeferBlock;
 import '../view/boundary.dart' show BoundaryContainer;
 import '../view/control_flow.dart';
+import '../render/node_map.dart';
 import '../view/view.dart';
 import 'dom.dart';
 import 'interfaces.dart';
@@ -46,38 +47,39 @@ ComponentView<Object?>? declaringComponentView(View view) {
 /// the view's DOM segment steps over them (they belong to another view).
 /// [dehydratedViews] gives the server-rendered views of the projected
 /// containers that were not hydrated yet.
-Set<Object>? projectedNodesOf(
+NodeMap<bool>? projectedNodesOf(
     View view, HydrationDom dom, List<DehydratedView>? Function(ViewContainer container) dehydratedViews) {
   final slots = declaringComponentView(view)?.ref.projectableNodes;
   if (slots == null) return null;
-  Set<Object>? set;
+  NodeMap<bool>? nodes;
   for (final slot in slots) {
     for (var item in slot) {
-      final out = set ??= Set<Object>.identity();
+      final out = nodes ??= dom.createNodeMap();
+      void add(Object node) => out[node] = true;
       final container = elementContainerOf(item);
       if (container != null) {
-        out.add(item);
+        add(item);
         item = container;
       }
       if (item is ProjectedBranch) item = item.container;
       if (item is ViewContainer) {
-        out.addAll(collectNativeNodes(item));
+        collectNativeNodes(item).forEach(add);
         final dehydrated = dehydratedViews(item);
         if (dehydrated != null) {
           for (final v in dehydrated) {
             var node = v.firstChild;
             for (var i = 0; i < v.numRootNodes && node != null; i++) {
-              out.add(node);
+              add(node);
               node = dom.nextSibling(node);
             }
           }
         }
       } else {
-        out.addAll(collectNativeNodes(item));
+        collectNativeNodes(item).forEach(add);
       }
     }
   }
-  return set;
+  return nodes;
 }
 
 /// The native root nodes of [view], in DOM order.

@@ -8,6 +8,7 @@ import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
 
 import '../../core/resource/resource.dart' show ResourceAbortController, ResourceAbortSignal;
+import '../util/js_values.dart';
 import 'platform_navigation.dart';
 
 extension type _Navigation._(JSObject _) implements web.EventTarget {
@@ -105,7 +106,7 @@ Object? _infoToDart(JSAny? info) {
       return null;
     }
   }
-  return info.dartify();
+  return dartOf(info);
 }
 
 JSObject _options({
@@ -223,7 +224,7 @@ class BrowserPlatformNavigation extends PlatformNavigation {
   @override
   void Function() onNavigateError(void Function(Object? error) listener, {bool once = false}) =>
       _listen<web.Event>(
-          _navigation, 'navigateerror', (event) => listener((event as JSObject)['error'].dartify()), once);
+          _navigation, 'navigateerror', (event) => listener(dartOf((event as JSObject)['error'])), once);
 
   @override
   void Function() onCurrentEntryChange(void Function(NavigationCurrentEntryChangeEvent event) listener,
@@ -253,7 +254,7 @@ class _BrowserHistoryEntry extends NavigationHistoryEntry {
   bool get sameDocument => _entry.sameDocument;
 
   @override
-  Object? getState() => _entry.getState().dartify();
+  Object? getState() => dartOf(_entry.getState());
 
   @override
   void Function() onDispose(void Function() listener) =>
@@ -305,7 +306,7 @@ class _BrowserDestination extends NavigationDestination {
   bool get sameDocument => _destination.sameDocument;
 
   @override
-  Object? getState() => _destination.getState().dartify();
+  Object? getState() => dartOf(_destination.getState());
 }
 
 class _BrowserEntryChangeEvent extends NavigationCurrentEntryChangeEvent {

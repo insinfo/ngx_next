@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import '../../../common/util/js_values.dart';
 import '../../sha1.dart' as sha1_impl;
 import '../adapter.dart';
 import '../scope.dart';
@@ -20,7 +21,7 @@ import '../scope.dart';
 JSAny? _toJs(Object? value) => value?.jsify();
 
 /// A JS value as Dart values (maps, lists, primitives).
-Object? _toDart(JSAny? value) => value.dartify();
+Object? _toDart(JSAny? value) => dartOf(value);
 
 Future<JSAny?> _jsFuture(Future<Object?> future) => future.then<JSAny?>((_) => null);
 

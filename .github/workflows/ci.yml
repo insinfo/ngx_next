@@ -57,8 +57,12 @@ jobs:
         run: dart test --reporter expanded
 
   browser:
-    name: Test (Chrome)
+    name: Test (Chrome, ${{ matrix.compiler }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [dart2js, dart2wasm]
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
@@ -68,7 +72,7 @@ jobs:
         run: dart pub get
       # The runner's image has Chrome; dart_test.yaml lists the files.
       - name: Run tests (Chrome)
-        run: dart test -P browser --reporter expanded
+        run: dart test -P browser -c ${{ matrix.compiler }} --reporter expanded
 
   cli:
     name: ngx CLI smoke test

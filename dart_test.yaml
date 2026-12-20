@@ -1,7 +1,8 @@
 # Test runner configuration.
 #
 #   dart test                     VM tests (the default platform)
-#   dart test -P browser          the browser tests, in Chrome (headless)
+#   dart test -P browser          the browser tests, in Chrome (headless),
+#                                 also with -c dart2wasm
 #   dart test -t known-bug --run-skipped
 #                                 the failing tests of known, unfixed bugs
 #
@@ -28,6 +29,7 @@ presets:
       - test/common/directives/optimized_image/ng_optimized_image_browser_test.dart
       - test/common/http/browser_backend_test.dart
       - test/common/util/browser_console_test.dart
+      - test/common/util/js_values_browser_test.dart
       # The AngularDart compat layer (and its ngtest port) as apps run it.
       - test/compat
       - test/core/binding_identity_browser_test.dart

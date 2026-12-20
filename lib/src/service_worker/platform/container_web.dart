@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import '../../common/util/js_values.dart';
 import '../container.dart';
 
 /// The browser's `navigator.serviceWorker`, or null if service workers are
@@ -46,7 +47,7 @@ class BrowserSwContainer implements SwContainer {
 
   @override
   void addMessageListener(void Function(Object? data) listener) {
-    final js = ((web.MessageEvent event) => listener(event.data.dartify())).toJS;
+    final js = ((web.MessageEvent event) => listener(dartOf(event.data))).toJS;
     _messageListeners[listener] = js;
     native.addEventListener('message', js);
   }
@@ -127,7 +128,7 @@ class BrowserSwPushSubscription implements SwPushSubscription {
 
   @override
   Map<String, Object?> toJson() =>
-      ((native.callMethod<JSAny?>('toJSON'.toJS).dartify() as Map?) ?? const {}).cast<String, Object?>();
+      ((dartOf(native.callMethod<JSAny?>('toJSON'.toJS)) as Map?) ?? const {}).cast<String, Object?>();
 
   @override
   Future<bool> unsubscribe() async => (await native.unsubscribe().toDart).toDart;

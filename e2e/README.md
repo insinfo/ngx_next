@@ -65,7 +65,7 @@ and the other variants are compared with them.
 | `dart2js-dev` | `dart compile js -O1 --enable-asserts`, which keeps dev-mode checks such as checkNoChanges (NG0100). |
 | `dart2wasm-prod` | `dart compile wasm -O2 -Dngx.prod=true` |
 | `dart2wasm-dev` | `dart compile wasm -O0 --enable-asserts` |
-| `dart2js-ssr` | `bin/server.dart` of the app, as a kernel snapshot, renders every page request with `renderApplication`. The dart2js prod client hydrates the page (`provideClientHydration(withEventReplay())`). |
+| `dart2js-ssr`, `dart2wasm-ssr` | `bin/server.dart` of the app, as a kernel snapshot, renders every page request with `renderApplication`. The prod client hydrates the page (`provideClientHydration(withEventReplay())`). |
 
 The harness runs `ngx build` on each app first. The generated `*.ngx.dart`
 files are not committed.

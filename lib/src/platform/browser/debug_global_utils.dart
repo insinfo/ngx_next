@@ -13,6 +13,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../../common/util/js_values.dart';
 import '../../core/debug/chrome_dev_tools_performance.dart' 
     show enableProfiling, getComponentInstanceDeepLinkId;
 import '../../core/debug/debug.dart';
@@ -282,7 +283,7 @@ Object? fromJsDebugValue(JSAny? value) {
     if (debugNodeAdapter.isNode(o)) return o;
     if (value.typeofEquals('function')) return value;
   }
-  return value.dartify();
+  return dartOf(value);
 }
 
 JSObject _signalProxy(Signal<Object?> signal) {
@@ -316,12 +317,7 @@ JSObject _proxy(Object instance) {
       final write = p.write;
       if (write != null) {
         descriptor['set'] = ((JSAny? v) {
-          // JS has one number type: keep ints ints (dart2wasm dartifies
-          // numbers as doubles).
-          var value = fromJsDebugValue(v);
-          final current = p.read(instance);
-          if (value is double && current is int && value == value.truncateToDouble()) value = value.toInt();
-          write(instance, value);
+          write(instance, fromJsDebugValue(v));
           _applyChangesFor(instance);
         }).toJS;
       }

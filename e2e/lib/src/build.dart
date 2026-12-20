@@ -22,6 +22,7 @@ class Variant {
     Variant(Compiler.dart2wasm, Mode.prod),
     Variant(Compiler.dart2wasm, Mode.dev),
     Variant(Compiler.dart2js, Mode.ssr),
+    Variant(Compiler.dart2wasm, Mode.ssr),
   ];
 
   /// The variant goldens are taken from; the others must match it.

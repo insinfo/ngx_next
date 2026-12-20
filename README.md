@@ -589,8 +589,7 @@ Done or mostly done:
 - [x] `NgOptimizedImage` and its image loaders
 - [x] Compiler and runtime benchmarks ([benchmark/README.md](benchmark/README.md))
 - [x] Non-destructive hydration (`provideClientHydration()`), incremental hydration (`hydrate` triggers of
-      `@defer`), event replay (`withEventReplay()`) and i18n blocks (`withI18nSupport()`); dart2wasm is not
-      supported yet
+      `@defer`), event replay (`withEventReplay()`) and i18n blocks (`withI18nSupport()`)
 - [x] SCSS / Sass / Less component and global stylesheets (Angular CLI importers, `inlineStyleLanguage`,
       `stylePreprocessorOptions`), compiled in process by ports of Dart Sass and less.js
 - [x] Stylesheet minification and source maps (`optimization.styles`, `sourceMap`, `-c production|development`) by

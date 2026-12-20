@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../core/application_ref.dart' show CSP_NONCE;
 import '../../../core/di/injector.dart';
+import '../../util/js_values.dart';
 import '../jsonp.dart';
 import '../request.dart';
 import '../response.dart';
@@ -81,7 +82,7 @@ class BrowserJsonpClientBackend extends JsonpClientBackend {
           callback.toJS,
           ((JSAny? data) {
             target.delete(callback.toJS);
-            body = data?.dartify();
+            body = dartOf(data);
             finished = true;
           }).toJS);
 

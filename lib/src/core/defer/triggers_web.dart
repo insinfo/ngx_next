@@ -7,6 +7,8 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../../platform/browser/node_map.dart';
+import '../render/node_map.dart';
 import '../render/renderer.dart';
 import 'idle_service.dart';
 import 'triggers.dart';
@@ -90,7 +92,7 @@ class _DeferEventEntry {
 class _EventTriggers {
   _EventTriggers(this.events);
   final List<String> events;
-  final Expando<_DeferEventEntry> _entries = Expando<_DeferEventEntry>();
+  final NodeMap<_DeferEventEntry> _entries = createNodeMap();
 
   void Function() add(web.Element trigger, void Function() callback) {
     var entry = _entries[trigger];
@@ -127,7 +129,7 @@ class _ObserverConfig {
   int count = 0;
 }
 
-final Expando<Map<String, _DeferEventEntry>> _viewportTriggers = Expando<Map<String, _DeferEventEntry>>();
+final NodeMap<Map<String, _DeferEventEntry>> _viewportTriggers = createNodeMap();
 final Map<String, _ObserverConfig> _observers = {};
 
 String _observerKey(Map<String, Object?>? options) {

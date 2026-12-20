@@ -15,6 +15,8 @@ import 'package:web/web.dart' as web;
 
 import 'debug_tools_browser_test.ngx.dart';
 
+import 'package:ngx_next/src/common/util/js_values.dart';
+
 @Component(selector: 'debug-app', template: '{{ check() }}')
 class DebugApp {
   int checks = 0;
@@ -29,7 +31,7 @@ JSObject get _ng => globalContext['ng'] as JSObject;
 
 /// The text of a JsonML tree, and `[value]` for the references to objects.
 String render(JSAny? node) {
-  final value = node.dartify();
+  final value = dartOf(node);
   String visit(Object? n) {
     if (n is! List) return '$n';
     if (n.first == 'object') return '[${(n[1] as Map)['object']}]';

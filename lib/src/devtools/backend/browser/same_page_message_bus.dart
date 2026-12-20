@@ -5,6 +5,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../../../common/util/js_values.dart';
 import '../../protocol/message_bus.dart';
 
 /// `init` until the backend is ready, `waiting` (only
@@ -30,7 +31,7 @@ class SamePageMessageBus extends MessageBus {
     return (
       topic: topic != null && topic.typeofEquals('string') ? (topic as JSString).toDart : null,
       source: src != null && src.typeofEquals('string') ? (src as JSString).toDart : null,
-      args: messageArgs(o['args'].dartify()),
+      args: messageArgs(dartOf(o['args'])),
     );
   }
 
