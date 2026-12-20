@@ -37,8 +37,13 @@ extension type NgZone._(core.NgZone _zone) implements core.NgZone {
   /// throwing it.
   void runGuarded(void Function() callback) => _zone.runGuarded<void>(callback);
 
-  /// Whether the zone is running code (not stable).
-  bool get isRunning => !_zone.isStable;
+  /// Whether the zone is running the code of a turn. It is not during change
+  /// detection, which comes after it.
+  bool get isRunning => core.isNgZoneRunning(_zone);
+
+  /// Whether timers of the zone are waiting to run. As in ngdart, periodic
+  /// timers do not count: an application with one is stable for `Testability`.
+  bool get hasPendingMacrotasks => core.hasPendingOneShotTimers(_zone);
 
   /// Fires when the zone starts running code (Angular's `onUnstable`).
   Stream<void> get onTurnStart => _zone.onUnstable;
@@ -72,12 +77,13 @@ extension type NgZone._(core.NgZone _zone) implements core.NgZone {
     return controller.stream;
   }
 
-  /// Runs [callback] once the current turn is done.
+  /// Runs [callback] once the current turn is done, or in a microtask when
+  /// the zone is not [isRunning].
   void runAfterChangesObserved(void Function() callback) {
-    if (_zone.isStable && !_zone.hasPendingMicrotasks) {
-      scheduleMicrotask(callback);
+    if (isRunning) {
+      onTurnDone.first.whenComplete(() => scheduleMicrotask(callback));
     } else {
-      _zone.onStable.first.then((_) => scheduleMicrotask(callback));
+      scheduleMicrotask(callback);
     }
   }
 }

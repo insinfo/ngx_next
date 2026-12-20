@@ -21,7 +21,7 @@ import '../../core/zone/ng_zone_scheduling.dart'
     show PROVIDED_NG_ZONE, ZONE_ONLY_CHANGE_DETECTION, internalProvideZoneChangeDetection, provideZoneChangeDetection;
 import 'application_tokens.dart';
 import 'di.dart';
-import 'linker.dart' show ComponentLoader;
+import 'linker.dart' show ComponentLoader, applicationInjector;
 import 'pipe_locale.dart';
 import 'zone.dart';
 
@@ -57,6 +57,7 @@ Injector createUserInjector(ApplicationRef app, InjectorFactory createInjector) 
   final injector = zone.run(() => createInjector(compatInjector(app.injector)));
   final bridge = app.errorHandler;
   if (bridge is _ExceptionHandlerBridge) bridge.injector = injector;
+  applicationInjector = app.injector;
   applicationLocale = injector.get(LOCALE_ID, null) as String?;
   return injector;
 }

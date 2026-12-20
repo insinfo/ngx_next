@@ -248,6 +248,17 @@ bool isZoneInNgZone(NgZone ngZone, Zone zone) {
   return false;
 }
 
+/// Whether [ngZone] has one-shot timers to run: the macrotasks of ngdart's
+/// `NgZone`, which leaves the periodic timers out.
+bool hasPendingOneShotTimers(NgZone ngZone) => ngZone is _AngularZone
+    ? ngZone._macrotaskCount > ngZone._periodicTimerCount
+    : ngZone.hasPendingMacrotasks;
+
+/// Whether [ngZone] is running the code of a turn (ngdart's
+/// `NgZone.isRunning`): unlike [NgZone.isStable], not while it notifies
+/// [NgZone.onMicrotaskEmpty], which runs change detection.
+bool isNgZoneRunning(NgZone ngZone) => ngZone is _AngularZone ? ngZone._isRunning : !ngZone.isStable;
+
 /// Runs [fn] in [ngZone] as the change detection scheduler's tick: run
 /// coalescing does not delay the stability check of this entry, so the zone
 /// scheduler sees the tick running and does not tick again (Angular passes
@@ -361,11 +372,16 @@ final class _AngularZone implements NgZone {
   int _nesting = 0;
   int _microtaskCount = 0;
   int _macrotaskCount = 0;
+  int _periodicTimerCount = 0;
 
   /// Raw microtask state (`_hasPendingMicrotasks` in Angular).
   bool _hasPendingMicrotasksRaw = false;
   bool _hasPendingMicrotasks = false;
   bool _isStable = true;
+
+  // False from the moment the turn has no code left to run: change detection
+  // and the `onStable` listeners are not part of it.
+  bool _isRunning = false;
   bool _callbackScheduled = false;
   bool _isCheckStableRunning = false;
 
@@ -495,7 +511,7 @@ final class _AngularZone implements NgZone {
 
   Timer _onCreatePeriodicTimer(
       Zone self, ZoneDelegate parent, Zone zone, Duration period, void Function(Timer timer) f) {
-    final task = _MacroTask(this);
+    final task = _MacroTask(this, periodic: true);
     // Pending until cancelled, like `setInterval` under Zone.js.
     task._timer = parent.createPeriodicTimer(zone, period, (_) => f(task));
     return task;
@@ -519,6 +535,7 @@ final class _AngularZone implements NgZone {
     _nesting++;
     if (_isStable) {
       _isStable = false;
+      _isRunning = true;
       onUnstable.emit(null);
     }
   }
@@ -532,6 +549,7 @@ final class _AngularZone implements NgZone {
     if (_nesting == 0 && !_hasPendingMicrotasks && !_isStable && !_emittingStable) {
       try {
         _nesting++;
+        _isRunning = false;
         onMicrotaskEmpty.emit(null);
       } finally {
         _nesting--;
@@ -583,9 +601,12 @@ final class _AngularZone implements NgZone {
 /// A timer scheduled in the Angular zone: a pending macrotask until it fires
 /// (one-shot) or is cancelled.
 final class _MacroTask implements Timer {
-  _MacroTask(this._zone) {
+  _MacroTask(this._zone, {this.periodic = false}) {
     _zone._macrotaskCount++;
+    if (periodic) _zone._periodicTimerCount++;
   }
+
+  final bool periodic;
 
   final _AngularZone _zone;
   late final Timer _timer;
@@ -595,6 +616,7 @@ final class _MacroTask implements Timer {
     if (!_pending) return;
     _pending = false;
     _zone._macrotaskCount--;
+    if (periodic) _zone._periodicTimerCount--;
   }
 
   @override

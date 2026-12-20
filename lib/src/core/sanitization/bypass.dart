@@ -42,26 +42,30 @@ abstract interface class SafeUrl implements SafeValue {}
 abstract interface class SafeResourceUrl implements SafeValue {}
 
 abstract final class _SafeValueImpl implements SafeValue {
-  _SafeValueImpl(this.changingThisBreaksApplicationSecurity);
+  _SafeValueImpl(this.changingThisBreaksApplicationSecurity, {this.prints = false});
 
   final String changingThisBreaksApplicationSecurity;
+
+  /// Whether [toString] returns the value (AngularDart).
+  final bool prints;
 
   BypassType get typeName;
 
   @override
-  String toString() =>
-      'SafeValue must use [property]=binding: $changingThisBreaksApplicationSecurity'
+  String toString() => prints
+      ? changingThisBreaksApplicationSecurity
+      : 'SafeValue must use [property]=binding: $changingThisBreaksApplicationSecurity'
       '${sanitizationDevMode ? ' (see $xssSecurityUrl)' : ''}';
 }
 
 final class _SafeHtmlImpl extends _SafeValueImpl implements SafeHtml {
-  _SafeHtmlImpl(super.value);
+  _SafeHtmlImpl(super.value, {super.prints});
   @override
   BypassType get typeName => BypassType.html;
 }
 
 final class _SafeStyleImpl extends _SafeValueImpl implements SafeStyle {
-  _SafeStyleImpl(super.value);
+  _SafeStyleImpl(super.value, {super.prints});
   @override
   BypassType get typeName => BypassType.style;
 }
@@ -73,13 +77,13 @@ final class _SafeScriptImpl extends _SafeValueImpl implements SafeScript {
 }
 
 final class _SafeUrlImpl extends _SafeValueImpl implements SafeUrl {
-  _SafeUrlImpl(super.value);
+  _SafeUrlImpl(super.value, {super.prints});
   @override
   BypassType get typeName => BypassType.url;
 }
 
 final class _SafeResourceUrlImpl extends _SafeValueImpl implements SafeResourceUrl {
-  _SafeResourceUrlImpl(super.value);
+  _SafeResourceUrlImpl(super.value, {super.prints});
   @override
   BypassType get typeName => BypassType.resourceUrl;
 }
@@ -131,3 +135,10 @@ SafeUrl bypassSanitizationTrustUrl(String trustedUrl) => _SafeUrlImpl(trustedUrl
 /// Mark `url` string as a trusted resource URL.
 SafeResourceUrl bypassSanitizationTrustResourceUrl(String trustedResourceUrl) =>
     _SafeResourceUrlImpl(trustedResourceUrl);
+
+// The trusted values of AngularDart, whose `toString` is the value.
+
+SafeHtml compatSafeHtml(String value) => _SafeHtmlImpl(value, prints: true);
+SafeStyle compatSafeStyle(String value) => _SafeStyleImpl(value, prints: true);
+SafeUrl compatSafeUrl(String value) => _SafeUrlImpl(value, prints: true);
+SafeResourceUrl compatSafeResourceUrl(String value) => _SafeResourceUrlImpl(value, prints: true);

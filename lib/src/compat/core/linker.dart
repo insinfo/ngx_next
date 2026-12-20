@@ -18,6 +18,7 @@
 library;
 
 import '../../core/application_ref.dart' show ApplicationRef;
+import '../../core/di/chained_injector.dart' show ChainedInjector;
 import '../../core/di/injector.dart' as core;
 import '../../core/render/renderer.dart' show Renderer;
 import '../../core/view/control_flow.dart' as core show TemplateRef, TemplateView, ViewContainerRef;
@@ -180,8 +181,12 @@ class ComponentLoader {
 
   /// Creates [component] detached from any view: append
   /// `ref.location` to the document yourself.
-  ComponentRef<T> loadDetached<T extends Object>(ComponentFactory<T> component, {Injector? injector}) =>
-      component.create(injector ?? const Injector.empty());
+  ///
+  /// Without an [injector], it is given the services of the framework only.
+  ComponentRef<T> loadDetached<T extends Object>(ComponentFactory<T> component, {Injector? injector}) {
+    final app = injector == null ? _container?.injector.get<ApplicationRef?>(ApplicationRef, optional: true) : null;
+    return component.create(injector ?? (app == null ? const Injector.empty() : compatInjector(app.injector)));
+  }
 
   /// Creates [component] next to the element of the injecting directive.
   ComponentRef<T> loadNextTo<T extends Object>(ComponentFactory<T> component, {Injector? injector}) {
@@ -236,12 +241,19 @@ void updateComponent<C>(core.ComponentRef<C> ref, void Function(C instance) run)
   }
 }
 
+/// The injector of the framework's services of the last AngularDart
+/// application started, for the components created with an injector that has
+/// no parent (`Injector.empty()`, `Injector.map({...})`): in ngdart, views
+/// do not get those services from their injector.
+core.Injector? applicationInjector;
+
 /// Creates the component of [factory] detached from any view, with
 /// [injector] as parent injector (ngdart `ComponentFactory.create`). The
 /// component's view is attached to the application, so application ticks
 /// check it, until it is destroyed.
 ComponentRef<T> createDetachedComponent<T extends Object>(
     ComponentFactory<T> factory, core.Injector injector, List<List<Object>>? projectableNodes) {
+  injector = _withFrameworkServices(injector);
   final (ref, rootView) = createUnattachedComponent(factory, injector, projectableNodes);
   final app = injector.get<ApplicationRef?>(ApplicationRef, optional: true);
   if (app != null) {
@@ -249,6 +261,13 @@ ComponentRef<T> createDetachedComponent<T extends Object>(
     ref.onDestroy(() => app.detachView(rootView));
   }
   return ref;
+}
+
+core.Injector _withFrameworkServices(core.Injector injector) {
+  final app = applicationInjector;
+  return app == null || injector.get<Renderer?>(Renderer, optional: true) != null
+      ? injector
+      : ChainedInjector(injector, app);
 }
 
 /// Creates the component of [factory] like [createDetachedComponent], without

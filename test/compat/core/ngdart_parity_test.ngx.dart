@@ -9,6 +9,8 @@ import 'package:ngx_next/runtime.dart' as ngx;
 import 'ngdart_parity_test.dart';
 import 'dart:async';
 import 'package:ngx_next/compat/ngdart/angular.dart';
+import 'package:ngx_next/compat/ngdart/security.dart';
+import 'package:ngx_next/compat/ngtest/angular_test.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'ngdart_parity_test.ngx.dart';
@@ -21,6 +23,7 @@ import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx4;
 import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx5;
 import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx6;
 import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx7;
+import 'package:ngx_next/src/compat/core/safe_inner_html.ngx.dart' as _ngx8;
 import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;
 export 'ngdart_parity_test.dart';
 
@@ -32,7 +35,7 @@ const ListOrderNgDef = ngx.DirectiveDef<ListOrder>(
   providers: _ListOrder$providers,
   debugInfo: ngx.ngDevModeEnabled ? _ListOrder$debugInfo : null,
 );
-const _ListOrder$debugInfo = ngx.ClassDebugInfo(className: 'ListOrder', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 18, properties: _ListOrder$debugProps);
+const _ListOrder$debugInfo = ngx.ClassDebugInfo(className: 'ListOrder', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 20, properties: _ListOrder$debugProps);
 List<ngx.DebugProperty> _ListOrder$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as ListOrder).value),
@@ -83,7 +86,7 @@ const ListOrderCompNgDef = ngx.ComponentDef<ListOrderComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ListOrderComp$debugInfo : null,
 );
-const _ListOrderComp$debugInfo = ngx.ClassDebugInfo(className: 'ListOrderComp', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 25, properties: _ListOrderComp$debugProps);
+const _ListOrderComp$debugInfo = ngx.ClassDebugInfo(className: 'ListOrderComp', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 27, properties: _ListOrderComp$debugProps);
 List<ngx.DebugProperty> _ListOrderComp$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as ListOrderComp).dir, write: (o, v) { (o as ListOrderComp).dir = ngx.typedValue(v); }),
@@ -206,7 +209,7 @@ const EqualSwitchNgDef = ngx.ComponentDef<EqualSwitch>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EqualSwitch$debugInfo : null,
 );
-const _EqualSwitch$debugInfo = ngx.ClassDebugInfo(className: 'EqualSwitch', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 58, properties: _EqualSwitch$debugProps);
+const _EqualSwitch$debugInfo = ngx.ClassDebugInfo(className: 'EqualSwitch', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 60, properties: _EqualSwitch$debugProps);
 List<ngx.DebugProperty> _EqualSwitch$debugProps() {
   return [
     ngx.DebugProperty('one', (o) => (o as EqualSwitch).one, write: (o, v) { (o as EqualSwitch).one = ngx.typedValue(v); }),
@@ -252,11 +255,85 @@ const StreamErrorsNgDef = ngx.ComponentDef<StreamErrors>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StreamErrors$debugInfo : null,
 );
-const _StreamErrors$debugInfo = ngx.ClassDebugInfo(className: 'StreamErrors', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 66, properties: _StreamErrors$debugProps);
+const _StreamErrors$debugInfo = ngx.ClassDebugInfo(className: 'StreamErrors', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 68, properties: _StreamErrors$debugProps);
 List<ngx.DebugProperty> _StreamErrors$debugProps() {
   return [
     ngx.DebugProperty('controller', (o) => (o as StreamErrors).controller),
     ngx.DebugProperty('stream', (o) => (o as StreamErrors).stream),
+  ];
+}
+
+final class _DetachedCompView extends ngx.ComponentView<DetachedComp> with ngxc.ViewCrashDetection {
+  _DetachedCompView(super.ref);
+
+  late final Object _t0;
+  Object? _b1;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _t0 = appendText(nr, host, '');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v2 = ngx.str(ctx.text);
+    if (ngxc.bindingUpdated(_b1, v2)) {
+      r.setValue(_t0, v2);
+      _b1 = v2;
+    }
+  }
+}
+
+DetachedComp _DetachedComp$factory() => (() => DetachedComp(ngxc.multiValue(word, ngx.inject(word, optional: true))))();
+const DetachedCompNgDef = ngx.ComponentDef<DetachedComp>(
+  type: DetachedComp,
+  selector: 'detached-comp',
+  factory: _DetachedComp$factory,
+  template: _DetachedCompView.new,
+  id: 'c1853745837',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _DetachedComp$debugInfo : null,
+);
+const _DetachedComp$debugInfo = ngx.ClassDebugInfo(className: 'DetachedComp', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 78, properties: _DetachedComp$debugProps);
+List<ngx.DebugProperty> _DetachedComp$debugProps() {
+  return [
+    ngx.DebugProperty('text', (o) => (o as DetachedComp).text),
+  ];
+}
+
+final class _LoaderCompView extends ngx.ComponentView<LoaderComp> with ngxc.ViewCrashDetection {
+  _LoaderCompView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+  }
+}
+
+LoaderComp _LoaderComp$factory() => (() => LoaderComp(ngxc.ComponentLoader.forContainer(ngx.inject(ngx.ViewContainerRef))))();
+const LoaderCompNgDef = ngx.ComponentDef<LoaderComp>(
+  type: LoaderComp,
+  selector: 'loader-comp',
+  factory: _LoaderComp$factory,
+  template: _LoaderCompView.new,
+  id: 'c1924449504',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _LoaderComp$debugInfo : null,
+);
+const _LoaderComp$debugInfo = ngx.ClassDebugInfo(className: 'LoaderComp', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 85, properties: _LoaderComp$debugProps);
+List<ngx.DebugProperty> _LoaderComp$debugProps() {
+  return [
+    ngx.DebugProperty('loader', (o) => (o as LoaderComp).loader),
   ];
 }
 
@@ -268,6 +345,12 @@ const EqualSwitchNgFactory = ngxc.ComponentFactory<EqualSwitch>(EqualSwitchNgDef
 
 /// The AngularDart factory of [StreamErrors].
 const StreamErrorsNgFactory = ngxc.ComponentFactory<StreamErrors>(StreamErrorsNgDef);
+
+/// The AngularDart factory of [DetachedComp].
+const DetachedCompNgFactory = ngxc.ComponentFactory<DetachedComp>(DetachedCompNgDef);
+
+/// The AngularDart factory of [LoaderComp].
+const LoaderCompNgFactory = ngxc.ComponentFactory<LoaderComp>(LoaderCompNgDef);
 
 /// The injector of `@GenerateInjector` [modulesFirst].
 ngxc.Injector modulesFirst$Injector(ngxc.Injector parent) {
@@ -287,4 +370,5 @@ void ngxInit() {
   _ngxInitialized = true;
   _ngx3.ngxInit();
   _ngx5.ngxInit();
+  _ngx8.ngxInit();
 }
