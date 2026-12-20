@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../cli/watch_tree.dart';
 import '../language_service/api.dart';
 import 'diagnostic_publisher.dart';
 import 'handlers/code_actions.dart';
@@ -41,6 +42,16 @@ abstract final class FileChangeType {
 /// by `ngx serve` and `ngx check` (see `recordedTypeDiagnostics`).
 bool _isTypeDiagnostics(String path) =>
     basename(path) == 'type_diagnostics.json' && basename(dirname(path)) == 'ngx';
+
+/// Whether the directory [path] has no file this server watches: hidden ones,
+/// and those of `.dart_tool` but `ngx` ([_isTypeDiagnostics]).
+bool _isUnwatchedDirectory(String path) {
+  final name = basename(path);
+  final parent = dirname(path);
+  if (basename(parent) == '.dart_tool') return name != 'ngx';
+  if (basename(dirname(parent)) == '.dart_tool') return true;
+  return name.startsWith('.') && name != '.dart_tool' || name == 'node_modules';
+}
 
 bool _isPackageConfiguration(String path) {
   final name = basename(path);
@@ -563,11 +574,9 @@ class NgxLanguageServer {
       return;
     }
     try {
-      // TODO(ngx): recursive watching is unavailable on some platforms (Linux
-      // inotify is per directory); a per-directory watcher tree would be
-      // needed there. Clients with dynamic watcher registration (VS Code)
-      // never take this path.
-      _serverWatchers[project.root] = Directory(project.root).watch(recursive: true).listen(
+      // Clients with dynamic watcher registration (VS Code) never take this
+      // path.
+      _serverWatchers[project.root] = watchTree(project.root, skip: _isUnwatchedDirectory).listen(
             (event) => _onFilesChanged(_toChanges(event)),
             onError: (Object e) => _logger.warn('File watcher for ${project.root} failed: $e'),
           );

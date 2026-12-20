@@ -3,14 +3,20 @@ import 'dart:async';
 import 'dart:io';
 
 import '../paths.dart';
+import '../watch_tree.dart';
 
-/// Watches [dirs] recursively and emits batches of changed absolute paths
-/// (normalized, see [normalizePath]) after [debounce] of quiet. Generated `*.ngx.dart` files, hidden files and
-/// directories, and editor temporaries are ignored.
+/// Watches [dirs] and [dependencyDirs] recursively and emits batches of changed
+/// absolute paths (normalized, see [normalizePath]) after [debounce] of quiet.
+/// Hidden files and directories and editor temporaries are ignored, and so are
+/// the generated `*.ngx.dart` files of [dirs], which the dev server writes.
 class SourceWatcher {
-  SourceWatcher(this.dirs, {this.debounce = const Duration(milliseconds: 40)});
+  SourceWatcher(this.dirs, {this.dependencyDirs = const [], this.debounce = const Duration(milliseconds: 40)});
 
   final List<String> dirs;
+
+  /// The `lib/` directories of other packages, whose generated files are
+  /// written by their own `ngx build` or `ngx watch`.
+  final List<String> dependencyDirs;
   final Duration debounce;
   final StreamController<Set<String>> _changes = StreamController<Set<String>>.broadcast();
   final List<StreamSubscription<FileSystemEvent>> _subs = [];
@@ -20,22 +26,24 @@ class SourceWatcher {
   Stream<Set<String>> get changes => _changes.stream;
 
   void start() {
-    for (final d in dirs) {
+    for (final (d, generated) in [for (final d in dirs) (d, false), for (final d in dependencyDirs) (d, true)]) {
       final dir = Directory(d);
       if (!dir.existsSync()) continue;
       final root = normalizePath(dir.absolute.path);
-      _subs.add(dir.watch(recursive: true).listen((e) => _onEvent(e.path, root, e.isDirectory),
+      _subs.add(watchTree(root, skip: _isHidden).listen(
+          (e) => _onEvent(e, root, generated: generated),
           onError: (Object e) => stderr.writeln('ngx serve: watcher error on $d: $e')));
     }
   }
 
   /// Whether a change to [path] (relative to a watched directory; `/`
-  /// separators, or also `\` on Windows) is relevant to the dev server.
-  static bool isRelevant(String path, {bool? windows}) {
+  /// separators, or also `\` on Windows) is relevant to the dev server;
+  /// [generated]: those to the `*.ngx.dart` files too.
+  static bool isRelevant(String path, {bool? windows, bool generated = false}) {
     final segments = path.split((windows ?? Platform.isWindows) ? RegExp(r'[\\/]') : RegExp('/'));
     final name = segments.last;
     if (name.isEmpty || name.startsWith('.')) return false;
-    if (name.endsWith('.ngx.dart')) return false;
+    if (!generated && name.endsWith('.ngx.dart')) return false;
     if (name.endsWith('~') || name.endsWith('.swp') || name.endsWith('.swx') || name.endsWith('.tmp')) return false;
     if (name == '4913') return false; // Vim's write probe.
     // Hidden directories (.dart_tool, .git).
@@ -45,13 +53,18 @@ class SourceWatcher {
     return true;
   }
 
-  void _onEvent(String path, String root, bool isDirectory) {
-    if (isDirectory) return;
+  static bool _isHidden(String path) => toPosixPath(path).split('/').last.startsWith('.');
+
+  void _onEvent(FileSystemEvent event, String root, {required bool generated}) {
+    if (event.isDirectory) return;
     // Event paths are the watched path joined with the OS spelling of the
     // file name (backslashes on Windows): normalize to one spelling.
-    final p = normalizePath(path);
-    if (!isRelevant(relativePathWithin(p, root) ?? p)) return;
-    _pending.add(p);
+    final paths = {
+      for (final path in pathsOf(event).map(normalizePath))
+        if (isRelevant(relativePathWithin(path, root) ?? path, generated: generated)) path,
+    };
+    if (paths.isEmpty) return;
+    _pending.addAll(paths);
     _timer?.cancel();
     _timer = Timer(debounce, _flush);
   }

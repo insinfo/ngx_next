@@ -30,10 +30,6 @@ import 'stylesheets.dart';
 import 'watcher.dart';
 import 'web_compiler.dart';
 
-// TODO(serve): watch path dependencies outside the package root (e.g.
-// ngx_next itself when developing it next to an app); only lib/, web/ and
-// bin/ of the root package are watched.
-
 /// Paths are normalized ([normalizePath]): platform separators, no `.`
 /// segments, so they compare equal to the paths the file watcher reports.
 class ServeConfig {
@@ -45,13 +41,15 @@ class ServeConfig {
     this.port = 4200,
     this.securityContext,
     List<String>? watchDirs,
+    List<String> dependencyDirs = const [],
     this.debounce = const Duration(milliseconds: 40),
   })  : root = normalizePath(root),
         webDir = normalizePath(webDir),
         entry = normalizePath(entry),
         watchDirs = [
           for (final d in watchDirs ?? [joinPath(root, 'lib'), webDir, joinPath(root, 'bin')]) normalizePath(d),
-        ];
+        ],
+        dependencyDirs = [for (final d in dependencyDirs) normalizePath(d)];
 
   /// Absolute, symlink-resolved package root.
   final String root;
@@ -70,6 +68,11 @@ class ServeConfig {
   final SecurityContext? securityContext;
   String get scheme => securityContext == null ? 'http' : 'https';
   final List<String> watchDirs;
+
+  /// The `lib/` directories of the packages this one depends on by path. Their
+  /// changes recompile the app; their components are compiled by an `ngx watch`
+  /// of their own.
+  final List<String> dependencyDirs;
   final Duration debounce;
 }
 
@@ -185,7 +188,7 @@ class DevServer {
       gate.complete();
     }
     if (watch) {
-      final w = _watcher = SourceWatcher(config.watchDirs, debounce: config.debounce);
+      final w = _watcher = SourceWatcher(config.watchDirs, dependencyDirs: config.dependencyDirs, debounce: config.debounce);
       w.changes.listen(onChanges);
       w.start();
     }
@@ -246,7 +249,7 @@ class DevServer {
         if (p.endsWith('.css'))
           if (relativePathWithin(p, config.webDir) case final rel? when rel.isNotEmpty) rel,
     ];
-    final swapped = {for (final rel in css) '/${rel.replaceAll(r'\\', '/')}', ...stylesheets.onChanges(paths)};
+    final swapped = {for (final rel in css) '/$rel', ...stylesheets.onChanges(paths)};
     for (final urlPath in swapped) {
       _hub.broadcast('css', {'path': urlPath, 'version': ++_cssVersion});
       logger.info('ngx serve: hot-swapped $urlPath');

@@ -313,6 +313,12 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
   `index.html`, which ngx does not produce.
 - Processed stylesheets are cached like compiled ones: a no-op build processes nothing.
 
+### Packages developed together
+
+`ngx serve` also watches the `lib/` of the packages the application depends on by `path:` (and of those of its
+workspace), and recompiles the application when they change. It builds the components of the application only: run
+`ngx watch` in a library with components, whose `.ngx.dart` files are then picked up as it writes them.
+
 ### Development with DartForge (experimental)
 
 `ngx serve --compiler dartforge` compiles the application with [DartForge](https://github.com/insinfo/dartforge), a

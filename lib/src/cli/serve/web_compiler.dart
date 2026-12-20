@@ -135,22 +135,38 @@ abstract class WebCompiler {
 /// Minimal reader of `.dart_tool/package_config.json` (no dependency on
 /// package:package_config).
 class PackageConfig {
-  PackageConfig._(this.packages);
+  PackageConfig._(this.packages, this.localPackages);
 
   /// Package name to its absolute, normalized `lib/` directory (package
   /// URI root).
   final Map<String, String> packages;
 
+  /// The names of the packages developed on this machine: the root package,
+  /// its `path:` dependencies and the members of its workspace.
+  final Set<String> localPackages;
+
   static PackageConfig load(File file) {
     final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
     final base = file.absolute.uri;
     final map = <String, String>{};
+    final local = <String>{};
+    // Where pub downloads packages (hosted and git ones), and Flutter's SDK
+    // packages; pub writes the locations since Dart 3.6.
+    final shared = [
+      for (final key in const ['pubCache', 'flutterRoot'])
+        if (json[key] case final String uri) normalizePath(base.resolve(uri).toFilePath()),
+    ];
     for (final p in (json['packages'] as List).cast<Map<String, Object?>>()) {
-      final root = base.resolve(_dir(p['rootUri'] as String));
+      final rootUri = Uri.parse(_dir(p['rootUri'] as String));
+      final root = base.resolveUri(rootUri);
+      // Pub writes the packages of its cache with absolute URIs.
+      final isLocal = !rootUri.isAbsolute ||
+          shared.isNotEmpty && !shared.any((dir) => isWithinPath(root.toFilePath(), dir));
+      if (isLocal) local.add(p['name'] as String);
       final lib = root.resolve(_dir((p['packageUri'] as String?) ?? 'lib/'));
       map[p['name'] as String] = normalizePath(lib.toFilePath());
     }
-    return PackageConfig._(map);
+    return PackageConfig._(map, local);
   }
 
   static String _dir(String s) => s.endsWith('/') ? s : '$s/';

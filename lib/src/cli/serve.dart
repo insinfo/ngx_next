@@ -107,6 +107,13 @@ Future<int> runServe(List<String> args) async {
   final ssr = ssrEntry == null
       ? null
       : SsrProcess(entry: ssrEntry, root: root, dartExecutable: sdk.vm, packagesFile: packagesFile);
+  final watchDirs = {
+    joinPath(root, 'lib'),
+    webDir,
+    joinPath(root, 'bin'),
+    if (ssrEntry != null) normalizePath(File(ssrEntry).parent.path),
+  }.toList();
+  final packages = PackageConfig.load(File(packagesFile));
   final server = DevServer(
     config: ServeConfig(
       root: root,
@@ -115,12 +122,11 @@ Future<int> runServe(List<String> args) async {
       host: host,
       port: port,
       securityContext: securityContext,
-      watchDirs: {
-        joinPath(root, 'lib'),
-        webDir,
-        joinPath(root, 'bin'),
-        if (ssrEntry != null) normalizePath(File(ssrEntry).parent.path),
-      }.toList(),
+      watchDirs: watchDirs,
+      dependencyDirs: [
+        for (final name in packages.localPackages)
+          if (!watchDirs.any((dir) => isWithinPath(packages.packages[name]!, dir))) packages.packages[name]!,
+      ],
     ),
     buildStep: buildStep,
     compiler: compiler,

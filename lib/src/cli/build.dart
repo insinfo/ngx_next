@@ -22,6 +22,7 @@ import 'hot_update.dart';
 import 'paths.dart';
 import 'serve/processes.dart';
 import 'template_maps.dart';
+import 'watch_tree.dart';
 
 /// The options of a build.
 ///
@@ -1024,6 +1025,8 @@ class Builder {
     return true;
   }
 
+  static const List<String> _watchedExtensions = ['.dart', '.html', '.css', '.scss', '.sass'];
+
   /// Rebuilds on file changes until the returned subscription is cancelled.
   ///
   /// The rebuilds write the template maps, but `ngx watch` runs no Dart
@@ -1040,20 +1043,16 @@ class Builder {
     final streams = [
       for (final d in options.dirs)
         if (Directory(joinPath(options.root.path, d)).existsSync())
-          Directory(joinPath(options.root.path, d)).watch(recursive: true),
+          watchTree(joinPath(options.root.path, d)),
     ];
     final merged = StreamGroupLite.merge(streams);
     return merged.listen((event) {
-      final path = event.path;
-      if (path.endsWith('.ngx.dart')) return;
-      if (!(path.endsWith('.dart') ||
-          path.endsWith('.html') ||
-          path.endsWith('.css') ||
-          path.endsWith('.scss') ||
-          path.endsWith('.sass'))) {
-        return;
-      }
-      pending.add(path);
+      final paths = [
+        for (final path in pathsOf(event))
+          if (!path.endsWith('.ngx.dart') && _watchedExtensions.any(path.endsWith)) path,
+      ];
+      if (paths.isEmpty) return;
+      pending.addAll(paths);
       debounce?.cancel();
       debounce = Timer(const Duration(milliseconds: 50), () {
         final changed = Set<String>.of(pending);
