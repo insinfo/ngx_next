@@ -1,6 +1,6 @@
 // End-to-end: Sass component and global stylesheets compiled by the ngx
 // builder (Angular CLI parity): `.scss` / `.sass` style URLs with partials,
-// `@use ... with`, Dart `package:` and node_modules modules, url() rebasing,
+// `@use ... with`, Dart `package:` and node_modules modules, url() resources,
 // inline styles in `inlineStyleLanguage`, template `<style>`s, the
 // sass_builder `.css` rule, encapsulation of the compiled CSS, global
 // `web/*.scss` stylesheets, and errors / warnings at their positions.
@@ -63,6 +63,7 @@ Map<String, String> _files() => {
       'lib/app.dart': _app,
       'lib/shared/_vars.scss': r'$primary: blue !default; $gap: 4px;',
       'lib/shared/_mixins.scss': '@mixin icon { background: url(img/icon.png); }\n',
+      'lib/shared/img/icon.png': 'png',
       'lib/theme/_colors.scss': r'$accent: purple;',
       'lib/app.scss': r'''
 @use 'shared/vars' with ($primary: red);
@@ -110,13 +111,14 @@ void main() {
     expect(stats.styleDiagnostics, isEmpty);
   });
 
-  test('styleUrl .scss: partials, @use with, package: and node_modules modules, url() rebasing, encapsulated', () {
+  test('styleUrl .scss: partials, @use with, package: and node_modules modules, url() resources, encapsulated', () {
     final app = defOf('AppRoot');
     expect(app, contains('.nm-lib[_ngcontent-%COMP%]'));
     expect(app, contains('h1[_ngcontent-%COMP%]'));
     expect(app, contains('color: red;'));
     expect(app, contains('border-color: purple;'));
-    expect(app, contains('url("shared/img/icon.png")'));
+    expect(app, contains('url("./media/icon-PVIPRHR2.png")'));
+    expect(File('${dir.path}/web/media/icon-PVIPRHR2.png').readAsStringSync(), 'png');
   });
 
   test('sass_builder rule: a missing .css style URL compiles the sibling .scss; a real .css wins', () {
