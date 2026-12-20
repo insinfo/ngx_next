@@ -1745,6 +1745,8 @@ class _View {
         refs = n.references;
         // Inline templates (`<div *dir #ref>`) put the reference on the
         // element inside, which belongs to the template's view.
+      } else if (n is t.Content) {
+        refs = n.references;
       }
       if (refs != null) {
         for (final r in refs) {
@@ -3607,9 +3609,35 @@ class _View {
     }
   }
 
+  /// AngularDart: the references to an `<ng-content>` and the view queries
+  /// that select it, by a reference or by `NgContentRef` (ngcompiler
+  /// `visitNgContent`: an `<ng-content>` without references is not selected).
+  void _contentReferences(t.Content n, int slot) {
+    final ref = next('_nc');
+    fields.add('late final ngxc.NgContentRef $ref = ngxc.NgContentRef($componentPath, $slot);');
+    for (final r in n.references) {
+      final field = _refFields[r]!;
+      if (r.value.isNotEmpty) {
+        comp.errorAt(r.sourceSpan, 'No directive found with exportAs \'${r.value}\'.', code: 'NG8003');
+        fields.add('late final Object? $field = null;');
+        continue;
+      }
+      fields.add('late final ngxc.NgContentRef $field = $ref;');
+    }
+    final names = {for (final r in n.references) r.name};
+    final values = <int, List<String>>{
+      for (final q in _activeQueries())
+        if ((q.readName == null || q.readName == 'NgContentRef') &&
+            (q.refNames?.any(names.contains) ?? q.typeName == 'NgContentRef'))
+          q.id: [ref],
+    };
+    if (values.isNotEmpty) queryEntries.add(_QMatch(values));
+  }
+
   void _content(t.Content n, _Parent parent, String inj) {
     final slot = comp.info?.contentSlots[n];
     if (slot == null) return;
+    if (n.references.isNotEmpty) _contentReferences(n, slot);
     if (parent is _I18nParent && n.i18n is i18n.TagPlaceholder) {
       _i18nContent(n, parent, slot);
       return;

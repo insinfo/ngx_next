@@ -32,6 +32,7 @@ import 'types.dart';
 
 const String rendererLibrary = 'package:ngx_next/src/core/render/renderer.dart';
 const String controlFlowLibrary = 'package:ngx_next/src/core/view/control_flow.dart';
+const String compatLinkerLibrary = 'package:ngx_next/src/compat/core/linker.dart';
 
 // ---------------------------------------------------------------------------
 // Symbols
@@ -232,6 +233,7 @@ class TemplateTypes {
       return dynamicType;
     }
     if (target is t.Template) return templateRefType;
+    if (target is t.Content) return _runtime(compatLinkerLibrary, 'NgContentRef');
     if (target is t.Element) {
       if (target.name == 'ng-container') return ts.coreType('Object');
       return elementHandleType;

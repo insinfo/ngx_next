@@ -270,7 +270,8 @@ ParsedTemplate parseTemplate(
   final r3Result = htmlAstToRender3Ast(
     rootNodes,
     bindingParser,
-    Render3ParseOptions(collectCommentNodes: options.collectCommentNodes == true),
+    Render3ParseOptions(
+        collectCommentNodes: options.collectCommentNodes == true, angularDart: options.angularDart),
   );
   final errors = r3Result.errors;
   errors.addAll([...parseResult.errors, ...i18nMetaErrors]);

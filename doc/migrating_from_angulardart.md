@@ -354,7 +354,6 @@ void main() {
 
 Each of these gaps is also marked `TODO(compat)` in the sources.
 
-- **`NgContentRef`:** a reference to an `<ng-content>` is not supported.
 - **`directiveTypes`:** the explicit type arguments in
   `directiveTypes: [Typed<Foo<int>>()]` are not applied. Generic
   directives are instantiated to their bounds.

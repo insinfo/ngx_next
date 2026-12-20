@@ -256,6 +256,7 @@ class _TemplateTargetVisitor implements t.Visitor<void>, t.VisitorWithVisit {
   @override
   void visitContent(t.Content content) {
     visitAll(content.attributes);
+    visitAll(content.references);
     visitAll(content.children);
   }
 

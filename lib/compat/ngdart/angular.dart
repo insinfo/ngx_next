@@ -32,7 +32,7 @@ export '../../src/compat/core/di.dart'
         provide;
 export '../../src/compat/core/directives.dart';
 export '../../src/compat/core/linker.dart'
-    show ComponentFactory, ComponentLoader, ComponentRef, ElementRef, EmbeddedViewRef, TemplateRef, ViewContainerRef, ViewRef;
+    show ComponentFactory, ComponentLoader, ComponentRef, ElementRef, EmbeddedViewRef, NgContentRef, TemplateRef, ViewContainerRef, ViewRef;
 export '../../src/compat/core/mark_child_for_check.dart' show MarkChildForCheck;
 export '../../src/compat/core/metadata.dart';
 export '../../src/compat/core/pipes.dart';
@@ -64,4 +64,3 @@ export '../../src/core/view/view.dart' show ChangeDetectorRef;
 export '../../src/common/differs/iterable_differs.dart' show TrackByFunction;
 export '../../src/compat/core/errors.dart';
 
-// TODO(compat): not ported yet: `NgContentRef`, which needs generated code.

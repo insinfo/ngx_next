@@ -96,9 +96,12 @@ class Render3ParseResult {
 }
 
 class Render3ParseOptions {
-  const Render3ParseOptions({required this.collectCommentNodes});
+  const Render3ParseOptions({required this.collectCommentNodes, this.angularDart = false});
 
   final bool collectCommentNodes;
+
+  /// See `ParseTemplateOptions.angularDart`.
+  final bool angularDart;
 }
 
 Render3ParseResult htmlAstToRender3Ast(
@@ -239,6 +242,7 @@ class HtmlAstToIvyAst extends html.Visitor {
         element.startSourceSpan,
         element.endSourceSpan,
         element.i18n,
+        _options.angularDart ? references : const [],
       );
       ngContentSelectors.add(selector);
     } else if (isTemplateElement) {

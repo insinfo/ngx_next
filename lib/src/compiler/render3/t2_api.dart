@@ -16,7 +16,8 @@
 //     is `Object`. Use [templateEntityName] to get the name of an entity.
 //   - `DirectiveOwner` (Element | Template | HostElement) is `t.Node`.
 //   - `ReferenceTarget<D>` (`{directive, node}` | Element | Template) is `Object`: either a
-//     `t.Element`, a `t.Template` or a [DirectiveReferenceTarget].
+//     `t.Element`, a `t.Template`, a [DirectiveReferenceTarget] or, in AngularDart templates,
+//     a `t.Content`.
 //   - `BoundTarget.getConsumerOfBinding` returns `Object?`: a directive (`DirectiveT`), a
 //     `t.Element` or a `t.Template`.
 // * `DirectiveMeta` is an interface to be implemented by the consumer. Because TS merges
@@ -78,7 +79,7 @@ bool isScopedNode(Object? node) =>
 
 /// Possible values that a reference can be resolved to.
 ///
-/// One of: [DirectiveReferenceTarget], `Element` or `Template`.
+/// One of: [DirectiveReferenceTarget], `Element`, `Template` or `Content`.
 typedef ReferenceTarget = Object;
 
 /// A reference resolved to a directive on a node (TS: `{directive: DirectiveT; node: ...}`).

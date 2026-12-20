@@ -944,6 +944,7 @@ class Content implements Node {
     this.startSourceSpan,
     this.endSourceSpan, [
     this.i18n,
+    this.references = const [],
   ]);
 
   final String name = 'ng-content';
@@ -958,6 +959,10 @@ class Content implements Node {
   ParseSourceSpan? endSourceSpan;
 
   I18nMeta? i18n;
+
+  /// The references to the element, in AngularDart templates only: Angular
+  /// has none.
+  final List<Reference> references;
 
   @override
   R visit<R>(Visitor<R> visitor) {

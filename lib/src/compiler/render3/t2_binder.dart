@@ -544,6 +544,8 @@ class Scope implements Visitor<void> {
 
   @override
   void visitContent(Content content) {
+    // Defined in the outer scope, as those of an element.
+    content.references.forEach(visitReference);
     _ingestScopedNode(content);
   }
 
@@ -853,6 +855,9 @@ class _DirectiveBinder<DirectiveT extends DirectiveMeta>
 
   @override
   void visitContent(Content content) {
+    for (final ref in content.references) {
+      if (ref.value.trim().isEmpty) _references[ref] = content;
+    }
     for (final child in content.children) {
       child.visit<void>(this);
     }
@@ -1401,6 +1406,7 @@ class _TemplateBinder extends CombinedRecursiveAstVisitor {
 
   @override
   void visitContent(Content content) {
+    content.references.forEach(_visitNode);
     _ingestScopedNode(content);
   }
 
@@ -1749,7 +1755,7 @@ class R3BoundTarget<DirectiveT extends DirectiveMeta>
       return target;
     }
 
-    if (target is Template) {
+    if (target is Template || target is Content) {
       return null;
     }
 

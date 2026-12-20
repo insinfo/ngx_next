@@ -69,6 +69,35 @@ extension type EmbeddedViewRef(core.EmbeddedViewRef<Object?> _view) implements c
   List<dynamic> get rootNodes => _view.rootNodes;
 }
 
+/// A reference to an `<ng-content>` (ngdart `NgContentRef`): that of the
+/// template, or the result of a view query.
+///
+/// ```html
+/// <ng-content #content></ng-content>
+/// <p *ngIf="!content.hasContent">Nothing was projected.</p>
+/// ```
+class NgContentRef {
+  /// Called by the generated code.
+  NgContentRef(this._view, this._slot);
+
+  final core.ComponentView<Object?> _view;
+  final int _slot;
+
+  /// Whether there are projected nodes: a template counts once a directive
+  /// (such as `*ngIf`) has rendered it.
+  bool get hasContent {
+    final nodes = _view.projectedNodes(_slot);
+    if (nodes == null) return false;
+    for (final node in nodes) {
+      final branch = node is core.ProjectedBranch;
+      final item = branch ? node.current : node;
+      // The current item of a branch that is not rendered is its anchor.
+      if (item is core.ViewContainer ? item.views.isNotEmpty : !branch) return true;
+    }
+    return false;
+  }
+}
+
 /// A reference to a `<template>` (ngdart `TemplateRef`).
 extension type TemplateRef(core.TemplateRef<dynamic> _template) implements core.TemplateRef<dynamic> {
   /// Creates a detached view of the template, with an empty locals map (see
