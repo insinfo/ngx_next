@@ -94,7 +94,8 @@ Future<int> runServe(List<String> args) async {
   final outDir = joinPath(root, '.dart_tool/ngx/serve');
   final WebCompiler compiler = switch (o.compiler) {
     WebCompilerKind.ddc => DdcCompiler(
-        root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile, log: stdout.writeln),
+        root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+        sdkCacheDir: sharedSdkCacheDir(), log: stdout.writeln),
     WebCompilerKind.dart2js => Dart2JsCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
         optimizationLevel: o.optimizationLevel ?? 1),

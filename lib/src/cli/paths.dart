@@ -130,6 +130,28 @@ String joinPath(String base, String path, {bool? windows}) {
   return normalizePath('$base${win ? r'\' : '/'}$path', windows: win);
 }
 
+/// The directory in which ngx keeps what the projects of the user share: the
+/// `NGX_CACHE_DIR` of [environment], or `ngx` in the cache directory of the
+/// system. Null when the environment tells neither.
+String? userCacheDirectory({Map<String, String>? environment, String? operatingSystem}) {
+  final env = environment ?? Platform.environment;
+  final os = operatingSystem ?? Platform.operatingSystem;
+  final windows = os == 'windows';
+  // A relative path would depend on the directory the command runs in.
+  String? directory(String variable) => switch (env[variable]) {
+        final path? when isAbsolutePath(path, windows: windows) => path,
+        _ => null,
+      };
+  if (directory('NGX_CACHE_DIR') case final path?) return normalizePath(path, windows: windows);
+  final base = switch (os) {
+    'windows' => directory('LOCALAPPDATA'),
+    'macos' => switch (directory('HOME')) { final home? => joinPath(home, 'Library/Caches', windows: false), _ => null },
+    _ => directory('XDG_CACHE_HOME') ??
+        switch (directory('HOME')) { final home? => joinPath(home, '.cache', windows: false), _ => null },
+  };
+  return base == null ? null : joinPath(base, 'ngx', windows: windows);
+}
+
 String _stripTrailingSeparator(String s) =>
     s.isNotEmpty && isPathSeparator(s.codeUnitAt(s.length - 1), windows: true) ? s.substring(0, s.length - 1) : s;
 

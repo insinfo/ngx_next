@@ -2,6 +2,21 @@ import 'package:ngx_next/src/cli/paths.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('userCacheDirectory', () {
+    String? dir(String os, Map<String, String> environment) =>
+        userCacheDirectory(operatingSystem: os, environment: environment);
+
+    expect(dir('macos', {'HOME': '/Users/a'}), '/Users/a/Library/Caches/ngx');
+    expect(dir('linux', {'HOME': '/home/a'}), '/home/a/.cache/ngx');
+    expect(dir('linux', {'HOME': '/home/a', 'XDG_CACHE_HOME': '/c'}), '/c/ngx');
+    expect(dir('linux', {'HOME': '/home/a', 'XDG_CACHE_HOME': 'relative'}), '/home/a/.cache/ngx');
+    expect(dir('windows', {'LOCALAPPDATA': r'C:\Users\a\AppData\Local'}), r'C:\Users\a\AppData\Local\ngx');
+    expect(dir('windows', {'HOME': '/home/a'}), isNull);
+    expect(dir('linux', {}), isNull);
+    expect(dir('linux', {'HOME': '/home/a', 'NGX_CACHE_DIR': '/x/../y'}), '/y');
+    expect(dir('linux', {'HOME': '/home/a', 'NGX_CACHE_DIR': ''}), '/home/a/.cache/ngx');
+  });
+
   group('POSIX', () {
     String norm(String p) => normalizePath(p, windows: false);
 

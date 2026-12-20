@@ -3,8 +3,8 @@
 // as Flutter web's debug mode, without build_runner.
 //
 //  - The SDK module `dart_sdk.js` is compiled once per SDK version with the
-//    dartdevc snapshot (`--compile-sdk`) and cached under
-//    .dart_tool/ngx/serve/ddc_sdk/<key>/.
+//    dartdevc snapshot (`--compile-sdk`) and cached for all the projects of
+//    the user ([sharedSdkCacheDir]), in `ddc_sdk/<key>/`.
 //  - frontend_server compiles the app to one AMD module per library (or
 //    library cycle). After a change only invalidated libraries and their
 //    dependents are recompiled; the modules live in memory and are served
@@ -30,8 +30,6 @@ import 'web_compiler.dart';
 // needs the DDC library-bundle format and the `reload` support that newer
 // SDKs add to frontend_server. Today every change reloads the page (modules
 // are revalidated with ETags, so only changed ones are re-downloaded).
-// TODO(serve): share the dart_sdk.js cache across projects (a per-user
-// cache directory) instead of one per package.
 
 /// URL prefix of everything DDC serves (modules, SDK, require.js, sources).
 const String ddcUrlPrefix = '/__ngx/ddc/';
@@ -79,7 +77,8 @@ class DdcCompiler implements WebCompiler {
   final DartSdk sdk;
   final String packagesFile;
 
-  /// Where the compiled `dart_sdk.js` is cached (default `<outDir>/ddc_sdk`).
+  /// Where the compiled `dart_sdk.js` is cached: [sharedSdkCacheDir], or by
+  /// default `<outDir>/ddc_sdk`.
   final String sdkCacheDir;
   final void Function(String) log;
   final PackageConfig _packages;
@@ -444,6 +443,23 @@ Diagnostic crashDiagnostic(String stderr, {int? exitCode, required String root})
   return Diagnostic(source: 'ddc', severity: Severity.error, message: b.toString(), file: file, context: context);
 }
 
+/// The directory of the `dart_sdk.js` modules that the projects of the user
+/// share (see [userCacheDirectory]); null when it cannot be used, and each
+/// project then keeps its own.
+String? sharedSdkCacheDir({Map<String, String>? environment}) {
+  final cache = userCacheDirectory(environment: environment);
+  if (cache == null) return null;
+  final dir = joinPath(cache, 'ddc_sdk');
+  try {
+    Directory(dir).createSync(recursive: true);
+    // A directory of another user may exist and not be writable.
+    Directory(dir).createTempSync('.probe-').deleteSync();
+    return dir;
+  } on FileSystemException {
+    return null;
+  }
+}
+
 /// Compiles and caches `dart_sdk.js` (the DDC SDK module) per SDK version.
 class DdcSdkCache {
   DdcSdkCache(this.sdk, this.cacheDir, {this.log = _noLog});
@@ -458,7 +474,8 @@ class DdcSdkCache {
   Future<File> ensure() async {
     final dir = Directory(joinPath(cacheDir, key));
     final js = File(joinPath(dir.path, 'dart_sdk.js'));
-    if (js.existsSync() && File('${js.path}.map').existsSync()) return js;
+    bool isComplete() => js.existsSync() && File('${js.path}.map').existsSync();
+    if (isComplete()) return js;
     final sw = Stopwatch()..start();
     log('Compiling the DDC SDK module (once per SDK version)...');
     final tmp = Directory(joinPath(cacheDir, '.tmp-$pid-${DateTime.now().microsecondsSinceEpoch}'))..createSync(recursive: true);
@@ -477,13 +494,14 @@ class DdcSdkCache {
       if (r.exitCode != 0 || !File(tmpJs).existsSync()) {
         throw StateError('dartdevc --compile-sdk failed (${r.exitCode}):\n${r.stdout}${r.stderr}');
       }
+      // Another server may have published it meanwhile, and be serving it.
+      if (isComplete()) return js;
       if (dir.existsSync()) dir.deleteSync(recursive: true);
-      dir.parent.createSync(recursive: true);
       // Atomic publish: concurrent servers never see a partial SDK.
       try {
         tmp.renameSync(dir.path);
       } on FileSystemException {
-        if (!js.existsSync()) rethrow;
+        if (!isComplete()) rethrow;
       }
       log('DDC SDK module ready in ${sw.elapsedMilliseconds} ms.');
       return js;

@@ -322,6 +322,9 @@ workspace), and recompiles the application when they change. It builds the compo
 
 ### Development with DartForge (experimental)
 
+The SDK module of DDC (`dart_sdk.js`) is compiled once per SDK version for all the projects of the user, in `ngx` in
+the cache directory of the system, or in `NGX_CACHE_DIR`.
+
 `ngx serve --compiler dartforge` compiles the application with [DartForge](https://github.com/insinfo/dartforge), a
 native Dart compiler, instead of DDC. `ngx serve` still generates the `.ngx.dart` files and watches the sources; it
 asks a resident `dartforge dev --protocol` for each compilation, and serves the ES modules it writes. The executable

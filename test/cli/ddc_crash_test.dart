@@ -53,6 +53,16 @@ void main() {
 
   List<String> log() => File('$outDir/fake_log').readAsLinesSync();
 
+  test('the SDK module is shared by the projects of the user', () {
+    final shared = sharedSdkCacheDir(environment: {'NGX_CACHE_DIR': '${tmp.path}/cache'});
+    expect(shared, '${tmp.path}/cache/ddc_sdk');
+    expect(Directory(shared!).listSync(), isEmpty);
+    // Each project keeps its own when the directory cannot be written.
+    File('${tmp.path}/file').writeAsStringSync('');
+    expect(sharedSdkCacheDir(environment: {'NGX_CACHE_DIR': '${tmp.path}/file'}), isNull);
+    expect(sharedSdkCacheDir(environment: {}), isNull);
+  });
+
   DdcCompiler compiler() {
     final c = DdcCompiler(
       root: root,
