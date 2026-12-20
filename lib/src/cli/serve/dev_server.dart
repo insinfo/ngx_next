@@ -4,7 +4,7 @@
 //
 // Pipeline per batch of file changes:
 //   1. CSS in web/  -> `css` event right away (hot swap, no reload); Sass
-//                      stylesheets served as CSS (stylesheets.dart) that
+//                      and Less stylesheets served as CSS (stylesheets.dart) that
 //                      read a changed file are recompiled and hot-swapped;
 //   2. ngx build    -> incremental (Dart-only changes) or full;
 //   3. web compiler -> recompile changed sources + generated files;
@@ -17,6 +17,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../../compiler/styles/style_options.dart' show StyleLanguage;
 import '../media.dart' show isMediaOutput;
 import '../paths.dart';
 import '../template_maps.dart';
@@ -118,7 +119,7 @@ class DevServer {
   final DevProxy? proxy;
   final ServeLogger logger;
 
-  /// Sass stylesheets served as compiled CSS.
+  /// Sass and Less stylesheets served as compiled CSS.
   final DevStylesheets stylesheets;
 
   /// Watch the file system (tests may drive [onChanges] directly).
@@ -388,7 +389,7 @@ class DevServer {
   }
 
   static bool _isStylesheet(String path) =>
-      path.endsWith('.css') || path.endsWith('.scss') || path.endsWith('.sass') || path.endsWith('.less');
+      path.endsWith('.css') || StyleLanguage.isPreprocessed(path);
 
   Future<void> get _idle => _busy?.future ?? Future<void>.value();
 
@@ -450,7 +451,7 @@ class DevServer {
       return _status(req, HttpStatus.badRequest);
     }
 
-    // Sass stylesheets, compiled (they win over generated CSS in web/).
+    // Sass and Less stylesheets, compiled (they win over generated CSS in web/).
     if (isRead) {
       final css = stylesheets.serve(path);
       if (css != null) return _send(req, css);

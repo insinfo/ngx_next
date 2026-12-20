@@ -65,7 +65,7 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
     }
     out.addAll(recordedTypeDiagnostics(project, p));
   } else if (isStylesheetPath(p)) {
-    // Stylesheets (Sass errors and warnings, located in the file).
+    // Stylesheets (the errors and warnings of Sass and Less, located in the file).
     final lines = project.lineIndex(p);
     for (final lib in librariesReadingStylesheet(project, p)) {
       for (final d in compilerDiagnostics(project, lib)) {
@@ -150,7 +150,7 @@ LsRange _rangeOfCompilerDiagnostic(NgxDiagnostic d, LineIndex lines) =>
     lines.rangeOf(d.offset, d.end < d.offset ? d.offset : d.end);
 
 /// The libraries whose compilation reads the stylesheet [path] (directly,
-/// or as a partial / module loaded by Sass).
+/// or as a partial / module loaded by Sass or Less).
 List<LibraryNode> librariesReadingStylesheet(LsProject project, String path) {
   final out = <LibraryNode>[];
   for (final lib in project.librariesWithStyles()) {

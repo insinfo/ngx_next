@@ -459,6 +459,35 @@ void main() {
       expect(server.diagnostics.where((d) => d.source == 'sass'), isEmpty);
     });
 
+    test('web/*.less is served, hot-swapped when an import changes, and its errors are reported', () async {
+      write('web/_vars.less', '@c: red;');
+      write('web/theme.less', "@import '_vars';\nbody { color: @c; }\n");
+      write('web/cmp.less', '.cmp { .n { a: b } }\n');
+      await startServer(styles: StyleOptions(sassPath: '', sourceMap: true));
+      final css = await httpGet(url.replace(path: '/theme.css'));
+      expect(css.headers.value('content-type'), 'text/css; charset=utf-8');
+      expect(css.body, '/* web/theme.less */\nbody {\n  color: red;\n}\n/*# sourceMappingURL=theme.css.map */\n');
+      final map = await httpGet(url.replace(path: '/theme.css.map'));
+      expect((jsonDecode(map.body) as Map)['sources'], ['web/theme.less']);
+      expect((await httpGet(url.replace(path: '/_vars.css'))).status, 404);
+      expect((await httpGet(url.replace(path: '/cmp.less'))).body, contains('.cmp .n {'));
+      expect((await httpGet(url.replace(path: '/cmp.less.map'))).status, 200);
+
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      write('web/_vars.less', '@c: blue;');
+      await server.onChanges({p('web/_vars.less')});
+      expect(((await sse.next('css')).json as Map)['path'], '/theme.css');
+      expect((await httpGet(url.replace(path: '/theme.css'))).body, contains('color: blue;'));
+
+      write('web/_vars.less', '\n@d: blue;');
+      await server.onChanges({p('web/_vars.less')});
+      final error = server.diagnostics.singleWhere((d) => d.source == 'less');
+      expect(error.message, 'variable @c is undefined');
+      expect((error.file, error.line, error.column), ('web/theme.less', 2, 15));
+    });
+
     test('linked .scss stylesheets and the sass_builder .css rule', () async {
       write('web/cmp.scss', '.cmp { a: b; }\n');
       write('web/sub/legacy.sass', '.legacy\n  c: d\n');

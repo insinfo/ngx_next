@@ -1,9 +1,9 @@
-// Resolution of `node_modules` packages for Sass `@use` / `@forward` /
-// `@import` specifiers, as the Angular CLI resolves them: with esbuild's
-// resolver (`build.resolve(url, {kind: 'import-rule', resolveDir})`) under
-// the stylesheet bundle options of
+// Resolution of `node_modules` packages for the `@use` / `@forward` /
+// `@import` specifiers of Sass and Less, as the Angular CLI resolves them:
+// with esbuild's resolver (`build.resolve(url, {kind: 'import-rule',
+// resolveDir})`) under the stylesheet bundle options of
 // angular-cli/packages/angular/build/src/tools/esbuild/stylesheets/bundle-options.ts
-// (`platform: 'browser'`, `conditions: ['style', 'sass', ...]`,
+// (`platform: 'browser'`, `conditions: ['style', 'sass', 'less', ...]`,
 // `mainFields: ['style', 'sass']`, `resolveExtensions: []`,
 // `preserveSymlinks: false`).
 //
@@ -44,7 +44,7 @@ class NodeModuleResolver {
     bool production = false,
     this.mainFields = const ['style', 'sass'],
     String Function(String path)? realPath,
-  })  : conditions = {'default', 'browser', 'style', 'sass', production ? 'production' : 'development'},
+  })  : conditions = {'default', 'browser', 'style', 'sass', 'less', production ? 'production' : 'development'},
         realPath = realPath ?? _resolveSymbolicLinks;
 
   /// Active `exports` conditions (esbuild: `default`, the platform

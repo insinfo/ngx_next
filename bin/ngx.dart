@@ -2,7 +2,7 @@
 ///
 ///   ngx build [--root <dir>] [-v] [--no-cache]  compile templates into *.ngx.dart files
 ///     [-c|--configuration <name>[,<name>]] [--[no-]optimization] [--[no-]source-map]
-///     [--inline-style-language css|scss|sass] [--style-include-path <dir>]...
+///     [--inline-style-language css|scss|sass|less] [--style-include-path <dir>]...
 ///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
 ///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes (-c development by default)
@@ -66,9 +66,9 @@ Styles (build, watch; defaults from ngx.json, see README):
                                  development for watch.
   --[no-]optimization            Minify stylesheets (optimization.styles).
   --[no-]source-map              Generate stylesheet source maps (sourceMap.styles).
-  --inline-style-language <css|scss|sass>  Language of inline component styles
+  --inline-style-language <css|scss|sass|less>  Language of inline component styles
                                  (default: css).
-  --style-include-path <dir>     Extra Sass load path (relative to the package root);
+  --style-include-path <dir>     Extra Sass and Less load path (relative to the package root);
                                  repeat for more.
 
 i18n (build, watch; the locales and their translations can also be those of "i18n"
@@ -274,7 +274,7 @@ Future<void> main(List<String> args) async {
             n++;
           }
         } else if (e is File && path.endsWith('.css') && !path.contains('/.dart_tool/') && !path.contains('/node_modules/')) {
-          // Global stylesheets compiled from web/**/*.scss, and their maps.
+          // Global stylesheets compiled from web/**/*.scss (.sass, .less), and their maps.
           if (isGeneratedCss(e.readAsStringSync())) {
             final map = File('${e.path}.map');
             if (map.existsSync()) {

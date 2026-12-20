@@ -169,7 +169,7 @@ class LessCmp {}
         'lib/bad.scss': "@use 'broken';\n",
         'lib/_broken.scss': '.b {\n  width: 1px +;\n}\n',
         'lib/warns.scss': '@warn "careful";\n.w { a: b; }\n',
-        'lib/x.less': '@c: red;',
+        'lib/x.less': '.x {\n  color: @nope;\n}',
       });
       badStats = Builder(BuildOptions(
         root: bad,
@@ -192,7 +192,7 @@ class LessCmp {}
       // The inline style starts on line 6 of bad.dart; the error is on its second line.
       expect(all, contains('bad.dart:7:10 error Undefined variable.'));
       expect(all, contains('warns.scss:1:1 warning careful'));
-      expect(all.where((d) => d.contains('Less stylesheets are not supported')), hasLength(1));
+      expect(all, contains('x.less:2:10 error variable @nope is undefined'));
       expect(badStats.errors, 3);
     });
   });

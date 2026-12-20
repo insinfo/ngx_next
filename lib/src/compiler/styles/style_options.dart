@@ -20,11 +20,11 @@ enum StyleLanguage {
   /// The indented Sass syntax.
   sass,
 
-  /// Less: recognized so it can be reported as unsupported.
-  ///
-  /// TODO(styles): Less stylesheets (the Angular CLI compiles them with the
-  /// `less` npm package); ngx has no Less compiler.
+  /// Less, compiled by the port in `lib/src/third_party/less/`.
   less;
+
+  /// The extensions of the languages that are compiled to CSS.
+  static const List<String> preprocessedExtensions = ['.scss', '.sass', '.less'];
 
   /// The language named [value] (`css`, `scss`, `sass` or `less`), or null.
   static StyleLanguage? tryParse(String value) {
@@ -48,6 +48,10 @@ enum StyleLanguage {
       _ => css,
     };
   }
+
+  /// Whether [path] is a stylesheet to compile to CSS (with the extension in
+  /// lower case).
+  static bool isPreprocessed(String path) => preprocessedExtensions.any(path.endsWith);
 
   /// Whether stylesheets of this language are compiled by Sass.
   bool get isSass => this == scss || this == sass;
@@ -87,7 +91,7 @@ class StyleOptions {
   /// templates), Angular CLI `inlineStyleLanguage` (default `css`).
   final StyleLanguage inlineStyleLanguage;
 
-  /// Extra Sass load paths (Angular CLI
+  /// Extra Sass load paths and Less search paths (Angular CLI
   /// `stylePreprocessorOptions.includePaths`), absolute or relative to the
   /// package root.
   final List<String> includePaths;

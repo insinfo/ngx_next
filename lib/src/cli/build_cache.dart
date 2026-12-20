@@ -158,7 +158,7 @@ final class StyleDiagnosticRecord {
   final Fingerprint? textFingerprint;
 }
 
-/// The output of one global stylesheet (`web/*.scss`, see
+/// The output of one global stylesheet (`web/*.scss`, `web/*.less`, see
 /// `global_styles.dart`) in the last build.
 final class StyleOutput {
   StyleOutput(this.failed, this.generated, this.diagnostics, this.inputs, [this.map]);

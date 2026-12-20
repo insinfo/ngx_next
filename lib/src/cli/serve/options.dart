@@ -30,11 +30,11 @@ Options:
                        more.
   --open               Open the browser.
   --dart-sdk <dir>     Dart SDK to compile with (default: the running one).
-  --inline-style-language <css|scss|sass>
+  --inline-style-language <css|scss|sass|less>
                        Language of inline component styles (default: css,
                        or ngx.json's inlineStyleLanguage).
   --style-include-path <dir>
-                       Extra Sass load path; repeat for more (default:
+                       Extra Sass and Less load path; repeat for more (default:
                        ngx.json's stylePreprocessorOptions.includePaths).
   -c, --configuration <name>[,<name>...]
                        ngx.json configurations to apply, in order (default:

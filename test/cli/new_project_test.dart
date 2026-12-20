@@ -67,8 +67,8 @@ void main() {
     createProject(NewProjectOptions(name: 'dup', path: '/x', parent: parent.path, force: true));
   });
 
-  for (final style in ['scss', 'sass']) {
-    test('--style=$style: Sass component and global styles, inlineStyleLanguage, builds cleanly', () {
+  for (final style in ['scss', 'sass', 'less']) {
+    test('--style=$style: component and global styles, inlineStyleLanguage, builds cleanly', () {
       final dir = createProject(NewProjectOptions(name: 'fixture', path: '/x', parent: parent.path, style: style));
       String read(String p) => File('${dir.path}/$p').readAsStringSync();
       expect(read('lib/app.dart'), contains("styleUrl: 'app.$style',"));

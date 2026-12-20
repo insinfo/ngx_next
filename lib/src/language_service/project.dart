@@ -223,7 +223,7 @@ class LsProject {
     }
   }
 
-  /// Resource files (templates, stylesheets and everything Sass loaded)
+  /// Resource files (templates, stylesheets and everything Sass or Less loaded)
   /// read by the last compilation of each library, by library path.
   final Map<String, Set<String>> resourcesByLibrary = {};
 

@@ -80,8 +80,8 @@ class BuildOptions {
   /// `extendedDiagnostics` compiler option).
   final ExtendedDiagnosticsOptions extendedDiagnostics;
 
-  /// Compiles the global Sass stylesheets of `web/` (every non-partial
-  /// `.scss` / `.sass` file, when [dirs] contains `web`) to `.css` files next
+  /// Compiles the global stylesheets of `web/` (every non-partial `.scss` /
+  /// `.sass` / `.less` file, when [dirs] contains `web`) to `.css` files next
   /// to them (see `global_styles.dart`). `ngx serve` compiles them on the fly
   /// instead.
   final bool globalStyles;
@@ -739,14 +739,16 @@ class Builder {
     final webDir = joinPath(options.root.path, 'web');
     final outputs = <String>{};
     final sources = <String>{};
+    String? previous;
     for (final source in globalStylesheets(webDir)) {
       sources.add(source);
       final output = cssPathFor(source);
       if (!outputs.add(output)) {
-        stats.styleDiagnostics.add(conflictingStylesheet(source, output));
+        stats.styleDiagnostics.add(conflictingStylesheet(source, previous!, output));
         if (_styleOutputs.remove(source) != null) _dirty = true;
         continue;
       }
+      previous = source;
       final cached = _styleOutputs[source];
       if (cached == null || changed == null || !_reuseGlobalStyle(source, output, cached, changed, stats)) {
         _dirty = true;
@@ -1072,7 +1074,7 @@ class Builder {
     return true;
   }
 
-  static const List<String> _watchedExtensions = ['.dart', '.html', '.css', '.scss', '.sass'];
+  static const List<String> _watchedExtensions = ['.dart', '.html', '.css', ...StyleLanguage.preprocessedExtensions];
 
   /// Rebuilds on file changes until the returned subscription is cancelled.
   ///

@@ -401,8 +401,9 @@ l {
         expect(bad.failed, isTrue);
         expect('${bad.diagnostics.single}', startsWith('${path('lib/app/bad.scss')}:1:9: error: Undefined variable'));
         write('lib/app/a.css', '@import "x.less";');
-        write('lib/app/x.less', '');
-        expect(compile(compiler(), 'lib/app/a.css').diagnostics.single.message, contains('Less'));
+        write('lib/app/x.less', '.a {\n  c: @nope;\n}');
+        expect('${compile(compiler(), 'lib/app/a.css').diagnostics.single}',
+            startsWith('${path('lib/app/x.less')}:2:6: error: variable @nope is undefined'));
       });
     });
 

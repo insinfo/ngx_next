@@ -153,6 +153,30 @@ class Styled {}
     expect(dart.map((d) => d.message), contains('Undefined variable.'));
   });
 
+  test('Less errors report in the stylesheet (imported files included), with ngx.json options', () {
+    f.write('lib/vars.less', '@a: 1px;\n.v {\n  width: @missing;\n}\n');
+    f.write('lib/styled.less', "@import 'vars';\n");
+    f.write('lib/styled.dart', r"""
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'styled-cmp', template: '-', styleUrl: 'styled.less', styles: ['.x { y: @z; }'])
+class Styled {}
+""");
+    f.write('ngx.json', '{"inlineStyleLanguage": "less"}');
+    f.service.fileChangedOnDisk(f.path('ngx.json'));
+    f.service.fileChangedOnDisk(f.path('lib/styled.dart'));
+    expect(f.service.isAngularFile(f.path('lib/styled.less')), isTrue);
+    final imported = f.service.getDiagnostics(f.path('lib/vars.less'));
+    expect(imported.single.message, 'variable @missing is undefined');
+    expect(f.service.getDiagnostics(f.path('lib/styled.less')), isEmpty);
+    expect(imported.single.severity, LsSeverity.error);
+    expect(f.service.getDiagnostics(f.path('lib/styled.dart')).map((d) => d.message),
+        contains('variable @z is undefined'));
+    // Fixed in an editor buffer, then on disk.
+    f.edit('lib/vars.less', '@a: 1px;\n.v {\n  width: @a;\n}\n');
+    expect(f.service.getDiagnostics(f.path('lib/vars.less')), isEmpty);
+  });
+
   test('template type errors recorded by ngx check are shown while the file is unchanged', () async {
     f.write('lib/typed.dart', r'''
 import 'package:ngx_next/core.dart';

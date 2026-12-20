@@ -417,6 +417,24 @@ class CComponent {}
       expect(File(spath('lib/b.ngx.dart')).readAsStringSync(), contains('width: 9px;'));
     });
 
+    test('Less: editing or creating an imported file recompiles the components using it', () {
+      write('lib/a.dart', File(spath('lib/a.dart')).readAsStringSync().replaceFirst('a.scss', 'a.less'));
+      write('lib/a.less', "@import 'shared/colors';\n.a { color: @main; }\n");
+      write('lib/shared/colors.less', '@main: red;');
+      expect(sassBuilder.build().errors, 0);
+      write('lib/shared/colors.less', '@main: blue;');
+      final edited = sassBuilder.build(changedPaths: {spath('lib/shared/colors.less')});
+      expect(names(edited.recompiledPaths), ['a.dart']);
+      expect(File(spath('lib/a.ngx.dart')).readAsStringSync(), contains('color: blue;'));
+      write('lib/a.less', "@import 'later';\n.a { color: @main; }\n");
+      expect(sassBuilder.build(changedPaths: {spath('lib/a.less')}).errors, 1);
+      write('lib/later.less', '@main: navy;');
+      final fixed = sassBuilder.build(changedPaths: {spath('lib/later.less')});
+      expect(fixed.errors, 0);
+      expect(names(fixed.recompiledPaths), ['a.dart']);
+      expect(File(spath('lib/a.ngx.dart')).readAsStringSync(), contains('color: navy;'));
+    });
+
     test('sass_builder rule: editing the .scss or creating the real .css recompiles the component', () {
       sassBuilder.build();
       expect(File(spath('lib/c.ngx.dart')).readAsStringSync(), contains('color: green;'));

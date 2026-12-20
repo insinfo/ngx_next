@@ -281,13 +281,6 @@ $name: 'star.svg';
     test('unknown deprecation ids are rejected', () {
       expect(() => StyleOptions(silenceDeprecations: ['nope']), throwsFormatException);
     });
-
-    test('.less is reported as unsupported', () {
-      write('a.less', '@c: red;');
-      final r = compileFile(compiler(), 'a.less');
-      expect(r.failed, isTrue);
-      expect(r.diagnostics.single.message, contains('Less stylesheets are not supported'));
-    });
   });
 
   group('compileInline', () {

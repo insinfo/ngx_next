@@ -66,7 +66,7 @@ String _configurationRoot(String path) =>
     basename(path) == 'pubspec.yaml' ? dirname(path) : dirname(dirname(path));
 
 /// Extensions the language service cares about when they change on disk.
-const _watchedExtensions = {'.dart', '.html', '.css', '.scss', '.sass'};
+const _watchedExtensions = {'.dart', '.html', '.css', '.scss', '.sass', '.less'};
 
 bool _isWatchedSource(String path) {
   final name = basename(path);
@@ -347,7 +347,7 @@ class NgxLanguageServer {
             'method': 'workspace/didChangeWatchedFiles',
             'registerOptions': {
               'watchers': [
-                {'globPattern': '**/*.{dart,html,css,scss}'},
+                {'globPattern': '**/*.{dart,html,css,scss,sass,less}'},
                 {'globPattern': '**/pubspec.yaml'},
                 {'globPattern': '**/.dart_tool/package_config.json'},
                 // Template type errors recorded by `ngx serve` / `ngx check`.

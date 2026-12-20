@@ -17,8 +17,8 @@ Options:
   --ref <ref>       Git branch, tag or commit (with --git).
   --dir <dir>       Parent directory (default: current directory).
   --force           Write into an existing non-empty directory.
-  --style <css|scss|sass>
-                    Stylesheet language (default: css). With scss or sass the
+  --style <css|scss|sass|less>
+                    Stylesheet language (default: css). With the others the
                     app uses web/styles.<ext> and lib/app.<ext>, and ngx.json
                     sets inlineStyleLanguage (like `ng new --style`).
   --no-pub          Do not run `dart pub get`.
@@ -44,7 +44,9 @@ class NewProjectOptions {
       this.force = false,
       this.pubGet = true,
       this.style = 'css'})
-      : assert(style == 'css' || style == 'scss' || style == 'sass');
+      : assert(_styles.contains(style));
+
+  static const List<String> _styles = ['css', 'scss', 'sass', 'less'];
   final String name;
   final String? path;
   final String? git;
@@ -53,7 +55,7 @@ class NewProjectOptions {
   final bool force;
   final bool pubGet;
 
-  /// Stylesheet language: `css`, `scss` or `sass`.
+  /// Stylesheet language: `css`, `scss`, `sass` or `less`.
   final String style;
 }
 
@@ -89,8 +91,8 @@ Future<int> runNew(List<String> args) async {
           pub = false;
         case '--style':
           style = value();
-          if (style != 'css' && style != 'scss' && style != 'sass') {
-            throw FormatException('--style must be css, scss or sass, got "$style".');
+          if (!NewProjectOptions._styles.contains(style)) {
+            throw FormatException('--style must be css, scss, sass or less, got "$style".');
           }
         case '-h':
         case '--help':
@@ -184,7 +186,7 @@ Directory createProject(NewProjectOptions o) {
     dependency = '  ngx_next:\n    path: ${_yamlString(p)}';
   }
   final style = o.style;
-  final sass = style != 'css';
+  final preprocessed = style != 'css';
   final files = <String, String>{
     'pubspec.yaml': '''
 name: $name
@@ -205,8 +207,8 @@ build/
 *.ngx.dart
 # Files referenced by stylesheets, copied by ngx build
 web/media/*-[A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7].*
-${sass ? '# Compiled by ngx build from web/styles.$style\nweb/styles.css\n' : ''}''',
-    if (sass)
+${preprocessed ? '# Compiled by ngx build from web/styles.$style\nweb/styles.css\n' : ''}''',
+    if (preprocessed)
       'ngx.json': '''
 {
   "inlineStyleLanguage": "$style"
@@ -258,6 +260,16 @@ body
   font-family: \$font-stack
   margin: 2rem
 ''',
+    if (style == 'less')
+      'web/styles.less': '''
+// Global styles, compiled to styles.css (linked by index.html).
+@font-stack: system-ui, sans-serif;
+
+body {
+  font-family: @font-stack;
+  margin: 2rem;
+}
+''',
     if (style == 'scss')
       'lib/app.scss': '''
 \$brand: #c3002f;
@@ -272,6 +284,14 @@ h1 {
 
 h1
   color: \$brand
+''',
+    if (style == 'less')
+      'lib/app.less': '''
+@brand: #c3002f;
+
+h1 {
+  color: @brand;
+}
 ''',
     'web/main.dart': '''
 import 'package:ngx_next/browser.dart';
@@ -288,7 +308,7 @@ import 'package:ngx_next/core.dart';
     <h1>{{ title }}</h1>
     <button (click)="increment()">Clicked {{ count() }} times</button>
   \'\'\',
-  ${sass ? "styleUrl: 'app.$style'," : "styles: ['h1 { color: #c3002f; }'],"}
+  ${preprocessed ? "styleUrl: 'app.$style'," : "styles: ['h1 { color: #c3002f; }'],"}
 )
 class App {
   final title = 'Welcome to $name!';
