@@ -414,7 +414,9 @@ LsCodeAction? _convertToSignalInput(
       final off = project.lineIndex(l.location.path).offsetOf(l.location.range.end);
       final dsrc = project.readText(l.location.path) ?? '';
       if (_isWrittenAt(dsrc, off)) return null;
-      edits.add(LsTextEdit(l.location.path, l.location.range.copyWithStart(l.location.range.end), '()'));
+      edits.add(l.isInterpolated
+          ? LsTextEdit(l.location.path, l.location.range, '{${field.name}()}')
+          : LsTextEdit(l.location.path, l.location.range.copyWithStart(l.location.range.end), '()'));
     }
   }
   // TODO(ngx): reads of the input from other Dart libraries are not

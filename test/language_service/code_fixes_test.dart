@@ -144,6 +144,25 @@ class Reader {}
       expect(out, contains('{{ c.note() }}'));
     });
 
+    test('rewrites reads in strings', () {
+      f.edit(widgetsRel, r"""
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'x-counter', template: '')
+class Counter {
+  @Input() String note = '';
+  String get text => 'a $note ${note.length}';
+}
+""");
+      final pos = f.at(widgetsRel, 'note =');
+      final action = f.service
+          .getCodeActions(f.path(widgetsRel), LsRange(pos, pos), const [])
+          .singleWhere((a) => a.kind == 'refactor.rewrite');
+      final out = apply(action, widgetsRel);
+      expect(out, contains("final note = input<String>('');"));
+      expect(out, contains(r"'a ${note()} ${note().length}'"));
+    });
+
     test('not offered on setters', () {
       expect(refactor('xUnless(bool'), isNull);
     });
