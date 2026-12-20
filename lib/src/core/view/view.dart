@@ -1024,7 +1024,11 @@ abstract class View implements ViewRef, DestroyRef {
   /// part of Angular's `updateAncestorTraversalFlagsOnAttach` about the
   /// view): a view that was never checked, or marked for check while it was
   /// not attached.
-  void attachedToApplication() {
+  ///
+  /// [detach] detaches it from the application, when the view is destroyed
+  /// while attached.
+  void attachedToApplication(void Function(View view) detach) {
+    _d.detachFromApplication = detach;
     if (this case final EmbeddedView<View> view) _trackTransplantedView(view);
     if (_flags & ViewFlags.dirty != 0) _flags |= ViewFlags.refreshView;
     if (requiresRefreshOrTraversal(this)) markAncestorsForTraversal(this);
@@ -1032,6 +1036,7 @@ abstract class View implements ViewRef, DestroyRef {
 
   /// Called when the view is detached from the `ApplicationRef`.
   void detachedFromApplication() {
+    _d.detachFromApplication = null;
     if (_flags & ViewFlags.transplanted != 0) _untrackTransplantedView(this as EmbeddedView<View>);
     // Those of a destroyed view are removed by its destruction.
     if (!destroyed) _detachFromDom(this);
@@ -1085,8 +1090,11 @@ abstract class View implements ViewRef, DestroyRef {
   @override
   void destroy() {
     if (destroyed) return;
+    final detach = _d.detachFromApplication;
     final container = this.container;
-    if (container != null) {
+    if (detach != null) {
+      detach(this);
+    } else if (container != null) {
       container.removeView(this);
       return; // removeView calls destroyInternal()
     }
@@ -1259,6 +1267,9 @@ final class _ViewData {
   ChangeDetectionScheduler? scheduler;
 
   ViewContainer? container;
+
+  /// Set while the view is attached to an `ApplicationRef`.
+  void Function(View view)? detachFromApplication;
   ViewAnimationData? animationData;
   List<Query<Object?>>? declarationQueries;
   ViewErrorCallback? onError;

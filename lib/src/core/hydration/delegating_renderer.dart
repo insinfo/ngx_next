@@ -37,6 +37,8 @@ abstract class DelegatingRenderer extends Renderer {
   @override
   Object? parentNode(Object node) => delegate.parentNode(node);
   @override
+  String? childNamespace(Object parent) => delegate.childNamespace(parent);
+  @override
   Object? nextSibling(Object node) => delegate.nextSibling(node);
   @override
   void setAttribute(Object el, String name, String value, [String? namespace]) =>

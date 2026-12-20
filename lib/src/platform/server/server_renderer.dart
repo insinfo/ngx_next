@@ -139,6 +139,13 @@ class ServerRenderer extends Renderer {
   Object? parentNode(Object node) => (node as SNode).parent;
 
   @override
+  String? childNamespace(Object parent) => switch (parent) {
+        SElement(namespace: 'math') => 'math',
+        SElement(namespace: 'svg', :final tagName) when tagName.toLowerCase() != 'foreignobject' => 'svg',
+        _ => null,
+      };
+
+  @override
   Object? nextSibling(Object node) => (node as SNode).nextSibling;
 
   @override

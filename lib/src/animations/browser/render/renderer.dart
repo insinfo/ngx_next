@@ -104,6 +104,8 @@ class BaseAnimationRenderer extends Renderer implements TypedAnimationRenderer {
 
   @override
   Object? parentNode(Object node) => delegate.parentNode(node);
+  @override
+  String? childNamespace(Object parent) => delegate.childNamespace(parent);
 
   @override
   Object? nextSibling(Object node) => delegate.nextSibling(node);

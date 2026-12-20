@@ -132,8 +132,9 @@ final RegExp _selectorPart =
 
 /// The host element of a dynamically created component: named after the first
 /// selector of [def] (`div` without an element name), with the attributes and
-/// classes it requires (`extractAttrsAndClassesFromSelector`).
-Object createHostElement(Renderer renderer, ComponentDef<Object?> def) {
+/// classes it requires (`extractAttrsAndClassesFromSelector`). It is created
+/// in the namespace of [parent], the element it will be inserted into.
+Object createHostElement(Renderer renderer, ComponentDef<Object?> def, {Object? parent}) {
   final selector = def.selector.split(',').first.trim();
   final tag = (_selectorTag.stringMatch(selector) ?? 'div').toLowerCase();
   // Created by the default renderer: the element does not get the
@@ -145,7 +146,9 @@ Object createHostElement(Renderer renderer, ComponentDef<Object?> def) {
           ? 'svg'
           : tag == 'math'
               ? 'math'
-              : null);
+              : parent == null
+                  ? null
+                  : renderer.childNamespace(parent));
   for (final m in _selectorPart.allMatches(selector)) {
     if (m[1] != null) creator.addClass(host, m[1]!);
     if (m[2] != null) creator.setAttribute(host, m[2]!, m[3] ?? m[4] ?? m[5] ?? '');

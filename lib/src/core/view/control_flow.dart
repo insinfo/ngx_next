@@ -439,7 +439,8 @@ class ViewContainerRef {
       ViewErrorCallback? onError}) {
     final at = _adjustIndex(index);
     final renderer = container.renderer;
-    final host = renderer.hydration?.claimComponentHost(container, def) ?? createHostElement(renderer, def);
+    final host = renderer.hydration?.claimComponentHost(container, def) ??
+        createHostElement(renderer, def, parent: renderer.parentNode(container.anchor));
     // Like `ComponentFactory.create`: the style host of the new element.
     renderer.addStyleHost(host);
     final contextInjector = injector ?? parentInjector;

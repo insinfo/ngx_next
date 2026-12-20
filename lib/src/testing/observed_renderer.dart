@@ -83,6 +83,8 @@ class ObservedComponentRenderer extends Renderer {
 
   @override
   Object? parentNode(Object node) => inner.parentNode(node);
+  @override
+  String? childNamespace(Object parent) => inner.childNamespace(parent);
 
   @override
   Object? nextSibling(Object node) => inner.nextSibling(node);

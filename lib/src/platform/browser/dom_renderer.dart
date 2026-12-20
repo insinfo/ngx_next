@@ -151,6 +151,15 @@ class DomRenderer extends Renderer {
   Object? parentNode(Object node) => (node as web.Node).parentNode;
 
   @override
+  String? childNamespace(Object parent) {
+    if ((parent as web.Node).nodeType != web.Node.ELEMENT_NODE) return null;
+    parent as web.Element;
+    final uri = parent.namespaceURI;
+    if (uri == namespaceUris['math']) return 'math';
+    return uri == namespaceUris['svg'] && parent.localName.toLowerCase() != 'foreignobject' ? 'svg' : null;
+  }
+
+  @override
   @pragma('dart2js:as:trust')
   Object? nextSibling(Object node) => (node as web.Node).nextSibling;
 

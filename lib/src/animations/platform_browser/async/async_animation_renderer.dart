@@ -155,6 +155,8 @@ class AsyncAnimationRendererFactory extends Renderer implements OnDestroy {
   @override
   Object? parentNode(Object node) => _platformRenderer.parentNode(node);
   @override
+  String? childNamespace(Object parent) => _platformRenderer.childNamespace(parent);
+  @override
   Object? nextSibling(Object node) => _platformRenderer.nextSibling(node);
   @override
   void setAttribute(Object el, String name, String value, [String? namespace]) =>
@@ -267,6 +269,8 @@ class DynamicDelegationRenderer extends Renderer implements TypedAnimationRender
       _delegate.selectRootElement(selectorOrNode, preserveContent: preserveContent);
   @override
   Object? parentNode(Object node) => _delegate.parentNode(node);
+  @override
+  String? childNamespace(Object parent) => _delegate.childNamespace(parent);
   @override
   Object? nextSibling(Object node) => _delegate.nextSibling(node);
   @override

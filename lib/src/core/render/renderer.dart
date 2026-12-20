@@ -87,6 +87,11 @@ abstract class Renderer {
   Object selectRootElement(Object selectorOrNode, {bool preserveContent = false});
 
   Object? parentNode(Object node);
+
+  /// The namespace prefix (see [namespaceUris]) of the elements created
+  /// inside [parent]: `'svg'`, `'math'`, or null for HTML. The content of an
+  /// SVG `foreignObject` is HTML.
+  String? childNamespace(Object parent) => null;
   Object? nextSibling(Object node);
 
   void setAttribute(Object el, String name, String value, [String? namespace]);

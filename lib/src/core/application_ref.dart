@@ -266,7 +266,7 @@ class ApplicationRef {
     final view = viewRef as View;
     _views.add(view);
     scheduler.notify(NotificationSource.viewAttached);
-    view.attachedToApplication();
+    view.attachedToApplication(detachView);
   }
 
   void detachView(ViewRef viewRef) {
@@ -418,6 +418,9 @@ class ApplicationRef {
     if (_destroyed) return;
     for (final c in List<ComponentRef<Object?>>.of(components)) {
       c.destroy();
+    }
+    for (final view in List<View>.of(_views)) {
+      view.destroy();
     }
     scheduler.dispose();
     _destroyed = true;
