@@ -569,7 +569,7 @@ class _LibraryEmitter {
       default:
         break;
     }
-    final token = scoped(d.token);
+    final token = switch (d.unit) { null => scoped(d.token), final unit => _sourceText(unit, d.token) };
     final inject = 'ngx.inject($token${opts.isEmpty ? '' : ', ${opts.join(', ')}'})';
     // The token may be a MultiToken, whose value is typed by `multiValue`.
     if (d.tokenValue) return '$_ngxc.multiValue($token, $inject)';

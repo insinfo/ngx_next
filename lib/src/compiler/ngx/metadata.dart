@@ -197,6 +197,7 @@ class QueryMeta {
 class DependencyMeta {
   DependencyMeta({
     required this.token,
+    this.unit,
     required this.name,
     this.isNamed = false,
     this.optional = false,
@@ -210,6 +211,11 @@ class DependencyMeta {
 
   /// Source text of the token (type name or `@Inject(TOKEN)` expression).
   final String token;
+
+  /// The library (or part) [token] is source of, when it is not the one of
+  /// the constructor: the type of a `super.x` parameter is written in the
+  /// library of the superclass.
+  final LibraryNode? unit;
   final String name;
   final bool isNamed;
   final bool optional;
@@ -975,10 +981,12 @@ class MetadataExtractor {
     return text;
   }
 
-  void _checkExported(LibraryNode lib, String text, int offset, LibraryMeta meta, String className, String what) {
+  void _checkExported(LibraryNode lib, String text, int offset, LibraryMeta meta, String className, String what,
+      {LibraryNode? scope}) {
     if (!text.contains('_')) return;
     final tokens = tokenize(text);
-    final declarations = program.declarationsOf(lib.partOwner ?? lib);
+    final declaring = scope ?? lib;
+    final declarations = program.declarationsOf(declaring.partOwner ?? declaring);
     for (var i = 0; i < tokens.eofIndex; i++) {
       if (tokens.kinds[i] != TokenKind.identifier) continue;
       final name = tokens.lexeme(i);
@@ -1708,10 +1716,9 @@ class MetadataExtractor {
 
   /// The declared type of the parameter of the superclass's unnamed
   /// constructor a `super.x` parameter [p] forwards to ([index]: its
-  /// position among the positional super parameters).
-  // TODO(compat): the type is source text of the superclass's library; it
-  // is resolved in the subclass's (the usual case: both see the type).
-  String? _superParameterType(LibraryNode lib, DartClassInfo c, DartParameter p, int index, Set<DartClassInfo> seen) {
+  /// position among the positional super parameters), with the library (or
+  /// part) it is written in.
+  (String, LibraryNode)? _superParameterType(LibraryNode lib, DartClassInfo c, DartParameter p, int index, Set<DartClassInfo> seen) {
     final superclass = c.superclass;
     if (superclass == null || !seen.add(c)) return null;
     final (prefix, name) = splitTypeName(superclass);
@@ -1733,10 +1740,11 @@ class MetadataExtractor {
       if (index >= 0 && index < positional.length) target = positional[index];
     }
     if (target == null) return null;
-    if (target.type != null) return target.type;
+    if (target.type case final type?) return (type, decl.library);
     if (target.isInitializingFormal) {
       for (final f in sc.fields) {
-        if (f.name == target.name) return f.type;
+        if (f.name != target.name) continue;
+        return f.type == null ? null : (f.type!, decl.library);
       }
     }
     if (target.isSuperFormal) {
@@ -1753,6 +1761,7 @@ class MetadataExtractor {
     var skipPositional = false;
     for (final p in parameters) {
       String? token = p.type;
+      var unit = lib;
       var injectToken = false;
       var optional = p.type != null && p.type!.endsWith('?');
       var self = false, skipSelf = false, host = false;
@@ -1805,12 +1814,15 @@ class MetadataExtractor {
         }
         if (token == null && c != null && p.isSuperFormal) {
           final positional = parameters.where((q) => q.isSuperFormal && !q.isNamed).toList();
-          token = _superParameterType(lib, c, p, positional.indexOf(p), {});
+          if (_superParameterType(lib, c, p, positional.indexOf(p), {}) case (final type, final library)?) {
+            token = type;
+            unit = library;
+          }
         }
       }
       if (token != null && !injectToken && attr == null) {
         // The type is the token: generated code names it.
-        _checkExported(lib, token, p.offset, meta, ownerName, 'constructor dependencies');
+        _checkExported(lib, token, p.offset, meta, ownerName, 'constructor dependencies', scope: unit);
       }
       if (token == null && attr == null) {
         if (p.defaultValue != null || (p.isNamed && !p.isRequired)) continue;
@@ -1821,11 +1833,11 @@ class MetadataExtractor {
         return null;
       }
       CompatDependencyKind? compatKind;
-      if (attr == null && _isCompatInjector(program, lib, injectToken ? token : (p.type ?? token))) {
+      if (attr == null && _isCompatInjector(program, unit, injectToken ? token : (p.type ?? token))) {
         compatKind = CompatDependencyKind.injector;
       } else if (compat && attr == null) {
         final declared = p.type ?? token;
-        if (!injectToken && isHostElementType(program, lib, declared)) {
+        if (!injectToken && isHostElementType(program, unit, declared)) {
           // ngcompiler provider_parser.dart: `Element` / `HtmlElement`
           // (ngx_compiler: `Element` / `HTMLElement`) are the host element.
           compatKind = CompatDependencyKind.hostElement;
@@ -1833,7 +1845,7 @@ class MetadataExtractor {
           // A directive's loader inserts next to its element; services get
           // the application's (ngcompiler provider_parser.dart).
           final (prefix, name) = splitTypeName(declared);
-          final decl = program.resolve(lib, name, prefix: prefix);
+          final decl = program.resolve(unit, name, prefix: prefix);
           if (decl != null && isCompatLibrary(decl.library.uri)) compatKind = CompatDependencyKind.componentLoader;
         }
       }
@@ -1844,6 +1856,7 @@ class MetadataExtractor {
       }
       deps.add(DependencyMeta(
         token: token ?? 'String',
+        unit: identical(unit, lib) ? null : unit,
         name: p.name,
         isNamed: p.isNamed,
         optional: optional,

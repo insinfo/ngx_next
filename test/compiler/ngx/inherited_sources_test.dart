@@ -1,6 +1,7 @@
 // The input transforms and query locators a directive inherits from a class
 // of another library are source text of that library, and so are the tokens of
-// the content queries for the component using it: the generated library names
+// the content queries for the component using it and the types of the
+// constructor parameters a `super.x` parameter forwards to: the generated library names
 // what they name there, whatever its source library imports.
 @Timeout(Duration(minutes: 4))
 library;
@@ -20,8 +21,16 @@ void main() {
     dir = setUpPackage({
       'pubspec.yaml': 'name: fixture\nenvironment:\n  sdk: ^3.6.0\n',
       'lib/util.dart': r'''
+import 'package:ngx_next/core.dart';
+
 int twice(Object? v) => int.parse('$v') * 2;
 int thrice(Object? v) => int.parse('$v') * 3;
+
+@Injectable(providedIn: 'root')
+class Service {
+  final name = 'service';
+}
+
 abstract final class Transforms {
   static String upper(Object? v) => '$v'.toUpperCase();
 }
@@ -52,6 +61,11 @@ mixin Queries {
 
 @Directive(selector: '[base]')
 class Base {
+  Base(this.service, [util.Service? other]) : same = identical(service, other);
+
+  final Service service;
+  final bool same;
+
   @Input('a', false, twice)
   Object? a;
 
@@ -85,6 +99,8 @@ import 'other.dart' as util;
   changeDetection: ChangeDetectionStrategy.eager,
 )
 class Sub extends Base with Queries {
+  Sub(super.service, super.other);
+
   @Input('d', false, twice)
   Object? d;
 }
@@ -110,6 +126,7 @@ void main() {
   final fixture = TestBed.createComponent(AppNgDef)..detectChanges();
   final sub = fixture.componentInstance.sub!;
   print([sub.a, sub.b, sub.c, sub.d].join(' '));
+  print([sub.service.name, sub.same].join(' '));
   print([sub.labelled.runtimeType, sub.text, sub.signal(), fixture.componentInstance.host!.content].join(' '));
 }
 ''',
@@ -126,6 +143,7 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
     expect((result.stdout as String).trim().split(RegExp('\r?\n')), [
       '4 X <y> zz',
+      'service true',
       'Labelled provided provided provided',
     ]);
   });
