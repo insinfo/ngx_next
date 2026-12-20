@@ -1974,6 +1974,7 @@ class _View {
         if (a.isNotEmpty) create.line(a);
       }
     }
+    if (comp.gen.extendedDiagnostics.enableTemplateSourceLocations) _attachSourceLocation(n, el);
     if (i18nTag != null && component == null) {
       create.line('${i18nTag.block.field}.element(${i18nTag.index}, $el);');
     }
@@ -2018,6 +2019,23 @@ class _View {
     _postOrderHooks(host, hooksCount);
     _leaveQueryNode(hostQueries);
     _recordCompatDestroy(host);
+  }
+
+  /// Port of the `attachSourceLocations` phase and of its instruction: the
+  /// attribute does not take part in the matching of directives, nor does it
+  /// replace one of the template.
+  void _attachSourceLocation(t.Element n, String el) {
+    const name = 'data-ng-source-location';
+    final info = comp.info;
+    if (info == null || n.attributes.any((a) => a.name == name)) return;
+    final start = n.startSourceSpan.start.offset;
+    final location = info.spanTarget(comp.meta, start, start);
+    final path = comp.gen.program.packages.packageRelativePath(Uri.file(location.path));
+    if (path == null) return;
+    final lineStart = location.start == 0 ? 0 : location.text.lastIndexOf('\n', location.start - 1) + 1;
+    final line = '\n'.allMatches(location.text.substring(0, lineStart)).length;
+    create.line('r.setAttribute($el, ${dartString(name)}, '
+        "${dartString('$path@o:${location.start},l:$line,c:${location.start - lineStart}')});");
   }
 
   void _elementContainer(t.Element n, _Parent parent, String inj) {

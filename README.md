@@ -201,7 +201,9 @@ uninvoked signals, missing structural directives, unused `imports`, ...) and fai
 ```
 
 `"strictUnclaimedEventNames": true` also reports, on the elements with directives, the events that look like a
-misspelled output (NG8030), as the Angular option of that name.
+misspelled output (NG8030), as the Angular option of that name. `"enableTemplateSourceLocations": true` (Angular's
+too) gives every element a `data-ng-source-location` attribute with the file and position of its tag in the template,
+for tools that go from the page to the source; set it in the `development` configuration.
 
 Unknown elements and properties are errors (NG8001, NG8002). `schemas: [customElementsSchema]` in `@Component` allows
 custom elements and any property on them; `noErrorsSchema` allows everything.

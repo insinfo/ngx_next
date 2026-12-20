@@ -39,7 +39,10 @@
 // category (`warning`, `error` or `suppress`) of the extended template
 // diagnostics, by name (see `compiler/ngx/extended_diagnostics.dart`).
 // `strictUnclaimedEventNames` (false by default) is Angular's too: whether an
-// event that looks like a misspelled output is an error.
+// event that looks like a misspelled output is an error, and so is
+// `enableTemplateSourceLocations` (false by default): whether the elements get
+// a `data-ng-source-location` attribute telling where their template declares
+// them (`<path>@o:<offset>,l:<line>,c:<column>`, 0-based), for tools.
 //
 // `serve` has options of the CLI's `serve` target: `port`, `host`, `open`,
 // `ssl`, `sslCert`, `sslKey` and `proxyConfig`.
@@ -91,12 +94,19 @@ StyleOptions loadStyleOptions(String root,
 /// [loadStyleOptions] does.
 ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> configurations = const []}) {
   final options = _loadOptions(root, configurations);
-  final strictEvents = options['strictUnclaimedEventNames'] ?? false;
-  if (strictEvents is! bool) {
-    throw const FormatException('$projectConfigFile: "strictUnclaimedEventNames" must be true or false.');
+  bool flag(String name) {
+    final value = options[name] ?? false;
+    if (value is! bool) throw FormatException('$projectConfigFile: "$name" must be true or false.');
+    return value;
   }
+
+  final strictEvents = flag('strictUnclaimedEventNames');
+  final sourceLocations = flag('enableTemplateSourceLocations');
   final json = options['extendedDiagnostics'];
-  if (json == null) return ExtendedDiagnosticsOptions(strictUnclaimedEventNames: strictEvents);
+  if (json == null) {
+    return ExtendedDiagnosticsOptions(
+        strictUnclaimedEventNames: strictEvents, enableTemplateSourceLocations: sourceLocations);
+  }
   if (json is! Map<String, Object?>) {
     throw const FormatException('$projectConfigFile: "extendedDiagnostics" must be an object.');
   }
@@ -111,6 +121,7 @@ ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> co
   final names = ExtendedDiagnostic.values.asNameMap();
   return ExtendedDiagnosticsOptions(
     strictUnclaimedEventNames: strictEvents,
+    enableTemplateSourceLocations: sourceLocations,
     defaultCategory: json['defaultCategory'] == null
         ? DiagnosticCategory.warning
         : category(json['defaultCategory'], 'extendedDiagnostics.defaultCategory'),
