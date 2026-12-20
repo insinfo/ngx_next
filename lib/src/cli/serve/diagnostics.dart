@@ -30,7 +30,8 @@ class Diagnostic {
     this.generated,
   });
 
-  /// Tool that reported it: `ngx`, `ddc`, `dart2js`, `dart2wasm`, `ssr`.
+  /// Tool that reported it: `ngx`, `ddc`, `dart2js`, `dart2wasm`,
+  /// `dartforge`, `ssr`.
   final String source;
   final Severity severity;
   final String message;

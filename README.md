@@ -311,6 +311,14 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
   `index.html`, which ngx does not produce.
 - Processed stylesheets are cached like compiled ones: a no-op build processes nothing.
 
+### Development with DartForge (experimental)
+
+`ngx serve --compiler dartforge` compiles the application with [DartForge](https://github.com/insinfo/dartforge), a
+native Dart compiler, instead of DDC. `ngx serve` still generates the `.ngx.dart` files and watches the sources; it
+asks a resident `dartforge dev --protocol` for each compilation, and serves the ES modules it writes. The executable
+is the one of `--dartforge <file>`, of the `DARTFORGE` environment variable, or the one on the `PATH`. A revision
+DartForge refuses is reported like any other error, and the last good build stays served.
+
 ### Proxy and HTTPS in development
 
 `ngx serve --proxy-config proxy.conf.json` forwards requests to back ends, with the JSON configuration of `ng serve`

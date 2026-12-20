@@ -1,5 +1,5 @@
 // Abstraction over the Dart-to-web compilers used by `ngx serve` (DDC via
-// a resident frontend_server, dart2js in batch mode, dart2wasm).
+// a resident frontend_server, dart2js in batch mode, dart2wasm, DartForge).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -105,7 +105,7 @@ class WebCompileResult {
 }
 
 abstract class WebCompiler {
-  /// `ddc`, `dart2js` or `dart2wasm`.
+  /// `ddc`, `dart2js`, `dart2wasm` or `dartforge`.
   String get name;
 
   /// URL path of the script `index.html` loads (`/main.dart.js` for

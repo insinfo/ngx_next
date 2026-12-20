@@ -13,7 +13,10 @@ Options:
   --entry <file>       Web entrypoint (default: <web-dir>/main.dart).
   --ssr <file>         Server entrypoint for SSR in dev (e.g. bin/server.dart).
                        It runs in a child VM and must listen on \$PORT.
-  --compiler <name>    ddc (default; incremental), dart2js or dart2wasm.
+  --compiler <name>    ddc (default; incremental), dart2js, dart2wasm or
+                       dartforge (experimental; incremental).
+  --dartforge <file>   The dartforge executable (default: \$DARTFORGE, or the
+                       one on the PATH).
   -O <level>           Optimization level for dart2js (default 1) and
                        dart2wasm (default 0).
   --proxy-config <file>
@@ -46,7 +49,7 @@ class UsageException implements Exception {
   String toString() => message;
 }
 
-enum WebCompilerKind { ddc, dart2js, dart2wasm }
+enum WebCompilerKind { ddc, dart2js, dart2wasm, dartforge }
 
 class ServeOptions {
   String root = '.';
@@ -56,6 +59,7 @@ class ServeOptions {
   String? entry;
   String? ssr;
   WebCompilerKind compiler = WebCompilerKind.ddc;
+  String? dartforge;
   int? optimizationLevel;
   bool? open;
   String? proxyConfig;
@@ -112,8 +116,11 @@ class ServeOptions {
             'ddc' || 'dartdevc' => WebCompilerKind.ddc,
             'dart2js' || 'js' => WebCompilerKind.dart2js,
             'dart2wasm' || 'wasm' => WebCompilerKind.dart2wasm,
-            _ => throw UsageException('Unknown compiler "$v" (expected ddc, dart2js or dart2wasm).'),
+            'dartforge' => WebCompilerKind.dartforge,
+            _ => throw UsageException('Unknown compiler "$v" (expected ddc, dart2js, dart2wasm or dartforge).'),
           };
+        case '--dartforge':
+          o.dartforge = value();
         case '-O':
         case '--optimization-level':
           final v = value();

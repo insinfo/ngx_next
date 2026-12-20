@@ -49,6 +49,9 @@ void main() {
       expect(o.verbose, isTrue);
       expect(ServeOptions.parse(['-O', '0']).optimizationLevel, 0);
       expect(ServeOptions.parse(['--compiler=wasm']).compiler, WebCompilerKind.dart2wasm);
+      final forge = ServeOptions.parse(['--compiler', 'dartforge', '--dartforge=/bin/dartforge']);
+      expect(forge.compiler, WebCompilerKind.dartforge);
+      expect(forge.dartforge, '/bin/dartforge');
     });
 
     test('proxy and TLS options', () {

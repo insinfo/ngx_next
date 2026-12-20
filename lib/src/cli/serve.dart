@@ -12,6 +12,7 @@ import 'project_config.dart';
 import 'template_maps.dart';
 import 'serve/build_step.dart';
 import 'serve/dart2js_compiler.dart';
+import 'serve/dartforge_compiler.dart';
 import 'serve/ddc_compiler.dart';
 import 'serve/dev_server.dart';
 import 'serve/ngx_build_step.dart';
@@ -83,8 +84,10 @@ Future<int> runServe(List<String> args) async {
   }
 
   final DartSdk sdk;
+  final String? dartforge;
   try {
     sdk = DartSdk.detect(override: o.dartSdk);
+    dartforge = o.compiler == WebCompilerKind.dartforge ? findDartForge(override: o.dartforge) : null;
   } on StateError catch (e) {
     return _fail(e.message);
   }
@@ -97,6 +100,8 @@ Future<int> runServe(List<String> args) async {
         optimizationLevel: o.optimizationLevel ?? 1),
     WebCompilerKind.dart2wasm => Dart2WasmCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, optimizationLevel: o.optimizationLevel ?? 0),
+    WebCompilerKind.dartforge => DartForgeCompiler(
+        executable: dartforge!, root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile),
   };
   final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose, styles: styles, extendedDiagnostics: extendedDiagnostics);
   final ssr = ssrEntry == null
