@@ -6,7 +6,8 @@
 // (NgModule).
 import 'package:ngx_next/common.dart';
 import 'package:ngx_next/core.dart';
-import 'package:ngx_next/runtime.dart' show replaceMetadata;
+import 'package:ngx_next/runtime.dart' as ngx;
+import 'package:ngx_next/runtime.dart' show replaceAllMetadata, replaceMetadata;
 import 'package:ngx_next/src/core/debug/discovery_utils.dart' show getComponent;
 import 'package:ngx_next/src/platform/server/dom.dart';
 import 'package:ngx_next/testing.dart';
@@ -256,6 +257,38 @@ class Slots extends Slots2 {}
 @Component(
     template: '<parent-cmp><div one="1">one</div><div two="2">two</div></parent-cmp>', imports: [Slots])
 class SlotsRoot {}
+
+/// The template of [SlotsRoot] compiled again with the selectors of [Slots2]:
+/// it still creates the component with its first definition, as the new
+/// version of a library does.
+final class _RecompiledSlotsRootView extends ngx.ComponentView<SlotsRoot> {
+  _RecompiledSlotsRootView(super.ref);
+
+  @override
+  void createView() {
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, hostElement, 'parent-cmp');
+    final cmp = createChildComponent(SlotsNgDef, e0, injector);
+    final one = appendElementWithAttributes(nr, null, 'div', const ['one', '1']);
+    appendText(nr, one, 'new one');
+    final two = appendElementWithAttributes(nr, null, 'div', const ['two', '2']);
+    appendText(nr, two, 'new two');
+    cmp.renderView([
+      [two],
+      [one],
+    ]);
+  }
+}
+
+final _recompiledSlotsRootNgDef = ngx.ComponentDef<SlotsRoot>(
+  type: SlotsRoot,
+  selector: 'ng-component',
+  factory: SlotsRootNgDef.factory,
+  template: _RecompiledSlotsRootView.new,
+  id: SlotsRootNgDef.id,
+  encapsulation: SlotsRootNgDef.encapsulation,
+  ngxInit: ngxInit,
+);
 
 @Component(
     selector: 'parent-cmp', template: '<ng-content select="b"><i>New default</i></ng-content><ng-content/>')
@@ -865,6 +898,29 @@ void main() {
       expect(htmlOf(fixture),
           '<parent-cmp><main><div two="2">two</div></main><section><div one="1">one</div></section></parent-cmp>');
       expect(query(fixture, '[one]'), same(one));
+    });
+
+    test('should project the content of a parent compiled again with the new selectors', () {
+      final fixture = create(SlotsRootNgDef);
+      expect(
+          replaceAllMetadata([(SlotsRootNgDef, _recompiledSlotsRootNgDef), (SlotsNgDef, Slots2NgDef)]), isTrue);
+      fixture.detectChanges();
+      const replaced = '<parent-cmp><main><div two="2">new two</div></main>'
+          '<section><div one="1">new one</div></section></parent-cmp>';
+      expect(htmlOf(fixture), replaced);
+
+      // Another version of the child only: the parent still uses the selectors
+      // of the previous one.
+      replaceMetadata(SlotsNgDef, SlotsNgDef);
+      fixture.detectChanges();
+      expect(
+          htmlOf(fixture),
+          '<parent-cmp><section><div one="1">new one</div></section>'
+          '<main><div two="2">new two</div></main></parent-cmp>');
+
+      // An instance created later by the older template of the parent.
+      replaceMetadata(SlotsNgDef, Slots2NgDef);
+      expect(htmlOf(create(SlotsRootNgDef)), replaced);
     });
 
     test('should handle default content for ng-content', () {

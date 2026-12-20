@@ -321,6 +321,10 @@ asks a resident `dartforge dev --protocol` for each compilation, and serves the 
 is the one of `--dartforge <file>`, of the `DARTFORGE` environment variable, or the one on the `PATH`. A revision
 DartForge refuses is reported like any other error, and the last good build stays served.
 
+When only templates or styles of components changed, the page is not reloaded: the views of the components are
+recreated in place and the application keeps its state (`replaceMetadata`, Angular's hot module replacement). Any
+other change reloads the page, as with the other compilers.
+
 ### Proxy and HTTPS in development
 
 `ngx serve --proxy-config proxy.conf.json` forwards requests to back ends, with the JSON configuration of `ng serve`

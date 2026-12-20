@@ -94,7 +94,7 @@ class CompiledAsset {
 String fileEtag(FileStat stat) => '"f${stat.size.toRadixString(36)}-${stat.modified.microsecondsSinceEpoch.toRadixString(36)}"';
 
 class WebCompileResult {
-  WebCompileResult({required this.success, this.diagnostics = const [], this.elapsed = Duration.zero, this.detail = ''});
+  WebCompileResult({required this.success, this.diagnostics = const [], this.elapsed = Duration.zero, this.detail = '', this.changedModules});
 
   final bool success;
   final List<Diagnostic> diagnostics;
@@ -102,6 +102,11 @@ class WebCompileResult {
 
   /// Human readable detail for the terminal (e.g. "3 modules").
   final String detail;
+
+  /// The URL paths of the ES modules whose code changed since the last
+  /// successful compilation, when the page can import their new version next
+  /// to the running one. Null when the compiler does not tell, or cannot.
+  final List<String>? changedModules;
 }
 
 abstract class WebCompiler {

@@ -37,6 +37,9 @@ class FakeCompiler implements WebCompiler {
   final List<Set<String>> recompiles = [];
   int generation = 0;
   List<Diagnostic> nextDiagnostics = const [];
+
+  /// `WebCompileResult.changedModules` of the successful recompilations.
+  List<String>? changedModules;
   bool disposed = false;
 
   /// Completes compilations only when set and completed by the test.
@@ -63,7 +66,7 @@ class FakeCompiler implements WebCompiler {
     nextDiagnostics = const [];
     final ok = !d.any((x) => x.isError);
     if (ok) generation++;
-    return WebCompileResult(success: ok, diagnostics: d, detail: 'fake');
+    return WebCompileResult(success: ok, diagnostics: d, detail: 'fake', changedModules: ok ? changedModules : null);
   }
 
   @override

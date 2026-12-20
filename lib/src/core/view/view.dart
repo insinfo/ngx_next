@@ -1947,6 +1947,12 @@ class ComponentDef<C> implements RendererType {
   /// Port of `mergeWithExistingDefinition` (hot module replacement): the
   /// live instances keep their class, so a [replacement] for another class
   /// only brings what its view needs.
+  ComponentDef<C> _replacedBy(ComponentDef<Object?> replacement) {
+    final merged = _mergedWith(replacement);
+    _updateOf[merged] = _updateOf[replacement];
+    return merged;
+  }
+
   ComponentDef<C> _mergedWith(ComponentDef<Object?> replacement) => replacement is ComponentDef<C>
       ? replacement
       : ComponentDef<C>(
@@ -2623,8 +2629,8 @@ class ComponentRef<C> with PostOrderHooks {
     final original = def;
     ComponentDef<Object?>? replacement;
     if (ngDevModeEnabled && _replacedDefinitions != null) {
-      replacement = _replacedDefinitions![def];
-      if (replacement != null) def = def._mergedWith(replacement);
+      replacement = _replacedDefinitions![def]?.last.definition;
+      if (replacement != null) def = def._replacedBy(replacement);
     }
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
@@ -2657,7 +2663,7 @@ class ComponentRef<C> with PostOrderHooks {
     if (replacement == null) {
       ref.componentView = (template ?? def.template)(ref);
     } else {
-      _declaredSlots[ref] = (original.ngContentSelectors, null);
+      _declaredSlots[ref] = (_selectorsSeenBy(parentView, original), null);
       ref.componentView = replacement._createView(ref);
     }
     createRootView?.call(ref);
@@ -2961,11 +2967,11 @@ class ComponentRef<C> with PostOrderHooks {
 
   /// Port of `recreateLView`: replaces the component's view by one created
   /// from [replacement].
-  void _recreateView(ComponentDef<Object?> declared, ComponentDef<Object?> replacement) {
+  void _recreateView(ComponentDef<Object?> replacement) {
     final previousConsumer = setActiveConsumer(null);
     try {
       final old = componentView;
-      _declaredSlots[this] ??= (declared.ngContentSelectors, projectableNodes);
+      _declaredSlots[this] ??= (def.ngContentSelectors, projectableNodes);
       // The listeners of the host bindings are kept.
       final hostCleanups = _hostCleanups[this] ?? 0;
       final kept = hostCleanups == 0 ? null : old._cleanup!.sublist(0, hostCleanups);
@@ -2977,7 +2983,7 @@ class ComponentRef<C> with PostOrderHooks {
       renderer.clearChildren(hostElement);
       renderer.componentReplaced(hostElement, def.id);
 
-      def = def._mergedWith(replacement);
+      def = def._replacedBy(replacement);
       def.ngxInit?.call();
       componentRenderer = renderer.createRenderer(hostElement, def);
       injector.renderer = componentRenderer;
@@ -3029,9 +3035,30 @@ class ComponentRef<C> with PostOrderHooks {
 // Hot module replacement
 // ---------------------------------------------------------------------------
 
-/// The definitions replaced by [replaceMetadata], in dev mode: the
-/// components created from now on use the replacement.
-Map<ComponentDef<Object?>, ComponentDef<Object?>>? _replacedDefinitions;
+/// The definitions replaced by [replaceMetadata], in dev mode, with all their
+/// replacements: the components created from now on use the last one.
+Map<ComponentDef<Object?>, List<({int update, ComponentDef<Object?> definition})>>? _replacedDefinitions;
+
+/// The number of calls of [replaceAllMetadata], and the one that brought each
+/// replacement: the templates of an update are compiled with the definitions
+/// of the same one.
+int _updates = 0;
+final Expando<int> _updateOf = Expando('ngx-update');
+
+/// The `<ng-content>` selectors of the component [declared] that the template
+/// [view] belongs to was compiled with: those of its definition when that
+/// template was.
+List<String> _selectorsSeenBy(View? view, ComponentDef<Object?> declared) {
+  while (view != null && view is! ComponentView) {
+    view = view.parentView;
+  }
+  final update = view is ComponentView ? _updateOf[view.ref.def] ?? 0 : 0;
+  var selectors = declared.ngContentSelectors;
+  for (final replacement in _replacedDefinitions![declared]!) {
+    if (replacement.update <= update) selectors = replacement.definition.ngContentSelectors;
+  }
+  return selectors;
+}
 
 /// The views that took the place of those destroyed by [replaceMetadata]:
 /// the `ChangeDetectorRef` a component injected and its host listeners hold
@@ -3072,31 +3099,46 @@ void resetReplacedMetadata() {
 ///
 /// The content projected into the component is distributed by the templates
 /// using it, compiled with the `<ng-content>` selectors of [current]: those
-/// templates have to be replaced too when the selectors change.
+/// templates have to be replaced too, in the same update
+/// ([replaceAllMetadata]), when the selectors change.
 ///
 /// Returns false, having changed nothing, when an instance cannot be
 /// updated in place, because its shadow root cannot be removed from its
 /// host element: the page has to be reloaded. (Angular replaces the host
 /// element, which the view declaring it refers to here.)
-bool replaceMetadata(ComponentDef<Object?> current, ComponentDef<Object?> replacement) {
+bool replaceMetadata(ComponentDef<Object?> current, ComponentDef<Object?> replacement) =>
+    replaceAllMetadata([(current, replacement)]);
+
+/// [replaceMetadata] of several components at once, each with its
+/// replacement: an update of the application, whose templates were compiled
+/// together.
+bool replaceAllMetadata(List<(ComponentDef<Object?> current, ComponentDef<Object?> replacement)> replacements) {
   if (!ngDevModeEnabled) return false;
+  final byType = {for (final (current, replacement) in replacements) current.type: replacement};
+  // Parents come before the components in their views.
   final refs = [
     for (final ref in debug.debugLiveComponents)
-      if (ref.def.type == current.type) ref,
+      if (byType.containsKey(ref.def.type)) ref,
   ];
   for (final ref in refs) {
-    if (_usesShadowDom(ref.def) && !_usesShadowDom(replacement)) return false;
+    if (_usesShadowDom(ref.def) && !_usesShadowDom(byType[ref.def.type]!)) return false;
   }
-  (_replacedDefinitions ??= Map.identity())[current] = replacement;
+  _updates++;
+  final replaced = _replacedDefinitions ??= Map.identity();
+  for (final (current, replacement) in replacements) {
+    _updateOf[replacement] = _updates;
+    (replaced[current] ??= []).add((update: _updates, definition: replacement));
+  }
   _replacedViews ??= Expando('ngx-replaced-views');
   for (final ref in refs) {
     // The instances in the view of another one are gone with it.
     if (ref._destroyed || ref.componentView.destroyed) continue;
+    final replacement = byType[ref.def.type]!;
     final zone = ref.injector.get<NgZone?>(NgZone, optional: true);
     if (zone == null) {
-      ref._recreateView(current, replacement);
+      ref._recreateView(replacement);
     } else {
-      zone.run(() => ref._recreateView(current, replacement));
+      zone.run(() => ref._recreateView(replacement));
     }
   }
   return true;

@@ -180,6 +180,50 @@ void main() {
     fullBuildOutputs();
   });
 
+  group('onlyViewsChanged', () {
+    /// Applies [change] to [rel] and builds.
+    bool changed(String rel, String from, String to) {
+      edit(rel, (s) {
+        expect(s, contains(from));
+        return s.replaceFirst(from, to);
+      });
+      return builder.build(changedPaths: {path(rel)}).onlyViewsChanged;
+    }
+
+    setUp(() => expect(builder.build().onlyViewsChanged, isFalse, reason: 'there is no previous build'));
+
+    test('is true for templates and styles', () {
+      expect(changed('lib/leaf.dart', '<i>leaf</i>', '<b>leaf</b>'), isTrue);
+      expect(changed('lib/leaf.dart', "'<b>leaf</b>'", "'''\n<u>leaf</u>\n'''"), isTrue);
+      expect(changed('lib/child.html', 'select="h1"', 'select="h2"'), isTrue);
+      expect(changed('lib/other.dart', "template: '<b>other</b>'", "styles: ['b {}'], template: ''"), isFalse,
+          reason: 'a new argument');
+      expect(changed('lib/other.dart', 'b {}', 'i {}'), isTrue);
+    });
+
+    test('is false for anything else', () {
+      expect(changed('lib/leaf.dart', "greet('leaf')", "greet('tree')"), isFalse);
+      expect(changed('lib/leaf.dart', 'app-leaf', 'app-tree'), isFalse);
+      expect(changed('lib/app.dart', '[ChildComponent, LeafComponent]', '[LeafComponent, ChildComponent]'), isFalse);
+      expect(changed('lib/util.dart', 'hello', 'bye'), isFalse);
+      expect(changed('lib/leaf.dart', '@Component', '// A comment.\n@Component'), isFalse);
+    });
+
+    test('is false when a view and something else change together', () {
+      edit('lib/leaf.dart', (s) => s.replaceFirst('<i>leaf</i>', '<b>leaf</b>'));
+      edit('lib/util.dart', (s) => s.replaceFirst('hello', 'bye'));
+      expect(builder.build(changedPaths: {path('lib/leaf.dart'), path('lib/util.dart')}).onlyViewsChanged, isFalse);
+    });
+
+    test('is false for new, deleted and broken libraries', () {
+      File(path('lib/later.dart')).writeAsStringSync(_later);
+      expect(builder.build(changedPaths: {path('lib/later.dart')}).onlyViewsChanged, isFalse);
+      File(path('lib/later.dart')).deleteSync();
+      expect(builder.build(changedPaths: {path('lib/later.dart')}).onlyViewsChanged, isFalse);
+      expect(changed('lib/leaf.dart', 'class LeafComponent {', 'class LeafComponent {{{'), isFalse);
+    });
+  });
+
   test('diagnostics of reused libraries are reported again', () {
     Iterable<String?> otherCodes(BuildStats stats) =>
         [for (final d in stats.diagnostics) if (d.library.uri.path.endsWith('other.dart')) d.code];

@@ -188,6 +188,86 @@ void main() {
       expect(((await sse.next('css')).json as Map)['path'], '/nested/theme.css');
     });
 
+    group('hot module replacement', () {
+      late SseListener sse;
+
+      setUp(() async {
+        await startServer();
+        sse = await SseListener.connect(url);
+        addTearDown(sse.close);
+        await sse.next('hello');
+      });
+
+      /// Rebuilds after a change of `lib/a.dart`.
+      Future<void> change({required bool onlyViews, required List<String>? modules}) {
+        build.next = BuildStepResult(changedOutputs: {p('lib/a.ngx.dart')}, onlyViewsChanged: onlyViews);
+        compiler.changedModules = modules;
+        return server.onChanges({p('lib/a.dart')});
+      }
+
+      List<String> sent() => [for (final e in sse.events.skip(1)) e.name];
+
+      test('changed views update the page without reloading it', () async {
+        final before = server.buildId;
+        await change(onlyViews: true, modules: ['/m/a.ngx.js']);
+        final hot = (await sse.next('hot')).json as Map;
+        expect(hot['modules'], ['/m/a.ngx.js']);
+        expect(hot['buildId'], server.buildId);
+        expect(server.buildId, isNot(before));
+        await change(onlyViews: true, modules: ['/m/a.ngx.js', '/m/b.ngx.js']);
+        expect(((await sse.next('hot')).json as Map)['version'], isNot(hot['version']));
+        expect(sent(), ['hot', 'hot']);
+      });
+
+      test('any other change reloads the page', () async {
+        await change(onlyViews: false, modules: ['/m/a.ngx.js']);
+        await sse.next('reload');
+        // A library that ngx does not generate, or shares a module with one.
+        await change(onlyViews: true, modules: ['/m/a.js', '/m/a.ngx.js']);
+        await sse.next('reload');
+        // The compiler does not tell.
+        await change(onlyViews: true, modules: null);
+        await sse.next('reload');
+        // A file of web/ in the same batch.
+        build.next = BuildStepResult(changedOutputs: {p('lib/a.ngx.dart')}, onlyViewsChanged: true);
+        compiler.changedModules = ['/m/a.ngx.js'];
+        await server.onChanges({p('lib/a.dart'), p('web/favicon.svg')});
+        await sse.next('reload');
+        expect(sent(), ['reload', 'reload', 'reload', 'reload']);
+      });
+
+      test('a change of no code does nothing', () async {
+        final before = server.buildId;
+        await change(onlyViews: false, modules: const []);
+        await change(onlyViews: true, modules: ['/m/a.ngx.js']);
+        await sse.next('hot');
+        expect(sent(), ['hot']);
+        expect(server.buildId, isNot(before));
+      });
+
+      test('what changed in failed builds counts', () async {
+        Diagnostic error() => Diagnostic(source: 'fake', severity: Severity.error, message: 'no');
+        compiler.nextDiagnostics = [error()];
+        await change(onlyViews: false, modules: null);
+        await sse.next('errors');
+        await change(onlyViews: true, modules: ['/m/a.ngx.js']);
+        await sse.next('reload');
+
+        compiler.nextDiagnostics = [error()];
+        await change(onlyViews: true, modules: null);
+        await sse.next('errors');
+        await change(onlyViews: true, modules: ['/m/a.ngx.js']);
+        await sse.next('hot');
+
+        // Back to the code of the page: only the errors go away.
+        compiler.nextDiagnostics = [error()];
+        await change(onlyViews: false, modules: null);
+        await sse.next('errors');
+        await change(onlyViews: false, modules: const []);
+        await sse.next('ok');
+      });
+    });
+
     test('other web/ files reload without recompiling', () async {
       await startServer();
       final sse = await SseListener.connect(url);

@@ -44,6 +44,7 @@ presets:
       - test/forms/signals/webmcp_browser_test.dart
       - test/platform/browser/debug_tools_browser_test.dart
       - test/platform/browser/dom_renderer_browser_test.dart
+      - test/platform/browser/hot_update_browser_test.dart
       - test/router/platform_navigation
       - test/testing/debug_element_test.dart
       - test/testing/wait_for_async_test.dart

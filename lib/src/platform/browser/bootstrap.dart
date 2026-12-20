@@ -18,6 +18,7 @@ import 'browser_dom_adapter.dart';
 import 'debug_global_utils.dart' show publishBrowserGlobalUtils;
 import 'dom_sanitizer_impl.dart' show provideBrowserSanitization;
 import 'dom_renderer.dart';
+import 'hot_update.dart';
 
 /// Creates the platform of the page, with [extraProviders], or returns the
 /// existing one (Angular's `platformBrowser`). Applications create it when
@@ -60,6 +61,7 @@ Future<ApplicationRef> _createApplication(
   // `bootstrapApplication` under `ngDevMode`). Tree-shaken in release builds.
   if (ngDevModeEnabled) {
     publishBrowserGlobalUtils();
+    installHotUpdateHook();
     if (ngxDevToolsEnabled) installDevToolsBackend();
   }
   final renderer = DomRenderer();

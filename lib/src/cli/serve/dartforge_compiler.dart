@@ -173,12 +173,15 @@ class DartForgeCompiler implements WebCompiler {
     }
     _entryModule = answer['entry'] as String? ?? _entryModule;
     _hasBuild = true;
-    final changed = (answer['changed'] as List? ?? const []).length;
+    final modules = (answer['changed'] as List? ?? const []).cast<String>();
+    final removed = (answer['removed'] as List? ?? const []).isNotEmpty;
+    final changed = modules.length;
     return WebCompileResult(
       success: true,
       diagnostics: diagnostics,
       elapsed: sw.elapsed,
       detail: '$changed module${changed == 1 ? '' : 's'}${fresh ? '' : ' recompiled'}',
+      changedModules: fresh || removed ? null : [for (final m in modules) '$dartForgeUrlPrefix$m'],
     );
   }
 

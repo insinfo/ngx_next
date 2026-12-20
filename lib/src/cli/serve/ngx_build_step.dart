@@ -64,6 +64,7 @@ class IsolateNgxBuildStep implements NgxBuildStep {
       changedOutputs: written.toSet(),
       summary: m[3] as String,
       elapsed: Duration(microseconds: m[4] as int),
+      onlyViewsChanged: m[6] as bool,
     ));
   }
 
@@ -81,7 +82,8 @@ class IsolateNgxBuildStep implements NgxBuildStep {
 
 /// Worker: [sendPort, root, verbose, style options, extended diagnostics]. Requests are `[id, changed paths or
 /// null]`; `null` stops it. Answers are
-/// `[id, changed outputs, stderr text, summary, elapsed us, failure]`.
+/// `[id, changed outputs, stderr text, summary, elapsed us, failure, only views
+/// changed]`.
 void _workerMain(List<Object?> args) {
   final reply = args[0] as SendPort;
   final root = args[1] as String;
@@ -112,6 +114,7 @@ void _workerMain(List<Object?> args) {
     var output = '';
     var written = const <String>[];
     String? failure;
+    var onlyViews = false;
     try {
       final fresh = builder == null;
       final b = builder ??= Builder(options);
@@ -120,6 +123,7 @@ void _workerMain(List<Object?> args) {
       // recompiles what changed); later ones get the watched changes.
       final stats = b.build(changedPaths: fresh ? null : changed);
       summary = stats.toString();
+      onlyViews = stats.onlyViewsChanged;
       // Same text as `ngx build` prints, parsed by parseNgxOutput.
       output = stats.diagnostics.map((d) => '$d\n').join();
       written = [...stats.writtenPaths, ...stats.deletedPaths];
@@ -127,6 +131,6 @@ void _workerMain(List<Object?> args) {
       failure = '$e\n$st';
       builder = null;
     }
-    reply.send([id, written, output, summary, sw.elapsedMicroseconds, failure]);
+    reply.send([id, written, output, summary, sw.elapsedMicroseconds, failure, onlyViews]);
   });
 }

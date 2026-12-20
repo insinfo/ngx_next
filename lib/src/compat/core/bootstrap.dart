@@ -20,6 +20,7 @@ import '../../core/application_ref.dart';
 import '../../core/zone/ng_zone.dart' as ngzone show NgZone;
 import '../../platform/browser/bootstrap.dart' show browserPlatformInjector, browserPlatformProviders, requestAnimationFrameScheduler;
 import '../../platform/browser/dom_renderer.dart' show DomRenderer;
+import '../../platform/browser/hot_update.dart' show installHotUpdateHook;
 import 'application.dart';
 import 'di.dart';
 import 'linker.dart';
@@ -53,6 +54,7 @@ Injector _identityInjector(Injector parent) => parent;
 
 ApplicationRef _createApplication() {
   ensureLocationInjectables();
+  installHotUpdateHook();
   final renderer = DomRenderer();
   return createApplicationRefSync(
     renderer: renderer,

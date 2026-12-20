@@ -26,7 +26,7 @@ String injectDevClient(String html, String buildId) {
 }
 
 /// Events: `hello` {buildId, diagnostics}, `reload` {reason}, `css` {path,
-/// version}, `errors` {diagnostics}, `ok` {}.
+/// version}, `hot` {buildId, modules, version}, `errors` {diagnostics}, `ok` {}.
 const String devClientScript = r'''
 (function () {
   'use strict';
@@ -98,6 +98,33 @@ const String devClientScript = r'''
     if (!found) location.reload();
   }
 
+  // Hot module replacement. The page keeps the modules it runs; the new version
+  // of the generated ones is imported next to them, with the same modules of
+  // the application, and gives its definitions to the running ones (see
+  // `replaceMetadata`).
+  var hot = Promise.resolve();
+  function hotUpdate(d) {
+    var replace = window.ngxReplaceMetadata;
+    if (!replace) return Promise.reject(new Error('the application is not running'));
+    return Promise.all(d.modules.map(function (path) {
+      return Promise.all([import(path), import(path + '?ngx_v=' + d.version)]);
+    })).then(function (versions) {
+      versions.forEach(function (v) {
+        Object.keys(v[1]).forEach(function (library) {
+          var from = v[0][library], to = v[1][library];
+          Object.getOwnPropertyNames(to).forEach(function (name) {
+            if (!/NgDef$/.test(name)) return;
+            if (!from || !(name in from)) throw new Error(name + ' is new');
+            replace(from[name], to[name]);
+          });
+        });
+      });
+      if (!window.ngxApplyReplacements()) throw new Error('a component cannot be updated in place');
+      pageBuild = d.buildId;
+      hideErrors();
+    });
+  }
+
   function connect() {
     var es = new EventSource('/__ngx/events');
     es.addEventListener('hello', function (e) {
@@ -107,6 +134,14 @@ const String devClientScript = r'''
       if (d.diagnostics && d.diagnostics.length) showErrors(d.diagnostics); else hideErrors();
     });
     es.addEventListener('reload', function () { location.reload(); });
+    es.addEventListener('hot', function (e) {
+      var d = JSON.parse(e.data);
+      // In order: one update may still be loading when the next one arrives.
+      hot = hot.then(function () { return hotUpdate(d); }).catch(function (error) {
+        console.warn('ngx serve: reloading the page:', error);
+        location.reload();
+      });
+    });
     es.addEventListener('css', function (e) { var d = JSON.parse(e.data); swapCss(d.path, d.version); });
     es.addEventListener('errors', function (e) { showErrors(JSON.parse(e.data).diagnostics); });
     es.addEventListener('ok', function (e) {

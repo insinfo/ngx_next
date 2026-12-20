@@ -9,6 +9,7 @@ class BuildStepResult {
     this.changedOutputs = const {},
     this.elapsed = Duration.zero,
     this.summary = '',
+    this.onlyViewsChanged = false,
   });
 
   /// Errors and warnings reported by the template compiler.
@@ -21,6 +22,10 @@ class BuildStepResult {
 
   /// One-line summary for the terminal (BuildStats.toString()).
   final String summary;
+
+  /// Whether nothing but templates and styles of components changed since the
+  /// previous build: the running page may be updated without reloading it.
+  final bool onlyViewsChanged;
 
   bool get hasErrors => diagnostics.any((d) => d.isError);
 }

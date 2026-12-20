@@ -277,14 +277,24 @@ class DevServer {
 
       // 4. Report. Only template/web compile errors block the reload and
       //    the SSR restart (a broken SSR server must be restartable).
-      var reloaded = false;
+      var reloaded = false, updated = false;
+      _onlyViews = _onlyViews && (ngx.onlyViewsChanged || sources.isEmpty);
       final buildFailed = [..._ngxDiagnostics, ..._compileDiagnostics].any((d) => d.isError);
       if (buildFailed) {
         _printDiagnostics();
         _hub.broadcast('errors', {'buildId': buildId, 'diagnostics': [for (final d in diagnostics) d.toJson()]});
       } else {
         if (dartChanged.isNotEmpty && ssr != null) unawaited(_startSsr(restart: true));
-        if (compiled != null || staticChanged || ngx.changedOutputs.isNotEmpty) {
+        final modules = _hotModules(compiled);
+        if (modules != null && !staticChanged) {
+          if (modules.isNotEmpty) {
+            _build++;
+            updated = true;
+            _hub.broadcast('hot', {'buildId': buildId, 'modules': modules, 'version': _build});
+          } else if (hadErrors || diagnostics.isNotEmpty) {
+            _hub.broadcast('ok', {'buildId': buildId});
+          }
+        } else if (compiled != null || staticChanged || ngx.changedOutputs.isNotEmpty) {
           _build++;
           reloaded = true;
           _hub.broadcast('reload', {'buildId': buildId});
@@ -299,7 +309,7 @@ class DevServer {
           ? (swapped.isNotEmpty && !reloaded ? 'styles updated' : 'no recompilation needed')
           : '${compiler.name} ${compiled.elapsed.inMilliseconds} ms${compiled.detail.isEmpty ? '' : ', ${compiled.detail}'}';
       logger.info('ngx serve: ${buildFailed ? 'build failed' : 'rebuilt'} in ${sw.elapsedMilliseconds} ms '
-          '(ngx ${ngx.elapsed.inMilliseconds} ms, $what)${reloaded ? ' - reloading' : ''}');
+          '(ngx ${ngx.elapsed.inMilliseconds} ms, $what)${reloaded ? ' - reloading' : updated ? ' - updating the page' : ''}');
       _rebuilds.add(RebuildReport(
         elapsed: sw.elapsed,
         ngxElapsed: ngx.elapsed,
@@ -307,6 +317,7 @@ class DevServer {
         compileDetail: compiled?.detail ?? '',
         diagnostics: diagnostics,
         reloaded: reloaded,
+        updated: updated,
         changedPaths: paths,
       ));
     } catch (e, st) {
@@ -317,6 +328,27 @@ class DevServer {
       _busy = null;
       gate.complete();
     }
+  }
+
+  /// Whether nothing but templates and styles changed since the last
+  /// successful build, which is the one of the page (a failed build may have
+  /// changed more).
+  bool _onlyViews = true;
+
+  /// The modules the page can replace to become the result of [compiled]
+  /// (none when no code changed), or null when it has to be reloaded.
+  ///
+  /// The libraries ngx generates hold the views; the instances and the state
+  /// of the application are of the classes in the other ones. A generated
+  /// library in an import cycle shares its module with other libraries, and
+  /// has then another name.
+  List<String>? _hotModules(WebCompileResult? compiled) {
+    final onlyViews = _onlyViews;
+    _onlyViews = true;
+    final modules = compiled?.changedModules;
+    if (modules == null) return null;
+    if (modules.isEmpty) return modules;
+    return onlyViews && modules.every((m) => m.endsWith('.ngx.js')) ? modules : null;
   }
 
   Future<void> _startSsr({required bool restart}) async {
@@ -560,6 +592,7 @@ class RebuildReport {
     required this.compileDetail,
     required this.diagnostics,
     required this.reloaded,
+    this.updated = false,
     this.initial = false,
     this.changedPaths = const {},
   });
@@ -570,6 +603,9 @@ class RebuildReport {
   final String compileDetail;
   final List<Diagnostic> diagnostics;
   final bool reloaded;
+
+  /// Whether the page was told to replace templates without reloading.
+  final bool updated;
   final bool initial;
   final Set<String> changedPaths;
 }

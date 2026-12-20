@@ -18,6 +18,7 @@ import '../compiler/styles/stylesheet_compiler.dart';
 import '../localize/tools/diagnostics.dart';
 import 'build_cache.dart';
 import 'global_styles.dart';
+import 'hot_update.dart';
 import 'paths.dart';
 import 'serve/processes.dart';
 import 'template_maps.dart';
@@ -150,6 +151,10 @@ class BuildStats {
 
   /// Generated files written (created or changed) by this build.
   final List<String> writtenPaths = [];
+
+  /// Whether nothing but templates and styles of components changed since the
+  /// last build of this builder (see [onlyViewsChanged]).
+  bool onlyViewsChanged = false;
 
   /// Stale generated files removed by this build.
   final List<String> deletedPaths = [];
@@ -347,6 +352,7 @@ class Builder {
     _built = true;
 
     _stylesheets.beginBuild();
+    final before = changedPaths == null || changed == null ? null : _changedLibraries(changed);
     final Set<Uri> affected;
     if (changed != null && changed.isNotEmpty) {
       _dirty = true;
@@ -412,6 +418,11 @@ class Builder {
       if (options.printDiagnostics) stderr.writeln(d);
     }
     _recordGraph();
+    stats.onlyViewsChanged = before != null &&
+        before.entries.every((e) {
+          final after = _program.load(File(e.key).uri);
+          return after != null && onlyViewsChanged(e.value, after);
+        });
     if (_key != null && _dirty) {
       if (changedPaths != null) {
         // Watch mode: persist right after the build returns, off the
@@ -462,6 +473,19 @@ class Builder {
     _styleOutputs.clear();
     _key = null;
     _cacheTime = null;
+  }
+
+  /// The Dart libraries of [changed] as the last build read them, by path; null
+  /// when one is not in memory (a new file, or one whose output came from the
+  /// build cache).
+  Map<String, LibraryNode>? _changedLibraries(Set<String> changed) {
+    final paths = {for (final p in changed) if (p.endsWith('.dart')) p};
+    if (paths.isEmpty) return const {};
+    final loaded = {
+      for (final library in _program.libraries)
+        if (paths.contains(library.path)) library.path: library,
+    };
+    return loaded.length == paths.length ? loaded : null;
   }
 
   /// Invalidates the libraries [changed] files can affect and returns them.

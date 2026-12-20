@@ -70,6 +70,7 @@ void main() {
       final start = await c.start();
       expect(start.success, isTrue, reason: '${start.diagnostics}');
       expect(start.detail, '2 modules');
+      expect(start.changedModules, isNull, reason: 'a whole build');
       expect(c.entryUrlPath, '/main.dart.js');
       expect(await text(await c.asset('/main.dart.js')), contains('import("/__ngx/dartforge/main.mjs")'));
       final entry = await c.asset('/__ngx/dartforge/main.mjs');
@@ -80,6 +81,7 @@ void main() {
       final r = await c.recompile({at('lib/greet.dart'), at('lib/gone.dart'), at('web/styles.css')});
       expect(r.success, isTrue);
       expect(r.detail, '1 module recompiled');
+      expect(r.changedModules, [greet]);
       final second = await c.asset(greet);
       expect(await text(second), contains('request 2'));
       expect(second!.etag, isNot(first!.etag));
