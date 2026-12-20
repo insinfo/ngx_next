@@ -75,10 +75,10 @@ class SsrCompiler {
 
   String get _entryUri => Uri.file(entry).toString();
 
-  /// Records that [files] (absolute, normalized) changed.
+  /// Records that [files] (absolute paths) changed.
   void invalidate(Iterable<String> files) {
     for (final f in files) {
-      if (f.endsWith('.dart')) _changed.add(f);
+      if (f.endsWith('.dart')) _changed.add(normalizePath(f));
     }
   }
 
