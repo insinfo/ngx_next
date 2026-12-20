@@ -39,7 +39,8 @@ Usage: ngx <command> [options]
 
 Commands:
   build    Compile components, directives, pipes and injectables.
-  watch    Build, then rebuild incrementally when sources change.
+  watch    Build, then rebuild incrementally when sources change; with --check,
+           type-check the templates after each build (the Dart front end).
   check    Build, then type-check the package and its templates with the Dart SDK;
            template type errors are reported at the template (ngx check --help).
   clean    Remove generated *.ngx.dart files and the build cache.
@@ -206,10 +207,33 @@ Future<void> main(List<String> args) async {
           '${checker == TypeChecker.analyzer ? 'dart analyze' : 'Dart front end'} ${result.checkElapsed.inMilliseconds} ms)');
       exitCode = result.exitCode;
     case 'watch':
+      ResidentChecker? checker;
+      if (args.contains('--check')) {
+        try {
+          checker = ResidentChecker(options,
+              sdk: DartSdk.detect(override: _optionValues(args, '--dart-sdk').lastOrNull), verbose: verbose);
+        } on StateError catch (e) {
+          stderr.writeln(e.message);
+          exitCode = 2;
+          return;
+        }
+      }
+      Future<void> onBuild(BuildStats stats, [Set<String> changed = const {}]) async {
+        stdout.writeln(stats);
+        if (checker == null) return;
+        final result = await checker.check(stats, changed);
+        for (final d in result.diagnostics) {
+          (d.isError ? stderr : stdout).writeln(d.format());
+        }
+        stdout.writeln('ngx check: ${result.errors} errors, ${result.warnings} warnings '
+            'in ${result.checkElapsed.inMilliseconds} ms');
+      }
+
       final builder = Builder(options);
-      stdout.writeln(builder.build());
+      final first = builder.build();
+      builder.watch(onBuild);
       stdout.writeln('ngx: watching for changes...');
-      builder.watch((stats) => stdout.writeln(stats));
+      await onBuild(first);
     case 'clean':
       var n = 0;
       for (final e in root.listSync(recursive: true, followLinks: false)) {

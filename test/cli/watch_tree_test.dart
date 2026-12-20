@@ -170,7 +170,7 @@ void main() {
     write('lib/src/deep/a.dart', 'const a = 1;\n');
     final builder = Builder(BuildOptions(root: root, printDiagnostics: false))..build();
     final builds = StreamController<BuildStats>();
-    final subscription = builder.watch(builds.add);
+    final subscription = builder.watch((stats, _) => builds.add(stats));
     await settle();
     write('lib/src/deep/a.dart', 'const a = 2;\n');
     await builds.stream.first.timeout(const Duration(seconds: 15));

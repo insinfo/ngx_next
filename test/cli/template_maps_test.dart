@@ -205,4 +205,55 @@ void main() {
       expect(result.exitCode, 1);
     });
   }
+
+  test('ngx watch --check reports the template type errors after each build', () async {
+    final options = BuildOptions(root: Directory(root), printDiagnostics: false);
+    final builder = Builder(options);
+    final checker = ResidentChecker(options);
+    addTearDown(checker.close);
+    void write(String path, String text) => File('$root/$path')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(text);
+    Future<List<String>> change(Map<String, String> files) async {
+      files.forEach(write);
+      final changed = {for (final f in files.keys) '$root/$f'};
+      final result = await checker.check(builder.build(changedPaths: changed), changed);
+      printOnFailure(result.diagnostics.map((d) => d.format()).join('\n'));
+      return [for (final d in result.diagnostics) d.location];
+    }
+
+    final first = await checker.check(builder.build());
+    expect(first.diagnostics, hasLength(8));
+    expect(first.exitCode, 1);
+    expect(first.diagnostics.map((d) => d.location), everyElement(startsWith('lib/app.dart:')));
+
+    // An error less; the others are still there.
+    final fixed = source.replaceFirst('missing()', 'name()');
+    expect(await change({'lib/app.dart': fixed}), hasLength(7));
+
+    // A new library, with an error: those of the other one stay.
+    String other(String expression) => """
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'other-cmp', template: '<p>{{ $expression }}</p>')
+class OtherCmp {
+  final name = 'n';
+}
+""";
+    final both = await change({'lib/other.dart': other('name.nope')});
+    expect(both.where((l) => l.startsWith('lib/app.dart:')), hasLength(7));
+    expect(both.where((l) => l.startsWith('lib/other.dart:')).single,
+        'lib/other.dart:${at(other('name.nope'), 'nope')}');
+
+    // Without errors, then one again.
+    final clean = source.replaceFirst(RegExp(r'template: """[\s\S]*?"""'), 'template: ""');
+    expect(await change({'lib/app.dart': clean}), hasLength(1));
+    expect(await change({'lib/other.dart': other('name.length')}), isEmpty);
+    expect(await change({'lib/other.dart': other('name.nope')}), hasLength(1));
+
+    // A removed library.
+    File('$root/lib/other.dart').deleteSync();
+    final removed = {'$root/lib/other.dart'};
+    expect((await checker.check(builder.build(changedPaths: removed), removed)).diagnostics, isEmpty);
+  });
 }

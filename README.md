@@ -61,7 +61,7 @@ pipes) but not types: type errors in template expressions are found by the Dart
 type checker in the generated `.ngx.dart` file. The build records where each
 generated expression, binding, listener and pipe call comes from (a sidecar map
 in `.dart_tool/ngx/template_maps`, the generated code is unchanged), so
-`ngx check` (the build, then `dart analyze` or the Dart front end), `ngx serve`
+`ngx check` (the build, then `dart analyze` or the Dart front end), `ngx watch --check`, `ngx serve`
 and the language server report those errors at the template, as Angular's
 `ngc` does; `dart analyze` and `dart compile` alone still report them in the
 generated file (see [benchmark/README.md](benchmark/README.md#what-each-tool-does)).
@@ -179,6 +179,7 @@ dart pub global activate --source path .   # or add ngx_next as a dev dependency
 ngx build            # compile all components into *.ngx.dart
 ngx build -c production   # minified stylesheets (see Styles)
 ngx watch            # incremental rebuilds (development configuration: stylesheet source maps)
+ngx watch --check    # ... type-checking the templates after each build (the Dart front end, kept running)
 ngx check            # build, then type-check with the Dart SDK: template type errors at the template
 ngx check --checker cfe   # the same with the Dart front end (faster; no lints, no web-only libraries)
 ngx clean            # remove generated files
