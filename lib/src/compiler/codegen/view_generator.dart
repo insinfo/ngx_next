@@ -692,7 +692,7 @@ class ViewGenerator implements TemplateCompiler {
   static bool isWritableSignalMember(ClassMeta classMeta, String name) {
     final type = memberType(classMeta, name);
     if (type == null) return false;
-    return type.startsWith('WritableSignal') || type.startsWith('ModelSignal');
+    return (type.startsWith('WritableSignal') || type.startsWith('ModelSignal')) && !type.trimRight().endsWith('?');
   }
 
   static bool isPlainMember(ClassMeta classMeta, String name) {
@@ -2854,6 +2854,9 @@ class _View {
       final ast = _unwrap(b.value);
       if (comp.meta.isCompat || ast is! e.LiteralArray && ast is! e.LiteralMap && ast is! e.ArrowFunction) return null;
       final input = d.meta.inputByBinding(b.name)!;
+      if (input.transformParameter case final type?) {
+        return _topType.hasMatch(type.text) || _privateName.hasMatch(type.text) ? null : type;
+      }
       final type = d.meta.inputWriteType(input);
       if (type == null || _topType.hasMatch(type) || _privateName.hasMatch(type)) return null;
       final parameters = {
@@ -3134,8 +3137,8 @@ class _View {
 
   /// Whether ngcompiler considers the AngularDart binding [ast] immutable
   /// (`isImmutable` of its `analyzed_class.dart`): literals, exported
-  /// identifiers, `final` / `const` fields and methods of the component,
-  /// and `??`, binary operators and interpolations of those.
+  /// identifiers, `final` / `const` fields and methods of the component and
+  /// of the exported classes (`Enum.value`), and `??`, binary operators and interpolations of those.
   bool _isImmutable(e.AST ast) {
     final a = _unwrap(ast);
     if (a is e.LiteralPrimitive || a is e.EmptyExpr) return true;
@@ -3146,15 +3149,26 @@ class _View {
       // Exports are static reads (resolved before locals and members).
       if (comp.exports.contains(name)) return true;
       if (resolve(name) != null) return false;
-      final info = comp.meta.classInfo;
-      for (final f in info.fields) {
-        if (f.name == name) return f.isFinal || f.isConst;
+      // Methods are torn off once per view; getters are not immutable.
+      return comp.gen.memberTypes.isImmutable(comp.meta.sourceUnit, comp.meta.classInfo, name) ?? false;
+    }
+    if (a is e.PropertyRead) {
+      final type = switch (_unwrap(a.receiver)) {
+        e.PropertyRead(:final receiver, :final name)
+            when receiver is e.ImplicitReceiver && receiver is! e.ThisReceiver && comp.exports.contains(name) =>
+          name,
+        // `prefix.Class.member`.
+        e.PropertyRead(
+          receiver: e.PropertyRead(:final receiver, name: final prefix),
+          :final name,
+        )
+            when receiver is e.ImplicitReceiver && receiver is! e.ThisReceiver && comp.exports.contains(prefix) =>
+          '$prefix.$name',
+        _ => null,
+      };
+      if (type != null) {
+        return comp.gen.memberTypes.isImmutableOf(SourceType(type, comp.meta.sourceUnit), a.name) ?? false;
       }
-      // Methods (torn off once per view); getters are not immutable.
-      // TODO(compat): members inherited from superclasses and mixins, and
-      // the static members of exported classes (`Enum.value`), are treated
-      // as mutable: their declarations are not known here.
-      return info.methods.any((m) => m.name == name && m.kind == DartMethodKind.method);
     }
     return false;
   }
@@ -3211,8 +3225,13 @@ class _View {
       // A local can only be a writable signal (see [_handlerCode]).
       return ('ngx.twoWayLocal($code)', 'ngx.twoWayLocal($code)');
     }
-    // TODO(typed-templates): the value type of a two-way binding to a member
-    // of unknown type (Angular unwraps `WritableSignal<T>` statically).
+    if (_memberOf(target) case MemberType(isMethod: false, :final type?)
+        when !comp.gen.memberTypes.isAlias(type)) {
+      if (type.isWritableSignal && !type.isNullable) return ('$code()', '$code()');
+      if (!type.isSignal && !const {'dynamic', 'Object'}.contains(type.name)) return (code, code);
+    }
+    // The type of the member is not known here: Angular unwraps
+    // `WritableSignal<T>` statically.
     return ('ngx.twoWayValue($code)', null);
   }
 
@@ -3531,7 +3550,7 @@ class _View {
       if (_memberOf(target) case final member?) {
         // A property without a setter can only hold a writable signal, which
         // the parameter type checks.
-        if (member.type?.isWritableSignal ?? false) return ' $code.set(ngx.typedValue(\$event)); ';
+        if (member.type case final type? when type.isWritableSignal && !type.isNullable) return ' $code.set(ngx.typedValue(\$event)); ';
         if (member.isReadOnly) return ' ngx.twoWayLocalSet($code, \$event); ';
       }
       return ' if (!ngx.twoWaySet($code, \$event)) { $code = ngx.typedValue(\$event); } ';
@@ -5472,9 +5491,57 @@ class _HostBindingsCompiler {
   /// Whether the generated code names `package:web` types (`ngxw.`).
   bool usesWebTypes = false;
 
-  void _error(String message, {String code = 'NG8000'}) => diagnostics.add(NgxDiagnostic(meta.sourceUnit,
-      meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
-      code: code));
+  /// The binding being compiled: its expression and where it is declared.
+  /// Null for one of a superclass of another library, whose changes may not
+  /// compile this library again.
+  (String, HostSource)? _current;
+  TemplateSourceMap? _currentMap;
+
+  void _enter(String expression, HostSource? source) {
+    _current = null;
+    _currentMap = null;
+    if (source == null || !identical(source.unit.partOwner ?? source.unit, meta.library.partOwner ?? meta.library)) {
+      return;
+    }
+    _current = (expression, source);
+    final text = source.unit.source;
+    if (source.start == source.keyStart || !_stringLiteral.hasMatch(text.substring(source.start, source.end))) return;
+    final decoded = decodeDartStringLiteral(text, source.start, source.end);
+    if (decoded.value == expression) _currentMap = decoded.map;
+  }
+
+  static final RegExp _stringLiteral = RegExp(r'^r?[' "'" r'"]');
+
+  /// The range in the source of the range [start, end) of the expression of
+  /// the current binding: the whole expression when it is not written in
+  /// place.
+  (int, int) _range(HostSource source, int start, int end) => switch (_currentMap) {
+        final map? when end > start => (map.toFile(start), map.toFileEnd(end)),
+        _ => (source.start, source.end),
+      };
+
+  /// Reports [message] at the range [start, end) of the current expression,
+  /// or at the name of the binding.
+  void _error(String message, {String code = 'NG8000', int start = 0, int end = 0, bool atName = false}) {
+    final (unit, s, e) = switch (_current) {
+      (_, final source) when atName => (source.unit, source.keyStart, source.keyEnd),
+      (final expression, final source) => switch (_range(source, start, end > start ? end : expression.length)) {
+          (final s, final e) => (source.unit, s, e),
+        },
+      null => (meta.sourceUnit, meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length),
+    };
+    diagnostics.add(NgxDiagnostic(unit, s, e, '${meta.name} host: $message', code: code));
+  }
+
+  /// [code] annotated with the range [start, end) of the current expression
+  /// (see [_Component.spanned]).
+  String spanned(String code, int start, int end) {
+    final recorder = gen.sourceSpans;
+    final current = _current;
+    if (recorder == null || current == null || end <= start || code.isEmpty) return code;
+    final (s, e) = _range(current.$2, start, end);
+    return recorder.wrap(code, SourceSpanTarget(current.$2.unit.path, s, e, current.$2.unit.source));
+  }
 
   /// The elements the directive can match, from its selector (port of
   /// `createHostElement`).
@@ -5492,7 +5559,7 @@ class _HostBindingsCompiler {
     final schemas = switch (meta) { final ComponentMeta m => m.schemas, _ => const <SchemaMetadata>[] };
     for (final tagName in _hostTagNames) {
       if (gen._registry.hasProperty(tagName, name, schemas)) continue;
-      _error("Can't bind to '$name' since it isn't a known property of '$tagName'.", code: 'NG8002');
+      _error("Can't bind to '$name' since it isn't a known property of '$tagName'.", code: 'NG8002', atName: true);
       return;
     }
   }
@@ -5500,15 +5567,30 @@ class _HostBindingsCompiler {
   String compile(CodeWriter out) {
     final name = '_${meta.name}\$HostBindings';
     final host = meta.host;
-    final file = ParseSourceFile('', '${meta.library.uri}#${meta.name}');
-    final loc = ParseLocation(file, 0, 0, 0);
-    final span = ParseSourceSpan(loc, loc);
     final parser = makeBindingParser(namedArguments: meta.isCompat);
-    final props = parser.createBoundHostProperties(host.properties, span) ?? const [];
-    final events = parser.createDirectiveHostEventAsts(host.listeners, span) ?? const [];
-    for (final err in parser.errors) {
-      _error(err.msg);
+    // Parses the bindings one by one: the spans are relative to the text of
+    // each expression.
+    List<(T, String, HostSource?)> parse<T>(Map<String, String> bindings, Map<String, HostSource> sources,
+        List<T>? Function(Map<String, String> binding, ParseSourceSpan span) parse) {
+      final out = <(T, String, HostSource?)>[];
+      bindings.forEach((name, expression) {
+        _enter(expression, sources[name]);
+        final loc = ParseLocation(ParseSourceFile(expression, '${meta.library.uri}#${meta.name}'), 0, 0, 0);
+        final errors = parser.errors.length;
+        for (final parsed in parse({name: expression}, ParseSourceSpan(loc, loc)) ?? <T>[]) {
+          out.add((parsed, expression, sources[name]));
+        }
+        for (final err in parser.errors.skip(errors)) {
+          _error(err.msg, start: err.span.start.offset, end: err.span.end.offset);
+        }
+      });
+      return out;
     }
+
+    final boundProps = parse(host.properties, host.propertySources, parser.createBoundHostProperties);
+    final props = [for (final (p, _, _) in boundProps) p];
+    final events = parse(host.listeners, host.listenerSources, parser.createDirectiveHostEventAsts);
+    _current = null;
     final scope = _HostScope(this);
     final create = CodeWriter();
     final update = CodeWriter();
@@ -5517,7 +5599,7 @@ class _HostBindingsCompiler {
     String? animateKind(String name) {
       if (name == 'animate.enter') return 'Enter';
       if (name == 'animate.leave') return 'Leave';
-      _error("can't bind to '$name': only 'animate.enter' and 'animate.leave' are supported");
+      _error("can't bind to '$name': only 'animate.enter' and 'animate.leave' are supported", atName: true);
       return null;
     }
 
@@ -5539,7 +5621,8 @@ class _HostBindingsCompiler {
       }
     });
 
-    for (final ev in events) {
+    for (final (ev, expression, source) in events) {
+      _enter(expression, source);
       final dom = ev.type != e.ParsedEventType.Animation && ev.type != e.ParsedEventType.LegacyAnimation;
       final tr = ExpressionTranslator(_HostScope(this,
           eventVar: dom && meta.isCompat ? compatDomEvent : r'$event',
@@ -5571,7 +5654,8 @@ class _HostBindingsCompiler {
 
     String? classStyling;
     String? styleStyling;
-    for (final p in props) {
+    for (final (p, expression, source) in boundProps) {
+      _enter(expression, source);
       final bound = parser.createBoundElementProperty(meta.selector, p, true, false);
       final tr = ExpressionTranslator(scope);
       void bind(String code, String Function(String v) apply, String name) {
@@ -5843,14 +5927,16 @@ class _HostScope implements ExpressionScope, TypeChecks {
 
   @override
   void privateMember(e.ASTWithName ast, String name) =>
-      compiler._error(privateMemberMessage(name, 'the host bindings'), code: 'NGX0003');
+      compiler._error(privateMemberMessage(name, 'the host bindings'),
+          code: 'NGX0003', start: ast.nameSpan.start, end: ast.nameSpan.end);
 
   @override
   void checkMember(e.ASTWithName ast, String name, {required bool isRoot}) {
     final meta = compiler.meta;
     if (!isRoot || name.isEmpty || name.startsWith('_')) return;
     if (compiler.certainTypes.isMissing(meta.library, meta.sourceUnit, meta.classInfo, name)) {
-      compiler._error(missingMemberMessage(name, meta.name), code: 'NGX2339');
+      compiler._error(missingMemberMessage(name, meta.name),
+          code: 'NGX2339', start: ast.nameSpan.start, end: ast.nameSpan.end);
     }
   }
 
@@ -5860,7 +5946,7 @@ class _HostScope implements ExpressionScope, TypeChecks {
 
   @override
   String pipe(String name, String valueCode, List<String> argCodes, e.AST ast) {
-    compiler._error('pipes are not allowed in host bindings');
+    compiler._error('pipes are not allowed in host bindings', start: ast.sourceSpan.start, end: ast.sourceSpan.end);
     return 'null';
   }
 
@@ -5883,13 +5969,12 @@ class _HostScope implements ExpressionScope, TypeChecks {
   }
 
   @override
-  void error(String message, e.AST ast) => compiler._error(message);
+  void error(String message, e.AST ast) =>
+      compiler._error(message, start: ast.sourceSpan.start, end: ast.sourceSpan.end);
 
-  // TODO(compiler): map host binding expressions to their entries of the
-  // `host:` metadata (their spans are relative to a synthetic file today),
-  // as Angular maps the type-check block of host bindings.
+  // Angular maps the type-check block of host bindings to `host:` too.
   @override
-  String withSourceSpan(String code, int start, int end) => code;
+  String withSourceSpan(String code, int start, int end) => compiler.spanned(code, start, end);
 }
 
 /// The `package:web` class of an element `<[tagName]>` (in [namespace]), as

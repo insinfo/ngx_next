@@ -141,6 +141,7 @@ class InputMeta {
     this.type,
     this.transformSource,
     this.transformUnit,
+    this.transformParameter,
     this.transformInputType,
     this.typeScope,
   });
@@ -159,6 +160,10 @@ class InputMeta {
   /// The library (or part) [transformSource] is source of: that of the class
   /// declaring the input, which may be a superclass of another library.
   final LibraryNode? transformUnit;
+
+  /// The type of the parameter of the `transform:` function of an annotation,
+  /// when it is known.
+  final SourceType? transformParameter;
 
   /// Write type of an input with transform (`input.withTransform<T, W>`).
   final String? transformInputType;
@@ -196,6 +201,21 @@ class OutputMeta {
   final String? eventType;
 }
 
+/// Where a host binding or listener is declared: an entry of `host:` or an
+/// annotation of a member.
+class HostSource {
+  const HostSource(this.unit, this.keyStart, this.keyEnd, this.start, this.end);
+
+  /// The library (or part) declaring it, which may be that of a superclass.
+  final LibraryNode unit;
+
+  /// The range of its name, and that of its expression.
+  final int keyStart;
+  final int keyEnd;
+  final int start;
+  final int end;
+}
+
 class HostMeta {
   final Map<String, String> attributes = {};
 
@@ -204,6 +224,10 @@ class HostMeta {
 
   /// `(event)` → handler expression.
   final Map<String, String> listeners = {};
+
+  /// Where the [properties] and the [listeners] are declared.
+  final Map<String, HostSource> propertySources = {};
+  final Map<String, HostSource> listenerSources = {};
 }
 
 class QueryMeta {
@@ -414,6 +438,9 @@ class DirectiveMeta extends ClassMeta {
   /// The fields and getters of the class, its superclasses and mixins that
   /// hold a signal, as far as their declarations tell.
   final Set<String> signalMembers = {};
+
+  /// The fields and getters of the class, its superclasses and mixins.
+  final Set<String> readableMembers = {};
   String? selector;
   List<String> exportAs = const [];
   final List<InputMeta> inputs = [];
@@ -544,8 +571,9 @@ class DirectiveMeta extends ClassMeta {
       }
       return null;
     }
-    // TODO(typed-templates): the parameter type of a decorator `transform`
-    // function (Angular types such inputs by the transform's parameter).
+    // The parameter type of a decorator `transform`: see
+    // [InputMeta.transformParameter]. A constant function, it does not tell
+    // the type arguments of the class.
     if (i.transformSource != null) return null;
     if (i.type != null) return i.type;
     // Decorator-level `inputs: [...]`: the member's declared type.
@@ -561,11 +589,7 @@ class DirectiveMeta extends ClassMeta {
   }
 
   /// Whether the value of [i] can be read back: not a setter alone.
-  // TODO(forms): read getters declared in superclasses.
-  bool isReadable(InputMeta i) =>
-      i.kind != InputKind.setter ||
-      classInfo.methods.any((m) => m.name == i.classPropertyName && m.kind == DartMethodKind.getter) ||
-      classInfo.fields.any((f) => f.name == i.classPropertyName);
+  bool isReadable(InputMeta i) => i.kind != InputKind.setter || readableMembers.contains(i.classPropertyName);
 
   InputMeta? inputByBinding(String name) {
     for (final i in inputs) {
@@ -602,7 +626,9 @@ class DirectiveMeta extends ClassMeta {
     m.host
       ..attributes.addAll(host.attributes)
       ..properties.addAll(host.properties)
-      ..listeners.addAll(host.listeners);
+      ..listeners.addAll(host.listeners)
+      ..propertySources.addAll(host.propertySources)
+      ..listenerSources.addAll(host.listenerSources);
     m.viewQueries.addAll(viewQueries);
     m.contentQueries.addAll(contentQueries);
     m.hostDirectives.addAll(hostDirectives);
@@ -618,6 +644,7 @@ class DirectiveMeta extends ClassMeta {
         type: i.type,
         transformSource: i.transformSource,
         transformUnit: i.transformUnit,
+        transformParameter: i.transformParameter,
         transformInputType: i.transformInputType,
         typeScope: i.typeScope,
       ));
@@ -1681,7 +1708,7 @@ class MetadataExtractor {
           meta.diagnostics.add(NgxDiagnostic(lib, e.key.offset, e.value.end, 'host bindings must be string literals'));
           continue;
         }
-        _addHost(m, key, value);
+        _addHost(m, key, value, HostSource(lib, k.offset, k.end, v.offset, v.end));
       }
     }
     final hostDirectives = args?.named['hostDirectives'];
@@ -1762,13 +1789,20 @@ class MetadataExtractor {
         : program.resolve(lib, name.substring(dot + 1).trim(), prefix: name.substring(0, dot).trim());
     final info = decl?.classInfo;
     if (info == null) return const {};
-    // TODO(typed-templates): members inherited by the context type.
     bool marked(String? t) => t != null && RegExp(r'^(?:[A-Za-z_$][\w$]*\.)?NonNullInTemplate\s*<').hasMatch(t.trim());
+    // The most derived declaration of each member tells.
+    final members = <String, bool>{};
+    for (final (_, c) in MemberTypes(program).hierarchy(decl!.library, info)) {
+      for (final f in c.fields) {
+        if (!f.isStatic) members.putIfAbsent(f.name, () => marked(f.type));
+      }
+      for (final g in c.methods) {
+        if (!g.isStatic && g.isGetter) members.putIfAbsent(g.name, () => marked(g.returnType));
+      }
+    }
     return {
-      for (final f in info.fields)
-        if (!f.isStatic && marked(f.type)) f.name,
-      for (final g in info.methods)
-        if (!g.isStatic && g.isGetter && marked(g.returnType)) g.name,
+      for (final MapEntry(key: name, value: marked) in members.entries)
+        if (marked) name,
     };
   }
 
@@ -1778,12 +1812,16 @@ class MetadataExtractor {
     return (s.substring(0, i).trim(), s.substring(i + 1).trim());
   }
 
-  static void _addHost(DirectiveMeta m, String key, String value) {
+  static void _addHost(DirectiveMeta m, String key, String value, HostSource source) {
     final host = m.host;
     if (key.startsWith('[') && key.endsWith(']')) {
-      host.properties[key.substring(1, key.length - 1)] = value;
+      final name = key.substring(1, key.length - 1);
+      host.properties[name] = value;
+      host.propertySources[name] = source;
     } else if (key.startsWith('(') && key.endsWith(')')) {
-      host.listeners[key.substring(1, key.length - 1)] = value;
+      final name = key.substring(1, key.length - 1);
+      host.listeners[name] = value;
+      host.listenerSources[name] = source;
     } else {
       // The classes and styles of a superclass are kept (Angular's
       // `mergeHostAttrsAcrossInheritance`); later styles win.
@@ -1902,6 +1940,7 @@ class MetadataExtractor {
         if (scope == null) _staticHostBinding(lib, m, meta, f.annotations, f.name);
         continue;
       }
+      m.readableMembers.add(f.name);
       final callee = _callee(lib, f);
       _signalMember(m, f.name, type: f.type, callee: callee);
       final typeArgs = _typeArgs(f.initializerTypeArgs);
@@ -1988,6 +2027,7 @@ class MetadataExtractor {
           eventType: sameLibrary && method.typeParameters == null ? positional?.type : null,
         );
       } else if (method.kind == DartMethodKind.getter) {
+        m.readableMembers.add(method.name);
         m.instanceMethods.remove(method.name);
         _signalMember(m, method.name, type: method.returnType);
       }
@@ -2071,11 +2111,15 @@ class MetadataExtractor {
         String alias = name;
         var required = false;
         String? transform;
+        SourceType? parameter;
         if (pos.isNotEmpty && pos.first is! NullLiteral) {
           alias = _string(lib, pos.first, meta, "@Input's alias must be a string") ?? name;
         }
         if (pos.length > 1 && pos[1] is BoolLiteral) required = (pos[1] as BoolLiteral).value;
-        if (pos.length > 2) transform = _exported(lib, pos[2], meta, m.name, 'input transform');
+        if (pos.length > 2) {
+          transform = _exported(lib, pos[2], meta, m.name, 'input transform');
+          parameter = MemberTypes(program).parameterOf(lib, pos[2]);
+        }
         m.inputs.removeWhere((i) => i.classPropertyName == name);
         m.inputs.add(InputMeta(
             classPropertyName: name,
@@ -2085,6 +2129,7 @@ class MetadataExtractor {
             type: type,
             transformSource: transform,
             transformUnit: lib,
+            transformParameter: parameter,
             typeScope: scope));
       } else if (_isFrameworkAnnotation(lib, a, 'Output')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
@@ -2106,7 +2151,10 @@ class MetadataExtractor {
         final target = pos.isEmpty || pos.first is NullLiteral
             ? name
             : _string(lib, pos.first, meta, "@HostBinding's argument must be a string");
-        if (target != null) m.host.properties[target] = name;
+        if (target != null) {
+          m.host.properties[target] = name;
+          m.host.propertySources[target] = HostSource(lib, a.offset, a.end, a.offset, a.end);
+        }
       } else if (_isFrameworkAnnotation(lib, a, 'HostListener')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
         if (pos.isEmpty) {
@@ -2123,6 +2171,7 @@ class MetadataExtractor {
           if (params.isNotEmpty && params.length <= 1) callArgs = const [r'$event'];
         }
         m.host.listeners[event] = '$name(${callArgs.join(', ')})';
+        m.host.listenerSources[event] = HostSource(lib, a.offset, a.end, a.offset, a.end);
       } else {
         for (final q in const ['ViewChild', 'ViewChildren', 'ContentChild', 'ContentChildren']) {
           if (!_isFrameworkAnnotation(lib, a, q)) continue;

@@ -68,7 +68,7 @@ class A {
   final _title = '';
   void _save() {}
 }
-'''), unorderedEquals(['NGX0003 _title class A', 'NGX0003 _save class A']));
+'''), unorderedEquals(['NGX0003 _title _title', 'NGX0003 _save _save']));
   });
 
   test('annotated', () {

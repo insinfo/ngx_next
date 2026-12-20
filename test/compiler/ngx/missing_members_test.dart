@@ -124,9 +124,53 @@ class Dir {
 }
 ''',
       }), [
-        contains("Dir host: Property 'go' does not exist on type 'Dir'."),
-        contains("Dir host: Property 'titel' does not exist on type 'Dir'."),
+        "NGX2339 go: Dir host: Property 'go' does not exist on type 'Dir'.",
+        "NGX2339 titel: Dir host: Property 'titel' does not exist on type 'Dir'.",
       ]);
+    });
+
+    test('in host bindings, wherever they are written', () {
+      const missing = "Dir host: Property 'titel' does not exist on type 'Dir'.";
+      expect(_check({
+        'lib/base.dart': '''
+import 'package:ngx_next/core.dart';
+
+@Directive(host: {'[id]': 'titel'})
+abstract class Base {}
+''',
+        'lib/dir.dart': r'''
+import 'package:ngx_next/core.dart';
+import 'base.dart';
+
+const width = 'titel';
+
+@Directive(host: {'[lang]': 'title + titel'})
+abstract class Local extends Base {}
+
+@Directive(selector: '[dir]', host: {
+  '[title]': '"\u00e9\$" + titel',
+  '[attr.a]': 'title +' ' titel',
+  '[style.width]': width,
+  '(click)': 'title = ',
+  '[valu]': 'title',
+})
+class Dir extends Local {
+  String title = '';
+
+  @HostListener('focus', ['titel'])
+  void focus(Object? value) {}
+}
+''',
+      }).where((d) => d.contains(': Dir host: ')).map((d) => d.replaceAll(RegExp(r'\n[^]*class '), ' ')).toSet(), {
+        'NGX2339 @HostListener(\'focus\', [\'titel\']): $missing',
+        // Of another library, whose changes may not compile this one again.
+        "NGX2339 @Directive(selector: '[dir]', host: { Dir: $missing",
+        'NGX2339 titel: $missing',
+        'NGX2339 width: $missing',
+        'NG8000 title = : Dir host: Parser Error: Unexpected end of expression: title =  at the end of the expression '
+            '[title = ] in package:fixture/dir.dart#Dir@0:0',
+        "NG8002 '[valu]': Dir host: Can't bind to 'valu' since it isn't a known property of 'ng-directive'.",
+      });
     });
 
     test('members of a declared signal', () {

@@ -24,6 +24,8 @@ class SourceType {
 
   SourceType? argument(int index) => index < arguments.length ? SourceType(arguments[index], unit) : null;
 
+  bool get isNullable => text.trimRight().endsWith('?');
+
   bool get isWritableSignal => name == 'WritableSignal' || name == 'ModelSignal';
   bool get isSignal => isWritableSignal || name == 'Signal' || name == 'InputSignal' || name == 'InputSignalWithTransform';
 
@@ -59,13 +61,60 @@ class MemberTypes {
     return library == null ? null : memberOf(library, info!, name);
   }
 
+  /// [c], declared in [library], and its supertypes as far as they are known,
+  /// most derived first.
+  List<(LibraryNode, DartClassInfo)> hierarchy(LibraryNode library, DartClassInfo c) {
+    final out = <(LibraryNode, DartClassInfo)>[];
+    _linearize(library, c, out, {});
+    return out;
+  }
+
+  /// Whether [type] names a type alias, which may stand for any type.
+  bool isAlias(SourceType type) {
+    final (prefix, name) = splitTypeName(type.text);
+    try {
+      return program.resolve(type.unit, name, prefix: prefix)?.kind == DeclarationKind.typedef;
+    } on ProgramError {
+      return true;
+    }
+  }
+
+  /// Whether the member [name] of [c] (declared in [library]), or of the
+  /// superclasses and mixins it inherits from, always has the same value: a
+  /// `final` or `const` field, an enum value or a method, torn off. Null
+  /// without such a member.
+  bool? isImmutable(LibraryNode library, DartClassInfo c, String name, [Set<DartClassInfo>? seen]) {
+    if (!(seen ??= {}).add(c)) return null;
+    for (final v in c.enumValues) {
+      if (v.name == name) return true;
+    }
+    for (final f in c.fields) {
+      if (f.name == name) return f.isFinal || f.isConst;
+    }
+    for (final m in c.methods) {
+      if (m.name == name && !m.isSetter) return m.kind == DartMethodKind.method;
+    }
+    for (final t in [...c.mixins.reversed, if (c.superclass != null) c.superclass!]) {
+      final (unit, info) = _classOf(library, t) ?? (null, null);
+      final found = unit == null ? null : isImmutable(unit, info!, name, seen);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
+  /// [isImmutable] of the members of the class [type] names.
+  bool? isImmutableOf(SourceType type, String name) {
+    final (library, info) = _classOf(type.unit, type.text) ?? (null, null);
+    return library == null ? null : isImmutable(library, info!, name);
+  }
+
   /// The instance member [name] of [c], declared in [library].
   MemberType? memberOf(LibraryNode library, DartClassInfo c, String name) {
-    final hierarchy = <(LibraryNode, DartClassInfo)>[];
-    final complete = _linearize(library, c, hierarchy, {});
+    final supertypes = <(LibraryNode, DartClassInfo)>[];
+    final complete = _linearize(library, c, supertypes, {});
     MemberType? found;
     var writable = !complete;
-    for (final (unit, info) in hierarchy) {
+    for (final (unit, info) in supertypes) {
       for (final f in info.fields) {
         if (f.name != name || f.isStatic) continue;
         if (!f.isFinal || f.isLate && f.initializer == null) writable = true;
@@ -164,6 +213,44 @@ class MemberTypes {
       for (final f in u.info.functions) {
         if (f.name != name || f.kind != DartMethodKind.method) continue;
         return f.returnType == null || f.typeParameters != null ? null : SourceType(f.returnType!, u);
+      }
+    }
+    return null;
+  }
+
+  /// The type of the first parameter of the function [e] names in [unit]: a
+  /// function of a library or a static method.
+  SourceType? parameterOf(LibraryNode unit, ConstExpr e) {
+    final path = _text(unit, e).split('.');
+    SourceType? first(LibraryNode library, String? typeParameters, List<DartParameter> parameters) {
+      final type = typeParameters == null ? parameters.firstOrNull?.type : null;
+      return type == null ? null : SourceType(type, library);
+    }
+
+    if (e is! Identifier && e is! PropertyAccess || path.length > 3) return null;
+    try {
+      final decl = path.length == 1
+          ? program.resolve(unit, path.single)
+          : path.length == 2
+              ? program.resolve(unit, path[1], prefix: path[0])
+              : null;
+      if (decl?.kind == DeclarationKind.function) {
+        for (final u in [decl!.library, ...program.partsOf(decl.library)]) {
+          for (final f in u.info.functions) {
+            if (f.name == path.last && f.kind == DartMethodKind.method) return first(u, f.typeParameters, f.parameters);
+          }
+        }
+        return null;
+      }
+    } on ProgramError {
+      return null;
+    }
+    if (path.length == 1) return null;
+    final (library, info) = _classOf(unit, path.sublist(0, path.length - 1).join('.')) ?? (null, null);
+    if (library == null) return null;
+    for (final m in info!.methods) {
+      if (m.name == path.last && m.isStatic && m.kind == DartMethodKind.method) {
+        return first(library, m.typeParameters, m.parameters);
       }
     }
     return null;

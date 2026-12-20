@@ -278,10 +278,15 @@ class Keyed {
     <i [keyed]="finalRow" [key]="field"></i>
     <i [keyed]="row" [key]="getter"></i>
     <i [later]="'id'" [keyed]="row"></i>
+    <i [keyed]="row" [key]="inherited"></i>
+    <i [keyed]="row" [key]="mixedIn"></i>
+    <i [later]="Key.id" [keyed]="row"></i>
+    <i [later]="Key.current" [keyed]="row"></i>
   ''',
   directives: [Keyed],
+  exports: [Key],
 )
-class InputOrder {
+class InputOrder extends InputOrderBase with InputOrderMixin {
   var row = {'name': 'Ana', 'id': '1'};
   final finalRow = {'name': 'Ana', 'id': '1'};
   final String field = 'id';
@@ -289,6 +294,19 @@ class InputOrder {
 
   @ViewChildren(Keyed)
   List<Keyed> keyed = [];
+}
+
+abstract class InputOrderBase {
+  final inherited = 'id';
+}
+
+mixin InputOrderMixin {
+  String mixedIn = 'name';
+}
+
+abstract class Key {
+  static const id = 'id';
+  static String current = 'id';
 }
 
 // ----- visibility -----
@@ -623,6 +641,10 @@ void main() {
         ['1'], // both immutable: the field before the setter
         ['Ana'], // both mutable: the field before the setter
         ['1'], // a literal before a mutable field
+        ['1'], // an inherited final field before a mutable one
+        ['Ana'], // both mutable, one of a mixin: the field before the setter
+        ['1'], // a constant of an exported class before a mutable field
+        [null], // both mutable: in declaration order
       ]);
     });
   });

@@ -260,6 +260,38 @@ class LegacyCmp {
     }
   });
 
+  test('host bindings map to the expressions of `host:`', () {
+    const source = r'''
+import 'package:ngx_next/core.dart';
+
+@Directive(selector: '[dir]', host: {'[title]': '"\$" + name', '(click)': 'toggle(1)'})
+class Dir {
+  String name = 'n';
+  void toggle(String value) {}
+
+  @HostBinding('id')
+  String get id => name;
+}
+''';
+    final root = setUpPackage({'lib/dir.dart': source});
+    try {
+      final diagnostics = <String>[];
+      final file = compileAll(root, diagnostics: diagnostics).values.single;
+      expect(diagnostics, isEmpty);
+      String location(String needle, {int delta = 0}) {
+        final found = locate(file, needle, delta: delta)!;
+        expect(toPosixPath(found.path), endsWith('lib/dir.dart'));
+        return '${found.line}:${found.column}';
+      }
+
+      expect(location('instance.name', delta: 'instance.'.length), at(source, 'name\','));
+      expect(location('instance.toggle(1)', delta: 'instance.toggle('.length), at(source, "1)'"));
+      expect(location('instance.id', delta: 'instance.'.length), at(source, '@HostBinding'));
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
   test('template compiler errors are located through the escapes of the literal', () {
     const source = r'''
 import 'package:ngx_next/core.dart';
