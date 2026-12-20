@@ -694,14 +694,6 @@ class ViewGenerator implements TemplateCompiler {
     return type.startsWith('WritableSignal') || type.startsWith('ModelSignal');
   }
 
-  /// Whether [name] is an instance method of [classMeta]'s class (not a
-  /// getter, setter or field).
-  static bool isMethodMember(ClassMeta classMeta, String name) {
-    final info = classMeta.classInfo;
-    if (info.fields.any((f) => f.name == name)) return false;
-    return info.methods.any((m) => m.name == name && !m.isStatic && m.kind == DartMethodKind.method);
-  }
-
   static bool isPlainMember(ClassMeta classMeta, String name) {
     final type = memberType(classMeta, name);
     if (type == null) return false;
@@ -1839,19 +1831,21 @@ class _View {
 
   _Scope scope(String inj, {String? eventVar}) => _Scope(this, inj, eventVar);
 
-  String value(e.AST ast, String inj) => ExpressionTranslator(scope(inj)).value(ast);
+  String value(e.AST ast, String inj, {bool mapContext = false}) =>
+      ExpressionTranslator(scope(inj), mapContext: mapContext).value(ast);
 
   String condition(e.AST ast, String inj) => ExpressionTranslator(scope(inj)).condition(ast);
 
   /// Emits a change-detected binding into updateView.
   /// Emits the check of [valueCode] and the code that applies a new value.
   /// [name] identifies the binding in NG0100 (Angular's
-  /// `storePropertyBindingMetadata`).
-  void binding(String valueCode, void Function(String v, String prev) apply, [String? name]) {
+  /// `storePropertyBindingMetadata`). [type] is the type the value is
+  /// created for, when its own expression does not tell it.
+  void binding(String valueCode, void Function(String v, String prev) apply, [String? name, String? type]) {
     final b = next('_b');
     fields.add('Object? $b = ngx.unset;');
     final v = next('v');
-    update.line('final $v = $valueCode;');
+    update.line('final ${type == null ? '' : '$type '}$v = $valueCode;');
     final check = comp.meta.isCompat ? 'ngxc' : 'ngx';
     final label = name == null || comp.meta.isCompat ? '' : ', ${dartString(name)}';
     update.block('if ($check.bindingUpdated($b, $v$label))', () {
@@ -2757,15 +2751,34 @@ class _View {
       }
     }
 
+    // The type of the input of [d] the literal or function bound by [b] is
+    // created for, or null for other expressions and unknown types.
+    SourceType? contextType(t.BoundAttribute b, ScopeEntry<DirectiveMeta> d) {
+      final ast = _unwrap(b.value);
+      if (comp.meta.isCompat || ast is! e.LiteralArray && ast is! e.LiteralMap && ast is! e.ArrowFunction) return null;
+      final input = d.meta.inputByBinding(b.name)!;
+      final type = d.meta.inputWriteType(input);
+      if (type == null || _topType.hasMatch(type) || _privateName.hasMatch(type)) return null;
+      final parameters = {
+        ...?parseTypeParameters(d.meta.classInfo.typeParameters)?.map((p) => p.name),
+        ...?input.typeScope?.parameters,
+      };
+      if (mentionsTypeParameter(type, parameters)) return null;
+      return SourceType(type, input.typeScope?.unit ?? d.meta.sourceUnit);
+    }
+
     // Writes the binding [b] to the inputs of [consumers].
     void directiveInput(t.BoundAttribute b, List<ScopeEntry<DirectiveMeta>> consumers) {
       late String code;
       String? witness;
+      final type = consumers.length == 1 && b.type == e.BindingType.Property ? contextType(b, consumers.single) : null;
       final uses = comp.recordLocals(() {
         if (b.type == e.BindingType.TwoWay) {
           (code, witness) = _twoWayValue(b.value, host.injector);
         } else {
-          code = witness = _i18nBindingValue(b, host.injector ?? 'injector');
+          code = witness = type?.name == 'Map'
+              ? value(b.value, host.injector ?? 'injector', mapContext: true)
+              : _i18nBindingValue(b, host.injector ?? 'injector');
         }
       });
       final fixed = !comp.meta.isCompat && b.type == e.BindingType.Property && (b.name == 'class' || b.name == 'style')
@@ -2810,7 +2823,7 @@ class _View {
         }, close: '} finally {');
         update.indent(() => update.line('ngx.setActiveConsumer(c$variable);'));
         update.line('}');
-      }, b.name);
+      }, b.name, type == null ? null : comp.scope.sourceText(type.unit, type.text));
     }
 
     bool isInput(t.BoundAttribute b) => b.type == e.BindingType.Property || b.type == e.BindingType.TwoWay;
@@ -2997,6 +3010,10 @@ class _View {
     }
     return false;
   }
+
+  /// The types that say nothing about the literal given to them.
+  static final RegExp _topType = RegExp(r'^\s*(Object\s*\??|dynamic)\s*$');
+  static final RegExp _privateName = RegExp(r'(?<![\w$])_\w');
 
   /// Wraps [code] with the sanitizer for [context] (Angular's ɵɵsanitize*,
   /// chosen as in the template pipeline's `resolve_sanitizers` phase). The
@@ -4965,7 +4982,8 @@ class _Scope implements ExpressionScope, LocalAccessChecks {
 
   @override
   String? methodTearOff(String name) {
-    if (!ViewGenerator.isMethodMember(view.comp.meta, name)) return null;
+    final meta = view.comp.meta;
+    if (!(view.comp.gen.memberTypes.memberOf(meta.sourceUnit, meta.classInfo, name)?.isMethod ?? false)) return null;
     return view.tearOffs.putIfAbsent(name, () {
       final f = view.next('_to');
       view.fields.add('late final $f = ctx.$name;');

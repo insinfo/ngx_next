@@ -160,7 +160,7 @@ final class _BasicsView extends ngx.ComponentView<Basics> {
       }
       _b30 = v31;
     }
-    final v34 = ngx.pureFunction0(_pf32, () => {'font-family': 'dynamic'});
+    final Map<String, Object?>? v34 = ngx.pureFunction0(_pf32, () => {'font-family': 'dynamic'});
     if (ngx.bindingUpdated(_b33, v34, 'ngStyle')) {
       final cv34 = ngx.setActiveConsumer(null);
       try {

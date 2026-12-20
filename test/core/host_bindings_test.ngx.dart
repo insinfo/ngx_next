@@ -1134,7 +1134,7 @@ final class _AppView extends ngx.ComponentView<App> {
       }
       _b34 = v35;
     }
-    final v42 = ngx.pureFunction1(_pf40, ctx.value, (a0) => ['Nancy', a0, 'Ned']);
+    final List<String> v42 = ngx.pureFunction1(_pf40, ctx.value, (a0) => ['Nancy', a0, 'Ned']);
     if (ngx.bindingUpdated(_b41, v42, 'names')) {
       final cv42 = ngx.setActiveConsumer(null);
       try {

@@ -135,7 +135,16 @@ void main() {
     });
     test('template literals and arrow functions', () {
       expect(binding(r'`Hi ${name}!`'), r"'Hi ${ctx.name}!'");
-      expect(binding('items.filter(i => i.ok)'), 'ctx.items.filter((i) => i.ok)');
+      // A binding keeps its function; an action creates it.
+      final s = _Scope();
+      expect(binding('items.filter(i => i.ok)', s), 'ctx.items.filter(_pf0())');
+      expect(s.pure, ['() => (i) => i.ok']);
+    });
+    test('literals with spreads', () {
+      final s = _Scope();
+      expect(binding('[...items, 1, b]', s), '_pf0(ctx.items, ctx.b)');
+      expect(binding('{...items, k: b}', s), '_pf1(ctx.items, ctx.b)');
+      expect(s.pure, ['(a0, a1) => [...a0, 1, a1]', "(a0, a1) => <String, Object?>{...a0, 'k': a1}"]);
     });
   });
 
@@ -186,7 +195,8 @@ void main() {
 
     test('arrow function parameters and calls are not narrowed', () {
       final s = narrowed({'ctx.user'});
-      expect(binding('list.map((user) => user)', s), 'ctx.list.map((user) => user)');
+      expect(binding('list.map((user) => user)', s), 'ctx.list.map(_pf0())');
+      expect(s.pure, ['() => (user) => user']);
       expect(binding('load().user.name', s), 'ctx.load().user.name');
     });
 

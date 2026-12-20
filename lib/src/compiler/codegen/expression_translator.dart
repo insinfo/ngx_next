@@ -139,9 +139,16 @@ class _Code {
 }
 
 class ExpressionTranslator extends e.AstVisitor {
-  ExpressionTranslator(this.scope);
+  ExpressionTranslator(this.scope, {this.mapContext = false});
 
   final ExpressionScope scope;
+
+  /// Whether the context gives the type of a map literal translated (it is
+  /// written to an input declared `Map<...>`).
+  final bool mapContext;
+
+  /// The literal typed by the context (see [mapContext]).
+  e.AST? _typedByContext;
   int _temp = 0;
 
   /// Locals introduced by arrow functions, innermost last.
@@ -161,7 +168,10 @@ class ExpressionTranslator extends e.AstVisitor {
   e.AST? _skipNarrow;
 
   /// Translates a value expression.
-  String value(e.AST ast) => _v(ast).code;
+  String value(e.AST ast) {
+    if (mapContext) _typedByContext = _unwrap(ast);
+    return _v(ast).code;
+  }
 
   /// Translates an expression used as a condition (always yields `bool`).
   String condition(e.AST ast) => _cond(ast);
@@ -584,10 +594,9 @@ class ExpressionTranslator extends e.AstVisitor {
   dynamic visitLiteralArray(e.LiteralArray ast, dynamic context) {
     // Element types are inferred by Dart from the elements, as TypeScript
     // infers the type of an array literal.
-    if (ast.expressions.any((x) => x is e.SpreadElement)) {
-      return _Code('[${[for (final x in ast.expressions) _v(x).code].join(', ')}]');
-    }
-    return _literal(ast, (codes) => '[${codes.join(', ')}]', ast.expressions);
+    final spread = [for (final x in ast.expressions) x is e.SpreadElement];
+    return _literal(ast, (codes) => '[${[for (var i = 0; i < codes.length; i++) '${spread[i] ? '...' : ''}${codes[i]}'].join(', ')}]',
+        [for (final x in ast.expressions) x is e.SpreadElement ? x.expression : x]);
   }
 
   @override
@@ -595,10 +604,12 @@ class ExpressionTranslator extends e.AstVisitor {
 
   @override
   dynamic visitLiteralMap(e.LiteralMap ast, dynamic context) {
+    // The type arguments of a literal whose entries do not give them.
+    final mapType = identical(ast, _typedByContext) ? '' : '<String, Object?>';
     if (ast.keys.every((k) => k is e.LiteralMapPropertyKey)) {
       final keys = [for (final k in ast.keys) dartString((k as e.LiteralMapPropertyKey).key)];
       return _literal(ast, (codes) {
-        final b = StringBuffer(codes.isEmpty ? '<String, Object?>{' : '{');
+        final b = StringBuffer(codes.isEmpty ? '$mapType{' : '{');
         for (var i = 0; i < codes.length; i++) {
           if (i > 0) b.write(', ');
           b.write('${keys[i]}: ${codes[i]}');
@@ -607,17 +618,16 @@ class ExpressionTranslator extends e.AstVisitor {
         return b.toString();
       }, ast.values);
     }
-    final parts = <String>[];
-    for (var i = 0; i < ast.keys.length; i++) {
-      final k = ast.keys[i];
-      final v = _v(ast.values[i]).code;
-      if (k is e.LiteralMapPropertyKey) {
-        parts.add('${dartString(k.key)}: $v');
-      } else {
-        parts.add('...$v');
-      }
-    }
-    return _Code('<String, Object?>{${parts.join(', ')}}');
+    return _literal(
+        ast,
+        (codes) => '$mapType{${[
+              for (var i = 0; i < codes.length; i++)
+                switch (ast.keys[i]) {
+                  e.LiteralMapPropertyKey(:final key) => '${dartString(key)}: ${codes[i]}',
+                  _ => '...${codes[i]}',
+                },
+            ].join(', ')}}',
+        ast.values);
   }
 
   static const Set<String> _comparison = {'==', '===', '!=', '!==', '<', '>', '<=', '>='};
@@ -819,9 +829,19 @@ class ExpressionTranslator extends e.AstVisitor {
   @override
   dynamic visitArrowFunction(e.ArrowFunction ast, dynamic context) {
     final names = {for (final p in ast.parameters) p.name};
+    // A binding keeps its function (Angular's `ɵɵarrowFunction`), which reads
+    // the members and variables when it is called.
+    if (!_inAction && _arrowScopes.isEmpty) {
+      final function = _arrowFunction(ast, names);
+      return _Code(scope.pureFunction(const [], (_) => function));
+    }
+    return _Code(_arrowFunction(ast, names));
+  }
+
+  String _arrowFunction(e.ArrowFunction ast, Set<String> names) {
     _arrowScopes.add(names);
     try {
-      return _Code('(${ast.parameters.map((p) => _parameter(p.name)).join(', ')}) => ${_v(ast.body).code}');
+      return '(${ast.parameters.map((p) => _parameter(p.name)).join(', ')}) => ${_v(ast.body).code}';
     } finally {
       _arrowScopes.removeLast();
     }
