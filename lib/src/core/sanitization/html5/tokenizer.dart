@@ -57,6 +57,7 @@ abstract class HtmlTokenSink {
   void onStartTag(HtmlTagToken token);
   void onEndTag(HtmlTagToken token);
   void onComment(String data);
+  void onProcessingInstruction(String target, String data);
   void onDoctype(String? name, String? publicId, String? systemId, bool forceQuirks);
 
   /// A run of characters of a single [HtmlTextKind].
@@ -141,6 +142,7 @@ abstract final class HtmlTokenizerState {
   static const int cdataSection = 68;
   static const int cdataSectionBracket = 69;
   static const int cdataSectionEnd = 70;
+  static const int processingInstructionOpen = 71;
 }
 
 const int _eof = -1;
@@ -182,6 +184,7 @@ bool _isUpper(int c) => c >= 0x41 && c <= 0x5A;
 
 @pragma('vm:prefer-inline')
 bool _isDigit(int c) => c >= 0x30 && c <= 0x39;
+bool _isSpace(int c) => c == _space || c == _tab || c == _lf || c == _ff;
 
 @pragma('vm:prefer-inline')
 bool _isAlnum(int c) => _isDigit(c) || _isAlpha(c);
@@ -237,6 +240,9 @@ class HtmlTokenizer {
   final StringBuffer _attrName = StringBuffer();
   final StringBuffer _attrValue = StringBuffer();
   bool _hasAttr = false;
+
+  /// The names of the attributes of the current tag, from 16 of them on.
+  final Set<String> _attrNames = <String>{};
 
   // RCDATA/RAWTEXT/script end tag name and script double-escape buffer.
   final StringBuffer _temp = StringBuffer();
@@ -328,15 +334,20 @@ class HtmlTokenizer {
     _hasAttr = false;
     final name = _attrName.toString();
     final tag = _tag!;
-    for (final a in tag.attributes) {
-      if (a.localName == name) {
-        // Duplicate attribute: parse error, dropped.
-        _attrName.clear();
-        _attrValue.clear();
-        return;
+    final attributes = tag.attributes;
+    final bool isNew;
+    if (attributes.length < 16) {
+      isNew = attributes.every((a) => a.localName != name);
+    } else {
+      if (attributes.length == 16) {
+        _attrNames
+          ..clear()
+          ..addAll(attributes.map((a) => a.localName));
       }
+      isNew = _attrNames.add(name);
     }
-    tag.attributes.add(HtmlAttribute(name, _attrValue.toString()));
+    // A duplicate one is a parse error, and is dropped.
+    if (isNew) attributes.add(HtmlAttribute(name, _attrValue.toString()));
     _attrName.clear();
     _attrValue.clear();
   }
@@ -623,6 +634,8 @@ class HtmlTokenizer {
         _selfClosingStartTag(c);
       case HtmlTokenizerState.bogusComment:
         _bogusComment(c);
+      case HtmlTokenizerState.processingInstructionOpen:
+        _processingInstruction();
       case HtmlTokenizerState.markupDeclarationOpen:
         _markupDeclarationOpen();
       case HtmlTokenizerState.commentStart:
@@ -815,8 +828,8 @@ class HtmlTokenizer {
       _pos++;
       state = HtmlTokenizerState.endTagOpen;
     } else if (c == _question) {
-      _comment.clear();
-      state = HtmlTokenizerState.bogusComment;
+      _pos++;
+      state = HtmlTokenizerState.processingInstructionOpen;
     } else if (c == _eof) {
       _appendText('<', HtmlTextKind.other);
       _emitEof();
@@ -1284,6 +1297,51 @@ class HtmlTokenizer {
       _pos = j;
     }
   }
+
+  /// The states from "processing instruction open" to "processing instruction
+  /// questionable", with the input after `<?`.
+  void _processingInstruction() {
+    final start = _pos;
+    var i = start;
+    bool isTarget(int c) => _isAlpha(c) || c == 0x5F || i > start && (c == _dash || _isDigit(c));
+    while (i < _len && isTarget(_s.codeUnitAt(i))) {
+      i++;
+    }
+    // One that does not end has no token.
+    if (i == _len) {
+      _pos = _len;
+      _emitEof();
+      return;
+    }
+    final target = _s.substring(start, i);
+    final next = _s.codeUnitAt(i);
+    final ends = _isSpace(next) || next == _question || next == _gt;
+    if (target.isEmpty || !ends || _disallowedTargets.contains(asciiLowerCase(target))) {
+      _comment
+        ..clear()
+        ..write('?')
+        ..write(target);
+      _pos = i;
+      state = HtmlTokenizerState.bogusComment;
+      return;
+    }
+    while (i < _len && _isSpace(_s.codeUnitAt(i))) {
+      i++;
+    }
+    final end = _s.indexOf('>', i);
+    if (end < 0) {
+      _pos = _len;
+      _emitEof();
+      return;
+    }
+    _pos = end + 1;
+    state = HtmlTokenizerState.data;
+    _flushText();
+    final hasMark = end > i && _s.codeUnitAt(end - 1) == _question;
+    _sink.onProcessingInstruction(target, _s.substring(i, hasMark ? end - 1 : end));
+  }
+
+  static const Set<String> _disallowedTargets = {'xml', 'xml-stylesheet'};
 
   void _markupDeclarationOpen() {
     if (_startsWith('--', false)) {

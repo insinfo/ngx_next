@@ -42,6 +42,82 @@ void main() {
     });
   });
 
+  // What `DOMParser` returns in Chrome 159.
+  group('select', () {
+    test('the selected option is copied to the selectedcontent elements', () {
+      const cases = {
+        '<select multiple><button><selectedcontent></selectedcontent></button><option selected>X<option selected>Y</select>':
+            '<select multiple=""><button><selectedcontent></selectedcontent></button><option selected="">X</option><option selected="">Y</option></select>',
+        '<select size=3><button><selectedcontent></selectedcontent></button><option>X<option>Y</select>':
+            '<select size="3"><button><selectedcontent></selectedcontent></button><option>X</option><option>Y</option></select>',
+        '<select size=3><button><selectedcontent></selectedcontent></button><option>X<option selected>Y</select>':
+            '<select size="3"><button><selectedcontent>Y</selectedcontent></button><option>X</option><option selected="">Y</option></select>',
+        '<select size=0><button><selectedcontent></selectedcontent></button><option>X</select>':
+            '<select size="0"><button><selectedcontent>X</selectedcontent></button><option>X</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option disabled>X<option>Y</select>':
+            '<select><button><selectedcontent>Y</selectedcontent></button><option disabled="">X</option><option>Y</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option selected disabled>X<option>Y</select>':
+            '<select><button><selectedcontent>X</selectedcontent></button><option selected="" disabled="">X</option><option>Y</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><optgroup disabled><option>X</optgroup><option>Y</select>':
+            '<select><button><selectedcontent>Y</selectedcontent></button><optgroup disabled=""><option>X</option></optgroup><option>Y</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><optgroup><option>X</optgroup><option>Y</select>':
+            '<select><button><selectedcontent>X</selectedcontent></button><optgroup><option>X</option></optgroup><option>Y</option></select>',
+        '<select><button><selectedcontent>junk</selectedcontent></button><option>X</select>':
+            '<select><button><selectedcontent>X</selectedcontent></button><option>X</option></select>',
+        '<select><button><selectedcontent>junk</selectedcontent></button></select>':
+            '<select><button><selectedcontent>junk</selectedcontent></button></select>',
+        '<select><button><selectedcontent></selectedcontent><selectedcontent></selectedcontent></button><option>X</select>':
+            '<select><button><selectedcontent>X</selectedcontent><selectedcontent>X</selectedcontent></button><option>X</option></select>',
+        '<select><option>X</option><button><selectedcontent></selectedcontent></button></select>':
+            '<select><option>X</option><button><selectedcontent>X</selectedcontent></button></select>',
+        '<select><option>X<selectedcontent></selectedcontent></option></select>':
+            '<select><option>X<selectedcontent></selectedcontent></option></select>',
+        '<select><button><selectedcontent><selectedcontent></selectedcontent></selectedcontent></button><option>X</select>':
+            '<select><button><selectedcontent>X</selectedcontent></button><option>X</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option><script>1</script>a<style>b</style><img src=x></select>':
+            '<select><button><selectedcontent><script>1</script>a<style>b</style><img src="x"></selectedcontent></button><option><script>1</script>a<style>b</style><img src="x"></option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><div><option>X</div></select>':
+            '<select><button><selectedcontent>X</selectedcontent></button><div><option>X</option></div></select>',
+        '<select><button><selectedcontent></selectedcontent></button><datalist><option>X</datalist><option>Y</select>':
+            '<select><button><selectedcontent>Y</selectedcontent></button><datalist><option>X</option></datalist><option>Y</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option>X<option selected>Y<option selected>Z</select>':
+            '<select><button><selectedcontent>Z</selectedcontent></button><option>X</option><option selected="">Y</option><option selected="">Z</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option><option>Y</select>':
+            '<select><button><selectedcontent></selectedcontent></button><option></option><option>Y</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option>a<b>b</select>c':
+            '<select><button><selectedcontent>a<b>b</b></selectedcontent></button><option>a<b>b</b></option></select><b>c</b>',
+        '<select><button><selectedcontent></selectedcontent></button><option>a<!--c--><?pi x?>d</select>':
+            '<select><button><selectedcontent>a<!--c--><?pi x?>d</selectedcontent></button><option>a<!--c--><?pi x?>d</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option>a<b>b</option><option selected>d<i>e</i></option></b>f</select>':
+            '<select><button><selectedcontent>d<i>e</i></selectedcontent></button><option>a<b>b</b></option><b><option selected="">d<i>e</i></option></b>f</select>',
+        '<select><svg><selectedcontent></selectedcontent></svg><option>X</select>':
+            '<select><svg><selectedcontent></selectedcontent></svg><option>X</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><svg><option>X</option></svg><option>Y</select>':
+            '<select><button><selectedcontent>Y</selectedcontent></button><svg><option>X</option></svg><option>Y</option></select>',
+        '<select><button><selectedcontent></selectedcontent></button><option selected>X<option>Y</select><select><button><selectedcontent></selectedcontent></button><option>Q</select>':
+            '<select><button><selectedcontent>X</selectedcontent></button><option selected="">X</option><option>Y</option></select><select><button><selectedcontent>Q</selectedcontent></button><option>Q</option></select>',
+      };
+      cases.forEach((html, expected) => expect(serializeHtmlChildren(body(html)), expected, reason: html));
+    });
+
+    test('the copies have a limit', () {
+      final html = '<select>${'<selectedcontent></selectedcontent>' * 2000}<option>${'x' * 70000}';
+      expect(serializeHtmlChildren(body(html)).length, lessThan(20 * html.length));
+    });
+
+    test('its content is any element', () {
+      const cases = {
+        '<select><div>a<b>b</b></div><option>X</select>': '<select><div>a<b>b</b></div><option>X</option></select>',
+        '<select><table><tr><td>c': '<select><table><tbody><tr><td>c</td></tr></tbody></table></select>',
+        '<select><input>t': '<select></select><input>t',
+        '<select><select>t': '<select></select>t',
+        '<select><option>a<hr>b<optgroup>c':
+            '<select><option>a</option><hr>b<optgroup>c</optgroup></select>',
+      };
+      cases.forEach((html, expected) => expect(serializeHtmlChildren(body(html)), expected, reason: html));
+    });
+  });
+
   group('nodeName', () {
     test('upper-case for HTML elements', () {
       final b = body('<div><Span></Span><custom-el></custom-el></div>');
@@ -225,18 +301,33 @@ void main() {
   });
 
   group('robustness', () {
-    test('deeply nested input', () {
-      const depth = 5000;
-      final html = '${'<div>' * depth}x';
-      final b = body(html);
-      HtmlParentNode n = b;
-      var levels = 0;
-      for (var c = n.firstChild; c is HtmlElement; c = n.firstChild) {
-        n = c;
-        levels++;
+    test('elements deeper than 512 open ones are siblings, as in browsers', () {
+      String nested(int n, String content) => '${'<div>' * n}$content${'</div>' * n}';
+      // The document has `html` and `body` above them.
+      String parsed(String html) => serializeHtmlChildren(body(html));
+      expect(parsed('${'<div>' * 511}x'), nested(511, 'x'));
+      expect(parsed('${'<div>' * 513}x'), nested(510, '<div></div><div></div><div>x</div>'));
+      expect(parsed('${'<div>' * 511}<p>a<p>b'), nested(510, '<div></div><p>a</p><p>b</p>'));
+      expect(parsed('${'<div>' * 511}<!--c-->x'), nested(511, '<!--c-->x'));
+    });
+
+    test('the time is not quadratic in the depth', () {
+      const n = 50000;
+      final watch = Stopwatch()..start();
+      for (final html in [
+        '<div>' * n,
+        '<p><button>${'<div>' * n}',
+        '${'<div>' * n}${'</section>' * n}',
+        '${'<span>' * n}${'</foo>' * n}',
+        '${'<div>' * n}${'<li></li>' * n}',
+        '${'<div>' * n}${'<table></table>' * n}',
+        '<b>${'<div>' * n}${'a<br>' * n}',
+        '${'<svg>' * n}${'</x>' * n}',
+      ]) {
+        body(html);
       }
-      expect(levels, depth);
-      expect(serializeHtmlChildren(b), '$html${'</div>' * depth}');
+      // Each one took 20 s or more when the parser walked the open elements.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
     });
 
     test('long text is a single text node', () {

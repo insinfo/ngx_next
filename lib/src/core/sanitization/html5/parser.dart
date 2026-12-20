@@ -5,7 +5,11 @@
 // parser/formatting-element-list.js, common/foreign-content.js,
 // common/html.js, common/doctype.js) and the specification text, and checked
 // against the html5lib-tests tree-construction corpus
-// (test/core/sanitization/html5/).
+// (test/core/sanitization/html5/), as web-platform-tests keeps it now.
+//
+// The specification is the one of December 2026, later than parse5: `select`
+// has no insertion modes of its own ("customizable select") and `<?target
+// data>` is a processing instruction.
 //
 // Where parse5 and the specification differ, the specification is followed
 // (e.g. `search`/`keygen` are special elements, CR from a character
@@ -14,16 +18,6 @@
 //
 // The scripting flag defaults to false: `DOMParser` documents (the browser
 // inert-body strategy this parser stands in for) have scripting disabled.
-//
-// TODO(security): the select parsing here is the classic one ("in select" /
-// "in select in table" insertion modes, as in parse5). The WHATWG
-// "customizable <select>" change (shipped in Chrome 135+) relaxed what may
-// appear inside <select> (e.g. <div>, <button>, <selectedcontent>), so a
-// browser implementing it can keep content inside <select> that this parser
-// drops. Angular's sanitizer does not allow <select>/<option> (it drops the
-// tags but keeps traversing their children), so only which inner content
-// survives sanitization can differ. Update both modes when the change is
-// implemented by all engines.
 library;
 
 import 'dom.dart';
@@ -228,15 +222,8 @@ const Set<int> _numberedHeaders = {_T.h1, _T.h2, _T.h3, _T.h4, _T.h5, _T.h6};
 
 /// "has an element in scope" boundaries (HTML namespace).
 const Set<int> _scopeHtml = {
-  _T.applet, _T.caption, _T.html, _T.table, _T.td, _T.th, _T.marquee, _T.object, _T.template,
-};
-const Set<int> _scopeListItemHtml = {
-  _T.applet, _T.caption, _T.html, _T.table, _T.td, _T.th, _T.marquee, _T.object, _T.template, //
-  _T.ol, _T.ul,
-};
-const Set<int> _scopeButtonHtml = {
-  _T.applet, _T.caption, _T.html, _T.table, _T.td, _T.th, _T.marquee, _T.object, _T.template, //
-  _T.button,
+  _T.applet, _T.caption, _T.html, _T.table, _T.td, _T.th, _T.marquee, _T.object, _T.select, //
+  _T.template,
 };
 const Set<int> _scopeMathml = {_T.mi, _T.mo, _T.mn, _T.ms, _T.mtext, _T.annotationXml};
 const Set<int> _scopeSvg = {_T.foreignObject, _T.desc, _T.title};
@@ -424,8 +411,6 @@ abstract final class _M {
   static const int inTableBody = 12;
   static const int inRow = 13;
   static const int inCell = 14;
-  static const int inSelect = 15;
-  static const int inSelectInTable = 16;
   static const int inTemplate = 17;
   static const int afterBody = 18;
   static const int inFrameset = 19;
@@ -466,6 +451,23 @@ class _TreeBuilder implements HtmlTokenSink {
   final List<HtmlElement> _stack = <HtmlElement>[];
   final List<int> _ids = <int>[];
 
+  // Where things are in the stack, so that no question about it walks the
+  // elements: the time of an input would be quadratic in its depth.
+  //
+  // [_last] has the position of the last element of each key (see [_keyOf]),
+  // or -1, and [_previous], for each position, that of the one before it with
+  // the same key. The others have, for each position, the nearest one at or
+  // below it of an element that ends a scope, that is special, that is special
+  // and is not an `address`, `div` or `p`, and that is an HTML one.
+  final List<int> _last = List<int>.filled(_T.xmp + 1, -1, growable: true);
+  final Map<String, int> _otherKeys = <String, int>{};
+  final List<int> _keys = <int>[];
+  final List<int> _previous = <int>[];
+  final List<int> _scopeEnds = <int>[];
+  final List<int> _specials = <int>[];
+  final List<int> _blocks = <int>[];
+  final List<int> _htmls = <int>[];
+
   final List<_Formatting> _formatting = <_Formatting>[];
 
   HtmlElement? _headElement;
@@ -483,7 +485,18 @@ class _TreeBuilder implements HtmlTokenSink {
   HtmlText? _pendingText;
   final StringBuffer _textBuffer = StringBuffer();
 
+  /// What is left of the work of the algorithms for misnested formatting
+  /// elements, in elements gone through.
+  ///
+  /// They are quadratic by specification: each paragraph of `<p><b id=1>
+  /// <p><b id=2>...` gets a copy of all the `b` before it, so that 100 KB make
+  /// a document of hundreds of MB. No page comes near to this limit. After it,
+  /// formatting elements are no longer copied or rearranged.
+  int _work = 0;
+  static const int _copyWork = 20;
+
   void parse(String input) {
+    _work = 2000000 + _copyWork * input.length;
     _tokenizer = HtmlTokenizer(input, this);
     final ctx = context;
     if (ctx != null) {
@@ -491,6 +504,7 @@ class _TreeBuilder implements HtmlTokenSink {
     }
     _tokenizer.run();
     _flushPendingText();
+    if (_selectedContents.isNotEmpty) _cloneSelectedOptions(input.length);
   }
 
   // https://html.spec.whatwg.org/multipage/parsing.html#parsing-html-fragments
@@ -550,64 +564,91 @@ class _TreeBuilder implements HtmlTokenSink {
 
   int get _adjustedCurrentId => context != null && _stack.length == 1 ? _contextId : _ids.last;
 
+  /// The key in [_last] of the HTML elements [name], or of the foreign ones with
+  /// this name in any case.
+  int _keyOf(String name, int id, {bool foreign = false}) {
+    if (!foreign && id != _T.unknown) return id;
+    return _otherKeys[foreign ? '<${asciiLowerCase(name)}' : name] ??= () {
+      _last.add(-1);
+      return _last.length - 1;
+    }();
+  }
+
   void _push(HtmlElement element, int id) {
+    final i = _stack.length;
+    final below = i - 1;
+    final html = element.namespaceUri == HtmlNamespace.html;
+    final key = _keyOf(element.localName, id, foreign: !html);
+    final special = _isSpecial(element, id);
+    element.stackIndex = i;
     _stack.add(element);
     _ids.add(id);
+    _keys.add(key);
+    _previous.add(_last[key]);
+    _last[key] = i;
+    // The special elements of SVG and MathML are those that end a scope.
+    _scopeEnds.add((html ? _scopeHtml.contains(id) : special) ? i : (i == 0 ? -1 : _scopeEnds[below]));
+    _specials.add(special ? i : (i == 0 ? -1 : _specials[below]));
+    final inline = !special || html && (id == _T.address || id == _T.div || id == _T.p);
+    _blocks.add(inline ? (i == 0 ? -1 : _blocks[below]) : i);
+    _htmls.add(html ? i : (i == 0 ? -1 : _htmls[below]));
   }
 
   void _pop() {
-    _stack.removeLast();
+    _stack.removeLast().stackIndex = -1;
     _ids.removeLast();
+    _last[_keys.removeLast()] = _previous.removeLast();
+    _scopeEnds.removeLast();
+    _specials.removeLast();
+    _blocks.removeLast();
+    _htmls.removeLast();
   }
 
   void _popUntilLength(int length) {
     if (length < 0) length = 0;
-    _stack.length = length;
-    _ids.length = length;
+    while (_stack.length > length) {
+      _pop();
+    }
   }
 
-  int _indexOf(HtmlElement element) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      if (identical(_stack[i], element)) return i;
-    }
-    return -1;
-  }
+  int _indexOf(HtmlElement element) => element.stackIndex;
 
   void _removeFromStack(HtmlElement element) {
     final i = _indexOf(element);
-    if (i >= 0) {
-      _stack.removeAt(i);
-      _ids.removeAt(i);
+    if (i >= 0) _replaceInStack(i, i + 1, const [], const []);
+  }
+
+  /// Replaces the elements from [start] to [end].
+  void _replaceInStack(int start, int end, List<HtmlElement> elements, List<int> ids) {
+    final above = _stack.sublist(end), aboveIds = _ids.sublist(end);
+    _popUntilLength(start);
+    for (var i = 0; i < elements.length; i++) {
+      _push(elements[i], ids[i]);
     }
+    for (var i = 0; i < above.length; i++) {
+      _push(above[i], aboveIds[i]);
+    }
+  }
+
+  /// The position of the last element of those in [ids], or -1.
+  int _lastOf(Iterable<int> ids) {
+    var last = -1;
+    for (final id in ids) {
+      if (_last[id] > last) last = _last[id];
+    }
+    return last;
   }
 
   /// Pops until an HTML element with [id] has been popped.
-  void _popUntilPopped(int id) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      if (_isHtmlId(i, id)) {
-        _popUntilLength(i);
-        return;
-      }
-    }
-    _popUntilLength(0);
-  }
+  void _popUntilPopped(int id) => _popUntilLength(_last[id]);
 
-  void _popUntilOneOfPopped(Set<int> ids) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      if (ids.contains(_ids[i]) && _stack[i].namespaceUri == HtmlNamespace.html) {
-        _popUntilLength(i);
-        return;
-      }
-    }
-    _popUntilLength(0);
-  }
+  void _popUntilOneOfPopped(Set<int> ids) => _popUntilLength(_lastOf(ids));
 
-  bool get _hasTemplateOnStack {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      if (_isHtmlId(i, _T.template)) return true;
-    }
-    return false;
-  }
+  bool get _hasTemplateOnStack => _last[_T.template] >= 0;
+
+  /// Whether the parser is parsing the contents of a `template`.
+  bool get _parsingTemplateContents =>
+      _hasTemplateOnStack || _contextId == _T.template && context?.namespaceUri == HtmlNamespace.html;
 
   bool _isSpecial(HtmlElement element, int id) {
     final ns = element.namespaceUri;
@@ -617,78 +658,24 @@ class _TreeBuilder implements HtmlTokenSink {
     return false;
   }
 
-  bool _inScopeWith(int target, Set<int> htmlBoundaries) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      final id = _ids[i];
-      final ns = _stack[i].namespaceUri;
-      if (ns == HtmlNamespace.html) {
-        if (id == target) return true;
-        if (htmlBoundaries.contains(id)) return false;
-      } else if (ns == HtmlNamespace.mathml) {
-        if (_scopeMathml.contains(id)) return false;
-      } else if (ns == HtmlNamespace.svg) {
-        if (_scopeSvg.contains(id)) return false;
-      }
-    }
-    return false;
-  }
+  /// Whether an element at [index] is in scope; an element that ends the scope
+  /// is itself in it.
+  bool _isInScope(int index) => index >= 0 && index >= _scopeEnds.last;
 
-  bool _inScope(int id) => _inScopeWith(id, _scopeHtml);
-  bool _inListItemScope(int id) => _inScopeWith(id, _scopeListItemHtml);
-  bool _inButtonScope(int id) => _inScopeWith(id, _scopeButtonHtml);
+  bool _inScope(int id) => _stack.isNotEmpty && _isInScope(_last[id]);
 
-  bool _elementInScope(HtmlElement element) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      final el = _stack[i];
-      if (identical(el, element)) return true;
-      final id = _ids[i];
-      final ns = el.namespaceUri;
-      if (ns == HtmlNamespace.html) {
-        if (_scopeHtml.contains(id)) return false;
-      } else if (ns == HtmlNamespace.mathml) {
-        if (_scopeMathml.contains(id)) return false;
-      } else if (ns == HtmlNamespace.svg) {
-        if (_scopeSvg.contains(id)) return false;
-      }
-    }
-    return false;
-  }
+  bool _inListItemScope(int id) => _inScope(id) && _last[id] >= _last[_T.ol] && _last[id] >= _last[_T.ul];
 
-  bool _numberedHeaderInScope() {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      final id = _ids[i];
-      final ns = _stack[i].namespaceUri;
-      if (ns == HtmlNamespace.html) {
-        if (_numberedHeaders.contains(id)) return true;
-        if (_scopeHtml.contains(id)) return false;
-      } else if (ns == HtmlNamespace.mathml) {
-        if (_scopeMathml.contains(id)) return false;
-      } else if (ns == HtmlNamespace.svg) {
-        if (_scopeSvg.contains(id)) return false;
-      }
-    }
-    return false;
-  }
+  bool _inButtonScope(int id) => _inScope(id) && _last[id] >= _last[_T.button];
 
-  bool _inTableScope(int target) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      if (_stack[i].namespaceUri != HtmlNamespace.html) continue;
-      final id = _ids[i];
-      if (id == target) return true;
-      if (id == _T.html || id == _T.table || id == _T.template) return false;
-    }
-    return false;
-  }
+  bool _elementInScope(HtmlElement element) => _stack.isNotEmpty && _isInScope(element.stackIndex);
 
-  bool _inSelectScope(int target) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      final html = _stack[i].namespaceUri == HtmlNamespace.html;
-      final id = _ids[i];
-      if (html && id == target) return true;
-      if (!html || (id != _T.optgroup && id != _T.option)) return false;
-    }
-    return false;
-  }
+  bool _numberedHeaderInScope() => _stack.isNotEmpty && _isInScope(_lastOf(_numberedHeaders));
+
+  bool _inTableScope(int target) => _last[target] >= 0 && _last[target] >= _lastOf(const [_T.html, _T.table, _T.template]);
+
+  /// Whether the context element of the fragment is a `select`.
+  bool get _contextIsSelect => _contextId == _T.select && context?.namespaceUri == HtmlNamespace.html;
 
   void _generateImpliedEndTags([int except = -1]) {
     while (_stack.isNotEmpty) {
@@ -726,9 +713,15 @@ class _TreeBuilder implements HtmlTokenSink {
     if (_inButtonScope(_T.p)) _closePElement();
   }
 
+  /// The elements that [_resetInsertionMode] looks for.
+  static const List<int> _resettingIds = [
+    _T.td, _T.th, _T.tr, _T.tbody, _T.thead, _T.tfoot, _T.caption, _T.colgroup, _T.table, _T.template, //
+    _T.head, _T.body, _T.frameset, _T.html,
+  ];
+
   // https://html.spec.whatwg.org/multipage/parsing.html#reset-the-insertion-mode-appropriately
   void _resetInsertionMode() {
-    for (var i = _stack.length - 1; i >= 0; i--) {
+    for (var i = _lastOf(_resettingIds); i >= 0; i--) {
       final last = i == 0;
       HtmlElement node = _stack[i];
       var id = _ids[i];
@@ -744,18 +737,6 @@ class _TreeBuilder implements HtmlTokenSink {
         continue;
       }
       switch (id) {
-        case _T.select:
-          if (!last) {
-            for (var j = i - 1; j > 0; j--) {
-              if (_isHtmlId(j, _T.template)) break;
-              if (_isHtmlId(j, _T.table)) {
-                _mode = _M.inSelectInTable;
-                return;
-              }
-            }
-          }
-          _mode = _M.inSelect;
-          return;
         case _T.td:
         case _T.th:
           if (!last) {
@@ -811,18 +792,13 @@ class _TreeBuilder implements HtmlTokenSink {
   /// Resolves "the appropriate place for inserting a node" into
   /// (parent, before) and stores it in [_insertParent]/[_insertBefore].
   late HtmlParentNode _insertParent;
+  static const int _maxDepth = 512;
   HtmlNode? _insertBefore;
 
   void _appropriatePlace([HtmlElement? overrideTarget]) {
     final target = overrideTarget ?? _current;
     if (_fosterParenting && target.namespaceUri == HtmlNamespace.html && _tableStructure.contains(_tagId(target.localName))) {
-      var lastTemplate = -1;
-      var lastTable = -1;
-      for (var i = _stack.length - 1; i >= 0; i--) {
-        if (lastTemplate < 0 && _isHtmlId(i, _T.template)) lastTemplate = i;
-        if (lastTable < 0 && _isHtmlId(i, _T.table)) lastTable = i;
-        if (lastTemplate >= 0 && lastTable >= 0) break;
-      }
+      final lastTemplate = _last[_T.template], lastTable = _last[_T.table];
       if (lastTemplate >= 0 && (lastTable < 0 || lastTemplate > lastTable)) {
         _insertParent = _stack[lastTemplate].templateContent!;
         _insertBefore = null;
@@ -844,14 +820,20 @@ class _TreeBuilder implements HtmlTokenSink {
       _insertBefore = null;
       return;
     }
-    final content = target.templateContent;
-    _insertParent = content ?? target;
+    _insertParent = target.templateContent ?? target;
     _insertBefore = null;
   }
 
   void _insertNodeAtAppropriatePlace(HtmlNode node, [HtmlElement? overrideTarget]) {
     _appropriatePlace(overrideTarget);
-    _insertParent.insertBefore(node, _insertBefore);
+    var parent = _insertParent;
+    // Not in the specification: in browsers the elements and comments deeper
+    // than this are siblings of the element they would be in.
+    final depth = node is HtmlElement ? _stack.length : _stack.length - 1;
+    if (depth > _maxDepth && overrideTarget == null && _insertBefore == null) {
+      if (parent.parentNode case final above?) parent = above;
+    }
+    parent.insertBefore(node, _insertBefore);
   }
 
   HtmlElement _createElement(HtmlTagToken token, String namespace, {bool cloneAttributes = false}) {
@@ -872,6 +854,7 @@ class _TreeBuilder implements HtmlTokenSink {
     final element = _createElement(token, namespace);
     _insertNodeAtAppropriatePlace(element);
     _push(element, token.id);
+    if (token.id == _T.unknown && element.isHtml('selectedcontent')) _selectedContents.add(element);
     return element;
   }
 
@@ -882,8 +865,7 @@ class _TreeBuilder implements HtmlTokenSink {
     return element;
   }
 
-  void _insertComment(String data, [HtmlParentNode? parent]) {
-    final comment = HtmlComment(data);
+  void _insertComment(HtmlNode comment, [HtmlParentNode? parent]) {
     if (parent != null) {
       parent.appendChild(comment);
     } else {
@@ -923,13 +905,146 @@ class _TreeBuilder implements HtmlTokenSink {
   }
 
   // --------------------------------------------------------------------------
+  // The selectedcontent element
+
+  final List<HtmlElement> _selectedContents = <HtmlElement>[];
+
+  /// Puts a copy of the selected option of each `select` in its
+  /// `selectedcontent` elements
+  /// (https://html.spec.whatwg.org/multipage/form-elements.html#the-selectedcontent-element).
+  /// The document does it as the options are parsed; nothing sees it earlier
+  /// here.
+  ///
+  /// Like the browsers, that do not have the last changes of the specification:
+  /// nothing is done for a `select` with `multiple` or no selected option, and
+  /// all the content of the option is copied.
+  void _cloneSelectedOptions(int inputLength) {
+    // The copies of a long option in many elements are quadratic in the input.
+    // This is far from what a page has.
+    var budget = 100000 + 8 * inputLength;
+    final selected = <HtmlElement, HtmlElement?>{};
+    for (final target in _selectedContents) {
+      HtmlElement? select;
+      var disabled = false;
+      for (HtmlNode? n = target.parentNode; n != null && !disabled; n = n.parentNode) {
+        if (n is! HtmlElement || !n.isHtmlElement) continue;
+        if (n.localName == 'select') {
+          disabled = select != null;
+          select ??= n;
+        } else {
+          disabled = n.localName == 'option' || n.localName == 'selectedcontent';
+        }
+      }
+      if (select == null || disabled) continue;
+      final option = selected.containsKey(select) ? selected[select] : selected[select] = _selectedOption(select);
+      if (option == null) continue;
+      // An option in the element itself goes away when it is copied to it, as
+      // soon as it starts.
+      var inside = false;
+      for (HtmlNode? n = option; n != null && !inside; n = n.parentNode) {
+        inside = identical(n, target);
+      }
+      target.removeAllChildren();
+      if (!inside) budget = _cloneChildren(option, target, budget);
+      if (budget <= 0) return;
+    }
+  }
+
+  /// The option of [select] that is selected as the document is parsed.
+  static HtmlElement? _selectedOption(HtmlElement select) {
+    if (select.hasAttribute('multiple')) return null;
+    HtmlElement? selected, firstEnabled;
+    HtmlNode? node = select.firstChild;
+    while (node != null) {
+      var enter = true;
+      if (node is HtmlElement && node.isHtmlElement) {
+        switch (node.localName) {
+          case 'option':
+            enter = false;
+            if (node.hasAttribute('selected')) selected = node;
+            if (firstEnabled == null && !_isDisabledOption(node, select)) firstEnabled = node;
+          case 'select' || 'hr' || 'datalist':
+            enter = false;
+          case 'optgroup':
+            enter = _optgroupOf(node, select) == null;
+        }
+      }
+      node = _following(node, select, enter: enter);
+    }
+    if (selected != null) return selected;
+    final size = RegExp(r'^[\t\n\f\r ]*\+?([0-9]+)').firstMatch(select.getAttribute('size') ?? '')?[1];
+    // Zero is as no size.
+    final shown = size == null ? 1 : int.tryParse(size) ?? 2;
+    return shown <= 1 ? firstEnabled : null;
+  }
+
+  static bool _isDisabledOption(HtmlElement option, HtmlElement select) =>
+      option.hasAttribute('disabled') || (_optgroupOf(option, select)?.hasAttribute('disabled') ?? false);
+
+  /// The nearest `optgroup` of [select] that [element] is in.
+  static HtmlElement? _optgroupOf(HtmlElement element, HtmlElement select) {
+    for (HtmlNode? n = element.parentNode; n != null && !identical(n, select); n = n.parentNode) {
+      if (n is HtmlElement && n.isHtml('optgroup')) return n;
+    }
+    return null;
+  }
+
+  /// The node after [node] in tree order, in [root].
+  static HtmlNode? _following(HtmlNode node, HtmlNode root, {required bool enter}) {
+    if (enter && node is HtmlParentNode && node.firstChild != null) return node.firstChild;
+    HtmlNode? n = node;
+    while (n != null && !identical(n, root)) {
+      if (n.nextSibling != null) return n.nextSibling;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  /// Appends copies of the children of [source] to [target] until [budget],
+  /// in nodes and characters, is spent, and returns the rest of it.
+  static int _cloneChildren(HtmlParentNode source, HtmlParentNode target, int budget) {
+    final pending = <(HtmlParentNode, HtmlParentNode)>[(source, target)];
+    while (pending.isNotEmpty) {
+      final (from, to) = pending.removeLast();
+      for (var c = from.firstChild; c != null; c = c.nextSibling) {
+        if (budget <= 0) return budget;
+        budget--;
+        switch (c) {
+          case HtmlText():
+            budget -= c.data.length;
+            to.appendChild(HtmlText(c.data));
+          case HtmlComment():
+            budget -= c.data.length;
+            to.appendChild(HtmlComment(c.data));
+          case HtmlProcessingInstruction():
+            budget -= c.data.length;
+            to.appendChild(HtmlProcessingInstruction(c.target, c.data));
+          case HtmlElement():
+            for (final a in c.attributes) {
+              budget -= a.localName.length + a.value.length;
+            }
+            final copy = HtmlElement(c.localName, c.namespaceUri, [
+              for (final a in c.attributes)
+                HtmlAttribute(a.localName, a.value, prefix: a.prefix, namespaceUri: a.namespaceUri),
+            ]);
+            to.appendChild(copy);
+            pending.add((c, copy));
+            if (c.templateContent case final content?) pending.add((content, copy.templateContent!));
+        }
+      }
+    }
+    return budget;
+  }
+
+  // --------------------------------------------------------------------------
   // Active formatting elements
 
   void _pushFormatting(HtmlElement element, HtmlTagToken token) {
     // Noah's Ark clause.
     var count = 0;
     var earliest = -1;
-    for (var i = _formatting.length - 1; i >= 0; i--) {
+    for (var i = _work > 0 ? _formatting.length - 1 : -1; i >= 0; i--) {
+      _work--;
       final entry = _formatting[i];
       if (entry.isMarker) break;
       final el = entry.element!;
@@ -989,7 +1104,7 @@ class _TreeBuilder implements HtmlTokenSink {
 
   // https://html.spec.whatwg.org/multipage/parsing.html#reconstruct-the-active-formatting-elements
   void _reconstructFormatting() {
-    if (_formatting.isEmpty) return;
+    if (_formatting.isEmpty || _work <= 0) return;
     var i = _formatting.length - 1;
     var entry = _formatting[i];
     if (entry.isMarker || _indexOf(entry.element!) >= 0) return;
@@ -998,7 +1113,8 @@ class _TreeBuilder implements HtmlTokenSink {
       if (prev.isMarker || _indexOf(prev.element!) >= 0) break;
       i--;
     }
-    for (; i < _formatting.length; i++) {
+    for (; i < _formatting.length && _work > 0; i++) {
+      _work -= _copyWork;
       entry = _formatting[i];
       final token = entry.token!;
       final element = _createElement(token, HtmlNamespace.html, cloneAttributes: true);
@@ -1031,25 +1147,31 @@ class _TreeBuilder implements HtmlTokenSink {
         return true;
       }
       if (!_elementInScope(formattingElement)) return true;
+      // The elements above it are put in the stack again, if there is a block.
+      _work -= _formatting.length + (_specials.last > feStackIndex ? _stack.length - feStackIndex : 0);
+      if (_work < 0) return true;
 
+      // Up from the last special one, as most blocks are.
       var furthestBlockIndex = -1;
-      for (var i = feStackIndex + 1; i < _stack.length; i++) {
-        if (_isSpecial(_stack[i], _ids[i])) {
-          furthestBlockIndex = i;
-          break;
-        }
+      for (var i = _specials.last; i > feStackIndex; i = _specials[i - 1]) {
+        furthestBlockIndex = i;
       }
       if (furthestBlockIndex < 0) {
         _popUntilLength(feStackIndex);
         _formatting.remove(fe);
         return true;
       }
+      // Each one up to the block is looked for in the list.
+      _work -= (furthestBlockIndex - feStackIndex) * _formatting.length;
+      if (_work < 0) return true;
       final furthestBlock = _stack[furthestBlockIndex];
       final commonAncestor = _stack[feStackIndex - 1];
       var bookmark = fe;
       HtmlElement lastNode = furthestBlock;
       var nodeIndex = furthestBlockIndex;
       var inner = 0;
+      // What stays between the two elements, from the top.
+      final kept = <HtmlElement>[], keptIds = <int>[];
       while (true) {
         inner++;
         nodeIndex--;
@@ -1060,19 +1182,17 @@ class _TreeBuilder implements HtmlTokenSink {
           _formatting.removeAt(entryIndex);
           entryIndex = -1;
         }
-        if (entryIndex < 0) {
-          _stack.removeAt(nodeIndex);
-          _ids.removeAt(nodeIndex);
-          continue;
-        }
+        if (entryIndex < 0) continue;
         final entry = _formatting[entryIndex];
         final newElement = _createElement(entry.token!, HtmlNamespace.html, cloneAttributes: true);
         entry.element = newElement;
-        _stack[nodeIndex] = newElement;
+        kept.add(newElement);
+        keptIds.add(_ids[nodeIndex]);
         if (identical(lastNode, furthestBlock)) bookmark = entry;
         newElement.appendChild(lastNode);
         lastNode = newElement;
       }
+      _replaceInStack(feStackIndex + 1, furthestBlockIndex, kept.reversed.toList(), keptIds.reversed.toList());
       _insertNodeAtAppropriatePlace(lastNode, commonAncestor);
       final newElement = _createElement(fe.token!, HtmlNamespace.html, cloneAttributes: true);
       furthestBlock.moveChildrenTo(newElement);
@@ -1081,9 +1201,8 @@ class _TreeBuilder implements HtmlTokenSink {
       _formatting.insert(_formatting.indexOf(bookmark) + 1, newEntry);
       _formatting.remove(fe);
       _removeFromStack(formattingElement);
-      final fbIndex = _indexOf(furthestBlock);
-      _stack.insert(fbIndex + 1, newElement);
-      _ids.insert(fbIndex + 1, fe.token!.id);
+      final above = _indexOf(furthestBlock) + 1;
+      _replaceInStack(above, above, [newElement], [fe.token!.id]);
     }
     return true;
   }
@@ -1171,12 +1290,18 @@ class _TreeBuilder implements HtmlTokenSink {
   }
 
   @override
-  void onComment(String data) {
+  void onComment(String data) => _onComment(HtmlComment(data));
+
+  @override
+  void onProcessingInstruction(String target, String data) => _onComment(HtmlProcessingInstruction(target, data));
+
+  /// Both go to the same place in every insertion mode.
+  void _onComment(HtmlNode node) {
     _skipNextNewLine = false;
     if (_adjustedCurrentIsForeign) {
-      _insertComment(data);
+      _insertComment(node);
     } else {
-      _comment(data);
+      _comment(node);
     }
   }
 
@@ -1264,19 +1389,13 @@ class _TreeBuilder implements HtmlTokenSink {
       _endTag(token);
       return;
     }
-    var i = _stack.length - 1;
-    while (true) {
-      if (i == 0) return; // fragment case
-      final node = _stack[i];
-      if (asciiLowerCase(node.localName) == token.name) {
-        _popUntilLength(i);
-        return;
-      }
-      i--;
-      if (_stack[i].namespaceUri == HtmlNamespace.html) {
-        _endTag(token);
-        return;
-      }
+    // The foreign elements above the last HTML one.
+    final html = _htmls.last;
+    final i = _last[_keyOf(token.name, _T.unknown, foreign: true)];
+    if (i > html) {
+      _popUntilLength(i);
+    } else if (html >= 0 && html < _stack.length - 1) {
+      _endTag(token);
     }
   }
 
@@ -1342,10 +1461,6 @@ class _TreeBuilder implements HtmlTokenSink {
         _pop();
         _mode = _M.inTable;
         _characters(chars, kind);
-      case _M.inSelect:
-      case _M.inSelectInTable:
-        if (kind == HtmlTextKind.nul) return;
-        _insertCharacters(chars);
       case _M.afterBody:
       case _M.afterAfterBody:
         if (kind == HtmlTextKind.whitespace) {
@@ -1362,20 +1477,20 @@ class _TreeBuilder implements HtmlTokenSink {
     }
   }
 
-  void _comment(String data) {
+  void _comment(HtmlNode node) {
     switch (_mode) {
       case _M.initial:
       case _M.beforeHtml:
       case _M.afterAfterBody:
       case _M.afterAfterFrameset:
-        _insertComment(data, document);
+        _insertComment(node, document);
       case _M.afterBody:
-        _insertComment(data, _stack[0]);
+        _insertComment(node, _stack[0]);
       case _M.inTableText:
         _flushTableText();
-        _comment(data);
+        _comment(node);
       default:
-        _insertComment(data);
+        _insertComment(node);
     }
   }
 
@@ -1414,10 +1529,6 @@ class _TreeBuilder implements HtmlTokenSink {
         _inRowStartTag(token);
       case _M.inCell:
         _inCellStartTag(token);
-      case _M.inSelect:
-        _inSelectStartTag(token);
-      case _M.inSelectInTable:
-        _inSelectInTableStartTag(token);
       case _M.inTemplate:
         _inTemplateStartTag(token);
       case _M.afterBody:
@@ -1506,10 +1617,6 @@ class _TreeBuilder implements HtmlTokenSink {
         _inRowEndTag(token);
       case _M.inCell:
         _inCellEndTag(token);
-      case _M.inSelect:
-        _inSelectEndTag(token);
-      case _M.inSelectInTable:
-        _inSelectInTableEndTag(token);
       case _M.inTemplate:
         if (token.id == _T.template) _inHeadEndTag(token);
       case _M.afterBody:
@@ -1562,8 +1669,6 @@ class _TreeBuilder implements HtmlTokenSink {
       case _M.inTableBody:
       case _M.inRow:
       case _M.inCell:
-      case _M.inSelect:
-      case _M.inSelectInTable:
         if (_templateModes.isNotEmpty) _inTemplateEof();
       case _M.text:
         _pop();
@@ -1757,6 +1862,7 @@ class _TreeBuilder implements HtmlTokenSink {
 
   void _afterHeadAnythingElse() {
     _insertFakeElement('body', _T.body);
+    _framesetOk = true;
     _mode = _M.inBody;
   }
 
@@ -1770,16 +1876,15 @@ class _TreeBuilder implements HtmlTokenSink {
     if (kind == HtmlTextKind.other) _framesetOk = false;
   }
 
+  /// The names of the attributes of `html` and `body`, once there is another
+  /// token for them.
+  final Map<HtmlElement, Set<String>> _attributeNames = <HtmlElement, Set<String>>{};
+
   void _addMissingAttributes(HtmlElement element, HtmlTagToken token) {
+    if (token.attributes.isEmpty) return;
+    final names = _attributeNames[element] ??= {for (final a in element.attributes) a.localName};
     for (final a in token.attributes) {
-      var present = false;
-      for (final e in element.attributes) {
-        if (e.localName == a.localName && e.namespaceUri == a.namespaceUri) {
-          present = true;
-          break;
-        }
-      }
-      if (!present) element.attributes.add(a);
+      if (names.add(a.localName)) element.attributes.add(a);
     }
   }
 
@@ -1853,7 +1958,7 @@ class _TreeBuilder implements HtmlTokenSink {
         _skipNextNewLine = true;
         _framesetOk = false;
       case _T.form:
-        final inTemplate = _hasTemplateOnStack;
+        final inTemplate = _parsingTemplateContents;
         if (_formElement != null && !inTemplate) return;
         _closePIfInButtonScope();
         final form = _insertElement(token);
@@ -1863,16 +1968,11 @@ class _TreeBuilder implements HtmlTokenSink {
       case _T.dt:
         _framesetOk = false;
         final isLi = token.id == _T.li;
-        for (var i = _stack.length - 1; i >= 0; i--) {
-          final el = _stack[i];
-          final id = _ids[i];
-          final html = el.namespaceUri == HtmlNamespace.html;
-          if (html && (isLi ? id == _T.li : (id == _T.dd || id == _T.dt))) {
-            _generateImpliedEndTags(id);
-            _popUntilPopped(id);
-            break;
-          }
-          if (_isSpecial(el, id) && !(html && (id == _T.address || id == _T.div || id == _T.p))) break;
+        final open = isLi ? _last[_T.li] : _lastOf(const [_T.dd, _T.dt]);
+        if (open >= 0 && open >= _blocks.last) {
+          final id = _ids[open];
+          _generateImpliedEndTags(id);
+          _popUntilPopped(id);
         }
         _closePIfInButtonScope();
         _insertElement(token);
@@ -1943,6 +2043,8 @@ class _TreeBuilder implements HtmlTokenSink {
         _pop();
         _framesetOk = false;
       case _T.input:
+        if (_contextIsSelect) return;
+        if (_inScope(_T.select)) _popUntilPopped(_T.select);
         _reconstructFormatting();
         _insertElement(token);
         _pop();
@@ -1955,6 +2057,7 @@ class _TreeBuilder implements HtmlTokenSink {
         _pop();
       case _T.hr:
         _closePIfInButtonScope();
+        if (_inScope(_T.select)) _generateImpliedEndTags();
         _insertElement(token);
         _pop();
         _framesetOk = false;
@@ -1988,16 +2091,21 @@ class _TreeBuilder implements HtmlTokenSink {
           _insertElement(token);
         }
       case _T.select:
+        if (_contextIsSelect) return;
+        if (_inScope(_T.select)) {
+          _popUntilPopped(_T.select);
+          return;
+        }
         _reconstructFormatting();
         _insertElement(token);
         _framesetOk = false;
-        final m = _mode;
-        _mode = (m == _M.inTable || m == _M.inCaption || m == _M.inTableBody || m == _M.inRow || m == _M.inCell)
-            ? _M.inSelectInTable
-            : _M.inSelect;
       case _T.optgroup:
       case _T.option:
-        if (_currentIs(_T.option)) _pop();
+        if (_inScope(_T.select)) {
+          token.id == _T.option ? _generateImpliedEndTags(_T.optgroup) : _generateImpliedEndTags();
+        } else if (_currentIs(_T.option)) {
+          _pop();
+        }
         _reconstructFormatting();
         _insertElement(token);
       case _T.rb:
@@ -2075,13 +2183,14 @@ class _TreeBuilder implements HtmlTokenSink {
       case _T.pre:
       case _T.search:
       case _T.section:
+      case _T.select:
       case _T.summary:
       case _T.ul:
         if (!_inScope(id)) return;
         _generateImpliedEndTags();
         _popUntilPopped(id);
       case _T.form:
-        if (!_hasTemplateOnStack) {
+        if (!_parsingTemplateContents) {
           final node = _formElement;
           _formElement = null;
           if (node == null || !_elementInScope(node)) return;
@@ -2149,16 +2258,11 @@ class _TreeBuilder implements HtmlTokenSink {
   }
 
   void _anyOtherEndTag(HtmlTagToken token) {
-    for (var i = _stack.length - 1; i >= 0; i--) {
-      final el = _stack[i];
-      final id = _ids[i];
-      if (el.namespaceUri == HtmlNamespace.html && el.localName == token.name) {
-        _generateImpliedEndTags(id);
-        _popUntilLength(i);
-        return;
-      }
-      if (_isSpecial(el, id)) return;
-    }
+    if (_stack.isEmpty) return;
+    final i = _last[_keyOf(token.name, _tagId(token.name))];
+    if (i < 0 || i < _specials.last) return;
+    _generateImpliedEndTags(_ids[i]);
+    _popUntilLength(i);
   }
 
   // --------------------------------------------------------------------------
@@ -2253,8 +2357,10 @@ class _TreeBuilder implements HtmlTokenSink {
         _insertElement(token);
         _pop();
       case _T.form:
-        if (_hasTemplateOnStack || _formElement != null) return;
-        _formElement = _insertElement(token);
+        final inTemplate = _parsingTemplateContents;
+        if (_formElement != null && !inTemplate) return;
+        final form = _insertElement(token);
+        if (!inTemplate) _formElement = form;
         _pop();
       default:
         _inTableAnythingElseStartTag(token);
@@ -2554,94 +2660,6 @@ class _TreeBuilder implements HtmlTokenSink {
   }
 
   // --------------------------------------------------------------------------
-  // in select / in select in table
-
-  void _inSelectStartTag(HtmlTagToken token) {
-    switch (token.id) {
-      case _T.html:
-        _inBodyStartTag(token);
-      case _T.option:
-        if (_currentIs(_T.option)) _pop();
-        _insertElement(token);
-      case _T.optgroup:
-        if (_currentIs(_T.option)) _pop();
-        if (_currentIs(_T.optgroup)) _pop();
-        _insertElement(token);
-      case _T.hr:
-        if (_currentIs(_T.option)) _pop();
-        if (_currentIs(_T.optgroup)) _pop();
-        _insertElement(token);
-        _pop();
-      case _T.select:
-        if (!_inSelectScope(_T.select)) return;
-        _popUntilPopped(_T.select);
-        _resetInsertionMode();
-      case _T.input:
-      case _T.keygen:
-      case _T.textarea:
-        if (!_inSelectScope(_T.select)) return;
-        _popUntilPopped(_T.select);
-        _resetInsertionMode();
-        _startTag(token);
-      case _T.script:
-      case _T.template:
-        _inHeadStartTag(token);
-      default:
-        break;
-    }
-  }
-
-  void _inSelectEndTag(HtmlTagToken token) {
-    switch (token.id) {
-      case _T.optgroup:
-        final n = _stack.length;
-        if (_currentIs(_T.option) && n >= 2 && _isHtmlId(n - 2, _T.optgroup)) _pop();
-        if (_currentIs(_T.optgroup)) _pop();
-      case _T.option:
-        if (_currentIs(_T.option)) _pop();
-      case _T.select:
-        if (!_inSelectScope(_T.select)) return;
-        _popUntilPopped(_T.select);
-        _resetInsertionMode();
-      case _T.template:
-        _inHeadEndTag(token);
-      default:
-        break;
-    }
-  }
-
-  static bool _isTableTag(int id) =>
-      id == _T.caption ||
-      id == _T.table ||
-      id == _T.tbody ||
-      id == _T.tfoot ||
-      id == _T.thead ||
-      id == _T.tr ||
-      id == _T.td ||
-      id == _T.th;
-
-  void _inSelectInTableStartTag(HtmlTagToken token) {
-    if (_isTableTag(token.id)) {
-      _popUntilPopped(_T.select);
-      _resetInsertionMode();
-      _startTag(token);
-    } else {
-      _inSelectStartTag(token);
-    }
-  }
-
-  void _inSelectInTableEndTag(HtmlTagToken token) {
-    if (_isTableTag(token.id)) {
-      if (!_inTableScope(token.id)) return;
-      _popUntilPopped(_T.select);
-      _resetInsertionMode();
-      _endTag(token);
-    } else {
-      _inSelectEndTag(token);
-    }
-  }
-
-  // --------------------------------------------------------------------------
   // in template
 
   void _switchTemplateMode(int mode) {
@@ -2688,10 +2706,13 @@ class _TreeBuilder implements HtmlTokenSink {
 
   void _inTemplateEof() {
     if (!_hasTemplateOnStack) return; // stop parsing
-    _popUntilPopped(_T.template);
-    _clearFormattingToLastMarker();
-    _templateModes.removeLast();
-    _resetInsertionMode();
+    // With another `template` open, its mode gets here again.
+    while (_hasTemplateOnStack) {
+      _popUntilPopped(_T.template);
+      _clearFormattingToLastMarker();
+      _templateModes.removeLast();
+      _resetInsertionMode();
+    }
     _eof();
   }
 

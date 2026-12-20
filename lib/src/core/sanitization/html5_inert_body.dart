@@ -10,11 +10,9 @@
 // follow the WHATWG algorithms (html5/parser.dart, html5/serializer.dart),
 // so the sanitizer produces the same output as in a browser.
 //
-// TODO(security): browsers cap the parser's tree depth (Blink: 512 open
-// elements; deeper start tags are inserted as siblings) and the cap differs
-// between engines; the WHATWG algorithm ported here has none. Output for
-// inputs nested deeper than that can therefore differ from a browser's
-// (it is still fully sanitized). Decide whether to emulate Blink's cap.
+// Browsers make the elements deeper than 512 open ones siblings, and so does
+// this parser. The time is linear in the input at any depth: what an
+// application sanitizes on the server may come from anyone.
 //
 // The tree is inert by construction: nothing is fetched or executed. DOM
 // clobbering cannot happen (there are no named properties), so the

@@ -25,6 +25,7 @@ abstract final class HtmlNamespace {
 abstract final class HtmlNodeType {
   static const int element = 1;
   static const int text = 3;
+  static const int processingInstruction = 7;
   static const int comment = 8;
   static const int document = 9;
   static const int documentType = 10;
@@ -44,7 +45,7 @@ abstract class HtmlNode {
   /// DOM `Node.nodeName`.
   String get nodeName;
 
-  /// DOM `Node.nodeValue` (text and comment data, null otherwise).
+  /// DOM `Node.nodeValue` (the data of text, comments and processing instructions, null otherwise).
   String? get nodeValue => null;
 
   /// Detaches this node from its parent (DOM `ChildNode.remove()`).
@@ -220,6 +221,9 @@ class HtmlElement extends HtmlParentNode {
   /// Attributes in insertion (source) order.
   final List<HtmlAttribute> attributes;
 
+  /// The position in the stack of open elements of the parser, or -1.
+  int stackIndex = -1;
+
   /// The template contents (DOM `HTMLTemplateElement.content`); non-null
   /// exactly for HTML `template` elements.
   HtmlDocumentFragment? templateContent;
@@ -273,6 +277,19 @@ class HtmlComment extends HtmlNode {
   int get nodeType => HtmlNodeType.comment;
   @override
   String get nodeName => '#comment';
+  @override
+  String? get nodeValue => data;
+}
+
+class HtmlProcessingInstruction extends HtmlNode {
+  HtmlProcessingInstruction(this.target, this.data);
+  final String target;
+  String data;
+
+  @override
+  int get nodeType => HtmlNodeType.processingInstruction;
+  @override
+  String get nodeName => target;
   @override
   String? get nodeValue => data;
 }

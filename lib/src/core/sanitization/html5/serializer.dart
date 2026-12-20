@@ -123,6 +123,13 @@ void _writeLeaf(StringBuffer out, HtmlNode node, bool scriptingEnabled) {
       ..write('<!--')
       ..write(node.data)
       ..write('-->');
+  } else if (node is HtmlProcessingInstruction) {
+    out
+      ..write('<?')
+      ..write(node.target)
+      ..write(' ')
+      ..write(node.data)
+      ..write('?>');
   } else if (node is HtmlDocumentType) {
     out
       ..write('<!DOCTYPE ')

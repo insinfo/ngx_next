@@ -1,18 +1,17 @@
-// Runs the html5lib-tests tree-construction corpus
-// (https://github.com/html5lib/html5lib-tests, MIT License, Copyright (c)
-// 2006-2013 James Graham, Geoffrey Sneddon, and other contributors) against
-// the pure-Dart WHATWG parser used as the server inert-body strategy of the
-// HTML sanitizer.
+// Runs the html5lib tree-construction corpus against the pure-Dart WHATWG
+// parser used as the server inert-body strategy of the HTML sanitizer. The
+// corpus is the one of web-platform-tests (html/syntax/parsing/resources/*.dat
+// at 8746bafe086e036b5e5be028ac200e4a595ef3d0, 3-Clause BSD License), where
+// html5lib-tests (https://github.com/html5lib/html5lib-tests, MIT License,
+// Copyright (c) 2006-2013 James Graham, Geoffrey Sneddon, and other
+// contributors) moved it.
 //
-// testdata/html5lib_tree_construction.json was packed from the per-case
-// split of the html5lib-tests tree-construction `.dat` suites used by
-// swc_html_parser (`<suite>_dat.<n>[.fragment_<ctx>][.script_on].html` +
-// `.dom.rust-debug`), i.e. `#data`, `#document-fragment`, `#script-on` and
-// `#document`. JSON (ASCII, `\u` escapes) keeps NUL/CR in `data` intact;
-// the CRLF line endings of the expected trees were normalised to LF. Each
+// testdata/html5lib_tree_construction.json has the `#data`,
+// `#document-fragment`, `#script-on` / `#script-off` and `#document` of each
+// case. JSON (ASCII, `\u` escapes) keeps the NUL and CR of `data` intact. Each
 // entry is `{id, data, context, scripting, document}`; `context` is the
 // fragment parsing context ("td", "svg path", ...) or null for a document
-// parse.
+// parse, and `scripting` is null for a case of both modes.
 @TestOn('vm')
 library;
 
@@ -25,10 +24,8 @@ import 'package:test/test.dart';
 
 /// Suites whose expectations depend on executing the `<script>` elements
 /// (DOM mutation / `document.write` during parsing). The inert-body parser
-/// never runs scripts, so these 4 cases are skipped:
-/// scripted_adoption01.dat#0, scripted_ark.dat#0, scripted_webkit01.dat#0,
-/// scripted_webkit01.dat#1.
-const Set<String> _scriptedSuites = {'scripted_adoption01', 'scripted_ark', 'scripted_webkit01'};
+/// never runs scripts, so these are skipped.
+const Set<String> _scriptedSuites = {'scripted_adoption01', 'scripted_ark', 'scripted_foster01', 'scripted_webkit01'};
 
 void main() {
   final file = File('test/core/sanitization/html5/testdata/html5lib_tree_construction.json');
@@ -39,10 +36,11 @@ void main() {
       final id = c['id']! as String;
       final suite = id.substring(0, id.indexOf('.dat#'));
       final skip = _scriptedSuites.contains(suite) ? 'requires script execution' : null;
-      test(id, skip: skip, () {
+      // Null: the result is the same in both modes.
+      final only = c['scripting'] as bool?;
+      for (final scripting in only == null ? const [false, true] : [only]) test('$id${scripting ? ' (scripting)' : ''}', skip: skip, () {
         final data = c['data']! as String;
         final context = c['context'] as String?;
-        final scripting = c['scripting']! as bool;
         final expected = c['document']! as String;
         final String actual;
         if (context == null) {
@@ -99,6 +97,8 @@ String dumpHtml5libTree(HtmlParentNode root) {
         line(indent, '"${n.data}"');
       } else if (n is HtmlComment) {
         line(indent, '<!-- ${n.data} -->');
+      } else if (n is HtmlProcessingInstruction) {
+        line(indent, '<?${n.target} ${n.data}?>');
       } else if (n is HtmlDocumentType) {
         if (n.publicId.isNotEmpty || n.systemId.isNotEmpty) {
           line(indent, '<!DOCTYPE ${n.name} "${n.publicId}" "${n.systemId}">');
