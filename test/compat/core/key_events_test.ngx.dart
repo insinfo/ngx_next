@@ -108,6 +108,7 @@ List<ngx.DebugProperty> _KeyComp$debugProps() {
 
 /// The AngularDart factory of [KeyComp].
 const KeyCompNgFactory = ngxc.ComponentFactory<KeyComp>(KeyCompNgDef);
+ngxc.ComponentFactory<KeyComp> createKeyCompFactory() => KeyCompNgFactory;
 
 bool _ngxInitialized = false;
 

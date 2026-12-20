@@ -20,7 +20,7 @@ final class _ChildCmpView extends ngx.ComponentView<ChildCmp> with ngxc.ViewCras
   _ChildCmpView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {
@@ -50,6 +50,7 @@ const ChildCmpNgDef = ngx.ComponentDef<ChildCmp>(
   template: _ChildCmpView.new,
   id: 'c2297856415',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildCmp$debugInfo : null,
 );
@@ -70,7 +71,7 @@ final class _ParentCmpView extends ngx.ComponentView<ParentCmp> with ngxc.ViewCr
   late final ngx.Query<ChildCmp> _vq0;
   late final ngx.ComponentRef<ChildCmp> _cmp2;
   late final Object _t4;
-  Object? _b5 = ngx.unset;
+  Object? _b5;
   void _qc0(List<Object?> out) {
     out.add(_cmp2.instance);
   }
@@ -123,6 +124,7 @@ const ParentCmpNgDef = ngx.ComponentDef<ParentCmp>(
   template: _ParentCmpView.new,
   id: 'c3453903031',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParentCmp$debugInfo : null,
 );

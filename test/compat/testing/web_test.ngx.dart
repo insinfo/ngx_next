@@ -526,6 +526,7 @@ ngxc.ComponentFactory<TypedRefs> createTypedRefsFactory() => TypedRefsNgFactory;
 
 /// The AngularDart factory of [ElementQueries].
 const ElementQueriesNgFactory = ngxc.ComponentFactory<ElementQueries>(ElementQueriesNgDef);
+ngxc.ComponentFactory<ElementQueries> createElementQueriesFactory() => ElementQueriesNgFactory;
 
 bool _ngxInitialized = false;
 

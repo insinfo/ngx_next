@@ -105,7 +105,7 @@ void main() {
 
     test('has the patterns of every language after initializeDateFormatting()', () async {
       registerLocaleData(localeKo);
-      final pipe = _pipe(DatePipe.new, 'ko');
+      const pipe = DatePipe('ko');
       expect(() => pipe.transform(date), throwsArgumentError);
       await initializeDateFormatting('ko');
       expect(pipe.transform(date), '2015년 6월 15일');

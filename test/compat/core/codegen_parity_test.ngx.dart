@@ -1798,45 +1798,59 @@ const SharedPipeNgPipe = ngx.PipeDef<SharedPipe>(type: SharedPipe, name: 'shared
 
 /// The AngularDart factory of [EventsComp].
 const EventsCompNgFactory = ngxc.ComponentFactory<EventsComp>(EventsCompNgDef);
+ngxc.ComponentFactory<EventsComp> createEventsCompFactory() => EventsCompNgFactory;
 
 /// The AngularDart factory of [KeyframesComp].
 const KeyframesCompNgFactory = ngxc.ComponentFactory<KeyframesComp>(KeyframesCompNgDef);
+ngxc.ComponentFactory<KeyframesComp> createKeyframesCompFactory() => KeyframesCompNgFactory;
 
 /// The AngularDart factory of [DefaultsComp].
 const DefaultsCompNgFactory = ngxc.ComponentFactory<DefaultsComp>(DefaultsCompNgDef);
+ngxc.ComponentFactory<DefaultsComp> createDefaultsCompFactory() => DefaultsCompNgFactory;
 
 /// The AngularDart factory of [AttributesComp].
 const AttributesCompNgFactory = ngxc.ComponentFactory<AttributesComp>(AttributesCompNgDef);
+ngxc.ComponentFactory<AttributesComp> createAttributesCompFactory() => AttributesCompNgFactory;
 
 /// The AngularDart factory of [WholeClass].
 const WholeClassNgFactory = ngxc.ComponentFactory<WholeClass>(WholeClassNgDef);
+ngxc.ComponentFactory<WholeClass> createWholeClassFactory() => WholeClassNgFactory;
 
 /// The AngularDart factory of [ConditionalAttributes].
 const ConditionalAttributesNgFactory = ngxc.ComponentFactory<ConditionalAttributes>(ConditionalAttributesNgDef);
+ngxc.ComponentFactory<ConditionalAttributes> createConditionalAttributesFactory() => ConditionalAttributesNgFactory;
 
 /// The AngularDart factory of [OwnQueries].
 const OwnQueriesNgFactory = ngxc.ComponentFactory<OwnQueries>(OwnQueriesNgDef);
+ngxc.ComponentFactory<OwnQueries> createOwnQueriesFactory() => OwnQueriesNgFactory;
 
 /// The AngularDart factory of [SlotsComp].
 const SlotsCompNgFactory = ngxc.ComponentFactory<SlotsComp>(SlotsCompNgDef);
+ngxc.ComponentFactory<SlotsComp> createSlotsCompFactory() => SlotsCompNgFactory;
 
 /// The AngularDart factory of [MatchingComp].
 const MatchingCompNgFactory = ngxc.ComponentFactory<MatchingComp>(MatchingCompNgDef);
+ngxc.ComponentFactory<MatchingComp> createMatchingCompFactory() => MatchingCompNgFactory;
 
 /// The AngularDart factory of [NullUrls].
 const NullUrlsNgFactory = ngxc.ComponentFactory<NullUrls>(NullUrlsNgDef);
+ngxc.ComponentFactory<NullUrls> createNullUrlsFactory() => NullUrlsNgFactory;
 
 /// The AngularDart factory of [SharedPipes].
 const SharedPipesNgFactory = ngxc.ComponentFactory<SharedPipes>(SharedPipesNgDef);
+ngxc.ComponentFactory<SharedPipes> createSharedPipesFactory() => SharedPipesNgFactory;
 
 /// The AngularDart factory of [BothProviders].
 const BothProvidersNgFactory = ngxc.ComponentFactory<BothProviders>(BothProvidersNgDef);
+ngxc.ComponentFactory<BothProviders> createBothProvidersFactory() => BothProvidersNgFactory;
 
 /// The AngularDart factory of [BothProvidersHost].
 const BothProvidersHostNgFactory = ngxc.ComponentFactory<BothProvidersHost>(BothProvidersHostNgDef);
+ngxc.ComponentFactory<BothProvidersHost> createBothProvidersHostFactory() => BothProvidersHostNgFactory;
 
 /// The AngularDart factory of [UnmatchedQueries].
 const UnmatchedQueriesNgFactory = ngxc.ComponentFactory<UnmatchedQueries>(UnmatchedQueriesNgDef);
+ngxc.ComponentFactory<UnmatchedQueries> createUnmatchedQueriesFactory() => UnmatchedQueriesNgFactory;
 
 bool _ngxInitialized = false;
 

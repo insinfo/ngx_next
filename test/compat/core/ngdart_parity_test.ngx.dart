@@ -421,21 +421,27 @@ List<ngx.DebugProperty> _ClassMap$debugProps() {
 
 /// The AngularDart factory of [ListOrderComp].
 const ListOrderCompNgFactory = ngxc.ComponentFactory<ListOrderComp>(ListOrderCompNgDef);
+ngxc.ComponentFactory<ListOrderComp> createListOrderCompFactory() => ListOrderCompNgFactory;
 
 /// The AngularDart factory of [EqualSwitch].
 const EqualSwitchNgFactory = ngxc.ComponentFactory<EqualSwitch>(EqualSwitchNgDef);
+ngxc.ComponentFactory<EqualSwitch> createEqualSwitchFactory() => EqualSwitchNgFactory;
 
 /// The AngularDart factory of [StreamErrors].
 const StreamErrorsNgFactory = ngxc.ComponentFactory<StreamErrors>(StreamErrorsNgDef);
+ngxc.ComponentFactory<StreamErrors> createStreamErrorsFactory() => StreamErrorsNgFactory;
 
 /// The AngularDart factory of [DetachedComp].
 const DetachedCompNgFactory = ngxc.ComponentFactory<DetachedComp>(DetachedCompNgDef);
+ngxc.ComponentFactory<DetachedComp> createDetachedCompFactory() => DetachedCompNgFactory;
 
 /// The AngularDart factory of [LoaderComp].
 const LoaderCompNgFactory = ngxc.ComponentFactory<LoaderComp>(LoaderCompNgDef);
+ngxc.ComponentFactory<LoaderComp> createLoaderCompFactory() => LoaderCompNgFactory;
 
 /// The AngularDart factory of [ClassMap].
 const ClassMapNgFactory = ngxc.ComponentFactory<ClassMap>(ClassMapNgDef);
+ngxc.ComponentFactory<ClassMap> createClassMapFactory() => ClassMapNgFactory;
 
 /// The injector of `@GenerateInjector` [modulesFirst].
 ngxc.Injector modulesFirst$Injector(ngxc.Injector parent) {
