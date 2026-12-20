@@ -107,6 +107,36 @@ void main() {
     http = injector.get<HttpClient>(HttpClient);
   });
 
+  group('integrity', () {
+    Stream<HttpEvent<String>> events(String path, String integrity) => http.requestEvents<String>('GET', '$base$path',
+        responseType: HttpResponseType.text, reportProgress: true, integrity: integrity);
+
+    test('a body that matches is delivered after it is verified', () async {
+      final all = await events('/text', 'sha384-f+9NgLo3cbqe604Gr5djDToaH+XqxzUuSmrUJHroQsDS5PtE3ZJGd3U4FERdO6yx').toList();
+      expect(all.map((e) => e.type), [
+        HttpEventType.sent,
+        HttpEventType.responseHeader,
+        HttpEventType.downloadProgress,
+        HttpEventType.response,
+      ]);
+      expect((all[2] as HttpDownloadProgressEvent).partialText, 'plain text');
+      expect((all.last as HttpResponse<String>).body, 'plain text');
+    });
+
+    test('another body is a network error, whatever the status', () async {
+      for (final path in ['/text', '/error']) {
+        final seen = <HttpEventType>[];
+        await expectLater(
+          events(path, 'sha256-2SmKENGwc1g33EvYXaxkGw887yekfl1TpU8vP1svz/o=').map((e) => seen.add(e.type)),
+          emitsThrough(emitsError(isA<HttpErrorResponse>()
+              .having((e) => e.status, 'status', 0)
+              .having((e) => '${e.error}', 'error', contains('integrity')))),
+        );
+        expect(seen, [HttpEventType.sent]);
+      }
+    });
+  });
+
   test('GET JSON with params, headers and status', () async {
     final res =
         await http.getResponse<Map<String, Object?>>('$base/json', params: HttpParams(fromObject: {'q': 'a b'})).first;

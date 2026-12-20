@@ -27,7 +27,25 @@ int _rotr(int x, int n) => ((x >> n) | (x << (32 - n))) & _mask;
 /// A synchronous implementation is needed because the transfer cache lookup
 /// must be synchronous (`httpResource` reads it while being created).
 String generateHash(String value) {
-  final input = utf8.encode(value);
+  final out = StringBuffer();
+  for (final x in _digest(utf8.encode(value))) {
+    out.write(x.toRadixString(16).padLeft(8, '0'));
+  }
+  return out.toString();
+}
+
+/// The 32 bytes of the SHA-256 hash of [input].
+Uint8List sha256Bytes(List<int> input) {
+  final out = ByteData(32);
+  final words = _digest(input);
+  for (var i = 0; i < 8; i++) {
+    out.setUint32(i * 4, words[i]);
+  }
+  return out.buffer.asUint8List();
+}
+
+/// The eight words of the hash of [input].
+List<int> _digest(List<int> input) {
   final bitLength = input.length * 8;
   // The padded message length is a multiple of 64 bytes.
   final paddedLength = (((input.length + 8) >> 6) + 1) << 6;
@@ -84,9 +102,5 @@ String generateHash(String value) {
     h7 = (h7 + h) & _mask;
   }
 
-  final out = StringBuffer();
-  for (final x in [h0, h1, h2, h3, h4, h5, h6, h7]) {
-    out.write(x.toRadixString(16).padLeft(8, '0'));
-  }
-  return out.toString();
+  return [h0, h1, h2, h3, h4, h5, h6, h7];
 }

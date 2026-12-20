@@ -15,6 +15,7 @@ import '../headers.dart';
 import '../request.dart';
 import '../response.dart';
 import '../url.dart';
+import 'integrity.dart';
 
 /// The `dart:io` client used by [IoHttpBackend]. By default one client is
 /// shared by every application of the isolate, so concurrent server renders
@@ -47,7 +48,7 @@ const int _uploadChunkSize = 64 * 1024;
 ///
 /// Fetch options that only make sense in a browser (`credentials`, `mode`,
 /// `cache`, `priority`, `keepalive`, `referrer`, `referrerPolicy`) are
-/// ignored, like Node's fetch does. `redirect` is honored.
+/// ignored, like Node's fetch does. `redirect` and `integrity` are honored.
 class IoHttpBackend implements HttpBackend {
   IoHttpBackend()
       : _client = inject<io.HttpClient>(IO_HTTP_CLIENT),
@@ -220,9 +221,10 @@ final class _IoRequest {
     final url = _finalUrl(uri, response);
     final status = response.statusCode;
     final reportDownloadProgress = req.reportProgress || req.reportDownloadProgress;
-    if (reportDownloadProgress) {
-      _next(HttpHeaderResponse(headers: headers, status: status, statusText: statusText, url: url));
-    }
+    final integrity = IntegrityMetadata.parse(req.integrity);
+    void reportHeaders() =>
+        _next(HttpHeaderResponse(headers: headers, status: status, statusText: statusText, url: url));
+    if (reportDownloadProgress && integrity == null) reportHeaders();
 
     final contentType = response.headers.value(io.HttpHeaders.contentTypeHeader) ?? '';
     final contentLength = response.contentLength >= 0 ? response.contentLength : null;
@@ -232,8 +234,28 @@ final class _IoRequest {
       throw bodyTooLargeError(maxResponseSize);
     }
 
-    final bytes = await _readBody(response, contentType, contentLength, reportDownloadProgress);
+    final bytes = await _readBody(response, contentType, contentLength, reportDownloadProgress && integrity == null);
     if (bytes == null) return;
+    if (integrity != null) {
+      // As in fetch, there is no response before the whole body is verified,
+      // and one that does not match is a network error.
+      if (!integrity.matches(bytes)) {
+        _error(HttpErrorResponse(error: IntegrityException(req.urlWithParams), status: 0, url: req.urlWithParams));
+        return;
+      }
+      if (reportDownloadProgress) {
+        reportHeaders();
+        if (bytes.isNotEmpty) {
+          _next(HttpDownloadProgressEvent(
+            loaded: bytes.length,
+            total: contentLength,
+            partialText: identical(req.responseType, HttpResponseType.text)
+                ? encodingForContentType(contentType).decode(bytes)
+                : null,
+          ));
+        }
+      }
+    }
 
     Object? body;
     if (bytes.isNotEmpty) {
@@ -282,8 +304,6 @@ final class _IoRequest {
       if (detectedType != null) headers.set(contentTypeHeader, detectedType);
     }
     if (body != null) ioRequest.contentLength = body.length;
-    // TODO(http): verify `integrity` metadata (subresource integrity) of
-    // responses on the server, as Node's fetch does.
   }
 
   Future<void> _writeWithProgress(io.HttpClientRequest ioRequest, List<int> bytes) async {
