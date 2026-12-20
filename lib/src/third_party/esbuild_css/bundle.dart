@@ -220,7 +220,7 @@ CssBundle bundleCss(CssFile entry, CssBundleOptions options) {
       if (url == r.path) continue;
       r
         ..path = url
-        ..isQuoted = !url.startsWith('data:');
+        ..isQuoted = url.isNotEmpty && !url.startsWith('data:');
     }
     return result;
   }

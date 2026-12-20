@@ -286,6 +286,36 @@ $base: '/static'; $name: 'star.svg';
         expect(r.diagnostics, isEmpty);
       });
 
+      test('that a package replaces or does without in browsers', () {
+        write('node_modules/x/package.json',
+            '{"browser": {"./a.css": false, "./b.css": "./c.css", "./i.png": false, "./j.png": "./k.png"}}');
+        for (final name in ['a', 'b', 'c']) {
+          write('node_modules/x/$name.css', '.$name { d: e }');
+        }
+        write('node_modules/x/i.png', 'i');
+        write('node_modules/x/k.png', 'k');
+        write('node_modules/x/m.css',
+            '@import "./a.css"; @import "./b.css"; .m { b: url(./i.png); c: url(./j.png) }');
+        write('lib/app/a.css', '@import "x/m.css"; @import "x/a.css"; .e { d: e }');
+        final r = compile(compiler(options: StyleOptions(sassPath: '', minify: true)), 'lib/app/a.css');
+        expect(r.diagnostics, isEmpty);
+        expect(r.css, matches(r'^\.c\{d:e\}\.m\{b:url\(\);c:url\("\./media/k-\w+\.png"\)\}\.e\{d:e\}\n$'));
+        final plain = compile(compiler(), 'lib/app/a.css');
+        expect(plain.css, isNot(contains('data:')));
+        expect(plain.inputs, everyElement(isNotEmpty));
+      });
+
+      test('of the imports of package.json', () {
+        write('node_modules/x/package.json', '{"imports": {"#t": "./theme.css", "#y/*": "y/css/*.css"}}');
+        write('node_modules/x/theme.css', '.t { a: b }');
+        write('node_modules/x/m.css', '@import "#t"; @import "#y/z"; @import "#none";');
+        write('node_modules/y/css/z.css', '.z { a: b }');
+        write('lib/app/a.css', '@import "x/m.css";');
+        final r = compile(compiler(options: StyleOptions(sassPath: '', minify: true)), 'lib/app/a.css');
+        expect(r.css, '@import"#none";.t{a:b}.z{a:b}\n');
+        expect(r.diagnostics.single.message, startsWith('Could not resolve "#none"'));
+      });
+
       test('of global and inline stylesheets', () {
         write('web/css/site.scss', '@import "../../lib/app/a.css";\n@import "other.css";');
         write('web/css/other.css', '.o { p: url(../assets/bg.png) }');

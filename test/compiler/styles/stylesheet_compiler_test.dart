@@ -4,6 +4,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ngx_next/src/compiler/styles/style_options.dart';
@@ -127,6 +128,38 @@ $name: 'star.svg';
       }
       expect(r.css, contains('.a {\n  i: j;\n}'));
       expect(r.inputs.map(rel), contains('node_modules/deep/scss/_mixins.scss'));
+    });
+
+    test('node_modules packages: self-references, the browser map, production conditions', () {
+      write('node_modules/ui/package.json', jsonEncode({
+        'name': 'ui',
+        'sass': 'main.scss',
+        'exports': {
+          '.': './main.scss',
+          './sizes': {'production': './src/_small.scss', 'development': './src/_big.scss'},
+        },
+        'browser': {'./src/_node.scss': './src/_browser.scss', 'fonts': 'web-fonts'},
+      }));
+      write('node_modules/ui/main.scss', '''
+@use 'ui/sizes';
+@use './src/_node.scss';
+@use 'fonts';
+.ui { width: sizes.\$size; }
+''');
+      write('node_modules/ui/src/_small.scss', r'$size: 1px;');
+      write('node_modules/ui/src/_big.scss', r'$size: 2px;');
+      write('node_modules/ui/src/_browser.scss', '.browser { a: b; }');
+      write('node_modules/fonts/package.json', '{"sass":"fonts.scss"}');
+      write('node_modules/fonts/fonts.scss', '.fonts { a: b; }');
+      write('node_modules/web-fonts/package.json', '{"sass":"fonts.scss"}');
+      write('node_modules/web-fonts/fonts.scss', '.web-fonts { a: b; }');
+      write('lib/a.scss', "@use 'ui';");
+      final r = compileFile(compiler(), 'lib/a.scss');
+      expect(r.diagnostics, isEmpty);
+      expect(RegExp(r'^\.(\S+)', multiLine: true).allMatches(r.css!).map((m) => m[1]), ['browser', 'web-fonts', 'ui']);
+      expect(r.css, contains('width: 2px'));
+      final production = compileFile(compiler(options: StyleOptions(sassPath: '', minify: true)), 'lib/a.scss');
+      expect(production.css, contains('width:1px'));
     });
 
     test('the tilde prefix is not supported (removed in the application builder)', () {

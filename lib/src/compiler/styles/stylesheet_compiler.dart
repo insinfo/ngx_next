@@ -193,7 +193,7 @@ class StylesheetCompiler {
         _packageUrlFor = packageUrlFor,
         _readFile = readFile ?? _readFromDisk,
         _readBytes = readBytes ?? _readBytesFromDisk,
-        _nodeModules = NodeModuleResolver(realPath: realPath) {
+        _nodeModules = NodeModuleResolver(production: options?.minify ?? false, realPath: realPath) {
     _includePaths = [for (final path in this.options.includePaths) p.normalize(p.join(this.workspaceRoot, path))];
     _sassPath = [
       for (final path in (this.options.sassPath ?? '').split(Platform.isWindows ? ';' : ':'))
@@ -552,7 +552,11 @@ class StylesheetCompiler {
         // [StyleOptions.sourceMapVendor].
         loadSourceMap: sheet.isFile ? (url) => _loadSourceMap(url, path, dependencies) : null,
         packagePath: sheet.isDataUrl ? '' : _packagePath(path),
-        comment: sheet.isDataUrl ? prettyDataUrl(path) : _sourceName(url.toString(), url, sheet.inlineId).$1,
+        comment: path == _UrlResolver.disabled
+            ? null
+            : sheet.isDataUrl
+                ? prettyDataUrl(path)
+                : _sourceName(url.toString(), url, sheet.inlineId).$1,
         rewriteUrl: urls?.rewrite,
         resolveImport: urls == null
             ? null
@@ -571,9 +575,10 @@ class StylesheetCompiler {
       if (path == entry.path && entry.inlineId == null) {
         return imported[path] = sheets.keys.firstWhere((f) => identical(sheets[f], entry));
       }
-      if (path.startsWith('data:')) {
+      if (path == _UrlResolver.disabled || path.startsWith('data:')) {
         return imported[path] =
-            fileOf(_Sheet(cssOfDataUrl(path)!, path: path, isDataUrl: true, urls: entry.urls!.forDataUrl()));
+            fileOf(_Sheet(path == _UrlResolver.disabled ? '' : cssOfDataUrl(path)!,
+                path: path, isDataUrl: true, urls: entry.urls!.forDataUrl()));
       }
       dependencies.add(path);
       final source = _read(path) ?? '';
@@ -811,7 +816,7 @@ class StylesheetCompiler {
     return context.resolve('module $cacheKey', () {
       final path = specifier.startsWith('pkg:') ? specifier.substring(4) : specifier;
       final result = _nodeModules.resolve(path, resolveDir, context);
-      if (result != null) return p.toUri(result);
+      if (result != null) return p.toUri(result.path);
       // Check for package deep imports
       if (!isPackage) return null;
       final (packageName, pathSegments) = _parsePackageName(specifier);
@@ -820,7 +825,7 @@ class StylesheetCompiler {
       final rootKey = '$scope:$packageName';
       final packageRoot = context.resolve('package root $rootKey', () {
         // Use the required presence of a package root `package.json` file to resolve the location
-        final packageJson = _nodeModules.resolve('$packageName/package.json', resolveDir, context);
+        final packageJson = _nodeModules.resolve('$packageName/package.json', resolveDir, context)?.path;
         if (packageJson == null) return null;
         // The root depends on it (it is not a loaded stylesheet).
         context.readDependency(packageJson);
@@ -979,7 +984,8 @@ class _UrlResolver implements StylesheetFiles {
   }
 
   /// The stylesheet imported by the `@import` of [text] at [start]..[end]: a
-  /// file, or the `data:` URL of one; null when it is loaded by the browser.
+  /// file, the `data:` URL of one, or [disabled]; null when it is loaded by the
+  /// browser.
   String? resolveImport(String text, int start, int end) {
     final (url, rebase) = _split(text);
     if (url.startsWith('data:')) {
@@ -990,7 +996,8 @@ class _UrlResolver implements StylesheetFiles {
         return null;
       }
     }
-    if (isExternalUrl(url) || hasOtherScheme(url)) return null;
+    // `#name` is in the `imports` of package.json.
+    if ((isExternalUrl(url) && !url.startsWith('#')) || hasOtherScheme(url)) return null;
     final path = _find(url, rebase) ?? _find(url.substring(0, urlSuffixStart(url)), rebase);
     if (path == null && !_isPublished(_rebased(url, rebase))) _unresolved(url, start, end);
     return path;
@@ -1015,6 +1022,7 @@ class _UrlResolver implements StylesheetFiles {
       if (!_isPublished(rebased)) _unresolved(url, start, end);
       return rebased;
     }
+    if (path == disabled) return '';
     final asset = compiler._asset(path)!;
     if (asset.dataUrl case final data?) return suffix.startsWith('#') ? '$data$suffix' : data;
     final webDir = output.webDir!;
@@ -1031,7 +1039,7 @@ class _UrlResolver implements StylesheetFiles {
 
   /// The file [url] names: relative to the stylesheet that has it (in
   /// [rebase], relative to [directory]), a file of a Dart package
-  /// (`package:`), or of a package of `node_modules`.
+  /// (`package:`), or of a package of `node_modules`; or [disabled].
   String? _find(String url, String rebase) {
     if (url.startsWith('package:')) {
       final uri = Uri.tryParse(url);
@@ -1041,13 +1049,20 @@ class _UrlResolver implements StylesheetFiles {
       return _exists(path) ? path : null;
     }
     if (inDataUrl) return null;
-    final from = p.join(directory, rebase);
+    final from = p.normalize(p.join(directory, rebase));
     final path = p.normalize(p.join(from, url));
-    if (_exists(path)) return path;
-    if (url.startsWith('.') || url.startsWith('~') || url.startsWith('^')) return null;
-    final found = compiler._nodeModules.resolve(url, p.normalize(from), this);
-    return found != null && _exists(found) ? found : null;
+    if (!compiler._nodeModules.isRemapped(path, this)) {
+      if (_exists(path)) return path;
+      if (url.startsWith('.') || url.startsWith('~') || url.startsWith('^')) return null;
+    }
+    final found = compiler._nodeModules.resolve(url, from, this);
+    if (found == null) return null;
+    if (found.disabled) return disabled;
+    return _exists(found.path) ? found.path : null;
   }
+
+  /// The file that a package does without (see [ResolvedModule]).
+  static const String disabled = '';
 
   bool _exists(String path) {
     compiler._assetReads?.add(path);
