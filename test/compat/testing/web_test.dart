@@ -268,16 +268,16 @@ class TypedRefs {
 
 @Directive(selector: '[element-queries]')
 class ContentElements {
-  @ContentChildren('ref')
+  @ContentChildren('own,child')
   List<HTMLElement>? all;
 
-  @ContentChild('ref')
+  @ContentChild('own')
   HTMLElement? first;
 }
 
 @Component(
   selector: 'test',
-  template: '<div element-queries #ref><b #ref></b></div>',
+  template: '<div element-queries #own><b #child></b></div>',
   directives: [ContentElements],
 )
 class ElementQueries {
