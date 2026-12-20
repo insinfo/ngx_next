@@ -14,6 +14,10 @@
 //     },
 //     "optimization": false,
 //     "sourceMap": false,
+//     "extendedDiagnostics": {
+//       "defaultCategory": "warning",
+//       "checks": {"unusedLetDeclaration": "suppress"}
+//     },
 //     "serve": {"port": 4200, "proxyConfig": "proxy.conf.json"},
 //     "configurations": {
 //       "production": {"optimization": true, "sourceMap": false},
@@ -31,6 +35,10 @@
 // defaults `optimization` to true), so a build without a configuration
 // produces the stylesheets as compiled.
 //
+// `extendedDiagnostics` is Angular's compiler option of the same name: the
+// category (`warning`, `error` or `suppress`) of the extended template
+// diagnostics, by name (see `compiler/ngx/extended_diagnostics.dart`).
+//
 // `serve` has options of the CLI's `serve` target: `port`, `host`, `open`,
 // `ssl`, `sslCert`, `sslKey` and `proxyConfig`.
 //
@@ -43,6 +51,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../compiler/ngx/extended_diagnostics.dart';
 import '../compiler/styles/style_options.dart';
 
 /// The name of the project configuration file.
@@ -73,6 +82,38 @@ StyleOptions loadStyleOptions(String root,
   if (inlineStyleLanguage != null) styles = styles.copyWith(inlineStyleLanguage: _language(inlineStyleLanguage, '--inline-style-language'));
   if (includePaths != null && includePaths.isNotEmpty) styles = styles.copyWith(includePaths: includePaths);
   return styles;
+}
+
+/// The `extendedDiagnostics` option of the package at [root], with the
+/// [configurations] applied in order. Throws a [FormatException] as
+/// [loadStyleOptions] does.
+ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> configurations = const []}) {
+  final json = _loadOptions(root, configurations)['extendedDiagnostics'];
+  if (json == null) return const ExtendedDiagnosticsOptions();
+  if (json is! Map<String, Object?>) {
+    throw const FormatException('$projectConfigFile: "extendedDiagnostics" must be an object.');
+  }
+  _keys(json, const {'defaultCategory', 'checks'}, 'extendedDiagnostics');
+  DiagnosticCategory category(Object? value, String what) =>
+      DiagnosticCategory.values.asNameMap()[value] ??
+      (throw FormatException('$projectConfigFile: "$what" must be warning, error or suppress.'));
+  final checks = json['checks'];
+  if (checks != null && checks is! Map<String, Object?>) {
+    throw const FormatException('$projectConfigFile: "extendedDiagnostics.checks" must be an object.');
+  }
+  final names = ExtendedDiagnostic.values.asNameMap();
+  return ExtendedDiagnosticsOptions(
+    defaultCategory: json['defaultCategory'] == null
+        ? DiagnosticCategory.warning
+        : category(json['defaultCategory'], 'extendedDiagnostics.defaultCategory'),
+    checks: {
+      for (final MapEntry(:key, :value) in (checks as Map<String, Object?>? ?? const {}).entries)
+        names[key] ??
+                (throw FormatException('$projectConfigFile: unknown check "extendedDiagnostics.checks.$key" '
+                    '(expected ${names.keys.join(', ')}).')):
+            category(value, 'extendedDiagnostics.checks.$key'),
+    },
+  );
 }
 
 /// The `serve` options of `ngx.json`.

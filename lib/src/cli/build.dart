@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import '../compiler/codegen/view_generator.dart';
 import '../compiler/i18n/compile_time_translation.dart';
 import '../compiler/ngx/compiler.dart';
+import '../compiler/ngx/extended_diagnostics.dart' show ExtendedDiagnosticsOptions;
 import '../compiler/ngx/fingerprint.dart';
 import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
@@ -34,6 +35,7 @@ class BuildOptions {
       this.translations = const {},
       this.missingTranslation = DiagnosticHandlingStrategy.warning,
       StyleOptions? styles,
+      this.extendedDiagnostics = const ExtendedDiagnosticsOptions(),
       this.globalStyles = true,
       this.useCache = true})
       : styles = styles ?? StyleOptions();
@@ -58,6 +60,10 @@ class BuildOptions {
   /// Stylesheet preprocessing (Angular CLI `inlineStyleLanguage` and
   /// `stylePreprocessorOptions`); see [StyleOptions.cacheKey].
   final StyleOptions styles;
+
+  /// The categories of the extended template diagnostics (Angular's
+  /// `extendedDiagnostics` compiler option).
+  final ExtendedDiagnosticsOptions extendedDiagnostics;
 
   /// Compiles the global Sass stylesheets of `web/` (every non-partial
   /// `.scss` / `.sass` file, when [dirs] contains `web`) to `.css` files next
@@ -92,6 +98,7 @@ class BuildOptions {
         // inlineStyleLanguage, include paths, deprecation options and the
         // SASS_PATH load paths (the environment variable when not given).
         'styles ${styles.cacheKey}',
+        'extendedDiagnostics ${extendedDiagnostics.cacheKey}',
       ];
 
   static String _fileFingerprint(String path) {
@@ -200,7 +207,8 @@ class Builder {
   NgxCompiler _newCompiler() {
     _translators = _loadTranslators();
     return NgxCompiler(_program, ViewGenerator(_program,
-        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators, stylesheets: _stylesheets));
+        externalRuntimeStyles: options.externalRuntimeStyles, translators: _translators, extendedDiagnostics: options.extendedDiagnostics,
+        stylesheets: _stylesheets));
   }
 
   /// Loads the translation files of [BuildOptions.translations] (on each full build).

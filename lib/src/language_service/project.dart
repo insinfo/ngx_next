@@ -12,12 +12,13 @@ import 'dart:io';
 import '../compiler/codegen/view_generator.dart';
 import '../compiler/dart_scanner/dart_scanner.dart';
 import '../compiler/ngx/compiler.dart';
+import '../compiler/ngx/extended_diagnostics.dart' show ExtendedDiagnosticsOptions;
 import '../compiler/ngx/metadata.dart';
 import '../compiler/ngx/program.dart';
 import '../compiler/render3/template.dart' show ParseTemplateOptions, ParsedTemplate, parseTemplate;
 import '../compiler/styles/style_options.dart';
 import '../compiler/styles/stylesheet_compiler.dart';
-import '../cli/project_config.dart' show loadStyleOptions, projectConfigFile;
+import '../cli/project_config.dart' show loadExtendedDiagnostics, loadStyleOptions, projectConfigFile;
 import '../cli/template_maps.dart' show RecordedTypeDiagnostic, readTypeDiagnostics, typeDiagnosticsFile;
 import 'source_map.dart';
 import 'template_analysis.dart';
@@ -127,7 +128,10 @@ class LsProject {
     _analyses.clear();
     _epochCache.clear();
     _lineIndexes.remove(path);
-    if (path == '$root/$projectConfigFile') _styleOptions = null;
+    if (path == '$root/$projectConfigFile') {
+      _styleOptions = null;
+      _extendedDiagnostics = null;
+    }
     if (path.endsWith('.dart')) {
       program.invalidate(Uri.file(path));
       _templateUrlIndexDirty.add(path);
@@ -180,6 +184,7 @@ class LsProject {
   NgxCompiler get compiler => _compiler ??= NgxCompiler(
       program,
       ViewGenerator(program,
+          extendedDiagnostics: extendedDiagnostics,
           stylesheets: StylesheetCompiler(
               options: styleOptions, workspaceRoot: root, packageResolver: packages.resolve, readFile: _readFile)));
 
@@ -194,6 +199,19 @@ class LsProject {
       return _styleOptions = loadStyleOptions(root);
     } on FormatException {
       return _styleOptions = StyleOptions();
+    }
+  }
+
+  ExtendedDiagnosticsOptions? _extendedDiagnostics;
+
+  /// Categories of the extended template diagnostics (`ngx.json`).
+  ExtendedDiagnosticsOptions get extendedDiagnostics {
+    final cached = _extendedDiagnostics;
+    if (cached != null) return cached;
+    try {
+      return _extendedDiagnostics = loadExtendedDiagnostics(root);
+    } on FormatException {
+      return _extendedDiagnostics = const ExtendedDiagnosticsOptions();
     }
   }
 

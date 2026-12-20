@@ -1,11 +1,7 @@
 // Diagnostics: the ngx compiler's diagnostics (NgxDiagnostic, NG codes)
-// remapped precisely into editor ranges, plus the template checks Angular
-// performs in its type-checker / extended diagnostics that the ngx compiler
-// does not run (yet):
+// remapped precisely into editor ranges, plus a check Angular performs in its
+// type-checker that the ngx compiler does not run (yet):
 //
-//  * NG8008  missing required inputs (Angular oob `missingRequiredInputs`);
-//  * NG8101  invalid banana-in-box `([x])` (extended diagnostic);
-//  * NG8113  unused standalone imports (validation rule);
 //  * NGX2339 reads of members that do not exist on the component (in
 //    Angular reported by TypeScript as TS2339 on the type-check block).
 //
@@ -20,6 +16,7 @@ import '../cli/serve/diagnostics.dart' show Severity;
 import '../compiler/expression_parser/ast.dart' as e;
 import '../compiler/ngx/fingerprint.dart';
 import '../compiler/ngx/compiler.dart';
+import '../compiler/ngx/extended_diagnostics.dart' as extended;
 import '../compiler/ngx/metadata.dart';
 import '../compiler/ngx/program.dart';
 import '../compiler/render3/r3_ast.dart' as t;
@@ -76,10 +73,6 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
     }
     for (final a in analyses) {
       out.addAll(templateChecks(a));
-    }
-    for (final c in project.componentsInDartFile(p)) {
-      final a = project.analysisOf(c);
-      if (a != null) out.addAll(unusedImportChecks(a));
     }
     out.addAll(recordedTypeDiagnostics(project, p));
   } else if (isStylesheetPath(p)) {
@@ -189,56 +182,16 @@ bool isStylesheetPath(String path) =>
 List<LsDiagnostic> templateChecks(ComponentAnalysis a) => a.project.cached(
     ('templateChecks', a),
     () => [
-          ..._missingRequiredInputs(a),
-          ..._invalidBananaInBox(a),
           ..._missingMembers(a),
         ]);
 
-// TODO(ngx): move NG8008, NG8101 and the missing-member check into the
-// compiler's template type checking so that `ngx build` reports them too;
-// the language service would then only remap them.
-
-/// Template offsets of an element's / template's tag name (Angular's
-/// `getTagNameSpan`).
-({int start, int end}) tagNameSpan(t.Node node) {
-  if (node is t.Element) {
-    final s = node.startSourceSpan.start.offset + 1;
-    return (start: s, end: s + node.name.length);
-  }
-  if (node is t.Template && node.tagName != null) {
-    final s = node.startSourceSpan.start.offset + 1;
-    return (start: s, end: s + node.tagName!.length);
-  }
-  final span = node is t.Template ? node.startSourceSpan : node.sourceSpan;
-  return (start: span.start.offset, end: span.end.offset);
-}
-
-/// Names bound on [host] (static attributes, property and two-way
-/// bindings, template attributes).
-Set<String> boundInputNames(t.Node host) {
-  final names = <String>{};
-  void add(t.Node n) {
-    if (n is t.TextAttribute) names.add(n.name);
-    if (n is t.BoundAttribute && (n.type == e.BindingType.Property || n.type == e.BindingType.TwoWay)) {
-      names.add(n.name);
-    }
-  }
-
-  if (host is t.Element) {
-    host.attributes.forEach(add);
-    host.inputs.forEach(add);
-  } else if (host is t.Template) {
-    host.attributes.forEach(add);
-    host.inputs.forEach(add);
-    host.templateAttrs.forEach(add);
-  }
-  return names;
-}
+// TODO(ngx): move the missing-member check into the compiler's template type
+// checking so that `ngx build` reports it too.
 
 /// Required inputs of directives on [host] that are not bound, per
 /// directive.
 List<(ScopeDirective, List<InputMeta>)> missingRequiredInputs(ComponentAnalysis a, t.Node host) {
-  final bound = boundInputNames(host);
+  final bound = extended.boundInputNames(host);
   final out = <(ScopeDirective, List<InputMeta>)>[];
   for (final d in a.directivesOf(host)) {
     final missing = [
@@ -248,48 +201,6 @@ List<(ScopeDirective, List<InputMeta>)> missingRequiredInputs(ComponentAnalysis 
     if (missing.isNotEmpty) out.add((d, missing));
   }
   return out;
-}
-
-Iterable<LsDiagnostic> _missingRequiredInputs(ComponentAnalysis a) sync* {
-  final hosts = <t.Node>[];
-  walkTemplate(a.nodes, (n) {
-    if (n is t.Element || n is t.Template) hosts.add(n);
-  });
-  for (final host in hosts) {
-    for (final (d, missing) in missingRequiredInputs(a, host)) {
-      final names = missing.map((i) => "'${i.bindingPropertyName}'").join(', ');
-      final span = tagNameSpan(host);
-      yield LsDiagnostic(
-        a.range(span.start, span.end),
-        LsSeverity.error,
-        codeMissingRequiredInputs,
-        'Required input${missing.length == 1 ? '' : 's'} $names from '
-        '${d.isComponent ? 'component' : 'directive'} ${d.name} must be specified.',
-      );
-    }
-  }
-}
-
-Iterable<LsDiagnostic> _invalidBananaInBox(ComponentAnalysis a) sync* {
-  final events = <t.BoundEvent>[];
-  walkTemplate(a.nodes, (n) {
-    for (final attr in attributeNodesOf(n)) {
-      if (attr is t.BoundEvent) events.add(attr);
-    }
-  });
-  for (final ev in events) {
-    final name = ev.name;
-    if (!name.startsWith('[') || !name.endsWith(']')) continue;
-    final boundSyntax = a.templateText.substring(ev.sourceSpan.start.offset, ev.sourceSpan.end.offset);
-    final expected = boundSyntax.replaceFirst('($name)', '[(${name.substring(1, name.length - 1)})]');
-    yield LsDiagnostic(
-      a.spanRange(ev.sourceSpan),
-      LsSeverity.warning,
-      codeInvalidBananaInBox,
-      "In the two-way binding syntax the parentheses should be inside the brackets, ex. '$expected'. "
-      'Find more at https://angular.dev/guide/templates/two-way-binding',
-    );
-  }
 }
 
 /// Whether every supertype of [t] could be resolved (otherwise a missing
@@ -335,35 +246,6 @@ Iterable<LsDiagnostic> _missingMembers(ComponentAnalysis a) sync* {
   }
 }
 
-/// NG8113: `imports:` entries contributing nothing used by the template.
-List<LsDiagnostic> unusedImportChecks(ComponentAnalysis a) => a.project.cached(('unusedImports', a), () {
-      final unused = unusedImports(a);
-      if (unused.isEmpty) return const <LsDiagnostic>[];
-      final lines = a.project.lineIndex(a.library.path);
-      if (unused.length == a.scope.imports.length) {
-        final label = importsLabelOffset(a);
-        if (label != null) {
-          return [
-            LsDiagnostic(
-              lines.rangeOf(label, label + 'imports'.length),
-              LsSeverity.warning,
-              codeUnusedStandaloneImports,
-              'All imports are unused',
-            ),
-          ];
-        }
-      }
-      return [
-        for (final i in unused)
-          LsDiagnostic(
-            lines.rangeOf(i.expr.offset, i.expr.end),
-            LsSeverity.warning,
-            codeUnusedStandaloneImports,
-            '${i.name} is not used within the template of ${a.meta.name}',
-          ),
-      ];
-    });
-
 /// Entries of the component's `imports:` written directly in the list
 /// whose directives and pipes are all unused by the template. Entries
 /// referring to shared const lists are never reported (Angular's
@@ -383,26 +265,6 @@ List<ScopeImport> unusedImports(ComponentAnalysis a) {
 
 /// Source offset of the `imports` label of the component annotation.
 int? importsLabelOffset(ComponentAnalysis a) {
-  final ann = a.annotation;
-  final value = ann?.arguments?.named['imports'];
-  if (value == null) return null;
-  final src = a.library.source;
-  var i = value.offset - 1;
-  bool ws(int i) =>
-      i >= 0 &&
-      (src.codeUnitAt(i) == 0x20 ||
-          src.codeUnitAt(i) == 0x09 ||
-          src.codeUnitAt(i) == 0x0A ||
-          src.codeUnitAt(i) == 0x0D);
-  while (ws(i)) {
-    i--;
-  }
-  if (i < 0 || src.codeUnitAt(i) != 0x3A) return null; // ':'
-  i--;
-  while (ws(i)) {
-    i--;
-  }
-  final end = i + 1;
-  if (end < 7 || src.substring(end - 7, end) != 'imports') return null;
-  return end - 7;
+  final value = a.annotation?.arguments?.named['imports'];
+  return value == null ? null : extended.importsLabelOffset(a.library.source, value.offset);
 }

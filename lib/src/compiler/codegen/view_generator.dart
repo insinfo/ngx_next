@@ -41,6 +41,8 @@ import '../i18n/i18n_util.dart' show formatI18nPlaceholderName, icuFromI18nMessa
 import '../i18n/localize_utils.dart' show LocalizedMessage;
 import '../ml_parser/tags.dart' show splitNsName;
 import '../ngx/compat_dialect.dart' show isDomElementType, iterableElementType;
+import '../ngx/extended_diagnostics.dart' hide runExtendedChecks;
+import '../ngx/extended_diagnostics.dart' as extended;
 import '../ngx/compiler.dart';
 import '../ngx/host_directives.dart' show dedupeHostDirectives;
 import '../ngx/metadata.dart';
@@ -138,6 +140,7 @@ class ViewGenerator implements TemplateCompiler {
   ViewGenerator(this.program,
       {this.externalRuntimeStyles = false,
       this.translators = const [],
+      this.extendedDiagnostics = const ExtendedDiagnosticsOptions(),
       StylesheetCompiler? stylesheets,
       bool recordSourceSpans = true})
       : sourceSpans = recordSourceSpans ? SourceSpanRecorder() : null,
@@ -169,6 +172,9 @@ class ViewGenerator implements TemplateCompiler {
   /// and `e` search parameters with `encapsulateStyle`), so emulated
   /// components linking external styles are not scoped.
   final bool externalRuntimeStyles;
+
+  /// The categories of the extended diagnostics (see `extended_diagnostics.dart`).
+  final ExtendedDiagnosticsOptions extendedDiagnostics;
 
   /// Translations inlined at build time, one translator per locale (see `i18n_codegen.dart`).
   final List<CompileTimeTranslator> translators;
@@ -313,6 +319,7 @@ class ViewGenerator implements TemplateCompiler {
         c.diagnostic(err.span.start.offset, err.span.end.offset, err.msg, isError: err.level == ParseErrorLevel.ERROR);
       }
       c.compile(info.parsed.nodes);
+      c.runExtendedChecks(info.parsed.nodes);
     } else {
       c.compile(const []);
     }
@@ -838,6 +845,9 @@ class _Component {
         if (ac != bc) return ac - bc;
         return _order[a]! - _order[b]!;
       });
+    for (final entry in list) {
+      _used.add(entry.meta);
+    }
     return list;
   }
 
@@ -875,6 +885,63 @@ class _Component {
       component == null ? const [] : lists.first,
       [for (final l in component == null ? lists : lists.skip(1)) ...l],
     );
+  }
+
+  /// Directives and pipes the template uses (NG8113).
+  final Set<ClassMeta> _used = {};
+
+  /// Runs the checks of `extended_diagnostics.dart`. Called after [compile],
+  /// which records the directives and pipes used.
+  void runExtendedChecks(List<t.Node> nodes) {
+    final options = gen.extendedDiagnostics;
+    extended.runExtendedChecks(nodes, options, _ExtendedCheckContext(this));
+    final category = options.categoryOf(ExtendedDiagnostic.unusedStandaloneImports);
+    final listOffset = meta.importsOffset;
+    if (meta.isCompat || listOffset == null || category == DiagnosticCategory.suppress) return;
+
+    // Entries naming a constant list are not reported: it may be shared.
+    final unused = <(ConstExpr, String)>[];
+    final usedEntries = <ConstExpr>{};
+    for (final entry in <ScopeEntry<ClassMeta>>[...scope.directives, ...scope.pipes.values]) {
+      final expr = entry.importExpr;
+      if (expr == null || usedEntries.contains(expr)) continue;
+      unused.removeWhere((u) => identical(u.$1, expr));
+      _used.contains(entry.meta) ? usedEntries.add(expr) : unused.add((expr, entry.meta.name));
+    }
+    if (unused.isEmpty) return;
+    void report(int start, int end, String message) => diagnostics.add(NgxDiagnostic(
+        meta.sourceUnit, start, end, message,
+        isError: category == DiagnosticCategory.error, code: ExtendedDiagnostic.unusedStandaloneImports.code));
+    final label =
+        unused.length == meta.imports.length ? importsLabelOffset(meta.sourceUnit.source, listOffset) : null;
+    if (label != null) {
+      report(label, label + 'imports'.length, 'All imports are unused');
+      return;
+    }
+    for (final (expr, name) in unused) {
+      report(expr.offset, expr.end, '$name is not used within the template of ${meta.name}');
+    }
+  }
+
+  /// Reports the required inputs of the directives of [host] that are not
+  /// bound (Angular's `missingRequiredInputs`).
+  void checkRequiredInputs(t.Node node, _Host host) {
+    Set<String>? bound;
+    for (final d in host.all) {
+      List<String>? missing;
+      for (final input in d.meta.inputs) {
+        if (!input.required || (bound ??= boundInputNames(node)).contains(input.bindingPropertyName)) continue;
+        (missing ??= []).add("'${input.bindingPropertyName}'");
+      }
+      if (missing == null) continue;
+      final span = tagNameSpan(node);
+      diagnostic(
+          span.start,
+          span.end,
+          'Required input${missing.length == 1 ? '' : 's'} ${missing.join(', ')} from '
+          '${d.meta.isComponent ? 'component' : 'directive'} ${d.meta.name} must be specified.',
+          code: 'NG8008');
+    }
   }
 
   void compile(List<t.Node> nodes) {
@@ -999,6 +1066,34 @@ class _Component {
       out.blank();
     }
   }
+}
+
+class _ExtendedCheckContext implements ExtendedCheckContext {
+  _ExtendedCheckContext(this._component);
+  final _Component _component;
+
+  @override
+  DirectiveMeta get component => _component.meta;
+
+  @override
+  bool get preserveWhitespaces => _component.meta.preserveWhitespaces;
+
+  @override
+  List<DirectiveMeta> directivesOf(t.Node node) => [
+        for (final d in _component.match(node)) ...[
+          d.meta,
+          for (final h in d.hostDirectives) h.use.meta.exposing(h.use.inputs, h.use.outputs),
+        ],
+      ];
+
+  @override
+  List<String> contentSelectorsOf(DirectiveMeta component) =>
+      component is ComponentMeta ? _component.gen.contentSelectorsOf(component) : const [];
+
+  @override
+  void report(ExtendedDiagnostic check, int start, int end, String message) => _component.diagnostic(
+      start, end, message,
+      isError: _component.gen.extendedDiagnostics.categoryOf(check) == DiagnosticCategory.error, code: check.code);
 }
 
 enum _ViewKind { component, embedded, forItem, template, boundaryError }
@@ -1698,6 +1793,7 @@ class _View {
       bindingNames: _bindingNames(n.inputs, n.attributes),
     );
     _references(n.references, host, elementNative: el, tagName: local, namespace: ns);
+    comp.checkRequiredInputs(n, host);
     _staticInputs(n.attributes, host);
     _animations(n, el, host, inj);
     final controlUpdate = _controlCreate(n, host, el);
@@ -1752,6 +1848,7 @@ class _View {
       bindingNames: _bindingNames(n.inputs, n.attributes),
     );
     _references(n.references, host, elementNative: null, containerAnchor: anchor);
+    comp.checkRequiredInputs(n, host);
     _staticInputs(n.attributes, host);
     _animations(n, anchor, host, inj);
     _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
@@ -2509,6 +2606,14 @@ class _View {
             update.line('$styleStyling.setMap($code);');
             continue;
           }
+          // A structural directive that is not imported (`*foo="x"`) is
+          // reported as NG8103 or NG8116, warnings by default, as in Angular.
+          if (node is t.Template &&
+              node.templateAttrs.isNotEmpty &&
+              host.directives.isEmpty &&
+              !comp.meta.isCompat) {
+            continue;
+          }
           if (tagName == 'ng-container' || tagName == 'ng-template' || node is t.Template) {
             comp.errorAt(b.sourceSpan,
                 "Property binding ${b.name} not used by any directive on an embedded template or ng-container.",
@@ -3068,6 +3173,7 @@ class _View {
     _templateVariables(n, view, host, directives);
     _templateGuards(view, host, directives, boundInputs, inj);
     _references(n.references, host, elementNative: null, templateRef: tplRef, containerAnchor: anchor);
+    comp.checkRequiredInputs(n, host);
     _staticInputs(staticAttrs, host);
     _inputs(n, boundInputs, host, anchor, tagName: 'ng-template');
     // The outputs of a structural template are those of its element, hoisted
@@ -4280,6 +4386,7 @@ class _Scope implements ExpressionScope {
           .diagnostic(ast.sourceSpan.start, ast.sourceSpan.end, "No pipe found with name '$name'.", code: 'NG8004');
       return 'null';
     }
+    view.comp._used.add(entry.meta);
     final instance = 'ngx.instantiatePipe(${entry.defRef}, $injector, this)';
     final args = [valueCode, ...argCodes];
     final n = args.length;

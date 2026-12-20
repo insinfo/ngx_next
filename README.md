@@ -184,6 +184,25 @@ ngx check --checker cfe   # the same with the Dart front end (faster; no lints, 
 ngx clean            # remove generated files
 ```
 
+### Template diagnostics
+
+The build reports Angular's [extended diagnostics](https://angular.dev/extended-diagnostics) (unused `@let`,
+uninvoked signals, missing structural directives, unused `imports`, ...) and fails when a required input is not set
+(NG8008). As in Angular's `extendedDiagnostics` compiler option, each check is a `warning` (the default), an
+`error` or `suppress`ed, in `ngx.json`:
+
+```json
+{
+  "extendedDiagnostics": {
+    "defaultCategory": "warning",
+    "checks": { "unusedLetDeclaration": "error", "unusedStandaloneImports": "suppress" }
+  }
+}
+```
+
+`nullishCoalescingNotNullable` and `optionalChainNotNullable` are accepted but not reported: they need the static
+types of the expressions, which the build does not compute. Components of the AngularDart dialect are not checked.
+
 ### Styles (CSS, SCSS, Sass)
 
 Component styles can be written in CSS, SCSS or the indented Sass syntax, as with the Angular CLI. Sass is

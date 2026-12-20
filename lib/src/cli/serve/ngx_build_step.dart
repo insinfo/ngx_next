@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import '../../compiler/ngx/extended_diagnostics.dart' show ExtendedDiagnosticsOptions;
 import '../../compiler/styles/style_options.dart';
 import '../build.dart';
 import 'build_step.dart';
@@ -15,10 +16,14 @@ class IsolateNgxBuildStep implements NgxBuildStep {
     _receive.listen(_onMessage);
   }
 
-  static Future<IsolateNgxBuildStep> spawn({required String root, bool verbose = false, StyleOptions? styles}) async {
+  static Future<IsolateNgxBuildStep> spawn(
+      {required String root,
+      bool verbose = false,
+      StyleOptions? styles,
+      ExtendedDiagnosticsOptions extendedDiagnostics = const ExtendedDiagnosticsOptions()}) async {
     final step = IsolateNgxBuildStep._(root);
     step._isolate =
-        await Isolate.spawn(_workerMain, [step._receive.sendPort, root, verbose, styles], debugName: 'ngx build');
+        await Isolate.spawn(_workerMain, [step._receive.sendPort, root, verbose, styles, extendedDiagnostics], debugName: 'ngx build');
     step._send = await step._ready.future;
     return step;
   }
@@ -74,7 +79,7 @@ class IsolateNgxBuildStep implements NgxBuildStep {
   }
 }
 
-/// Worker: [sendPort, root, verbose, style options]. Requests are `[id, changed paths or
+/// Worker: [sendPort, root, verbose, style options, extended diagnostics]. Requests are `[id, changed paths or
 /// null]`; `null` stops it. Answers are
 /// `[id, changed outputs, stderr text, summary, elapsed us, failure]`.
 void _workerMain(List<Object?> args) {
@@ -82,11 +87,17 @@ void _workerMain(List<Object?> args) {
   final root = args[1] as String;
   final verbose = args[2] as bool;
   final styles = args[3] as StyleOptions?;
+  final extendedDiagnostics = args[4] as ExtendedDiagnosticsOptions;
   final requests = ReceivePort('ngx-build-requests');
   reply.send(requests.sendPort);
   // Global stylesheets are compiled and served by the dev server instead.
-  final options =
-      BuildOptions(root: Directory(root), verbose: verbose, printDiagnostics: false, styles: styles, globalStyles: false);
+  final options = BuildOptions(
+      root: Directory(root),
+      verbose: verbose,
+      printDiagnostics: false,
+      styles: styles,
+      extendedDiagnostics: extendedDiagnostics,
+      globalStyles: false);
   Builder? builder;
   requests.listen((message) {
     if (message == null) {

@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../compiler/ngx/extended_diagnostics.dart' show ExtendedDiagnosticsOptions;
 import '../compiler/styles/style_options.dart';
 import 'paths.dart';
 import 'project_config.dart';
@@ -50,6 +51,7 @@ Future<int> runServe(List<String> args) async {
   if (ssrEntry != null && !File(ssrEntry).existsSync()) return _fail('SSR entrypoint $ssrEntry does not exist.');
 
   final StyleOptions styles;
+  final ExtendedDiagnosticsOptions extendedDiagnostics;
   final String host;
   final int port;
   final bool open;
@@ -69,6 +71,7 @@ Future<int> runServe(List<String> args) async {
         : null;
     final proxyConfig = o.proxyConfig ?? settings.proxyConfig;
     proxy = proxyConfig == null ? null : DevProxy(loadProxyConfig(_abs(root, proxyConfig)));
+    extendedDiagnostics = loadExtendedDiagnostics(root, configurations: configurations);
     styles = loadStyleOptions(root,
         inlineStyleLanguage: o.inlineStyleLanguage,
         includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths,
@@ -95,7 +98,7 @@ Future<int> runServe(List<String> args) async {
     WebCompilerKind.dart2wasm => Dart2WasmCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, optimizationLevel: o.optimizationLevel ?? 0),
   };
-  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose, styles: styles);
+  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose, styles: styles, extendedDiagnostics: extendedDiagnostics);
   final ssr = ssrEntry == null
       ? null
       : SsrProcess(entry: ssrEntry, root: root, dartExecutable: sdk.vm, packagesFile: packagesFile);

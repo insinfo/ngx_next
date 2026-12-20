@@ -28,6 +28,7 @@ import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/cli/serve.dart';
 import 'package:ngx_next/src/cli/serve/web_compiler.dart' show DartSdk;
 import 'package:ngx_next/src/cli/template_maps.dart' show templateMapsDir;
+import 'package:ngx_next/src/compiler/ngx/extended_diagnostics.dart' show ExtendedDiagnosticsOptions;
 import 'package:ngx_next/src/compiler/styles/style_options.dart' show StyleOptions;
 import 'package:ngx_next/src/language_server/language_server.dart';
 import 'package:ngx_next/src/localize/tools/diagnostics.dart';
@@ -156,6 +157,7 @@ Future<void> main(List<String> args) async {
     root: root,
     verbose: verbose,
     styles: styles.options,
+    extendedDiagnostics: styles.extendedDiagnostics,
     translations: translations,
     missingTranslation: missingTranslation ?? DiagnosticHandlingStrategy.warning,
     useCache: !args.contains('--no-cache'),
@@ -238,7 +240,7 @@ Future<void> main(List<String> args) async {
   }
 }
 
-typedef StyleOptionsOrError = ({StyleOptions? options, String? error});
+typedef StyleOptionsOrError = ({StyleOptions? options, ExtendedDiagnosticsOptions extendedDiagnostics, String? error});
 
 /// The last of the boolean flags `--<name>` / `--no-<name>`, if any.
 bool? _flag(List<String> args, String name) {
@@ -254,18 +256,20 @@ bool? _flag(List<String> args, String name) {
 /// [defaultConfiguration]) overridden by the command line.
 StyleOptionsOrError _styleOptions(String root, List<String> args, {String? defaultConfiguration}) {
   final language = _optionValues(args, '--inline-style-language');
-  final configurations = parseConfigurations([..._optionValues(args, '-c'), ..._optionValues(args, '--configuration')]);
+  var configurations = parseConfigurations([..._optionValues(args, '-c'), ..._optionValues(args, '--configuration')]);
+  if (configurations.isEmpty && defaultConfiguration != null) configurations = [defaultConfiguration];
   try {
     return (
       options: loadStyleOptions(root,
           inlineStyleLanguage: language.isEmpty ? null : language.last,
           includePaths: _optionValues(args, '--style-include-path'),
-          configurations: configurations.isEmpty && defaultConfiguration != null ? [defaultConfiguration] : configurations,
+          configurations: configurations,
           optimization: _flag(args, 'optimization'),
           sourceMap: _flag(args, 'source-map')),
+      extendedDiagnostics: loadExtendedDiagnostics(root, configurations: configurations),
       error: null,
     );
   } on FormatException catch (e) {
-    return (options: null, error: e.message);
+    return (options: null, extendedDiagnostics: const ExtendedDiagnosticsOptions(), error: e.message);
   }
 }

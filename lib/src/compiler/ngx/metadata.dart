@@ -316,6 +316,10 @@ class DirectiveMeta extends ClassMeta {
   /// a tear-off), with `$event` (cast to that type) when it has positional
   /// parameters (ngcompiler's `rewriteTearOff`).
   final Map<String, ({bool takesEvent, String? eventType})> instanceMethods = {};
+
+  /// The fields and getters of the class, its superclasses and mixins that
+  /// hold a signal, as far as their declarations tell.
+  final Set<String> signalMembers = {};
   String? selector;
   List<String> exportAs = const [];
   final List<InputMeta> inputs = [];
@@ -478,6 +482,7 @@ class DirectiveMeta extends ClassMeta {
       ..contextGuard = contextGuard
       ..deps = deps;
     m.instanceMethods.addAll(instanceMethods);
+    m.signalMembers.addAll(signalMembers);
     m.host
       ..attributes.addAll(host.attributes)
       ..properties.addAll(host.properties)
@@ -552,6 +557,9 @@ class ComponentMeta extends DirectiveMeta {
   final List<int> styleOffsets = [];
   final List<String> styleUrls = [];
   List<ConstExpr> imports = const [];
+
+  /// Offset of the `imports` list in [sourceUnit].
+  int? importsOffset;
 
   /// AngularDart `exports: [...]`: identifiers usable in the template.
   List<ConstExpr> exports = const [];
@@ -858,6 +866,7 @@ class MetadataExtractor {
     final imports = args?.named['imports'];
     if (imports is ListLiteral) {
       m.imports = imports.elements;
+      m.importsOffset = imports.offset;
     } else if (imports != null) {
       meta.diagnostics.add(NgxDiagnostic(lib, imports.offset, imports.end, "'imports' must be a list literal"));
     }
@@ -1151,9 +1160,21 @@ class MetadataExtractor {
     }
   }
 
+  /// The types and functions giving signals.
+  static final RegExp _signalType = RegExp(r'^(Writable|Model|Input)?Signal(WithTransform)?(<.*>)?$', dotAll: true);
+  static final RegExp _signalFunction = RegExp(
+      r'^(signal|computed|linkedSignal|toSignal|viewChildren|contentChildren|(model|viewChild|contentChild)(\.required)?'
+      r'|input(\.(required|withTransform|requiredWithTransform))?)$');
+
+  static void _signalMember(DirectiveMeta m, String name, {String? type, String? callee}) {
+    final isSignal = type != null ? _signalType.hasMatch(type) : callee != null && _signalFunction.hasMatch(callee);
+    isSignal ? m.signalMembers.add(name) : m.signalMembers.remove(name);
+  }
+
   void _ownMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta) {
     for (final f in c.fields) {
       if (f.isStatic) continue;
+      _signalMember(m, f.name, type: f.type, callee: f.initializerCallee);
       final callee = f.initializerCallee;
       final typeArgs = _typeArgs(f.initializerTypeArgs);
       final initArgs = f.initializerArguments;
@@ -1227,6 +1248,7 @@ class MetadataExtractor {
         );
       } else if (method.kind == DartMethodKind.getter) {
         m.instanceMethods.remove(method.name);
+        _signalMember(m, method.name, type: method.returnType);
       }
       final isSetter = method.kind == DartMethodKind.setter;
       final type = isSetter && method.parameters.isNotEmpty ? method.parameters.first.type : method.returnType;
