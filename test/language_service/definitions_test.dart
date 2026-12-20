@@ -1,3 +1,4 @@
+import 'package:ngx_next/src/cli/paths.dart';
 import 'package:ngx_next/src/language_service/api.dart';
 import 'package:test/test.dart';
 
@@ -101,7 +102,7 @@ class Guarded {
         f.service.getDefinition(guarded, f.at('lib/guarded.dart', needle, delta: delta)).single;
     for (final (needle, delta) in [('i = index', 1), ('let-n="index"', 5), ('let-n="index"', 8)]) {
       final d = at(needle, delta: delta);
-      expect(d.path, endsWith('lib/src/common/directives/ng_for_of.dart'), reason: needle);
+      expect(toPosixPath(d.path), endsWith('lib/src/common/directives/ng_for_of.dart'), reason: needle);
       expect(d.range.start, isNot(const LsPosition(0, 0)));
     }
     final index = at('i = index'), implicit = at('let hero of', delta: 5);
