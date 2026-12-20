@@ -38,6 +38,7 @@ presets:
       - test/core/testability
       - test/elements/elements_browser_test.dart
       - test/forms/signals/dom/signal_forms_dom_test.dart
+      - test/platform/browser/debug_tools_browser_test.dart
       - test/platform/browser/dom_renderer_browser_test.dart
       - test/router/platform_navigation
       - test/testing/debug_element_test.dart

@@ -13,10 +13,12 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
+import '../../core/debug/chrome_dev_tools_performance.dart' show enableProfiling;
 import '../../core/debug/debug.dart';
 import '../../core/di/injector.dart';
 import '../../core/signals/api.dart' show Signal, WritableSignal;
 import 'dom_renderer.dart' show BrowserDomEvent;
+import 'signal_formatter.dart' show installDevToolsSignalFormatter;
 
 /// Property of a proxy holding the boxed Dart object.
 const String _dartRefKey = '__ngxDart__';
@@ -29,6 +31,7 @@ JSObject get _objectCtor => globalContext['Object'] as JSObject;
 /// Dev mode only: callers guard with `ngDevModeEnabled`.
 void publishBrowserGlobalUtils() {
   publishDefaultGlobalUtils(_publishCore, publisher: _publish);
+  installDevToolsSignalFormatter();
 }
 
 JSObject _ngObject() {
@@ -121,8 +124,7 @@ void _publishCore() {
   // TODO(ngx): ɵgetControlFlowBlocks needs @defer / control-flow block debug
   // metadata from the compiler (Angular's DeferBlockData); not emitted yet.
   _set('ɵgetControlFlowBlocks', ((JSAny? _) => <JSAny?>[].toJS).toJS);
-  // TODO(ngx): `ng.enableProfiling()` (Chrome performance-panel integration,
-  // render3/debug/chrome_dev_tools_performance.ts) is not ported yet.
+  _set('enableProfiling', (() => enableProfiling().toJS).toJS);
 }
 
 void _consoleLog(String message) => web.console.log(message.toJS);
@@ -229,6 +231,10 @@ JSAny? toJsDebugValue(Object? value) {
   // object, so the check cannot tell interop values from Dart instances.
   return _proxy(value);
 }
+
+/// The Dart object a value made by [toJsDebugValue] stands for, or null.
+Object? dartObjectOfDebugValue(JSObject value) =>
+    value.has(_dartRefKey) ? (value[_dartRefKey] as JSBoxedDartObject).toDart : null;
 
 /// Converts a console value back to Dart, unwrapping proxies.
 Object? fromJsDebugValue(JSAny? value) {

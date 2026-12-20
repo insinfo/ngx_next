@@ -36,6 +36,7 @@ const List<String> coreGlobalUtilNames = [
   'isSignal',
   'toggleWatchSignal',
   'ɵgetSignalTransitiveDependencies',
+  'enableProfiling',
 ];
 
 /// Publishes one utility (implemented by the platform).
