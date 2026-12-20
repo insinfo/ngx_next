@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ngx_next/src/cli/paths.dart' show toPosixPath;
 import 'package:ngx_next/src/compiler/codegen/view_generator.dart';
 import 'package:ngx_next/src/compiler/ngx/compiler.dart';
 import 'package:ngx_next/src/compiler/ngx/program.dart';
@@ -190,7 +191,7 @@ class UrlCmp {
       final dart = '${root.resolveSymbolicLinksSync()}/lib/app.dart';
       // The `cut` pipe argument: Dart reports a wrong argument type at it.
       final arg = locate(file, "'x')")!;
-      expect(arg.path, endsWith('lib/app.dart'));
+      expect(toPosixPath(arg.path), endsWith('lib/app.dart'));
       expect('${arg.line}:${arg.column}', at(source, "'x'"));
       // `$event` (written `\$event` in the literal).
       final event = locate(file, r'ctx.search($event)', delta: 'ctx.search('.length)!;
@@ -220,7 +221,7 @@ class UrlCmp {
     test('external templates map into their file', () {
       final file = app();
       final read = locate(file, '.missing)', delta: 1)!;
-      expect(read.path, endsWith('lib/url_cmp.html'));
+      expect(toPosixPath(read.path), endsWith('lib/url_cmp.html'));
       expect('${read.line}:${read.column}', at(html, 'missing'));
     });
 
@@ -249,7 +250,7 @@ class LegacyCmp {
       final file = compileAll(root, diagnostics: diagnostics).values.single;
       expect(diagnostics, isEmpty);
       final toggle = locate(file, 'ctx.toggle(1)', delta: 'ctx.toggle'.length)!;
-      expect(toggle.path, endsWith('lib/legacy.dart'));
+      expect(toPosixPath(toggle.path), endsWith('lib/legacy.dart'));
       expect('${toggle.line}:${toggle.column}', at(source, 'toggle(1)'));
       final name = locate(file, 'ctx.name', delta: 'ctx.'.length)!;
       expect('${name.line}:${name.column}', at(source, 'name) }}'));
@@ -274,7 +275,7 @@ class EscCmp {
       final diagnostics = <String>[];
       compileAll(root, diagnostics: diagnostics);
       final error = diagnostics.singleWhere((d) => d.contains('NG8001'));
-      expect(error, contains('lib/esc.dart:${at(source, '<x-missing>')}:'));
+      expect(toPosixPath(error), contains('lib/esc.dart:${at(source, '<x-missing>')}:'));
     } finally {
       root.deleteSync(recursive: true);
     }

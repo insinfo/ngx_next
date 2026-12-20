@@ -10,6 +10,7 @@ import '../service_worker/config/filesystem.dart';
 import '../service_worker/config/generator.dart';
 import '../service_worker/config/in.dart';
 import '../service_worker/sha1.dart';
+import 'serve/processes.dart' show runTool;
 import 'serve/web_compiler.dart' show DartSdk, PackageConfig;
 
 const String ngswUsage = '''
@@ -123,7 +124,7 @@ Future<void> compileServiceWorker(DartSdk sdk, String entry, String output) asyn
     throw StateError('package:ngx_next is not a dependency of this package (${packagesFile.path}).');
   }
   final cmd = sdk.dart2jsCommand;
-  final result = await Process.run(cmd.first, [
+  final result = await runTool(cmd.first, [
     ...cmd.skip(1),
     '--libraries-spec=${sdk.librariesSpec}',
     '--packages=${packagesFile.path}',

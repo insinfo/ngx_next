@@ -24,6 +24,7 @@ import 'package:ngx_next/src/cli/extract_i18n.dart';
 import 'package:ngx_next/src/cli/migrate.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/ngsw.dart';
+import 'package:ngx_next/src/cli/paths.dart' show toPosixPath;
 import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/cli/serve.dart';
 import 'package:ngx_next/src/cli/serve/web_compiler.dart' show DartSdk;
@@ -212,12 +213,13 @@ Future<void> main(List<String> args) async {
     case 'clean':
       var n = 0;
       for (final e in root.listSync(recursive: true, followLinks: false)) {
-        if (e is File && e.path.endsWith('.ngx.dart') && !e.path.contains('/.dart_tool/')) {
+        final path = toPosixPath(e.path);
+        if (e is File && path.endsWith('.ngx.dart') && !path.contains('/.dart_tool/')) {
           if (e.readAsStringSync().startsWith('// GENERATED CODE - DO NOT MODIFY BY HAND.')) {
             e.deleteSync();
             n++;
           }
-        } else if (e is File && e.path.endsWith('.css') && !e.path.contains('/.dart_tool/') && !e.path.contains('/node_modules/')) {
+        } else if (e is File && path.endsWith('.css') && !path.contains('/.dart_tool/') && !path.contains('/node_modules/')) {
           // Global stylesheets compiled from web/**/*.scss, and their maps.
           if (isGeneratedCss(e.readAsStringSync())) {
             final map = File('${e.path}.map');

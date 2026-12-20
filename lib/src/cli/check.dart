@@ -22,6 +22,7 @@ import 'build.dart';
 import 'paths.dart';
 import 'serve/diagnostics.dart';
 import 'serve/frontend_server.dart';
+import 'serve/processes.dart';
 import 'serve/web_compiler.dart';
 import 'template_maps.dart';
 
@@ -114,7 +115,7 @@ Future<CheckResult> runCheck(BuildOptions options,
 Future<List<Diagnostic>> _analyze(DartSdk sdk, String root, {required bool verbose, String? cache}) async {
   final args = ['analyze', '--format=machine', if (cache != null) '--cache=$cache', root];
   if (verbose) stderr.writeln('ngx check: ${sdk.dart} ${args.join(' ')}');
-  final r = await Process.run(sdk.dart, args, workingDirectory: root);
+  final r = await runTool(sdk.dart, args, workingDirectory: root);
   final out = '${r.stdout}\n${r.stderr}';
   final diagnostics = parseAnalyzerMachineOutput(out, root: root);
   // 0: no issues; 1-3: infos, warnings, errors were found.
@@ -155,7 +156,7 @@ Future<List<Diagnostic>> _frontEnd(DartSdk sdk, String root, List<String> dirs, 
     entry.path,
   ];
   if (verbose) stderr.writeln('ngx check: ${sdk.aotRuntime} ${args.join(' ')}');
-  final r = await Process.run(sdk.aotRuntime, args, workingDirectory: root);
+  final r = await runTool(sdk.aotRuntime, args, workingDirectory: root);
   // The answer of frontend_server's protocol (`result <key>`, the messages,
   // `<key>`, the sources, `<key> <dill> <errors>`): only the messages are
   // diagnostics.

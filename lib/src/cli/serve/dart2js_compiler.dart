@@ -88,7 +88,7 @@ class Dart2JsCompiler implements WebCompiler {
       out = await _compileInBatch();
     } else {
       final cmd = sdk.dart2jsCommand;
-      final r = await Process.run(cmd.first, [...cmd.skip(1), ..._args], workingDirectory: root);
+      final r = await runTool(cmd.first, [...cmd.skip(1), ..._args], workingDirectory: root);
       out = ProcessOutput(r.exitCode, r.stdout as String, r.stderr as String);
     }
     final diagnostics = parseCfeDiagnostics('${out.stdout}\n${out.stderr}', source: 'dart2js', root: root);
@@ -240,7 +240,7 @@ class Dart2WasmCompiler implements WebCompiler {
   Future<WebCompileResult> recompile(Set<String> changedFiles) async {
     final sw = Stopwatch()..start();
     Directory(_out).createSync(recursive: true);
-    final r = await Process.run(
+    final r = await runTool(
       sdk.dart,
       ['compile', 'wasm', '-O$optimizationLevel', '--enable-asserts', '-o', joinPath(_out, 'main.wasm'), entry],
       workingDirectory: root,

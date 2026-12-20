@@ -18,6 +18,8 @@ import '../compiler/styles/stylesheet_compiler.dart';
 import '../localize/tools/diagnostics.dart';
 import 'build_cache.dart';
 import 'global_styles.dart';
+import 'paths.dart';
+import 'serve/processes.dart';
 import 'template_maps.dart';
 
 /// The options of a build.
@@ -27,7 +29,7 @@ import 'template_maps.dart';
 /// build cache is not reused across a change of it.
 class BuildOptions {
   BuildOptions(
-      {required this.root,
+      {required Directory root,
       this.dirs = const ['lib', 'web', 'bin', 'test', 'example', 'benchmark'],
       this.verbose = false,
       this.printDiagnostics = true,
@@ -38,7 +40,12 @@ class BuildOptions {
       this.extendedDiagnostics = const ExtendedDiagnosticsOptions(),
       this.globalStyles = true,
       this.useCache = true})
-      : styles = styles ?? StyleOptions();
+      : root = Directory(absolutePath(root.path)),
+        styles = styles ?? StyleOptions();
+
+  /// The package root, absolute and normalized (see [normalizePath]), so
+  /// that the paths of the sources, of the files they read and of the
+  /// changed files are spelled alike (on Windows, with `\` only).
   final Directory root;
   final List<String> dirs;
   final bool verbose;
@@ -321,7 +328,7 @@ class Builder {
     Set<String>? changed;
     final forced = <String>{};
     if (changedPaths != null && _built) {
-      changed = {for (final p in changedPaths) File(p).absolute.path};
+      changed = {for (final p in changedPaths) absolutePath(p)};
     } else {
       // Pick up package configuration changes.
       if (_built) _packages = PackageResolver.load(options.root);
@@ -656,7 +663,7 @@ class Builder {
   /// The stylesheets are read, and every file their compilation reads or
   /// probes, through [Program.readFile] (recorded, see [_readFile]).
   void _buildGlobalStyles(Set<String>? changed, BuildStats stats) {
-    final webDir = '${options.root.path}/web';
+    final webDir = joinPath(options.root.path, 'web');
     final outputs = <String>{};
     final sources = <String>{};
     for (final source in globalStylesheets(webDir)) {
@@ -1005,8 +1012,8 @@ class Builder {
     Timer? debounce;
     final streams = [
       for (final d in options.dirs)
-        if (Directory('${options.root.path}/$d').existsSync())
-          Directory('${options.root.path}/$d').watch(recursive: true),
+        if (Directory(joinPath(options.root.path, d)).existsSync())
+          Directory(joinPath(options.root.path, d)).watch(recursive: true),
     ];
     final merged = StreamGroupLite.merge(streams);
     return merged.listen((event) {
@@ -1096,7 +1103,7 @@ Future<int> compileLocales(BuildOptions options, String entry, String outDir, {L
     final out = '$outDir/$locale/$name.js';
     final args = ['compile', 'js', '-Dngx.locale=$locale', ...extraArgs, '-o', out, entry];
     stdout.writeln('ngx: dart ${args.join(' ')}');
-    final r = await Process.run(Platform.resolvedExecutable, args, workingDirectory: options.root.path);
+    final r = await runTool(Platform.resolvedExecutable, args, workingDirectory: options.root.path);
     if (r.exitCode != 0) {
       stderr
         ..write(r.stdout)
