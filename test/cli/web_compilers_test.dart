@@ -52,6 +52,12 @@ Future<String> text(CompiledAsset? a) async {
   return a!.bytes != null ? utf8.decode(a.bytes!) : a.file!.readAsString();
 }
 
+/// The sources of the source map [asset] and their text.
+Future<Map<String, String?>> sources(CompiledAsset? asset) async {
+  final map = jsonDecode(await text(asset)) as Map<String, Object?>;
+  return Map.fromIterables((map['sources']! as List).cast(), (map['sourcesContent']! as List).cast());
+}
+
 void main() {
   final sdk = DartSdk.detect();
   late Directory dir;
@@ -211,7 +217,11 @@ Future<void> main() async {
     final start = await c.start();
     expect(start.success, isTrue, reason: '${start.diagnostics}');
     expect(await text(await c.asset('/main.dart.js')), contains('Hello, '));
-    expect(await c.asset('/main.dart.js.map'), isNotNull);
+    // The map holds the sources, which the browser cannot read.
+    final js = await sources(await c.asset('/main.dart.js.map'));
+    expect(js['org-dartlang-app:///web/main.dart'], contains('void main()'));
+    expect(js['org-dartlang-sdk:///lib/_internal/js_runtime/lib/js_helper.dart'], contains('library'));
+    expect(js.keys.where((name) => !name.contains(':')), isEmpty);
 
     edit('lib/greet.dart', "String greet(String n) => 'x' + ;\n");
     final bad = await c.recompile({'$root/lib/greet.dart'});
@@ -233,9 +243,14 @@ Future<void> main() async {
       webDir: '$root/web',
       outDir: '$root/.dart_tool/ngx/serve',
       sdk: sdk,
+      packagesFile: '$root/.dart_tool/package_config.json',
     );
     final start = await c.start();
     expect(start.success, isTrue, reason: '${start.diagnostics}');
+    // `dart compile wasm` writes a source map since Dart 3.6.
+    final wasm = await sources(await c.asset('/__ngx/wasm/main.wasm.map'));
+    expect(wasm['org-dartlang-app:///web/main.dart'], contains('void main()'));
+    expect(wasm['package:app/greet.dart'], contains('Hello, '));
     expect((await c.asset('/__ngx/wasm/main.wasm'))!.contentType, 'application/wasm');
     expect(await text(await c.asset('/__ngx/wasm/main.mjs')), contains('compileStreaming'));
     expect(await text(await c.asset('/main.dart.js')), contains('invokeMain'));

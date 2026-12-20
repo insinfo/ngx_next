@@ -100,7 +100,8 @@ Future<int> runServe(List<String> args) async {
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
         optimizationLevel: o.optimizationLevel ?? 1),
     WebCompilerKind.dart2wasm => Dart2WasmCompiler(
-        root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, optimizationLevel: o.optimizationLevel ?? 0),
+        root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+        optimizationLevel: o.optimizationLevel ?? 0),
     WebCompilerKind.dartforge => DartForgeCompiler(
         executable: dartforge!, root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile),
   };

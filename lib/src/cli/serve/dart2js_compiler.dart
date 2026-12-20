@@ -16,10 +16,9 @@ import '../paths.dart';
 import 'diagnostics.dart';
 import 'mime.dart';
 import 'processes.dart';
+import 'source_map_contents.dart';
 import 'web_compiler.dart';
 
-// TODO(serve): dart2js source maps reference sources by relative file path;
-// serve them (like DDC does) so they resolve in browser devtools.
 // TODO(serve): dart2wasm has no batch/resident mode in Dart 3.6; each rebuild
 // starts `dart compile wasm` (about 0.9 s on a tiny app).
 
@@ -125,7 +124,10 @@ class Dart2JsCompiler implements WebCompiler {
     if (!path.startsWith(entryUrlPath)) return null;
     final rel = path.substring(1);
     if (!isSafeRelativePath(rel)) return null;
-    return CompiledAsset.fromFile(File(normalizePath('$_outRoot/$rel')));
+    final file = File(normalizePath('$_outRoot/$rel'));
+    if (!rel.endsWith('.js.map')) return CompiledAsset.fromFile(file);
+    return sourceMapWithContents(file,
+        root: root, sdkRoot: sdk.root, packages: PackageConfig.load(File(packagesFile)));
   }
 
   @override
@@ -209,6 +211,7 @@ class Dart2WasmCompiler implements WebCompiler {
     required String webDir,
     required String outDir,
     required this.sdk,
+    required this.packagesFile,
     this.optimizationLevel = 0,
   })  : root = normalizePath(root),
         entry = normalizePath(entry),
@@ -220,6 +223,7 @@ class Dart2WasmCompiler implements WebCompiler {
   final String webDir;
   final String outDir;
   final DartSdk sdk;
+  final String packagesFile;
   final int optimizationLevel;
   final String _instance = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
@@ -262,7 +266,10 @@ class Dart2WasmCompiler implements WebCompiler {
     if (!path.startsWith(urlPrefix)) return null;
     final name = path.substring(urlPrefix.length);
     if (name != 'main.mjs' && name != 'main.wasm' && name != 'main.wasm.map') return null;
-    return CompiledAsset.fromFile(File(joinPath(_out, name)));
+    final file = File(joinPath(_out, name));
+    if (name != 'main.wasm.map') return CompiledAsset.fromFile(file);
+    return sourceMapWithContents(file,
+        root: root, sdkRoot: sdk.root, packages: PackageConfig.load(File(packagesFile)));
   }
 
   /// Loads the module produced by `dart compile wasm` (needs a browser with
