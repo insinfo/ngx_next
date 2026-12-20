@@ -354,9 +354,9 @@ void main() {
 
 Each of these gaps is also marked `TODO(compat)` in the sources.
 
-- **Dev tools:** `enableDevTools`, `registerContentRoot`, `debugCheckBindings`
-  and `DeprecatedChangeDetectorRef` are not ported. (`ChangeDetectorRef` has
-  `detach`, `reattach` and `detectChanges` itself.)
+- **`ChangeDetectorRef.markChildForCheck`:** not ported. Set the inputs of the
+  child in the template, or inject the child's own `ChangeDetectorRef` and call
+  `markForCheck()`.
 - **`NgContentRef`:** a reference to an `<ng-content>` is not supported.
 - **`directiveTypes`:** the explicit type arguments in
   `directiveTypes: [Typed<Foo<int>>()]` are not applied. Generic

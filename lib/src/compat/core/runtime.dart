@@ -12,6 +12,7 @@ import '../../core/view/view.dart'
         looseIdentical,
         ngDevModeEnabled,
         unset;
+import 'debugging.dart' show debugChecksAllBindings;
 
 export 'crash_detection.dart' show ViewCrashDetection;
 export 'di.dart'
@@ -32,14 +33,14 @@ dynamic hostElement({bool optional = false}) =>
 /// (`_DevModeEquality`): two objects that are neither primitives (`null`,
 /// `bool`, `num`, `String`) nor iterables are considered equal, so a getter
 /// returning a new object at each read does not throw; iterables are compared
-/// element by element. Values that differ throw
+/// element by element (unless `debugCheckBindings` is on). Values that differ throw
 /// [ExpressionChangedAfterItHasBeenCheckedError]; nothing is updated.
 @pragma('vm:prefer-inline')
 @pragma('dart2js:prefer-inline')
 bool bindingUpdated(Object? oldValue, Object? newValue) {
   if (looseIdentical(oldValue, newValue)) return false;
   if (ngDevModeEnabled && isInCheckNoChangesMode && !identical(oldValue, unset)) {
-    if (_devModeEqual(oldValue, newValue)) return false;
+    if (!debugChecksAllBindings && _devModeEqual(oldValue, newValue)) return false;
     throw ExpressionChangedAfterItHasBeenCheckedError(oldValue, newValue);
   }
   return true;

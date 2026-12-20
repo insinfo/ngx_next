@@ -12,6 +12,8 @@ export '../../src/compat/core/application_tokens.dart' show appId;
 // `runApp` needs a browser; in the VM (tests on the server DOM) it throws.
 export '../../src/compat/core/bootstrap_unsupported.dart'
     if (dart.library.js_interop) '../../src/compat/core/bootstrap.dart' show runApp, runAppAsync;
+export '../../src/compat/core/debugging.dart'
+    show DeprecatedChangeDetectorRef, DeprecatedDetectChanges, debugCheckBindings, enableDevTools, registerContentRoot;
 export '../../src/compat/core/di.dart'
     show
         ClassProvider,
@@ -61,5 +63,5 @@ export '../../src/core/view/view.dart' show ChangeDetectorRef;
 export '../../src/common/differs/iterable_differs.dart' show TrackByFunction;
 export '../../src/compat/core/errors.dart';
 
-// TODO(compat): not ported yet: `enableDevTools`, `registerContentRoot`,
-// `debugCheckBindings`, `NgContentRef`, `DeprecatedChangeDetectorRef`.
+// TODO(compat): not ported yet: `NgContentRef` and
+// `ChangeDetectorRef.markChildForCheck`, which need generated code.
