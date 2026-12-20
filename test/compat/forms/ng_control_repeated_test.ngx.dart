@@ -71,7 +71,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'form');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr4 = addDirectiveRef(_d3, e0, _ngx5.NgFormNgDef);
     final a5 = nr.createComment('');
@@ -130,7 +130,7 @@ final class _AppComponentTemplate0 extends ngx.TemplateView<_AppComponentView, O
     final e0 = appendElement(nr, null, 'input');
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _i2.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i2.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d3 = _i2.directive<_ngx0.NgControlName>(_ngx0.NgControlName);

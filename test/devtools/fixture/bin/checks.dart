@@ -174,9 +174,43 @@ void main() {
       expect(root.changeDetection, ChangeDetection.eager);
       expect(root.resolutionPath!.first.type, 'element');
       // The button has a listener but no directive: not displayed.
-      expect(root.children.map((c) => c.tagName), ['h1', 'x-panel', 'x-item']);
+      expect(root.children.map((c) => c.tagName), ['h1', 'x-panel', 'x-item', 'i', 'i']);
       expect(root.children[0].directives!.single.name, 'Tip');
       expect(root.children[1].children.single.component!.name, 'Item');
+    });
+
+    test('control flow blocks', () {
+      DevToolsNode root() {
+        ui.emit(Topic.getLatestComponentExplorerView);
+        return ComponentExplorerView.fromJson((last(Topic.latestComponentExplorerView)[0] as Map).cast()).forest.single;
+      }
+
+      final config = getConfig();
+      config.set({DevtoolsConfigKeys.forBlocks: true, DevtoolsConfigKeys.deferBlocks: true});
+      addTearDown(() {
+        config.set({DevtoolsConfigKeys.forBlocks: false, DevtoolsConfigKeys.deferBlocks: false});
+        root();
+      });
+      final nodes = root().children;
+      expect(nodes.map((c) => c.tagName), ['h1', 'x-panel', 'x-item', '@for', '@defer']);
+      final loop = nodes[3];
+      expect(loop.children.map((c) => c.tagName), ['i', 'i']);
+      expect(loop.controlFlowBlock, containsPair('type', 1));
+      expect(loop.controlFlowBlock, containsPair('trackExpression', 'item'));
+      expect(loop.controlFlowBlock!['items'], hasLength(2));
+      final defer = nodes[4];
+      expect(defer.children.single.tagName, '<html_content>');
+      expect(defer.children.single.isStatic, isTrue);
+      expect(defer.controlFlowBlock, containsPair('state', 'placeholder'));
+      expect(defer.controlFlowBlock, containsPair('renderedBlock', 'placeholder'));
+      expect(defer.controlFlowBlock!['triggers'], {
+        'defer': ['when <expression>'],
+        'hydrate': <String>[],
+        'prefetch': <String>[],
+      });
+
+      config.set({DevtoolsConfigKeys.deferBlocks: false});
+      expect(root().children.map((c) => c.tagName), ['h1', 'x-panel', 'x-item', '@for']);
     });
 
     test('properties of the selected component', () {

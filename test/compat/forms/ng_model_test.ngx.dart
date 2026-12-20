@@ -63,12 +63,12 @@ final class _NgModelTestView extends ngx.ComponentView<NgModelTest> {
     addCleanup(_vq0.destroy);
     final e2 = appendElementWithAttributes(nr, host, 'div', const ['ngForm', '']);
     _i4 = ngx.NodeInjector(injector, e2, renderer: r, view: this, providers: _np3)..attributes = const {'ngForm': ''};
-    addCleanup(_i4.destroy);
+    addProviderHooks(_i4);
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     final e7 = appendElementWithAttributes(nr, e2, 'input', const ['required', '']);
     _i9 = ngx.NodeInjector(_i4, e7, renderer: r, view: this, providers: _np8)..attributes = const {'required': ''};
-    addCleanup(_i9.destroy);
+    addProviderHooks(_i9);
     _i9.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef);
     _i9.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i9.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
@@ -322,7 +322,7 @@ final class _NgModelWithCheckBindingDirectiveTestView extends ngx.ComponentView<
     final host = hostElement;
     final e0 = appendElementWithAttributes(nr, host, 'div', const ['customEditor', '']);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'customEditor': ''};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _i2.registerDirectiveFactory(CustomEditorDirective, CustomEditorDirectiveNgDef.factory, CustomEditorDirectiveNgDef);
     _i2.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef);
     _d3 = _i2.directive<CustomEditorDirective>(CustomEditorDirective);
@@ -400,7 +400,7 @@ final class _NgModelWithNgDisabledDirectiveTestView extends ngx.ComponentView<Ng
     addCleanup(_vq0.destroy);
     final e1 = appendElementWithAttributes(nr, host, 'div', const ['customEditor', '']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'customEditor': ''};
-    addCleanup(_i3.destroy);
+    addProviderHooks(_i3);
     _i3.registerDirectiveFactory(CustomEditorDirective, CustomEditorDirectiveNgDef.factory, CustomEditorDirectiveNgDef);
     _i3.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef);
     _d4 = _i3.directive<CustomEditorDirective>(CustomEditorDirective);

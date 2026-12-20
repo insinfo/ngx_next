@@ -179,6 +179,17 @@ class RepeaterContainer<T> extends ViewContainer {
   }
 
   Iterable<T>? get lastCollection => _lastCollection;
+
+  /// The rendered items (debug utilities).
+  List<Object?> get debugItems => [for (final view in views) (view as _RepeaterItem)._item];
+
+  /// Text of the track expression (Angular's `getTrackExpression`).
+  String get debugTrackExpression {
+    final Function trackBy = this.trackBy;
+    if (identical(trackBy, trackByIndex)) return r'$index';
+    return identical(trackBy, trackByItem) ? 'item' : 'function';
+  }
+
   bool get needsIndexUpdate => _needsIndexUpdate;
 }
 

@@ -6,8 +6,11 @@ import 'dart:async';
 import 'package:ngx_next/src/common/location/location_strategy.dart';
 import 'package:ngx_next/src/common/location/platform_location.dart';
 import 'package:ngx_next/src/common/location/viewport_scroller.dart';
+import 'package:ngx_next/src/core/application_ref.dart';
 import 'package:ngx_next/src/core/di/injector.dart';
+import 'package:ngx_next/src/core/hydration/tokens.dart';
 import 'package:ngx_next/src/core/render/dom_adapter.dart';
+import 'package:ngx_next/src/core/view/change_detection_scheduler.dart' show PendingTasks;
 import 'package:ngx_next/src/router/router_library.dart';
 import 'package:test/test.dart';
 
@@ -367,6 +370,43 @@ void main() {
       expect(scroller.log.last, 'position:0,500');
       t.destroy();
     });
+
+    for (final mode in [ScrollPositionRestoration.enabled, ScrollPositionRestoration.top]) {
+      test('does not scroll while hydrating (${mode.name})', () async {
+        final scroller = FakeViewportScroller();
+        // Hydration is in progress until the application is stable.
+        final pending = Completer<void>();
+        final t = await createTestApp([
+          Route(path: 'a', component: simpleCmp),
+          Route(path: 'b', component: simpleCmp),
+        ], features: [
+          withInMemoryScrolling(InMemoryScrollingOptions(scrollPositionRestoration: mode))
+        ], providers: [
+          ValueProvider(ViewportScroller, scroller),
+          ValueProvider(IS_HYDRATION_DOM_REUSE_ENABLED, true),
+          provideEnvironmentInitializer(() {
+            final done = inject<PendingTasks>(PendingTasks).add();
+            pending.future.then((_) => done());
+          }),
+        ], advance: false); // It would wait for the application to be stable.
+        scroller.log.clear();
+
+        expect(await t.router.navigateByUrl('/a'), isTrue);
+        expect(await t.router.navigateByUrl('/a?filter=active'), isTrue);
+        await delay();
+        expect(scroller.log, isEmpty);
+
+        pending.complete();
+        await t.injector.get<ApplicationRef>(ApplicationRef).whenStable();
+        await delay();
+        expect(scroller.log, isEmpty);
+
+        await t.navigateByUrl('/b');
+        await delay();
+        expect(scroller.log, ['position:0,0']);
+        t.destroy();
+      });
+    }
 
     test('withViewTransitions falls back to a plain navigation without view transitions', () async {
       final t = await createTestApp([Route(path: 'a', component: simpleCmp)], features: [withViewTransitions()]);

@@ -329,7 +329,10 @@ class ProfilerCapture {
           p.DirectiveProfile(
               isElement: node.component!.isElement, isComponent: true, name: _name(node.component!.instance)),
       ];
-      final result = p.ElementProfile(directives: directives, type: node.controlFlowBlock == null ? 'element' : 'for');
+      final result = p.ElementProfile(directives: directives, type: switch (node.controlFlowBlock?['type']) {
+            null => 'element',
+            final type => type == p.ControlFlowBlockType.forBlock.index ? 'for' : 'defer',
+          });
       _setSparse(children, position.last, result);
       for (final c in node.children) {
         traverse(c, result.children);

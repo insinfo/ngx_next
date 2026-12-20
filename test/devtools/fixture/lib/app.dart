@@ -41,6 +41,8 @@ class Panel {
 <x-panel><x-item label="projected" (picked)="onPicked(\$event)"></x-item></x-panel>
 @if (show()) {<x-item [label]="'cond'"></x-item>}
 <button (click)="inc()">{{ count() }}</button>
+@for (tag of tags; track tag) {<i [tip]="tag"></i>}
+@defer (when false) {<b></b>} @placeholder {<em>later</em>}
 ''',
 )
 class AppRoot {

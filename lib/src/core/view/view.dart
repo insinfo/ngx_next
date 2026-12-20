@@ -10,6 +10,8 @@
 // emits one typed Dart class per template. Nodes and previous binding values
 // are typed fields, so the Dart AOT/JS/Wasm compilers can inline and unbox
 // them, with no array bounds checks or casts on the hot path.
+import 'dart:async' show Zone;
+
 import '../animation/interfaces.dart' show ViewAnimationData;
 import '../authoring.dart' show OutputRef;
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
@@ -28,6 +30,7 @@ import '../debug/class_debug_info.dart' show ClassDebugInfo;
 import '../debug/debug_registry.dart' as debug;
 import '../debug/injector_profiler.dart' as di_profiler;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
+import '../tracing.dart' show TRACING_SERVICE, TracingService;
 import 'change_detection_scheduler.dart';
 import 'control_flow.dart' show TemplateRef, ViewContainerRef;
 import 'query.dart' show Query, setQueriesDirty;
@@ -339,6 +342,10 @@ abstract class View implements ViewRef, DestroyRef {
   SanitizationEnvironment get sanitization =>
       parentView?.sanitization ?? SanitizationEnvironment.fromInjector(injector);
 
+  /// The tracing service of the application this view belongs to, if any
+  /// (Angular's `LView[ENVIRONMENT].tracingService`).
+  TracingService? get tracing => parentView?.tracing;
+
   /// Lazily creates a view container anchored right after [element] (an
   /// element of this view), for `ViewContainerRef` injection on elements
   /// (Angular creates an LContainer on demand in `createContainerRef`).
@@ -379,15 +386,22 @@ abstract class View implements ViewRef, DestroyRef {
 
   // ----- registration API used by generated code -----
 
-  void addContainer(ViewContainer c) => (_containers ??= []).add(c);
+  void addContainer(ViewContainer c) {
+    c._childOrder = _d.childCount++;
+    (_containers ??= []).add(c);
+  }
+
   void addComponent(ComponentRef<Object?> c) {
-    (_components ??= []).add(c);
+    addRootComponent(c);
     _addPostOrderHooks(c);
   }
 
   /// [addComponent] for a component whose instance does not exist yet: its
   /// hooks are added once it is created.
-  void addRootComponent(ComponentRef<Object?> c) => (_components ??= []).add(c);
+  void addRootComponent(ComponentRef<Object?> c) {
+    c._childOrder = _d.childCount++;
+    (_components ??= []).add(c);
+  }
 
   void addDirective(DirectiveRef<Object?> d) {
     (_directives ??= []).add(d);
@@ -396,6 +410,18 @@ abstract class View implements ViewRef, DestroyRef {
 
   void _addPostOrderHooks(PostOrderHooks ref) {
     if (ref._hooks != 0) (_d.postOrderHooks ??= []).add(ref);
+  }
+
+  /// Runs the `ngOnDestroy` of the providers of [injector] with the destroy
+  /// hooks, after those already added (Angular registers them at the start of
+  /// the element): called before the hooks of its content, component and
+  /// directives are added.
+  void addProviderHooks(NodeInjector injector) {
+    final providers = injector._providers;
+    if (providers == null) return;
+    if (providers.hasDestroyHooks || ngDevModeEnabled && debugProviderOverrides != null) {
+      (_d.postOrderHooks ??= []).add(_ProviderHooks(injector));
+    }
   }
 
   /// Runs the content, view and destroy hooks of [ref] after those already added:
@@ -489,6 +515,22 @@ abstract class View implements ViewRef, DestroyRef {
 
   /// Dev-mode introspection: components hosted by elements of this view.
   List<ComponentRef<Object?>> get debugComponents => _components ?? const [];
+
+  /// The containers and components of this view, in the order they were
+  /// created.
+  List<Object> get debugChildren {
+    final containers = debugContainers;
+    final components = debugComponents;
+    final children = <Object>[];
+    var j = 0;
+    for (final c in containers) {
+      while (j < components.length && components[j]._childOrder < c._childOrder) {
+        children.add(components[j++]);
+      }
+      children.add(c);
+    }
+    return children..addAll(components.skip(j));
+  }
 
   /// Dev-mode introspection: directives with lifecycle/host bindings
   /// instantiated on elements of this view.
@@ -615,6 +657,7 @@ abstract class View implements ViewRef, DestroyRef {
         factory: factory,
         template: template,
         registerDirectives: registerDirectives);
+    addProviderHooks(ref.injector);
     addComponent(ref);
     return ref;
   }
@@ -843,7 +886,13 @@ abstract class View implements ViewRef, DestroyRef {
         foundDirtyEffect = true;
         // Errors propagate to change detection, which routes them to the
         // view tree's error interceptors (Angular's `runEffectsInView`).
-        effect.run();
+        // In the zone the effect was created in (`runEffectsInView`).
+        final zone = effect.zone;
+        if (identical(zone, Zone.current)) {
+          effect.run();
+        } else {
+          zone.run(effect.run);
+        }
         // Stop immediately if the view was destroyed by the effect.
         if (_effects == null) return;
       }
@@ -991,24 +1040,43 @@ abstract class View implements ViewRef, DestroyRef {
   @pragma('dart2js:prefer-inline')
   set container(ViewContainer? value) => _d.container = value;
 
-  /// Destroys the views of the components of this view, then runs the
-  /// `ngOnDestroy` of its components and directives, in the order of the
-  /// content and view hooks: those of the content of an element first
-  /// (part of [destroyInternal], after the views of its containers are
-  /// destroyed). The views of AngularDart components override it to destroy in
-  /// AngularDart's order.
-  //
-  // TODO(core): Angular destroys the views of containers and components in
-  // the order of their nodes (`destroyViewTree`), not those of the containers
-  // first, and runs the `ngOnDestroy` of the providers of an element before
-  // those of its content, not after the one of its component.
-  void destroyComponentsAndDirectives() {
-    final comps = _components;
-    if (comps != null) {
-      for (final c in comps) {
-        c.componentView.destroyInternal();
+  /// Destroys the views of the containers and components of this view, in
+  /// the order they were created (Angular's `destroyViewTree`).
+  void _destroyChildViews() {
+    final containers = _containers;
+    final components = _components;
+    final containerCount = containers == null ? 0 : containers.length;
+    final componentCount = components == null ? 0 : components.length;
+    var i = 0;
+    var j = 0;
+    while (i < containerCount || j < componentCount) {
+      if (j == componentCount || i < containerCount && containers![i]._childOrder < components![j]._childOrder) {
+        containers![i++].destroyAll();
+      } else {
+        components![j++].componentView.destroyInternal();
       }
     }
+  }
+
+  /// Destroys the views of the containers of this view (called by the views
+  /// of AngularDart components).
+  void destroyContainers() {
+    final containers = _containers;
+    if (containers == null) return;
+    for (final c in containers) {
+      c.destroyAll();
+    }
+  }
+
+  /// Destroys the views of the containers and components of this view, then
+  /// runs the `ngOnDestroy` of its components and directives, in the order of
+  /// the content and view hooks: those of the providers of an element first,
+  /// then those of its content, its component and its directives
+  /// (part of [destroyInternal]). The views of AngularDart components
+  /// override it to destroy in AngularDart's order.
+  void destroyComponentsAndDirectives() {
+    _destroyChildViews();
+    final comps = _components;
     // Every component and directive with an `ngOnDestroy`.
     final hooks = _d.postOrderHooks;
     if (hooks != null) {
@@ -1029,12 +1097,6 @@ abstract class View implements ViewRef, DestroyRef {
     _flags |= ViewFlags.destroyed;
     _flags &= ~ViewFlags.attached;
     if (_flags & ViewFlags.transplanted != 0) _untrackTransplantedView(this as EmbeddedView<View>);
-    final containers = _containers;
-    if (containers != null) {
-      for (final c in containers) {
-        c.destroyAll();
-      }
-    }
     destroyComponentsAndDirectives();
     final cleanup = _cleanup;
     if (cleanup != null) {
@@ -1116,6 +1178,9 @@ final class _ViewData {
   /// order these run: those of the content of an element before its own
   /// (Angular's `registerPostOrderHooks`).
   List<PostOrderHooks>? postOrderHooks;
+
+  /// Number of containers and components added to the view.
+  int childCount = 0;
 
   /// Listener teardowns, pipe/destroy callbacks.
   List<Teardown>? cleanup;
@@ -1482,6 +1547,20 @@ mixin PostOrderHooks {
       setActiveConsumer(prev);
     }
   }
+}
+
+/// The destroy hooks of the providers of an element (see
+/// [View.addProviderHooks]).
+final class _ProviderHooks with PostOrderHooks {
+  _ProviderHooks(this._injector);
+
+  final NodeInjector _injector;
+
+  @override
+  Object? get instance => null;
+
+  @override
+  void destroy() => _injector.destroy();
 }
 
 /// Generated per directive: applies host bindings to the host element.
@@ -1953,6 +2032,9 @@ abstract class ComponentView<C> extends View {
   SanitizationEnvironment get sanitization => ref.sanitization;
 
   @override
+  TracingService? get tracing => ref.tracing;
+
+  @override
   ErrorHandler? get errorHandler => ref.errorHandler ?? super.errorHandler;
 
   @override
@@ -2188,6 +2270,101 @@ class ComponentRef<C> with PostOrderHooks {
             registerDirectives: registerDirectives);
       }
     }
+    final tracing =
+        parentView == null ? parentInjector.get<TracingService?>(TRACING_SERVICE, optional: true) : parentView.tracing;
+    if (tracing != null) {
+      return _createTraced(def,
+          tracing: tracing,
+          renderer: renderer,
+          hostElement: hostElement,
+          parentInjector: parentInjector,
+          parentView: parentView,
+          projectableNodes: projectableNodes,
+          errorHandler: errorHandler,
+          scheduler: scheduler,
+          deferView: deferView,
+          attributes: attributes,
+          nodeProviders: nodeProviders,
+          createRootView: createRootView,
+          factory: factory,
+          template: template,
+          registerDirectives: registerDirectives);
+    }
+    return _create(def,
+        tracing: null,
+        renderer: renderer,
+        hostElement: hostElement,
+        parentInjector: parentInjector,
+        parentView: parentView,
+        projectableNodes: projectableNodes,
+        errorHandler: errorHandler,
+        scheduler: scheduler,
+        deferView: deferView,
+        attributes: attributes,
+        nodeProviders: nodeProviders,
+        createRootView: createRootView,
+        factory: factory,
+        template: template,
+        registerDirectives: registerDirectives);
+  }
+
+  /// [_create] within [TracingService.componentCreate]. Apart from [create]
+  /// so that components created without tracing allocate no closure context.
+  static ComponentRef<C> _createTraced<C>(
+    ComponentDef<C> def, {
+    required TracingService tracing,
+    required Renderer renderer,
+    required Object hostElement,
+    required Injector parentInjector,
+    required View? parentView,
+    required List<List<Object>>? projectableNodes,
+    required ErrorHandler? errorHandler,
+    required ChangeDetectionScheduler? scheduler,
+    required bool deferView,
+    required Map<String, String>? attributes,
+    required NodeProviders? nodeProviders,
+    required void Function(ComponentRef<C> ref)? createRootView,
+    required C Function()? factory,
+    required ComponentView<C> Function(ComponentRef<C> ref)? template,
+    required void Function(NodeInjector injector)? registerDirectives,
+  }) =>
+      tracing.componentCreate(
+          '${def.type}',
+          () => _create(def,
+              tracing: tracing,
+              renderer: renderer,
+              hostElement: hostElement,
+              parentInjector: parentInjector,
+              parentView: parentView,
+              projectableNodes: projectableNodes,
+              errorHandler: errorHandler,
+              scheduler: scheduler,
+              deferView: deferView,
+              attributes: attributes,
+              nodeProviders: nodeProviders,
+              createRootView: createRootView,
+              factory: factory,
+              template: template,
+              registerDirectives: registerDirectives));
+
+  static ComponentRef<C> _create<C>(
+    ComponentDef<C> def, {
+    required TracingService? tracing,
+    required Renderer renderer,
+    required Object hostElement,
+    required Injector parentInjector,
+    required View? parentView,
+    required List<List<Object>>? projectableNodes,
+    required ErrorHandler? errorHandler,
+    required ChangeDetectionScheduler? scheduler,
+    required bool deferView,
+    required Map<String, String>? attributes,
+    required NodeProviders? nodeProviders,
+    required void Function(ComponentRef<C> ref)? createRootView,
+    required C Function()? factory,
+    required ComponentView<C> Function(ComponentRef<C> ref)? template,
+    required void Function(NodeInjector injector)? registerDirectives,
+  }) {
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
     for (var i = 0; i + 1 < def.hostAttrs.length; i += 2) {
@@ -2210,7 +2387,8 @@ class ComponentRef<C> with PostOrderHooks {
       ..scheduler = scheduler
       // Resolved once per root component from the parent injector (Angular:
       // `rootViewInjector.get(Sanitizer)` in ComponentFactory.create).
-      ..sanitization = parentView?.sanitization ?? SanitizationEnvironment.fromInjector(parentInjector);
+      ..sanitization = parentView?.sanitization ?? SanitizationEnvironment.fromInjector(parentInjector)
+      ..tracing = tracing;
     ref._factory = factory ?? def.factory;
     injector.componentRef = ref;
     // The view exists before the instance (Ivy creates the component's LView
@@ -2224,7 +2402,9 @@ class ComponentRef<C> with PostOrderHooks {
     // inject it the same way.
     registerDirectives?.call(injector);
     ref._ensureInstance();
-    ref.rootView?._addPostOrderHooks(ref);
+    ref.rootView
+      ?..addProviderHooks(injector)
+      .._addPostOrderHooks(ref);
     if (ngDevModeEnabled) debug.debugRegisterComponent(ref);
     final hb = def.hostBindings;
     if (hb != null) {
@@ -2296,6 +2476,12 @@ class ComponentRef<C> with PostOrderHooks {
   ErrorHandler? errorHandler;
   ChangeDetectionScheduler? scheduler;
   late final SanitizationEnvironment sanitization;
+
+  /// The tracing service of the application, if any.
+  TracingService? tracing;
+
+  /// Position among the containers and components of the view it belongs to.
+  int _childOrder = 0;
 
   // Both are assigned by [create] before generated code can read them (the
   // `ctx` of every binding and listener): dart2js omits their late checks.
@@ -2567,8 +2753,18 @@ class NodeInjector extends Injector {
   /// `NodeInjectorFactory`s in the LView until then).
   List<Object?>? _providerValues;
 
-  /// Provider instances whose `ngOnDestroy` runs on [destroy].
-  List<OnDestroy>? _providerDestroyables;
+  /// Provider instances whose `ngOnDestroy` runs on [destroy], in the order
+  /// of their slots in [_providers].
+  List<(int, OnDestroy)>? _providerDestroyables;
+
+  void _addDestroyable(int index, OnDestroy instance) {
+    final destroyables = _providerDestroyables ??= [];
+    var at = destroyables.length;
+    while (at > 0 && destroyables[at - 1].$1 > index) {
+      at--;
+    }
+    destroyables.insert(at, (index, instance));
+  }
 
   /// Directive instances on this element, by type (filled by generated code).
   Map<Object, Object?>? _directives;
@@ -2757,14 +2953,14 @@ class NodeInjector extends Injector {
       final override = debugProviderOverrides?[_providers!.tokens[index]];
       if (override != null) {
         final value = providerFactory(override)();
-        if (override is ClassProvider && value is OnDestroy) (_providerDestroyables ??= []).add(value);
+        if (override is ClassProvider && value is OnDestroy) _addDestroyable(index, value);
         return override.multi ? <Object?>[value] : value;
       }
     }
     final multi = record.multi;
     if (multi == null) {
       final value = record.factory!();
-      if (record.destroyHook && value is OnDestroy) (_providerDestroyables ??= []).add(value);
+      if (record.destroyHook && value is OnDestroy) _addDestroyable(index, value);
       return value;
     }
     final result = <Object?>[];
@@ -2775,20 +2971,20 @@ class NodeInjector extends Injector {
       final providers = _provider(linked) as List<Object?>;
       final componentCount = _providers!.records[linked].componentProviders;
       result.addAll(providers.take(componentCount));
-      _createMulti(record, result);
+      _createMulti(record, index, result);
       result.addAll(providers.skip(componentCount));
     } else {
-      _createMulti(record, result);
+      _createMulti(record, index, result);
     }
     return result;
   }
 
-  void _createMulti(NodeProviderRecord record, List<Object?> result) {
+  void _createMulti(NodeProviderRecord record, int index, List<Object?> result) {
     final factories = record.multi!;
     final hooks = record.multiDestroyHooks!;
     for (var i = 0; i < factories.length; i++) {
       final value = factories[i]();
-      if (hooks[i] && value is OnDestroy) (_providerDestroyables ??= []).add(value);
+      if (hooks[i] && value is OnDestroy) _addDestroyable(index, value);
       result.add(value);
     }
   }
@@ -2878,8 +3074,8 @@ class NodeInjector extends Injector {
     final destroyables = _providerDestroyables;
     if (destroyables == null) return;
     _providerDestroyables = null;
-    for (final d in destroyables) {
-      d.ngOnDestroy();
+    for (final (_, instance) in destroyables) {
+      instance.ngOnDestroy();
     }
   }
 
@@ -3112,6 +3308,9 @@ abstract class EmbeddedView<P extends View> extends View {
   late final SanitizationEnvironment sanitization = declaration.sanitization;
 
   @override
+  TracingService? get tracing => declaration.tracing;
+
+  @override
   ErrorHandler? get errorHandler => declaration.errorHandler;
 
   @override
@@ -3172,6 +3371,9 @@ class ViewContainer {
   final View hostView;
   final Object anchor;
   final List<View> views = [];
+
+  /// Position among the containers and components of [hostView].
+  int _childOrder = 0;
 
   /// Queries whose results may include nodes of this container's views
   /// (set by generated code), marked dirty when the views change (Angular's

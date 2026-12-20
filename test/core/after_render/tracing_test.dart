@@ -1,5 +1,4 @@
-// Port of angular/packages/core/test/acceptance/tracing_spec.ts (change
-// detection and after-render hooks).
+// Port of angular/packages/core/test/acceptance/tracing_spec.ts.
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
@@ -28,6 +27,25 @@ class _Tracing extends TracingService {
     snapshots++;
     return _Snapshot(actions);
   }
+
+  final listeners = <String>[];
+  int clicks = 0;
+  @override
+  void Function(DomEvent) wrapEventListener(Object element, String eventName, void Function(DomEvent event) handler) {
+    listeners.add(eventName);
+    if (eventName != 'click') return handler;
+    return (event) {
+      clicks++;
+      handler(event);
+    };
+  }
+
+  final created = <String?>[];
+  @override
+  T componentCreate<T>(String? className, T Function() fn) {
+    created.add(className);
+    return fn();
+  }
 }
 
 void main() {
@@ -52,5 +70,30 @@ void main() {
     fixture.detectChanges();
     // Later runs of the hook are not attributed to its registration.
     expect(tracing.actions, [TracingAction.changeDetection]);
+  });
+
+  test('wraps the event listeners', () {
+    final tracing = _Tracing();
+    TestBed.configureTestingModule(providers: [browser, ValueProvider(TRACING_SERVICE, tracing)]);
+    final fixture = TestBed.createComponent(TracedListenersCmpNgDef)..detectChanges();
+    expect(tracing.listeners, ['click', 'mousedown']);
+    expect(tracing.clicks, 0);
+    dispatchEvent(fixture.debugElement.query(By.css('button'))!.nativeElement, 'click');
+    expect(tracing.clicks, 1);
+  });
+
+  test('traces component creations', () {
+    final tracing = _Tracing();
+    TestBed.configureTestingModule(providers: [browser, ValueProvider(TRACING_SERVICE, tracing)]);
+    final fixture = TestBed.createComponent(TracedAppNgDef)..detectChanges();
+    // A component's view is created with the component, where Ivy renders the
+    // child views after the parent's creation pass: each grandchild follows
+    // its parent here.
+    const initial = ['TracedApp', 'TracedChild', 'TracedGrandChild', 'TracedChild', 'TracedGrandChild'];
+    expect(tracing.created, initial);
+
+    fixture.componentInstance.showExtra.set(true);
+    fixture.detectChanges();
+    expect(tracing.created, [...initial, 'TracedExtra']);
   });
 }

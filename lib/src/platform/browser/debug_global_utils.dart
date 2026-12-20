@@ -121,9 +121,8 @@ void _publishCore() {
           .toJS);
   _set('toggleWatchSignal', ((JSString id) => toggleWatchSignal(id.toDart, log: _consoleLog)).toJS);
   _set('ɵgetTransferState', ((JSAny? injector) => toJsDebugValue(getTransferState(_injector(injector)))).toJS);
-  // TODO(ngx): ɵgetControlFlowBlocks needs @defer / control-flow block debug
-  // metadata from the compiler (Angular's DeferBlockData); not emitted yet.
-  _set('ɵgetControlFlowBlocks', ((JSAny? _) => <JSAny?>[].toJS).toJS);
+  _set('ɵgetControlFlowBlocks',
+      ((JSAny? node) => [for (final b in getControlFlowBlocks(_node(node))) _controlFlowBlockToJs(b)].toJS).toJS);
   _set('enableProfiling', (() => enableProfiling().toJS).toJS);
 }
 
@@ -153,6 +152,37 @@ JSObject _plain(Map<String, JSAny?> fields) {
   fields.forEach((k, v) => o[k] = v);
   return o;
 }
+
+/// Angular's `ControlFlowBlock` (`type` is the index in
+/// `ControlFlowBlockType`).
+JSAny _controlFlowBlockToJs(ControlFlowBlock block) => _plain({
+      'hostNode': toJsDebugValue(block.hostNode),
+      'rootNodes': [for (final n in block.rootNodes) toJsDebugValue(n)].toJS,
+      ...switch (block) {
+        DeferBlockData() => {
+            'type': 0.toJS,
+            'state': block.state.toJS,
+            'incrementalHydrationState': block.incrementalHydrationState.toJS,
+            'hasErrorBlock': block.hasErrorBlock.toJS,
+            'loadingBlock': _plain({
+              'exists': block.loadingBlock.exists.toJS,
+              'minimumTime': block.loadingBlock.minimumTime?.toJS,
+              'afterTime': block.loadingBlock.afterTime?.toJS,
+            }),
+            'placeholderBlock': _plain({
+              'exists': block.placeholderBlock.exists.toJS,
+              'minimumTime': block.placeholderBlock.minimumTime?.toJS,
+            }),
+            'triggers': [for (final t in block.triggers) t.toJS].toJS,
+          },
+        ForLoopBlockData() => {
+            'type': 1.toJS,
+            'items': [for (final i in block.items) toJsDebugValue(i)].toJS,
+            'hasEmptyBlock': block.hasEmptyBlock.toJS,
+            'trackExpression': block.trackExpression.toJS,
+          },
+      },
+    });
 
 JSAny _injectedServiceToJs(InjectedService s) => _plain({
       'token': toJsDebugValue(s.token),

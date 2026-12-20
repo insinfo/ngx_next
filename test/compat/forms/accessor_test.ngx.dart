@@ -57,7 +57,7 @@ final class _AccessorTestComponentView extends ngx.ComponentView<AccessorTestCom
     addCleanup(_vq0.destroy);
     final e1 = appendElementWithAttributes(nr, host, 'input', const ['type', 'text', 'integer', '']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'type': 'text', 'integer': ''};
-    addCleanup(_i3.destroy);
+    addProviderHooks(_i3);
     _i3.registerDirectiveFactory(IntValueAccessor, IntValueAccessorNgDef.factory, IntValueAccessorNgDef);
     _i3.registerDirectiveFactory(_ngx0.NgModel, _ngx0.NgModelNgDef.factory, _ngx0.NgModelNgDef);
     _d4 = _i3.directive<IntValueAccessor>(IntValueAccessor);

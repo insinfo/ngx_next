@@ -506,7 +506,10 @@ class Builder {
       }
     }
     for (final u in _program.missingLibraries) {
-      if (!_graph.containsKey(u)) _graph[u] = LibraryRecord(_program.pathOf(u), const [], const [], null);
+      if (_graph.containsKey(u)) continue;
+      // A missing generated library stands for its source (Program.load).
+      final source = Program.sourceOfGenerated(u);
+      _graph[u] = LibraryRecord(_program.pathOf(u), [if (source != null) source], const [], null);
     }
   }
 

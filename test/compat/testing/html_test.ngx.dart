@@ -52,6 +52,7 @@ final class _ChipListView extends ngx.ComponentView<ChipList> with ngxc.ViewCras
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
+      destroyContainers();
       _dr6.destroy();
     }
     super.destroyComponentsAndDirectives();

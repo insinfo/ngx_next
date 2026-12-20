@@ -11,6 +11,7 @@ import 'package:ngx_next/src/common/util/console.dart' show consoleSink;
 import 'package:ngx_next/src/core/animation/platform.dart';
 import 'package:ngx_next/src/core/animation/testing.dart';
 import 'package:ngx_next/src/core/application_ref.dart' show createApplicationRef;
+import 'package:ngx_next/src/core/debug/debug.dart' show DebugHydrationStatus, debugContextOf;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
@@ -80,6 +81,30 @@ void main() {
     expect(ref.instance.entered, ['late']);
     expect(byId('late').getAttribute('class'), 'fade');
     app.destroy();
+  });
+
+  test('the debug utilities tell what hydration did with the elements', () async {
+    final html = await renderApplication(AnimatedNgDef, document: shell, providers: [provideClientHydration()]);
+    Future<(ApplicationRef, SElement)> bootstrap(String html) async {
+      final app = await browserApp(html);
+      final ref = app.bootstrap(AnimatedNgDef);
+      await app.whenStable();
+      return (app, ref.hostElement as SElement);
+    }
+
+    DebugHydrationStatus? statusOf(Object node) => debugContextOf(node)?.hydration?.status;
+
+    final (app, host) = await bootstrap(html);
+    expect(statusOf(host.querySelector('#server')!), DebugHydrationStatus.hydrated);
+    (app.components.single.instance as Animated).late.set(true);
+    await app.whenStable();
+    expect(statusOf(host.querySelector('#late')!), isNull);
+    app.destroy();
+
+    final (skipped, skippedHost) = await bootstrap(html.replaceFirst('<app-root', '<app-root ngskiphydration="true"'));
+    expect(statusOf(skippedHost), DebugHydrationStatus.skipped);
+    expect(statusOf(skippedHost.querySelector('#server')!), isNull);
+    skipped.destroy();
   });
 
   test('blocking initial navigation conflicts with hydration', () {

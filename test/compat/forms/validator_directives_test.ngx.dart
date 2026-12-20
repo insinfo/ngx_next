@@ -80,12 +80,12 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
     addCleanup(_vq1.destroy);
     final e4 = appendElementWithAttributes(nr, host, 'div', const ['ngForm', '']);
     _i6 = ngx.NodeInjector(injector, e4, renderer: r, view: this, providers: _np5)..attributes = const {'ngForm': ''};
-    addCleanup(_i6.destroy);
+    addProviderHooks(_i6);
     _d7 = _i6.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr8 = addDirectiveRef(_d7, e4, _ngx5.NgFormNgDef);
     final e9 = appendElementWithAttributes(nr, e4, 'input', const ['ngControl', 'dynamic']);
     _i11 = ngx.NodeInjector(_i6, e9, renderer: r, view: this, providers: _np10)..attributes = const {'ngControl': 'dynamic'};
-    addCleanup(_i11.destroy);
+    addProviderHooks(_i11);
     _i11.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i11.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i11.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
@@ -102,7 +102,7 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
     addCleanup(() { sub21.cancel(); });
     final e22 = appendElementWithAttributes(nr, e4, 'input', const ['ngControl', 'static', 'required', '']);
     _i24 = ngx.NodeInjector(_i6, e22, renderer: r, view: this, providers: _np23)..attributes = const {'ngControl': 'static', 'required': ''};
-    addCleanup(_i24.destroy);
+    addProviderHooks(_i24);
     _i24.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i24.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i24.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
@@ -241,12 +241,12 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
     addCleanup(_vq1.destroy);
     final e4 = appendElementWithAttributes(nr, host, 'form', const ['ngForm', '']);
     _i6 = ngx.NodeInjector(injector, e4, renderer: r, view: this, providers: _np5)..attributes = const {'ngForm': ''};
-    addCleanup(_i6.destroy);
+    addProviderHooks(_i6);
     _d7 = _i6.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr8 = addDirectiveRef(_d7, e4, _ngx5.NgFormNgDef);
     final e9 = appendElementWithAttributes(nr, e4, 'input', const ['ngControl', 'dynamic']);
     _i11 = ngx.NodeInjector(_i6, e9, renderer: r, view: this, providers: _np10)..attributes = const {'ngControl': 'dynamic'};
-    addCleanup(_i11.destroy);
+    addProviderHooks(_i11);
     _i11.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i11.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i11.registerDirectiveFactory(_ngx12.PatternValidator, _ngx12.PatternValidatorNgDef.factory, _ngx12.PatternValidatorNgDef);
@@ -264,7 +264,7 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
     addCleanup(() { sub22.cancel(); });
     final e23 = appendElementWithAttributes(nr, e4, 'input', const ['ngControl', 'static', 'pattern', '[A-Za-z]']);
     _i25 = ngx.NodeInjector(_i6, e23, renderer: r, view: this, providers: _np24)..attributes = const {'ngControl': 'static', 'pattern': '[A-Za-z]'};
-    addCleanup(_i25.destroy);
+    addProviderHooks(_i25);
     _i25.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i25.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i25.registerDirectiveFactory(_ngx12.PatternValidator, _ngx12.PatternValidatorNgDef.factory, _ngx12.PatternValidatorNgDef);

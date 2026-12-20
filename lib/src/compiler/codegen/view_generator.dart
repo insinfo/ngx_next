@@ -2191,7 +2191,9 @@ class _View {
       create.line('$i = ngx.NodeInjector($inj, $native, renderer: r, view: this'
           '${providers == null ? '' : ', providers: $providers'})'
           '${attrsCode == null ? '' : '..attributes = $attrsCode'};');
-      if (providers != null) create.line('addCleanup($i.destroy);');
+      if (providers != null) {
+        create.line(comp.meta.isCompat ? 'addCleanup($i.destroy);' : 'addProviderHooks($i);');
+      }
       host.injector = i;
       if (anchorContainer && directives.isNotEmpty) {
         // ViewContainerRef on <ng-container>/<ng-template> uses its anchor.
@@ -4339,8 +4341,7 @@ class _View {
   }
 
   /// AngularDart views: destroys in ngcompiler's order
-  /// (`_generateDestroyMethod`): the views of the containers (done by
-  /// `destroyInternal`), the views of the child components, then the
+  /// (`_generateDestroyMethod`): the views of the containers, the views of the child components, then the
   /// `ngOnDestroy` of the directives and components, the descendants of an
   /// element before it. A view whose creation did not complete is destroyed
   /// in the default order.
@@ -4350,6 +4351,7 @@ class _View {
     out.line('@override');
     out.block('void destroyComponentsAndDirectives()', () {
       out.block('if (_ngxCreated)', () {
+        out.line('destroyContainers();');
         for (final c in _compatDestroyedViews) {
           out.line('$c.componentView.destroyInternal();');
         }

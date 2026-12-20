@@ -16,6 +16,23 @@ import 'package:web/web.dart' as web;
 
 import 'test_util.dart';
 
+class _Tracing extends TracingService {
+  int propagated = 0;
+  int ran = 0;
+
+  @override
+  TracingSnapshot snapshot(TracingSnapshot? linkedSnapshot) => throw UnsupportedError('snapshot');
+
+  @override
+  void Function(E) propagate<E>(void Function(E event) fn) {
+    propagated++;
+    return (event) {
+      ran++;
+      fn(event);
+    };
+  }
+}
+
 void main() {
   late String base;
 
@@ -24,6 +41,18 @@ void main() {
     // Numbers cross the hybrid channel as JSON (a double under dart2wasm).
     final port = (await channel.stream.first)! as num;
     base = 'http://127.0.0.1:${port.toInt()}';
+  });
+
+  test('XHR listeners run in the tracing context of the request', () async {
+    final tracing = _Tracing();
+    final injector = createInjector([
+      provideHttpClient([withXhr()]),
+      ValueProvider(TRACING_SERVICE, tracing),
+    ]);
+    final http = injector.get<HttpClient>(HttpClient);
+    expect(await http.get('$base/text', responseType: HttpResponseType.text).first, 'plain text');
+    expect(tracing.propagated, greaterThan(0));
+    expect(tracing.ran, 1, reason: 'the load listener');
   });
 
   for (final kind in ['fetch', 'xhr']) {

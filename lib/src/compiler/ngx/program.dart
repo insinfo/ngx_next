@@ -150,7 +150,25 @@ class Program {
 
   /// Loads (scanning on first use) the library at [uri] (`package:` or
   /// `file:`). Returns null for `dart:` libraries and missing files.
+  ///
+  /// A generated library (`x.ngx.dart`) that does not exist yet, as in a
+  /// clean checkout, stands for its source, which it will export.
   LibraryNode? load(Uri uri) {
+    final library = _load(uri);
+    if (library != null) return library;
+    final source = sourceOfGenerated(canonicalize(uri));
+    return source == null ? null : _load(source);
+  }
+
+  /// The source of the generated library [uri] (canonical), or null when
+  /// [uri] is not one.
+  static Uri? sourceOfGenerated(Uri uri) {
+    const extension = '.ngx.dart';
+    if (!uri.path.endsWith(extension)) return null;
+    return uri.replace(path: '${uri.path.substring(0, uri.path.length - extension.length)}.dart');
+  }
+
+  LibraryNode? _load(Uri uri) {
     if (uri.scheme == 'dart') return null;
     final canonical = canonicalize(uri);
     if (_libraries.containsKey(canonical)) return _libraries[canonical];
@@ -246,6 +264,11 @@ class Program {
       for (final t in partDirectiveTargets(lib)) {
         (partOwners[t] ??= []).add(lib.uri);
       }
+    }
+    // A missing generated library stands for its source (see [load]).
+    for (final missing in missingLibraries) {
+      final source = sourceOfGenerated(missing);
+      if (source != null) (dependents[source] ??= []).add(missing);
     }
     return _LoadedLibraryGraph(this, dependents, partOwners);
   }

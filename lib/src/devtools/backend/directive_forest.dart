@@ -7,6 +7,8 @@
 import '../../core/debug/debug.dart';
 import '../../core/di/injector.dart' show Injector;
 import '../protocol/messages.dart' as p;
+import 'config.dart';
+import 'state_serializer.dart' show serializeValue;
 
 class DirectiveInstanceType {
   const DirectiveInstanceType(this.instance, this.name);
@@ -44,8 +46,9 @@ class ComponentTreeNode {
   final Object? nativeElement;
   final p.Json? hydration;
 
-  /// Control-flow block instance (`@for`/`@defer`); null for elements.
-  final Object? controlFlowBlock;
+  /// The `@for` or `@defer` block (Angular's `ControlFlowBlock`); null for
+  /// elements.
+  final p.Json? controlFlowBlock;
   final bool isStatic;
   final Injector? injector;
 
@@ -79,8 +82,9 @@ List<Object> getRootElements() {
 /// Builds the directive forest (Angular's `buildDirectiveForest`).
 List<ComponentTreeNode> buildDirectiveForest({bool Function(Object element)? isCustomElement}) {
   final result = <ComponentTreeNode>[];
-  for (final root in getRootElements()) {
-    _extractViewTree(root, result, isCustomElement ?? (_) => false);
+  final roots = getRootElements();
+  for (var i = 0; i < roots.length; i++) {
+    _TreeExtraction(i, isCustomElement ?? (_) => false, _enabledBlocks(roots[i])).extract(roots[i], result);
   }
   return result;
 }
@@ -90,44 +94,160 @@ p.Json? _hydrationStatus(Object node) {
   if (adapter.nodeType(node) != 1) return null;
   final ngh = adapter.getAttribute(node, 'ngh');
   if (ngh != null && ngh.isNotEmpty) return {'status': 'dehydrated'};
-  // TODO(ngx): 'hydrated' / 'skipped' / 'mismatched' need the hydration
-  // debug info (`__ngDebugHydrationInfo__`); ngx has no non-destructive
-  // hydration yet.
-  return null;
+  final info = debugContextOf(node)?.hydration;
+  if (info == null) return null;
+  return {
+    'status': info.status.name,
+    if (info.status == DebugHydrationStatus.mismatched) ...{
+      'expectedNodeDetails': info.expectedNodeDetails,
+      'actualNodeDetails': info.actualNodeDetails,
+    },
+  };
 }
 
-void _extractViewTree(Object domNode, List<ComponentTreeNode> result, bool Function(Object) isCustomElement) {
-  final adapter = debugNodeAdapter;
-  if (!adapter.isNode(domNode)) return;
-  // TODO(ngx): group `@for` / `@defer` blocks into control-flow nodes once
-  // `ɵgetControlFlowBlocks` has compiler-emitted block metadata.
-  final isElement = adapter.nodeType(domNode) == 1;
-  final directives = getDirectives(domNode);
-  if (directives.isEmpty && !isElement) return;
-  final node = ComponentTreeNode(
-    directives: [for (final d in directives) DirectiveInstanceType(d, debugClassNameOf(d))],
-    tagName: adapter.nodeName(domNode).toLowerCase(),
-    nativeElement: domNode,
-    hydration: _hydrationStatus(domNode),
-  );
-  if (!isElement) {
-    result.add(node);
-    return;
+/// The control flow blocks under [root] shown in the tree (Angular's
+/// `blocksFilter`).
+List<ControlFlowBlock> _enabledBlocks(Object root) {
+  final config = getConfig();
+  final showFor = config[p.DevtoolsConfigKeys.forBlocks];
+  final showDefer = config[p.DevtoolsConfigKeys.deferBlocks];
+  if (!showFor && !showDefer) return const [];
+  return [
+    for (final block in getControlFlowBlocks(root))
+      if (block is DeferBlockData ? showDefer : showFor) block
+  ];
+}
+
+/// Port of `mapToDevtoolsControlFlowModel`.
+p.Json _blockToJson(ControlFlowBlock block, int index, int rootId) {
+  switch (block) {
+    case ForLoopBlockData():
+      return {
+        'id': 'forId-$rootId-$index',
+        'type': p.ControlFlowBlockType.forBlock.index,
+        'hasEmptyBlock': block.hasEmptyBlock,
+        'items': [for (final item in block.items) serializeValue(item, 5).toJson()],
+        'trackExpression': block.trackExpression,
+      };
+    case DeferBlockData():
+      final triggers = <String, List<String>>{'defer': [], 'hydrate': [], 'prefetch': []};
+      for (final trigger in block.triggers) {
+        final kind = trigger.startsWith('hydrate') ? 'hydrate' : trigger.startsWith('prefetch') ? 'prefetch' : 'defer';
+        triggers[kind]!.add(trigger);
+      }
+      return {
+        'id': 'deferId-$rootId-$index',
+        'type': p.ControlFlowBlockType.defer.index,
+        'state': block.state,
+        'renderedBlock': switch (block.state) {
+          'complete' => 'defer',
+          'initial' => null,
+          final state => state,
+        },
+        'triggers': triggers,
+        'blocks': {
+          'hasErrorBlock': block.hasErrorBlock,
+          'placeholderBlock': {
+            'exists': block.placeholderBlock.exists,
+            'minimumTime': block.placeholderBlock.minimumTime,
+          },
+          'loadingBlock': {
+            'exists': block.loadingBlock.exists,
+            'minimumTime': block.loadingBlock.minimumTime,
+            'afterTime': block.loadingBlock.afterTime,
+          },
+        },
+      };
   }
-  final isDehydrated = node.hydration?['status'] == 'dehydrated';
-  final component = getComponent(domNode);
-  if (component != null) {
-    node.component = ComponentInstanceType(
-      component,
-      getDirectiveMetadata(component)?.name ?? node.tagName!,
-      isElement: isCustomElement(domNode),
+}
+
+/// Extracts the tree of a root element (Angular's `extractViewTree`).
+class _TreeExtraction {
+  _TreeExtraction(this._rootId, this._isCustomElement, this._blocks);
+
+  final int _rootId;
+  final bool Function(Object) _isCustomElement;
+
+  /// The blocks, in the order the traversal meets them.
+  final List<ControlFlowBlock> _blocks;
+  int _currentBlock = 0;
+
+  /// The nodes already shown in a block.
+  final List<Object> _nodesToSkip = [];
+
+  final DebugNodeAdapter _adapter = debugNodeAdapter;
+
+  bool _skips(Object node) => _nodesToSkip.any((n) => _adapter.isSameNode(n, node));
+
+  void extract(Object domNode, List<ComponentTreeNode> result) {
+    if (!_adapter.isNode(domNode)) return;
+    if (_startsBlock(domNode)) {
+      _groupBlockChildren(result);
+      return;
+    }
+    _extractNode(domNode, result);
+  }
+
+  /// Whether [node] is the first node of the current block, or its host when
+  /// it renders nothing.
+  bool _startsBlock(Object node) {
+    if (_currentBlock >= _blocks.length) return false;
+    final block = _blocks[_currentBlock];
+    return _adapter.isSameNode(node, block.hostNode) ||
+        block.rootNodes.isNotEmpty && _adapter.isSameNode(node, block.rootNodes.first);
+  }
+
+  void _groupBlockChildren(List<ComponentTreeNode> result) {
+    final block = _blocks[_currentBlock++];
+    // The nested blocks advance it.
+    final index = _currentBlock;
+    final children = <ComponentTreeNode>[];
+    for (final child in block.rootNodes) {
+      if (!_skips(child)) extract(child, children);
+    }
+    if (children.isEmpty && block.rootNodes.isNotEmpty) {
+      children.add(ComponentTreeNode(tagName: '<html_content>', isStatic: true));
+    }
+    _nodesToSkip.addAll(block.rootNodes);
+    result.add(ComponentTreeNode(
+      children: children,
+      directives: const [],
+      tagName: block is DeferBlockData ? '@defer' : '@for',
+      controlFlowBlock: _blockToJson(block, index, _rootId),
+    ));
+  }
+
+
+  void _extractNode(Object domNode, List<ComponentTreeNode> result) {
+    final adapter = _adapter;
+    final isElement = adapter.nodeType(domNode) == 1;
+    final directives = getDirectives(domNode);
+    if (directives.isEmpty && !isElement) return;
+    final node = ComponentTreeNode(
+      directives: [for (final d in directives) DirectiveInstanceType(d, debugClassNameOf(d))],
+      tagName: adapter.nodeName(domNode).toLowerCase(),
+      nativeElement: domNode,
+      hydration: _hydrationStatus(domNode),
     );
-  }
-  final displayable = component != null || directives.isNotEmpty || isDehydrated;
-  if (displayable) result.add(node);
-  final childrenResult = displayable ? node.children : result;
-  for (final child in adapter.childNodes(domNode)) {
-    _extractViewTree(child, childrenResult, isCustomElement);
+    if (!isElement) {
+      result.add(node);
+      return;
+    }
+    final isDehydrated = node.hydration?['status'] == 'dehydrated';
+    final component = getComponent(domNode);
+    if (component != null) {
+      node.component = ComponentInstanceType(
+        component,
+        getDirectiveMetadata(component)?.name ?? node.tagName!,
+        isElement: _isCustomElement(domNode),
+      );
+    }
+    final displayable = component != null || directives.isNotEmpty || isDehydrated;
+    if (displayable) result.add(node);
+    final childrenResult = displayable ? node.children : result;
+    for (final child in adapter.childNodes(domNode)) {
+      if (!_skips(child)) extract(child, childrenResult);
+    }
   }
 }
 

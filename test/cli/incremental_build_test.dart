@@ -187,6 +187,37 @@ void main() {
     expect(otherCodes(fixed), isEmpty);
   });
 
+  group('a component imported through a generated library', () {
+    const importer = """
+import 'package:ngx_next/core.dart';
+import 'leaf.ngx.dart';
+
+@Component(selector: 'app-via', imports: [LeafComponent], template: '<app-leaf></app-leaf>')
+class ViaComponent {}
+""";
+
+    test('is found before the library is generated', () {
+      File(path('lib/via.dart')).writeAsStringSync(importer);
+      File(path('lib/waiting.dart')).deleteSync();
+      expect(File(path('lib/leaf.ngx.dart')).existsSync(), isFalse);
+      final stats = builder.build();
+      expect(stats.errors, 0, reason: '${stats.diagnostics}');
+      fullBuildOutputs();
+    });
+
+    test('is compiled again when the source changes', () {
+      File(path('lib/via.dart')).writeAsStringSync(importer);
+      builder.build();
+      edit('lib/leaf.dart', (s) => s.replaceFirst("selector: 'app-leaf'", "selector: 'app-leaf-2'"));
+      final stats = builder.build(changedPaths: {path('lib/leaf.dart')});
+      expect(names(stats.recompiledPaths), containsAll(['leaf.dart', 'via.dart']));
+      expect([
+        for (final d in stats.diagnostics)
+          if (d.library.uri.path.endsWith('via.dart')) d.code
+      ], ['NG8001', 'NG8113']);
+    });
+  });
+
   test('deleting a source removes its generated library', () {
     builder.build();
     expect(File(path('lib/other.ngx.dart')).existsSync(), isTrue);

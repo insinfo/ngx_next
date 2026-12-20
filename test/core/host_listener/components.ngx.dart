@@ -149,7 +149,7 @@ final class _HostListenerAppView extends ngx.ComponentView<HostListenerApp> {
     _dr11 = addDirectiveRef(_d10, e8, HostTrueNgDef);
     final e12 = appendElementWithAttributes(nr, host, 'form', const ['id', 'ng-form']);
     _i14 = ngx.NodeInjector(injector, e12, renderer: r, view: this, providers: _np13)..attributes = const {'id': 'ng-form'};
-    addCleanup(_i14.destroy);
+    addProviderHooks(_i14);
     _i14.registerDirectiveFactory(_ngx0.NgNoValidate, _ngx0.NgNoValidateNgDef.factory, _ngx0.NgNoValidateNgDef);
     _i14.registerDirectiveFactory(_ngx8.NgControlStatusGroup, _ngx8.NgControlStatusGroupNgDef.factory, _ngx8.NgControlStatusGroupNgDef);
     _i14.registerDirectiveFactory(_ngx12.NgForm, _ngx12.NgFormNgDef.factory, _ngx12.NgFormNgDef);
@@ -163,7 +163,7 @@ final class _HostListenerAppView extends ngx.ComponentView<HostListenerApp> {
     addCleanup(() { sub21.cancel(); });
     final e22 = appendElementWithAttributes(nr, host, 'form', const ['id', 'group-form']);
     _i24 = ngx.NodeInjector(injector, e22, renderer: r, view: this, providers: _np23)..attributes = const {'id': 'group-form'};
-    addCleanup(_i24.destroy);
+    addProviderHooks(_i24);
     _i24.registerDirectiveFactory(_ngx0.NgNoValidate, _ngx0.NgNoValidateNgDef.factory, _ngx0.NgNoValidateNgDef);
     _i24.registerDirectiveFactory(_ngx8.NgControlStatusGroup, _ngx8.NgControlStatusGroupNgDef.factory, _ngx8.NgControlStatusGroupNgDef);
     _i24.registerDirectiveFactory(_ngx14.FormGroupDirective, _ngx14.FormGroupDirectiveNgDef.factory, _ngx14.FormGroupDirectiveNgDef);

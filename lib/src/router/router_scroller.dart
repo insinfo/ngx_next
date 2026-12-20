@@ -11,7 +11,11 @@ class RouterScroller implements OnDestroy {
   /// Creates the scroller in an injection context.
   RouterScroller([InMemoryScrollingOptions options = const InMemoryScrollingOptions()])
       : _scrollPositionRestoration = options.scrollPositionRestoration ?? ScrollPositionRestoration.disabled,
-        _anchorScrolling = options.anchorScrolling ?? AnchorScrolling.disabled;
+        _anchorScrolling = options.anchorScrolling ?? AnchorScrolling.disabled {
+    if (_isHydrating) {
+      inject<ApplicationRef>(ApplicationRef).whenStable().then((_) => _isHydrating = false);
+    }
+  }
 
   final ScrollPositionRestoration _scrollPositionRestoration;
   final AnchorScrolling _anchorScrolling;
@@ -24,9 +28,9 @@ class RouterScroller implements OnDestroy {
   int _restoredId = 0;
   final Map<int, List<num>> _store = <int, List<num>>{};
 
-  // TODO(hydration): Angular skips scroll events while hydrating
-  // (`IS_HYDRATION_DOM_REUSE_ENABLED`); ngx_next has no hydration yet.
-  final bool _isHydrating = false;
+  /// No scroll event is emitted until the hydrated application is stable:
+  /// the user may have scrolled the server-rendered page already.
+  bool _isHydrating = inject<bool?>(IS_HYDRATION_DOM_REUSE_ENABLED, optional: true) ?? false;
 
   final UrlSerializer _urlSerializer = inject<UrlSerializer>(UrlSerializer);
 

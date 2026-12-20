@@ -6,10 +6,13 @@
 library;
 
 export 'class_debug_info.dart';
+export 'control_flow.dart';
 export 'debug_node.dart';
 export 'debug_registry.dart'
     show
         DebugElementContext,
+        DebugHydrationInfo,
+        DebugHydrationStatus,
         DebugListener,
         debugNodeAdapter,
         debugContextOf,

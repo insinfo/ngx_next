@@ -215,7 +215,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     addCleanup(_vq1.destroy);
     final e4 = appendElementWithAttributes(nr, host, 'form', const ['novalidate', '']);
     _i6 = ngx.NodeInjector(injector, e4, renderer: r, view: this, providers: _np5)..attributes = const {'novalidate': ''};
-    addCleanup(_i6.destroy);
+    addProviderHooks(_i6);
     _d7 = _i6.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr8 = addDirectiveRef(_d7, e4, _ngx5.NgFormNgDef);
     _r2 = _d7;
@@ -224,7 +224,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     addCleanup(() { sub9.cancel(); });
     final e10 = appendElementWithAttributes(nr, e4, 'input', const ['ngControl', 'name', 'id', 'name', 'name', 'name', 'required', '']);
     _i12 = ngx.NodeInjector(_i6, e10, renderer: r, view: this, providers: _np11)..attributes = const {'ngControl': 'name', 'id': 'name', 'name': 'name', 'required': ''};
-    addCleanup(_i12.destroy);
+    addProviderHooks(_i12);
     _i12.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i12.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i12.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
@@ -256,7 +256,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _d34;
     final e37 = appendElementWithAttributes(nr, e4, 'input', const ['type', 'number', 'ngControl', 'age', 'id', 'age']);
     _i39 = ngx.NodeInjector(_i6, e37, renderer: r, view: this, providers: _np38)..attributes = const {'type': 'number', 'ngControl': 'age', 'id': 'age'};
-    addCleanup(_i39.destroy);
+    addProviderHooks(_i39);
     _i39.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i39.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i39.registerDirectiveFactory(_ngx9.NumberValueAccessor, _ngx9.NumberValueAccessorNgDef.factory, _ngx9.NumberValueAccessorNgDef);
@@ -277,7 +277,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     addCleanup(() { sub52.cancel(); });
     final e53 = appendElementWithAttributes(nr, e4, 'select', const ['ngControl', 'kind']);
     _i55 = ngx.NodeInjector(_i6, e53, renderer: r, view: this, providers: _np54)..attributes = const {'ngControl': 'kind'};
-    addCleanup(_i55.destroy);
+    addProviderHooks(_i55);
     _i55.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i55.registerDirectiveFactory(_ngx7.SelectControlValueAccessor, _ngx7.SelectControlValueAccessorNgDef.factory, _ngx7.SelectControlValueAccessorNgDef);
     _d56 = _i55.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
@@ -301,7 +301,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _dr69 = addDirectiveRef(_d68, a63, _ngx13.NgForOfNgDef);
     final e72 = appendElementWithAttributes(nr, e4, 'input', const ['type', 'checkbox', 'ngControl', 'active', 'id', 'active']);
     _i74 = ngx.NodeInjector(_i6, e72, renderer: r, view: this, providers: _np73)..attributes = const {'type': 'checkbox', 'ngControl': 'active', 'id': 'active'};
-    addCleanup(_i74.destroy);
+    addProviderHooks(_i74);
     _i74.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i74.registerDirectiveFactory(_ngx10.CheckboxControlValueAccessor, _ngx10.CheckboxControlValueAccessorNgDef.factory, _ngx10.CheckboxControlValueAccessorNgDef);
     _d75 = _i74.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
@@ -314,7 +314,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     addCleanup(() { sub81.cancel(); });
     final e82 = appendElementWithAttributes(nr, e4, 'input', const ['type', 'radio', 'name', 'sex', 'ngControl', 'female', 'id', 'female', 'value', 'F']);
     _i84 = ngx.NodeInjector(_i6, e82, renderer: r, view: this, providers: _np83)..attributes = const {'type': 'radio', 'name': 'sex', 'ngControl': 'female', 'id': 'female', 'value': 'F'};
-    addCleanup(_i84.destroy);
+    addProviderHooks(_i84);
     _i84.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i84.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i84.registerDirectiveFactory(_ngx11.RadioControlValueAccessor, _ngx11.RadioControlValueAccessorNgDef.factory, _ngx11.RadioControlValueAccessorNgDef);
@@ -332,7 +332,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     addCleanup(() { sub93.cancel(); });
     final e94 = appendElementWithAttributes(nr, e4, 'input', const ['type', 'radio', 'name', 'sex', 'ngControl', 'male', 'id', 'male', 'value', 'M']);
     _i96 = ngx.NodeInjector(_i6, e94, renderer: r, view: this, providers: _np95)..attributes = const {'type': 'radio', 'name': 'sex', 'ngControl': 'male', 'id': 'male', 'value': 'M'};
-    addCleanup(_i96.destroy);
+    addProviderHooks(_i96);
     _i96.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i96.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i96.registerDirectiveFactory(_ngx11.RadioControlValueAccessor, _ngx11.RadioControlValueAccessorNgDef.factory, _ngx11.RadioControlValueAccessorNgDef);
@@ -350,7 +350,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     addCleanup(() { sub105.cancel(); });
     final e106 = appendElementWithAttributes(nr, e4, 'input', const ['ngControl', 'document', 'id', 'document', 'cpf', '']);
     _i108 = ngx.NodeInjector(_i6, e106, renderer: r, view: this, providers: _np107)..attributes = const {'ngControl': 'document', 'id': 'document', 'cpf': ''};
-    addCleanup(_i108.destroy);
+    addProviderHooks(_i108);
     _i108.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i108.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i108.registerDirectiveFactory(CpfValidator, CpfValidatorNgDef.factory, CpfValidatorNgDef);
@@ -646,7 +646,7 @@ final class _StandaloneNgModelComponentView extends ngx.ComponentView<Standalone
     addCleanup(_vq0.destroy);
     final e2 = appendElement(nr, host, 'input');
     _i4 = ngx.NodeInjector(injector, e2, renderer: r, view: this, providers: _np3);
-    addCleanup(_i4.destroy);
+    addProviderHooks(_i4);
     _i4.registerDirectiveFactory(_ngx3.NgModel, _ngx3.NgModelNgDef.factory, _ngx3.NgModelNgDef);
     _i4.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d5 = _i4.directive<_ngx3.NgModel>(_ngx3.NgModel);
@@ -741,14 +741,14 @@ final class _FormModelComponentView extends ngx.ComponentView<FormModelComponent
     final host = hostElement;
     final e0 = appendElement(nr, host, 'form');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx4.NgFormModel, _ngx4.NgFormModelNgDef);
     _dr4 = addDirectiveRef(_d3, e0, _ngx4.NgFormModelNgDef);
     final sub7 = _d3.ngSubmit.listen(outputListener(e0, 'ngSubmit', ($event) { ctx.submitted = (ctx.submitted + 1); }));
     addCleanup(() { sub7.cancel(); });
     final e8 = appendElementWithAttributes(nr, e0, 'input', const ['ngControl', 'email', 'id', 'email']);
     _i10 = ngx.NodeInjector(_i2, e8, renderer: r, view: this, providers: _np9)..attributes = const {'ngControl': 'email', 'id': 'email'};
-    addCleanup(_i10.destroy);
+    addProviderHooks(_i10);
     _i10.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i10.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d11 = _i10.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
@@ -759,14 +759,14 @@ final class _FormModelComponentView extends ngx.ComponentView<FormModelComponent
     _dr12.recordChange('name', null, 'email');
     final e15 = appendElementWithAttributes(nr, e0, 'div', const ['ngControlGroup', 'address']);
     _i17 = ngx.NodeInjector(_i2, e15, renderer: r, view: this, providers: _np16)..attributes = const {'ngControlGroup': 'address'};
-    addCleanup(_i17.destroy);
+    addProviderHooks(_i17);
     _d18 = _i17.createDirective(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef);
     _dr19 = addDirectiveRef(_d18, e15, _ngx1.NgControlGroupNgDef);
     _d18.name = 'address';
     _dr19.recordChange('name', null, 'address');
     final e20 = appendElementWithAttributes(nr, e15, 'input', const ['ngControl', 'street', 'id', 'street']);
     _i22 = ngx.NodeInjector(_i17, e20, renderer: r, view: this, providers: _np21)..attributes = const {'ngControl': 'street', 'id': 'street'};
-    addCleanup(_i22.destroy);
+    addProviderHooks(_i22);
     _i22.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i22.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d23 = _i22.directive<_ngx0.NgControlName>(_ngx0.NgControlName);

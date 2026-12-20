@@ -683,11 +683,7 @@ class _NotifyingScheduler extends ZonelessScheduler {
 }
 
 /// Root-effect scheduler of one application: effects are flushed as part of
-/// `ApplicationRef.tick` (Angular's `ZoneAwareEffectScheduler` without zones).
-// TODO(zone): Angular queues root effects per zone (the zone current when
-// the effect was created) and flushes each queue inside its zone; here they
-// run in the zone of the tick (the Angular zone for zone and scheduler
-// ticks, the caller's zone for a manual `tick()` from outside it).
+/// `ApplicationRef.tick` (Angular's `ZoneAwareEffectScheduler`).
 class _AppEffectScheduler extends QueueEffectScheduler {
   _AppEffectScheduler(this._app);
   final ApplicationRef Function() _app;

@@ -71,6 +71,29 @@ void main() {
           ['child of parent1', 'child of parent2', 'projected1', 'parent1', 'projected2', 'parent2']);
     });
 
+    test('runs for the views of containers and components in the order of the nodes', () {
+      expect(destroyOrder(4), ['child of first', 'in block', 'child of last', 'first', 'last']);
+    });
+
+    test('runs for the providers of an element before its content', () {
+      expect(destroyOrder(5), [
+        'service',
+        'content',
+        'provider component',
+        'service',
+        'other service',
+        'inner',
+        'services directive',
+      ]);
+    });
+
+    test('runs for the providers of a component created outside a template before it', () {
+      final fixture = TestBed.createComponent(DestroyProviderNgDef)..detectChanges();
+      destroyed.clear();
+      fixture.destroy();
+      expect(destroyed, ['service', 'provider component']);
+    });
+
     test('runs for the content of an element before its directives', () {
       expect(destroyOrder(3), [
         'child of plain',

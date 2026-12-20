@@ -104,7 +104,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     addCleanup(_vq2.destroy);
     final e5 = appendElement(nr, host, 'div');
     _i7 = ngx.NodeInjector(injector, e5, renderer: r, view: this, providers: _np6);
-    addCleanup(_i7.destroy);
+    addProviderHooks(_i7);
     _d8 = _i7.createDirective(_ngx4.NgFormModel, _ngx4.NgFormModelNgDef);
     _dr9 = addDirectiveRef(_d8, e5, _ngx4.NgFormModelNgDef);
     _r3 = _d8;
@@ -121,7 +121,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     _d17;
     final e20 = appendElementWithAttributes(nr, e5, 'div', const ['matchingPasswords', '']);
     _i22 = ngx.NodeInjector(_i7, e20, renderer: r, view: this, providers: _np21)..attributes = const {'matchingPasswords': ''};
-    addCleanup(_i22.destroy);
+    addProviderHooks(_i22);
     _i22.registerDirectiveFactory(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef.factory, _ngx1.NgControlGroupNgDef);
     _i22.registerDirectiveFactory(MatchingPasswordsValidator, MatchingPasswordsValidatorNgDef.factory, MatchingPasswordsValidatorNgDef);
     _d23 = _i22.directive<_ngx1.NgControlGroup>(_ngx1.NgControlGroup);
@@ -205,7 +205,7 @@ final class _NgFormModelTestTemplate0 extends ngx.TemplateView<_NgFormModelTestV
     root(e1);
     final e2 = appendElementWithAttributes(nr, e1, 'input', const ['required', '', 'dummy', '']);
     _i4 = ngx.NodeInjector(injector, e2, renderer: r, view: this, providers: _np3)..attributes = const {'required': '', 'dummy': ''};
-    addCleanup(_i4.destroy);
+    addProviderHooks(_i4);
     _i4.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i4.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i4.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);

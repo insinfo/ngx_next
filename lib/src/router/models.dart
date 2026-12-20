@@ -312,8 +312,6 @@ class Route {
   /// children.
   final List<Object>? providers;
 
-  // TODO(router): `Route.resources` / `withRouterResources()` need the core
-  // Resource API (`resource()`), which ngx_next does not have yet.
   // TODO(router): `Route.loadConfig` (Angular-internal lazy route config,
   // with deferred route injectors) is not ported.
 

@@ -256,6 +256,7 @@ class DomRenderer extends Renderer {
 
   @override
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) {
+    callback = _factory.traceListener(target, eventName, callback);
     final removeFromPlugin = _factory.listenWithPlugin(target, eventName, callback, options);
     if (removeFromPlugin != null) return removeFromPlugin;
     final web.EventTarget t = target is String

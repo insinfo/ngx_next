@@ -70,9 +70,47 @@ class DestroyDir implements OnDestroy {
 )
 class DestroyPlain {}
 
+class DestroyService implements OnDestroy {
+  @override
+  void ngOnDestroy() => destroyed.add('service');
+}
+
+class OtherDestroyService implements OnDestroy {
+  @override
+  void ngOnDestroy() => destroyed.add('other service');
+}
+
+/// Creates its services in the reverse order of their declaration.
+@Directive(
+  selector: '[destroyServices]',
+  providers: [
+    ClassProvider(DestroyService, DestroyService.new),
+    ClassProvider(OtherDestroyService, OtherDestroyService.new),
+  ],
+)
+class DestroyServices implements OnDestroy {
+  final other = inject<OtherDestroyService>(OtherDestroyService);
+  final service = inject<DestroyService>(DestroyService);
+
+  @override
+  void ngOnDestroy() => destroyed.add('services directive');
+}
+
+@Component(
+  selector: 'destroy-provider',
+  providers: [ClassProvider(DestroyService, DestroyService.new)],
+  template: '<ng-content />',
+)
+class DestroyProvider implements OnDestroy {
+  final service = inject<DestroyService>(DestroyService);
+
+  @override
+  void ngOnDestroy() => destroyed.add('provider component');
+}
+
 @Component(
   selector: 'destroy-order',
-  imports: [DestroyChild, DestroyDir, DestroyParent, DestroyPlain],
+  imports: [DestroyChild, DestroyDir, DestroyParent, DestroyPlain, DestroyProvider, DestroyServices],
   template: '''
 @if (show() == 1) {
   <div>
@@ -87,6 +125,15 @@ class DestroyPlain {}
   <p destroyDir="outer"><i destroyDir="inner"></i><destroy-child name="both" destroyDir="directive" /></p>
   <destroy-plain><b destroyDir="projected"></b></destroy-plain>
   <ng-container destroyDir="container"><u destroyDir="inside"></u></ng-container>
+}
+@if (show() == 4) {
+  <destroy-parent name="first" />
+  @if (true) { <destroy-child name="in block" /> }
+  <destroy-parent name="last" />
+}
+@if (show() == 5) {
+  <destroy-provider><b destroyDir="content"></b></destroy-provider>
+  <p destroyServices><i destroyDir="inner"></i></p>
 }
 ''',
 )

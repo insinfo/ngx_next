@@ -1,7 +1,7 @@
 /// Root effects: port of `render3/reactivity/effect.ts` (root-effect part)
 /// and `render3/reactivity/root_effect_scheduler.ts`.
 ///
-/// Differences from Angular (no DI / zones in this layer):
+/// Differences from Angular (no DI in this layer):
 /// * Effects are scheduled through the replaceable [EffectScheduler.instance]
 ///   (Angular injects `EffectScheduler` and notifies the
 ///   `ChangeDetectionScheduler`). The default [MicrotaskEffectScheduler]
@@ -38,6 +38,9 @@ abstract class SchedulableEffect {
 
   /// Whether the effect needs to run.
   bool get dirty;
+
+  /// The zone the effect was created in, in which it runs.
+  Zone get zone;
 }
 
 /// Registers [callback] to run when the current owner (component, injector,
@@ -96,8 +99,11 @@ abstract class EffectScheduler {
   void remove(SchedulableEffect e);
 }
 
-/// Port of Angular's `ZoneAwareEffectScheduler` without zones: effects are
-/// kept in a FIFO queue and [flush] runs dirty ones until none are left.
+/// Port of Angular's `ZoneAwareEffectScheduler`: effects are kept in a FIFO
+/// queue and [flush] runs dirty ones until none are left, each in the zone it
+/// was created in ([SchedulableEffect.zone]). Angular keeps a queue per zone,
+/// without an order between zones; one queue preserves it, and consecutive
+/// effects of a zone share one entry into it.
 ///
 /// Errors thrown by an effect are passed to [onError] (default:
 /// `Zone.current.handleUncaughtError`) and do not prevent the remaining
@@ -152,20 +158,41 @@ class QueueEffectScheduler implements EffectScheduler {
     // iteration tolerates that, Dart's does not). Removed effects are skipped
     // and effects added during the pass are picked up by the next pass.
     final snapshot = _queue.toList(growable: false);
-    for (var i = 0; i < snapshot.length; i++) {
-      final handle = snapshot[i];
-      if (!handle.dirty || !_queue.contains(handle)) continue;
-      _dirtyEffectCount--;
-      ranOneEffect = true;
-      try {
-        handle.run();
-      } catch (e, st) {
-        final handler = onError;
-        if (handler != null) {
-          handler(e, st);
-        } else {
-          Zone.current.handleUncaughtError(e, st);
+    var i = 0;
+
+    // Runs the effects from [i] up to the first one of another zone.
+    void runEffectsOf(Zone zone) {
+      for (; i < snapshot.length; i++) {
+        final handle = snapshot[i];
+        if (!handle.dirty || !_queue.contains(handle)) continue;
+        if (!identical(handle.zone, zone)) return;
+        _dirtyEffectCount--;
+        ranOneEffect = true;
+        try {
+          handle.run();
+        } catch (e, st) {
+          final handler = onError;
+          if (handler != null) {
+            handler(e, st);
+          } else {
+            Zone.current.handleUncaughtError(e, st);
+          }
         }
+      }
+    }
+
+    runEffectsOf(Zone.current);
+    while (i < snapshot.length) {
+      final handle = snapshot[i];
+      if (!handle.dirty || !_queue.contains(handle)) {
+        i++;
+        continue;
+      }
+      final zone = handle.zone;
+      if (identical(zone, Zone.current)) {
+        runEffectsOf(zone);
+      } else {
+        zone.run(() => runEffectsOf(zone));
       }
     }
     return ranOneEffect;
@@ -265,6 +292,9 @@ final class ViewEffectNode extends BaseEffectNode with _EffectCleanups implement
   /// Called once when the effect is destroyed, to detach it from its view.
   final void Function(ViewEffectNode node) onDestroy;
 
+  @override
+  final Zone zone = Zone.current;
+
   List<void Function()>? onDestroyFns;
   bool _destroyed = false;
 
@@ -346,6 +376,10 @@ final class _RootEffectNode extends BaseEffectNode with _EffectCleanups implemen
   @override
   final void Function(EffectCleanupRegisterFn onCleanup) userFn;
   final EffectScheduler scheduler;
+
+  @override
+  final Zone zone = Zone.current;
+
   List<void Function()>? onDestroyFns;
 
   @override

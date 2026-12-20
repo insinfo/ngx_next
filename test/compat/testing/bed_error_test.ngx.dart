@@ -250,6 +250,7 @@ final class _CatchInChangeDetectionView extends ngx.ComponentView<CatchInChangeD
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
+      destroyContainers();
       _cmp1.componentView.destroyInternal();
       _cmp1.destroy();
     }

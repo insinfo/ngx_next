@@ -227,6 +227,29 @@ void main() {
     });
   });
 
+  group('zones', () {
+    test('effects run in the zone they were created in, in order', () {
+      final queue = QueueEffectScheduler();
+      EffectScheduler.instance = queue;
+      final s = signal(0);
+      final log = <String>[];
+      void create(String name) => effect((_) => log.add('$name ${s()} ${Zone.current[#name]}'));
+      final a = Zone.current.fork(zoneValues: {#name: 'a'});
+      final b = Zone.current.fork(zoneValues: {#name: 'b'});
+      create('1');
+      a.run(() => create('2'));
+      a.run(() => create('3'));
+      b.run(() => create('4'));
+      create('5');
+      queue.flush();
+      expect(log, ['1 0 null', '2 0 a', '3 0 a', '4 0 b', '5 0 null']);
+      log.clear();
+      s.set(1);
+      b.run(queue.flush);
+      expect(log, ['1 1 null', '2 1 a', '3 1 a', '4 1 b', '5 1 null']);
+    });
+  });
+
   group('MicrotaskEffectScheduler', () {
     test('flushes dirty effects in a microtask, batching writes', () async {
       final micro = MicrotaskEffectScheduler();

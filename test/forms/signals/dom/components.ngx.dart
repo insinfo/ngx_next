@@ -101,7 +101,7 @@ final class _HiddenSelectIf0 extends ngx.EmbeddedView<_HiddenSelectView> {
     final e0 = appendElement(nr, null, 'select');
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<select>');
     _d3.ngControlCreate(_ch4);
@@ -187,7 +187,7 @@ final class _HiddenSelectIf2 extends ngx.EmbeddedView<_HiddenSelectView> {
     final e0 = appendElement(nr, null, 'select');
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<select>');
     _d3.ngControlCreate(_ch4);
@@ -283,7 +283,7 @@ final class _OptionsSelectView extends ngx.ComponentView<OptionsSelect> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'select');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<select>');
     _d3.ngControlCreate(_ch4);
@@ -377,7 +377,7 @@ final class _LabelSelectView extends ngx.ComponentView<LabelSelect> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'select');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<select>');
     _d3.ngControlCreate(_ch4);
@@ -443,7 +443,7 @@ final class _ValueSelectView extends ngx.ComponentView<ValueSelect> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'select');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<select>');
     _d3.ngControlCreate(_ch4);
@@ -511,7 +511,7 @@ final class _DateInputView extends ngx.ComponentView<DateInput> {
     final host = hostElement;
     final e0 = appendElementWithAttributes(nr, host, 'input', const ['type', 'date']);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'type': 'date'};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<input>');
     _d3.ngControlCreate(_ch4);
@@ -564,7 +564,7 @@ final class _ShadowInputView extends ngx.ComponentView<ShadowInput> {
     final host = hostElement;
     final e0 = appendElementWithAttributes(nr, host, 'input', const ['type', 'date']);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'type': 'date'};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<input>');
     _d3.ngControlCreate(_ch4);
@@ -624,7 +624,7 @@ final class _FocusOrderView extends ngx.ComponentView<FocusOrder> {
     addContainer(_c1 = ngx.ConditionalContainer(this, a0, _if2));
     final e4 = appendElementWithAttributes(nr, host, 'input', const ['id', 'input2']);
     _i6 = ngx.NodeInjector(injector, e4, renderer: r, view: this, providers: _np5)..attributes = const {'id': 'input2'};
-    addCleanup(_i6.destroy);
+    addProviderHooks(_i6);
     _d7 = _i6.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch8 = ngx.ElementControlHost(this, e4, descriptor: '<input>');
     _d7.ngControlCreate(_ch8);
@@ -668,7 +668,7 @@ final class _FocusOrderIf0 extends ngx.EmbeddedView<_FocusOrderView> {
     final e0 = appendElementWithAttributes(nr, null, 'input', const ['id', 'input1']);
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'id': 'input1'};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<input>');
     _d3.ngControlCreate(_ch4);
@@ -734,13 +734,13 @@ final class _ErrorOrderView extends ngx.ComponentView<ErrorOrder> {
     addContainer(_c1 = ngx.ConditionalContainer(this, a0, _if2));
     final e4 = appendElement(nr, host, 'input');
     _i6 = ngx.NodeInjector(injector, e4, renderer: r, view: this, providers: _np5);
-    addCleanup(_i6.destroy);
+    addProviderHooks(_i6);
     _d7 = _i6.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch8 = ngx.ElementControlHost(this, e4, descriptor: '<input>');
     _d7.ngControlCreate(_ch8);
     final e11 = appendElement(nr, host, 'input');
     _i13 = ngx.NodeInjector(injector, e11, renderer: r, view: this, providers: _np12);
-    addCleanup(_i13.destroy);
+    addProviderHooks(_i13);
     _d14 = _i13.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch15 = ngx.ElementControlHost(this, e11, descriptor: '<input>');
     _d14.ngControlCreate(_ch15);
@@ -790,7 +790,7 @@ final class _ErrorOrderIf0 extends ngx.EmbeddedView<_ErrorOrderView> {
     final e0 = appendElement(nr, null, 'input');
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<input>');
     _d3.ngControlCreate(_ch4);
@@ -844,7 +844,7 @@ final class _RenderedHiddenView extends ngx.ComponentView<RenderedHidden> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'input');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<input>');
     _d3.ngControlCreate(_ch4);
@@ -897,7 +897,7 @@ final class _NullTextView extends ngx.ComponentView<NullText> {
     final host = hostElement;
     final e0 = appendElement(nr, host, 'input');
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<input>');
     _d3.ngControlCreate(_ch4);

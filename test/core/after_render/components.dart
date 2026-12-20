@@ -194,3 +194,32 @@ class InnerEffectCmp {
     }).write((value, _) => log.add('inner write: ${value()}')));
   }
 }
+
+// ----- tracing_spec.ts -----
+
+@Component(template: '<button (click)="noop()"></button> <span (mousedown)="noop()"></span>')
+class TracedListenersCmp {
+  void noop() {}
+}
+
+@Component(selector: 'traced-grandchild', template: 'hello')
+class TracedGrandChild {}
+
+@Component(selector: 'traced-extra', template: 'extra')
+class TracedExtra {}
+
+@Component(selector: 'traced-child', template: '<traced-grandchild/>', imports: [TracedGrandChild])
+class TracedChild {}
+
+@Component(
+  template: '''
+<traced-child />
+<traced-child />
+@if (showExtra()) {
+  <traced-extra />
+}''',
+  imports: [TracedChild, TracedExtra],
+)
+class TracedApp {
+  final showExtra = signal(false);
+}

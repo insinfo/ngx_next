@@ -116,6 +116,10 @@ final class NodeProviders {
   /// provider. Read by the dev-mode injector profiler.
   final List<(Object provider, bool isViewProvider)> declared = [];
 
+  /// Whether any provider is a class, whose instance may have an
+  /// `ngOnDestroy`.
+  bool hasDestroyHooks = false;
+
   int get length => tokens.length;
   bool get isEmpty => tokens.isEmpty;
 
@@ -190,6 +194,7 @@ final class NodeProviders {
             '@Injectable definition or a list of them.');
     }
     declared.add((provider, isViewProvider));
+    if (destroyHook) hasDestroyHooks = true;
 
     const begin = 0;
     final end = tokens.length;

@@ -7,6 +7,7 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import '../../../core/di/injector.dart';
+import '../../../core/tracing.dart' show TRACING_SERVICE, TracingService;
 import '../backend.dart';
 import '../body.dart';
 import '../body_parser.dart';
@@ -62,8 +63,7 @@ class HttpXhrBackend implements HttpBackend {
 
   final XhrFactory _xhrFactory;
 
-  // TODO(http): Angular wraps the XHR event listeners with core's optional
-  // `TracingService.propagate`; core has no `TracingService` yet.
+  final TracingService? _tracing = inject<TracingService?>(TRACING_SERVICE, optional: true);
 
   @override
   Stream<HttpEvent<Object?>> handle(HttpRequest<Object?> req) {
@@ -80,16 +80,17 @@ class HttpXhrBackend implements HttpBackend {
     if (ngDevModeEnabled) _validateXhrCompatibility(req);
 
     // Everything happens on subscription.
-    return Stream<HttpEvent<Object?>>.multi((controller) => _XhrRequest(_xhrFactory, req, controller).start());
+    return Stream<HttpEvent<Object?>>.multi((controller) => _XhrRequest(_xhrFactory, req, controller, _tracing).start());
   }
 }
 
 final class _XhrRequest {
-  _XhrRequest(this._factory, this.req, this.controller);
+  _XhrRequest(this._factory, this.req, this.controller, this._tracing);
 
   final XhrFactory _factory;
   final HttpRequest<Object?> req;
   final MultiStreamController<HttpEvent<Object?>> controller;
+  final TracingService? _tracing;
   late final web.XMLHttpRequest xhr;
   HttpHeaderResponse? _headerResponse;
   bool _sentHeaders = false;
@@ -98,11 +99,18 @@ final class _XhrRequest {
   late final bool _reportUploadProgress = req.reportProgress || req.reportUploadProgress;
   late final bool _reportDownloadProgress = req.reportProgress || req.reportDownloadProgress;
 
-  late final JSFunction _onLoad = ((web.Event _) => _handleLoad()).toJS;
-  late final JSFunction _onError = ((web.Event e) => _handleError(e)).toJS;
-  late final JSFunction _onTimeout = ((web.Event e) => _handleTimeout(e)).toJS;
-  late final JSFunction _onDownProgress = ((web.ProgressEvent e) => _handleDownProgress(e)).toJS;
-  late final JSFunction _onUpProgress = ((web.ProgressEvent e) => _handleUpProgress(e)).toJS;
+  late final JSFunction _onLoad = _listener((_) => _handleLoad());
+  late final JSFunction _onError = _listener(_handleError);
+  late final JSFunction _onTimeout = _listener(_handleTimeout);
+  late final JSFunction _onDownProgress = _listener((e) => _handleDownProgress(e as web.ProgressEvent));
+  late final JSFunction _onUpProgress = _listener((e) => _handleUpProgress(e as web.ProgressEvent));
+
+  /// [handler] as a listener bound to the tracing context of the
+  /// subscription (Angular's `maybePropagateTrace`).
+  JSFunction _listener(void Function(web.Event event) handler) {
+    final traced = _tracing?.propagate<web.Event>(handler) ?? handler;
+    return ((web.Event e) => traced(e)).toJS;
+  }
 
   void start() {
     xhr = _factory.build();

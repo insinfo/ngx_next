@@ -90,7 +90,7 @@ final class _NgFormTestView extends ngx.ComponentView<NgFormTest> {
     addCleanup(_vq1.destroy);
     final e3 = appendElementWithAttributes(nr, host, 'div', const ['ngForm', '']);
     _i5 = ngx.NodeInjector(injector, e3, renderer: r, view: this, providers: _np4)..attributes = const {'ngForm': ''};
-    addCleanup(_i5.destroy);
+    addProviderHooks(_i5);
     _d6 = _i5.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr7 = addDirectiveRef(_d6, e3, _ngx5.NgFormNgDef);
     _r2 = _d6;
@@ -178,12 +178,12 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     final e2 = appendElement(nr, null, 'div');
     root(e2);
     _i4 = ngx.NodeInjector(injector, e2, renderer: r, view: this, providers: _np3);
-    addCleanup(_i4.destroy);
+    addProviderHooks(_i4);
     _d5 = _i4.createDirective(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx1.NgControlGroupNgDef);
     final e9 = appendElementWithAttributes(nr, e2, 'input', const ['required', '']);
     _i11 = ngx.NodeInjector(_i4, e9, renderer: r, view: this, providers: _np10)..attributes = const {'required': ''};
-    addCleanup(_i11.destroy);
+    addProviderHooks(_i11);
     _i11.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i11.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i11.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
@@ -197,7 +197,7 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     _d16.required = '';
     final e19 = appendElement(nr, e2, 'input');
     _i21 = ngx.NodeInjector(_i4, e19, renderer: r, view: this, providers: _np20);
-    addCleanup(_i21.destroy);
+    addProviderHooks(_i21);
     _i21.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i21.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d22 = _i21.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
@@ -303,7 +303,7 @@ final class _OnPushControlTestView extends ngx.ComponentView<OnPushControlTest> 
     final host = hostElement;
     final e2 = appendElement(nr, host, 'form');
     _i4 = ngx.NodeInjector(injector, e2, renderer: r, view: this, providers: _np3);
-    addCleanup(_i4.destroy);
+    addProviderHooks(_i4);
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     _r0 = _d5;
@@ -369,7 +369,7 @@ final class _OnPushControlTestTemplate0 extends ngx.TemplateView<_OnPushControlT
     final e0 = appendElementWithAttributes(nr, null, 'input', const ['ngControl', 'name', 'required', '']);
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'ngControl': 'name', 'required': ''};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _i2.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i2.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i2.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);
@@ -436,7 +436,7 @@ final class _OnPushControlGroupTestView extends ngx.ComponentView<OnPushControlG
     final host = hostElement;
     final e2 = appendElement(nr, host, 'form');
     _i4 = ngx.NodeInjector(injector, e2, renderer: r, view: this, providers: _np3);
-    addCleanup(_i4.destroy);
+    addProviderHooks(_i4);
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     _r0 = _d5;
@@ -506,14 +506,14 @@ final class _OnPushControlGroupTestTemplate0 extends ngx.TemplateView<_OnPushCon
     final e0 = appendElementWithAttributes(nr, null, 'div', const ['ngControlGroup', 'info']);
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'ngControlGroup': 'info'};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef);
     _dr4 = addDirectiveRef(_d3, e0, _ngx1.NgControlGroupNgDef);
     _d3.name = 'info';
     _dr4.recordChange('name', null, 'info');
     final e5 = appendElementWithAttributes(nr, e0, 'input', const ['ngControl', 'name', 'required', '']);
     _i7 = ngx.NodeInjector(_i2, e5, renderer: r, view: this, providers: _np6)..attributes = const {'ngControl': 'name', 'required': ''};
-    addCleanup(_i7.destroy);
+    addProviderHooks(_i7);
     _i7.registerDirectiveFactory(_ngx0.NgControlName, _ngx0.NgControlNameNgDef.factory, _ngx0.NgControlNameNgDef);
     _i7.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _i7.registerDirectiveFactory(_ngx12.RequiredValidator, _ngx12.RequiredValidatorNgDef.factory, _ngx12.RequiredValidatorNgDef);

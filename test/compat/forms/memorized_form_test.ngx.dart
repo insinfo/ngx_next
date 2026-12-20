@@ -85,7 +85,7 @@ final class _TestControlComponentView extends ngx.ComponentView<TestControlCompo
     addCleanup(_vq0.destroy);
     final e1 = appendElementWithAttributes(nr, host, 'div', const ['memorizedForm', '']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'memorizedForm': ''};
-    addCleanup(_i3.destroy);
+    addProviderHooks(_i3);
     _d4 = _i3.createDirective(_ngx0.MemorizedForm, _ngx0.MemorizedFormNgDef);
     _dr5 = addDirectiveRef(_d4, e1, _ngx0.MemorizedFormNgDef);
     final a6 = nr.createComment('');
@@ -162,7 +162,7 @@ final class _TestControlComponentTemplate0 extends ngx.TemplateView<_TestControl
     appendText(nr, e0, 'One: ');
     final e1 = appendElementWithAttributes(nr, e0, 'input', const ['ngControl', 'one']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'ngControl': 'one'};
-    addCleanup(_i3.destroy);
+    addProviderHooks(_i3);
     _i3.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i3.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d4 = _i3.directive<_ngx1.NgControlName>(_ngx1.NgControlName);
@@ -215,7 +215,7 @@ final class _TestControlComponentTemplate1 extends ngx.TemplateView<_TestControl
     appendText(nr, e0, 'Two: ');
     final e1 = appendElementWithAttributes(nr, e0, 'input', const ['ngControl', 'two']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'ngControl': 'two'};
-    addCleanup(_i3.destroy);
+    addProviderHooks(_i3);
     _i3.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i3.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d4 = _i3.directive<_ngx1.NgControlName>(_ngx1.NgControlName);
@@ -293,7 +293,7 @@ final class _TestGroupComponentView extends ngx.ComponentView<TestGroupComponent
     addCleanup(_vq0.destroy);
     final e1 = appendElementWithAttributes(nr, host, 'div', const ['memorizedForm', '']);
     _i3 = ngx.NodeInjector(injector, e1, renderer: r, view: this, providers: _np2)..attributes = const {'memorizedForm': ''};
-    addCleanup(_i3.destroy);
+    addProviderHooks(_i3);
     _d4 = _i3.createDirective(_ngx0.MemorizedForm, _ngx0.MemorizedFormNgDef);
     _dr5 = addDirectiveRef(_d4, e1, _ngx0.MemorizedFormNgDef);
     final a6 = nr.createComment('');
@@ -372,7 +372,7 @@ final class _TestGroupComponentTemplate0 extends ngx.TemplateView<_TestGroupComp
     final e0 = appendElementWithAttributes(nr, null, 'div', const ['ngControlGroup', 'one']);
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'ngControlGroup': 'one'};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx2.NgControlGroup, _ngx2.NgControlGroupNgDef);
     _dr4 = addDirectiveRef(_d3, e0, _ngx2.NgControlGroupNgDef);
     _d3.name = 'one';
@@ -380,7 +380,7 @@ final class _TestGroupComponentTemplate0 extends ngx.TemplateView<_TestGroupComp
     appendText(nr, e0, 'One: ');
     final e5 = appendElementWithAttributes(nr, e0, 'input', const ['ngControl', 'one']);
     _i7 = ngx.NodeInjector(_i2, e5, renderer: r, view: this, providers: _np6)..attributes = const {'ngControl': 'one'};
-    addCleanup(_i7.destroy);
+    addProviderHooks(_i7);
     _i7.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i7.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d8 = _i7.directive<_ngx1.NgControlName>(_ngx1.NgControlName);
@@ -437,7 +437,7 @@ final class _TestGroupComponentTemplate1 extends ngx.TemplateView<_TestGroupComp
     final e0 = appendElementWithAttributes(nr, null, 'div', const ['ngControlGroup', 'two']);
     root(e0);
     _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'ngControlGroup': 'two'};
-    addCleanup(_i2.destroy);
+    addProviderHooks(_i2);
     _d3 = _i2.createDirective(_ngx2.NgControlGroup, _ngx2.NgControlGroupNgDef);
     _dr4 = addDirectiveRef(_d3, e0, _ngx2.NgControlGroupNgDef);
     _d3.name = 'two';
@@ -445,7 +445,7 @@ final class _TestGroupComponentTemplate1 extends ngx.TemplateView<_TestGroupComp
     appendText(nr, e0, 'Two: ');
     final e5 = appendElementWithAttributes(nr, e0, 'input', const ['ngControl', 'two']);
     _i7 = ngx.NodeInjector(_i2, e5, renderer: r, view: this, providers: _np6)..attributes = const {'ngControl': 'two'};
-    addCleanup(_i7.destroy);
+    addProviderHooks(_i7);
     _i7.registerDirectiveFactory(_ngx1.NgControlName, _ngx1.NgControlNameNgDef.factory, _ngx1.NgControlNameNgDef);
     _i7.registerDirectiveFactory(_ngx8.DefaultValueAccessor, _ngx8.DefaultValueAccessorNgDef.factory, _ngx8.DefaultValueAccessorNgDef);
     _d8 = _i7.directive<_ngx1.NgControlName>(_ngx1.NgControlName);

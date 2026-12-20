@@ -6,6 +6,7 @@
 // `locateOrCreateContainerRefImpl`), of `retrieveHydrationInfo`
 // (utils.ts), `findMatchingDehydratedView` / `removeDehydratedViews`
 // (views.ts, cleanup.ts) and `processTextNodeMarkersBeforeHydration`.
+import '../debug/debug_registry.dart' as debug;
 import '../render/renderer.dart';
 import '../view/control_flow.dart' show ComponentHostView, TemplateRef;
 import '../view/view.dart';
@@ -143,6 +144,10 @@ class ClientHydration implements HydrationHooks {
       // Rendered from scratch (Angular's `enterSkipHydrationBlock` and
       // `clearElementContents`).
       componentsSkippedHydration++;
+      if (ngDevModeEnabled) {
+        debug.debugRecordHydration(
+            renderer, host, const debug.DebugHydrationInfo(debug.DebugHydrationStatus.skipped));
+      }
       renderer.clearChildren(host);
       return;
     }
@@ -362,7 +367,13 @@ class ClientHydration implements HydrationHooks {
     if (node == null || dom.nodeType(node) != nodeType || (tagName != null && dom.tagName(node) != tagName)) {
       throw _mismatch(session.view, index, nodeType, tagName, node);
     }
-    if (nodeType == DomNodeType.element) _claimed[node] = true;
+    if (nodeType == DomNodeType.element) {
+      _claimed[node] = true;
+      if (ngDevModeEnabled) {
+        debug.debugRecordHydration(
+            renderer, node, const debug.DebugHydrationInfo(debug.DebugHydrationStatus.hydrated));
+      }
+    }
     hydratedNodes++;
     return node;
   }
@@ -378,6 +389,10 @@ class ClientHydration implements HydrationHooks {
     final actual = found == null
         ? 'no node'
         : describe(dom.nodeType(found), dom.nodeType(found) == DomNodeType.element ? dom.tagName(found) : null);
+    if (ngDevModeEnabled) {
+      debug.debugRecordHydrationMismatch(renderer, debug.debugComponentOfView(view)?.hostElement,
+          expected: expected, actual: actual);
+    }
     return HydrationMismatchError(
         500,
         'During hydration Angular expected $expected but found $actual '

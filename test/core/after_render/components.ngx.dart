@@ -661,6 +661,208 @@ List<ngx.DebugProperty> _InnerEffectCmp$debugProps() {
   ];
 }
 
+final class _TracedListenersCmpView extends ngx.ComponentView<TracedListenersCmp> {
+  _TracedListenersCmpView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'button');
+    listen(e0, 'click', ($event) => ctx.noop());
+    final e1 = appendElement(nr, host, 'span');
+    listen(e1, 'mousedown', ($event) => ctx.noop());
+  }
+}
+
+TracedListenersCmp _TracedListenersCmp$factory() => (() => TracedListenersCmp())();
+const TracedListenersCmpNgDef = ngx.ComponentDef<TracedListenersCmp>(
+  type: TracedListenersCmp,
+  selector: 'ng-component',
+  factory: _TracedListenersCmp$factory,
+  template: _TracedListenersCmpView.new,
+  id: 'c792177315',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _TracedListenersCmp$debugInfo : null,
+);
+const _TracedListenersCmp$debugInfo = ngx.ClassDebugInfo(className: 'TracedListenersCmp', filePath: 'test/core/after_render/components.dart', lineNumber: 201, properties: _TracedListenersCmp$debugProps);
+List<ngx.DebugProperty> _TracedListenersCmp$debugProps() {
+  return [
+  ];
+}
+
+final class _TracedGrandChildView extends ngx.ComponentView<TracedGrandChild> {
+  _TracedGrandChildView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    appendText(nr, host, 'hello');
+  }
+}
+
+TracedGrandChild _TracedGrandChild$factory() => (() => TracedGrandChild())();
+const TracedGrandChildNgDef = ngx.ComponentDef<TracedGrandChild>(
+  type: TracedGrandChild,
+  selector: 'traced-grandchild',
+  factory: _TracedGrandChild$factory,
+  template: _TracedGrandChildView.new,
+  id: 'c3635777862',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _TracedGrandChild$debugInfo : null,
+);
+const _TracedGrandChild$debugInfo = ngx.ClassDebugInfo(className: 'TracedGrandChild', filePath: 'test/core/after_render/components.dart', lineNumber: 206, properties: _TracedGrandChild$debugProps);
+List<ngx.DebugProperty> _TracedGrandChild$debugProps() {
+  return [
+  ];
+}
+
+final class _TracedExtraView extends ngx.ComponentView<TracedExtra> {
+  _TracedExtraView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    appendText(nr, host, 'extra');
+  }
+}
+
+TracedExtra _TracedExtra$factory() => (() => TracedExtra())();
+const TracedExtraNgDef = ngx.ComponentDef<TracedExtra>(
+  type: TracedExtra,
+  selector: 'traced-extra',
+  factory: _TracedExtra$factory,
+  template: _TracedExtraView.new,
+  id: 'c2011378980',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _TracedExtra$debugInfo : null,
+);
+const _TracedExtra$debugInfo = ngx.ClassDebugInfo(className: 'TracedExtra', filePath: 'test/core/after_render/components.dart', lineNumber: 209, properties: _TracedExtra$debugProps);
+List<ngx.DebugProperty> _TracedExtra$debugProps() {
+  return [
+  ];
+}
+
+final class _TracedChildView extends ngx.ComponentView<TracedChild> {
+  _TracedChildView(super.ref);
+
+  late final ngx.ComponentRef<TracedGrandChild> _cmp1;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'traced-grandchild');
+    _cmp1 = createChildComponent(TracedGrandChildNgDef, e0, injector);
+    _cmp1.renderView();
+  }
+}
+
+TracedChild _TracedChild$factory() => (() => TracedChild())();
+const TracedChildNgDef = ngx.ComponentDef<TracedChild>(
+  type: TracedChild,
+  selector: 'traced-child',
+  factory: _TracedChild$factory,
+  template: _TracedChildView.new,
+  id: 'c2576974491',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _TracedChild$debugInfo : null,
+);
+const _TracedChild$debugInfo = ngx.ClassDebugInfo(className: 'TracedChild', filePath: 'test/core/after_render/components.dart', lineNumber: 212, properties: _TracedChild$debugProps);
+List<ngx.DebugProperty> _TracedChild$debugProps() {
+  return [
+  ];
+}
+
+final class _TracedAppView extends ngx.ComponentView<TracedApp> {
+  _TracedAppView(super.ref);
+
+  late final ngx.ComponentRef<TracedChild> _cmp1;
+  late final ngx.ComponentRef<TracedChild> _cmp3;
+  late final ngx.ConditionalContainer _c5;
+  @pragma('dart2js:as:trust')
+  static ngx.View _if6(ngx.View host, int branch) {
+    return _TracedAppIf0(host as _TracedAppView);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'traced-child');
+    _cmp1 = createChildComponent(TracedChildNgDef, e0, injector);
+    _cmp1.renderView();
+    final e2 = appendElement(nr, host, 'traced-child');
+    _cmp3 = createChildComponent(TracedChildNgDef, e2, injector);
+    _cmp3.renderView();
+    final a4 = appendAnchor(nr, host);
+    addContainer(_c5 = ngx.ConditionalContainer(this, a4, _if6));
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final int b7;
+    if (ngx.truthy(ctx.showExtra())) {
+      b7 = 0;
+    }
+    else {
+      b7 = -1;
+    }
+    _c5.branch(b7);
+  }
+}
+
+final class _TracedAppIf0 extends ngx.EmbeddedView<_TracedAppView> {
+  _TracedAppIf0(super.declaration);
+
+  TracedApp get ctx => declaration.ctx;
+  late final ngx.ComponentRef<TracedExtra> _cmp1;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, null, 'traced-extra');
+    root(e0);
+    _cmp1 = createChildComponent(TracedExtraNgDef, e0, injector);
+    _cmp1.renderView();
+  }
+}
+
+TracedApp _TracedApp$factory() => (() => TracedApp())();
+const TracedAppNgDef = ngx.ComponentDef<TracedApp>(
+  type: TracedApp,
+  selector: 'ng-component',
+  factory: _TracedApp$factory,
+  template: _TracedAppView.new,
+  id: 'c2242877861',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _TracedApp$debugInfo : null,
+);
+const _TracedApp$debugInfo = ngx.ClassDebugInfo(className: 'TracedApp', filePath: 'test/core/after_render/components.dart', lineNumber: 223, properties: _TracedApp$debugProps);
+List<ngx.DebugProperty> _TracedApp$debugProps() {
+  return [
+    ngx.DebugProperty('showExtra', (o) => (o as TracedApp).showExtra),
+  ];
+}
+
 bool _ngxInitialized = false;
 
 /// Registers the injectables of this library and its imports.

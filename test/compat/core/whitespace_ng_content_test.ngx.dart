@@ -72,6 +72,7 @@ final class _WsNgContentView extends ngx.ComponentView<WsNgContent> with ngxc.Vi
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
+      destroyContainers();
       _cmp1.componentView.destroyInternal();
       _cmp1.destroy();
     }

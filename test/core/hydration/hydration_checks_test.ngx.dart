@@ -14,6 +14,7 @@ import 'package:ngx_next/src/common/util/console.dart' show consoleSink;
 import 'package:ngx_next/src/core/animation/platform.dart';
 import 'package:ngx_next/src/core/animation/testing.dart';
 import 'package:ngx_next/src/core/application_ref.dart' show createApplicationRef;
+import 'package:ngx_next/src/core/debug/debug.dart' show DebugHydrationStatus, debugContextOf;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'hydration_checks_test.ngx.dart';
@@ -45,7 +46,7 @@ const AppNgDef = ngx.ComponentDef<App>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _App$debugInfo : null,
 );
-const _App$debugInfo = ngx.ClassDebugInfo(className: 'App', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 20, properties: _App$debugProps);
+const _App$debugInfo = ngx.ClassDebugInfo(className: 'App', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 21, properties: _App$debugProps);
 List<ngx.DebugProperty> _App$debugProps() {
   return [
   ];
@@ -116,7 +117,7 @@ const AnimatedNgDef = ngx.ComponentDef<Animated>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Animated$debugInfo : null,
 );
-const _Animated$debugInfo = ngx.ClassDebugInfo(className: 'Animated', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 27, properties: _Animated$debugProps);
+const _Animated$debugInfo = ngx.ClassDebugInfo(className: 'Animated', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 28, properties: _Animated$debugProps);
 List<ngx.DebugProperty> _Animated$debugProps() {
   return [
     ngx.DebugProperty('late', (o) => (o as Animated).late),

@@ -226,6 +226,7 @@ class DevToolsBackend {
               .toList(),
           children: _prepareForestForSerialization(node.children, includeResolutionPath: includeResolutionPath),
           hydration: node.hydration,
+          controlFlowBlock: node.controlFlowBlock,
           isStatic: node.isStatic,
           changeDetection: node.component == null ? null : directiveCdStrategy(node.component!.instance),
           hasNativeElement: node.nativeElement != null,

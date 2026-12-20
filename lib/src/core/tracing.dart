@@ -2,6 +2,7 @@
 //
 // ignore_for_file: constant_identifier_names
 import 'di/injector.dart';
+import 'render/renderer.dart' show DomEvent;
 
 /// Actions that are traced (Angular's `TracingAction`).
 enum TracingAction { changeDetection, afterNextRender }
@@ -27,6 +28,17 @@ abstract class TracingService {
 
   /// Returns [fn] bound to the current context (Angular's `propagate`).
   void Function(E) propagate<E>(void Function(E event) fn) => fn;
+
+  /// Wraps a listener bound by the framework: returns the handler to bind
+  /// to [eventName] on [element] instead of [handler]. [element] is the
+  /// native target, or `'window'`, `'document'` or `'body'`.
+  void Function(DomEvent) wrapEventListener(Object element, String eventName, void Function(DomEvent event) handler) =>
+      handler;
+
+  /// Traces the creation of a component instance: [fn] creates it and its
+  /// result must be returned. [className] is the name of the component
+  /// (minified in production builds).
+  T componentCreate<T>(String? className, T Function() fn) => fn();
 }
 
 /// The optional [TracingService] of the application.

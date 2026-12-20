@@ -81,6 +81,7 @@ class TestServerRenderer extends ServerRenderer implements TestComponentRenderer
 
   @override
   void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) {
+    callback = traceListener(target, eventName, callback);
     final removeFromPlugin = listenWithPlugin(target, eventName, callback, options);
     if (removeFromPlugin != null) return removeFromPlugin;
     // As in the browser renderer (and zone.js' addEventListener): the

@@ -485,12 +485,68 @@ List<ngx.DebugProperty> _DestroyPlain$debugProps() {
   ];
 }
 
+DestroyServices _DestroyServices$factory() => (() => DestroyServices())();
+const DestroyServicesNgDef = ngx.DirectiveDef<DestroyServices>(
+  type: DestroyServices,
+  selector: '[destroyServices]',
+  factory: _DestroyServices$factory,
+  providers: _DestroyServices$providers,
+  debugInfo: ngx.ngDevModeEnabled ? _DestroyServices$debugInfo : null,
+);
+const _DestroyServices$debugInfo = ngx.ClassDebugInfo(className: 'DestroyServices', filePath: 'test/core/view_tree/components.dart', lineNumber: 91, properties: _DestroyServices$debugProps);
+List<ngx.DebugProperty> _DestroyServices$debugProps() {
+  return [
+    ngx.DebugProperty('other', (o) => (o as DestroyServices).other),
+    ngx.DebugProperty('service', (o) => (o as DestroyServices).service),
+  ];
+}
+List<Object> _DestroyServices$providers() => ngx.flattenProviders([
+    ClassProvider(DestroyService, DestroyService.new),
+    ClassProvider(OtherDestroyService, OtherDestroyService.new),
+  ]);
+
+final class _DestroyProviderView extends ngx.ComponentView<DestroyProvider> {
+  _DestroyProviderView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    this.project(host, 0);
+  }
+}
+
+DestroyProvider _DestroyProvider$factory() => (() => DestroyProvider())();
+const DestroyProviderNgDef = ngx.ComponentDef<DestroyProvider>(
+  type: DestroyProvider,
+  selector: 'destroy-provider',
+  factory: _DestroyProvider$factory,
+  template: _DestroyProviderView.new,
+  id: 'c3625423754',
+  ngContentSelectors: ['*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  providers: _DestroyProvider$providers,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _DestroyProvider$debugInfo : null,
+);
+const _DestroyProvider$debugInfo = ngx.ClassDebugInfo(className: 'DestroyProvider', filePath: 'test/core/view_tree/components.dart', lineNumber: 104, properties: _DestroyProvider$debugProps);
+List<ngx.DebugProperty> _DestroyProvider$debugProps() {
+  return [
+    ngx.DebugProperty('service', (o) => (o as DestroyProvider).service),
+  ];
+}
+List<Object> _DestroyProvider$providers() => ngx.flattenProviders([ClassProvider(DestroyService, DestroyService.new)]);
+
 final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> {
   _DestroyOrderView(super.ref);
 
   late final ngx.ConditionalContainer _c1;
   late final ngx.ConditionalContainer _c5;
   late final ngx.ConditionalContainer _c9;
+  late final ngx.ConditionalContainer _c13;
+  late final ngx.ConditionalContainer _c17;
   @pragma('dart2js:as:trust')
   static ngx.View _if2(ngx.View host, int branch) {
     return _DestroyOrderIf0(host as _DestroyOrderView);
@@ -502,6 +558,14 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> {
   @pragma('dart2js:as:trust')
   static ngx.View _if10(ngx.View host, int branch) {
     return _DestroyOrderIf2(host as _DestroyOrderView);
+  }
+  @pragma('dart2js:as:trust')
+  static ngx.View _if14(ngx.View host, int branch) {
+    return _DestroyOrderIf3(host as _DestroyOrderView);
+  }
+  @pragma('dart2js:as:trust')
+  static ngx.View _if18(ngx.View host, int branch) {
+    return _DestroyOrderIf5(host as _DestroyOrderView);
   }
 
   @override
@@ -515,6 +579,10 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> {
     addContainer(_c5 = ngx.ConditionalContainer(this, a4, _if6));
     final a8 = appendAnchor(nr, host);
     addContainer(_c9 = ngx.ConditionalContainer(this, a8, _if10));
+    final a12 = appendAnchor(nr, host);
+    addContainer(_c13 = ngx.ConditionalContainer(this, a12, _if14));
+    final a16 = appendAnchor(nr, host);
+    addContainer(_c17 = ngx.ConditionalContainer(this, a16, _if18));
   }
 
   @override
@@ -545,6 +613,22 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> {
       b11 = -1;
     }
     _c9.branch(b11);
+    final int b15;
+    if ((ctx.show() == 4)) {
+      b15 = 0;
+    }
+    else {
+      b15 = -1;
+    }
+    _c13.branch(b15);
+    final int b19;
+    if ((ctx.show() == 5)) {
+      b19 = 0;
+    }
+    else {
+      b19 = -1;
+    }
+    _c17.branch(b19);
   }
 }
 
@@ -691,18 +775,131 @@ final class _DestroyOrderIf2 extends ngx.EmbeddedView<_DestroyOrderView> {
   }
 }
 
+final class _DestroyOrderIf3 extends ngx.EmbeddedView<_DestroyOrderView> {
+  _DestroyOrderIf3(super.declaration);
+
+  DestroyOrder get ctx => declaration.ctx;
+  late final ngx.ComponentRef<DestroyParent> _cmp1;
+  late final ngx.ConditionalContainer _c4;
+  late final ngx.ComponentRef<DestroyParent> _cmp8;
+  @pragma('dart2js:as:trust')
+  static ngx.View _if5(ngx.View host, int branch) {
+    return _DestroyOrderIf4(host as _DestroyOrderIf3);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElementWithAttributes(nr, null, 'destroy-parent', const ['name', 'first']);
+    root(e0);
+    _cmp1 = createChildComponent(DestroyParentNgDef, e0, injector, attributes: const {'name': 'first'});
+    _cmp1.instance.name.applyValue('first');
+    final s2 = <Object>[];
+    _cmp1.renderView([s2]);
+    final a3 = appendAnchor(nr, null);
+    root(a3);
+    addContainer(_c4 = ngx.ConditionalContainer(this, a3, _if5));
+    final e7 = appendElementWithAttributes(nr, null, 'destroy-parent', const ['name', 'last']);
+    root(e7);
+    _cmp8 = createChildComponent(DestroyParentNgDef, e7, injector, attributes: const {'name': 'last'});
+    _cmp8.instance.name.applyValue('last');
+    final s9 = <Object>[];
+    _cmp8.renderView([s9]);
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final int b6;
+    if (true) {
+      b6 = 0;
+    }
+    else {
+      b6 = -1;
+    }
+    _c4.branch(b6);
+  }
+}
+
+final class _DestroyOrderIf4 extends ngx.EmbeddedView<_DestroyOrderIf3> {
+  _DestroyOrderIf4(super.declaration);
+
+  DestroyOrder get ctx => declaration.ctx;
+  late final ngx.ComponentRef<DestroyChild> _cmp1;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElementWithAttributes(nr, null, 'destroy-child', const ['name', 'in block']);
+    root(e0);
+    _cmp1 = createChildComponent(DestroyChildNgDef, e0, injector, attributes: const {'name': 'in block'});
+    _cmp1.instance.name.applyValue('in block');
+    _cmp1.renderView();
+  }
+}
+
+final class _DestroyOrderIf5 extends ngx.EmbeddedView<_DestroyOrderView> {
+  _DestroyOrderIf5(super.declaration);
+
+  DestroyOrder get ctx => declaration.ctx;
+  late final ngx.ComponentRef<DestroyProvider> _cmp1;
+  late final ngx.NodeInjector _i4;
+  late final DestroyDir _d5;
+  late final ngx.DirectiveRef<DestroyDir> _dr6;
+  late final ngx.NodeInjector _i9;
+  late final DestroyServices _d10;
+  late final ngx.DirectiveRef<DestroyServices> _dr11;
+  late final ngx.NodeInjector _i13;
+  late final DestroyDir _d14;
+  late final ngx.DirectiveRef<DestroyDir> _dr15;
+  static final ngx.NodeProviders _np8 = ngx.NodeProviders.resolve(directiveProviders: [DestroyServicesNgDef.providers!()]);
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, null, 'destroy-provider');
+    root(e0);
+    _cmp1 = createChildComponent(DestroyProviderNgDef, e0, injector);
+    final s2 = <Object>[];
+    final e3 = appendElementWithAttributes(nr, null, 'b', const ['destroyDir', 'content']);
+    s2.add(e3);
+    _i4 = ngx.NodeInjector(_cmp1.injector, e3, renderer: r, view: this)..attributes = const {'destroyDir': 'content'};
+    _d5 = _i4.createDirective(DestroyDir, DestroyDirNgDef);
+    _dr6 = addDirectiveRef(_d5, e3, DestroyDirNgDef);
+    _d5.name.applyValue('content');
+    _cmp1.renderView([s2]);
+    moveHooksToEnd(_cmp1);
+    final e7 = appendElementWithAttributes(nr, null, 'p', const ['destroyServices', '']);
+    root(e7);
+    _i9 = ngx.NodeInjector(injector, e7, renderer: r, view: this, providers: _np8)..attributes = const {'destroyServices': ''};
+    addProviderHooks(_i9);
+    _d10 = _i9.createDirective(DestroyServices, DestroyServicesNgDef);
+    _dr11 = addDirectiveRef(_d10, e7, DestroyServicesNgDef);
+    final e12 = appendElementWithAttributes(nr, e7, 'i', const ['destroyDir', 'inner']);
+    _i13 = ngx.NodeInjector(_i9, e12, renderer: r, view: this)..attributes = const {'destroyDir': 'inner'};
+    _d14 = _i13.createDirective(DestroyDir, DestroyDirNgDef);
+    _dr15 = addDirectiveRef(_d14, e12, DestroyDirNgDef);
+    _d14.name.applyValue('inner');
+    moveHooksToEnd(_dr11);
+  }
+}
+
 DestroyOrder _DestroyOrder$factory() => (() => DestroyOrder())();
 const DestroyOrderNgDef = ngx.ComponentDef<DestroyOrder>(
   type: DestroyOrder,
   selector: 'destroy-order',
   factory: _DestroyOrder$factory,
   template: _DestroyOrderView.new,
-  id: 'c2866350057',
+  id: 'c3662271883',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyOrder$debugInfo : null,
 );
-const _DestroyOrder$debugInfo = ngx.ClassDebugInfo(className: 'DestroyOrder', filePath: 'test/core/view_tree/components.dart', lineNumber: 93, properties: _DestroyOrder$debugProps);
+const _DestroyOrder$debugInfo = ngx.ClassDebugInfo(className: 'DestroyOrder', filePath: 'test/core/view_tree/components.dart', lineNumber: 140, properties: _DestroyOrder$debugProps);
 List<ngx.DebugProperty> _DestroyOrder$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as DestroyOrder).show),

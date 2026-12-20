@@ -182,10 +182,10 @@ class DeferBlock extends ViewContainer {
       if (id != null) registry?.cleanup([id]);
     }
 
-    hostView.onDestroy(onHostDestroy);
-    // TODO(ngx): Angular also removes the destroy hook once the block is
-    // triggered; ngx views have no API to unregister one, and the hook is
-    // harmless after the cleanups ran.
+    // The hook is not needed once the block is triggered, unless the block
+    // is in the registry.
+    final removeDestroyHook = hostView.onDestroy(onHostDestroy);
+    if (registry == null) _storeTriggerCleanupFn(DeferTriggerType.regular, removeDestroyHook);
   }
 
   final DeferBlockDetails details;
@@ -210,6 +210,9 @@ class DeferBlock extends ViewContainer {
   /// The state the server rendered (Angular's `SSR_BLOCK_STATE`): the block
   /// does not render an earlier state.
   int? ssrBlockState;
+
+  /// Index of the [DeferBlockState] of the block, or -1 (debug utilities).
+  int get debugState => _state;
 
   /// Whether the block rendered its `@error` block.
   bool get hasErrored => _state == DeferBlockState.error.index;

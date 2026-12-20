@@ -64,6 +64,7 @@ export 'api/transformed_value.dart';
 export 'api/types.dart';
 export 'errors.dart';
 export 'util/abort.dart';
+export 'webmcp/registration.dart' show provideExperimentalWebMcpForms;
 export 'util/resource.dart'
     show
         Resource,

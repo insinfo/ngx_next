@@ -19,7 +19,10 @@ import 'package:ngx_next/src/core/zone/ng_zone_scheduling.dart';
 import 'package:ngx_next/src/platform/server/dom.dart';
 import 'package:ngx_next/src/platform/server/render.dart';
 import 'package:ngx_next/src/platform/server/server_renderer.dart';
+import 'package:ngx_next/testing.dart' show TestBed;
 import 'package:test/test.dart';
+
+import '../after_render/components.ngx.dart';
 
 /// What the component does in `ngOnInit` (inside the zone at bootstrap).
 enum _Init { nothing, timer, future, stream, throwInTimer }
@@ -407,6 +410,54 @@ void main() {
       expect(a.text, 'initial');
       await a.app.whenStable();
       expect(a.text, 'marked');
+    });
+
+    test('root effects run in the zone they were created in', () async {
+      final a = await boot(providers: [provideZoneChangeDetection()]);
+      await a.app.whenStable();
+      final trigger = signal(0);
+      final log = <String>[];
+      void createEffect(String name) => a.app.injector.runInContext(() => effect((_) {
+            log.add('$name ${trigger()} ${NgZone.isInAngularZone()}');
+          }));
+      a.ngZone.run(() => createEffect('in'));
+      a.ngZone.runOutsideAngular(() {
+        createEffect('out');
+        createEffect('out2');
+      });
+      a.ngZone.run(() => createEffect('in2'));
+      await a.app.whenStable();
+      expect(log, ['in 0 true', 'out 0 false', 'out2 0 false', 'in2 0 true']);
+
+      // Whatever the zone of the tick.
+      log.clear();
+      a.ngZone.runOutsideAngular(() {
+        trigger.set(1);
+        a.app.tick();
+      });
+      expect(log, ['in 1 true', 'out 1 false', 'out2 1 false', 'in2 1 true']);
+    });
+
+    test('view effects run in the zone they were created in', () async {
+      TestBed.configureTestingModule(providers: [provideZoneChangeDetection()]);
+      final trigger = signal(0);
+      final log = <String>[];
+      onConstruct = () {
+        effect((_) => log.add('in ${trigger()} ${NgZone.isInAngularZone()}'));
+        inject<NgZone>(NgZone).runOutsideAngular(() {
+          effect((_) => log.add('out ${trigger()} ${NgZone.isInAngularZone()}'));
+        });
+      };
+      addTearDown(() {
+        onConstruct = () {};
+        TestBed.resetTestingModule();
+      });
+      final fixture = TestBed.createComponent(HookCmpNgDef)..detectChanges();
+      expect(log, ['in 0 true', 'out 0 false']);
+      log.clear();
+      trigger.set(1);
+      fixture.detectChanges();
+      expect(log, ['in 1 true', 'out 1 false']);
     });
 
     test('explicit ApplicationRef.tick from outside the Angular zone does not report errors', () async {

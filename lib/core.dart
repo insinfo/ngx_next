@@ -140,6 +140,9 @@ export 'src/core/view/query.dart'
         ViewChildren,
         ContentChild,
         ContentChildren;
+export 'src/core/webmcp/declare_tool.dart' show declareExperimentalWebMcpTool;
+export 'src/core/webmcp/provide_tools.dart' show provideExperimentalWebMcpTools;
+export 'src/core/webmcp/types.dart';
 export 'src/core/zone/ng_zone.dart' show NgZone, NoopNgZone;
 export 'src/core/zone/ng_zone_scheduling.dart' show provideZoneChangeDetection, provideZonelessChangeDetection;
 export 'src/core/view/view.dart'

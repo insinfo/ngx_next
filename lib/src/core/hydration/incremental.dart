@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import '../application_ref.dart' show ApplicationRef;
+import '../debug/debug_registry.dart' show debugNodeAdapter;
 import '../render/after_render.dart' show afterNextRender;
 import '../defer/defer.dart' show DeferBlock;
 import '../defer/registry.dart';
@@ -26,6 +27,17 @@ Map<String, Object?> _deferBlockData(Injector injector) {
   final transferState = injector.get<TransferState?>(TransferState, optional: true);
   final data = transferState?.get<Object?>(makeStateKey<Object?>(nghDeferBlocksKey), null);
   return data is Map<String, Object?> ? data : const {};
+}
+
+/// The server-rendered root nodes of the dehydrated block [blockId], which
+/// precede its [anchor] (debug utilities).
+List<Object> dehydratedBlockRootNodes(Injector injector, String blockId, Object anchor) {
+  final data = _deferBlockData(injector)[blockId];
+  if (data is! Map<String, Object?>) return const [];
+  final siblings = debugNodeAdapter.childNodes(debugNodeAdapter.parentNode(anchor)!);
+  final end = siblings.indexWhere((n) => debugNodeAdapter.isSameNode(n, anchor));
+  final start = end - _BlockSummary(data).numRootNodes;
+  return siblings.sublist(start < 0 ? 0 : start, end);
 }
 
 /// Port of `getParentBlockHydrationQueue`: the blocks to hydrate, from the

@@ -17,6 +17,7 @@ import '../application_ref.dart' show APP_ID, CSP_NONCE, PLATFORM_ID;
 import '../di/injector.dart';
 import '../hydration/hooks.dart' show HydrationHooks;
 import '../metadata.dart' show ViewEncapsulation;
+import '../tracing.dart' show TRACING_SERVICE, TracingService;
 import '../view/view.dart' show ngDevModeEnabled;
 import 'event_manager.dart' show EventManager;
 import 'renderer.dart';
@@ -234,9 +235,16 @@ abstract class DomRendererFactory {
     _nonce = null;
     _sharedStylesHost = null;
     _eventManager = _get<EventManager>(EventManager);
+    _tracing = _get<TracingService>(TRACING_SERVICE);
   }
 
   EventManager? _eventManager;
+  TracingService? _tracing;
+
+  /// The listener to bind instead of [callback]: wrapped by the
+  /// [TracingService] of the application, if any.
+  void Function(DomEvent event) traceListener(Object target, String eventName, void Function(DomEvent event) callback) =>
+      _tracing?.wrapEventListener(target, eventName, callback) ?? callback;
 
   /// Adds the listener with the event plugin that supports [eventName]; null
   /// if there is none.

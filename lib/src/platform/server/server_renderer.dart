@@ -87,6 +87,10 @@ class ServerRenderer extends Renderer {
   void Function()? listenWithPlugin(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
       _factory.listenWithPlugin(target, eventName, callback, options);
 
+  /// See [DomRendererFactory.traceListener] (used by the test renderer).
+  void Function(DomEvent event) traceListener(Object target, String eventName, void Function(DomEvent event) callback) =>
+      _factory.traceListener(target, eventName, callback);
+
   @override
   StyleDom get styleDom => _factory.dom;
 

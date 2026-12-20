@@ -29,6 +29,9 @@ final class DebugElementContext {
   /// Reads the template reference variables declared on the node.
   Map<String, Object?> Function()? references;
 
+  /// What hydration did with the node, if it was rendered by the server.
+  DebugHydrationInfo? hydration;
+
   // Markers computed lazily by [refreshDebugMarkers]; valid when their epoch
   // equals the current marker epoch.
   ComponentRef<Object?>? _projectedInto;
@@ -44,6 +47,41 @@ final class DebugElementContext {
 
   /// The component hosted by this node, if any.
   ComponentRef<Object?>? get component => injector?.componentRef;
+}
+
+/// Angular's `HydrationStatus`.
+enum DebugHydrationStatus { hydrated, skipped, mismatched }
+
+/// What hydration did with a server-rendered element (Angular's
+/// `HydrationInfo`).
+final class DebugHydrationInfo {
+  const DebugHydrationInfo(this.status, {this.expectedNodeDetails, this.actualNodeDetails});
+
+  final DebugHydrationStatus status;
+
+  /// For a mismatch, the expected and actual nodes.
+  final String? expectedNodeDetails;
+  final String? actualNodeDetails;
+}
+
+/// Records what hydration did with [node] (Angular's
+/// `markRNodeAsClaimedByHydration` and `markRNodeAsSkippedByHydration`).
+void debugRecordHydration(Renderer renderer, Object node, DebugHydrationInfo info) =>
+    _contextFor(_adapterOf(renderer), node).hydration = info;
+
+/// Records a mismatch at [node] on the closest element hosting a component
+/// (Angular's `markRNodeAsHavingHydrationMismatch`): the component tree of
+/// DevTools only shows components and directives.
+void debugRecordHydrationMismatch(Renderer renderer, Object? node, {String? expected, String? actual}) {
+  final adapter = _adapterOf(renderer);
+  var current = node;
+  while (current != null && debugContextOf(current)?.component == null) {
+    current = adapter.parentNode(current);
+  }
+  if (current != null) {
+    _contextFor(adapter, current).hydration = DebugHydrationInfo(DebugHydrationStatus.mismatched,
+        expectedNodeDetails: expected, actualNodeDetails: actual);
+  }
 }
 
 /// A listener registered by a template (Angular's `Listener` debug type).
