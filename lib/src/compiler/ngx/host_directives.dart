@@ -85,13 +85,15 @@ class HostDirectivesResolver {
   void validate(DirectiveMeta directive, List<NgxDiagnostic> diagnostics) {
     for (final config in directive.hostDirectives) {
       // Inherited entries are reported in the class declaring them.
-      if (!identical(config.unit, directive.sourceUnit) ||
-          config.expr.offset < directive.classInfo.offset - _annotationReach(directive) ||
-          config.expr.offset > directive.classInfo.end) {
+      final (unit, expr) = config.listedBy ?? (config.unit, config.expr);
+      if (!identical(unit, directive.sourceUnit) ||
+          expr.offset < directive.classInfo.offset - _annotationReach(directive) ||
+          expr.offset > directive.classInfo.end) {
         continue;
       }
-      void error(String code, String message) => diagnostics
-          .add(NgxDiagnostic(config.unit, config.directive.offset, config.directive.end, message, code: code));
+      final at = config.listedBy == null ? config.directive : expr;
+      void error(String code, String message) =>
+          diagnostics.add(NgxDiagnostic(unit, at.offset, at.end, message, code: code));
 
       final meta = directiveOf(config);
       if (meta == null) {

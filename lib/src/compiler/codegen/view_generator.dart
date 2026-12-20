@@ -364,7 +364,8 @@ class ViewGenerator implements TemplateCompiler {
     // by class name and order).
     final language = stylesheets.options.inlineStyleLanguage;
     for (var i = 0; i < m.styles.length; i++) {
-      final base = i < m.styleOffsets.length ? _literalContentBase(m, m.styleOffsets[i]) : null;
+      final offset = i < m.styleOffsets.length ? m.styleOffsets[i] : null;
+      final base = offset == null ? null : _literalContentBase(m, offset);
       final css = _inlineStyle(m, m.styles[i], language, m.sourceUnit.path, i, base, diagnostics);
       if (css != null) styles.add(css);
     }

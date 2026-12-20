@@ -315,7 +315,7 @@ class Bare extends A {}
       'App() { switch (later.hashCode) { case 1: a(); } }': ['NG8118: a'],
       'App() { effect(() { a(); }); effect(() => print(a())); later(a); }': [],
       'App() { void f() { a(); } f(); }': [],
-      'App(int Function() a) { a(); }': [],
+      'App(@Inject(Object) int Function() a) { a(); }': [],
       'App() { final a = () => 1; a(); }': [],
       'App() { other.a(); } final other = Other();': [],
       'late final b = a();': [],

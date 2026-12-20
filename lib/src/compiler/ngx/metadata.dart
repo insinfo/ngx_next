@@ -603,7 +603,11 @@ class DirectiveMeta extends ClassMeta {
 /// An entry of `hostDirectives: [...]`: `Dir` or `HostDirective(Dir, inputs:
 /// [...], outputs: [...])`.
 class HostDirectiveConfig {
-  HostDirectiveConfig(this.unit, this.expr, this.directive, this.inputs, this.outputs);
+  HostDirectiveConfig(this.unit, this.expr, this.directive, this.inputs, this.outputs, {this.listedBy});
+
+  /// The expression of the directive's annotation, with its file, naming the
+  /// constant list the entry is in; null when the annotation has the entry.
+  final (LibraryNode, ConstExpr)? listedBy;
 
   /// The file declaring the entry: [directive] resolves in its scope.
   final LibraryNode unit;
@@ -638,8 +642,8 @@ class ComponentMeta extends DirectiveMeta {
   final List<String> styles = [];
 
   /// Offset of the string literal of each of [styles] in the Dart source
-  /// (for mapping stylesheet diagnostics back).
-  final List<int> styleOffsets = [];
+  /// (for mapping stylesheet diagnostics back), null for other constants.
+  final List<int?> styleOffsets = [];
   final List<String> styleUrls = [];
   List<ConstExpr> imports = const [];
 
@@ -844,7 +848,7 @@ class MetadataExtractor {
         // `di_arguments.dart`): its factory is registered for providers.
         meta.injectables.add(InjectableMeta(lib, c, null, isCompat: true)..deps = _deps(lib, c, meta, compat: true));
       } else if (inj != null) {
-        final providedIn = _namedString(inj.arguments, 'providedIn', defaultValue: 'root', nullable: true);
+        final providedIn = _namedString(lib, inj.arguments, 'providedIn', meta: meta, defaultValue: 'root', nullable: true);
         final m = InjectableMeta(lib, c, providedIn);
         m.deps = _deps(lib, c, meta);
         for (final kind in const ['useFactory', 'useExisting', 'useValue', 'useClass']) {
@@ -919,9 +923,9 @@ class MetadataExtractor {
         meta.diagnostics.add(NgxDiagnostic(lib, start, end, message, code: code));
 
     Set<String> declared(String list) => {
-          if (args?.named[list] case final ListLiteral names)
-            for (final s in names.elements)
-              if (s is StringLiteral) _splitBinding(s.value).$1,
+          if (args?.named[list] case final names?)
+            for (final (unit, s, _) in _listElements(lib, names) ?? const <(LibraryNode, ConstExpr, ConstExpr)>[])
+              if (_constantString(unit, s, 0) case final value?) _splitBinding(value).$1,
         };
     final metaInputs = declared('inputs');
     final metaOutputs = declared('outputs');
@@ -936,8 +940,10 @@ class MetadataExtractor {
       bindings[name] = member;
     }
 
-    String alias(DartAnnotation a, String name) =>
-        a.arguments?.positional.firstOrNull is StringLiteral ? (a.arguments!.positional.first as StringLiteral).value : name;
+    String alias(DartAnnotation a, String name) => switch (a.arguments?.positional.firstOrNull) {
+          null || NullLiteral() => name,
+          final e => _string(lib, e, null, '') ?? name,
+        };
 
     void member(List<DartAnnotation> annotations, String name, int start, int end,
         {required bool isStatic, String? callee, DartArguments? arguments}) {
@@ -1000,7 +1006,7 @@ class MetadataExtractor {
         error(start, end, 'NG1053',
             'Cannot use "$base" on a class member that is declared as private. Update the class field to be public.');
       }
-      final binding = _namedString(arguments, 'alias') ?? name;
+      final binding = _namedString(lib, arguments, 'alias') ?? name;
       if (isInput) {
         bind(inputs, 'Input', binding, name, start, end);
         if (metaInputs.contains(name)) {
@@ -1029,12 +1035,125 @@ class MetadataExtractor {
 
   // ---------------------------------------------------------------------------
 
-  String? _namedString(DartArguments? args, String name, {String? defaultValue, bool nullable = false}) {
+  /// The string of the argument [name], or [defaultValue] without one. An
+  /// argument that is no constant string is reported to [meta] as Angular
+  /// does (`selector must be a string`).
+  String? _namedString(LibraryNode lib, DartArguments? args, String name,
+      {LibraryMeta? meta, String? defaultValue, bool nullable = false}) {
     final e = args?.named[name];
     if (e == null) return defaultValue;
-    if (e is StringLiteral && !e.isInterpolated) return e.value;
     if (e is NullLiteral && nullable) return null;
-    return defaultValue;
+    return _string(lib, e, meta, '$name must be a string') ?? defaultValue;
+  }
+
+  /// The string [e] evaluates to; null, with [message] reported to [meta],
+  /// when it is not a constant string.
+  String? _string(LibraryNode lib, ConstExpr e, LibraryMeta? meta, String message) {
+    final value = _constantString(lib, e, 0);
+    if (value == null) meta?.diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, message, code: 'NG1010'));
+    return value;
+  }
+
+  /// Evaluates [e], source of [lib], as ngtsc's partial evaluator does for
+  /// strings: literals, references to constants and static fields, and their
+  /// interpolation and concatenation.
+  String? _constantString(LibraryNode lib, ConstExpr e, int depth) {
+    if (depth > 20) return null; // A cycle, which Dart reports.
+    switch (e) {
+      case StringLiteral():
+        if (!e.isInterpolated) return e.value;
+        final b = StringBuffer();
+        for (final part in e.parts) {
+          final value = part.isExpression ? _constantSource(lib, part.value, depth) : part.value;
+          if (value == null) return null;
+          b.write(value);
+        }
+        return b.toString();
+      case RawExpr():
+        return _constantSource(lib, e.source, depth);
+      default:
+        final (unit, value) = _constantReference(lib, e) ?? (null, null);
+        return unit == null ? null : _constantString(unit, value!, depth + 1);
+    }
+  }
+
+  /// [_constantString] of the source text [source]: an expression, or several
+  /// joined by `+`.
+  String? _constantSource(LibraryNode lib, String source, int depth) {
+    if (depth > 20) return null;
+    final e = scanDartLibrary('const x = [${source.trim()}];').variables.firstOrNull?.initializerExpression;
+    if (e is ListLiteral && e.elements.length == 1 && e.elements.single is! RawExpr) {
+      return _constantString(lib, e.elements.single, depth + 1);
+    }
+    final tokens = tokenize(source);
+    final b = StringBuffer();
+    var start = 0;
+    var operands = 0;
+    for (var i = 0; i <= tokens.eofIndex; i++) {
+      final end = i == tokens.eofIndex;
+      if (!end && TokenKind.isOpenBracket(tokens.kinds[i])) {
+        if (tokens.matches[i] < 0) return null;
+        i = tokens.matches[i];
+        continue;
+      }
+      if (!end && tokens.lexeme(i) != '+') continue;
+      if (end && operands == 0) return null;
+      final value = _constantSource(lib, source.substring(start, end ? source.length : tokens.starts[i]), depth + 1);
+      if (value == null) return null;
+      b.write(value);
+      operands++;
+      if (!end) start = tokens.ends[i];
+    }
+    return b.toString();
+  }
+
+  /// The value of the constant [e] names, with the library (or part) it is
+  /// source of: a top-level variable (`x`, `p.x`) or a static field (`C.x`,
+  /// `p.C.x`).
+  (LibraryNode, ConstExpr)? _constantReference(LibraryNode lib, ConstExpr e) {
+    final List<String> names;
+    switch (e) {
+      case Identifier():
+        names = [if (e.prefix != null) e.prefix!, e.name];
+      case PropertyAccess(:final String dottedName):
+        names = dottedName.split('.');
+      default:
+        return null;
+    }
+    Declaration? resolve(String name, [String? prefix]) {
+      try {
+        return program.resolve(lib, name, prefix: prefix);
+      } on ProgramError {
+        return null;
+      }
+    }
+
+    var declaration = resolve(names.first);
+    var next = 1;
+    if (declaration == null && names.length > 1) {
+      declaration = resolve(names[1], names.first);
+      next = 2;
+    }
+    if (declaration == null) return null;
+    for (final unit in [declaration.library, ...program.partsOf(declaration.library)]) {
+      if (next == names.length && declaration.kind == DeclarationKind.variable) {
+        for (final v in unit.info.variables) {
+          if (v.name == declaration.name && v.isConst) return _valueOf(unit, v);
+        }
+      } else if (next == names.length - 1 && unit.info.classes.contains(declaration.classInfo)) {
+        for (final f in declaration.classInfo!.fields) {
+          if (f.name == names.last && f.isConst) return _valueOf(unit, f);
+        }
+      }
+    }
+    return null;
+  }
+
+  static (LibraryNode, ConstExpr)? _valueOf(LibraryNode unit, DartVariable v) {
+    if (v.initializerExpression case final value?) return (unit, value);
+    // `a + b`, which the scanner keeps as text.
+    final text = v.initializer;
+    return text == null ? null : (unit, RawExpr(text, v.offset, v.end));
   }
 
   String _src(LibraryNode lib, ConstExpr e) => lib.source.substring(e.offset, e.end);
@@ -1070,21 +1189,52 @@ class MetadataExtractor {
     }
   }
 
-  List<String> _stringList(LibraryNode lib, ConstExpr? e, LibraryMeta meta, String what) {
+  List<String> _stringList(LibraryNode lib, ConstExpr? e, LibraryMeta meta, String what) =>
+      [for (final (value, _) in _strings(lib, e, meta, what)) value];
+
+  /// The strings of the list [e], each with the literal of [lib] writing it
+  /// (null when it is written elsewhere).
+  List<(String, StringLiteral?)> _strings(LibraryNode lib, ConstExpr? e, LibraryMeta meta, String what) {
     if (e == null) return const [];
-    if (e is ListLiteral) {
-      final out = <String>[];
-      for (final el in e.elements) {
-        if (el is StringLiteral && !el.isInterpolated) {
-          out.add(el.value);
-        } else {
-          meta.diagnostics.add(NgxDiagnostic(lib, el.offset, el.end, '$what must be a list of string literals'));
-        }
-      }
-      return out;
+    final elements = _listElements(lib, e);
+    if (elements == null) {
+      meta.diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, '$what must be a list literal', code: 'NG1010'));
+      return const [];
     }
-    meta.diagnostics.add(NgxDiagnostic(lib, e.offset, e.end, '$what must be a list literal'));
-    return const [];
+    final out = <(String, StringLiteral?)>[];
+    for (final (unit, el, at) in elements) {
+      final value = _constantString(unit, el, 0);
+      if (value == null) {
+        meta.diagnostics
+            .add(NgxDiagnostic(lib, at.offset, at.end, '$what must be a list of string literals', code: 'NG1010'));
+      } else {
+        out.add((value, identical(el, at) && el is StringLiteral && !el.isInterpolated ? el : null));
+      }
+    }
+    return out;
+  }
+
+  /// The elements of the constant list [e], source of [lib]: those of the
+  /// literal, or of the constant it names, and of the lists spread in it, with
+  /// the library (or part) each is source of and the expression of [lib] it
+  /// comes from. Null when [e] is no such list.
+  List<(LibraryNode, ConstExpr, ConstExpr)>? _listElements(LibraryNode lib, ConstExpr e, [int depth = 0]) {
+    if (depth > 20) return null;
+    if (e is! ListLiteral) {
+      final (unit, value) = _constantReference(lib, e) ?? (null, null);
+      final elements = unit == null ? null : _listElements(unit, value!, depth + 1);
+      return elements == null ? null : [for (final (unit, el, _) in elements) (unit, el, e)];
+    }
+    final out = <(LibraryNode, ConstExpr, ConstExpr)>[];
+    for (final el in e.elements) {
+      final spread = el is SpreadElement ? _listElements(lib, el.expression, depth + 1) : null;
+      if (spread == null) {
+        out.add((lib, el, el));
+      } else {
+        out.addAll([for (final (unit, x, at) in spread) (unit, x, identical(unit, lib) ? at : el)]);
+      }
+    }
+    return out;
   }
 
   /// Port of `extractSchemas`.
@@ -1129,23 +1279,16 @@ class MetadataExtractor {
             code: 'NG1010'));
       }
     }
-    m.templateUrl = _namedString(args, 'templateUrl');
+    m.templateUrl = _namedString(lib, args, 'templateUrl', meta: meta);
     if (m.template == null && m.templateUrl == null) {
       meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'component is missing a template', code: 'NG2001'));
     }
-    m.styles.addAll(_stringList(lib, args?.named['styles'], meta, 'styles'));
-    final styleSingle = args?.named['styles'];
-    if (styleSingle is ListLiteral) {
-      for (final el in styleSingle.elements) {
-        if (el is StringLiteral && !el.isInterpolated) m.styleOffsets.add(el.offset);
-      }
-    }
-    if (styleSingle is StringLiteral) {
-      m.styles.add(styleSingle.value);
-      m.styleOffsets.add(styleSingle.offset);
+    for (final (value, literal) in _strings(lib, args?.named['styles'], meta, 'styles')) {
+      m.styles.add(value);
+      m.styleOffsets.add(literal?.offset);
     }
     m.styleUrls.addAll(_stringList(lib, args?.named['styleUrls'], meta, 'styleUrls'));
-    final styleUrl = _namedString(args, 'styleUrl');
+    final styleUrl = _namedString(lib, args, 'styleUrl', meta: meta);
     if (styleUrl != null) m.styleUrls.add(styleUrl);
     final imports = args?.named['imports'];
     if (imports is ListLiteral) {
@@ -1223,7 +1366,7 @@ class MetadataExtractor {
 
   DirectiveMeta _directive(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta, DirectiveMeta m) {
     final args = a.arguments;
-    m.selector = _namedString(args, 'selector');
+    m.selector = _namedString(lib, args, 'selector', meta: meta);
     // AngularDart's `<template>` is `<ng-template>` (see
     // `angular_dart_dialect.dart`): so are the element names of selectors.
     if (m.isCompat) m.selector = m.selector?.replaceAllMapped(_templateElementSelector, (x) => '${x[1]}ng-template');
@@ -1242,7 +1385,7 @@ class MetadataExtractor {
       meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Directive ${c.name} has no selector, please add it!',
           code: 'NG2004'));
     }
-    final exportAs = _namedString(args, 'exportAs');
+    final exportAs = _namedString(lib, args, 'exportAs', meta: meta);
     if (exportAs != null) m.exportAs = exportAs.split(',').map((s) => s.trim()).toList();
     final providers = args?.named['providers'];
     if (providers != null) {
@@ -1304,17 +1447,20 @@ class MetadataExtractor {
       for (final e in host.entries) {
         final k = e.key;
         final v = e.value;
-        if (k is! StringLiteral || v is! StringLiteral) {
+        final key = _constantString(lib, k, 0);
+        final value = _constantString(lib, v, 0);
+        if (key == null || value == null) {
           meta.diagnostics.add(NgxDiagnostic(lib, e.key.offset, e.value.end, 'host bindings must be string literals'));
           continue;
         }
-        _addHost(m, k.value, v.value);
+        _addHost(m, key, value);
       }
     }
     final hostDirectives = args?.named['hostDirectives'];
-    if (hostDirectives is ListLiteral) {
-      for (final e in hostDirectives.elements) {
-        _hostDirective(lib, e, m, meta);
+    final elements = hostDirectives == null ? null : _listElements(lib, hostDirectives);
+    if (elements != null) {
+      for (final (unit, e, at) in elements) {
+        _hostDirective(unit, e, m, meta, lib, at);
       }
     } else if (hostDirectives != null) {
       meta.diagnostics.add(NgxDiagnostic(lib, hostDirectives.offset, hostDirectives.end,
@@ -1322,8 +1468,11 @@ class MetadataExtractor {
     }
   }
 
-  /// An element of `hostDirectives:`, or of a constant list spread in it.
-  void _hostDirective(LibraryNode lib, ConstExpr e, DirectiveMeta m, LibraryMeta meta) {
+  /// An element of `hostDirectives:`, or of a constant list spread in it; it
+  /// comes from the expression [at] of [atLib], the one to report.
+  void _hostDirective(
+      LibraryNode lib, ConstExpr e, DirectiveMeta m, LibraryMeta meta, LibraryNode atLib, ConstExpr at) {
+    final listedBy = identical(e, at) ? null : (atLib, at);
     if (e is Instantiation && e.typeName.split('.').last == 'HostDirective') {
       final args = e.arguments;
       final directive = args.positional.firstOrNull;
@@ -1332,14 +1481,15 @@ class MetadataExtractor {
               for (final s in _stringList(lib, args.named[name], meta, name))
                 if (_splitBinding(s) case (final prop, final alias)) prop: alias,
             };
-        m.hostDirectives.add(HostDirectiveConfig(lib, e, directive, exposed('inputs'), exposed('outputs')));
+        m.hostDirectives.add(HostDirectiveConfig(lib, e, directive, exposed('inputs'), exposed('outputs'),
+            listedBy: listedBy));
         return;
       }
     } else if (e is Identifier || e is PropertyAccess) {
-      m.hostDirectives.add(HostDirectiveConfig(lib, e, e, const {}, const {}));
+      m.hostDirectives.add(HostDirectiveConfig(lib, e, e, const {}, const {}, listedBy: listedBy));
       return;
     }
-    meta.diagnostics.add(NgxDiagnostic(lib, e.offset, e.end,
+    meta.diagnostics.add(NgxDiagnostic(atLib, at.offset, at.end,
         'Host directives must be directive classes or HostDirective(...) entries', code: 'NG2013'));
   }
 
@@ -1515,7 +1665,7 @@ class MetadataExtractor {
         case 'input.required':
         case 'input.withTransform':
         case 'input.requiredWithTransform':
-          final alias = _namedString(initArgs, 'alias') ?? f.name;
+          final alias = _namedString(lib, initArgs, 'alias', meta: meta) ?? f.name;
           final transform = initArgs?.named['transform'];
           _forget(m, f.name);
           m.inputs.add(InputMeta(
@@ -1531,7 +1681,7 @@ class MetadataExtractor {
           continue;
         case 'model':
         case 'model.required':
-          final alias = _namedString(initArgs, 'alias') ?? f.name;
+          final alias = _namedString(lib, initArgs, 'alias', meta: meta) ?? f.name;
           final t = typeArgs.isNotEmpty ? typeArgs.first : null;
           _forget(m, f.name);
           m.inputs.add(InputMeta(
@@ -1548,7 +1698,7 @@ class MetadataExtractor {
           _forget(m, f.name);
           m.outputs.add(OutputMeta(
               classPropertyName: f.name,
-              bindingPropertyName: _namedString(initArgs, 'alias') ?? f.name,
+              bindingPropertyName: _namedString(lib, initArgs, 'alias', meta: meta) ?? f.name,
               kind: OutputKind.emitterRef,
               eventType: typeArgs.isNotEmpty ? typeArgs.first : null));
           continue;
@@ -1661,7 +1811,9 @@ class MetadataExtractor {
         String alias = name;
         var required = false;
         String? transform;
-        if (pos.isNotEmpty && pos.first is StringLiteral) alias = (pos.first as StringLiteral).value;
+        if (pos.isNotEmpty && pos.first is! NullLiteral) {
+          alias = _string(lib, pos.first, meta, "@Input's alias must be a string") ?? name;
+        }
         if (pos.length > 1 && pos[1] is BoolLiteral) required = (pos[1] as BoolLiteral).value;
         if (pos.length > 2) transform = _exported(lib, pos[2], meta, m.name, 'input transform');
         m.inputs.removeWhere((i) => i.classPropertyName == name);
@@ -1676,7 +1828,9 @@ class MetadataExtractor {
             typeScope: scope));
       } else if (_isFrameworkAnnotation(lib, a, 'Output')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
-        final alias = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
+        final alias = pos.isEmpty || pos.first is NullLiteral
+            ? name
+            : _string(lib, pos.first, meta, "@Output's alias must be a string") ?? name;
         final outputType = type ?? initializerType;
         final outputClass = outputType == null ? '' : splitTypeName(outputType).$2;
         final isStream = outputClass.startsWith('Stream') || outputClass.startsWith('EventEmitter');
@@ -1691,15 +1845,18 @@ class MetadataExtractor {
                 .firstOrNull));
       } else if (_isFrameworkAnnotation(lib, a, 'HostBinding')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
-        final target = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
-        m.host.properties[target] = name;
+        final target = pos.isEmpty || pos.first is NullLiteral
+            ? name
+            : _string(lib, pos.first, meta, "@HostBinding's argument must be a string");
+        if (target != null) m.host.properties[target] = name;
       } else if (_isFrameworkAnnotation(lib, a, 'HostListener')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
-        if (pos.isEmpty || pos.first is! StringLiteral) {
+        if (pos.isEmpty) {
           meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, '@HostListener requires an event name'));
           continue;
         }
-        final event = (pos.first as StringLiteral).value;
+        final event = _string(lib, pos.first, meta, "@HostListener's event name argument must be a string");
+        if (event == null) continue;
         var callArgs = pos.length > 1 ? _stringList(lib, pos[1], meta, '@HostListener args') : const <String>[];
         // AngularDart passes `$event` to a listener method taking an
         // argument when no `args` are given (ngcompiler `HostListener`).
@@ -1746,10 +1903,12 @@ class MetadataExtractor {
 
   PipeMeta _pipe(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta) {
     final pos = a.arguments?.positional ?? const <ConstExpr>[];
-    var name = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : null;
-    name ??= _namedString(a.arguments, 'name');
+    var name = pos.isEmpty ? null : _string(lib, pos.first, meta, '@Pipe.name must be a string');
+    name ??= _namedString(lib, a.arguments, 'name', meta: meta);
     if (name == null) {
-      meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Pipe ${c.name} is missing a name', code: 'NG2002'));
+      if (pos.isEmpty) {
+        meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Pipe ${c.name} is missing a name', code: 'NG2002'));
+      }
       name = c.name;
     }
     final pure = a.arguments?.named['pure'];
