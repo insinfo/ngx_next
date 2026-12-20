@@ -60,7 +60,7 @@ List<Object> getRootElements() {
   final adapter = debugNodeAdapter;
   final hosts = [
     for (final ref in debugLiveComponents)
-      if (ref.parentView == null && !ref.hostView.destroyed) ref.hostElement
+      if (ref.parentView == null && !ref.componentView.destroyed) ref.hostElement
   ];
   bool nestedInOtherRoot(Object el) {
     var parent = adapter.parentNode(el);

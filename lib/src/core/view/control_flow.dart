@@ -422,7 +422,7 @@ class ViewContainerRef {
   int indexOf(ViewRef viewRef) {
     for (var i = 0; i < container.views.length; i++) {
       final v = container.views[i];
-      if (identical(v, viewRef) || (v is ComponentHostView && identical(v.ref.hostView, viewRef))) return i;
+      if (identical(v, viewRef) || (v is ComponentHostView && identical(v.ref.componentView, viewRef))) return i;
     }
     return -1;
   }
@@ -446,7 +446,7 @@ class ComponentHostView extends View {
     addRootComponent(ref);
     // Dirty marking of the component's view reaches this view (targeted
     // change detection starts from the roots).
-    ref.hostView.parentView = this;
+    ref.componentView.parentView = this;
     ref.rootView = this;
   }
 

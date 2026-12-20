@@ -2,13 +2,16 @@
 // `provideClientHydration()` and its features. Platform-neutral: the same
 // providers configure the server application (annotation of the rendered
 // DOM) and the browser application (hydration of that DOM).
-import '../common/errors.dart' show RuntimeError;
+import '../common/errors.dart' show RuntimeError, formatRuntimeError;
 import '../common/http/transfer_cache.dart' show HttpTransferCacheOptions, withHttpTransferCache;
+import '../common/util/console.dart' show consoleWarn;
 import '../core/application_ref.dart';
 import '../core/di/injector.dart';
 import '../core/hydration/api.dart';
 import '../core/hydration/cache.dart';
 import '../core/hydration/event_replay.dart' show withEventReplayProviders;
+import '../core/hydration/tokens.dart' show IS_ENABLED_BLOCKING_INITIAL_NAVIGATION;
+import '../core/stability_debug.dart' show provideStabilityDebugging;
 import '../core/transfer_state.dart';
 import '../core/view/view.dart' show ComponentRef, ngDevModeEnabled;
 
@@ -57,6 +60,16 @@ HydrationFeature withIncrementalHydration() =>
 HydrationFeature withNoIncrementalHydration() =>
     const HydrationFeature._(HydrationFeatureKind.noIncrementalHydration);
 
+/// Port of `provideEnabledBlockingInitialNavigationDetector`.
+void _detectEnabledBlockingInitialNavigation() {
+  if (inject<bool?>(IS_ENABLED_BLOCKING_INITIAL_NAVIGATION, optional: true) ?? false) {
+    consoleWarn(formatRuntimeError(
+        5001,
+        'Configuration error: found both hydration and enabledBlocking initial navigation '
+        'in the same application, which is a contradiction.'));
+  }
+}
+
 /// Enables non-destructive hydration (Angular's `provideClientHydration`):
 /// add it to the providers of both the server and the browser application.
 ///
@@ -89,8 +102,10 @@ EnvironmentProviders provideClientHydration([List<HydrationFeature> features = c
     }
   }
   return EnvironmentProviders([
-    // TODO(hydration): Angular also adds `provideStabilityDebugging()` and
-    // the `enabledBlocking` initial navigation detector in dev mode.
+    if (ngDevModeEnabled) ...[
+      const EnvironmentInitializer(_detectEnabledBlockingInitialNavigation),
+      provideStabilityDebugging(),
+    ],
     ...withDomHydration(),
     if (!kinds.contains(HydrationFeatureKind.noHttpTransferCache) && !hasHttpTransferCacheOptions)
       ...withHttpTransferCache(),

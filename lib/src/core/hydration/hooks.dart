@@ -28,6 +28,10 @@ abstract class HydrationHooks {
   /// claiming server-rendered nodes.
   bool projectNodes(View view, List<Object> items);
 
+  /// Whether [element] was rendered by the server and claimed by the view that
+  /// is creating it (Angular's `isHydratingNode`).
+  bool isHydratingElement(Object element);
+
   /// The bootstrap of a root component into [hostElement] starts.
   void prepareRoot(Object hostElement);
 

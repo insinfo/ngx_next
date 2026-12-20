@@ -138,7 +138,7 @@ void debugRegisterComponent(ComponentRef<Object?> ref) {
     _injectorOfInstance[instance] = ref.injector;
     _tokenOfInstance[instance] = ref.def.type;
   }
-  ref.hostView.onDestroy(() => _liveComponents.remove(ref));
+  ref.componentView.onDestroy(() => _liveComponents.remove(ref));
 }
 
 /// Registers a directive instance created by (or registered in) [injector].
@@ -220,7 +220,7 @@ void refreshDebugMarkers() {
         }
       }
     }
-    _markEmbeddedRoots(adapter, ref.hostView, epoch);
+    _markEmbeddedRoots(adapter, ref.componentView, epoch);
   }
 }
 
@@ -261,7 +261,7 @@ View? debugOwningViewOfNode(Object node, {bool refresh = true}) {
     final parent = adapter.parentNode(cur);
     if (parent == null) return null;
     final host = debugContextOf(parent)?.component;
-    if (host != null) return host.hostView;
+    if (host != null) return host.componentView;
     cur = parent;
   }
   return null;

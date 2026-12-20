@@ -23,6 +23,7 @@ import '../common/navigation/platform_navigation.dart';
 import '../core/application_ref.dart';
 import '../core/authoring.dart';
 import '../core/di/injector.dart';
+import '../core/hydration/tokens.dart' show IS_ENABLED_BLOCKING_INITIAL_NAVIGATION;
 import '../core/metadata.dart';
 import '../core/resource/from_snapshots.dart';
 import '../core/resource/resource.dart';

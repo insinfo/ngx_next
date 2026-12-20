@@ -152,7 +152,7 @@ DebugSignalGraph getSignalGraph(Injector injector) {
   final fns = <ReactiveNode, Object?>{};
   if (injector is NodeInjector) {
     final ref = injector.componentRef;
-    final consumer = ref?.hostView.debugReactiveConsumer;
+    final consumer = ref?.componentView.debugReactiveConsumer;
     if (consumer != null) {
       roots.add(consumer);
       if (consumer.debugName == null) {

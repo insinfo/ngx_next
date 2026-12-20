@@ -306,7 +306,7 @@ void main() {
     final (app, _) = await boot();
     final ref = app.bootstrap(counterDef);
     ref.instance.title = 'other';
-    expect(() => ref.hostView.checkNoChanges(),
+    expect(() => ref.componentView.checkNoChanges(),
         throwsA(isA<ExpressionChangedAfterItHasBeenCheckedError>()));
   });
 
@@ -336,7 +336,7 @@ void main() {
     final ref = app.bootstrap(staticBranchDef);
     final host = doc.querySelector('app-counter')!;
     expect(host.outerHtml, '<app-counter><p><b class="x">on</b><!----></p></app-counter>');
-    final view = ref.hostView as _StaticBranchView;
+    final view = ref.componentView as _StaticBranchView;
     final on = view._c0.views.single as StaticEmbeddedView;
     // The injector of the block's declaration point, when given.
     expect(on.declarationInjector, same(view._i0));
@@ -355,6 +355,6 @@ void main() {
     ref.onDestroy(() => destroyed = true);
     app.destroy();
     expect(destroyed, isTrue);
-    expect(ref.hostView.destroyed, isTrue);
+    expect(ref.componentView.destroyed, isTrue);
   });
 }

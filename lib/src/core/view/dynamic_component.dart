@@ -16,6 +16,7 @@ import '../render/renderer.dart';
 import '../signals/api.dart' show WritableSignal;
 import '../signals/primitives/graph.dart' show setActiveConsumer;
 import 'change_detection_scheduler.dart';
+import 'control.dart';
 import 'control_flow.dart';
 import 'view.dart';
 
@@ -54,10 +55,10 @@ final class _TwoWayBinding extends Binding {
 /// createComponent(MyDialogNgDef,
 ///     environmentInjector: injector, bindings: [inputBinding('value', value.call)]);
 /// ```
-//
-// TODO(forms): Angular wires `inputBinding('formField', ...)` to the control
-// directive of the component's host (`controlCreateInternal`); here the input
-// is only written.
+///
+/// A binding named `formField` also connects the control directive of the host
+/// element (the `FormField` of signal forms) to the component, when it is a
+/// custom form control.
 Binding inputBinding(String publicName, Object? Function() value) => _InputBinding(publicName, value);
 
 /// Creates an output binding: [listener] is called with the events of the
@@ -212,20 +213,29 @@ ComponentRef<C> createDynamicComponent<C>(
   }
 
   final componentTarget = _Target(ref, null, applied.groups.first);
+  final targets = [
+    componentTarget,
+    for (var i = 0; i < directives.length; i++)
+      _Target(ref, all.firstWhere((x) => identical(x.def, _definitionOf(directives[i]))), applied.groups[i + 1]),
+  ];
   for (final b in bindings) {
     view._bind(b, componentTarget);
   }
   for (var i = 0; i < directives.length; i++) {
     final d = directives[i];
     if (d is! DirectiveWithBindings || d.bindings.isEmpty) continue;
-    final target = _Target(ref, all.firstWhere((x) => identical(x.def, d.directive)), applied.groups[i + 1]);
     for (final b in d.bindings) {
-      view._bind(b, target);
+      view._bind(b, targets[i + 1]);
     }
   }
+  if (view._inputs.any((i) => i.binding.name == _formFieldInput)) view._createControl(targets, all);
   ref.renderView(projectableNodes);
   return ref;
 }
+
+const String _formFieldInput = 'formField';
+
+Object _definitionOf(Object directive) => directive is DirectiveWithBindings ? directive.directive : directive;
 
 class _AppliedDirectives {
   /// The host directives of the component, applied before it.
@@ -327,9 +337,18 @@ class _Target {
 
   Type get type => directive?.def.type ?? component.def.type;
 
-  bool hasInput(String name) =>
-      hostDirectives.any((d) => d.hasInput(name)) ||
-      (directive?.hasInput(name) ?? component.def.inputs.containsKey(name));
+  Object? get instance => directive == null ? component.instance : directive!.ref.instance;
+
+  /// Whether the component or the directive itself has the input.
+  bool hasOwnInput(String name) => directive?.hasInput(name) ?? component.def.inputs.containsKey(name);
+
+  bool hasInput(String name) => hostDirectives.any((d) => d.hasInput(name)) || hasOwnInput(name);
+
+  /// Whether it has the model [name], itself or not (`hostDirectives`).
+  bool hasOwnModel(String name) =>
+      hasOwnInput(name) &&
+      (directive?.hasOutput('${name}Change') ?? component.def.outputs.containsKey('${name}Change'));
+  bool hasHostModel(String name) => hostDirectives.any((d) => d.hasInput(name) && d.hasOutput('${name}Change'));
 
   void writeInput(String name, Object? previous, Object? value) {
     for (final d in hostDirectives) {
@@ -351,6 +370,141 @@ class _Target {
       ].nonNulls.toList();
 }
 
+/// The [ControlDirectiveHost] of the host element of a component created
+/// outside a template (Angular's `ControlDirectiveHostImpl` and
+/// `initializeControlFirstCreatePass`).
+final class _DynamicControlHost implements ControlDirectiveHost {
+  _DynamicControlHost(this._view, this._targets, this._directives, this._control, ControlDirective control) {
+    final passThrough = control.controlPassThroughInput;
+    hasPassThrough = passThrough != null && _targets.where((t) => t.hasOwnInput(passThrough)).length > 1;
+    if (hasPassThrough) return;
+    // The first directive with a `value` (else `checked`) model, its own or
+    // one exposed by a directive it hosts.
+    for (final target in _targets) {
+      for (final name in _models) {
+        if (target.hasOwnModel(name)) {
+          _custom = target;
+          _model = name;
+          return;
+        }
+      }
+    }
+    for (final name in _models) {
+      for (final target in _targets) {
+        if (target.hasHostModel(name)) {
+          _custom = target;
+          _model = name;
+          return;
+        }
+      }
+    }
+  }
+
+  static const _models = ['value', 'checked'];
+
+  final _DynamicHostView _view;
+  final List<_Target> _targets;
+  final List<DynamicDirective> _directives;
+  final DynamicDirective _control;
+  _Target? _custom;
+  String _model = '';
+
+  /// The values written by [setInputOnDirectives], by directive and input.
+  // TODO(forms): `DirectiveDef` has no `readInput`: the write predicate of a
+  // directive input sees the last value written here or bound, or null, not
+  // the default value of the input.
+  final Map<(Object, String), Object?> _written = {};
+
+  ComponentRef<Object?> get _ref => _view.ref;
+
+  _Target get _customOrThrow => _custom ?? (throw StateError('$descriptor has no custom form control.'));
+
+  @override
+  late final bool hasPassThrough;
+
+  @override
+  String get descriptor => ngDevModeEnabled
+      ? 'Component ${_ref.def.debugInfo?.className ?? _ref.def.type}'
+      : '<${_ref.renderer.elementHandle(nativeElement).tagName.toLowerCase()}>';
+
+  @override
+  Object? get customControl => _custom?.instance;
+
+  @override
+  Object get nativeElement => _ref.hostElement;
+
+  void _listen(String outputName, void Function(Object? event) listener) {
+    for (final output in _customOrThrow.outputs(outputName)) {
+      _view.listenAnyOutput(output, nativeElement, outputName, listener);
+    }
+  }
+
+  @override
+  void listenToCustomControlModel(void Function(Object? value) listener) {
+    _customOrThrow;
+    _listen('${_model}Change', listener);
+  }
+
+  @override
+  void listenToCustomControlOutput(String outputName, void Function() listener) => _listen(outputName, (_) => listener());
+
+  @override
+  void setCustomControlModelInput(Object? value) {
+    final custom = _customOrThrow;
+    final consumer = setActiveConsumer(null);
+    try {
+      final previous = _previous(custom, _model);
+      _written[(custom, _model)] = value;
+      custom.writeInput(_model, previous, value);
+      _ref.markInputChanged();
+    } finally {
+      setActiveConsumer(consumer);
+    }
+  }
+
+  @override
+  bool customControlHasInput(String inputName) => _custom?.hasInput(inputName) ?? false;
+
+  Object? _previous(Object target, String name) => _written.containsKey((target, name)) ? _written[(target, name)] : unset;
+
+  @override
+  bool setInputOnDirectives(String inputName, Object? value,
+      [bool Function(Object? currentValue, Object directive)? writePredicate]) {
+    var wasSet = false;
+    final consumer = setActiveConsumer(null);
+    try {
+      if (_ref.def.inputs.containsKey(inputName) &&
+          (writePredicate == null || writePredicate(_ref.readInput(inputName), _ref.instance as Object))) {
+        final previous = _previous(_ref, inputName);
+        _written[(_ref, inputName)] = value;
+        _ref.writeBoundInput(inputName, previous, value);
+        _ref.markInputChanged();
+        wasSet = true;
+      }
+      for (final d in _directives) {
+        if (identical(d, _control) || !d.hasInput(inputName)) continue;
+        if (writePredicate != null && !writePredicate(_boundValue(d, inputName), d.ref.instance as Object)) continue;
+        final previous = _previous(d, inputName);
+        _written[(d, inputName)] = value;
+        d.writeInput(inputName, previous, value);
+        wasSet = true;
+      }
+    } finally {
+      setActiveConsumer(consumer);
+    }
+    return wasSet;
+  }
+
+  Object? _boundValue(DynamicDirective d, String name) {
+    for (final input in _view._inputs) {
+      if (input.binding.name == name && (identical(input.target.directive, d) || input.target.hostDirectives.contains(d))) {
+        return identical(input.previous, unset) ? null : input.previous;
+      }
+    }
+    return _written[(d, name)];
+  }
+}
+
 class _BoundInput {
   _BoundInput(this.target, this.binding);
   final _Target target;
@@ -367,6 +521,21 @@ final class _DynamicHostView extends ComponentHostView {
   final List<DynamicDirective> _ofComponent;
   final List<DynamicDirective> _others;
   final List<_BoundInput> _inputs = [];
+  ControlDirective? _control;
+  _DynamicControlHost? _controlHost;
+
+  /// Connects the first control directive of the host element, if any
+  /// (Angular's `controlCreateInternal`).
+  void _createControl(List<_Target> targets, List<DynamicDirective> directives) {
+    for (final d in directives) {
+      final instance = d.ref.instance;
+      if (instance is ControlDirective) {
+        _control = instance;
+        instance.ngControlCreate(_controlHost = _DynamicControlHost(this, targets, directives, d, instance));
+        return;
+      }
+    }
+  }
 
   void _bind(Binding binding, _Target target) {
     switch (binding) {
@@ -402,15 +571,17 @@ final class _DynamicHostView extends ComponentHostView {
   void updateView() {
     for (final input in _inputs) {
       final value = input.binding.value();
-      if (!bindingUpdated(input.previous, value)) continue;
-      final consumer = setActiveConsumer(null);
-      try {
-        input.target.writeInput(input.binding.name, input.previous, value);
-      } finally {
-        setActiveConsumer(consumer);
+      if (bindingUpdated(input.previous, value)) {
+        final consumer = setActiveConsumer(null);
+        try {
+          input.target.writeInput(input.binding.name, input.previous, value);
+        } finally {
+          setActiveConsumer(consumer);
+        }
+        ref.markInputChanged();
+        input.previous = value;
       }
-      ref.markInputChanged();
-      input.previous = value;
+      if (input.binding.name == _formFieldInput && controlUpdatesEnabled) _control?.ngControlUpdate(_controlHost!);
     }
     for (final d in _ofComponent) {
       d.ref.ngDoCheckHooks();

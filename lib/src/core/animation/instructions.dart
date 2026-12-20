@@ -33,8 +33,7 @@ void animateEnter(View view, Object element, Object? value) {
   if (!platform.supported) return;
   if (ngDevModeEnabled) assertAnimationTypes(value, 'animate.enter');
   if (areAnimationsDisabled(view)) return;
-  // TODO(hydration): skip nodes being hydrated (`isHydratingNode`) once
-  // non-destructive hydration is ported.
+  if (view.renderer.hydration?.isHydratingElement(element) ?? false) return;
   // The zone is captured eagerly: the animation runs later from the queue,
   // when the view's injector may be destroyed.
   final ngZone = _zoneOf(view);
@@ -115,7 +114,7 @@ void animateEnterListener(View view, Object element, AnimationFunction value) {
   final platform = queue.platform;
   if (!platform.supported) return;
   if (areAnimationsDisabled(view)) return;
-  // TODO(hydration): skip nodes being hydrated (`isHydratingNode`).
+  if (view.renderer.hydration?.isHydratingElement(element) ?? false) return;
   enableAnimationRuntimeSupport();
   (getViewEnterAnimations(view)[element] ??= EnterNodeAnimations()).animateFns.add(() {
     if (ngDevModeEnabled) assertElementNodes(platform, element, 'animate.enter');

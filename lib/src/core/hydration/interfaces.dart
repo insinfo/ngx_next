@@ -32,6 +32,11 @@ const String skipHydrationAttrNameLowerCase = 'ngskiphydration';
 /// `SSR_CONTENT_INTEGRITY_MARKER`).
 const String ssrContentIntegrityMarker = 'nghm';
 
+/// Attribute of the `<body>` of the pages rendered only by the browser
+/// (Angular's `CLIENT_RENDER_MODE_FLAG`, "client mode"): the lack of hydration
+/// data is expected.
+const String clientRenderModeFlag = 'ngcm';
+
 /// Attribute linking an element with `jsaction` to its `@defer` block
 /// (Angular's `DEFER_BLOCK_SSR_ID_ATTRIBUTE`).
 const String deferBlockSsrIdAttribute = 'ngb';

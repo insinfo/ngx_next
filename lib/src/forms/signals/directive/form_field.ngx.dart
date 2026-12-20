@@ -16,7 +16,7 @@ import '../../../core/render/after_render.dart';
 import '../../../core/render/renderer.dart';
 import '../../../core/signals/signals.dart';
 import '../../../core/view/view.dart' show ElementRef, ngDevModeEnabled;
-import '../../../core/view/control.dart' show ControlDirectiveHost;
+import '../../../core/view/control.dart' show ControlDirective, ControlDirectiveHost;
 import '../../directives/control_value_accessor.dart';
 import '../../directives/ng_control.dart';
 import '../../directives/shared.dart' show selectValueAccessor;
@@ -70,6 +70,7 @@ List<ngx.DebugProperty> _FormField$debugProps() {
     ngx.DebugProperty('parseErrorsSource', (o) => (o as FormField).parseErrorsSource),
     ngx.DebugProperty('parseErrors', (o) => (o as FormField).parseErrors),
     ngx.DebugProperty('errors', (o) => (o as FormField).errors),
+    ngx.DebugProperty('controlPassThroughInput', (o) => (o as FormField).controlPassThroughInput, isGetter: true),
     ngx.DebugProperty('interopNgControl', (o) => (o as FormField).interopNgControl, isGetter: true),
     ngx.DebugProperty('controlValueAccessor', (o) => (o as FormField).controlValueAccessor, isGetter: true),
     ngx.DebugProperty('onReset', (o) => (o as FormField).onReset, write: (o, v) { (o as FormField).onReset = ngx.typedValue(v); }, isGetter: true),

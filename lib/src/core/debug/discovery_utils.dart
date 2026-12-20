@@ -108,9 +108,9 @@ void applyChanges(Object component) {
   if (ref == null) {
     throw ArgumentError('applyChanges: $component is not a component instance');
   }
-  markViewDirty(ref.hostView, NotificationSource.debugApplyChanges);
+  markViewDirty(ref.componentView, NotificationSource.debugApplyChanges);
   for (final root in getRootComponents(component)) {
-    debugComponentRefOf(root)?.hostView.detectChanges();
+    debugComponentRefOf(root)?.componentView.detectChanges();
   }
 }
 

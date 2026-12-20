@@ -79,7 +79,7 @@ class NodeAnimationRuntime implements ViewNodeAnimations {
     if (own != null && (own.leave?.containsKey(node) ?? false)) return own;
     if (own != null && (own.enter?.containsKey(node) ?? false)) return own;
     for (final c in view.debugComponents) {
-      if (_same(c.hostElement, node)) return c.hostView.animationData;
+      if (_same(c.hostElement, node)) return c.componentView.animationData;
     }
     return own;
   }
@@ -96,7 +96,7 @@ class NodeAnimationRuntime implements ViewNodeAnimations {
       }
     }
     for (final c in view.debugComponents) {
-      final hostData = c.hostView.animationData;
+      final hostData = c.componentView.animationData;
       if (hostData?.leave?.containsKey(c.hostElement) ?? false) f(hostData!, c.hostElement);
     }
   }
@@ -104,7 +104,7 @@ class NodeAnimationRuntime implements ViewNodeAnimations {
   static bool _hasLeave(View view) {
     if (view.animationData?.leave?.isNotEmpty ?? false) return true;
     for (final c in view.debugComponents) {
-      if (c.hostView.animationData?.leave?.containsKey(c.hostElement) ?? false) return true;
+      if (c.componentView.animationData?.leave?.containsKey(c.hostElement) ?? false) return true;
     }
     return false;
   }

@@ -31,7 +31,7 @@ abstract class AbstractFixture<C> {
         _ngZone = hostRef.injector.get<NgZone>(NgZone),
         _zonelessEnabled = hostRef.injector.get<bool>(ZONELESS_ENABLED),
         _noZoneOptionIsSet = hostRef.injector.get<bool?>(ComponentFixtureNoNgZone, optional: true) ?? false {
-    _hostView = hostRef.rootView ?? hostRef.hostView;
+    _hostView = hostRef.hostView;
     _autoDetect = hostRef.injector.get<bool?>(ComponentFixtureAutoDetect, optional: true) ?? _zonelessEnabled;
     _appRef.allTestViews.add(_hostView);
     if (_autoDetect) {
@@ -192,7 +192,7 @@ class ComponentFixture<C> extends AbstractFixture<C> {
   /// `getDeferBlocks`).
   Future<List<DeferBlockFixture>> getDeferBlocks() {
     final blocks = <DeferBlock>[];
-    collectDeferBlocks(componentRef.hostView, blocks);
+    collectDeferBlocks(componentRef.componentView, blocks);
     return Future.value([for (final b in blocks) DeferBlockFixture(b, this)]);
   }
 }

@@ -126,6 +126,9 @@ class ClientHydration implements HydrationHooks {
   bool projectNodes(View view, List<Object> items) => _activeSessions != 0 && _sessions[view] != null;
 
   @override
+  bool isHydratingElement(Object element) => _claimed[element] == true;
+
+  @override
   void prepareRoot(Object hostElement) {
     processTextNodeMarkersBeforeHydration(hostElement);
     _claimed[hostElement] = true;
@@ -163,7 +166,7 @@ class ClientHydration implements HydrationHooks {
     }
     // The data was retrieved: Angular clears the attribute.
     renderer.removeAttribute(host, nghAttrName);
-    _pending[ref.hostView] = DehydratedView(data, dom.firstChild(host))..parent = host;
+    _pending[ref.componentView] = DehydratedView(data, dom.firstChild(host))..parent = host;
     _pendingCount++;
     hydratedComponents++;
   }

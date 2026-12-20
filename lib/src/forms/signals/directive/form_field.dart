@@ -19,7 +19,7 @@ import '../../../core/render/after_render.dart';
 import '../../../core/render/renderer.dart';
 import '../../../core/signals/signals.dart';
 import '../../../core/view/view.dart' show ElementRef, ngDevModeEnabled;
-import '../../../core/view/control.dart' show ControlDirectiveHost;
+import '../../../core/view/control.dart' show ControlDirective, ControlDirectiveHost;
 import '../../directives/control_value_accessor.dart';
 import '../../directives/ng_control.dart';
 import '../../directives/shared.dart' show selectValueAccessor;
@@ -64,7 +64,7 @@ class FormFieldBindingOptions {
     FactoryProvider(NgControl, interopNgControlFactory),
   ],
 )
-class FormField implements FormFieldBinding, FormControlIntegration {
+class FormField implements FormFieldBinding, FormControlIntegration, ControlDirective {
   FormField()
       : renderer = inject<Renderer>(Renderer),
         destroyRef = inject<DestroyRef>(DestroyRef),
@@ -81,6 +81,9 @@ class FormField implements FormFieldBinding, FormControlIntegration {
   /// `ControlDirectiveHost<'formField'>`): when another directive of the
   /// host also has a `formField` input, the host is a pass-through.
   static const String ngControlPassThroughInput = 'formField';
+
+  @override
+  String get controlPassThroughInput => ngControlPassThroughInput;
 
   /// The bound field.
   final InputSignal<FieldTree<Object?>> field = input.required<FieldTree<Object?>>(alias: 'formField');
@@ -191,6 +194,7 @@ class FormField implements FormFieldBinding, FormControlIntegration {
 
   /// Control directive creation hook (Angular's `ɵngControlCreate`): binds
   /// the host control described by [host].
+  @override
   void ngControlCreate(ControlDirectiveHost host) {
     if (host.hasPassThrough) return;
     if (controlValueAccessor != null) {
@@ -211,6 +215,7 @@ class FormField implements FormFieldBinding, FormControlIntegration {
 
   /// Control directive update hook (Angular's `ɵngControlUpdate`), run on
   /// every update pass of the host.
+  @override
   void ngControlUpdate(ControlDirectiveHost host) => _controlUpdate?.call();
 
   /// Registers this directive as the binding of its field (Angular's

@@ -160,8 +160,7 @@ const InjectionToken<InitialNavigation> _INITIAL_NAVIGATION =
 /// hydration for your application.
 RouterFeature withEnabledBlockingInitialNavigation() =>
     RouterFeature(RouterFeatureKind.enabledBlockingInitialNavigationFeature, <Object>[
-      // Angular also provides `IS_ENABLED_BLOCKING_INITIAL_NAVIGATION` for
-      // hydration, which ngx_next does not implement yet.
+      const ValueProvider(IS_ENABLED_BLOCKING_INITIAL_NAVIGATION, true),
       const ValueProvider(_INITIAL_NAVIGATION, InitialNavigation.enabledBlocking),
       provideAppInitializer(_blockingInitialNavigationInitializer),
     ]);

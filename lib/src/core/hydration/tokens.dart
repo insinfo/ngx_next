@@ -20,6 +20,11 @@ const InjectionToken<bool> IS_I18N_HYDRATION_ENABLED = InjectionToken<bool>('IS_
 /// Whether event replay is enabled (Angular's `IS_EVENT_REPLAY_ENABLED`).
 const InjectionToken<bool> IS_EVENT_REPLAY_ENABLED = InjectionToken<bool>('IS_EVENT_REPLAY_ENABLED');
 
+/// Whether the initial navigation of the router is blocking, which hydration
+/// does not support (Angular's `IS_ENABLED_BLOCKING_INITIAL_NAVIGATION`).
+const InjectionToken<bool> IS_ENABLED_BLOCKING_INITIAL_NAVIGATION =
+    InjectionToken<bool>('IS_ENABLED_BLOCKING_INITIAL_NAVIGATION');
+
 /// The elements with `jsaction` attributes, by `@defer` block id (the
 /// empty id for the eagerly hydrated content) (Angular's
 /// `JSACTION_BLOCK_ELEMENT_MAP`).

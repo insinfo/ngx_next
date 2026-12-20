@@ -9,7 +9,7 @@ import '../../core/view/view.dart' show ChangeDetectorRef;
 import '../model/model.dart';
 import 'abstract_control_directive.dart';
 import 'control_container.dart';
-import '../../core/view/control.dart' show ControlDirectiveHost;
+import '../../core/view/control.dart' show ControlDirective, ControlDirectiveHost;
 import 'control_value_accessor.dart';
 import 'native.dart';
 import 'reactive_validation_error.dart';
@@ -81,7 +81,7 @@ class _CustomControlBindings {
 
 /// A base class that all `FormControl`-based directives extend. It binds a
 /// [FormControl] object to a DOM element.
-abstract class NgControl extends AbstractControlDirective {
+abstract class NgControl extends AbstractControlDirective implements ControlDirective {
   /// [injector], [renderer] and [rawValueAccessors] are given by subclasses
   /// (Angular's constructor parameters).
   NgControl([Injector? injector, Renderer? renderer, Object? rawValueAccessors])
@@ -251,10 +251,14 @@ abstract class NgControl extends AbstractControlDirective {
     }
   }
 
+  @override
+  String? get controlPassThroughInput => null;
+
   /// Control directive creation lifecycle hook (Angular's
   /// `ɵngControlCreate`): the ngx compiler calls it once, after the
   /// directives of the element are created, with the element's
   /// [ControlDirectiveHost] (see core/view/control.dart).
+  @override
   void ngControlCreate(ControlDirectiveHost host) {
     final renderer = _renderer;
     final hasNgNoCva = renderer != null && renderer.elementHandle(host.nativeElement).hasAttribute('ngNoCva');
@@ -375,6 +379,7 @@ abstract class NgControl extends AbstractControlDirective {
   /// Control directive update lifecycle hook (Angular's
   /// `ɵngControlUpdate`), run on every update pass of the element, after
   /// its input bindings.
+  @override
   void ngControlUpdate(ControlDirectiveHost host) {
     if (!isCustomControlBased) {
       return;

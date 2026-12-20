@@ -78,6 +78,9 @@ class ServerHydration implements HydrationHooks {
   }
 
   @override
+  bool isHydratingElement(Object element) => false;
+
+  @override
   void prepareRoot(Object hostElement) {}
 
   @override
@@ -245,7 +248,7 @@ class _HydrationContext {
       renderer.setAttribute(host, skipHydrationAttrName, '');
       return;
     }
-    final data = _serializeView(ref.hostView, parentDeferBlockId);
+    final data = _serializeView(ref.componentView, parentDeferBlockId);
     final json = jsonEncode(data);
     final index = _viewIndexes.putIfAbsent(json, () {
       serializedViews.add(data);

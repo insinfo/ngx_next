@@ -185,7 +185,7 @@ void cleanupView(View view) {
     cleanupContainer(container);
   }
   for (final component in view.debugComponents) {
-    cleanupView(component.hostView);
+    cleanupView(component.componentView);
   }
 }
 

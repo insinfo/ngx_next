@@ -88,7 +88,7 @@ final class _TestViewComponentView extends ngx.ComponentView<TestViewComponent> 
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
-      _cmp2.hostView.destroyInternal();
+      _cmp2.componentView.destroyInternal();
       _cmp2.destroy();
     }
     super.destroyComponentsAndDirectives();

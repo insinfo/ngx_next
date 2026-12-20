@@ -285,7 +285,7 @@ void main() {
         setup: (c) => c.onImmediate(),
         providers: [ValueProvider(DEFER_BLOCK_CONFIG, const DeferBlockConfig(behavior: DeferBlockBehavior.manual))]);
     await app.whenStable();
-    final block = (ref.hostView as _HostView).blocks.single;
+    final block = (ref.componentView as _HostView).blocks.single;
     expect(text(host), '');
     expect(block.state, isNull);
     block.renderState(DeferBlockState.loading);

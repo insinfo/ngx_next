@@ -190,7 +190,7 @@ void updateComponent<C>(core.ComponentRef<C> ref, void Function(C instance) run)
     final component = ref.instance;
     run(component);
     if (component is AfterChanges) component.ngAfterChanges();
-    ref.hostView.markForCheck();
+    ref.componentView.markForCheck();
   }
 
   final zone = ref.injector.get<NgZone?>(NgZone, optional: true);

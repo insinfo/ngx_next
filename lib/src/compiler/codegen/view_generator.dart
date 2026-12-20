@@ -4044,7 +4044,7 @@ class _View {
     out.block('void destroyComponentsAndDirectives()', () {
       out.block('if (_ngxCreated)', () {
         for (final c in _compatDestroyedViews) {
-          out.line('$c.hostView.destroyInternal();');
+          out.line('$c.componentView.destroyInternal();');
         }
         for (final f in _compatDestroyOrder) {
           out.line('$f.destroy();');

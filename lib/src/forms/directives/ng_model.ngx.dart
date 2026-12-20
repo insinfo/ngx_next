@@ -87,6 +87,7 @@ List<ngx.DebugProperty> _NgModel$debugProps() {
     ngx.DebugProperty('isCustomControlBased', (o) => (o as NgModel).isCustomControlBased, write: (o, v) { (o as NgModel).isCustomControlBased = ngx.typedValue(v); }),
     ngx.DebugProperty('parseErrorsValidator', (o) => (o as NgModel).parseErrorsValidator, write: (o, v) { (o as NgModel).parseErrorsValidator = ngx.typedValue(v); }),
     ngx.DebugProperty('selectedValueAccessor', (o) => (o as NgModel).selectedValueAccessor, isGetter: true),
+    ngx.DebugProperty('controlPassThroughInput', (o) => (o as NgModel).controlPassThroughInput, isGetter: true),
     ngx.DebugProperty('registered', (o) => (o as NgModel).registered, write: (o, v) { (o as NgModel).registered = ngx.typedValue(v); }),
     ngx.DebugProperty('viewModel', (o) => (o as NgModel).viewModel, write: (o, v) { (o as NgModel).viewModel = ngx.typedValue(v); }),
     ngx.DebugProperty('isDisabled', (o) => (o as NgModel).isDisabled, write: (o, v) { (o as NgModel).isDisabled = ngx.typedValue(v); }),

@@ -74,6 +74,17 @@ abstract interface class ControlDirectiveHost {
       [bool Function(Object? currentValue, Object directive)? writePredicate]);
 }
 
+/// A control directive, as seen by the components created outside a template
+/// (`inputBinding('formField', ...)`): the compiler finds the hooks of the
+/// directives of templates by itself.
+abstract interface class ControlDirective {
+  /// The pass-through input of the directive (see [ControlDirectiveHost]).
+  String? get controlPassThroughInput;
+
+  void ngControlCreate(ControlDirectiveHost host);
+  void ngControlUpdate(ControlDirectiveHost host);
+}
+
 /// Writes input [inputName] of the element's directives other than the
 /// control directive (generated per element; see
 /// [ControlDirectiveHost.setInputOnDirectives]).

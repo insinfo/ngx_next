@@ -600,8 +600,8 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
-      _cmp19.hostView.destroyInternal();
-      _cmp30.hostView.destroyInternal();
+      _cmp19.componentView.destroyInternal();
+      _cmp30.componentView.destroyInternal();
       _cmp19.destroy();
       _cmp30.destroy();
     }
@@ -879,7 +879,7 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
-      _cmp9.hostView.destroyInternal();
+      _cmp9.componentView.destroyInternal();
       _dr7.destroy();
       _cmp9.destroy();
       _dr11.destroy();
@@ -1580,8 +1580,8 @@ final class _VisibilityCompView extends ngx.ComponentView<VisibilityComp> with n
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
-      _cmp4.hostView.destroyInternal();
-      _cmp18.hostView.destroyInternal();
+      _cmp4.componentView.destroyInternal();
+      _cmp18.componentView.destroyInternal();
       _cmp4.destroy();
       _cmp18.destroy();
     }
@@ -1934,7 +1934,7 @@ final class _CompatParentView extends ngx.ComponentView<CompatParent> with ngxc.
   @override
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
-      _cmp1.hostView.destroyInternal();
+      _cmp1.componentView.destroyInternal();
       _cmp1.destroy();
     }
     super.destroyComponentsAndDirectives();

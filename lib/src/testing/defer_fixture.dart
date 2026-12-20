@@ -67,7 +67,7 @@ void _collect(View view, List<DeferBlock> out) {
     }
   }
   for (final component in view.debugComponents) {
-    _collect(component.hostView, out);
+    _collect(component.componentView, out);
   }
 }
 

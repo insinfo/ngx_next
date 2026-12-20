@@ -44,9 +44,9 @@ Future<void> main() async {
   );
   final ref = app.bootstrap(AppNgDef);
   await settle(app);
-  final nativeRef = ref.hostView.debugComponents[0];
+  final nativeRef = ref.componentView.debugComponents[0];
   final native = nativeRef.instance as NativeCmp;
-  final legacy = ref.hostView.debugComponents[1].instance as LegacyCmp;
+  final legacy = ref.componentView.debugComponents[1].instance as LegacyCmp;
 
   // ----- animate.enter -----
   print('renderer ${app.renderer.runtimeType}');
@@ -166,7 +166,7 @@ Future<void> main() async {
   );
   final disabledRef = disabled.bootstrap(AppNgDef);
   await settle(disabled);
-  final disabledNative = disabledRef.hostView.debugComponents[0].instance as NativeCmp;
+  final disabledNative = disabledRef.componentView.debugComponents[0].instance as NativeCmp;
   print('disabled enter ${describe(byId(disabledDoc, 'cls'))} ${disabledPlatform.hasPendingFrames}');
   disabledNative.show.set(false);
   disabledNative.showFn.set(false);
@@ -186,7 +186,7 @@ Future<void> main() async {
     providers: [provideAnimationsAsync()],
   );
   final asyncRef = asyncApp.bootstrap(AppNgDef);
-  final asyncLegacy = asyncRef.hostView.debugComponents[1].instance as LegacyCmp;
+  final asyncLegacy = asyncRef.componentView.debugComponents[1].instance as LegacyCmp;
   print('async ${asyncApp.renderer.runtimeType} ${byId(asyncDoc, 'panel')!.getAttribute('style')}');
   await settle(asyncApp);
   print('async loaded ${byId(asyncDoc, 'panel')!.getAttribute('style')}');
@@ -212,7 +212,7 @@ Future<void> main() async {
   );
   final toggleRef = toggleApp.bootstrap(AppNgDef);
   await settle(toggleApp);
-  final toggle = toggleRef.hostView.debugComponents[0].instance as NativeCmp;
+  final toggle = toggleRef.componentView.debugComponents[0].instance as NativeCmp;
   togglePlatform.flushAnimationFrames();
   toggle.show.set(false);
   await settle(toggleApp);

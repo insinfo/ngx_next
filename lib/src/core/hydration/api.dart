@@ -1,5 +1,7 @@
 // Port of angular/packages/core/src/hydration/api.ts (withDomHydration,
 // withIncrementalHydration) and of `verifySsrContentsIntegrity` (utils.ts).
+import 'dart:async';
+
 import '../../common/errors.dart' show RuntimeError;
 import '../../common/util/console.dart' show consoleSink, consoleWarn;
 import '../../common/errors.dart' show formatRuntimeError;
@@ -10,6 +12,7 @@ import '../render/renderer.dart';
 import '../transfer_state.dart';
 import '../view/change_detection_scheduler.dart' show ChangeDetectionScheduler, NotificationSource;
 import '../view/view.dart' show ComponentRef, ngDevModeEnabled;
+import '../zone/ng_zone.dart' show NgZone;
 import 'annotate.dart' show ServerHydration;
 import 'client.dart';
 import 'dom.dart';
@@ -47,7 +50,7 @@ void _installHydration() {
     final transferState = inject<TransferState>(TransferState);
     final data = transferState.get<Object?>(makeStateKey<Object?>(nghDataKey), null);
     renderer.hydration = ClientHydration(renderer, dom, data is List<Object?> ? data : const []);
-  } else if (ngDevModeEnabled) {
+  } else if (ngDevModeEnabled && !_isClientRenderMode(dom, inject<Object>(DOCUMENT))) {
     consoleWarn(formatRuntimeError(
         -505,
         'Angular hydration was requested on the client, but there was no '
@@ -58,13 +61,40 @@ void _installHydration() {
   }
 }
 
+/// Port of `isClientRenderModeEnabled`.
+bool _isClientRenderMode(HydrationDom dom, Object document) {
+  final body = dom.body(document);
+  return body != null && dom.hasAttribute(body, clientRenderModeFlag);
+}
+
+/// How long an application may take to stabilize before a warning (Angular's
+/// `APPLICATION_IS_STABLE_TIMEOUT`).
+const Duration applicationIsStableTimeout = Duration(seconds: 10);
+
+/// Port of `whenStableWithTimeout`.
+Future<void> _whenStableWithTimeout(ApplicationRef appRef) {
+  final stable = appRef.whenStable();
+  if (!ngDevModeEnabled) return stable;
+  // Outside the Angular zone, where the timer would keep the application
+  // unstable.
+  final timer = appRef.injector.get<NgZone>(NgZone).runOutsideAngular(() => Timer(
+      applicationIsStableTimeout,
+      () => consoleWarn(formatRuntimeError(
+          -506,
+          'Angular hydration expected the application to become stable (`ApplicationRef.whenStable()`), but it '
+          "didn't happen within ${applicationIsStableTimeout.inMilliseconds}ms. Angular hydration logic depends on "
+          'the application becoming stable as a signal to complete hydration process.'))));
+  appRef.onDestroy(timer.cancel);
+  return stable.whenComplete(timer.cancel);
+}
+
 Object? _cleanupWhenStable() {
   final appRef = inject<ApplicationRef>(ApplicationRef);
   final scheduler = inject<ChangeDetectionScheduler>(ChangeDetectionScheduler);
   return (ComponentRef<Object?> _) {
     final hydration = appRef.renderer.hydration;
     if (hydration is! ClientHydration) return;
-    appRef.whenStable().then((_) {
+    _whenStableWithTimeout(appRef).then((_) {
       if (appRef.destroyed) return;
       // Port of `cleanupDehydratedViews`.
       hydration.cleanup();

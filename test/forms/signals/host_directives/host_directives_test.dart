@@ -1,5 +1,6 @@
 // Port of the `hostDirectives` cases of angular/packages/forms/signals/test/
 // web/{form_field,focus}.spec.ts.
+import 'package:ngx_next/core.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
@@ -20,6 +21,19 @@ void main() {
     app.f().value.set('new');
     fixture.detectChanges();
     expect((app.state()!.state(), app.base()!.value()), ('new', 'new'));
+  });
+
+  test('a field changed after the first check schedules a check of its controls', () async {
+    final ref = createComponent(FormsAppNgDef,
+        environmentInjector: TestBed.inject<EnvironmentInjector>(EnvironmentInjector));
+    final app = TestBed.inject<ApplicationRef>(ApplicationRef)..attachView(ref.hostView);
+    await app.whenStable();
+    expect(ref.instance.base()!.value(), 'initial');
+    // checkNoChanges, which does not update the controls, must not lose the
+    // signals read by their update.
+    ref.instance.f().value.set('changed');
+    await app.whenStable();
+    expect(ref.instance.base()!.value(), 'changed');
   });
 
   test('a field binds its state to transitive host directives', () {

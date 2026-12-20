@@ -429,7 +429,8 @@ Done or mostly done:
 - [x] Queries (`viewChild`, `contentChildren`, ...)
 - [x] Host directives (`hostDirectives: [HostDirective(Dir, inputs: ['value: alias'])]`), and `createComponent` with
       `directives` and `inputBinding`/`outputBinding`/`twoWayBinding`
-- [x] Forms: template-driven, reactive and signal forms
+- [x] Forms: template-driven, reactive and signal forms, also bound to dynamically created
+      components (`inputBinding('formField', ...)`)
 - [x] `@defer`: placeholder/loading/error blocks, `minimum`/`after`, all triggers and prefetching, code
       splitting of the block dependencies with deferred imports (see [Code splitting with `@defer`](#code-splitting-with-defer))
 - [x] Error boundaries: `@boundary`/`@error` blocks (`$error`, `$reset`, `when` conditions), the `onError`
@@ -447,7 +448,8 @@ Done or mostly done:
 - [x] Event manager plugins (`EventManagerPlugin`, `provideEventManagerPlugins`)
 - [x] Application initializers (`provideAppInitializer`, `ApplicationInitStatus`)
 - [x] Development checks: slow or oversized images (NG0913), and change detection, rendering and injection
-      profiles in the Performance panel of Chrome DevTools (`enableProfiling()`)
+      profiles in the Performance panel of Chrome DevTools (`enableProfiling()`), signals shown by value in
+      the console, and `enableDebugTools`
 - [x] `Testability` for end-to-end test tools (`provideProtractorTestingSupport`)
 - [x] Platforms (`platformBrowser`, `createPlatform`), environment injectors and initializers, `rxjs-interop` on
       Dart streams (`takeUntilDestroyed`, `outputToStream`, `streamResource`)

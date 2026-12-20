@@ -555,7 +555,7 @@ ApplicationRef createApplicationRefSync({
     // zone's tick) makes a scheduled one redundant (Angular's scheduler
     // subscribes to `afterTick` in zoneless and zone mode alike). Outside
     // the zone: Dart stream listeners run in the zone they subscribed in.
-    final tickSubscription = ngZone.runOutsideAngular(() => app.afterTick.listen((_) => scheduler.applicationTicked()));
+    final tickSubscription = ngZone.runOutsideAngular(() => app.afterTick.listen((_) => scheduler.applicationTicked(isTestTick: app.includeAllTestViews)));
     injector.onDestroy(tickSubscription.cancel);
     // Destroying the platform destroys its applications.
     final platformListeners = platformInjector!.get<Set<void Function()>?>(PLATFORM_DESTROY_LISTENERS, optional: true);

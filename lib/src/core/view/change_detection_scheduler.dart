@@ -4,9 +4,10 @@
 // (zone/ng_zone_scheduling.dart).
 import 'dart:async';
 
+import '../../common/errors.dart' show RuntimeError;
 import '../di/injector.dart' show DestroyRef, InjectionToken;
 import '../zone/ng_zone.dart';
-import 'view.dart' show ErrorHandler;
+import 'view.dart' show ErrorHandler, ngDevModeEnabled;
 
 enum NotificationSource {
   markAncestorsForTraversal,
@@ -152,11 +153,17 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
   /// Whether the application runs a tick that this scheduler did not start
   /// (Angular's `appRef._runningTick` check): notifications received then
   /// are handled by that tick's synchronize loop.
-  // TODO(scheduler): Angular switches to a microtask scheduler for the
-  // notifications received within a microtask of a zoneless tick
-  // (`switchToMicrotaskScheduler`), so they reach the same paint; ticks are
-  // always scheduled with [frameScheduler] here.
   final bool Function()? _isApplicationTicking;
+
+  /// Whether ticks are scheduled in a microtask instead of with
+  /// [frameScheduler] (see [_switchToMicrotaskScheduler]).
+  bool _useMicrotaskScheduler = false;
+
+  // Development only: the notifications that scheduled a tick in a microtask
+  // of the previous one (Angular's `trackMicrotaskNotificationForDebugging`).
+  static const int _consecutiveMicrotaskNotificationLimit = 100;
+  int _consecutiveMicrotaskNotifications = 0;
+  final List<StackTrace> _lastNotifications = [];
 
   int? _pendingRenderTaskId;
   void Function()? _cancelScheduledCallback;
@@ -216,9 +223,59 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
   /// Called after every application tick (Angular's `afterTick`
   /// subscription): a tick this scheduler did not run (manual
   /// `ApplicationRef.tick()`, the zone's tick) makes the scheduled one
-  /// redundant.
-  void applicationTicked() {
-    if (!_runningTick) _cleanup();
+  /// redundant. [isTestTick] for those of the fixtures of tests, which must
+  /// not affect the stability of the application.
+  void applicationTicked({bool isTestTick = false}) {
+    if (_disabled) return;
+    // The cleanup must not make the application stable before the switch to
+    // the microtask scheduler.
+    final task = _tasks.add();
+    if (!_runningTick) {
+      _cleanup();
+      // The zone runs change detection again when its microtasks are done.
+      if (!_zonelessEnabled || isTestTick) {
+        _tasks.remove(task);
+        return;
+      }
+    }
+    _switchToMicrotaskScheduler();
+    _tasks.remove(task);
+  }
+
+  /// After a tick, the notifications received until the end of the next
+  /// microtask schedule another tick in the same event loop turn: changes made
+  /// in a microtask (`NgModel`, for example) to avoid
+  /// `ExpressionChangedAfterItHasBeenChecked` errors reach the same paint of
+  /// the browser.
+  void _switchToMicrotaskScheduler() {
+    void run() {
+      final task = _tasks.add();
+      _useMicrotaskScheduler = true;
+      scheduleMicrotask(() {
+        _useMicrotaskScheduler = false;
+        _tasks.remove(task);
+      });
+    }
+
+    final zone = _ngZone;
+    if (zone == null) {
+      run();
+    } else {
+      zone.runOutsideAngular(run);
+    }
+  }
+
+  void _trackMicrotaskNotification() {
+    _consecutiveMicrotaskNotifications++;
+    if (_consecutiveMicrotaskNotificationLimit - _consecutiveMicrotaskNotifications < 5) {
+      _lastNotifications.add(StackTrace.current);
+    }
+    if (_consecutiveMicrotaskNotifications == _consecutiveMicrotaskNotificationLimit) {
+      throw RuntimeError(
+          103, // INFINITE_CHANGE_DETECTION
+          'Angular could not stabilize because there were endless change notifications within the browser event loop. '
+          'The stack from the last several notifications: \n${_lastNotifications.join('\n')}');
+    }
   }
 
   @override
@@ -233,6 +290,14 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
     // tick outside of it.
     final forced = source == NotificationSource.customElement;
     if (zone != null && !_zonelessEnabled && (_zoneOnly && !forced || isInNgZone(zone))) return;
+    if (ngDevModeEnabled) {
+      if (_useMicrotaskScheduler) {
+        _trackMicrotaskNotification();
+      } else {
+        _consecutiveMicrotaskNotifications = 0;
+        _lastNotifications.clear();
+      }
+    }
     final taskId = _pendingRenderTaskId = _tasks.add();
     var ran = false;
     Timer? timer;
@@ -256,7 +321,7 @@ class ZonelessScheduler implements ChangeDetectionScheduler {
     }
 
     void schedule() {
-      final frame = frameScheduler;
+      final frame = _useMicrotaskScheduler ? null : frameScheduler;
       if (frame != null) {
         frame(run);
         timer = Timer(Duration.zero, run);

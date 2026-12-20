@@ -75,6 +75,7 @@ List<ngx.DebugProperty> _FormControlDirective$debugProps() {
     ngx.DebugProperty('isCustomControlBased', (o) => (o as FormControlDirective).isCustomControlBased, write: (o, v) { (o as FormControlDirective).isCustomControlBased = ngx.typedValue(v); }),
     ngx.DebugProperty('parseErrorsValidator', (o) => (o as FormControlDirective).parseErrorsValidator, write: (o, v) { (o as FormControlDirective).parseErrorsValidator = ngx.typedValue(v); }),
     ngx.DebugProperty('selectedValueAccessor', (o) => (o as FormControlDirective).selectedValueAccessor, isGetter: true),
+    ngx.DebugProperty('controlPassThroughInput', (o) => (o as FormControlDirective).controlPassThroughInput, isGetter: true),
     ngx.DebugProperty('viewModel', (o) => (o as FormControlDirective).viewModel, write: (o, v) { (o as FormControlDirective).viewModel = ngx.typedValue(v); }),
     ngx.DebugProperty('form', (o) => (o as FormControlDirective).form, write: (o, v) { (o as FormControlDirective).form = ngx.typedValue(v); }),
     ngx.DebugProperty('model', (o) => (o as FormControlDirective).model, write: (o, v) { (o as FormControlDirective).model = ngx.typedValue(v); }),

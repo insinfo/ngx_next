@@ -736,8 +736,12 @@ abstract class View implements ViewRef, DestroyRef {
       // The view's reactive consumer tracks the template and host bindings
       // (Angular's consumerBeforeComputation/AfterComputation around the
       // body of refreshView). Hooks and input writes run untracked.
-      consumer = _consumer ?? _borrowConsumer(this);
-      prevConsumer = consumer.enter();
+      // checkNoChanges does not track: it skips the control updates, whose
+      // signals the consumer would lose.
+      if (!isInCheckNoChangesPass) {
+        consumer = _consumer ?? _borrowConsumer(this);
+        prevConsumer = consumer.enter();
+      }
       if (ngDevModeEnabled && profilerEnabled) {
         _profiledUpdateView();
       } else {
@@ -884,7 +888,7 @@ abstract class View implements ViewRef, DestroyRef {
   static void _profiledDetectChangesInComponent(ComponentRef<Object?> ref, ChangeDetectionMode mode) {
     profiler(ProfilerEvent.componentStart);
     try {
-      ref.hostView.detectChangesInViewIfAttached(mode);
+      ref.componentView.detectChangesInViewIfAttached(mode);
     } finally {
       profiler(ProfilerEvent.componentEnd, ref.instance);
     }
@@ -1002,7 +1006,7 @@ abstract class View implements ViewRef, DestroyRef {
     final comps = _components;
     if (comps != null) {
       for (final c in comps) {
-        c.hostView.destroyInternal();
+        c.componentView.destroyInternal();
       }
     }
     // Every component and directive with an `ngOnDestroy`.
@@ -1164,7 +1168,7 @@ final class _ViewData {
       if (ngDevModeEnabled && profilerEnabled) {
         View._profiledDetectChangesInComponent(components[i], mode);
       } else {
-        components[i].hostView.detectChangesInViewIfAttached(mode);
+        components[i].componentView.detectChangesInViewIfAttached(mode);
       }
     }
   }
@@ -1863,6 +1867,8 @@ final class DynamicDirective {
 
   bool hasInput(String name) => _names(name, exposedInputs, def.inputs).isNotEmpty;
 
+  bool hasOutput(String name) => _names(name, exposedOutputs, def.outputs).isNotEmpty;
+
   /// Writes the input exposed as [name], if any, recording the change for
   /// `ngOnChanges`. Called untracked.
   bool writeInput(String name, Object? previous, Object? value) {
@@ -2209,7 +2215,7 @@ class ComponentRef<C> with PostOrderHooks {
     injector.componentRef = ref;
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
-    ref.hostView = (template ?? def.template)(ref);
+    ref.componentView = (template ?? def.template)(ref);
     createRootView?.call(ref);
     renderer.hydration?.componentCreated(ref);
     // The other directives of the host element can be injected by the
@@ -2222,7 +2228,7 @@ class ComponentRef<C> with PostOrderHooks {
     if (ngDevModeEnabled) debug.debugRegisterComponent(ref);
     final hb = def.hostBindings;
     if (hb != null) {
-      ref._hostBindings = hb()..create(ref.instance, hostElement, ref.hostView);
+      ref._hostBindings = hb()..create(ref.instance, hostElement, ref.componentView);
     }
     if (!deferView) ref.renderView(projectableNodes);
     return ref;
@@ -2266,11 +2272,11 @@ class ComponentRef<C> with PostOrderHooks {
       final nodes = this.projectableNodes;
       if (nodes != null) this.projectableNodes = _debugOverriddenSlots(def, nodes);
     }
-    // `runInInjectionContext(injector, hostView.create)`, without the
+    // `runInInjectionContext(injector, componentView.create)`, without the
     // tear-off.
     final previous = setCurrentInjector(injector);
     try {
-      hostView.create();
+      componentView.create();
     } finally {
       setCurrentInjector(previous);
     }
@@ -2296,12 +2302,17 @@ class ComponentRef<C> with PostOrderHooks {
   @pragma('dart2js:late:trust')
   late final C instance;
   @pragma('dart2js:late:trust')
-  late final ComponentView<C> hostView;
+  late final ComponentView<C> componentView;
+
+  /// The view to attach to an `ApplicationRef` or to insert in a container
+  /// (Angular's `ComponentRef.hostView`): the [rootView] of a component
+  /// created outside a template, which runs its bindings.
+  View get hostView => rootView ?? componentView;
 
   /// The view hosting the component's host element when the component was
   /// created outside a template (bootstrap, `createComponent`): Angular's
   /// root LView. Checking it runs the component's lifecycle hooks and host
-  /// bindings around the check of [hostView].
+  /// bindings around the check of [componentView].
   View? rootView;
   HostBindings<C>? _hostBindings;
 
@@ -2316,7 +2327,7 @@ class ComponentRef<C> with PostOrderHooks {
   bool _initialized = false;
 
   ElementRef<Object> get location => ElementRef(hostElement);
-  ChangeDetectorRef get changeDetectorRef => rootView ?? hostView;
+  ChangeDetectorRef get changeDetectorRef => hostView;
   Type get componentType => def.type;
 
   /// Sets an input by its public name and marks the view for check.
@@ -2358,7 +2369,7 @@ class ComponentRef<C> with PostOrderHooks {
     } finally {
       setActiveConsumer(prevConsumer);
     }
-    markViewDirty(hostView, NotificationSource.setInput);
+    markViewDirty(componentView, NotificationSource.setInput);
     return true;
   }
 
@@ -2400,7 +2411,7 @@ class ComponentRef<C> with PostOrderHooks {
   /// refreshed, so only the child view is flagged.
   @pragma('vm:prefer-inline')
   void markInputChanged() {
-    hostView._flags |= ViewFlags.dirty;
+    componentView._flags |= ViewFlags.dirty;
   }
 
   void recordChange(String propertyName, Object? previous, Object? current) {
@@ -2470,13 +2481,13 @@ class ComponentRef<C> with PostOrderHooks {
     final hb = _hostBindings;
     if (hb == null) return;
     if (ngDevModeEnabled && profilerEnabled) {
-      _profileHostBindings(instance, () => hb.update(instance, hostElement, hostView));
+      _profileHostBindings(instance, () => hb.update(instance, hostElement, componentView));
     } else {
-      hb.update(instance, hostElement, hostView);
+      hb.update(instance, hostElement, componentView);
     }
   }
 
-  void onDestroy(void Function() callback) => hostView.onDestroy(callback);
+  void onDestroy(void Function() callback) => componentView.onDestroy(callback);
 
   bool _destroyed = false;
 
@@ -2488,7 +2499,7 @@ class ComponentRef<C> with PostOrderHooks {
     // container (or the application) with the component.
     final root = rootView;
     if (root != null && !root.destroyed) root.destroy();
-    hostView.destroyInternal();
+    componentView.destroyInternal();
     final i = instance;
     if (i is OnDestroy) {
       if (ngDevModeEnabled && profilerEnabled) {
@@ -2831,8 +2842,8 @@ class NodeInjector extends Injector {
         if (c != null) return c;
       }
       if (cmp != null) {
-        if (token == ChangeDetectorRef || token == ViewRef) return cmp.hostView;
-        if (token == DestroyRef) return cmp.hostView;
+        if (token == ChangeDetectorRef || token == ViewRef) return cmp.componentView;
+        if (token == DestroyRef) return cmp.componentView;
       } else {
         final v = view;
         if (v != null && (token == ChangeDetectorRef || token == ViewRef || token == DestroyRef)) return v;
