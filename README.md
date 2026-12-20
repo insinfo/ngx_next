@@ -320,6 +320,10 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
 workspace), and recompiles the application when they change. It builds the components of the application only: run
 `ngx watch` in a library with components, whose `.ngx.dart` files are then picked up as it writes them.
 
+When only templates or styles of components changed, the page is not reloaded: the views of the components are
+recreated in place and the application keeps its state (`replaceMetadata`, Angular's hot module replacement). It works
+with DDC, the default compiler, and with DartForge. Any other change reloads the page.
+
 The SDK module of DDC (`dart_sdk.js`) is compiled once per SDK version for all the projects of the user, in `ngx` in
 the cache directory of the system, or in `NGX_CACHE_DIR`.
 
@@ -330,10 +334,6 @@ native Dart compiler, instead of DDC. `ngx serve` still generates the `.ngx.dart
 asks a resident `dartforge dev --protocol` for each compilation, and serves the ES modules it writes. The executable
 is the one of `--dartforge <file>`, of the `DARTFORGE` environment variable, or the one on the `PATH`. A revision
 DartForge refuses is reported like any other error, and the last good build stays served.
-
-When only templates or styles of components changed, the page is not reloaded: the views of the components are
-recreated in place and the application keeps its state (`replaceMetadata`, Angular's hot module replacement). Any
-other change reloads the page, as with the other compilers.
 
 ### Proxy and HTTPS in development
 

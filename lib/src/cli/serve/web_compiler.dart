@@ -94,7 +94,8 @@ class CompiledAsset {
 String fileEtag(FileStat stat) => '"f${stat.size.toRadixString(36)}-${stat.modified.microsecondsSinceEpoch.toRadixString(36)}"';
 
 class WebCompileResult {
-  WebCompileResult({required this.success, this.diagnostics = const [], this.elapsed = Duration.zero, this.detail = '', this.changedModules});
+  WebCompileResult({required this.success, this.diagnostics = const [], this.elapsed = Duration.zero, this.detail = '', this.changedModules, List<String>? changedViews})
+      : _changedViews = changedViews;
 
   final bool success;
   final List<Diagnostic> diagnostics;
@@ -107,6 +108,20 @@ class WebCompileResult {
   /// successful compilation, when the page can import their new version next
   /// to the running one. Null when the compiler does not tell, or cannot.
   final List<String>? changedModules;
+
+  final List<String>? _changedViews;
+
+  /// Those of [changedModules] with the libraries ngx generates, which hold
+  /// the views: what the page replaces when nothing else changed in the
+  /// sources. The others then differ by the places in the sources only.
+  ///
+  /// Null when a module does not tell the two kinds of libraries apart: a
+  /// generated library in an import cycle shares its module with others.
+  List<String>? get changedViews {
+    final modules = changedModules;
+    if (_changedViews != null || modules == null) return _changedViews;
+    return modules.every((m) => m.endsWith('.ngx.js')) ? modules : null;
+  }
 }
 
 abstract class WebCompiler {

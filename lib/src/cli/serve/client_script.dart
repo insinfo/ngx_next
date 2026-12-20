@@ -99,16 +99,18 @@ const String devClientScript = r'''
   }
 
   // Hot module replacement. The page keeps the modules it runs; the new version
-  // of the generated ones is imported next to them, with the same modules of
+  // of the generated ones is loaded next to them, with the same modules of
   // the application, and gives its definitions to the running ones (see
   // `replaceMetadata`).
   var hot = Promise.resolve();
   function hotUpdate(d) {
     var replace = window.ngxReplaceMetadata;
     if (!replace) return Promise.reject(new Error('the application is not running'));
-    return Promise.all(d.modules.map(function (path) {
-      return Promise.all([import(path), import(path + '?ngx_v=' + d.version)]);
-    })).then(function (versions) {
+    // The modules of DDC are not those of the browser: its bootstrap loads them.
+    var load = window.ngxModuleVersions || function (path, version) {
+      return Promise.all([import(path), import(path + '?ngx_v=' + version)]);
+    };
+    return Promise.all(d.modules.map(function (path) { return load(path, d.version); })).then(function (versions) {
       versions.forEach(function (v) {
         Object.keys(v[1]).forEach(function (library) {
           var from = v[0][library], to = v[1][library];

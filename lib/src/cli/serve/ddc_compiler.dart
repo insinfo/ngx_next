@@ -25,11 +25,11 @@ import 'mime.dart';
 import 'processes.dart';
 import 'web_compiler.dart';
 
-// TODO(serve): hot restart/reload without a full page reload. Dart 3.6's DDC
-// only has the AMD/`ddc` module formats; stateful hot reload on the web
-// needs the DDC library-bundle format and the `reload` support that newer
-// SDKs add to frontend_server. Today every change reloads the page (modules
-// are revalidated with ETags, so only changed ones are re-downloaded).
+// TODO(serve): hot reload of the Dart code. Dart 3.6's DDC only has the
+// AMD/`ddc` module formats; stateful hot reload on the web needs the DDC
+// library-bundle format and the `reload` support that newer SDKs add to
+// frontend_server. A change of more than templates and styles reloads the page
+// (modules are revalidated with ETags, so only changed ones are downloaded).
 
 /// URL prefix of everything DDC serves (modules, SDK, require.js, sources).
 const String ddcUrlPrefix = '/__ngx/ddc/';
@@ -230,7 +230,7 @@ class DdcCompiler implements WebCompiler {
         return WebCompileResult(success: false, diagnostics: diagnostics, elapsed: sw.elapsed);
       }
     }
-    final n = _load(r.outputFile!);
+    final (n, changed) = _load(r.outputFile!);
     await fs.accept();
     _accepted = true;
     _servingGoodBuild = ok;
@@ -240,14 +240,21 @@ class DdcCompiler implements WebCompiler {
       diagnostics: diagnostics,
       elapsed: sw.elapsed,
       detail: '$n module${n == 1 ? '' : 's'}${full ? '' : ' recompiled'}',
+      changedModules: full || changed == null ? null : [for (final m in changed.keys) _urlPath(m)],
+      changedViews: changed == null ? null : [for (final MapEntry(:key, :value) in changed.entries) if (value) _urlPath(key)],
     );
   }
 
+  static String _urlPath(String module) => '$ddcUrlPrefix$module.lib.js';
+
   /// Loads the JS written next to [dill] (`.json` manifest, `.sources`,
-  /// `.map`) into memory. Returns the number of modules.
-  int _load(String dill) {
+  /// `.map`) into memory. Returns the number of modules, and those whose code
+  /// is another one, with whether ngx generates their libraries (null when one
+  /// has both kinds of libraries).
+  (int, Map<String, bool>?) _load(String dill) {
     final manifestFile = File('$dill.json');
-    if (!manifestFile.existsSync()) return 0;
+    if (!manifestFile.existsSync()) return (0, const {});
+    Map<String, bool>? changed = {};
     final manifest = jsonDecode(manifestFile.readAsStringSync()) as Map<String, Object?>;
     final code = File('$dill.sources').readAsBytesSync();
     final mapFile = File('$dill.map');
@@ -258,13 +265,19 @@ class DdcCompiler implements WebCompiler {
       final m = (info['sourcemap'] as List?)?.cast<int>();
       var name = e.key.startsWith('/') ? e.key.substring(1) : e.key;
       if (name.endsWith('.lib.js')) name = name.substring(0, name.length - '.lib.js'.length);
+      final text = Uint8List.sublistView(code, c[0], c[1]);
+      // The compiler also writes the modules that import a changed one.
+      if (_modules[name] case final before? when !_sameBytes(before.code, text)) {
+        final isGenerated = _isGenerated(text);
+        isGenerated == null ? changed = null : changed?[name] = isGenerated;
+      }
       _modules[name] = _Module(
-        Uint8List.sublistView(code, c[0], c[1]),
+        text,
         maps == null || m == null ? null : Uint8List.sublistView(maps, m[0], m[1]),
         '"ddc-$_instance-${_etagCounter++}"',
       );
     }
-    return manifest.length;
+    return (manifest.length, changed);
   }
 
   @override
@@ -329,6 +342,17 @@ class DdcCompiler implements WebCompiler {
   'use strict';
   var base = $prefix, entry = $module, entryUri = $uri;
   var ownUrl = document.currentScript && document.currentScript.src;
+  function moduleOf(file) { return decodeURI(file.split('?')[0]).replace(/(\\.lib)?\\.js\$/, ''); }
+  // The running version of a module and the new one, which is loaded next to it
+  // with the same modules of the application (see the client of `ngx serve`).
+  window.ngxModuleVersions = function (path, version) {
+    var module = moduleOf(path.slice(base.length));
+    // Not loaded yet (a deferred library): it will be the new one.
+    if (!requirejs.defined(module)) return Promise.resolve([{}, {}]);
+    return new Promise(function (resolve, reject) {
+      requirejs([path + '?ngx_v=' + version], function (next) { resolve([requirejs(module), next]); }, reject);
+    });
+  };
   // Dart asks for the source map of each script in a stack trace it prints. The
   // frames of a script without one stay as they are, and those that a map does
   // not map (the loader's) are left out.
@@ -340,7 +364,7 @@ class DdcCompiler implements WebCompiler {
     mapper.setSourceMapProvider(function (url) {
       if (url === ownUrl) return emptyMap;
       if (url.indexOf(prefix) !== 0) return null;
-      var module = decodeURI(url.slice(prefix.length)).replace(/(\\.lib)?\\.js\$/, '');
+      var module = moduleOf(url.slice(prefix.length));
       return module === 'dart_sdk' ? sdkMap : sdk.dart.getSourceMap(module) || emptyMap;
     });
     // The module of the SDK does not have its map.
@@ -393,6 +417,29 @@ class DdcCompiler implements WebCompiler {
 }
 
 void _noLog(String _) {}
+
+bool _sameBytes(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// Whether ngx generates the libraries of the module [code]: those it
+/// registers at its end (`dart.trackLibraries("<module>", {"<uri>": ...`).
+/// Null when it generates some of them only, or the code does not tell.
+bool? _isGenerated(Uint8List code) {
+  final text = utf8.decode(code, allowMalformed: true);
+  final at = text.lastIndexOf('.trackLibraries(');
+  if (at < 0) return null;
+  final start = text.indexOf('{', at), end = text.indexOf('}', at);
+  if (start < 0 || end < start) return null;
+  final generated = {
+    for (final m in RegExp(r'"([^"]+)"\s*:').allMatches(text.substring(start, end))) m[1]!.endsWith('.ngx.dart'),
+  };
+  return generated.length == 1 ? generated.single : null;
+}
 
 /// The source map [map] of `dart_sdk.js`, with the sources of the SDK at
 /// [sdkRoot] where the server has them: they are paths of this machine, relative

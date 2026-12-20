@@ -342,16 +342,14 @@ class DevServer {
   /// (none when no code changed), or null when it has to be reloaded.
   ///
   /// The libraries ngx generates hold the views; the instances and the state
-  /// of the application are of the classes in the other ones. A generated
-  /// library in an import cycle shares its module with other libraries, and
-  /// has then another name.
+  /// of the application are of the classes in the other ones.
   List<String>? _hotModules(WebCompileResult? compiled) {
     final onlyViews = _onlyViews;
     _onlyViews = true;
     final modules = compiled?.changedModules;
     if (modules == null) return null;
     if (modules.isEmpty) return modules;
-    return onlyViews && modules.every((m) => m.endsWith('.ngx.js')) ? modules : null;
+    return onlyViews ? compiled!.changedViews : null;
   }
 
   Future<void> _startSsr({required bool restart}) async {

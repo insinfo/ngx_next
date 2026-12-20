@@ -133,6 +133,45 @@ void main() {
     print('ddc: initial ${start.elapsed.inMilliseconds} ms; recompiles $times');
   });
 
+  test('ddc: which modules changed, and those of the libraries ngx generates', () async {
+    const views = "import 'greet.dart';\nString view() => greet('view');\n";
+    edit('web/main.dart', "import 'package:app/greet.ngx.dart';\nvoid main() => print(view());\n");
+    edit('lib/greet.ngx.dart', views);
+    final c = DdcCompiler(
+      root: root,
+      entry: '$root/web/main.dart',
+      webDir: '$root/web',
+      outDir: '$root/.dart_tool/ngx/serve',
+      sdk: sdk,
+      packagesFile: '$root/.dart_tool/package_config.json',
+      sdkCacheDir: File('.dart_tool/ngx/test_ddc_sdk').absolute.path,
+    );
+    addTearDown(c.dispose);
+    final start = await c.start();
+    expect(start.success, isTrue, reason: '${start.diagnostics}');
+    expect(start.changedModules, isNull);
+
+    edit('lib/greet.ngx.dart', views.replaceFirst("'view'", "'other'"));
+    final generated = await c.recompile({'$root/lib/greet.ngx.dart'});
+    expect(generated.changedModules, ['/__ngx/ddc/packages/app/greet.ngx.dart.lib.js']);
+    expect(generated.changedViews, generated.changedModules);
+
+    // The module that imports it is compiled too, to the same code.
+    edit('lib/greet.dart', "String greet(String n) => 'Bye, \$n!';\n");
+    final other = await c.recompile({'$root/lib/greet.dart'});
+    expect(other.changedModules, ['/__ngx/ddc/packages/app/greet.dart.lib.js']);
+    expect(other.changedViews, isEmpty);
+
+    // Both libraries in one module: the views cannot be replaced alone.
+    edit('lib/greet.dart', "import 'greet.ngx.dart' as g;\nString greet(String n) => n == '' ? g.view() : n;\n");
+    final cycle = await c.recompile({'$root/lib/greet.dart'});
+    expect(cycle.success, isTrue, reason: '${cycle.diagnostics}');
+    edit('lib/greet.ngx.dart', views);
+    final inCycle = await c.recompile({'$root/lib/greet.ngx.dart'});
+    expect(inCycle.success, isTrue, reason: '${inCycle.diagnostics}');
+    expect(inCycle.changedViews, isNull);
+  });
+
   test('ddc: errors in the initial compile are recoverable', () async {
     edit('lib/greet.dart', "String greet(String n) => 'x' + ;\n");
     final c = DdcCompiler(

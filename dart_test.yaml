@@ -23,6 +23,7 @@ presets:
     # specific behavior.
     paths:
       - test/animations/web_animations_driver_browser_test.dart
+      - test/cli/serve/hot_update_browser_test.dart
       - test/cli/serve/stack_traces_browser_test.dart
       - test/common/directives/optimized_image/ng_optimized_image_browser_test.dart
       - test/common/http/browser_backend_test.dart
