@@ -17,7 +17,16 @@ import 'debugging.dart' show debugChecksAllBindings;
 
 export 'crash_detection.dart' show ViewCrashDetection;
 export 'di.dart'
-    show Injector, compatInjector, compatProviders, generatedInjector, multiValue, registerClassFactory, registerFunctionFactory;
+    show
+        Injector,
+        compatInjector,
+        compatProviders,
+        componentProviders,
+        componentViewProviders,
+        generatedInjector,
+        multiValue,
+        registerClassFactory,
+        registerFunctionFactory;
 export 'linker.dart' show ComponentFactory, ComponentLoader, NgContentRef, TemplateRef;
 
 /// The host element of the directive being created (constructor parameters

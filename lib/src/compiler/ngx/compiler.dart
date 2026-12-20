@@ -849,7 +849,13 @@ class _LibraryEmitter {
     // by ngxInit.
     w.block('List<Object> _${m.name}\$$kind()', () {
       w.line('ngxInit();');
-      w.line('return $_ngxc.compatProviders($source);');
+      final view = m is ComponentMeta ? m.viewProvidersSource : null;
+      w.line(switch ((m.providersSource, view)) {
+        (final providers?, final view?) when kind == 'viewProviders' =>
+          'return $_ngxc.componentViewProviders($providers, $view);',
+        (final providers?, final view?) => 'return $_ngxc.componentProviders($providers, $view);',
+        _ => 'return $_ngxc.compatProviders($source);',
+      });
     });
   }
 

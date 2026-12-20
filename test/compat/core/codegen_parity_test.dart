@@ -135,6 +135,50 @@ class ConditionalAttributes {
   HostAttributes? host;
 }
 
+// ----- providers -----
+
+const letters = MultiToken<String>('letters');
+const letter = OpaqueToken<String>('letter');
+const viewOnly = OpaqueToken<String>('viewOnly');
+
+@Directive(selector: '[reads-providers]')
+class ReadsProviders {
+  ReadsProviders(@Optional() @letter String? one, @Optional() @letters List<String>? all,
+      @Optional() @viewOnly String? private)
+      : seen = '$one $all $private';
+
+  final String seen;
+}
+
+@Component(
+  selector: 'both-providers',
+  template: '<i reads-providers></i><ng-content></ng-content>',
+  directives: [ReadsProviders],
+  providers: [ValueProvider.forToken(letter, 'a'), ValueProvider.forToken(letters, 'a')],
+  viewProviders: [
+    ValueProvider.forToken(letter, 'b'),
+    ValueProvider.forToken(letters, 'b'),
+    ValueProvider.forToken(viewOnly, 'v'),
+  ],
+)
+class BothProviders {
+  @ViewChild(ReadsProviders)
+  ReadsProviders? view;
+}
+
+@Component(
+  selector: 'both-providers-host',
+  template: '<both-providers><b reads-providers></b></both-providers>',
+  directives: [BothProviders, ReadsProviders],
+)
+class BothProvidersHost {
+  @ViewChild(BothProviders)
+  BothProviders? component;
+
+  @ViewChild(ReadsProviders)
+  ReadsProviders? content;
+}
+
 void main() {
   registerTestBedHooks(setUp, tearDown);
 
@@ -142,9 +186,8 @@ void main() {
     for (final id in ['call', 'tear-off', 'host']) {
       test('do not cancel the event: $id', () {
         final f = TestBed.createComponent(EventsCompNgDef)..detectChanges();
-        dispatchEvent(querySelector(f.nativeElement, '#$id')!, 'click');
-        // ignore: avoid_dynamic_calls
-        expect(f.componentInstance.last.defaultPrevented, isFalse);
+        final notPrevented = dispatchEvent(querySelector(f.nativeElement, '#$id')!, 'click');
+        expect((f.componentInstance.last != null, notPrevented), (true, true));
       });
     }
   });
@@ -169,6 +212,12 @@ void main() {
       ..host!.hidden = true;
     f.detectChanges();
     expect(html(), allOf(contains('readonly=""'), contains('hidden=""'), isNot(contains('disabled'))));
+  });
+
+  test('a view provider replaces the provider of the same token, and is public', () {
+    final host = (TestBed.createComponent(BothProvidersHostNgDef)..detectChanges()).componentInstance;
+    expect(host.component!.view!.seen, 'b [a, b] v');
+    expect(host.content!.seen, 'b [a, b] null');
   });
 
   test('the names of keyframes are global', () {

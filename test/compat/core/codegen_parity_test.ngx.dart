@@ -590,6 +590,157 @@ List<ngx.DebugProperty> _ConditionalAttributes$debugProps() {
   ];
 }
 
+ReadsProviders _ReadsProviders$factory() => (() => ReadsProviders(ngxc.multiValue(letter, ngx.inject(letter, optional: true)), ngxc.multiValue(letters, ngx.inject(letters, optional: true)), ngxc.multiValue(viewOnly, ngx.inject(viewOnly, optional: true))))();
+const ReadsProvidersNgDef = ngx.DirectiveDef<ReadsProviders>(
+  type: ReadsProviders,
+  selector: '[reads-providers]',
+  factory: _ReadsProviders$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _ReadsProviders$debugInfo : null,
+);
+const _ReadsProviders$debugInfo = ngx.ClassDebugInfo(className: 'ReadsProviders', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 145, properties: _ReadsProviders$debugProps);
+List<ngx.DebugProperty> _ReadsProviders$debugProps() {
+  return [
+    ngx.DebugProperty('seen', (o) => (o as ReadsProviders).seen),
+  ];
+}
+
+final class _BothProvidersView extends ngx.ComponentView<BothProviders> with ngxc.ViewCrashDetection {
+  _BothProvidersView(super.ref);
+
+  late final ngx.Query<ReadsProviders> _vq0;
+  late final ngx.NodeInjector _i2;
+  late final ReadsProviders _d3;
+  void _qc0(List<Object?> out) {
+    out.add(_d3);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<ReadsProviders>(_qc0);
+    addCleanup(_vq0.destroy);
+    final e1 = appendElementWithAttributes(nr, host, 'i', const ['reads-providers', '']);
+    _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'reads-providers': ''};
+    _i2.localDirectiveTokens = const <Object>{ReadsProviders};
+    _i2.registerDirectiveFactory(ReadsProviders, ReadsProvidersNgDef.factory, ReadsProvidersNgDef);
+    _d3 = _i2.directive<ReadsProviders>(ReadsProviders);
+    this.project(host, 0);
+    _vq0.setDirty();
+    if (_vq0.refresh()) ctx.view = _vq0.list.firstOrNull;
+  }
+}
+
+BothProviders _BothProviders$factory() => (() => BothProviders())();
+const BothProvidersNgDef = ngx.ComponentDef<BothProviders>(
+  type: BothProviders,
+  selector: 'both-providers',
+  factory: _BothProviders$factory,
+  template: _BothProvidersView.new,
+  id: 'c3575141350',
+  ngContentSelectors: ['*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  providers: _BothProviders$providers,
+  viewProviders: _BothProviders$viewProviders,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _BothProviders$debugInfo : null,
+);
+const _BothProviders$debugInfo = ngx.ClassDebugInfo(className: 'BothProviders', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 164, properties: _BothProviders$debugProps);
+List<ngx.DebugProperty> _BothProviders$debugProps() {
+  return [
+    ngx.DebugProperty('view', (o) => (o as BothProviders).view, write: (o, v) { (o as BothProviders).view = ngx.typedValue(v); }),
+  ];
+}
+List<Object> _BothProviders$providers() {
+  ngxInit();
+  return ngxc.componentProviders([ValueProvider.forToken(letter, 'a'), ValueProvider.forToken(letters, 'a')], [
+    ValueProvider.forToken(letter, 'b'),
+    ValueProvider.forToken(letters, 'b'),
+    ValueProvider.forToken(viewOnly, 'v'),
+  ]);
+}
+List<Object> _BothProviders$viewProviders() {
+  ngxInit();
+  return ngxc.componentViewProviders([ValueProvider.forToken(letter, 'a'), ValueProvider.forToken(letters, 'a')], [
+    ValueProvider.forToken(letter, 'b'),
+    ValueProvider.forToken(letters, 'b'),
+    ValueProvider.forToken(viewOnly, 'v'),
+  ]);
+}
+
+final class _BothProvidersHostView extends ngx.ComponentView<BothProvidersHost> with ngxc.ViewCrashDetection {
+  _BothProvidersHostView(super.ref);
+
+  late final ngx.Query<BothProviders> _vq0;
+  late final ngx.Query<ReadsProviders> _vq1;
+  late final ngx.ComponentRef<BothProviders> _cmp3;
+  late final ngx.NodeInjector _i6;
+  late final ReadsProviders _d7;
+  void _qc0(List<Object?> out) {
+    out.add(_cmp3.instance);
+  }
+  void _qc1(List<Object?> out) {
+    out.add(_d7);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<BothProviders>(_qc0);
+    addCleanup(_vq0.destroy);
+    _vq1 = ngx.Query<ReadsProviders>(_qc1);
+    addCleanup(_vq1.destroy);
+    final e2 = appendElement(nr, host, 'both-providers');
+    _cmp3 = createChildComponent(BothProvidersNgDef, e2, injector, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{BothProviders}; });
+    final s4 = <Object>[];
+    final e5 = appendElementWithAttributes(nr, null, 'b', const ['reads-providers', '']);
+    s4.add(e5);
+    _i6 = ngx.NodeInjector(_cmp3.injector, e5, renderer: r, view: this)..attributes = const {'reads-providers': ''};
+    _i6.localDirectiveTokens = const <Object>{ReadsProviders};
+    _i6.registerDirectiveFactory(ReadsProviders, ReadsProvidersNgDef.factory, ReadsProvidersNgDef);
+    _d7 = _i6.directive<ReadsProviders>(ReadsProviders);
+    _cmp3.renderView([s4]);
+    _vq0.setDirty();
+    _vq1.setDirty();
+    if (_vq0.refresh()) ctx.component = _vq0.list.firstOrNull;
+    if (_vq1.refresh()) ctx.content = _vq1.list.firstOrNull;
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      destroyContainers();
+      _cmp3.componentView.destroyInternal();
+      _cmp3.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+}
+
+BothProvidersHost _BothProvidersHost$factory() => (() => BothProvidersHost())();
+const BothProvidersHostNgDef = ngx.ComponentDef<BothProvidersHost>(
+  type: BothProvidersHost,
+  selector: 'both-providers-host',
+  factory: _BothProvidersHost$factory,
+  template: _BothProvidersHostView.new,
+  id: 'c1852566543',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _BothProvidersHost$debugInfo : null,
+);
+const _BothProvidersHost$debugInfo = ngx.ClassDebugInfo(className: 'BothProvidersHost', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 174, properties: _BothProvidersHost$debugProps);
+List<ngx.DebugProperty> _BothProvidersHost$debugProps() {
+  return [
+    ngx.DebugProperty('component', (o) => (o as BothProvidersHost).component, write: (o, v) { (o as BothProvidersHost).component = ngx.typedValue(v); }),
+    ngx.DebugProperty('content', (o) => (o as BothProvidersHost).content, write: (o, v) { (o as BothProvidersHost).content = ngx.typedValue(v); }),
+  ];
+}
+
 /// The AngularDart factory of [EventsComp].
 const EventsCompNgFactory = ngxc.ComponentFactory<EventsComp>(EventsCompNgDef);
 
@@ -607,6 +758,12 @@ const WholeClassNgFactory = ngxc.ComponentFactory<WholeClass>(WholeClassNgDef);
 
 /// The AngularDart factory of [ConditionalAttributes].
 const ConditionalAttributesNgFactory = ngxc.ComponentFactory<ConditionalAttributes>(ConditionalAttributesNgDef);
+
+/// The AngularDart factory of [BothProviders].
+const BothProvidersNgFactory = ngxc.ComponentFactory<BothProviders>(BothProvidersNgDef);
+
+/// The AngularDart factory of [BothProvidersHost].
+const BothProvidersHostNgFactory = ngxc.ComponentFactory<BothProvidersHost>(BothProvidersHostNgDef);
 
 bool _ngxInitialized = false;
 

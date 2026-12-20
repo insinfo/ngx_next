@@ -363,6 +363,31 @@ List<Object> compatProviders(Object? providers, {bool modulesFirst = false}) {
   return out;
 }
 
+/// The public providers of a component that has `viewProviders` too.
+///
+/// As in ngcompiler (`provider_parser.dart`), a view provider of a token that
+/// is also in [providers] replaces its provider (or adds a value to a
+/// [MultiToken]) and is as public as it. The others are those of
+/// [componentViewProviders].
+List<Object> componentProviders(Object? providers, Object? viewProviders) {
+  final out = compatProviders(providers);
+  final tokens = {for (final p in out) _tokenOf(p)};
+  return out..addAll(compatProviders(viewProviders).where((p) => tokens.contains(_tokenOf(p))));
+}
+
+/// The `viewProviders` of a component whose tokens are not in its [providers]
+/// (see [componentProviders]).
+List<Object> componentViewProviders(Object? providers, Object? viewProviders) {
+  final tokens = {for (final p in compatProviders(providers)) _tokenOf(p)};
+  return compatProviders(viewProviders)..removeWhere((p) => tokens.contains(_tokenOf(p)));
+}
+
+Object _tokenOf(Object provider) => switch (provider) {
+      core.Provider(:final provide) => provide,
+      core.InjectableDef(:final token) => token,
+      _ => provider,
+    };
+
 void _flatten(Object? p, List<Object> out, bool modulesFirst) {
   if (p == null) return;
   if (p is List) {

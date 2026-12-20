@@ -393,6 +393,10 @@ These are deliberate, or cost more than they are worth:
 - **`runApp`** renders the component into the element of the page that matches
   its selector, and keeps its attributes and classes. ngdart replaced the
   element with a new one.
+- **`viewProviders`:** when a directive of the element of a component provides
+  a token that the component has only in `viewProviders`, the view of the
+  component gets the value of the component, as in Angular. In ngdart, it got
+  the one of the directive.
 - **Extension types:** `NgZone`, `ElementRef`, `TemplateRef`,
   `ViewContainerRef`, `ComponentRef` and `DomSanitizationService` are extension
   types over the ngx_next classes. Their AngularDart members (`isRunning`,
