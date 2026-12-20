@@ -117,12 +117,5 @@ class BuiltInControlValueAccessor extends BaseControlValueAccessor {
 /// provider).
 ///
 /// See `DefaultValueAccessor` for how to implement one.
-// TODO(core): forms directives declare `ExistingProvider(NG_VALUE_ACCESSOR,
-// X, multi: true)` (and `ExistingProvider(NgControl | ControlContainer, X)`);
-// NodeInjector resolves directive providers in an isolated
-// EnvironmentInjector whose `useExisting` lookups cannot reach the
-// element's directives, so these providers fail at runtime until NodeInjector
-// resolves `useExisting`/factories against the node injector (Angular's
-// semantics).
 // ignore: constant_identifier_names
 const InjectionToken<List<Object?>> NG_VALUE_ACCESSOR = InjectionToken<List<Object?>>('NgValueAccessor');
