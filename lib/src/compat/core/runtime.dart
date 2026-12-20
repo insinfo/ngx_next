@@ -4,6 +4,7 @@
 library;
 
 import '../../core/di/injector.dart' as core;
+import '../../core/render/renderer.dart' show Renderer;
 import '../../core/view/view.dart'
     show
         ElementRef,
@@ -24,6 +25,21 @@ export 'linker.dart' show ComponentFactory, ComponentLoader, NgContentRef, Templ
 /// passed to a `dart:html` or a `package:web` parameter alike.
 dynamic hostElement({bool optional = false}) =>
     core.inject<ElementRef<Object>?>(ElementRef, optional: optional)?.nativeElement;
+
+/// Writes the value of `[class]` (ngdart `updateChildClass`): it replaces all
+/// the classes of [element], those of its `class` attribute too. Lists and
+/// maps, which ngdart did not take, are those of Angular's `[class]`.
+void setClasses(Renderer renderer, Object element, Object? value) {
+  final classes = switch (value) {
+    Iterable<Object?>() => value.join(' '),
+    Map<Object?, Object?>() => [
+        for (final MapEntry(:key, :value) in value.entries)
+          if (value == true) key
+      ].join(' '),
+    _ => '${value ?? ''}',
+  };
+  renderer.setAttribute(element, 'class', classes);
+}
 
 /// The binding comparison of AngularDart views (ngdart `checkBinding`):
 /// true when [newValue] is not identical to [oldValue] (the generated code

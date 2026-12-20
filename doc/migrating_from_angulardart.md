@@ -197,6 +197,8 @@ Each kind can use the other:
   attributes (`labelKey="name"`) are among the first ones: they too are set by
   the first change detection, once all the directives are created.
 - `@keyframes` names are global, even in encapsulated styles.
+- `[class]="value"`, also as a `@HostBinding('class')`, replaces all the
+  classes of the element, those of its `class` attribute too.
 - `[attr.name.if]="condition"` adds and removes an empty attribute, also as a
   `@HostBinding`. Static members can be host bindings.
 - `NgSwitch` looks up the new value of `[ngSwitch]` with `==`.

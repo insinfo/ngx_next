@@ -367,6 +367,109 @@ List<ngx.DebugProperty> _AttributesComp$debugProps() {
   ];
 }
 
+final class _HostClass$HostBindings extends ngx.HostBindings<HostClass> {
+  Object? _b0;
+  @override
+  void update(HostClass instance, Object hostElement, ngx.View view) {
+    final r = hostRenderer ?? view.renderer;
+    final v1 = instance.classes;
+    if (ngxc.bindingUpdated(_b0, v1)) {
+      ngxc.setClasses(r, hostElement, v1);
+      _b0 = v1;
+    }
+  }
+}
+
+HostClass _HostClass$factory() => (() => HostClass())();
+const HostClassNgDef = ngx.DirectiveDef<HostClass>(
+  type: HostClass,
+  selector: '[host-class]',
+  factory: _HostClass$factory,
+  hostBindings: _HostClass$HostBindings.new,
+  debugInfo: ngx.ngDevModeEnabled ? _HostClass$debugInfo : null,
+);
+const _HostClass$debugInfo = ngx.ClassDebugInfo(className: 'HostClass', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 99, properties: _HostClass$debugProps);
+List<ngx.DebugProperty> _HostClass$debugProps() {
+  return [
+    ngx.DebugProperty('classes', (o) => (o as HostClass).classes, write: (o, v) { (o as HostClass).classes = ngx.typedValue(v); }),
+  ];
+}
+
+final class _WholeClassView extends ngx.ComponentView<WholeClass> with ngxc.ViewCrashDetection {
+  _WholeClassView(super.ref);
+
+  late final Object _e1;
+  Object? _b2;
+  late final ngx.NodeInjector _i5;
+  late final HostClass _d6;
+  late final ngx.DirectiveRef<HostClass> _dr7;
+  late final Object _e9;
+  Object? _b10;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElementWithAttributes(nr, host, 'i', const ['class', 's']);
+    _e1 = e0;
+    final e4 = appendElementWithAttributes(nr, host, 'b', const ['class', 's', 'host-class', '']);
+    _i5 = ngx.NodeInjector(injector, e4, renderer: r, view: this)..attributes = const {'class': 's', 'host-class': ''};
+    _i5.localDirectiveTokens = const <Object>{HostClass};
+    _i5.registerDirectiveFactory(HostClass, HostClassNgDef.factory, HostClassNgDef);
+    _d6 = _i5.directive<HostClass>(HostClass);
+    _dr7 = addDirectiveRef(_d6, e4, HostClassNgDef);
+    final e8 = appendElementWithAttributes(nr, host, 'u', const ['class', 's']);
+    _e9 = e8;
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      destroyContainers();
+      _dr7.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v3 = ctx.classes;
+    if (ngxc.bindingUpdated(_b2, v3)) {
+      ngxc.setClasses(r, _e1, v3);
+      _b2 = v3;
+    }
+    final v11 = ctx.none;
+    if (ngxc.bindingUpdated(_b10, v11)) {
+      ngxc.setClasses(r, _e9, v11);
+      _b10 = v11;
+    }
+  }
+}
+
+WholeClass _WholeClass$factory() => (() => WholeClass())();
+const WholeClassNgDef = ngx.ComponentDef<WholeClass>(
+  type: WholeClass,
+  selector: 'whole-class',
+  factory: _WholeClass$factory,
+  template: _WholeClassView.new,
+  id: 'c1042673721',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _WholeClass$debugInfo : null,
+);
+const _WholeClass$debugInfo = ngx.ClassDebugInfo(className: 'WholeClass', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 109, properties: _WholeClass$debugProps);
+List<ngx.DebugProperty> _WholeClass$debugProps() {
+  return [
+    ngx.DebugProperty('classes', (o) => (o as WholeClass).classes, write: (o, v) { (o as WholeClass).classes = ngx.typedValue(v); }),
+    ngx.DebugProperty('none', (o) => (o as WholeClass).none, write: (o, v) { (o as WholeClass).none = ngx.typedValue(v); }),
+  ];
+}
+
 final class _HostAttributes$HostBindings extends ngx.HostBindings<HostAttributes> {
   Object? _b0;
   Object? _b2;
@@ -394,7 +497,7 @@ const HostAttributesNgDef = ngx.DirectiveDef<HostAttributes>(
   hostBindings: _HostAttributes$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _HostAttributes$debugInfo : null,
 );
-const _HostAttributes$debugInfo = ngx.ClassDebugInfo(className: 'HostAttributes', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 99, properties: _HostAttributes$debugProps);
+const _HostAttributes$debugInfo = ngx.ClassDebugInfo(className: 'HostAttributes', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 117, properties: _HostAttributes$debugProps);
 List<ngx.DebugProperty> _HostAttributes$debugProps() {
   return [
     ngx.DebugProperty('hidden', (o) => (o as HostAttributes).hidden, write: (o, v) { (o as HostAttributes).hidden = ngx.typedValue(v); }),
@@ -478,7 +581,7 @@ const ConditionalAttributesNgDef = ngx.ComponentDef<ConditionalAttributes>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ConditionalAttributes$debugInfo : null,
 );
-const _ConditionalAttributes$debugInfo = ngx.ClassDebugInfo(className: 'ConditionalAttributes', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 112, properties: _ConditionalAttributes$debugProps);
+const _ConditionalAttributes$debugInfo = ngx.ClassDebugInfo(className: 'ConditionalAttributes', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 130, properties: _ConditionalAttributes$debugProps);
 List<ngx.DebugProperty> _ConditionalAttributes$debugProps() {
   return [
     ngx.DebugProperty('on', (o) => (o as ConditionalAttributes).on, write: (o, v) { (o as ConditionalAttributes).on = ngx.typedValue(v); }),
@@ -498,6 +601,9 @@ const DefaultsCompNgFactory = ngxc.ComponentFactory<DefaultsComp>(DefaultsCompNg
 
 /// The AngularDart factory of [AttributesComp].
 const AttributesCompNgFactory = ngxc.ComponentFactory<AttributesComp>(AttributesCompNgDef);
+
+/// The AngularDart factory of [WholeClass].
+const WholeClassNgFactory = ngxc.ComponentFactory<WholeClass>(WholeClassNgDef);
 
 /// The AngularDart factory of [ConditionalAttributes].
 const ConditionalAttributesNgFactory = ngxc.ComponentFactory<ConditionalAttributes>(ConditionalAttributesNgDef);

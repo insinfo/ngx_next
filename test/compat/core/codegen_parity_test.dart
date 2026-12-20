@@ -93,6 +93,24 @@ class Logs implements OnInit {
 )
 class AttributesComp {}
 
+// ----- classes -----
+
+@Directive(selector: '[host-class]')
+class HostClass {
+  @HostBinding('class')
+  String classes = 'h';
+}
+
+@Component(
+  selector: 'whole-class',
+  template: '<i class="s" [class]="classes"></i><b class="s" host-class></b><u class="s" [class]="none"></u>',
+  directives: [HostClass],
+)
+class WholeClass {
+  Object? classes = 'a b';
+  String? none;
+}
+
 // ----- attributes -----
 
 @Directive(selector: '[host-attributes]')
@@ -129,6 +147,16 @@ void main() {
         expect(f.componentInstance.last.defaultPrevented, isFalse);
       });
     }
+  });
+
+  test('[class] replaces the classes of the element', () {
+    final f = TestBed.createComponent(WholeClassNgDef)..detectChanges();
+    String html(String tag) => outerHtmlOf(querySelector(f.nativeElement, tag)!);
+    expect([html('i'), html('b'), html('u')],
+        [contains('class="a b"'), contains('class="h"'), contains('class="s"')]);
+    f.componentInstance.classes = ['c'];
+    f.detectChanges();
+    expect(html('i'), contains('class="c"'));
   });
 
   test('[attr.name.if] adds an empty attribute, and static members are host bindings', () {

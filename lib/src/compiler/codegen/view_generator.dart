@@ -2772,7 +2772,7 @@ class _View {
     final styler = host.styling == null ? 'r' : '${host.styling}.template';
     for (final b in inputs) {
       if (b.type != e.BindingType.Property || consumed(b) || _isContainer(node, tagName)) continue;
-      if (b.name == 'class' && classStyling == null) {
+      if (b.name == 'class' && classStyling == null && !comp.meta.isCompat) {
         classStyling = next('_cls');
         fields.add('late final ngx.ClassStyling $classStyling;');
         create.line('$classStyling = ngx.ClassStyling($styler, $native, ${dartString(staticAttr('class'))});');
@@ -2931,6 +2931,13 @@ class _View {
             continue;
           }
           if ((b.name == 'class' || b.name == 'style') && _isContainer(node, tagName)) continue;
+          if (b.name == 'class' && comp.meta.isCompat) {
+            // AngularDart writes the whole attribute, as for `[className]`.
+            final elc = element();
+            binding(value(b.value, host.injector ?? 'injector'), (v, _) => update.line('ngxc.setClasses(r, $elc, $v);'),
+                b.name);
+            continue;
+          }
           if (b.name == 'class' && classStyling != null) {
             final code = value(b.value, host.injector ?? 'injector');
             update.line('$classStyling.setMap($code);');
@@ -5467,6 +5474,10 @@ class _HostBindingsCompiler {
       switch (bound.type) {
         case e.BindingType.Property:
         case e.BindingType.TwoWay:
+          if (bound.name == 'class' && meta.isCompat) {
+            bind(tr.value(bound.value), (v) => 'ngxc.setClasses(r, hostElement, $v);', bound.name);
+            continue;
+          }
           if (bound.name == 'class') {
             classStyling ??= '_cls';
             update.line('($classStyling ??= ngx.ClassStyling(r, hostElement, ${dartString(host.attributes['class'] ?? '')})).setMap(${tr.value(bound.value)});');
