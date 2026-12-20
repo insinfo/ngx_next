@@ -409,6 +409,9 @@ These are deliberate, or cost more than they are worth:
   evaluated in the order of its nodes. ngdart evaluated those that are not
   inputs after the embedded views (`*ngIf`...). Impure pipes are created when
   they are first used, not with their view.
+- **HTML entities** are decoded in attribute values too, as in HTML:
+  `routerLink="/a?x=1&amp;y=2"` is the URL `/a?x=1&y=2`. ngdart only decoded
+  them in texts, and kept the `&amp;` of attributes.
 - **Extension types:** `NgZone`, `ElementRef`, `TemplateRef`,
   `ViewContainerRef`, `ComponentRef` and `DomSanitizationService` are extension
   types over the ngx_next classes. Their AngularDart members (`isRunning`,
