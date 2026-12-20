@@ -353,9 +353,14 @@ class DdcCompiler implements WebCompiler {
     requirejs.config({ baseUrl: base, waitSeconds: 0 });
     requirejs(['dart_sdk'], function (sdk) {
       mapStackTraces(sdk);
-      sdk.dart.setStartAsyncSynchronously(true);
-      sdk._debugger.registerDevtoolsFormatter();
-      sdk.dart.nativeNonNullAsserts(true);
+      // The settings of the runtime; newer SDKs dropped some of them, whose
+      // value is fixed there.
+      function set(library, name, value) {
+        if (library && typeof library[name] === 'function') library[name](value);
+      }
+      set(sdk.dart, 'setStartAsyncSynchronously', true);
+      set(sdk._debugger, 'registerDevtoolsFormatter');
+      set(sdk.dart, 'nativeNonNullAsserts', true);
       requirejs([entry], function () {
         var libs = sdk.dart.getModuleLibraries(entry);
         var lib = libs && libs[entryUri];
