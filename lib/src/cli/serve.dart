@@ -19,6 +19,7 @@ import 'serve/ngx_build_step.dart';
 import 'serve/options.dart';
 import 'serve/proxy.dart';
 import 'serve/self_signed.dart';
+import 'serve/ssr_compiler.dart';
 import 'serve/ssr_process.dart';
 import 'serve/stylesheets.dart';
 import 'serve/web_compiler.dart';
@@ -108,7 +109,12 @@ Future<int> runServe(List<String> args) async {
   final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose, styles: styles, extendedDiagnostics: extendedDiagnostics);
   final ssr = ssrEntry == null
       ? null
-      : SsrProcess(entry: ssrEntry, root: root, dartExecutable: sdk.vm, packagesFile: packagesFile);
+      : SsrProcess(
+          entry: ssrEntry,
+          root: root,
+          dartExecutable: sdk.vm,
+          packagesFile: packagesFile,
+          compiler: SsrCompiler(entry: ssrEntry, root: root, outDir: outDir, sdk: sdk, packagesFile: packagesFile));
   final watchDirs = {
     joinPath(root, 'lib'),
     webDir,

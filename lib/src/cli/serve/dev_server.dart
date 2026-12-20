@@ -276,6 +276,8 @@ class DevServer {
       final dartChanged = {for (final p in paths) if (p.endsWith('.dart')) p, ...ngx.changedOutputs};
       WebCompileResult? compiled;
       if (dartChanged.isNotEmpty) {
+        // Also when the build fails, and the server is restarted later.
+        ssr?.compiler?.invalidate(dartChanged);
         compiled = await compiler.recompile(dartChanged);
         _compileDiagnostics = _mapCompileDiagnostics(compiled.diagnostics);
       }
@@ -579,7 +581,7 @@ class DevServer {
     _proxy?.close(force: true);
     proxy?.close();
     await Future.wait<void>([
-      if (ssr != null) ssr!.stop(),
+      if (ssr != null) ssr!.close(),
       compiler.dispose(),
       buildStep.dispose(),
     ]);

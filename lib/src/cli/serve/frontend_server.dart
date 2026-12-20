@@ -4,7 +4,7 @@
 //
 //   compile <entry-uri>
 //   recompile <entry-uri> <key>\n<invalidated uri>...\n<key>
-//   accept | reject | quit
+//   accept | reject | reset | quit
 //
 // and answers each compile/recompile with
 //
@@ -14,7 +14,9 @@
 //   [+<added source uri> | -<removed source uri>]...
 //   <boundary> <output dill> <error count>
 //
-// (`reject` answers with `result <boundary>` / `<boundary>`). A bare
+// (`reject` answers with `result <boundary>` / `<boundary>`). After `reset`,
+// which has no answer, the output of a recompile is the whole program instead
+// of the libraries that were compiled again. A bare
 // `<boundary>` where the output line is expected means the compiler failed;
 // the process exiting before it answers (e.g. DDC throwing on code it cannot
 // compile) is a crash: the pending request is answered with a crash result
@@ -232,10 +234,19 @@ class FrontendServerClient {
   Future<FrontendServerResult> compile(String entryUri) =>
       _serialized(() => _request('compile $entryUri\n', expectSources: true));
 
-  /// Incremental compilation after [invalidated] URIs changed.
-  Future<FrontendServerResult> recompile(String entryUri, Iterable<String> invalidated) => _serialized(() {
+  /// Incremental compilation after [invalidated] URIs changed. The output has
+  /// the libraries that were compiled again.
+  Future<FrontendServerResult> recompile(String entryUri, Iterable<String> invalidated) =>
+      _recompile(entryUri, invalidated);
+
+  /// As [recompile], but the output is the whole program.
+  Future<FrontendServerResult> recompileFull(String entryUri, Iterable<String> invalidated) =>
+      _recompile(entryUri, invalidated, before: 'reset\n');
+
+  Future<FrontendServerResult> _recompile(String entryUri, Iterable<String> invalidated, {String before = ''}) =>
+      _serialized(() {
         final key = 'ngx-${_keys++}-${DateTime.now().microsecondsSinceEpoch}';
-        final b = StringBuffer('recompile $entryUri $key\n');
+        final b = StringBuffer('${before}recompile $entryUri $key\n');
         for (final u in invalidated) {
           b.writeln(u);
         }

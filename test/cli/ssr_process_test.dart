@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:ngx_next/src/cli/paths.dart';
 import 'package:ngx_next/src/cli/serve/client_script.dart';
 import 'package:ngx_next/src/cli/serve/dev_server.dart';
+import 'package:ngx_next/src/cli/serve/ssr_compiler.dart';
 import 'package:ngx_next/src/cli/serve/ssr_process.dart';
 import 'package:ngx_next/src/cli/serve/web_compiler.dart';
 import 'package:test/test.dart';
@@ -47,12 +49,33 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  SsrProcess newSsr({String entry = 'bin/server.dart', String? dart}) => SsrProcess(
-        entry: '$root/$entry',
-        root: root,
-        dartExecutable: dart ?? Platform.resolvedExecutable,
-        onOutput: (line, {required isError}) {},
-      );
+  final output = <String>[];
+  setUp(output.clear);
+
+  SsrProcess newSsr({String entry = 'bin/server.dart', String? dart, bool compiled = false}) {
+    final packages = '$root/.dart_tool/package_config.json';
+    if (compiled) {
+      File(packages)
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('{"configVersion":2,"packages":['
+            '{"name":"app","rootUri":"../","packageUri":"lib/","languageVersion":"3.6"}]}');
+    }
+    return SsrProcess(
+      entry: '$root/$entry',
+      root: root,
+      dartExecutable: dart ?? Platform.resolvedExecutable,
+      onOutput: (line, {required isError}) => output.add(line),
+      packagesFile: compiled ? packages : null,
+      compiler: compiled
+          ? SsrCompiler(
+              entry: '$root/$entry',
+              root: root,
+              outDir: '$root/.dart_tool/ngx/serve',
+              sdk: DartSdk.detect(),
+              packagesFile: packages)
+          : null,
+    );
+  }
 
   /// The pid the SSR program reports in [body].
   int reportedPid(String body) => int.parse(RegExp(r'pid=(\d+) ').firstMatch(body)![1]!);
@@ -120,7 +143,110 @@ void main() {
     expect(d.line, 2);
   });
 
-  group('DevServer with SSR', () {
+  group('SsrCompiler', () {
+    /// Answers with `text()` of lib/text.dart.
+    const server = r'''
+import 'dart:io';
+import 'package:app/text.dart';
+
+Future<void> main() async {
+  final server = await HttpServer.bind(Platform.environment['HOST']!, int.parse(Platform.environment['PORT']!));
+  await for (final r in server) {
+    r.response.write(text());
+    await r.response.close();
+  }
+}
+''';
+
+    late SsrProcess ssr;
+
+    void write(String path, String code) => File('$root/$path')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(code);
+
+    Future<String> page(Uri url) async => (await httpGet(url)).body;
+
+    Future<Uri> change(String path, String code) {
+      write(path, code);
+      ssr.compiler!.invalidate({'${normalizePath(root)}/$path'});
+      return ssr.restart();
+    }
+
+    Matcher failsAt(String location) => throwsA(isA<SsrStartException>()
+        .having((e) => e.diagnostics.firstWhere((d) => d.isError).location, 'location', contains(location)));
+
+    setUp(() {
+      write('bin/server.dart', server);
+      write('lib/text.dart', "final greeting = 'one';\nString text() => greeting;\n");
+      ssr = newSsr(compiled: true);
+    });
+    tearDown(() => ssr.close());
+
+    File program() => File('$root/.dart_tool/ngx/serve/ssr/server.dill');
+
+    test('runs the compiled program, without the state of the previous code', () async {
+      expect(await page(await ssr.start()), 'one');
+      expect(program().existsSync(), isTrue);
+      expect(await page(await change('lib/text.dart', "final greeting = 'two';\nString text() => greeting;\n")), 'two');
+      // A new library.
+      write('lib/more.dart', "const more = 'three';\n");
+      expect(await page(await change('lib/text.dart', "import 'more.dart';\nString text() => more;\n")), 'three');
+      expect(await page(await change('lib/more.dart', "const more = 'four';\n")), 'four');
+      expect(output, isEmpty);
+    });
+
+    test('reports compile errors with their location, and recovers', () async {
+      write('lib/text.dart', 'String text() =>\n  1;\n');
+      await expectLater(ssr.start(), failsAt('lib/text.dart:2'));
+      expect(await page(await change('lib/text.dart', "String text() => 'one';\n")), 'one');
+      await expectLater(change('lib/text.dart', 'String text() =>\n\n  ;\n'), failsAt('lib/text.dart:3'));
+      expect(ssr.isRunning, isFalse);
+      // The change with the error is compiled again with the next one.
+      write('lib/text.dart', "String text() => 'two';\n");
+      expect(await page(await change('bin/server.dart', File('$root/bin/server.dart').readAsStringSync())), 'two');
+    });
+
+    test('runs from source a program that uses Platform.script', () async {
+      const script = "import 'dart:io';\nString text() => Platform.script.pathSegments.last;\n";
+      expect(await page(await ssr.start()), 'one');
+      expect(await page(await change('lib/text.dart', script)), 'server.dart');
+      expect(await page(await change('lib/text.dart', "String text() => 'two';\n")), 'two');
+      await ssr.stop();
+      program().deleteSync();
+      await change('lib/text.dart', script);
+      await change('lib/text.dart', script.replaceFirst('.last', '.first'));
+      expect(program().existsSync(), isFalse);
+    });
+
+    test('compiles with the dependencies of a changed package configuration', () async {
+      expect(await page(await ssr.start()), 'one');
+      write('dep/lib/dep.dart', "const dep = 'dep';\n");
+      write(
+          '.dart_tool/package_config.json',
+          '{"configVersion":2,"packages":['
+              '{"name":"app","rootUri":"../","packageUri":"lib/","languageVersion":"3.6"},'
+              '{"name":"dep","rootUri":"../dep","packageUri":"lib/","languageVersion":"3.6"}]}');
+      expect(await page(await change('lib/text.dart', "import 'package:dep/dep.dart';\nString text() => dep;\n")), 'dep');
+    });
+
+    test('only the last of several restarts runs', () async {
+      final first = ssr.start();
+      final second = change('lib/text.dart', "String text() => 'two';\n");
+      final third = change('lib/text.dart', "String text() => 'three';\n");
+      for (final f in [first, second]) {
+        await expectLater(f, throwsA(isA<SsrStartException>().having((e) => e.superseded, 'superseded', isTrue)));
+      }
+      expect(await page(await third), 'three');
+    });
+
+    test('closes while the compiler starts', () async {
+      ssr.start().ignore();
+      await ssr.close();
+      expect(ssr.isRunning, isFalse);
+    });
+  });
+
+  for (final compiled in [false, true]) group('DevServer with SSR${compiled ? ' (compiled)' : ''}', () {
     late FakeBuildStep build;
     late SsrProcess ssr;
     late DevServer server;
@@ -128,7 +254,7 @@ void main() {
 
     setUp(() async {
       build = FakeBuildStep();
-      ssr = newSsr();
+      ssr = newSsr(compiled: compiled);
       server = DevServer(
         config: ServeConfig(root: root, webDir: '$root/web', entry: '$root/web/main.dart', host: '127.0.0.1', port: 0),
         buildStep: build,

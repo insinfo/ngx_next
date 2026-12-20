@@ -5,7 +5,9 @@
 // A child process rather than `Isolate.spawnUri`: user server code may call
 // exit(), block the event loop, leak memory or leave sockets open, and none
 // of that can take the dev server down or accumulate across restarts; a
-// fresh VM also always sees the latest code.
+// fresh VM also always sees the latest code, with none of the state of the
+// previous one. With an [SsrCompiler] it loads the compiled program, which
+// takes about 50 ms; compiling it from source takes about a second.
 //
 // Contract for the entrypoint: listen for HTTP on the `PORT` environment
 // variable (and `HOST`, default 127.0.0.1). `NGX_DEV=true` is set.
@@ -15,13 +17,7 @@ import 'dart:io';
 
 import 'diagnostics.dart';
 import 'processes.dart';
-
-// TODO(serve): each restart compiles the server program from source in the
-// child VM (~0.9 s of the ~1.1 s edit-to-SSR-page time for the `ngx new`
-// app; the ngx + DDC rebuild is ~20 ms). A resident frontend_server with
-// `--target vm` could keep the kernel warm and hand the child an up-to-date
-// .dill; that needs a full (not delta) dill per restart, which
-// frontend_server's incremental mode does not write.
+import 'ssr_compiler.dart';
 
 class SsrStartException implements Exception {
   SsrStartException(this.message, this.output, {this.superseded = false, this.root});
@@ -52,6 +48,7 @@ class SsrProcess {
     required this.root,
     required this.dartExecutable,
     this.packagesFile,
+    this.compiler,
     this.host = '127.0.0.1',
     this.startTimeout = const Duration(seconds: 60),
     this.vmArgs = const ['--enable-asserts'],
@@ -63,6 +60,9 @@ class SsrProcess {
   final String root;
   final String dartExecutable;
   final String? packagesFile;
+
+  /// Compiles the program; without it the child runs [entry] from source.
+  final SsrCompiler? compiler;
   final String host;
   final Duration startTimeout;
   final List<String> vmArgs;
@@ -108,11 +108,23 @@ class SsrProcess {
   }
 
   Future<Uri> _start(int gen) async {
-    final port = await _freePort(host);
     _tail.clear();
+    final compiled = await compiler?.compile();
+    if (gen != _generation) throw SsrStartException('Superseded by a restart.', '', superseded: true);
+    if (compiled != null) {
+      if (!compiled.success) {
+        throw SsrStartException('The SSR server does not compile.', compiled.output, root: root);
+      }
+      if (compiled.output.isNotEmpty) {
+        for (final line in const LineSplitter().convert(compiled.output)) {
+          _emit(line, isError: true);
+        }
+      }
+    }
+    final port = await _freePort(host);
     final p = await Process.start(
       dartExecutable,
-      [...vmArgs, if (packagesFile != null) '--packages=$packagesFile', entry],
+      [...vmArgs, if (packagesFile != null) '--packages=$packagesFile', compiled?.program ?? entry],
       workingDirectory: root,
       environment: {'PORT': '$port', 'HOST': host, 'NGX_DEV': 'true'},
     );
@@ -189,6 +201,9 @@ class SsrProcess {
     if (p == null) return;
     await stopProcess(p, grace: grace);
   }
+
+  /// [stop], and stops the compiler.
+  Future<void> close() => Future.wait<void>([stop(), if (compiler case final c?) c.close()]);
 
   static Future<int> _freePort(String host) async {
     final s = await ServerSocket.bind(host, 0);

@@ -337,6 +337,11 @@ DartForge refuses is reported like any other error, and the last good build stay
 
 ### Proxy and HTTPS in development
 
+`ngx serve --ssr bin/server.dart` also runs the server program, which renders the pages, and runs it again after each
+change. The program is compiled incrementally and starts in a new process, so it never keeps the state of the previous
+code; from an edit to the page rendered with it takes about 0.3 s for the `ngx new` app. A program that uses
+`Platform.script` runs from source instead, which takes about a second more.
+
 `ngx serve --proxy-config proxy.conf.json` forwards requests to back ends, with the JSON configuration of `ng serve`
 (comments and trailing commas are allowed):
 
