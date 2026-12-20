@@ -5446,7 +5446,7 @@ class _HostScope implements ExpressionScope {
   void privateMember(e.ASTWithName ast, String name) =>
       compiler._error(privateMemberMessage(name, 'the host bindings'), code: 'NGX0003');
 
-  // TODO(ngx): tear-offs in host bindings are new closures on every check.
+  // Not cached as in templates: a binding compares tear-offs by `==`.
   @override
   String? methodTearOff(String name) => null;
 

@@ -114,13 +114,16 @@ class ExpressionChangedAfterItHasBeenCheckedError extends Error {
 }
 
 /// Angular's `Object.is`-based binding comparison, with value semantics for
-/// strings and numbers (which are primitives in JS).
+/// strings and numbers (which are primitives in JS), and for what Dart reads
+/// as another, equal object every time: records, the tear-offs of methods and
+/// the streams of controllers.
 @pragma('vm:prefer-inline')
 @pragma('dart2js:prefer-inline')
 bool looseIdentical(Object? a, Object? b) {
   if (identical(a, b)) return true;
   if (a is String && b is String) return a == b;
   if (a is num && b is num) return a == b || (a.isNaN && b.isNaN);
+  if (a is Function || a is Stream || a is Record) return a == b;
   return false;
 }
 
