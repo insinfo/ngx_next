@@ -14,7 +14,9 @@ In inline templates (`template: '''...'''`) and external templates
 - completions, including snippets for control flow blocks and edits that add
   the missing `imports:` entry;
 - quick info on hover, signature help in pipe/method calls;
-- go to definition and type definition, find references, rename;
+- go to definition and type definition, find references, rename, in templates and
+  in the Dart code of the package (through the analysis server of the Dart SDK,
+  started when it is needed);
 - quick fixes and refactorings (code actions);
 - folding, smart selection, linked editing of tag names, document symbols,
   inlay hints and semantic highlighting (external templates);

@@ -54,6 +54,7 @@ class LspTestClient {
   factory LspTestClient.inMemory({
     LanguageServerOptions options = const LanguageServerOptions(diagnosticsDelay: Duration(milliseconds: 20)),
     LanguageServiceFactory? factory,
+    bool usesDartSdk = false,
   }) {
     final toServer = StreamController<List<int>>();
     final fromServer = StreamController<List<int>>();
@@ -62,6 +63,7 @@ class LspTestClient {
       output: fromServer.sink,
       options: options,
       serviceFactory: factory ?? FakeNgxLanguageService.new,
+      dartDefinitions: usesDartSdk ? null : (_) => null,
     );
     final client = LspTestClient._(toServer.add, fromServer.stream, server.run());
     client._closeInput = toServer.close;

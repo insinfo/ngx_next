@@ -207,10 +207,10 @@ class FakeNgxLanguageService implements NgxLanguageService {
   }
 
   /// What [possibleUsages] gives.
-  List<LsLocation> otherUsages = const [];
+  LsPossibleUsages? otherUsages;
 
   @override
-  List<LsLocation> possibleUsages(String path, LsPosition pos) => otherUsages;
+  LsPossibleUsages? possibleUsages(String path, LsPosition pos) => otherUsages;
 
   @override
   List<LsCodeAction> getCodeActions(String path, LsRange range, List<String> diagnosticCodes) {

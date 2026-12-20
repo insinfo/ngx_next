@@ -299,7 +299,11 @@ class Other {
 
     test('the usages it cannot resolve are told apart', () {
       final pos = h.at('lib/cmp.dart', 'title }}{{ loud', delta: 1);
-      final others = h.service.possibleUsages(h.path('lib/cmp.dart'), pos);
+      final possible = h.service.possibleUsages(h.path('lib/cmp.dart'), pos)!;
+      expect(possible.name, 'title');
+      expect([for (final l in possible.declarations) h.relative(l.path)],
+          unorderedEquals(['lib/base.dart', 'lib/base.dart']));
+      final others = possible.usages;
       expect([for (final l in others) '${h.relative(l.path)}:${l.range.start.line + 1}'],
           unorderedEquals(['lib/cmp.dart:14', 'test/cmp_test.dart:7', 'test/cmp_test.dart:8']));
       expect([for (final l in others) h.textAt(h.relative(l.path), l.range)], everyElement('title'));

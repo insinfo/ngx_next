@@ -76,6 +76,19 @@ class LsLocation {
   String toString() => '$path$range';
 }
 
+/// The places that may name a member of a class: `x.member`, whose `x` only
+/// the Dart analyzer knows the type of.
+class LsPossibleUsages {
+  const LsPossibleUsages(this.name, this.declarations, this.usages);
+
+  /// The name of the member.
+  final String name;
+
+  /// Its declarations, with those overriding or overridden by it.
+  final List<LsLocation> declarations;
+  final List<LsLocation> usages;
+}
+
 enum LsSeverity { error, warning, information, hint }
 
 class LsDiagnostic {
@@ -205,9 +218,9 @@ abstract class NgxLanguageService {
   List<LsTextEdit> rename(String path, LsPosition pos, String newName);
 
   /// The Dart code outside of the classes having the member at [pos] that may
-  /// name it (`x.member`), which [getReferences] does not list and [rename]
-  /// does not edit.
-  List<LsLocation> possibleUsages(String path, LsPosition pos);
+  /// name it, which [getReferences] does not list and [rename] does not edit.
+  /// Null when there is no member at [pos], or no such code.
+  LsPossibleUsages? possibleUsages(String path, LsPosition pos);
   List<LsCodeAction> getCodeActions(String path, LsRange range, List<String> diagnosticCodes);
 
   /// Outlining spans (blocks and multi-line elements).

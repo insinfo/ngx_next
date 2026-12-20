@@ -1,6 +1,7 @@
 // Shared plumbing for request handlers: resolving a request's document to its
 // project/language service, and converting API results to LSP JSON.
 import '../../language_service/api.dart';
+import '../dart_analysis.dart';
 import '../logger.dart';
 import '../options.dart';
 import '../project_manager.dart';
@@ -17,11 +18,34 @@ class HandlerContext {
     required this.options,
     Map<String, Object?>? clientCapabilities,
     void Function(String message)? showWarning,
+    this.dartDefinitionsFor,
   })  : clientCapabilities = clientCapabilities ?? const {},
         showWarning = showWarning ?? logger.warn;
 
   /// Shows a message to the user (`window/showMessage`).
   final void Function(String message) showWarning;
+
+  /// The Dart analysis server of a project; null without a Dart SDK.
+  final DartDefinitions? Function(Project project)? dartDefinitionsFor;
+
+  /// The [possible] usages that are of the member, and those that may be.
+  Future<({List<LsLocation> confirmed, List<LsLocation> unknown})> resolveUsages(
+      Project project, LsPossibleUsages possible, Duration timeout) async {
+    final dart = dartDefinitionsFor?.call(project);
+    if (dart == null) return (confirmed: const <LsLocation>[], unknown: possible.usages);
+    final declarations = {for (final d in possible.declarations) (realPath(d.path), d.range.start)};
+    final found = await dart.definitionsOf(possible.usages, timeout);
+    final confirmed = <LsLocation>[], unknown = <LsLocation>[];
+    for (final (i, usage) in possible.usages.indexed) {
+      final definitions = found[i];
+      if (definitions == null) {
+        unknown.add(usage);
+      } else if (definitions.any((d) => declarations.contains((d.path, d.range.start)))) {
+        confirmed.add(usage);
+      }
+    }
+    return (confirmed: confirmed, unknown: unknown);
+  }
 
   final DocumentStore documents;
   final ProjectManager projects;

@@ -367,9 +367,9 @@ void main() {
       await open('{{ name }}');
       await client.request('textDocument/prepareRename', at(0, 4));
       final service = FakeNgxLanguageService.instances.single;
-      service.otherUsages = [
+      service.otherUsages = LsPossibleUsages('name', const [], [
         for (var i = 0; i < 7; i++) LsLocation('${service.packageRoot}/test/a.dart', LsRange(LsPosition(i, 0), LsPosition(i, 4))),
-      ];
+      ]);
       await client.request('textDocument/rename', {...at(0, 4), 'newName': 'label'});
       final message = client.notifications('window/showMessage').single['params']! as Map;
       expect(message['type'], 2);

@@ -18,7 +18,7 @@ Object? onTypeDefinition(HandlerContext ctx, Object? params) {
   return _locations(ctx, doc.service.getTypeDefinition(doc.path, position));
 }
 
-Object? onReferences(HandlerContext ctx, Object? params) {
+Future<Object?> onReferences(HandlerContext ctx, Object? params) async {
   final pc = getPositionContext(ctx, params);
   if (pc == null) return null;
   final (doc, position) = pc;
@@ -32,6 +32,12 @@ Object? onReferences(HandlerContext ctx, Object? params) {
       for (final r in references)
         if (!definitions.any((d) => d.path == r.path && rangesEqual(d.range, r.range))) r,
     ];
+  }
+  if (doc.service.possibleUsages(doc.path, position) case final possible?) {
+    // The first answer waits for the server to start; the ones it does not
+    // know in time are left out.
+    final (:confirmed, unknown: _) = await ctx.resolveUsages(doc.project, possible, const Duration(seconds: 15));
+    references = [...references, ...confirmed];
   }
   return _locations(ctx, references, emptyAsNull: false);
 }

@@ -8,6 +8,7 @@ import 'dart:io';
 import '../cli/watch_tree.dart';
 import '../language_service/language_service.dart';
 import '../language_service/types.dart' show SdkLibraries;
+import 'dart_analysis.dart';
 import 'diagnostic_publisher.dart';
 import 'handlers/code_actions.dart';
 import 'handlers/completion.dart';
@@ -80,7 +81,9 @@ class NgxLanguageServer {
     LanguageServerOptions options = const LanguageServerOptions(),
     LanguageServiceFactory? serviceFactory,
     ServerLogger? logger,
+    DartDefinitions? Function(Project project)? dartDefinitions,
   })  : _options = options,
+        _createDartDefinitions = dartDefinitions,
         _logger = logger ??
             ServerLogger(logFile: options.logFile, verbosity: options.logVerbosity, toConsole: options.logToConsole) {
     connection = JsonRpcConnection(input, output, log: _logger.error);
@@ -100,6 +103,7 @@ class NgxLanguageServer {
       logger: _logger,
       options: _options,
       showWarning: (message) => connection.sendNotification('window/showMessage', {'type': 2, 'message': message}),
+      dartDefinitionsFor: (project) => _dartDefinitions.putIfAbsent(project, () => _dartDefinitionsOf(project)),
     );
     _publisher = DiagnosticPublisher(
       publish: (uri, version, diagnostics) => connection.sendNotification('textDocument/publishDiagnostics', {
@@ -127,6 +131,18 @@ class NgxLanguageServer {
   late final DiagnosticPublisher _publisher;
   late final CompletionHandler _completion;
   late final SemanticTokensHandler _semanticTokens;
+
+  /// Null to use the Dart analysis server.
+  final DartDefinitions? Function(Project project)? _createDartDefinitions;
+  final _dartDefinitions = <Project, DartDefinitions?>{};
+
+  DartDefinitions? _dartDefinitionsOf(Project project) {
+    if (_createDartDefinitions case final create?) return create(project);
+    final server =
+        DartAnalysisServer.forProject(project.root, sdk: _options.dartSdk, documents: _documents, logger: _logger);
+    if (server == null) _logger.warn('No Dart SDK found: the Dart code of ${project.root} is not searched');
+    return server;
+  }
 
   /// The project each open document was opened in, by URI.
   final _documentProjects = <String, Project>{};
@@ -163,6 +179,7 @@ class NgxLanguageServer {
       await watcher.cancel();
     }
     _serverWatchers.clear();
+    await Future.wait([for (final dart in _dartDefinitions.values) if (dart != null) dart.dispose()]);
     await connection.close();
     _logger.close();
   }
@@ -575,6 +592,7 @@ class NgxLanguageServer {
   void _onProjectDisposed(Project project) {
     final watcher = _serverWatchers.remove(project.root);
     if (watcher != null) unawaited(watcher.cancel());
+    unawaited(_dartDefinitions.remove(project)?.dispose());
   }
 
   void _watch(Project project) {

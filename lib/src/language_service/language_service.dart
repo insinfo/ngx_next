@@ -170,9 +170,9 @@ class NgxLanguageServiceImpl implements NgxLanguageService {
   }
 
   @override
-  List<LsLocation> possibleUsages(String filePath, LsPosition pos) {
+  LsPossibleUsages? possibleUsages(String filePath, LsPosition pos) {
     final t = _refTarget(project.canon(filePath), pos);
-    return t == null ? const [] : references.possibleUsages(project, t.$1);
+    return t == null ? null : references.possibleUsages(project, t.$1);
   }
 
   @override

@@ -425,18 +425,31 @@ bool _followsThis(String src, int offset) {
 
 /// The Dart code that may name the member [target] and that [findLocations]
 /// does not list: `x.member`, whose `x` the scanner-based model has no type
-/// for.
-// TODO(ngx): resolve the receivers of arbitrary Dart code, to rename and list
-// them.
-List<LsLocation> possibleUsages(LsProject project, RefTarget target) {
-  if (target is! MemberTarget || target.member.isStatic) return const [];
+/// for (the language server asks the Dart analysis server).
+LsPossibleUsages? possibleUsages(LsProject project, RefTarget target) {
+  if (target is! MemberTarget || target.member.isStatic) return null;
   final known = {for (final l in findLocations(project, target)) l.location};
   final out = <LsLocation>[];
   for (final (lib, offset, isStatic: _) in memberAccesses(project, target.member)) {
     final location = dartLocation(project, lib, offset, offset + target.name.length);
     if (known.add(location)) out.add(location);
   }
-  return out;
+  if (out.isEmpty) return null;
+  final declarations = <LsLocation>[];
+  for (final owner in target.familyIn(project).declaring) {
+    final lib = project.types.declarationSource(owner.library, owner.info);
+    void declaration(String name, int offset) {
+      if (name == target.name) declarations.add(dartLocation(project, lib, offset, offset + name.length));
+    }
+
+    for (final f in owner.info.fields) {
+      declaration(f.name, f.nameOffset);
+    }
+    for (final m in owner.info.methods) {
+      declaration(m.name, m.nameOffset);
+    }
+  }
+  return LsPossibleUsages(target.name, declarations, out);
 }
 
 // ---------------------------------------------------------------------------
