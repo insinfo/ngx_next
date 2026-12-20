@@ -228,10 +228,15 @@ class ExpressionTranslator extends e.AstVisitor {
     if (name.startsWith('_')) scope.privateMember(ast, name);
   }
 
+  /// The paths non-null where the right operand of [ast], a `&&` or `||`, is
+  /// evaluated.
+  Set<String> _rightOperand(e.Binary ast) => ast.operation == '&&' ? whenTruthy(ast.left) : whenFalsy(ast.left);
+
   String _cond(e.AST ast) {
     final inner = _unwrap(ast);
     if (inner is e.Binary && inner is! e.Unary && (inner.operation == '&&' || inner.operation == '||')) {
-      return '(${_cond(inner.left)} ${inner.operation} ${_cond(inner.right)})';
+      final right = _where(_rightOperand(inner), () => _Code(_cond(inner.right)));
+      return '(${_cond(inner.left)} ${inner.operation} ${right.code})';
     }
     if (inner is e.PrefixNot) return '!${_cond(inner.expression)}';
     final c = _v(inner);
@@ -298,12 +303,31 @@ class ExpressionTranslator extends e.AstVisitor {
     }
   }
 
+  /// The paths the operators around the expression being translated know to
+  /// be non-null: TypeScript narrows `user.name` in `user && user.name` and
+  /// in `user ? user.name : ''`.
+  Set<String> _nonNull = const {};
+
+  /// Calls [translate] for an operand evaluated only where [paths] are
+  /// non-null.
+  _Code _where(Set<String> paths, _Code Function() translate) {
+    if (paths.isEmpty) return translate();
+    final prev = _nonNull;
+    _nonNull = {...prev, ...paths};
+    try {
+      return translate();
+    } finally {
+      _nonNull = prev;
+    }
+  }
+
   /// Applies the narrowing of [ast]'s path, if any, to [code].
   _Code _narrowed(e.AST ast, _Code code) {
-    if (!scope.narrows || identical(ast, _skipNarrow)) return code;
+    if (!scope.narrows && _nonNull.isEmpty || identical(ast, _skipNarrow)) return code;
     final key = pathKey(ast);
     if (key == null) return code;
-    final narrowed = scope.narrow(key, code.code);
+    final narrowed =
+        (scope.narrows ? scope.narrow(key, code.code) : null) ?? (_nonNull.contains(key) && !code.isBool ? '${code.code}!' : null);
     return narrowed == null ? code : _Code(narrowed, isBool: code.isBool);
   }
 
@@ -453,7 +477,10 @@ class ExpressionTranslator extends e.AstVisitor {
 
   @override
   dynamic visitConditional(e.Conditional ast, dynamic context) {
-    return _Code('(${_cond(ast.condition)} ? ${_v(ast.trueExp).code} : ${_v(ast.falseExp).code})');
+    final condition = _cond(ast.condition);
+    final trueExp = _where(whenTruthy(ast.condition), () => _v(ast.trueExp));
+    final falseExp = _where(whenFalsy(ast.condition), () => _v(ast.falseExp));
+    return _Code('($condition ? ${trueExp.code} : ${falseExp.code})');
   }
 
   @override
@@ -658,7 +685,7 @@ class ExpressionTranslator extends e.AstVisitor {
       case '&&':
       case '||':
         final l = _v(ast.left);
-        final r = _v(ast.right);
+        final r = _where(_rightOperand(ast), () => _v(ast.right));
         if (l.isBool && r.isBool) return _Code('(${l.code} $op ${r.code})', isBool: true);
         // JS value semantics: `a || b` → a if truthy else b (b evaluated lazily).
         final t = _tmp();
@@ -853,9 +880,13 @@ class ExpressionTranslator extends e.AstVisitor {
 
   String _arrowFunction(e.ArrowFunction ast, Set<String> names) {
     _arrowScopes.add(names);
+    // It runs later, when the paths may be null.
+    final nonNull = _nonNull;
+    _nonNull = const {};
     try {
       return '(${ast.parameters.map((p) => _parameter(p.name)).join(', ')}) => ${_v(ast.body).code}';
     } finally {
+      _nonNull = nonNull;
       _arrowScopes.removeLast();
     }
   }

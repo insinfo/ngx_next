@@ -202,6 +202,22 @@ void main() {
       expect(binding('load().user.name', s), 'ctx.load().user.name');
     });
 
+    test('operands are narrowed by the ones before them', () {
+      expect(binding("user ? user.name : ''"), "(ngx.truthy(ctx.user) ? ctx.user!.name : '')");
+      expect(binding("user == null ? '' : user.name"), "((ctx.user == null) ? '' : ctx.user!.name)");
+      expect(cond('user && user.ok'), '(ngx.truthy(ctx.user) && ngx.truthy(ctx.user!.ok))');
+      expect(cond('!user || user.ok'), '(!ngx.truthy(ctx.user) || ngx.truthy(ctx.user!.ok))');
+      expect(cond('user || user.ok'), '(ngx.truthy(ctx.user) || ngx.truthy(ctx.user.ok))');
+      expect(binding("a?.b ? a.b.c : a.d"), '(ngx.truthy(ctx.a?.b) ? ctx.a!.b!.c : ctx.a.d)');
+      expect(binding("user ? user?.name : ''"), "(ngx.truthy(ctx.user) ? ctx.user?.name : '')");
+      expect(binding("item ? item.name : ''"), "(ngx.truthy(v.item) ? v.item!.name : '')");
+      // A function runs later; it narrows its own body.
+      final s = _Scope();
+      binding('user && list.map((x) => user.name)', s);
+      binding("list.map((x) => user ? user.name : '')", s);
+      expect(s.pure, ['() => (x) => ctx.user.name', "() => (x) => (ngx.truthy(ctx.user) ? ctx.user!.name : '')"]);
+    });
+
     Set<String> truthy(String src) => ExpressionTranslator(_Scope()).whenTruthy(_ast(src));
     Set<String> falsy(String src) => ExpressionTranslator(_Scope()).whenFalsy(_ast(src));
 
