@@ -841,7 +841,10 @@ class MetadataExtractor {
   /// (names resolve in the library's scope, offsets are [lib]'s).
   void _extractUnit(LibraryNode lib, LibraryMeta meta) {
     for (final c in lib.info.classes) {
-      if (c.kind != DartClassKind.classDecl) continue;
+      if (c.kind != DartClassKind.classDecl) {
+        _reportNotAClass(lib, c, meta);
+        continue;
+      }
       final cmp = _find(lib, c.annotations, 'Component');
       final dir = cmp == null ? _find(lib, c.annotations, 'Directive') : null;
       final pipe = _find(lib, c.annotations, 'Pipe');
@@ -892,6 +895,28 @@ class MetadataExtractor {
         continue;
       }
       meta.injectors.add(InjectorMeta(lib, v, list, _exported(lib, list, meta, v.name, 'providers')));
+    }
+  }
+
+  /// Reports the annotations of [c], a declaration ngx generates nothing for.
+  /// (TypeScript only accepts decorators on classes.)
+  void _reportNotAClass(LibraryNode lib, DartClassInfo c, LibraryMeta meta) {
+    for (final a in c.annotations) {
+      if (a.name != 'Injectable' && !_primaryAnnotations.contains(a.name)) continue;
+      if (!_isFrameworkAnnotation(lib, a, a.name)) continue;
+      final what = switch (c.kind) {
+        DartClassKind.enumDecl => 'the enum',
+        DartClassKind.mixinDecl => 'the mixin',
+        DartClassKind.extensionTypeDecl => 'the extension type',
+        DartClassKind.extensionDecl => 'the extension',
+        _ => 'the mixin application',
+      };
+      final advice = c.kind == DartClassKind.mixinApplication
+          ? "Declare it with a body: 'class ${c.name} extends ${c.superclass} with ${c.mixins.join(', ')} {}'."
+          : 'Only classes can have it.';
+      meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end,
+          "@${a.name} has no effect on $what${c.name.isEmpty ? '' : " '${c.name}'"}. $advice",
+          isError: false, code: 'NGX0006'));
     }
   }
 
