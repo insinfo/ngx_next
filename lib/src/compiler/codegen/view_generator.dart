@@ -191,13 +191,7 @@ class ViewGenerator implements TemplateCompiler {
   // ---------------------------------------------------------------------------
 
   String? _readResource(ComponentMeta m, String url, List<NgxDiagnostic> diagnostics, {required bool template}) {
-    final uri = Uri.parse(url);
-    String? path;
-    if (uri.scheme == 'package') {
-      path = program.packages.resolve(uri)?.toFilePath();
-    } else if (uri.scheme.isEmpty) {
-      path = Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
-    }
+    final path = program.resourcePath(m.sourceUnit, url);
     final text = path == null ? null : program.readResource(path);
     if (text == null) {
       diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
@@ -205,12 +199,6 @@ class ViewGenerator implements TemplateCompiler {
           code: 'NG2008'));
     }
     return text;
-  }
-
-  String? _resourcePath(ComponentMeta m, String url) {
-    final uri = Uri.parse(url);
-    if (uri.scheme == 'package') return program.packages.resolve(uri)?.toFilePath();
-    return Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
   }
 
   /// Offset of the first character of an inline template's value.
@@ -249,7 +237,7 @@ class ViewGenerator implements TemplateCompiler {
       base = _inlineBase(m);
     } else if (m.templateUrl != null) {
       text = _readResource(m, m.templateUrl!, diagnostics, template: true);
-      filePath = _resourcePath(m, m.templateUrl!);
+      filePath = program.resourcePath(m.sourceUnit, m.templateUrl!);
     } else {
       diagnostics.add(NgxDiagnostic(m.sourceUnit, m.classInfo.offset, m.classInfo.nameOffset + m.name.length,
           'Component ${m.name} is missing a template',
@@ -432,13 +420,7 @@ class ViewGenerator implements TemplateCompiler {
   /// With [sassOnly] (external runtime styles), plain CSS is not read and
   /// the result is only used for diagnostics.
   String? _styleUrl(ComponentMeta m, String url, List<NgxDiagnostic> diagnostics, {bool sassOnly = false}) {
-    final uri = Uri.parse(url);
-    String? path;
-    if (uri.scheme == 'package') {
-      path = program.packages.resolve(uri)?.toFilePath();
-    } else if (uri.scheme.isEmpty) {
-      path = Uri.file(m.sourceUnit.path).resolveUri(uri).toFilePath();
-    }
+    final path = program.resourcePath(m.sourceUnit, url);
     if (path == null) return sassOnly ? null : _readResource(m, url, diagnostics, template: false);
     final language = StyleLanguage.forPath(path);
     if (language == StyleLanguage.css) {
@@ -524,7 +506,9 @@ class ViewGenerator implements TemplateCompiler {
   /// against the component's library, `package:` URIs mapped to the
   /// `packages/` path development servers serve them at.
   String _externalStyleUrl(ComponentMeta m, String url) {
-    final resolved = m.library.uri.resolve(url);
+    final uri = Uri.tryParse(url);
+    if (uri == null) return url;
+    final resolved = m.library.uri.resolveUri(uri);
     if (resolved.scheme == 'package') return 'packages/${resolved.path}';
     return url;
   }

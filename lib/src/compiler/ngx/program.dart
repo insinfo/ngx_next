@@ -96,7 +96,7 @@ class PackageResolver {
     if (segments.isEmpty) return null;
     final root = _roots[segments.first];
     if (root == null) return null;
-    return root.resolve(segments.skip(1).join('/'));
+    return root.resolveUri(Uri(pathSegments: segments.skip(1)));
   }
 
   /// The path of [fileUri] relative to the root directory of the package
@@ -172,9 +172,8 @@ class Program {
     if (uri.scheme == 'dart') return null;
     final canonical = canonicalize(uri);
     if (_libraries.containsKey(canonical)) return _libraries[canonical];
-    final fileUri = canonical.scheme == 'package' ? packages.resolve(canonical) : canonical;
-    if (fileUri == null) return _libraries[canonical] = null;
-    final path = fileUri.toFilePath();
+    final path = pathOf(canonical);
+    if (path == null) return _libraries[canonical] = null;
     final source = readFile(path);
     if (source == null) return _libraries[canonical] = null;
     scannedBytes += source.length;
@@ -234,11 +233,32 @@ class Program {
   }
 
   /// The file path of the library [uri] (canonical), or null when it cannot
-  /// be resolved (`dart:` libraries, unknown packages).
+  /// be resolved (`dart:` libraries, unknown packages, URIs that name no
+  /// file).
   String? pathOf(Uri uri) {
     if (uri.scheme == 'dart') return null;
-    final fileUri = uri.scheme == 'package' ? packages.resolve(uri) : uri;
-    return fileUri?.toFilePath();
+    return _filePath(uri.scheme == 'package' ? packages.resolve(uri) : uri);
+  }
+
+  /// The path of the resource [url] (templateUrl / styleUrls) of a class
+  /// written in [unit], or null when it names no file.
+  String? resourcePath(LibraryNode unit, String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+    if (uri.scheme == 'package') return _filePath(packages.resolve(uri));
+    return uri.scheme.isEmpty ? _filePath(Uri.file(unit.path).resolveUri(uri)) : null;
+  }
+
+  static String? _filePath(Uri? uri) {
+    try {
+      return uri?.toFilePath();
+    } on UnsupportedError {
+      // Another scheme, a query or a fragment.
+      return null;
+    } on ArgumentError {
+      // An encoded separator.
+      return null;
+    }
   }
 
   /// The canonical URIs [lib] names in its `part` directives.
@@ -452,7 +472,8 @@ class Program {
   }
 
   Uri resolveDirective(LibraryNode from, String uri) {
-    final parsed = Uri.parse(uri);
+    // An invalid URI names a file that does not exist: Dart reports it.
+    final parsed = Uri.tryParse(uri) ?? Uri(pathSegments: [uri]);
     if (parsed.scheme.isNotEmpty) return parsed;
     if (from.uri.scheme == 'package') {
       // Relative import inside a package stays a package: URI.
@@ -499,11 +520,20 @@ class Program {
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.part) continue;
       final part = load(resolveDirective(lib, _directiveUri(d)));
-      if (part == null) continue;
+      if (part == null || _isOwner(part, lib)) continue;
       part.partOwner = lib;
       parts.add(part);
     }
     return parts;
+  }
+
+  /// Whether [node] is [lib] or the library it is a part of: such a file
+  /// cannot be a part of [lib] (Dart reports it).
+  static bool _isOwner(LibraryNode node, LibraryNode lib) {
+    for (LibraryNode? owner = lib; owner != null; owner = owner.partOwner) {
+      if (identical(owner, node)) return true;
+    }
+    return false;
   }
 
   /// The export namespace of [lib]: its public declarations plus everything
