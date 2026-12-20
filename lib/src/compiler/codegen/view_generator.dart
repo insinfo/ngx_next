@@ -5005,6 +5005,11 @@ class _Scope implements ExpressionScope, LocalAccessChecks {
   }
 
   @override
+  void privateMember(e.ASTWithName ast, String name) => view.comp.diagnostic(
+      ast.nameSpan.start, ast.nameSpan.end, privateMemberMessage(name, 'the template of ${view.comp.meta.name}'),
+      code: 'NGX0003');
+
+  @override
   late final bool narrows = view.hasNarrowings;
 
   @override
@@ -5187,7 +5192,7 @@ class _HostBindingsCompiler {
     for (final ev in events) {
       final dom = ev.type != e.ParsedEventType.Animation && ev.type != e.ParsedEventType.LegacyAnimation;
       final tr = ExpressionTranslator(_HostScope(this, eventVar: dom && meta.isCompat ? compatDomEvent : r'$event'));
-      final body = tr.statements(ev.handler).join(' ');
+      late final body = tr.statements(ev.handler).join(' ');
       if (ev.type == e.ParsedEventType.Animation) {
         final kind = animateKind(ev.name);
         if (kind != null) create.line('ngx.animate${kind}Listener(view, hostElement, (\$event) { $body });');
@@ -5451,6 +5456,10 @@ class _HostScope implements ExpressionScope {
 
   @override
   String? staticMember(String name) => null;
+
+  @override
+  void privateMember(e.ASTWithName ast, String name) =>
+      compiler._error(privateMemberMessage(name, 'the host bindings'), code: 'NGX0003');
 
   // TODO(ngx): tear-offs in host bindings are new closures on every check.
   @override

@@ -37,6 +37,8 @@ class _Scope implements ExpressionScope {
 
   @override
   void error(String message, e.AST ast) => errors.add(message);
+  @override
+  void privateMember(e.ASTWithName ast, String name) => errors.add('private $name');
 
   /// AngularDart dialect (`$pipe` calls, exports).
   bool dart = false;

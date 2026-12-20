@@ -1437,15 +1437,24 @@ class MetadataExtractor {
   /// annotated superclass, which [m] inherits (Angular's
   /// `ɵɵInheritDefinitionFeature`).
   void _annotationMembers(LibraryNode lib, DartArguments? args, DirectiveMeta m, LibraryMeta meta) {
+    void checkPublic(String member, String list) {
+      if (!member.startsWith('_')) return;
+      final at = args!.named[list]!;
+      meta.diagnostics.add(NgxDiagnostic(lib, at.offset, at.end, privateMemberMessage(member, 'the $list of ${m.name}'),
+          code: 'NGX0003'));
+    }
+
     // Decorator-level inputs/outputs: ['name', 'name: alias'].
     for (final s in _stringList(lib, args?.named['inputs'], meta, 'inputs')) {
       final (prop, alias) = _splitBinding(s);
+      checkPublic(prop, 'inputs');
       m.inputs
         ..removeWhere((i) => i.classPropertyName == prop)
         ..add(InputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: InputKind.field));
     }
     for (final s in _stringList(lib, args?.named['outputs'], meta, 'outputs')) {
       final (prop, alias) = _splitBinding(s);
+      checkPublic(prop, 'outputs');
       m.outputs
         ..removeWhere((o) => o.classPropertyName == prop)
         ..add(OutputMeta(
@@ -1817,6 +1826,17 @@ class MetadataExtractor {
       String name, String? type,
       {required bool isSetter, DartMethod? method, String? initializerType, InheritedTypeScope? scope}) {
     for (final a in annotations) {
+      if (name.startsWith('_')) {
+        final what = const ['Input', 'Output', 'HostBinding', 'HostListener']
+            .where((w) => _isFrameworkAnnotation(lib, a, w))
+            .firstOrNull;
+        if (what != null) {
+          meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, privateMemberMessage(name, '@$what of ${m.name}'),
+              code: 'NGX0003'));
+          // The binding of an input or output still names it.
+          if (what.startsWith('Host')) continue;
+        }
+      }
       if (_isFrameworkAnnotation(lib, a, 'Input')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
         String alias = name;
@@ -2287,6 +2307,11 @@ List<TypeParameter>? parseTypeParameters(String? typeParameters) {
   }
   return params;
 }
+
+/// The message of `NGX0003`: [where] uses the private member [name].
+String privateMemberMessage(String name, String where) =>
+    "'$name' is private to its library and cannot be used in $where: ngx generates the code using it in a separate "
+    'library. Make it a public member.';
 
 final RegExp _typeName = RegExp(r'(?<![\w$.])[A-Za-z_$][\w$]*');
 final RegExp _nullableTypeName = RegExp(r'(?<![\w$.])([A-Za-z_$][\w$]*)(\s*\?)?');

@@ -64,6 +64,10 @@ abstract class ExpressionScope {
   /// (AngularDart templates read them unqualified), or null when it has none.
   String? staticMember(String name) => null;
 
+  /// Reports [ast], which names a private member: the generated code is in
+  /// another library than the class.
+  void privateMember(e.ASTWithName ast, String name);
+
   /// Allocates a pure function (Angular's `ɵɵpureFunctionN`) evaluating
   /// [build] over [argCodes] and returns the code calling it. Used for
   /// non-constant literals in bindings so their identity is stable.
@@ -219,6 +223,10 @@ class ExpressionTranslator extends e.AstVisitor {
   /// The member name of [ast] annotated with its span (Dart reports unknown
   /// members and null-unsafe accesses at the name).
   String _name(String name, e.ASTWithName ast) => scope.withSourceSpan(name, ast.nameSpan.start, ast.nameSpan.end);
+
+  void _checkPublic(e.ASTWithName ast, String name) {
+    if (name.startsWith('_')) scope.privateMember(ast, name);
+  }
 
   String _cond(e.AST ast) {
     final inner = _unwrap(ast);
@@ -491,6 +499,7 @@ class ExpressionTranslator extends e.AstVisitor {
       if (scope case final LocalAccessChecks checks when !_isLocal(ast.name)) checks.checkLocalRead(ast);
       final local = _localCode(ast.name);
       if (local != null) return _narrowed(ast, _Code(local));
+      _checkPublic(ast, ast.name);
       final static = scope.staticMember(ast.name);
       if (static != null) return _Code(static);
       if (!identical(ast, _callee)) {
@@ -500,6 +509,7 @@ class ExpressionTranslator extends e.AstVisitor {
       final type = scope.memberType(ast.name);
       return _narrowed(ast, _Code('${scope.contextExpr}.${_name(ast.name, ast)}', isBool: type == 'bool'));
     }
+    _checkPublic(ast, ast.name);
     final recv = _v(ast.receiver).code;
     return _narrowed(ast, _Code('$recv.${_name(ast.name, ast)}', isBool: _knownBoolProperty(ast.name)));
   }
@@ -509,6 +519,7 @@ class ExpressionTranslator extends e.AstVisitor {
 
   @override
   dynamic visitSafePropertyRead(e.SafePropertyRead ast, dynamic context) {
+    _checkPublic(ast, ast.name);
     return _narrowed(ast, _Code('${_vNullChecked(ast.receiver).code}?.${_name(ast.name, ast)}'));
   }
 
@@ -697,8 +708,10 @@ class ExpressionTranslator extends e.AstVisitor {
           }
           return null;
         }
+        _checkPublic(t, t.name);
         return '${scope.contextExpr}.${t.name}';
       }
+      _checkPublic(t, t.name);
       return '${_v(t.receiver).code}.${t.name}';
     }
     if (t is e.KeyedRead) return '${_v(t.receiver).code}[${_v(t.key).code}]';
