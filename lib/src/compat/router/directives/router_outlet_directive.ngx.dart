@@ -11,6 +11,7 @@ import 'dart:async';
 import '../../../core/di/injector.dart';
 import '../../../core/metadata.dart';
 import '../../../core/view/control_flow.dart';
+import '../../../core/view/dynamic_component.dart' show createDynamicComponent, createHostElement;
 import '../../../core/view/view.dart' show ComponentDef, ComponentRef, ngDevModeEnabled;
 import '../../core/component_factory.dart';
 import '../lifecycle.dart';
@@ -36,7 +37,7 @@ void _RouterOutlet$setInput(RouterOutlet instance, String name, Object? value) {
       instance.routes = ngx.typedValue(value);
   }
 }
-const _RouterOutlet$debugInfo = ngx.ClassDebugInfo(className: 'RouterOutlet', filePath: 'package:ngx_next/src/compat/router/directives/router_outlet_directive.dart', lineNumber: 43, properties: _RouterOutlet$debugProps);
+const _RouterOutlet$debugInfo = ngx.ClassDebugInfo(className: 'RouterOutlet', filePath: 'package:ngx_next/src/compat/router/directives/router_outlet_directive.dart', lineNumber: 44, properties: _RouterOutlet$debugProps);
 List<ngx.DebugProperty> _RouterOutlet$debugProps() {
   return [
     ngx.DebugProperty('routes', (o) => (o as RouterOutlet).routes, write: (o, v) { (o as RouterOutlet).routes = ngx.typedValue(v); }, isGetter: true),

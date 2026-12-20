@@ -13,6 +13,7 @@ import 'dart:async';
 import '../../../core/di/injector.dart';
 import '../../../core/metadata.dart';
 import '../../../core/view/control_flow.dart';
+import '../../../core/view/dynamic_component.dart' show createDynamicComponent, createHostElement;
 import '../../../core/view/view.dart' show ComponentDef, ComponentRef, ngDevModeEnabled;
 import '../../core/component_factory.dart';
 import '../lifecycle.dart';
@@ -187,29 +188,17 @@ class RouterOutlet implements OnInit, OnDestroy {
   /// Creates the component [def] with [injector] as its parent injector, in
   /// the outlet's view container but not inserted in it (AngularDart's
   /// `ComponentFactory.create`): its host view is inserted by [activate].
-  // TODO(compat): this is `ViewContainerRef.createComponent` without the
-  // insertion; Angular's standalone `createComponent()` function would let
-  // the core own it. It also skips hydration (`claimComponentHost`), which
-  // the compatibility layer does not support.
+  ///
+  /// It is not hydrated (`claimComponentHost`), which the compatibility layer
+  /// does not support.
   ComponentRef<Object> _createDetached(ComponentDef<Object> def, Injector injector) {
     final container = _viewContainerRef.container;
     final renderer = container.renderer;
-    // The host element is created by the default renderer, as by
-    // `ViewContainerRef.createComponent`.
-    final host = renderer.createRenderer(null, null).createElement(_tagFromSelector(def.selector));
+    final host = createHostElement(renderer, def, parent: renderer.parentNode(container.anchor));
     renderer.addStyleHost(host);
-    final ref = def.create(
+    return createDynamicComponent(def,
         renderer: renderer, hostElement: host, parentInjector: injector, parentView: container.hostView);
-    ComponentHostView(ref, container.hostView).create();
-    return ref;
   }
-}
-
-/// The element name of a component selector (`'div'` for attribute or class
-/// selectors), as `ViewContainerRef.createComponent` creates host elements.
-String _tagFromSelector(String selector) {
-  final m = RegExp(r'^[a-zA-Z][\w-]*').firstMatch(selector.split(',').first.trim());
-  return m?.group(0) ?? 'div';
 }
 
 /// The injector of a routed component: provides its [RouterOutletToken], then
