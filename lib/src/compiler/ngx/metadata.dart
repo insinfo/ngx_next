@@ -668,6 +668,13 @@ class ComponentMeta extends DirectiveMeta {
   /// Source of `animations: [...]`, copied into the definition.
   String? animationsSource;
 
+  /// The names of the triggers of `animations:`, its own and the inherited
+  /// ones, as far as they are constants.
+  final List<String> animationTriggers = [];
+
+  /// Whether the names of some triggers are not known.
+  bool hasDynamicAnimations = false;
+
   /// The nearest annotated superclass declaring `animations:`, with its
   /// library.
   (LibraryNode, String)? animatedSuperclass;
@@ -1245,6 +1252,48 @@ class MetadataExtractor {
     return out;
   }
 
+  /// Port of `collectLegacyAnimationNames`, for the `animations:` [e], source
+  /// of [lib].
+  void _animationTriggers(LibraryNode lib, ConstExpr e, ComponentMeta m, [int depth = 0]) {
+    final elements = depth > 20 ? null : _listElements(lib, e);
+    if (elements == null) {
+      m.hasDynamicAnimations = true;
+      return;
+    }
+    for (final (unit, el, _) in elements) {
+      var (source, value) = (unit, el);
+      for (var i = 0; i < 20 && value is! Instantiation; i++) {
+        final reference = _constantReference(source, value);
+        if (reference == null) break;
+        (source, value) = reference;
+      }
+      if (value is ListLiteral) {
+        _animationTriggers(source, value, m, depth + 1);
+        continue;
+      }
+      final name = value is Instantiation && _isAnimationTrigger(source, value)
+          ? value.arguments.positional.firstOrNull
+          : null;
+      final text = name == null ? null : _constantString(source, name, 0);
+      if (text == null) {
+        m.hasDynamicAnimations = true;
+      } else if (!m.animationTriggers.contains(text)) {
+        m.animationTriggers.add(text);
+      }
+    }
+  }
+
+  /// Whether [e] is `trigger(...)` of `package:ngx_next/animations.dart`.
+  bool _isAnimationTrigger(LibraryNode lib, Instantiation e) {
+    if (e.constructorName != null || (e.typeName != 'trigger' && e.typeName != 'AnimationTriggerMetadata')) return false;
+    try {
+      final declaration = program.resolve(lib, e.typeName, prefix: e.prefix);
+      return declaration != null && isFrameworkLibrary(declaration.library.uri);
+    } on ProgramError {
+      return false;
+    }
+  }
+
   /// Port of `extractSchemas`.
   List<SchemaMetadata> _schemas(LibraryNode lib, ConstExpr list, LibraryMeta meta) {
     void error(ConstExpr at, String message) =>
@@ -1312,7 +1361,10 @@ class MetadataExtractor {
       m.viewProvidersExpr = vp;
     }
     final animations = args?.named['animations'];
-    if (animations != null) m.animationsSource = _exported(lib, animations, meta, c.name, 'animations');
+    if (animations != null) {
+      m.animationsSource = _exported(lib, animations, meta, c.name, 'animations');
+      _animationTriggers(lib, animations, m);
+    }
     final cd = args?.named['changeDetection'];
     if (cd != null) m.onPush = _src(lib, cd).endsWith('onPush');
     final enc = args?.named['encapsulation'];
@@ -1636,7 +1688,10 @@ class MetadataExtractor {
         _annotationMembers(unit, annotation.arguments, m, meta);
         if (_find(unit, info.annotations, 'Component') != null) {
           if (m is ComponentMeta) {
-            if (annotation.arguments?.named['animations'] != null) m.animatedSuperclass = (decl.library, info.name);
+            if (annotation.arguments?.named['animations'] case final animations?) {
+              m.animatedSuperclass = (decl.library, info.name);
+              _animationTriggers(unit, animations, m);
+            }
           } else if (!m.isCompat && m.selector != null) {
             // Abstract directives may extend components.
             final own = m.classInfo;

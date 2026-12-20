@@ -169,4 +169,68 @@ class App {
     final items = complete('<x-counter #c label="a"></x-counter>{{ c.¦ }}');
     expect(labels(items), containsAll(['label', 'count', 'inc']));
   });
+
+  group('animations', () {
+    setUp(() {
+      f.write('lib/triggers.dart', """
+import 'package:ngx_next/animations.dart';
+
+const slideName = 'slide';
+const slide = trigger(slideName, []);
+const shared = [slide, trigger('grow', [])];
+""");
+      f.write('lib/base.dart', """
+import 'package:ngx_next/animations.dart' as anim;
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'x-base', template: '', animations: [anim.trigger('inherited', [])])
+class Base {}
+""");
+      f.edit('lib/app.dart', """
+import 'package:ngx_next/animations.dart';
+import 'package:ngx_next/core.dart';
+
+import 'base.dart';
+import 'triggers.dart';
+
+@Component(
+  selector: 'app-root',
+  template: '''<div></div>''',
+  animations: [trigger('fade', []), ...shared],
+)
+class App extends Base {}
+""");
+    });
+
+    /// The text that the completions of [template] replace.
+    String replaced(String template) {
+      final ranges = {for (final i in complete(template)) i.replacementRange!.toString(): i.replacementRange!};
+      final range = ranges.values.single;
+      final lines = f.texts['lib/app.dart']!.split('\n');
+      expect(range.start.line, range.end.line);
+      return lines[range.start.line].substring(range.start.character, range.end.character);
+    }
+
+    const names = ['fade', 'slide', 'grow', 'inherited'];
+
+    test('the triggers in a property binding', () {
+      expect(labels(complete('<input [@my¦]>')), unorderedEquals([...names, '.disabled']));
+      expect(replaced('<input [@my¦]>'), 'my');
+      expect(labels(complete('<input [@¦]>')), unorderedEquals([...names, '.disabled']));
+      expect(replaced('<input [@.dis¦]>'), '.dis');
+    });
+
+    test('the triggers in an event binding', () {
+      expect(labels(complete('<input (@my¦)>')), unorderedEquals(names));
+      expect(replaced('<input (@my¦)>'), 'my');
+      expect(replaced('<input (@my¦.done)="x">'), 'my');
+      expect(labels(complete('<input (@¦)>')), unorderedEquals(names));
+    });
+
+    test('the phases of a trigger', () {
+      expect(labels(complete('<input (@my.do¦)>')), ['start', 'done']);
+      expect(replaced('<input (@my.do¦)>'), 'do');
+      expect(labels(complete('<input (@my.¦)>')), ['start', 'done']);
+    });
+  });
 }

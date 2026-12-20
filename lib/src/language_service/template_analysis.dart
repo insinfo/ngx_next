@@ -100,7 +100,13 @@ class ScopeDirective implements t2.DirectiveMeta {
   bool get preserveWhitespaces => false;
 
   @override
-  t2.LegacyAnimationTriggerNames? get animationTriggerNames => null;
+  t2.LegacyAnimationTriggerNames? get animationTriggerNames => switch (meta) {
+        ComponentMeta(:final animationsSource, :final animatedSuperclass, :final animationTriggers, :final hasDynamicAnimations)
+            when animationsSource != null || animatedSuperclass != null =>
+          t2.LegacyAnimationTriggerNames(
+              includesDynamicAnimations: hasDynamicAnimations, staticTriggerNames: animationTriggers),
+        _ => null,
+      };
 
   @override
   final t2.MatchSource matchSource;

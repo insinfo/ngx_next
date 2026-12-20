@@ -129,9 +129,7 @@ class _CompletionBuilder {
     if (_isPropertyExpressionCompletion) return _propertyExpressionCompletion();
     if (_isElementTagCompletion) return _elementTagCompletion();
     if (_isElementAttributeCompletion) {
-      // TODO(ngx): animation trigger completions (`@trigger`,
-      // `(@trigger.start)`) once ngx supports legacy animations.
-      return _elementAttributeCompletions();
+      return _isAnimationCompletion ? _animationCompletions() : _elementAttributeCompletions();
     }
     if (node is e.BindingPipe) return _pipeCompletions();
     // Literal completions (Angular's `getLiteralCompletions`) complete
@@ -314,6 +312,40 @@ class _CompletionBuilder {
   bool get _isElementAttributeCompletion =>
       (nodeContext == _NodeContext.elementAttributeKey || nodeContext == _NodeContext.twoWayBinding) &&
       (node is t.Element || node is t.BoundAttribute || node is t.TextAttribute || node is t.BoundEvent);
+
+  /// Whether the node is `[@trigger]` or `(@trigger.phase)`.
+  bool get _isAnimationCompletion => switch (node) {
+        t.BoundAttribute(:final type) => type == e.BindingType.LegacyAnimation,
+        t.BoundEvent(:final type) => type == e.ParsedEventType.LegacyAnimation,
+        _ => false,
+      };
+
+  /// The triggers of the component, or the phases of a trigger (Angular's
+  /// `getAnimationCompletions`).
+  List<LsCompletionItem> _animationCompletions() {
+    List<LsCompletionItem> items(List<String> names, int start, int end) => [
+          for (final name in names)
+            LsCompletionItem(
+              label: name,
+              kind: 'property',
+              detail: '(animation) @$name',
+              replacementRange: a.range(start, end),
+              sortText: name,
+            ),
+        ];
+
+    final triggers = ScopeDirective(a.meta).animationTriggerNames?.staticTriggerNames;
+    final n = node;
+    final key = keySpanOf(n)!;
+    final start = key.start.offset;
+    final end = key.end.offset;
+    if (n is! t.BoundEvent) return triggers == null ? const [] : items([...triggers, '.disabled'], start, end);
+    final nameEnd = start + n.name.length;
+    if (position >= start && position <= nameEnd) return triggers == null ? const [] : items(triggers, start, nameEnd);
+    final phase = n.phase;
+    if (phase == null || position < end - phase.length || position > end) return const [];
+    return items(const ['start', 'done'], end - phase.length, end);
+  }
 
   List<LsCompletionItem> _elementAttributeCompletions() {
     t.Node element;
