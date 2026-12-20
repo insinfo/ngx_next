@@ -482,7 +482,7 @@ class _LibraryEmitter {
       ..line('library;')
       ..blank()
       ..line("import 'package:ngx_next/runtime.dart' as ngx;")
-      ..line("import '${Uri.file(lib.path).pathSegments.last}';");
+      ..line("import '${Uri.file(lib.path).pathSegments.last}'${_hide(program.reexportsHiddenByImports(lib))};");
     // Copy the source library's imports verbatim so every type and token
     // written by the user resolves identically in generated code. Their
     // metadata is not: without a `library` directive, the annotations of the
@@ -490,7 +490,9 @@ class _LibraryEmitter {
     for (final d in lib.info.directives) {
       if (d.kind != DartDirectiveKind.import) continue;
       final start = d.annotations.isEmpty ? d.offset : d.annotations.last.end;
-      out.line(lib.source.substring(start, d.end).trim());
+      final text = lib.source.substring(start, d.end).trim();
+      final hidden = _hide(program.importedNamesShadowed(lib, d));
+      out.line(hidden.isEmpty ? text : '${text.substring(0, text.lastIndexOf(';')).trimRight()}$hidden;');
     }
     final gen = _generatedImports.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     for (final g in gen) {
@@ -520,6 +522,8 @@ class _LibraryEmitter {
   }
 
   // ---------------------------------------------------------------------------
+
+  static String _hide(List<String> names) => names.isEmpty ? '' : ' hide ${names.join(', ')}';
 
   String _factory(ClassMeta m, {String? typeArguments}) {
     typeArguments ??= m.regularTypeArguments ?? '';

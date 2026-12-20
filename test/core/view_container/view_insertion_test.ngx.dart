@@ -11,7 +11,7 @@ import 'package:ngx_next/common.dart';
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/src/platform/server/dom.dart' show SComment, SElement, SNode, SText;
 import 'package:ngx_next/testing.dart';
-import 'package:test/test.dart';
+import 'package:test/test.dart' hide fail;
 import 'view_insertion_test.ngx.dart';
 import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx0;
 import 'package:ngx_next/src/common/directives/ng_template_outlet.ngx.dart' as _ngx1;

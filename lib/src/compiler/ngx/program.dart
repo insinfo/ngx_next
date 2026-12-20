@@ -529,6 +529,41 @@ class Program {
     return lib._exportNamespace = ns;
   }
 
+  /// The names the import [d] gives that the declarations of [lib] shadow.
+  ///
+  /// The generated library imports [lib] along with the imports of [lib]:
+  /// there, both would be imported, and the name ambiguous.
+  List<String> importedNamesShadowed(LibraryNode lib, DartDirective d) {
+    if (d.prefix != null) return const [];
+    final target = load(resolveDirective(lib, _directiveUri(d)));
+    if (target == null) return const [];
+    final imported = exportNamespace(target);
+    return [
+      for (final MapEntry(key: name, value: declaration) in declarationsOf(lib).entries)
+        if (imported[name] case final other? when other.library != declaration.library && _combinatorsAllow(d, name)) name,
+    ]..sort();
+  }
+
+  /// The names [lib] exports from other libraries that mean something else in
+  /// it, where they are imported (see [importedNamesShadowed]).
+  List<String> reexportsHiddenByImports(LibraryNode lib) {
+    if (!lib.info.directives.any((d) => d.kind == DartDirectiveKind.export)) return const [];
+    final exported = exportNamespace(lib);
+    final local = declarationsOf(lib);
+    final names = <String>{};
+    for (final d in lib.info.directives) {
+      if (d.kind != DartDirectiveKind.import || d.prefix != null) continue;
+      final target = load(resolveDirective(lib, _directiveUri(d)));
+      if (target == null) continue;
+      exportNamespace(target).forEach((name, declaration) {
+        final other = exported[name];
+        if (other == null || other.library == declaration.library || local.containsKey(name)) return;
+        if (_combinatorsAllow(d, name)) names.add(name);
+      });
+    }
+    return names.toList()..sort();
+  }
+
   static bool _combinatorsAllow(DartDirective d, String name) {
     if (d.show.isNotEmpty && !d.show.contains(name)) return false;
     if (d.hide.contains(name)) return false;
