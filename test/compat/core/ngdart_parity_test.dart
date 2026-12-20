@@ -170,6 +170,10 @@ void main() {
     });
   });
 
+  test('appId is an OpaqueToken', () {
+    expect(Injector.map({appId: 'abc'}).provideToken(appId), 'abc');
+  });
+
   test('InjectionError is not every Error', () {
     expect(StateError('x'), isNot(isA<InjectionError>()));
     expect(() => const Injector.empty().get(word), throwsA(isA<InjectionError>()));

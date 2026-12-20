@@ -167,8 +167,12 @@ Each kind can use the other:
 - An event handler that names a method without calling it
   (`(click)="save"`) calls it as ngcompiler did: with `$event` if the method
   takes one parameter, with no arguments otherwise.
+- What a handler or a `@HostListener` returns is ignored: returning `false`
+  does not cancel the event, as it does in Angular.
 - An attribute without a value sets a `bool` input to `true`
   (`<my-check disabled>`).
+- A binding that is `null` in the first change detection is not written: the
+  input keeps the value of its initializer, and its setter is not called.
 
 ### Directives and components
 
@@ -189,7 +193,14 @@ Each kind can use the other:
   declares its inputs (superclasses first, then for each class its fields
   before its setters), the inputs bound to literals, exports, `final`
   fields and methods of the component first. `[dataSource]="rows"
-  [labelKey]="'name'"` sets `labelKey` before `dataSource`.
+  [labelKey]="'name'"` sets `labelKey` before `dataSource`. The inputs set by
+  attributes (`labelKey="name"`) are among the first ones: they too are set by
+  the first change detection, once all the directives are created.
+- `@keyframes` names are global, even in encapsulated styles.
+- `NgSwitch` looks up the new value of `[ngSwitch]` with `==`.
+- The `async` pipe keeps listening to a stream that emits an error.
+- The formatting pipes are `const` and can be created in code:
+  `const DatePipe().transform(day)`.
 - Change detection checks bindings as AngularDart did in dev mode: the
   check pass that follows each change detection throws
   `ExpressionChangedAfterItHasBeenCheckedError` only when a primitive
@@ -246,7 +257,10 @@ Each kind can use the other:
   - these must be public (`NGX0001` otherwise).
 - Generated injectors:
   - `@GenerateInjector([...])` generates `<name>$Injector`;
-  - `Module(include: ..., provide: ...)` groups providers, as in ngdart;
+  - `Module(include: ..., provide: ...)` groups providers, as in ngdart. The
+    last provider of a token wins. `@GenerateInjector` puts the modules and
+    the nested lists of a list before its other entries; `providers:` keeps
+    the order of the list;
   - `Injector.map`, `Injector.empty`, `provideType` and `provideToken` are
     available.
 - `Injector` is an abstract class, as in ngdart, so test fakes can
@@ -349,6 +363,44 @@ void main() {
 
 `runApp` needs a browser. In the VM it throws: create the components with
 `NgTestBed` or `TestBed` instead.
+
+## Differences that remain
+
+These are deliberate, or cost more than they are worth:
+
+- **Sanitization** is Angular's, which accepts more than ngdart's:
+  - only `javascript:` URLs become `unsafe:`. ngdart also refused the schemes
+    it did not know (`blob:`, `sms:`, `data:` other than images and videos);
+  - `[style.x]` values are written as they are, as browsers no longer run
+    code from CSS. ngdart replaced the ones it did not know with `unsafe`.
+  - A trusted value used in another context throws an `Error` that is not an
+    `UnsupportedError`.
+- **`NgFor`:**
+  - a new `ngForTrackBy` function is ignored after the first items;
+  - `even` and `odd` follow the index of the row. ngdart left the old values
+    in rows that had moved.
+- **Detached components** (`ComponentLoader.loadDetached`,
+  `ComponentFactory.create`) are checked by the application until they are
+  destroyed. In ngdart, only `ref.changeDetectorRef.detectChanges()` did it.
+- **`runApp`** renders the component into the element of the page that matches
+  its selector, and keeps its attributes and classes. ngdart replaced the
+  element with a new one.
+- **Extension types:** `NgZone`, `ElementRef`, `TemplateRef`,
+  `ViewContainerRef`, `ComponentRef` and `DomSanitizationService` are extension
+  types over the ngx_next classes. Their AngularDart members (`isRunning`,
+  `location`...) need the static type: a call through `dynamic` throws
+  `NoSuchMethodError`.
+
+These do not compile, so the compiler shows you where they are:
+
+- `ApplicationRef` is the one of ngx_next, without `run`, `bootstrap`,
+  `registerDisposeListener` and the change detector registry; `NgZone` has no
+  `dispose`.
+- `appBaseHref` is an `InjectionToken`: use `injector.get(appBaseHref)`,
+  not `provideToken`.
+- The constructors of the value accessors of the forms and of the router
+  directives take an `ElementRef` and a `Renderer` instead of an element.
+- `package:ngdart/experimental.dart` has no replacement.
 
 ## Not supported yet
 

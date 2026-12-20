@@ -3,6 +3,9 @@
 // `DomSanitizer`.
 // Copyright (c) 2014-2020 Dart Project Authors. MIT license, see
 // lib/src/compat/LICENSE.
+//
+// TODO(compat): the URLs and the styles are sanitized as in Angular, which
+// accepts more than ngdart did (see doc/migrating_from_angulardart.md).
 library;
 
 import '../../core/sanitization/bypass.dart' as core;

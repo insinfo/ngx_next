@@ -5,6 +5,8 @@
 // (`NgSwitch`, `NgSwitchWhen`, `NgSwitchDefault`, `NgTemplateOutlet`).
 // `NgClass`, `NgFor`, `NgIf` and `NgStyle` are the ngx_next directives, with the
 // same selectors and inputs.
+// TODO(compat): ngdart's NgFor takes a new `ngForTrackBy` function after the
+// first items; this one ignores it.
 // Copyright (c) 2014-2020 Dart Project Authors. MIT license, see
 // lib/src/compat/LICENSE.
 library;

@@ -37,7 +37,7 @@ void _NgSwitch$setInput(NgSwitch instance, String name, Object? value) {
       instance.ngSwitch = ngx.typedValue(value);
   }
 }
-const _NgSwitch$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitch', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 45, properties: _NgSwitch$debugProps);
+const _NgSwitch$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitch', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 47, properties: _NgSwitch$debugProps);
 List<ngx.DebugProperty> _NgSwitch$debugProps() {
   return [
   ];
@@ -60,7 +60,7 @@ void _NgSwitchWhen$setInput(NgSwitchWhen instance, String name, Object? value) {
       instance.ngSwitchWhen = ngx.typedValue(value);
   }
 }
-const _NgSwitchWhen$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchWhen', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 120, properties: _NgSwitchWhen$debugProps);
+const _NgSwitchWhen$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchWhen', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 122, properties: _NgSwitchWhen$debugProps);
 List<ngx.DebugProperty> _NgSwitchWhen$debugProps() {
   return [
   ];
@@ -73,7 +73,7 @@ const NgSwitchDefaultNgDef = ngx.DirectiveDef<NgSwitchDefault>(
   factory: _NgSwitchDefault$factory,
   debugInfo: ngx.ngDevModeEnabled ? _NgSwitchDefault$debugInfo : null,
 );
-const _NgSwitchDefault$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchDefault', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 144, properties: _NgSwitchDefault$debugProps);
+const _NgSwitchDefault$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchDefault', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 146, properties: _NgSwitchDefault$debugProps);
 List<ngx.DebugProperty> _NgSwitchDefault$debugProps() {
   return [
   ];
@@ -98,7 +98,7 @@ void _NgTemplateOutlet$setInput(NgTemplateOutlet instance, String name, Object? 
       instance.ngTemplateOutletValue = ngx.typedValue(value);
   }
 }
-const _NgTemplateOutlet$debugInfo = ngx.ClassDebugInfo(className: 'NgTemplateOutlet', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 157, properties: _NgTemplateOutlet$debugProps);
+const _NgTemplateOutlet$debugInfo = ngx.ClassDebugInfo(className: 'NgTemplateOutlet', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 159, properties: _NgTemplateOutlet$debugProps);
 List<ngx.DebugProperty> _NgTemplateOutlet$debugProps() {
   return [
   ];

@@ -251,6 +251,8 @@ core.Injector? applicationInjector;
 /// [injector] as parent injector (ngdart `ComponentFactory.create`). The
 /// component's view is attached to the application, so application ticks
 /// check it, until it is destroyed.
+///
+/// TODO(compat): ngdart left its change detection to the caller.
 ComponentRef<T> createDetachedComponent<T extends Object>(
     ComponentFactory<T> factory, core.Injector injector, List<List<Object>>? projectableNodes) {
   injector = _withFrameworkServices(injector);

@@ -4,8 +4,8 @@
 // lib/src/compat/LICENSE.
 library;
 
-import '../../core/di/injector.dart' as core;
+import 'di.dart' show OpaqueToken;
 
 /// A random 3 letter application id (ngdart `appId`), used to scope the
 /// styles of the application.
-const appId = core.InjectionToken<String>('appId');
+const appId = OpaqueToken<String>('appId');
