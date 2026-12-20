@@ -59,9 +59,11 @@ void main() {
     expect(press('b', 66), isEmpty);
   });
 
-  test('take the key of the events without a known code', () {
-    expect(press('1', 49), ['1']);
+  test('take the key of the events without a code', () {
     expect(press('a', 0), ['a']);
+    // ngdart only names the digits of the numeric keypad, and its dot.
+    expect(press('1', 49), isEmpty);
+    expect(press('.', 190), isEmpty);
   });
 
   test('ignore the modifiers that ngdart does not know', () {

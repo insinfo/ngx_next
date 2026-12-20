@@ -122,9 +122,11 @@ bool matchEventFullKeyCode(DomEvent event, String fullKeyCode) {
   }
   if (fullKeyCode.startsWith('keycode.')) {
     key = 'keycode.';
-    // An event created by code may have a key without its code, and ngdart
-    // has no name for some codes.
-    if (event is KeyCodeEvent) keycode = _keyCodeName((event as KeyCodeEvent).keyCode) ?? keycode;
+    // An event created by code may have a key without its code. The other
+    // codes without a name match nothing, as in ngdart.
+    if (event is KeyCodeEvent && (event as KeyCodeEvent).keyCode != 0) {
+      keycode = _keyCodeName((event as KeyCodeEvent).keyCode);
+    }
   }
   if (keycode == null || keycode.isEmpty) return false;
   keycode = keycode.toLowerCase();
