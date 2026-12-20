@@ -55,8 +55,8 @@ Not ported (each place is marked `TODO(less)`):
   error unless `javascriptEnabled` is set (the Angular CLI does not set it), and
   then it is an error that says it is not supported. 3 cases.
 * **Imports of `http:` URLs** (`less-node/url-file-manager.js`), which need an
-  asynchronous compiler and the network in a build: the import is reported as not
-  found. 1 case.
+  asynchronous compiler and the network in a build: the import is an error (`Could
+  not find a file-manager for ...`). 1 case.
 * The command line, the browser version, and the summary of the deprecations at
   the end of a compilation.
 
