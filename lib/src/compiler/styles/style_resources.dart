@@ -28,9 +28,9 @@
 // * a URL that does not resolve is left as is, with a warning (an error in
 //   the CLI) unless `web/` has the file: it resolves at runtime, against the
 //   document. AngularDart applications were written that way.
-import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../third_party/esbuild_css/data_url.dart';
 import '../../third_party/path/path.dart' as p;
 
 /// Where the files referenced by the stylesheets go.
@@ -173,49 +173,8 @@ String relativeUrl(String path, String from) {
 
 /// The shortest `data:` URL of a file [path] with [contents] (esbuild's
 /// `dataurl` loader).
-String dataUrl(String path, Uint8List contents) {
-  final mimeType = _mimeTypes[p.extension(path).toLowerCase()] ?? 'application/octet-stream';
-  final base64Url = 'data:$mimeType;base64,${base64.encode(contents)}';
-  final String text;
-  try {
-    text = const Utf8Decoder().convert(contents);
-  } on FormatException {
-    return base64Url;
-  }
-  // The decoder removes a byte order mark.
-  if (contents.length >= 3 && contents[0] == 0xEF && contents[1] == 0xBB && contents[2] == 0xBF) return base64Url;
-  final escaped = _percentEscaped(mimeType, text);
-  return utf8.encode(escaped).length < base64Url.length ? escaped : base64Url;
-}
-
-String _percentEscaped(String mimeType, String text) {
-  final out = StringBuffer('data:$mimeType,');
-  bool isHex(int c) => (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x46) || (c >= 0x61 && c <= 0x66);
-
-  // Trailing characters that need to be escaped.
-  var trailingStart = text.length;
-  while (trailingStart > 0) {
-    final c = text.codeUnitAt(trailingStart - 1);
-    if (c > 0x20 || c == 0x09 || c == 0x0A || c == 0x0D) break;
-    trailingStart--;
-  }
-  for (var i = 0; i < text.length; i++) {
-    final c = text.codeUnitAt(i);
-    if (c == 0x09 ||
-        c == 0x0A ||
-        c == 0x0D ||
-        c == 0x23 ||
-        i >= trailingStart ||
-        (c == 0x25 && i + 2 < text.length && isHex(text.codeUnitAt(i + 1)) && isHex(text.codeUnitAt(i + 2)))) {
-      out
-        ..write('%')
-        ..write(c.toRadixString(16).toUpperCase().padLeft(2, '0'));
-    } else {
-      out.writeCharCode(c);
-    }
-  }
-  return out.toString();
-}
+String dataUrl(String path, Uint8List contents) =>
+    shortestDataUrl(_mimeTypes[p.extension(path).toLowerCase()] ?? 'application/octet-stream', contents);
 
 /// esbuild's `helpers.MimeTypeByExtension`. Its content sniffing for other
 /// extensions is not ported.

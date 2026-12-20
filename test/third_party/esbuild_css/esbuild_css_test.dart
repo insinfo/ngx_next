@@ -6,6 +6,7 @@ import 'package:ngx_next/src/third_party/esbuild_css/minify.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/parser.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/printer.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/source_map.dart';
+import 'package:ngx_next/src/third_party/path/path.dart' as p;
 import 'package:test/test.dart';
 
 const _fixtures = 'test/third_party/esbuild_css/fixtures';
@@ -43,6 +44,39 @@ void main() {
         final minify = kind.endsWith('Minify');
         expect(_print(input, mangle: mangle, minify: minify), c['expected']);
       });
+    }
+  });
+
+  group('bundleCss matches esbuild 0.28.2 --bundle', () {
+    // Random import graphs, bundled by esbuild 0.28.2 with
+    // `--sourcemap=external --legal-comments=eof`, and `--minify` (`min`).
+    // The mappings are left out of the cases with media conditions: esbuild
+    // maps them to offsets of the wrong file (see `importConditionsLoc`).
+    for (final c in _load('bundle_goldens.json')) {
+      for (final mode in ['plain', 'min']) {
+        test('${c['name']} $mode', () {
+          final contents = (c['files']! as Map).cast<String, String>();
+          final expected = c[mode]! as Map;
+          final files = <String, CssFile>{};
+          CssFile load(String path) => files[path] ??= CssFile(
+                contents[path]!,
+                comment: path,
+                packagePath: path.startsWith('node_modules/') ? path.substring('node_modules/'.length) : '',
+                resolveImport: (url, start, end) =>
+                    url.contains('//') ? null : load(p.posix.normalize(p.posix.join(p.posix.dirname(path), url))),
+              );
+          final minify = mode == 'min';
+          final bundle = bundleCss(
+              load('a.css'), CssBundleOptions(minifySyntax: minify, minifyWhitespace: minify, sourceMap: true));
+          expect(bundle.css, expected['css']);
+          if (!expected.containsKey('mappings')) return;
+          expect(bundle.mappings, expected['mappings']);
+          expect(bundle.names, expected['names']);
+          expect([
+            for (final (file, _) in bundle.sources) files.keys.firstWhere((path) => identical(files[path], file)),
+          ], expected['sources']);
+        });
+      }
     }
   });
 
@@ -195,14 +229,6 @@ void main() {
       final min = minifyCss(prefixed, const CssMinifyOptions(sourceMap: true, fileComment: 'x.css'));
       expect(min.css, '@charset "UTF-8";@import"a.css";@layer x;a{color:red}\n');
       expect(min.mappings, 'gCAEA,SACA,EAAI,MAAO,GAAI');
-    });
-
-    test('shiftMappings', () {
-      expect(shiftMappings('AAAA,CAAC;AACA', 0, 0), 'AAAA,CAAC;AACA');
-      expect(shiftMappings('AAAA,CAAC;AACA', 2, 0), ';;AAAA,CAAC;AACA');
-      // The first segment's column only: later ones are relative to it.
-      expect(shiftMappings('AAAA,CAAC;AACA', 1, 33), ';iCAAA,CAAC;AACA');
-      expect(shiftMappings(';AAAA', 0, 5), ';AAAA');
     });
 
     test('the sourceMappingURL comment loads an input map', () {

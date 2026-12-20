@@ -122,12 +122,12 @@ void main() {
 
     test('URLs that do not name a file are left as they are', () {
       const css = '''
-@import url("theme.css");
+@import url("https://x.y/theme.css");
+@import "/theme.css";
 @namespace svg url(http://www.w3.org/2000/svg);
 .a { a: url(/root.png); b: url(//x/y.png); c: url(data:image/png;base64,AA); d: url(#frag); e: url(); f: url(blob:x) }
 ''';
       write('lib/app/a.css', css);
-      write('lib/app/theme.css', 'a{}');
       final r = compile(compiler(), 'lib/app/a.css');
       expect(r.css, css);
       expect(r.media, isEmpty);
@@ -179,7 +179,7 @@ void main() {
       write('lib/shared/star.svg', '<svg/>');
       write('lib/shared/_icons.scss', r'''
 $base: '/static'; $name: 'star.svg';
-@import url(other.css);
+@import url(https://x.y/other.css);
 @mixin icon { a: url(star.svg); b: url("#{$name}"); c: url($name); d: url("#{$base}/x.png"); e: url(nope.png); }
 @mixin font { src: url('icons/font/i.woff2'); }
 ''');
@@ -219,6 +219,109 @@ $base: '/static'; $name: 'star.svg';
       final r = compile(compiler(library: true), 'lib/app/a.css');
       expect(r.css, '.a { background: url("data:image/svg+xml,<svg/>#x"), url("data:image/png,png") }');
       expect(r.media, isEmpty);
+    });
+
+    group('@import', () {
+      test('bundles stylesheets, whose URLs are relative to them', () {
+        write('lib/app/a.css', '@import "../theme/theme.css";\n@import url(nope.css);\n.a { b: url(a.png) }\n');
+        write('lib/theme/theme.css', '@import url("deep/d.scss") print;\n.t { c: url(t.svg), url(nope.png) }\n');
+        write('lib/theme/t.svg', '<svg/>');
+        write('lib/theme/deep/d.scss', r"""$x: 1px; @use 'p'; .d { w: $x; e: url('../../app/a.png') }""");
+        write('lib/theme/deep/_p.scss', '.p { f: url(p.png) }');
+        write('lib/theme/deep/p.png', 'png');
+        final c = compiler();
+        final r = compile(c, 'lib/app/a.css');
+        expect(r.css, '''
+@import "nope.css";
+
+/* lib/theme/deep/d.scss */
+@media print {
+  .p {
+    f: url("./media/p-PVIPRHR2.png");
+  }
+  .d {
+    w: 1px;
+    e: url("./media/a-PVIPRHR2.png");
+  }
+}
+
+/* lib/theme/theme.css */
+.t {
+  c: url("./media/t-YOVI65JH.svg"), url("../theme/nope.png");
+}
+
+/* lib/app/a.css */
+.a {
+  b: url("./media/a-PVIPRHR2.png");
+}
+''');
+        expect(r.diagnostics.map((d) => '$d'.split(': it is').first), unorderedEquals([
+          '${path('lib/app/a.css')}:2:9: warning: Could not resolve "nope.css"',
+          '${path('lib/theme/theme.css')}:2:21: warning: Could not resolve "nope.png"',
+        ]));
+        expect(media(r).values, unorderedEquals(['lib/theme/deep/p.png', 'lib/app/a.png', 'lib/theme/t.svg']));
+        expect(r.inputs, containsAll([path('lib/theme/theme.css'), path('lib/theme/deep/_p.scss')]));
+
+        // Recompiled when an imported file, or one it loads, changes.
+        write('lib/theme/deep/_p.scss', '.p2 { g: h }');
+        c.beginBuild();
+        expect(compile(c, 'lib/app/a.css').css, contains('.p2 {'));
+        write('lib/app/nope.css', '.found { g: h }');
+        c.beginBuild();
+        expect(compile(c, 'lib/app/a.css').css, allOf(contains('.found {'), isNot(contains('@import'))));
+      });
+
+      test('of packages, minified and mapped', () {
+        write('node_modules/icons/package.json', '{"name": "icons", "style": "css/i.css"}');
+        write('node_modules/icons/css/i.css', '/*! (c) Icons */\n.i { src: url(../i.woff2) }');
+        write('node_modules/icons/i.woff2', 'woff2');
+        write('packages/ui/lib/ui.css', '.u { color: #ff0000 }');
+        write('lib/app/a.scss', r"""@import url('icons'); @import url("package:ui/ui.css"); $c: blue; .a { color: $c }""");
+        final r = compile(compiler(options: StyleOptions(sassPath: '', minify: true, sourceMap: true)), 'lib/app/a.scss');
+        expect(r.css, '.i{src:url("./media/i-3KIEXZKG.woff2")}.u{color:red}.a{color:#00f}\n'
+            '/*! Bundled license information:\n\nicons/css/i.css:\n  (*! (c) Icons *)\n*/\n');
+        final map = jsonDecode(r.sourceMap!) as Map;
+        expect(map['sources'], ['node_modules/icons/css/i.css', 'packages/ui/lib/ui.css', 'lib/app/a.scss']);
+        expect(map['ignoreList'] ?? map['x_google_ignoreList'], [0]);
+        expect(r.diagnostics, isEmpty);
+      });
+
+      test('of global and inline stylesheets', () {
+        write('web/css/site.scss', '@import "../../lib/app/a.css";\n@import "other.css";');
+        write('web/css/other.css', '.o { p: url(../assets/bg.png) }');
+        write('lib/app/a.css', '.a { b: url(a.png), url(../../web/assets/bg.png) }');
+        expect(compile(compiler(), 'web/css/site.scss', global: true).css, '''
+/* lib/app/a.css */
+.a {
+  b: url("../media/a-PVIPRHR2.png"), url("../assets/bg.png");
+}
+
+/* web/css/other.css */
+.o {
+  p: url(../assets/bg.png);
+}
+
+/* web/css/site.scss */
+''');
+        final inline = compiler().compileInline('@import "./a.css"; .x { y: z }',
+            containingFile: path('lib/app/app.dart'), language: StyleLanguage.css, id: 'x');
+        expect(inline.css, allOf(startsWith('/* lib/app/a.css */\n'), endsWith('/* lib/app/app.dart?x */\n.x {\n  y: z;\n}\n')));
+      });
+
+      test('a cycle ends, and the errors of an imported stylesheet are reported', () {
+        write('lib/app/a.css', '@import "b.css"; .a { c: d }');
+        write('lib/app/b.css', '@import "a.css"; .b { c: d }');
+        expect(compile(compiler(), 'lib/app/a.css').css,
+            '/* lib/app/b.css */\n.b {\n  c: d;\n}\n\n/* lib/app/a.css */\n.a {\n  c: d;\n}\n');
+        write('lib/app/a.css', '@import "bad.scss";');
+        write('lib/app/bad.scss', r'.a { c: $nope }');
+        final bad = compile(compiler(), 'lib/app/a.css');
+        expect(bad.failed, isTrue);
+        expect('${bad.diagnostics.single}', startsWith('${path('lib/app/bad.scss')}:1:9: error: Undefined variable'));
+        write('lib/app/a.css', '@import "x.less";');
+        write('lib/app/x.less', '');
+        expect(compile(compiler(), 'lib/app/a.css').diagnostics.single.message, contains('Less'));
+      });
     });
 
     test('a linked stylesheet keeps its URLs', () {

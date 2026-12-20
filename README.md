@@ -238,6 +238,10 @@ class Card {}
   `_index` files; Dart `package:` URLs (`@use 'package:ui/theme'`, through the package configuration); npm packages in
   `node_modules` (package.json `exports` with the `sass`/`style` conditions, `sass`/`style` fields, deep imports;
   `pkg:` URLs); the include paths; then `SASS_PATH`. The `~` prefix is not supported (removed in the CLI).
+- `@import`s of stylesheets that Sass leaves (`@import 'x.css'`, `@import url(x)`, and all those of a `.css` file) are
+  bundled as the CLI does with esbuild, with their conditions (`layer()`, `supports()`, media queries): relative files,
+  files of `node_modules` packages and of Dart packages (`package:`), in CSS or Sass. Absolute and root-relative ones
+  stay, and so do the ones not found, with a warning (an error in the CLI) unless `web/` has the file.
 - `url()` (images, fonts) resolves as in the CLI: against the stylesheet that has it (a Sass partial too), then in
   `node_modules`; `package:` URLs name files of Dart packages. The file is copied to `web/media/<name>-<hash>` (the
   names of the CLI) and the URL rewritten; a file in `web/` is not copied, its URL is made relative to the document.

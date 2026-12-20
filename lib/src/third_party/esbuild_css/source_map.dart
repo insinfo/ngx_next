@@ -40,35 +40,120 @@ void encodeVLQ(StringBuffer out, int value) {
   }
 }
 
-/// Shifts [mappings] (a chunk's VLQ mappings) to start at generated
-/// [line] / [column] of the output, as esbuild's `AppendSourceMapChunk` does
-/// for a chunk printed after other output (only the first segment's column
-/// is relative to the start of its line; later lines are unaffected).
-String shiftMappings(String mappings, int line, int column) {
-  final out = StringBuffer();
-  for (var i = 0; i < line; i++) {
-    out.write(';');
-  }
-  if (column == 0 || mappings.isEmpty || mappings.codeUnitAt(0) == 0x3B) {
-    out.write(mappings);
-    return out.toString();
-  }
-  // Decode the first segment's generated column.
-  var current = 0;
+/// Decodes the value at [at] of [text]: the value and the offset after it.
+(int, int) decodeVLQ(String text, int at) {
   var shift = 0;
   var result = 0;
   while (true) {
-    final c = mappings.codeUnitAt(current++);
-    final digit = _base64Values[c];
+    final digit = _base64Values[text.codeUnitAt(at++)];
     result |= (digit & 31) << shift;
     shift += 5;
     if ((digit & 32) == 0) break;
   }
-  final negate = (result & 1) != 0;
-  result >>= 1;
-  encodeVLQ(out, (negate ? -result : result) + column);
-  out.write(mappings.substring(current));
-  return out.toString();
+  final value = result >> 1;
+  return ((result & 1) != 0 ? -value : value, at);
+}
+
+/// Joins the mappings of the files of a bundle (esbuild
+/// `generateSourceMapForChunk` and `AppendSourceMapChunk`): each chunk has
+/// the mappings of one file as if it were the only one, so only its first
+/// mapping and its first name are rewritten, to follow the previous chunk.
+final class MappingsJoiner {
+  final StringBuffer _out = StringBuffer();
+  final List<String> names = [];
+
+  /// The position of the output, and the line [_out] is at.
+  int _line = 0;
+  int _column = 0;
+  int _mappedLine = 0;
+
+  /// The last values of [_out].
+  int _generatedColumn = 0;
+  int _sourceIndex = 0;
+  int _originalLine = 0;
+  int _originalColumn = 0;
+  int _originalName = 0;
+
+  /// The column the last chunk ended at.
+  int _endColumn = 0;
+  bool _lineHasMapping = false;
+  bool _lastIsNull = true;
+
+  String get mappings => _out.toString();
+
+  /// Advances the position past [text].
+  void advance(String text) {
+    final starts = lineStarts(text);
+    if (starts.length > 1) {
+      _line += starts.length - 1;
+      _column = text.length - starts.last;
+    } else {
+      _column += text.length;
+    }
+  }
+
+  /// Adds the mappings of [chunk], printed at the current position, whose
+  /// first source is number [sourcesIndex].
+  void add(ChunkBuilder chunk, String mappings, int sourcesIndex) {
+    _lastIsNull = false;
+    for (; _mappedLine < _line; _mappedLine++) {
+      _out.write(';');
+      _generatedColumn = 0;
+      _lineHasMapping = false;
+    }
+    var startColumn = _column;
+    var i = 0;
+    while (mappings.codeUnitAt(i) == 0x3B) {
+      i++;
+    }
+    if (i > 0) {
+      _out.write(mappings.substring(0, i));
+      _generatedColumn = 0;
+      _lineHasMapping = false;
+      startColumn = 0;
+    }
+
+    int value;
+    if (_lineHasMapping) _out.write(',');
+    (value, i) = decodeVLQ(mappings, i);
+    encodeVLQ(_out, startColumn + value - _generatedColumn);
+    (value, i) = decodeVLQ(mappings, i);
+    encodeVLQ(_out, sourcesIndex + value - _sourceIndex);
+    (value, i) = decodeVLQ(mappings, i);
+    encodeVLQ(_out, value - _originalLine);
+    (value, i) = decodeVLQ(mappings, i);
+    encodeVLQ(_out, value - _originalColumn);
+
+    final end = chunk._prevState;
+    final name = chunk._firstNameOffset;
+    if (name >= 0) {
+      _out.write(mappings.substring(i, name));
+      (value, i) = decodeVLQ(mappings, name);
+      encodeVLQ(_out, value + names.length - _originalName);
+      _originalName = end.originalName + names.length;
+    }
+    _out.write(mappings.substring(i));
+    names.addAll(chunk.names);
+
+    final oneLine = end.generatedLine == 0;
+    _mappedLine += end.generatedLine;
+    _generatedColumn = end.generatedColumn + (oneLine ? startColumn : 0);
+    _endColumn = chunk._generatedColumn + (oneLine ? startColumn : 0);
+    _lineHasMapping = !mappings.endsWith(';');
+    _sourceIndex = end.sourceIndex + sourcesIndex;
+    _originalLine = end.originalLine;
+    _originalColumn = end.originalColumn;
+  }
+
+  /// Ends the mappings of the last chunk: what follows it has no source.
+  void addNullMapping() {
+    if (_lastIsNull) return;
+    _lastIsNull = true;
+    if (_lineHasMapping) _out.write(',');
+    encodeVLQ(_out, _endColumn - _generatedColumn);
+    _generatedColumn = _endColumn;
+    _lineHasMapping = true;
+  }
 }
 
 /// One decoded mapping (esbuild `sourcemap.Mapping`).
@@ -325,6 +410,9 @@ final class ChunkBuilder {
   final InputSourceMap? _inputSourceMap;
   final StringBuffer _mappings = StringBuffer();
   int _lastByte = 0;
+
+  /// The offset of the first name in the mappings, or -1.
+  int _firstNameOffset = -1;
   final List<String> names = [];
   final Map<String, int> _namesMap = {};
   String _prevOriginalName = '';
@@ -503,6 +591,7 @@ final class ChunkBuilder {
     encodeVLQ(_mappings, originalLine - prev.originalLine);
     encodeVLQ(_mappings, originalColumn - prev.originalColumn);
     if (nameIndex >= 0) {
+      if (_firstNameOffset < 0) _firstNameOffset = _mappings.length;
       encodeVLQ(_mappings, nameIndex - prev.originalName);
       prev.originalName = nameIndex;
     }

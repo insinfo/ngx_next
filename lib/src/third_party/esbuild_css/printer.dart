@@ -101,8 +101,13 @@ final class CssPrinter {
     builder?.output(text);
   }
 
-  void _addMapping(int loc, [String name = '']) =>
-      builder?.addSourceMapping(loc, name);
+  void _addMapping(int loc, [String name = '']) {
+    if (!_inConditions) builder?.addSourceMapping(loc, name);
+  }
+
+  /// Whether the conditions of an `@import` are being printed (see
+  /// [importConditionsLoc]).
+  bool _inConditions = false;
 
   void _printRule(Rule rule, int indent, bool omitTrailingSemicolon) {
     final data = rule.data;
@@ -131,7 +136,8 @@ final class CssPrinter {
           default:
         }
       }
-      if (shouldPrintMapping) _addMapping(rule.loc);
+      if (shouldPrintMapping) _addMapping(rule.loc < 0 ? 0 : rule.loc);
+      if (rule.loc == importConditionsLoc) _inConditions = true;
     }
 
     if (!_minify) _printIndent(indent);
@@ -209,6 +215,7 @@ final class CssPrinter {
         final rules = data.rules;
         if (rules == null) {
           _print(';');
+          _inConditions = false;
         } else {
           if (!_minify && data.prelude.isNotEmpty) _print(' ');
           _printRuleBlock(rules, indent, data.closeBraceLoc);
@@ -423,6 +430,7 @@ final class CssPrinter {
   }
 
   void _printRuleBlock(List<Rule> rules, int indent, int closeBraceLoc) {
+    _inConditions = false;
     _print(_minify ? '{' : '{\n');
 
     for (var i = 0; i < rules.length; i++) {

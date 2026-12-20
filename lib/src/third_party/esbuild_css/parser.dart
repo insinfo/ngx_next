@@ -49,9 +49,13 @@ final class ParserOptions {
 }
 
 /// Parses [contents] into a [CssAst] (esbuild `css_parser.Parse`).
-CssAst parseCss(Log log, String contents, ParserOptions options) {
+///
+/// The files of a bundle are parsed in one [scope].
+CssAst parseCss(Log log, String contents, ParserOptions options,
+    [ParserScope? scope]) {
   final result = tokenize(log, contents);
-  final p = Parser._(log, contents, options, result);
+  final p =
+      Parser._(log, contents, options, result, scope ?? ParserScope());
   final rules = p.parseListOfRules(
       const _RuleContext(isTopLevel: true, parseSelectors: true));
   p.expect(T.endOfFile);
@@ -242,9 +246,24 @@ const int _endOfRuleUnknown = 0;
 const int _endOfRuleSemicolon = 1;
 const int _endOfRuleOpenBrace = 2;
 
+/// The tables that tokens, rules and selectors refer to by index, shared by
+/// the files of a bundle.
+final class ParserScope {
+  final List<ImportRecord> importRecords = [];
+  final List<CssSymbol> symbols = [];
+
+  /// The index in [symbols] of each global name: the same name is the same
+  /// symbol in every file.
+  final Map<String, int> globalSymbols = {};
+}
+
 final class Parser {
-  Parser._(this.log, this.contents, this.options, TokenizeResult result)
-      : tokens = result.tokens,
+  Parser._(this.log, this.contents, this.options, TokenizeResult result,
+      ParserScope scope)
+      : importRecords = scope.importRecords,
+        symbols = scope.symbols,
+        globalSymbols = scope.globalSymbols,
+        tokens = result.tokens,
         legalComments = result.legalComments,
         _eofToken =
             LexToken(T.endOfFile, contents.length, contents.length, 0, 0);
@@ -255,8 +274,11 @@ final class Parser {
   final List<LexToken> tokens;
   final List<LegalComment> legalComments;
   final LexToken _eofToken;
-  final List<ImportRecord> importRecords = [];
-  final List<CssSymbol> symbols = [];
+  final List<ImportRecord> importRecords;
+  final List<CssSymbol> symbols;
+  final Map<String, int> globalSymbols;
+
+  /// The symbols of this file, with the offset of their first use.
   final Map<String, LocRef> globalScope = {};
   final List<List<MediaQuery>> enclosingAtMedia = [];
   List<List<String>> layersPreImport = [];
@@ -370,8 +392,11 @@ final class Parser {
   LocRef symbolForName(int loc, String name) {
     var entry = globalScope[name];
     if (entry == null) {
-      entry = LocRef(loc, symbols.length);
-      symbols.add(CssSymbol(name));
+      final ref = globalSymbols.putIfAbsent(name, () {
+        symbols.add(CssSymbol(name));
+        return symbols.length - 1;
+      });
+      entry = LocRef(loc, ref);
       globalScope[name] = entry;
     }
     symbols[entry.ref].useCountEstimate++;
@@ -678,7 +703,7 @@ final class Parser {
     // Mangle non-top-level rules using a back-to-front pass. Top-level rules
     // are mangled by the linker instead (see `minify.dart`).
     if (!isTopLevel) {
-      mangledRules = DeadRuleRemover().removeDeadRulesInPlace(mangledRules);
+      mangledRules = DeadRuleRemover(importRecords).removeDeadRulesInPlace(mangledRules);
     }
 
     return mangledRules;
@@ -1828,9 +1853,15 @@ final class Parser {
 /// esbuild `DeadRuleRemover`: removes duplicate rules back to front, keeping
 /// the last copy, and rules whose selectors can never match.
 final class DeadRuleRemover {
-  final Map<int, List<R>> _entries = {};
+  DeadRuleRemover(this._importRecords);
 
+  final List<ImportRecord> _importRecords;
+  final Map<int, List<(R, int)>> _entries = {};
+  int _calls = 0;
+
+  /// The linker calls this for each file, from the last one to the first.
   List<Rule> removeDeadRulesInPlace(List<Rule> rules) {
+    final call = _calls++;
     final n = rules.length;
     var start = n;
     skipRule:
@@ -1847,10 +1878,14 @@ final class DeadRuleRemover {
       final hash = data.hash();
       if (hash != null) {
         final entry = _entries.putIfAbsent(hash, () => []);
-        for (final current in entry) {
-          if (data.equal(current)) continue skipRule;
+        for (final (current, otherCall) in entry) {
+          // A rule of another file.
+          if (otherCall != call) crossFileImportRecords = _importRecords;
+          final equal = data.equal(current);
+          crossFileImportRecords = null;
+          if (equal) continue skipRule;
         }
-        entry.add(data);
+        entry.add((data, call));
       }
 
       start--;

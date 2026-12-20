@@ -66,6 +66,10 @@ final class CssAst {
   final List<List<String>> layersPostImport;
 }
 
+/// The import records of the bundle while rules of two files are compared
+/// (esbuild `CrossFileEqualityCheck`); null within one file.
+List<ImportRecord>? crossFileImportRecords;
+
 const Object _keep = Object();
 
 final class Token {
@@ -127,11 +131,16 @@ final class Token {
 
   bool equal(Token b) {
     if (kind == b.kind && text == b.text && whitespace == b.whitespace) {
-      // URLs and symbols compare by their payload within one file.
-      if ((kind == T.url || kind == T.symbol) &&
-          payloadIndex != b.payloadIndex) {
-        return false;
+      // URLs and symbols compare by their payload within one file. Between
+      // files, the URLs themselves are compared.
+      if (kind == T.url && payloadIndex != b.payloadIndex) {
+        final records = crossFileImportRecords;
+        if (records == null ||
+            records[payloadIndex].path != records[b.payloadIndex].path) {
+          return false;
+        }
       }
+      if (kind == T.symbol && payloadIndex != b.payloadIndex) return false;
       final ac = children;
       final bc = b.children;
       if (ac == null && bc == null) return true;
@@ -314,6 +323,12 @@ int hashTokens(int hash, List<Token> tokens) {
 }
 
 // --- Rules ---
+
+/// [Rule.loc] of a rule made by the linker from the conditions of an
+/// `@import`: its prelude is in the file that has the `@import`, not in the
+/// one whose rules it wraps. It is printed without source mappings (esbuild
+/// takes its offsets as ones of the wrapped file).
+const int importConditionsLoc = -1;
 
 final class Rule {
   const Rule(this.loc, this.data);
