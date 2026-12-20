@@ -56,10 +56,13 @@ class DdcCompiler implements WebCompiler {
     required String outDir,
     required this.sdk,
     required this.packagesFile,
+    String? source,
+    this.environment = const {},
     String? sdkCacheDir,
     this.log = _noLog,
   })  : root = normalizePath(root),
         entry = normalizePath(entry),
+        source = normalizePath(source ?? entry),
         webDir = normalizePath(webDir),
         outDir = normalizePath(outDir),
         sdkCacheDir = normalizePath(sdkCacheDir ?? joinPath(outDir, 'ddc_sdk')),
@@ -76,6 +79,13 @@ class DdcCompiler implements WebCompiler {
   final String outDir;
   final DartSdk sdk;
   final String packagesFile;
+
+  /// The library to compile, when it is not [entry] itself (which names the
+  /// script of the page).
+  final String source;
+
+  /// The constants of `String.fromEnvironment`.
+  final Map<String, String> environment;
 
   /// Where the compiled `dart_sdk.js` is cached: [sharedSdkCacheDir], or by
   /// default `<outDir>/ddc_sdk`.
@@ -101,7 +111,7 @@ class DdcCompiler implements WebCompiler {
   @override
   String get name => 'ddc';
 
-  String get _entryRel => _rel(entry);
+  String get _entryRel => _rel(source);
   String get entryModule => _entryRel;
   String get entryUri => '$appScheme:///$_entryRel';
 
@@ -154,6 +164,7 @@ class DdcCompiler implements WebCompiler {
         '--filesystem-scheme=$appScheme',
         '--filesystem-root=$root',
         '--no-print-incremental-dependencies',
+        ...defineArguments(environment),
       ],
     );
     final r = await _fs!.compile(entryUri);

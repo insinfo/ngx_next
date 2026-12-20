@@ -7,6 +7,8 @@ import 'dart:io';
 
 import '../compiler/ngx/extended_diagnostics.dart' show ExtendedDiagnosticsOptions;
 import '../compiler/styles/style_options.dart';
+import '../localize/tools/diagnostics.dart' show DiagnosticHandlingStrategy;
+import 'localize.dart';
 import 'paths.dart';
 import 'project_config.dart';
 import 'template_maps.dart';
@@ -57,6 +59,7 @@ Future<int> runServe(List<String> args) async {
   final String host;
   final int port;
   final bool open;
+  final I18nSettings i18n;
   final SecurityContext? securityContext;
   final DevProxy? proxy;
   try {
@@ -74,6 +77,7 @@ Future<int> runServe(List<String> args) async {
     final proxyConfig = o.proxyConfig ?? settings.proxyConfig;
     proxy = proxyConfig == null ? null : DevProxy(loadProxyConfig(_abs(root, proxyConfig)));
     extendedDiagnostics = loadExtendedDiagnostics(root, configurations: configurations);
+    i18n = loadI18nSettings(root, configurations: configurations);
     styles = loadStyleOptions(root,
         inlineStyleLanguage: o.inlineStyleLanguage,
         includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths,
@@ -92,21 +96,47 @@ Future<int> runServe(List<String> args) async {
   } on StateError catch (e) {
     return _fail(e.message);
   }
+  // As `ng serve`: the application of one locale.
+  if (i18n.localize.length > 1) {
+    stderr.writeln('warning: "localize" of $projectConfigFile is ignored: ngx serve serves one locale at a time.');
+  }
+  final localeWarnings = <String>{};
+  final locale = i18n.localize.length == 1 ? i18n.localize.single : null;
+  final environment = {if (locale != null) 'ngx.locale': locale.locale, ...o.environment};
+  String? localized(String? entry) => entry == null || locale == null
+      ? null
+      : joinPath(root, writeLocaleEntry(root, entry, locale.locale, onWarning: localeWarnings.add));
+  final source = localized(entry), ssrSource = localized(ssrEntry);
+  for (final message in localeWarnings) {
+    stderr.writeln('warning: $message');
+  }
+  final translations = i18n.translationsOf([if (locale != null) locale]);
   final outDir = joinPath(root, '.dart_tool/ngx/serve');
   final WebCompiler compiler = switch (o.compiler) {
     WebCompilerKind.ddc => DdcCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+        source: source, environment: environment,
         sdkCacheDir: sharedSdkCacheDir(), log: stdout.writeln),
     WebCompilerKind.dart2js => Dart2JsCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+        source: source, environment: environment,
         optimizationLevel: o.optimizationLevel ?? 1),
     WebCompilerKind.dart2wasm => Dart2WasmCompiler(
         root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+        source: source, environment: environment,
         optimizationLevel: o.optimizationLevel ?? 0),
     WebCompilerKind.dartforge => DartForgeCompiler(
-        executable: dartforge!, root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile),
+        executable: dartforge!, root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+        source: source, environment: environment),
   };
-  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(root: root, verbose: o.verbose, styles: styles, extendedDiagnostics: extendedDiagnostics);
+  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(
+      root: root,
+      verbose: o.verbose,
+      styles: styles,
+      extendedDiagnostics: extendedDiagnostics,
+      translations: translations,
+      missingTranslation: i18n.missingTranslation ?? DiagnosticHandlingStrategy.warning,
+      duplicateTranslation: i18n.duplicateTranslation ?? DiagnosticHandlingStrategy.warning);
   final ssr = ssrEntry == null
       ? null
       : SsrProcess(
@@ -114,7 +144,10 @@ Future<int> runServe(List<String> args) async {
           root: root,
           dartExecutable: sdk.vm,
           packagesFile: packagesFile,
-          compiler: SsrCompiler(entry: ssrEntry, root: root, outDir: outDir, sdk: sdk, packagesFile: packagesFile));
+          vmArgs: ['--enable-asserts', ...defineArguments(environment)],
+          compiler: SsrCompiler(
+              entry: ssrEntry, root: root, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+              source: ssrSource, environment: environment));
   final watchDirs = {
     joinPath(root, 'lib'),
     webDir,
@@ -131,6 +164,7 @@ Future<int> runServe(List<String> args) async {
       port: port,
       securityContext: securityContext,
       watchDirs: watchDirs,
+      translationFiles: [for (final paths in translations.values) for (final path in paths) _abs(root, path)],
       dependencyDirs: [
         for (final name in packages.localPackages)
           if (!watchDirs.any((dir) => isWithinPath(packages.packages[name]!, dir))) packages.packages[name]!,
@@ -147,7 +181,8 @@ Future<int> runServe(List<String> args) async {
     }),
   );
 
-  stdout.writeln('ngx serve: building ${_rel(entry, root)} with ${compiler.name}${ssr == null ? '' : ' (SSR: ${_rel(ssrEntry!, root)})'}...');
+  stdout.writeln('ngx serve: building ${_rel(entry, root)} with ${compiler.name}'
+      '${locale == null ? '' : ' in ${locale.locale}'}${ssr == null ? '' : ' (SSR: ${_rel(ssrEntry!, root)})'}...');
   final Uri url;
   try {
     url = await server.start();

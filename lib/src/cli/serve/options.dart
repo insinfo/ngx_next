@@ -26,6 +26,8 @@ Options:
   --ssl-cert <file>    Certificate (PEM) for --ssl (default: a self-signed
                        one, generated in .dart_tool/ngx/ssl).
   --ssl-key <file>     Private key (PEM) of --ssl-cert.
+  -D<name>=<value>     Define a constant of String.fromEnvironment; repeat for
+                       more.
   --open               Open the browser.
   --dart-sdk <dir>     Dart SDK to compile with (default: the running one).
   --inline-style-language <css|scss|sass>
@@ -72,6 +74,7 @@ class ServeOptions {
   String? inlineStyleLanguage;
   final List<String> styleIncludePaths = [];
   final List<String> configurations = [];
+  final Map<String, String> environment = {};
   bool? optimization;
   bool? sourceMap;
 
@@ -86,6 +89,9 @@ class ServeOptions {
       } else if (arg.startsWith('-O') && arg.length > 2) {
         inline = arg.substring(2);
         arg = '-O';
+      } else if (arg.startsWith('-D') && arg.length > 2) {
+        inline = arg.substring(2);
+        arg = '-D';
       }
       String value() {
         if (inline != null) return inline;
@@ -149,6 +155,12 @@ class ServeOptions {
         case '-c':
         case '--configuration':
           o.configurations.add(value());
+        case '-D':
+        case '--define':
+          final v = value();
+          final eq = v.indexOf('=');
+          if (eq <= 0) throw UsageException('-D expects <name>=<value>, got "$v".');
+          o.environment[v.substring(0, eq)] = v.substring(eq + 1);
         case '--optimization':
           o.optimization = true;
         case '--no-optimization':

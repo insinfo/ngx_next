@@ -10,7 +10,7 @@ import 'dart:io';
 
 import '../paths.dart';
 import 'frontend_server.dart';
-import 'web_compiler.dart' show DartSdk, PackageConfig;
+import 'web_compiler.dart' show DartSdk, PackageConfig, defineArguments;
 
 class SsrCompileResult {
   /// The VM is to run [program].
@@ -43,7 +43,10 @@ class SsrCompiler {
     required String outDir,
     required this.sdk,
     required this.packagesFile,
+    String? source,
+    this.environment = const {},
   })  : entry = normalizePath(entry),
+        source = normalizePath(source ?? entry),
         root = normalizePath(root),
         outDir = normalizePath(outDir);
 
@@ -57,6 +60,13 @@ class SsrCompiler {
   final String outDir;
   final DartSdk sdk;
   final String packagesFile;
+
+  /// The library to compile, when it is not [entry] itself. A program that
+  /// runs from source runs [entry].
+  final String source;
+
+  /// The constants of `String.fromEnvironment`.
+  final Map<String, String> environment;
 
   FrontendServerClient? _fs;
   late PackageConfig _packages;
@@ -73,7 +83,7 @@ class SsrCompiler {
   Future<void> _last = Future<void>.value();
   bool _closed = false;
 
-  String get _entryUri => Uri.file(entry).toString();
+  String get _entryUri => Uri.file(source).toString();
 
   /// Records that [files] (absolute paths) changed.
   void invalidate(Iterable<String> files) {
@@ -170,6 +180,7 @@ class SsrCompiler {
         '--output-dill=${joinPath(dir.path, 'server.dill')}',
         '--incremental',
         '--enable-asserts',
+        ...defineArguments(environment),
       ],
     );
   }

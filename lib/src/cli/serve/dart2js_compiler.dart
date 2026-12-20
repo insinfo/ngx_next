@@ -30,10 +30,13 @@ class Dart2JsCompiler implements WebCompiler {
     required String outDir,
     required this.sdk,
     required this.packagesFile,
+    String? source,
+    this.environment = const {},
     this.optimizationLevel = 1,
     this.batch = true,
   })  : root = normalizePath(root),
         entry = normalizePath(entry),
+        source = normalizePath(source ?? entry),
         webDir = normalizePath(webDir),
         outDir = normalizePath(outDir);
 
@@ -43,6 +46,13 @@ class Dart2JsCompiler implements WebCompiler {
   final String outDir;
   final DartSdk sdk;
   final String packagesFile;
+
+  /// The library to compile, when it is not [entry] itself (which names the
+  /// script of the page).
+  final String source;
+
+  /// The constants of `String.fromEnvironment`.
+  final Map<String, String> environment;
   final int optimizationLevel;
 
   /// Keep one warm dart2js process (`--batch`) instead of one per rebuild.
@@ -68,9 +78,10 @@ class Dart2JsCompiler implements WebCompiler {
         '--packages=$packagesFile',
         '-O$optimizationLevel',
         '--enable-asserts',
+        ...defineArguments(environment),
         '-o',
         outputFile,
-        entry,
+        source,
       ];
 
   @override
@@ -212,9 +223,12 @@ class Dart2WasmCompiler implements WebCompiler {
     required String outDir,
     required this.sdk,
     required this.packagesFile,
+    String? source,
+    this.environment = const {},
     this.optimizationLevel = 0,
   })  : root = normalizePath(root),
         entry = normalizePath(entry),
+        source = normalizePath(source ?? entry),
         webDir = normalizePath(webDir),
         outDir = normalizePath(outDir);
 
@@ -224,6 +238,13 @@ class Dart2WasmCompiler implements WebCompiler {
   final String outDir;
   final DartSdk sdk;
   final String packagesFile;
+
+  /// The library to compile, when it is not [entry] itself (which names the
+  /// script of the page).
+  final String source;
+
+  /// The constants of `String.fromEnvironment`.
+  final Map<String, String> environment;
   final int optimizationLevel;
   final String _instance = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
@@ -246,7 +267,16 @@ class Dart2WasmCompiler implements WebCompiler {
     Directory(_out).createSync(recursive: true);
     final r = await runTool(
       sdk.dart,
-      ['compile', 'wasm', '-O$optimizationLevel', '--enable-asserts', '-o', joinPath(_out, 'main.wasm'), entry],
+      [
+        'compile',
+        'wasm',
+        '-O$optimizationLevel',
+        '--enable-asserts',
+        ...defineArguments(environment),
+        '-o',
+        joinPath(_out, 'main.wasm'),
+        source,
+      ],
       workingDirectory: root,
     );
     final text = '${r.stdout}\n${r.stderr}';

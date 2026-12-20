@@ -338,6 +338,10 @@ the messages of `ngx extract-i18n`) are options of `ngx.json`, with the names an
 data registered (that of `pt` for `pt-BR`, with a warning, as in the CLI). `"localize": ["fr"]`, for example in a
 configuration, builds some of them. `--translation fr=messages.fr.xlf` does it without a configuration file.
 
+`ngx serve` serves one of the locales, as `ng serve` does: with `"localize": ["fr"]` in a configuration named `fr`,
+`ngx serve -c fr`. The pages of `--ssr` are in that locale too, and changes of the translation files are compiled like
+those of the sources. `-D<name>=<value>` (also an option of `ngx serve`) defines a constant of `String.fromEnvironment`.
+
 An application that is not built per locale registers the data of the locales it uses. There is a library for each locale
 of `@angular/common/locales`:
 

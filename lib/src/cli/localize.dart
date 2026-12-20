@@ -83,7 +83,8 @@ Future<int> compileLocales(BuildOptions options, String entry, List<LocaleOutput
 }
 
 /// Writes the entrypoint of the application of [locale], which registers the
-/// data of the locale and runs [entry]. Returns its path, relative to [root].
+/// data of the locale and runs [entry] (a path, relative to [root] or
+/// absolute). Returns its path, relative to [root].
 String writeLocaleEntry(String root, String entry, String locale, {required void Function(String message) onWarning}) {
   final packages = PackageConfig.load(File(joinPath(root, '.dart_tool/package_config.json')));
   final ngx = packages.packages['ngx_next'];
@@ -94,11 +95,10 @@ String writeLocaleEntry(String root, String entry, String locale, {required void
     onWarning("Locale data for '$locale' cannot be found. Using locale data for '${library.locale}'.");
   }
 
-  final folder = '.dart_tool/ngx/localize/$locale';
-  final path = '$folder/${entry.split(RegExp(r'[/\\]')).last}';
   final absolute = File(entry).isAbsolute ? entry : joinPath(root, entry);
   final within = relativePathWithin(absolute, root);
-  final uri = within == null ? '${Uri.file(absolute)}' : '${'../' * folder.split('/').length}${Uri(path: within)}';
+  final path = '.dart_tool/ngx/localize/$locale/${within ?? absolute.split(RegExp(r'[/\\]')).last}';
+  final uri = within == null ? '${Uri.file(absolute)}' : '${'../' * (path.split('/').length - 1)}${Uri(path: within)}';
   final code = StringBuffer('// GENERATED CODE - DO NOT MODIFY BY HAND.\n');
   if (library != null) {
     code

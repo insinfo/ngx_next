@@ -124,4 +124,9 @@ void main() {
     expect(fnv1a64(''), 'cbf29ce484222325');
     expect(fnv1a64('a'), 'af63dc4c8601ec8c');
   });
+
+  test('-D defines constants', () {
+    expect(ServeOptions.parse(['-Da=1', '-D', 'b=x=y', '--define=c=']).environment, {'a': '1', 'b': 'x=y', 'c': ''});
+    expect(() => ServeOptions.parse(['-Da']), throwsA(isA<UsageException>()));
+  });
 }

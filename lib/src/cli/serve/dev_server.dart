@@ -42,6 +42,7 @@ class ServeConfig {
     this.securityContext,
     List<String>? watchDirs,
     List<String> dependencyDirs = const [],
+    Iterable<String> translationFiles = const [],
     this.debounce = const Duration(milliseconds: 40),
   })  : root = normalizePath(root),
         webDir = normalizePath(webDir),
@@ -49,7 +50,8 @@ class ServeConfig {
         watchDirs = [
           for (final d in watchDirs ?? [joinPath(root, 'lib'), webDir, joinPath(root, 'bin')]) normalizePath(d),
         ],
-        dependencyDirs = [for (final d in dependencyDirs) normalizePath(d)];
+        dependencyDirs = [for (final d in dependencyDirs) normalizePath(d)],
+        translationFiles = {for (final f in translationFiles) normalizePath(f)};
 
   /// Absolute, symlink-resolved package root.
   final String root;
@@ -73,6 +75,9 @@ class ServeConfig {
   /// changes recompile the app; their components are compiled by an `ngx watch`
   /// of their own.
   final List<String> dependencyDirs;
+
+  /// The translations the template compiler reads.
+  final Set<String> translationFiles;
   final Duration debounce;
 }
 
@@ -191,7 +196,8 @@ class DevServer {
       gate.complete();
     }
     if (watch) {
-      final w = _watcher = SourceWatcher(config.watchDirs, dependencyDirs: config.dependencyDirs, debounce: config.debounce);
+      final w = _watcher = SourceWatcher(config.watchDirs,
+          dependencyDirs: config.dependencyDirs, files: config.translationFiles, debounce: config.debounce);
       w.changes.listen(onChanges);
       w.start();
     }
@@ -264,7 +270,11 @@ class DevServer {
       //    the libraries that read them, as in `ngx watch`).
       final sources = {
         for (final p in paths)
-          if (p.endsWith('.dart') || p.endsWith('.html') || _isStylesheet(p)) p
+          if (p.endsWith('.dart') ||
+              p.endsWith('.html') ||
+              _isStylesheet(p) ||
+              config.translationFiles.contains(p))
+            p
       };
       var ngx = BuildStepResult();
       if (sources.isNotEmpty) {

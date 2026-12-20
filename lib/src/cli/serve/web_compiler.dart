@@ -67,6 +67,12 @@ class DartSdk {
   }
 }
 
+/// The `-D` options that give a compiler, or a VM, the constants of
+/// [environment].
+List<String> defineArguments(Map<String, String> environment) => [
+      for (final MapEntry(:key, :value) in environment.entries) '-D$key=$value',
+    ];
+
 /// A compiled (or generated) asset served from memory or from disk.
 class CompiledAsset {
   CompiledAsset.bytes(Uint8List this.bytes, {required this.contentType, required this.etag}) : file = null;

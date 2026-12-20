@@ -9,10 +9,12 @@ import 'dart:io';
 import 'package:ngx_next/src/cli/localize.dart';
 import 'package:ngx_next/src/cli/paths.dart' show joinPath, normalizePath;
 import 'package:ngx_next/src/cli/project_config.dart';
+import 'package:ngx_next/src/cli/serve/processes.dart';
 import 'package:ngx_next/src/localize/tools/diagnostics.dart' show DiagnosticHandlingStrategy;
 import 'package:test/test.dart';
 
 import '../compiler/e2e/fixture_support.dart';
+import 'serve_test_utils.dart';
 
 void main() {
   late Directory dir;
@@ -200,6 +202,85 @@ void main() => bootstrapApplication(AppNgDef);
       expect(french, isNot(contains('quarta-feira')));
       expect(source, isNot(contains('Bonjour')));
       expect(source, contains('quarta-feira'));
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('ngx serve serves one locale, and its translations as they change', () async {
+      write('pubspec.yaml', 'name: fixture\nenvironment:\n  sdk: ^3.6.0\n');
+      write('lib/app.dart', """
+import 'package:ngx_next/common.dart';
+import 'package:ngx_next/core.dart';
+
+@Component(
+  selector: 'app-root',
+  imports: [DatePipe],
+  template: '<h1 i18n="@@hello">Hello</h1><p>{{ date | date: "EEEE" }} {{ name }}</p>',
+)
+class App {
+  final date = DateTime(2026, 3, 5);
+  final name = const String.fromEnvironment('name');
+}
+""");
+      write('web/main.dart', """
+import 'package:fixture/app.ngx.dart';
+import 'package:ngx_next/browser.dart';
+
+void main() => bootstrapApplication(AppNgDef);
+""");
+      write('web/index.html', '<html><head></head><body><app-root></app-root></body></html>');
+      write('bin/server.dart', """
+import 'dart:io';
+
+import 'package:fixture/app.ngx.dart';
+import 'package:ngx_next/server.dart';
+
+Future<void> main() async {
+  final server = await HttpServer.bind(Platform.environment['HOST']!, int.parse(Platform.environment['PORT']!));
+  final document = File('web/index.html').readAsStringSync();
+  await for (final request in server) {
+    request.response.headers.contentType = ContentType.html;
+    request.response.write(await renderApplication(AppNgDef,
+        document: document, url: 'http://localhost/', allowedHosts: const ['localhost']));
+    await request.response.close();
+  }
+}
+""");
+      void translate(String text) => write('i18n/fr.json', jsonEncode({'locale': 'fr', 'translations': {'hello': text}}));
+      translate('Bonjour');
+      write(
+          'ngx.json',
+          jsonEncode({
+            'i18n': {
+              'locales': {'fr': 'i18n/fr.json'},
+            },
+            'localize': ['fr'],
+          }));
+      final process = await Process.start(Platform.resolvedExecutable, [
+        'run', 'bin/ngx.dart', 'serve', '--root', root, '--port', '0', '--host', '127.0.0.1', //
+        '--ssr', 'bin/server.dart', '-Dname=defined',
+      ]);
+      addTearDown(() => killProcessTree(process));
+      final output = StringBuffer();
+      process.stderr.transform(utf8.decoder).listen(output.write);
+      process.stdout.transform(utf8.decoder).listen(output.write);
+      final running = RegExp(r'running at (http://\S+)');
+      await eventually(() => running.hasMatch('$output'), timeout: const Duration(seconds: 60));
+      final url = Uri.parse(running.firstMatch('$output')![1]!);
+
+      Future<String> page() async => (await httpGet(url, headers: htmlAccept)).body;
+      final body = await page();
+      expect(body, contains('<h1>Bonjour</h1>'), reason: '$output');
+      expect(body, contains('<p>jeudi defined</p>'));
+      final module = await httpGet(url.resolve('/__ngx/ddc/.dart_tool/ngx/localize/fr/web/main.dart.js'));
+      expect(module.body, contains('registerLocaleData'));
+      expect((await httpGet(url.resolve('/main.dart.js'))).body, contains('.dart_tool/ngx/localize/fr/web/main.dart'));
+
+      translate('Salut');
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (!(await page()).contains('<h1>Salut</h1>')) {
+        if (DateTime.now().isAfter(end)) fail('The page has the old translation.\n$output');
+      }
+      write('i18n/fr.json', jsonEncode({'locale': 'fr', 'translations': <String, Object?>{}}));
+      await eventually(() => '$output'.contains('No translation found for "hello"'), timeout: const Duration(seconds: 30));
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }

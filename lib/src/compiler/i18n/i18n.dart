@@ -60,8 +60,7 @@
 //    TODO(i18n): emit the precomputed message id next to the parts (ngx-only `$localize` entry
 //    point) so that the runtime does not fingerprint the message on first translation.
 //
-// TODO(i18n): the compiler option `i18nNormalizeLineEndingsInICUs` cannot be set in a build, and
-// `ngx serve` does not translate (the Angular CLI serves one locale).
+// TODO(i18n): the compiler option `i18nNormalizeLineEndingsInICUs` cannot be set in a build.
 // =================================================================================================
 
 export 'compile_time_translation.dart';

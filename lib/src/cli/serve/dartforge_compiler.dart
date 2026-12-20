@@ -61,9 +61,12 @@ class DartForgeCompiler implements WebCompiler {
     required String outDir,
     required this.sdk,
     required this.packagesFile,
+    String? source,
+    this.environment = const {},
     this.leadingArguments = const [],
   })  : root = normalizePath(root),
         entry = normalizePath(entry),
+        source = normalizePath(source ?? entry),
         webDir = normalizePath(webDir),
         outDir = joinPath(normalizePath(outDir), 'dartforge');
 
@@ -78,6 +81,13 @@ class DartForgeCompiler implements WebCompiler {
   final String outDir;
   final DartSdk sdk;
   final String packagesFile;
+
+  /// The library to compile, when it is not [entry] itself (which names the
+  /// script of the page).
+  final String source;
+
+  /// The constants of `String.fromEnvironment`.
+  final Map<String, String> environment;
 
   _Session? _session;
 
@@ -131,7 +141,7 @@ class DartForgeCompiler implements WebCompiler {
         session = _session = await _Session.start(executable, [
           ...leadingArguments,
           'dev',
-          entry,
+          source,
           '-o',
           outDir,
           '--protocol',
@@ -139,6 +149,7 @@ class DartForgeCompiler implements WebCompiler {
           packagesFile,
           '--sdk',
           joinPath(sdk.root, 'lib'),
+          ...defineArguments(environment),
         ], workingDirectory: root);
       } on ProcessException catch (e) {
         return failed('Cannot run DartForge ($executable): ${e.message}');

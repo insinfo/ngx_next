@@ -10,13 +10,16 @@ import '../watch_tree.dart';
 /// Hidden files and directories and editor temporaries are ignored, and so are
 /// the generated `*.ngx.dart` files of [dirs], which the dev server writes.
 class SourceWatcher {
-  SourceWatcher(this.dirs, {this.dependencyDirs = const [], this.debounce = const Duration(milliseconds: 40)});
+  SourceWatcher(this.dirs, {this.dependencyDirs = const [], this.files = const {}, this.debounce = const Duration(milliseconds: 40)});
 
   final List<String> dirs;
 
   /// The `lib/` directories of other packages, whose generated files are
   /// written by their own `ngx build` or `ngx watch`.
   final List<String> dependencyDirs;
+
+  /// Files outside of [dirs] (normalized paths).
+  final Set<String> files;
   final Duration debounce;
   final StreamController<Set<String>> _changes = StreamController<Set<String>>.broadcast();
   final List<StreamSubscription<FileSystemEvent>> _subs = [];
@@ -33,6 +36,18 @@ class SourceWatcher {
       _subs.add(watchTree(root, skip: _isHidden).listen(
           (e) => _onEvent(e, root, generated: generated),
           onError: (Object e) => stderr.writeln('ngx serve: watcher error on $d: $e')));
+    }
+    _watchFiles();
+  }
+
+  /// Watches the directories of [files] that are not watched already.
+  void _watchFiles() {
+    final rest = files.where((f) => !dirs.any((d) => isWithinPath(f, normalizePath(Directory(d).absolute.path))));
+    for (final dir in {for (final f in rest) File(f).parent.path}) {
+      if (!Directory(dir).existsSync()) continue;
+      _subs.add(Directory(dir).watch().listen(
+          (e) => _add(pathsOf(e).map(normalizePath).where(files.contains)),
+          onError: (Object e) => stderr.writeln('ngx serve: watcher error on $dir: $e')));
     }
   }
 
@@ -59,10 +74,13 @@ class SourceWatcher {
     if (event.isDirectory) return;
     // Event paths are the watched path joined with the OS spelling of the
     // file name (backslashes on Windows): normalize to one spelling.
-    final paths = {
-      for (final path in pathsOf(event).map(normalizePath))
-        if (isRelevant(relativePathWithin(path, root) ?? path, generated: generated)) path,
-    };
+    _add(pathsOf(event)
+        .map(normalizePath)
+        .where((path) => isRelevant(relativePathWithin(path, root) ?? path, generated: generated)));
+  }
+
+  void _add(Iterable<String> changed) {
+    final paths = changed.toSet();
     if (paths.isEmpty) return;
     _pending.addAll(paths);
     _timer?.cancel();
