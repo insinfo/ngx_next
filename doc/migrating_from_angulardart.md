@@ -354,11 +354,10 @@ void main() {
 
 Each of these gaps is also marked `TODO(compat)` in the sources.
 
-- **Testability and dev tools:** `Testability`, `TestabilityRegistry`,
-  `enableDevTools`, `debugCheckBindings` and `DeprecatedChangeDetectorRef`
-  are not ported.
-- **`[safeInnerHtml]`:** `SafeInnerHtmlDirective` is not ported. Bind
-  `[innerHtml]` to a sanitized value instead.
+- **Dev tools:** `enableDevTools`, `registerContentRoot`, `debugCheckBindings`
+  and `DeprecatedChangeDetectorRef` are not ported. (`ChangeDetectorRef` has
+  `detach`, `reattach` and `detectChanges` itself.)
+- **`NgContentRef`:** a reference to an `<ng-content>` is not supported.
 - **`directiveTypes`:** the explicit type arguments in
   `directiveTypes: [Typed<Foo<int>>()]` are not applied. Generic
   directives are instantiated to their bounds.

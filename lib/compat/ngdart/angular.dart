@@ -33,6 +33,8 @@ export '../../src/compat/core/linker.dart'
     show ComponentFactory, ComponentLoader, ComponentRef, ElementRef, EmbeddedViewRef, TemplateRef, ViewContainerRef, ViewRef;
 export '../../src/compat/core/metadata.dart';
 export '../../src/compat/core/pipes.dart';
+export '../../src/compat/core/styles.dart' show debugClearComponentStyles;
+export '../../src/compat/core/testability.dart' show Testability, TestabilityRegistry, testabilityProvider;
 export '../../src/compat/core/zone.dart' show ExceptionHandler, NgZone, UncaughtError;
 export '../../src/core/application_ref.dart' show ApplicationRef;
 export '../../src/core/di/injector.dart' show NullInjectorError, OnDestroy;
@@ -59,7 +61,5 @@ export '../../src/core/view/view.dart' show ChangeDetectorRef;
 export '../../src/common/differs/iterable_differs.dart' show TrackByFunction;
 export '../../src/compat/core/errors.dart';
 
-// TODO(compat): not ported yet: `Testability`, `TestabilityRegistry`,
-// `testabilityProvider`, `enableDevTools`, `registerContentRoot`,
-// `debugCheckBindings`, `NgContentRef`, `debugClearComponentStyles`,
-// `DeprecatedChangeDetectorRef`.
+// TODO(compat): not ported yet: `enableDevTools`, `registerContentRoot`,
+// `debugCheckBindings`, `NgContentRef`, `DeprecatedChangeDetectorRef`.

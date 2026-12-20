@@ -60,6 +60,25 @@ void main() {
       expect(innerHtml(someHost), '<style nonce="{% nonce %}">a {};</style>');
     });
 
+    test('debugClear removes the styles, which the next usage adds again', () {
+      ssh
+        ..addHost(someHost)
+        ..addStyles(['a {};', 'b {};']);
+      SharedStylesHost.debugClear();
+      expect(innerHtml(someHost), '');
+      final other = SElement('div');
+      ssh
+        ..addHost(other)
+        ..addStyles(['a {};']);
+      expect(innerHtml(someHost), '<style>a {};</style>');
+      expect(innerHtml(other), '<style>a {};</style>');
+      // The usages from before still count.
+      ssh.removeStyles(['a {};']);
+      expect(innerHtml(someHost), '<style>a {};</style>');
+      ssh.removeStyles(['a {};']);
+      expect(innerHtml(someHost), '');
+    });
+
     test('should reuse SSR generated element', () {
       doc.head.appendChild(SElement('style')
         ..setAttribute('ng-app-id', 'app-id')

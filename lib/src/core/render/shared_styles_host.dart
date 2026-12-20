@@ -65,6 +65,10 @@ class _UsageRecord {
   _UsageRecord(this.usage, this.elements);
   int usage;
   List<Object> elements;
+
+  /// Whether [SharedStylesHost.debugClear] removed the elements: the next
+  /// usage adds them again.
+  bool cleared = false;
 }
 
 Object _createStyleElement(StyleDom dom, String style) {
@@ -97,6 +101,31 @@ class SharedStylesHost implements OnDestroy {
   SharedStylesHost(this._dom, this.appId, {this.nonce, this.serverMode = false}) {
     final added = _addServerStyles();
     if (added) _hosts.add(_dom.head);
+    if (ngDevModeEnabled) {
+      _debugHosts
+        ..removeWhere((host) => host.target == null)
+        ..add(WeakReference(this));
+    }
+  }
+
+  /// The hosts of the page, in development.
+  static final List<WeakReference<SharedStylesHost>> _debugHosts = [];
+
+  /// Removes the styles of every component from the page, in development. The
+  /// components created afterwards add theirs again.
+  static void debugClear() {
+    for (final host in _debugHosts) {
+      host.target?._debugClear();
+    }
+  }
+
+  void _debugClear() {
+    for (final record in [..._inline.values, ..._external.values]) {
+      _removeElements(record.elements);
+      record
+        ..elements = []
+        ..cleared = true;
+    }
   }
 
   final StyleDom _dom;
@@ -184,6 +213,11 @@ class SharedStylesHost implements OnDestroy {
           _dom.setAttribute(element, 'ng-style-reused', '');
         }
       }
+      if (ngDevModeEnabled && record.cleared) {
+        record
+          ..elements = [for (final host in _hosts) _addElement(host, creator(_dom, value))]
+          ..cleared = false;
+      }
       record.usage++;
     } else {
       usages[value] = _UsageRecord(1, [for (final host in _hosts) _addElement(host, creator(_dom, value))]);
@@ -220,9 +254,11 @@ class SharedStylesHost implements OnDestroy {
     if (_hosts.contains(hostNode)) return;
     _hosts.add(hostNode);
     _inline.forEach((style, record) {
+      if (record.cleared) return;
       record.elements.add(_addElement(hostNode, _createStyleElement(_dom, style)));
     });
     _external.forEach((url, record) {
+      if (record.cleared) return;
       record.elements.add(_addElement(hostNode, createLinkElement(_dom, url)));
     });
   }

@@ -23,6 +23,7 @@ import '../../platform/browser/dom_renderer.dart' show DomRenderer;
 import 'application.dart';
 import 'di.dart';
 import 'linker.dart';
+import 'testability.dart' show registerTestability;
 
 /// Starts the application: creates the root component of [componentFactory]
 /// in the element matching its selector (appended to `document.body` when
@@ -79,7 +80,9 @@ ComponentRef<T> _create<T extends Object>(ApplicationRef app, ComponentFactory<T
     host = web.document.createElement(_tagFromSelector(factory.selector));
     web.document.body!.append(host as web.Node);
   }
-  return ComponentRef<T>(app.bootstrap<T>(factory.def, hostElement: host, environmentInjector: ngxInjector(injector)));
+  final ref = ComponentRef<T>(app.bootstrap<T>(factory.def, hostElement: host, environmentInjector: ngxInjector(injector)));
+  registerTestability(injector, ref.location as Object);
+  return ref;
 }
 
 String _tagFromSelector(String selector) {
