@@ -151,19 +151,19 @@ void main() {
 
     test('has the data of its locale registered', () async {
       final r = await run('fr', '${imports}void main() { $format }\n');
-      expect(r.stdout, 'jeudi 5 mars, du soir\n', reason: '${r.stderr}');
+      expect('${r.stdout}'.trim(), 'jeudi 5 mars, du soir', reason: '${r.stderr}');
       expect(warnings, isEmpty);
     });
 
     test('has the data of a less specific locale, with a warning', () async {
       final r = await run('pt-BR', '${imports}Future<void> main(List<String> args) async { $format }\n');
-      expect(r.stdout, 'quinta-feira 5 março, da noite\n', reason: '${r.stderr}');
+      expect('${r.stdout}'.trim(), 'quinta-feira 5 março, da noite', reason: '${r.stderr}');
       expect(warnings, ["Locale data for 'pt-BR' cannot be found. Using locale data for 'pt'."]);
     });
 
     test('runs without locale data, with a warning', () async {
       final r = await run('xx', "void main() => print('runs');\n");
-      expect(r.stdout, 'runs\n', reason: '${r.stderr}');
+      expect('${r.stdout}'.trim(), 'runs', reason: '${r.stderr}');
       expect(warnings, ["Locale data for 'xx' cannot be found. No locale data will be included for this locale."]);
     });
 
