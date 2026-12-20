@@ -163,6 +163,98 @@ class Counter {
       expect(out, contains(r"'a ${note()} ${note().length}'"));
     });
 
+    /// The result of converting `value` of a directive with [members].
+    String? convert(String members, {String template = ''}) {
+      f.edit(widgetsRel, """
+import 'package:ngx_next/core.dart';
+import 'transforms.dart';
+import 'transforms.dart' as p;
+
+@Component(selector: 'x-field', template: '')
+class Field {
+  $members
+}
+
+@Component(selector: 'x-host', imports: [Field], template: '$template')
+class Host {
+  int bound = 0;
+}
+""");
+      final pos = f.at(widgetsRel, ' value');
+      final action = f.service
+          .getCodeActions(f.path(widgetsRel), LsRange(pos, pos), const [])
+          .where((a) => a.kind == 'refactor.rewrite')
+          .firstOrNull;
+      return action == null ? null : apply(action, widgetsRel);
+    }
+
+    group('with a transform', () {
+      setUp(() => f.write('lib/transforms.dart', """
+class Hidden {}
+class Parse {
+  static int number(String? text) => 0;
+}
+int fromObject(Object? value) => 0;
+int fromHidden(Hidden value) => 0;
+T generic<T>(T value) => value;
+"""));
+
+      test('a function', () {
+        expect(convert('@Input(null, false, booleanAttribute) bool value = false;'),
+            contains('final value = input.withTransform<bool, Object?>(false, transform: booleanAttribute);'));
+        expect(convert("@Input('v', false, p.fromObject) int value = 1;"),
+            contains("final value = input.withTransform<int, Object?>(1, transform: p.fromObject, alias: 'v');"));
+        expect(convert('@Input(null, true, fromObject) late int value;'),
+            contains('final value = input.requiredWithTransform<int, Object?>(transform: fromObject);'));
+        expect(convert('@Input(null, false, fromHidden) int value = 1;'), contains('input.withTransform<int, Hidden>('));
+      });
+
+      test('a static method', () {
+        expect(convert('@Input(null, false, Parse.number) int? value;'),
+            contains('final value = input.withTransform<int?, String?>(null, transform: Parse.number);'));
+      });
+
+      test('not when the type of its parameter is not known', () {
+        expect(convert('@Input(null, false, generic) int value = 1;'), isNull);
+        expect(convert('@Input(null, false, missing) int value = 1;'), isNull);
+      });
+
+      test('not when the type of its parameter has no such name there', () {
+        f.write('lib/transforms.dart', "import 'other.dart' as o;\nint fromBadge(o.Badge value) => 0;\n");
+        expect(convert('@Input(null, false, fromBadge) int value = 1;'), isNull);
+      });
+    });
+
+    test('a two-way binding of the input stays', () {
+      f.write('lib/transforms.dart', '');
+      final out = convert('@Input() int value = 0;\n  final valueChange = output<int>();',
+          template: '<x-field [(value)]="bound" />');
+      expect(out, contains('final value = input<int>(0);'));
+      expect(out, contains('[(value)]="bound"'));
+    });
+
+    test('not offered when a two-way binding writes to the input', () {
+      f.edit(widgetsRel, """
+import 'package:ngx_next/core.dart';
+
+@Directive(selector: '[twice]')
+class Twice {
+  final twice = model(0);
+}
+
+@Component(selector: 'x-field', imports: [Twice], template: '<p [(twice)]="value"></p>')
+class Field {
+  @Input() int value = 0;
+}
+""");
+      final pos = f.at(widgetsRel, 'value = 0');
+      expect(
+          f.service
+              .getCodeActions(f.path(widgetsRel), LsRange(pos, pos), const [])
+              .where((a) => a.kind == 'refactor.rewrite'),
+          isEmpty);
+    });
+
     test('not offered on setters', () {
       expect(refactor('xUnless(bool'), isNull);
     });

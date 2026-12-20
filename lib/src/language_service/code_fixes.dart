@@ -352,18 +352,22 @@ List<LsCodeAction> _refactorings(LsProject project, String path, LsRange range) 
 
 /// Converts `@Input() T name = init;` to `final name = input<T>(init);` and
 /// rewrites reads (`name` → `name()`) in the class and in the templates of
-/// the project. Returns null when the conversion is not safe: the field is
-/// written, has a transform, has no initial value and is not required, or
-/// is read in a way that cannot be rewritten.
+/// the project; with a `transform:`, to `input.withTransform<T, W>`. Returns
+/// null when the conversion is not safe: the field is written, has no initial
+/// value and is not required, has a transform whose parameter type is not
+/// known, or is read in a way that cannot be rewritten.
 LsCodeAction? _convertToSignalInput(
     LsProject project, LibraryNode lib, DirectiveMeta d, InputMeta input, DartField field) {
-  if (input.transformSource != null) {
-    // TODO(ngx): convert inputs with transforms to `input.withTransform`;
-    // the transform's parameter type is needed for the `TransformT` type
-    // argument.
-    return null;
-  }
   final ts = project.types;
+  final annotation = field.annotations.where((a) => a.name == 'Input').firstOrNull;
+  String? transform;
+  String? transformType;
+  if (input.transformSource != null) {
+    final function = annotation?.arguments?.positional.elementAtOrNull(2);
+    transformType = function == null ? null : _parameterType(ts, lib, function);
+    if (transformType == null) return null;
+    transform = input.transformSource;
+  }
   final element = ts.classElement(lib, d.classInfo);
   final type = InterfaceType(element, [for (final _ in element.typeParameters) dynamicType]);
   final member = ts.lookupMember(type, field.name);
@@ -375,12 +379,15 @@ LsCodeAction? _convertToSignalInput(
   final initSource = init == null ? null : src.substring(init.offset, init.end);
   final isNullable = declType.endsWith('?');
   String call;
-  final aliasArg = input.bindingPropertyName != input.classPropertyName ? "alias: '${input.bindingPropertyName}'" : null;
+  final options = [
+    if (transform != null) 'transform: $transform',
+    if (input.bindingPropertyName != input.classPropertyName) "alias: '${input.bindingPropertyName}'",
+  ];
+  final typeArgs = transform == null ? '<$declType>' : '<$declType, $transformType>';
   if (input.required) {
-    call = 'input.required<$declType>(${aliasArg ?? ''})';
+    call = 'input.${transform == null ? 'required' : 'requiredWithTransform'}$typeArgs(${options.join(', ')})';
   } else if (initSource != null || isNullable) {
-    final args = [initSource ?? 'null', if (aliasArg != null) aliasArg];
-    call = 'input<$declType>(${args.join(', ')})';
+    call = 'input${transform == null ? '' : '.withTransform'}$typeArgs(${[initSource ?? 'null', ...options].join(', ')})';
   } else {
     return null;
   }
@@ -390,7 +397,6 @@ LsCodeAction? _convertToSignalInput(
   final declPath = normalizePath(ts.declarationSource(lib, d.classInfo).path);
   final lines = project.lineIndex(declPath);
   // The declaration: annotations through the end of the field.
-  final annotation = field.annotations.where((a) => a.name == 'Input').firstOrNull;
   final declStart = annotation?.offset ?? field.offset;
   edits.add(LsTextEdit(declPath, lines.rangeOf(declStart, field.end), 'final ${field.name} = $call;'));
   final declNameStart = lines.positionOf(field.nameOffset);
@@ -424,6 +430,50 @@ LsCodeAction? _convertToSignalInput(
   return LsCodeAction('Convert @Input() ${field.name} to signal input', refactorRewriteKind, edits);
 }
 
+/// The type of the parameter of the [function] named in [lib] (a top-level
+/// function or a static method), as source of [lib]; null when it is not
+/// known or not written the same there.
+String? _parameterType(TypeSystem ts, LibraryNode lib, ConstExpr function) {
+  final List<String> names;
+  switch (function) {
+    case Identifier():
+      names = [if (function.prefix != null) function.prefix!, function.name];
+    case PropertyAccess(:final String dottedName):
+      names = dottedName.split('.');
+    default:
+      return null;
+  }
+  var element = ts.resolveName(lib, names.first);
+  var next = 1;
+  if (element == null && names.length > 1) {
+    element = ts.resolveName(lib, names[1], prefix: names.first);
+    next = 2;
+  }
+  if (element == null) return null;
+  final List<DartParameter> parameters;
+  if (next == names.length) {
+    final f = element.function;
+    if (f == null || f.typeParameters != null) return null;
+    parameters = f.parameters;
+  } else {
+    final m = element.classInfo?.methods.where((m) => m.isStatic && m.name == names.last).firstOrNull;
+    if (next != names.length - 1 || m == null || m.typeParameters != null) return null;
+    parameters = m.parameters;
+  }
+  final parameter = parameters.firstOrNull;
+  if (parameter == null || parameter.isNamed) return null;
+  final type = parameter.type ?? 'dynamic';
+  if (identical(element.library, lib)) return type;
+  for (final m in RegExp(r'(?:([A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)').allMatches(type)) {
+    final name = m[2]!;
+    if (m[1] == null && const {'dynamic', 'void', 'Never'}.contains(name)) continue;
+    final there = ts.resolveName(element.library, name, prefix: m[1]);
+    final here = ts.resolveName(lib, name, prefix: m[1]);
+    if (there == null || here == null || there.name != here.name || there.library.uri != here.library.uri) return null;
+  }
+  return type;
+}
+
 enum _InputUsage { read, binding, other }
 
 /// How the input is used at template offset [start]: a plain read (not an
@@ -433,12 +483,22 @@ enum _InputUsage { read, binding, other }
 _InputUsage _templateUsage(ComponentAnalysis a, int start) {
   var usage = _InputUsage.read;
   var found = false;
+  // `[(other)]="name"` writes to the input.
+  final written = Set<e.AST>.identity();
+  walkTemplate(a.nodes, (n) {
+    for (final attr in attributeNodesOf(n)) {
+      if (attr is! t.BoundAttribute || attr.type != e.BindingType.TwoWay) continue;
+      final value = attr.value;
+      written.add(value is e.ASTWithSource ? value.ast : value);
+    }
+  });
   for (final root in allExpressions(a.nodes)) {
     _walkWithParent(root, null, (ast, parent) {
       final isRead = (ast is e.PropertyRead && ast.nameSpan.start == start) ||
           (ast is e.SafePropertyRead && ast.nameSpan.start == start);
       if (!isRead) return;
       found = true;
+      if (written.contains(ast)) usage = _InputUsage.other;
       if (parent is e.Binary && e.Binary.isAssignmentOperation(parent.operation) && identical(parent.left, ast)) {
         usage = _InputUsage.other;
       }
@@ -451,15 +511,11 @@ _InputUsage _templateUsage(ComponentAnalysis a, int start) {
     for (final attr in attributeNodesOf(n)) {
       final k = keySpanOf(attr);
       if (k == null || k.start.offset != start) continue;
+      // The event of `[(name)]`, which has the key of its property.
+      if (attr is t.BoundEvent && attr.type == e.ParsedEventType.TwoWay) continue;
       found = true;
-      if (attr is t.BoundAttribute && attr.type != e.BindingType.TwoWay) {
-        usage = _InputUsage.binding;
-      } else if (attr is t.TextAttribute) {
-        usage = _InputUsage.binding;
-      } else {
-        // TODO(ngx): `[(name)]` needs `model()` instead of `input()`.
-        usage = _InputUsage.other;
-      }
+      // `[(name)]` also does: `nameChange` stays an output of its own.
+      usage = attr is t.BoundAttribute || attr is t.TextAttribute ? _InputUsage.binding : _InputUsage.other;
     }
   });
   return found ? usage : _InputUsage.other;
