@@ -38,6 +38,7 @@ const CatchSynchronousErrorsNgDef = ngx.ComponentDef<CatchSynchronousErrors>(
   template: _CatchSynchronousErrorsView.new,
   id: 'c1672510321',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchSynchronousErrors$debugInfo : null,
 );
@@ -67,6 +68,7 @@ const CatchAsynchronousErrorsNgDef = ngx.ComponentDef<CatchAsynchronousErrors>(
   template: _CatchAsynchronousErrorsView.new,
   id: 'c1909364246',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchAsynchronousErrors$debugInfo : null,
 );
@@ -96,6 +98,7 @@ const CatchConstructorErrorsNgDef = ngx.ComponentDef<CatchConstructorErrors>(
   template: _CatchConstructorErrorsView.new,
   id: 'c348000098',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchConstructorErrors$debugInfo : null,
 );
@@ -125,6 +128,7 @@ const CatchConstructorAsyncErrorsNgDef = ngx.ComponentDef<CatchConstructorAsyncE
   template: _CatchConstructorAsyncErrorsView.new,
   id: 'c1461867376',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchConstructorAsyncErrors$debugInfo : null,
 );
@@ -158,6 +162,7 @@ const CatchNativeEventSynchronousErrorsNgDef = ngx.ComponentDef<CatchNativeEvent
   template: _CatchNativeEventSynchronousErrorsView.new,
   id: 'c1750864215',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchNativeEventSynchronousErrors$debugInfo : null,
 );
@@ -191,6 +196,7 @@ const CatchNativeEventAsynchronousErrorsNgDef = ngx.ComponentDef<CatchNativeEven
   template: _CatchNativeEventAsynchronousErrorsView.new,
   id: 'c43367664',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchNativeEventAsynchronousErrors$debugInfo : null,
 );
@@ -220,6 +226,7 @@ const CatchOnInitErrorsNgDef = ngx.ComponentDef<CatchOnInitErrors>(
   template: _CatchOnInitErrorsView.new,
   id: 'c574062701',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchOnInitErrors$debugInfo : null,
 );
@@ -283,6 +290,7 @@ const CatchInChangeDetectionNgDef = ngx.ComponentDef<CatchInChangeDetection>(
   template: _CatchInChangeDetectionView.new,
   id: 'c3768716797',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CatchInChangeDetection$debugInfo : null,
 );
@@ -315,6 +323,7 @@ const ChildChangeDetectionErrorNgDef = ngx.ComponentDef<ChildChangeDetectionErro
   encapsulation: ngx.ViewEncapsulation.none,
   inputs: {'trueToError': 'trueToError'},
   setInput: _ChildChangeDetectionError$setInput,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildChangeDetectionError$debugInfo : null,
 );
@@ -365,6 +374,7 @@ const NoExceptionsSwallowedTestNgDef = ngx.ComponentDef<NoExceptionsSwallowedTes
   template: _NoExceptionsSwallowedTestView.new,
   id: 'c1183682333',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NoExceptionsSwallowedTest$debugInfo : null,
 );

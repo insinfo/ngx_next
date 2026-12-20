@@ -42,10 +42,11 @@ const HelloWorldNgDef = ngx.ComponentDef<HelloWorld>(
   template: _HelloWorldView.new,
   id: 'c3487031203',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HelloWorld$debugInfo : null,
 );
-const _HelloWorld$debugInfo = ngx.ClassDebugInfo(className: 'HelloWorld', filePath: 'test/compat/testing/web_test.dart', lineNumber: 178, properties: _HelloWorld$debugProps);
+const _HelloWorld$debugInfo = ngx.ClassDebugInfo(className: 'HelloWorld', filePath: 'test/compat/testing/web_test.dart', lineNumber: 185, properties: _HelloWorld$debugProps);
 List<ngx.DebugProperty> _HelloWorld$debugProps() {
   return [
   ];
@@ -85,10 +86,11 @@ const BeforeChangeDetectionNgDef = ngx.ComponentDef<BeforeChangeDetection>(
   template: _BeforeChangeDetectionView.new,
   id: 'c256688067',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BeforeChangeDetection$debugInfo : null,
 );
-const _BeforeChangeDetection$debugInfo = ngx.ClassDebugInfo(className: 'BeforeChangeDetection', filePath: 'test/compat/testing/web_test.dart', lineNumber: 181, properties: _BeforeChangeDetection$debugProps);
+const _BeforeChangeDetection$debugInfo = ngx.ClassDebugInfo(className: 'BeforeChangeDetection', filePath: 'test/compat/testing/web_test.dart', lineNumber: 188, properties: _BeforeChangeDetection$debugProps);
 List<ngx.DebugProperty> _BeforeChangeDetection$debugProps() {
   return [
     ngx.DebugProperty('users', (o) => (o as BeforeChangeDetection).users),
@@ -129,10 +131,11 @@ const AngularLifecycleNgDef = ngx.ComponentDef<AngularLifecycle>(
   template: _AngularLifecycleView.new,
   id: 'c2530363603',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AngularLifecycle$debugInfo : null,
 );
-const _AngularLifecycle$debugInfo = ngx.ClassDebugInfo(className: 'AngularLifecycle', filePath: 'test/compat/testing/web_test.dart', lineNumber: 186, properties: _AngularLifecycle$debugProps);
+const _AngularLifecycle$debugInfo = ngx.ClassDebugInfo(className: 'AngularLifecycle', filePath: 'test/compat/testing/web_test.dart', lineNumber: 193, properties: _AngularLifecycle$debugProps);
 List<ngx.DebugProperty> _AngularLifecycle$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as AngularLifecycle).value, write: (o, v) { (o as AngularLifecycle).value = ngx.typedValue(v); }),
@@ -173,10 +176,11 @@ const AngularInjectorNgDef = ngx.ComponentDef<AngularInjector>(
   template: _AngularInjectorView.new,
   id: 'c55049968',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AngularInjector$debugInfo : null,
 );
-const _AngularInjector$debugInfo = ngx.ClassDebugInfo(className: 'AngularInjector', filePath: 'test/compat/testing/web_test.dart', lineNumber: 191, properties: _AngularInjector$debugProps);
+const _AngularInjector$debugInfo = ngx.ClassDebugInfo(className: 'AngularInjector', filePath: 'test/compat/testing/web_test.dart', lineNumber: 198, properties: _AngularInjector$debugProps);
 List<ngx.DebugProperty> _AngularInjector$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as AngularInjector).value, isGetter: true),
@@ -220,10 +224,11 @@ const CounterNgDef = ngx.ComponentDef<Counter>(
   template: _CounterView.new,
   id: 'c2605606338',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Counter$debugInfo : null,
 );
-const _Counter$debugInfo = ngx.ClassDebugInfo(className: 'Counter', filePath: 'test/compat/testing/web_test.dart', lineNumber: 205, properties: _Counter$debugProps);
+const _Counter$debugInfo = ngx.ClassDebugInfo(className: 'Counter', filePath: 'test/compat/testing/web_test.dart', lineNumber: 212, properties: _Counter$debugProps);
 List<ngx.DebugProperty> _Counter$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as Counter).count, write: (o, v) { (o as Counter).count = ngx.typedValue(v); }),
@@ -281,7 +286,7 @@ const EventMembersNgDef = ngx.ComponentDef<EventMembers>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EventMembers$debugInfo : null,
 );
-const _EventMembers$debugInfo = ngx.ClassDebugInfo(className: 'EventMembers', filePath: 'test/compat/testing/web_test.dart', lineNumber: 225, properties: _EventMembers$debugProps);
+const _EventMembers$debugInfo = ngx.ClassDebugInfo(className: 'EventMembers', filePath: 'test/compat/testing/web_test.dart', lineNumber: 233, properties: _EventMembers$debugProps);
 List<ngx.DebugProperty> _EventMembers$debugProps() {
   return [
     ngx.DebugProperty('log', (o) => (o as EventMembers).log),
@@ -304,7 +309,7 @@ const MarkDirectiveNgDef = ngx.DirectiveDef<MarkDirective>(
   hostBindings: _MarkDirective$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _MarkDirective$debugInfo : null,
 );
-const _MarkDirective$debugInfo = ngx.ClassDebugInfo(className: 'MarkDirective', filePath: 'test/compat/testing/web_test.dart', lineNumber: 233, properties: _MarkDirective$debugProps);
+const _MarkDirective$debugInfo = ngx.ClassDebugInfo(className: 'MarkDirective', filePath: 'test/compat/testing/web_test.dart', lineNumber: 241, properties: _MarkDirective$debugProps);
 List<ngx.DebugProperty> _MarkDirective$debugProps() {
   return [
   ];
@@ -360,15 +365,128 @@ const TypedRefsNgDef = ngx.ComponentDef<TypedRefs>(
   template: _TypedRefsView.new,
   id: 'c1719075227',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TypedRefs$debugInfo : null,
 );
-const _TypedRefs$debugInfo = ngx.ClassDebugInfo(className: 'TypedRefs', filePath: 'test/compat/testing/web_test.dart', lineNumber: 249, properties: _TypedRefs$debugProps);
+const _TypedRefs$debugInfo = ngx.ClassDebugInfo(className: 'TypedRefs', filePath: 'test/compat/testing/web_test.dart', lineNumber: 257, properties: _TypedRefs$debugProps);
 List<ngx.DebugProperty> _TypedRefs$debugProps() {
   return [
     ngx.DebugProperty('checked', (o) => (o as TypedRefs).checked, write: (o, v) { (o as TypedRefs).checked = ngx.typedValue(v); }),
     ngx.DebugProperty('input', (o) => (o as TypedRefs).input, write: (o, v) { (o as TypedRefs).input = ngx.typedValue(v); }),
     ngx.DebugProperty('custom', (o) => (o as TypedRefs).custom, write: (o, v) { (o as TypedRefs).custom = ngx.typedValue(v); }),
+  ];
+}
+
+ngx.Query<Object?> _ContentElements$contentQueryCreate(int index, ContentElements instance, void Function(List<Object?> out) collect, ngx.View view) {
+  switch (index) {
+    case 0:
+      final q = ngx.Query<HTMLElement>(collect);
+      return q;
+    case 1:
+      final q = ngx.Query<HTMLElement>(collect);
+      return q;
+  }
+  throw RangeError.index(index, const <Object?>[], 'index');
+}
+void _ContentElements$contentQueryRefresh(int index, ContentElements instance, ngx.Query<Object?> query) {
+  switch (index) {
+    case 0:
+      final q = query as ngx.Query<HTMLElement>;
+      if (q.refresh()) instance.all = q.list.toList();
+    case 1:
+      final q = query as ngx.Query<HTMLElement>;
+      if (q.refresh()) instance.first = q.list.firstOrNull;
+  }
+}
+
+ContentElements _ContentElements$factory() => (() => ContentElements())();
+const ContentElementsNgDef = ngx.DirectiveDef<ContentElements>(
+  type: ContentElements,
+  selector: '[element-queries]',
+  factory: _ContentElements$factory,
+  createContentQuery: _ContentElements$contentQueryCreate,
+  refreshContentQuery: _ContentElements$contentQueryRefresh,
+  debugInfo: ngx.ngDevModeEnabled ? _ContentElements$debugInfo : null,
+);
+const _ContentElements$debugInfo = ngx.ClassDebugInfo(className: 'ContentElements', filePath: 'test/compat/testing/web_test.dart', lineNumber: 270, properties: _ContentElements$debugProps);
+List<ngx.DebugProperty> _ContentElements$debugProps() {
+  return [
+    ngx.DebugProperty('all', (o) => (o as ContentElements).all, write: (o, v) { (o as ContentElements).all = ngx.typedValue(v); }),
+    ngx.DebugProperty('first', (o) => (o as ContentElements).first, write: (o, v) { (o as ContentElements).first = ngx.typedValue(v); }),
+  ];
+}
+
+final class _ElementQueriesView extends ngx.ComponentView<ElementQueries> with ngxc.ViewCrashDetection {
+  _ElementQueriesView(super.ref);
+
+  late final ngx.Query<ContentElements> _vq0;
+  late final ngx.NodeInjector _i4;
+  late final ContentElements _d5;
+  late final ngxw.HTMLDivElement _r1;
+  late final ngx.Query<Object?> _cq6;
+  late final Object _qn7;
+  late final ngx.Query<Object?> _cq8;
+  late final ngxw.HTMLElement _r2;
+  late final Object _qn10;
+  void _qc0(List<Object?> out) {
+    out.add(_d5);
+  }
+  void _qc1(List<Object?> out) {
+    out.add((_qn7 as dynamic));
+    out.add((_qn10 as dynamic));
+  }
+  void _qc2(List<Object?> out) {
+    out.add((_qn7 as dynamic));
+    out.add((_qn10 as dynamic));
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<ContentElements>(_qc0);
+    addCleanup(_vq0.destroy);
+    final e3 = appendElementWithAttributes(nr, host, 'div', const ['element-queries', '']);
+    _i4 = ngx.NodeInjector(injector, e3, renderer: r, view: this)..attributes = const {'element-queries': ''};
+    _i4.localDirectiveTokens = const <Object>{ContentElements};
+    _i4.registerDirectiveFactory(ContentElements, ContentElementsNgDef.factory, ContentElementsNgDef);
+    _d5 = _i4.directive<ContentElements>(ContentElements);
+    _r1 = e3 as ngxw.HTMLDivElement;
+    _cq6 = ContentElementsNgDef.createContentQuery!(0, _d5, _qc1, this);
+    addCleanup(_cq6.destroy);
+    _qn7 = e3;
+    _cq8 = ContentElementsNgDef.createContentQuery!(1, _d5, _qc2, this);
+    addCleanup(_cq8.destroy);
+    final e9 = appendElement(nr, e3, 'b');
+    _r2 = e9 as ngxw.HTMLElement;
+    _qn10 = e9;
+    _vq0.setDirty();
+    _cq6.setDirty();
+    _cq8.setDirty();
+    ContentElementsNgDef.refreshContentQuery!(0, _d5, _cq6);
+    ContentElementsNgDef.refreshContentQuery!(1, _d5, _cq8);
+    if (_vq0.refresh()) ctx.queries = _vq0.list.firstOrNull;
+  }
+}
+
+ElementQueries _ElementQueries$factory() => (() => ElementQueries())();
+const ElementQueriesNgDef = ngx.ComponentDef<ElementQueries>(
+  type: ElementQueries,
+  selector: 'test',
+  factory: _ElementQueries$factory,
+  template: _ElementQueriesView.new,
+  id: 'c2873828556',
+  encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _ElementQueries$debugInfo : null,
+);
+const _ElementQueries$debugInfo = ngx.ClassDebugInfo(className: 'ElementQueries', filePath: 'test/compat/testing/web_test.dart', lineNumber: 283, properties: _ElementQueries$debugProps);
+List<ngx.DebugProperty> _ElementQueries$debugProps() {
+  return [
+    ngx.DebugProperty('queries', (o) => (o as ElementQueries).queries, write: (o, v) { (o as ElementQueries).queries = ngx.typedValue(v); }),
   ];
 }
 
@@ -406,6 +524,9 @@ ngxc.ComponentFactory<EventMembers> createEventMembersFactory() => EventMembersN
 /// The AngularDart factory of [TypedRefs].
 const TypedRefsNgFactory = ngxc.ComponentFactory<TypedRefs>(TypedRefsNgDef);
 ngxc.ComponentFactory<TypedRefs> createTypedRefsFactory() => TypedRefsNgFactory;
+
+/// The AngularDart factory of [ElementQueries].
+const ElementQueriesNgFactory = ngxc.ComponentFactory<ElementQueries>(ElementQueriesNgDef);
 
 bool _ngxInitialized = false;
 

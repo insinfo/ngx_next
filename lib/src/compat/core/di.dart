@@ -15,6 +15,7 @@
 library;
 
 import '../../core/di/injector.dart' as core;
+import '../../core/di/node_providers.dart' show HostVisibleProvider;
 import '../../core/view/view.dart' show NodeInjector, dynamicInjectorLookup;
 import '../../core/metadata.dart' show Host, Optional, Self, SkipSelf;
 
@@ -372,7 +373,11 @@ List<Object> compatProviders(Object? providers, {bool modulesFirst = false}) {
 List<Object> componentProviders(Object? providers, Object? viewProviders) {
   final out = compatProviders(providers);
   final tokens = {for (final p in out) _tokenOf(p)};
-  return out..addAll(compatProviders(viewProviders).where((p) => tokens.contains(_tokenOf(p))));
+  return out
+    ..addAll([
+      for (final p in compatProviders(viewProviders))
+        if (tokens.contains(_tokenOf(p))) HostVisibleProvider(_tokenOf(p), p),
+    ]);
 }
 
 /// The `viewProviders` of a component whose tokens are not in its [providers]

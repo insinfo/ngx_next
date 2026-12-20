@@ -54,6 +54,7 @@ const PushChildNgDef = ngx.ComponentDef<PushChild>(
   id: 'c593571600',
   encapsulation: ngx.ViewEncapsulation.none,
   onPush: true,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PushChild$debugInfo : null,
 );
@@ -98,6 +99,7 @@ const DefaultChildNgDef = ngx.ComponentDef<DefaultChild>(
   template: _DefaultChildView.new,
   id: 'c3943462356',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DefaultChild$debugInfo : null,
 );
@@ -168,6 +170,7 @@ const HostCompNgDef = ngx.ComponentDef<HostComp>(
   createContentQuery: _HostComp$contentQueryCreate,
   refreshContentQuery: _HostComp$contentQueryRefresh,
   onPush: true,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostComp$debugInfo : null,
 );
@@ -243,7 +246,6 @@ final class _MarkCompView extends ngx.ComponentView<MarkComp> with ngxc.ViewCras
   }
   @override
   void refreshContentQueries() {
-    HostCompNgDef.refreshContentQuery!(0, _cmp14.instance, _cq15);
     HostCompNgDef.refreshContentQuery!(1, _cmp14.instance, _cq16);
   }
   @override
@@ -322,6 +324,7 @@ final class _MarkCompView extends ngx.ComponentView<MarkComp> with ngxc.ViewCras
     _vq5.setDirty();
     _cq15.setDirty();
     _cq16.setDirty();
+    HostCompNgDef.refreshContentQuery!(0, _cmp14.instance, _cq15);
     if (_vq0.refresh()) ctx.one = _vq0.list.firstOrNull;
     if (_vq2.refresh()) ctx.eager = _vq2.list.firstOrNull;
     if (_vq3.refresh()) ctx.host = _vq3.list.firstOrNull;
@@ -430,6 +433,7 @@ const MarkCompNgDef = ngx.ComponentDef<MarkComp>(
   template: _MarkCompView.new,
   id: 'c3896576177',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MarkComp$debugInfo : null,
 );

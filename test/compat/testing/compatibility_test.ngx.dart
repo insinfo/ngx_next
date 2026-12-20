@@ -53,6 +53,7 @@ const AngularInjectorNgDef = ngx.ComponentDef<AngularInjector>(
   template: _AngularInjectorView.new,
   id: 'c2502900172',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AngularInjector$debugInfo : null,
 );

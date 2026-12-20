@@ -259,6 +259,7 @@ const SwitchCompNgDef = ngx.ComponentDef<SwitchComp>(
   template: _SwitchCompView.new,
   id: 'c1542668614',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SwitchComp$debugInfo : null,
 );
@@ -449,6 +450,7 @@ const OutletCompNgDef = ngx.ComponentDef<OutletComp>(
   template: _OutletCompView.new,
   id: 'c2971905581',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OutletComp$debugInfo : null,
 );
@@ -587,6 +589,7 @@ const ForCompNgDef = ngx.ComponentDef<ForComp>(
   template: _ForCompView.new,
   id: 'c1089645105',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForComp$debugInfo : null,
 );
@@ -633,6 +636,7 @@ const StreamCompNgDef = ngx.ComponentDef<StreamComp>(
   template: _StreamCompView.new,
   id: 'c4258118702',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StreamComp$debugInfo : null,
 );

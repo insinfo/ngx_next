@@ -133,6 +133,7 @@ const CardNgDef = ngx.ComponentDef<Card>(
   id: 'c1207084115',
   ngContentSelectors: ['h1', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Card$debugInfo : null,
 );
@@ -173,6 +174,7 @@ const PlainNgDef = ngx.ComponentDef<Plain>(
   id: 'c2336668348',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Plain$debugInfo : null,
 );
@@ -231,6 +233,7 @@ const ForwardNgDef = ngx.ComponentDef<Forward>(
   id: 'c1439740891',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Forward$debugInfo : null,
 );
@@ -472,6 +475,7 @@ const CardsNgDef = ngx.ComponentDef<Cards>(
   template: _CardsView.new,
   id: 'c3770164664',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Cards$debugInfo : null,
 );

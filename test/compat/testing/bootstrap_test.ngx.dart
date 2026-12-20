@@ -38,6 +38,7 @@ const NewComponentInDomNgDef = ngx.ComponentDef<NewComponentInDom>(
   template: _NewComponentInDomView.new,
   id: 'c3407736444',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NewComponentInDom$debugInfo : null,
 );
@@ -81,6 +82,7 @@ const BeforeChangeDetectionNgDef = ngx.ComponentDef<BeforeChangeDetection>(
   template: _BeforeChangeDetectionView.new,
   id: 'c1096370909',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BeforeChangeDetection$debugInfo : null,
 );
@@ -111,6 +113,7 @@ const AddProvidersNgDef = ngx.ComponentDef<AddProviders>(
   template: _AddProvidersView.new,
   id: 'c3264502197',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AddProviders$debugInfo : null,
 );

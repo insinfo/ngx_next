@@ -52,6 +52,7 @@ const CounterNgDef = ngx.ComponentDef<Counter>(
   id: 'c2999526770',
   encapsulation: ngx.ViewEncapsulation.none,
   onPush: true,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Counter$debugInfo : null,
 );

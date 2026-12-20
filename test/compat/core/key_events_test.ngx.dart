@@ -94,6 +94,7 @@ const KeyCompNgDef = ngx.ComponentDef<KeyComp>(
   template: _KeyCompView.new,
   id: 'c3543531256',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _KeyComp$debugInfo : null,
 );

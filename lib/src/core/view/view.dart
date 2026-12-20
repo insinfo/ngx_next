@@ -1813,6 +1813,7 @@ class ComponentDef<C> implements RendererType {
     this.exportAs = const [],
     this.providers,
     this.viewProviders,
+    this.localVisibility = false,
     this.hostAttrs = const [],
     this.ngxInit,
     this.debugInfo,
@@ -1822,6 +1823,11 @@ class ComponentDef<C> implements RendererType {
 
   final Type type;
   final String selector;
+
+  /// Whether the component is injectable only locally (AngularDart's
+  /// `Visibility.local`), also when it is created outside a template: see
+  /// [NodeInjector.localDirectiveTokens].
+  final bool localVisibility;
 
   /// Whether [other] creates a subtype of the component (see TestBed's
   /// `overrideComponent`).
@@ -2723,6 +2729,7 @@ class ComponentRef<C> with PostOrderHooks {
     // The component's host directives are created here, before it, and can
     // inject it the same way.
     registerDirectives?.call(injector);
+    if (def.localVisibility) injector.localDirectiveTokens ??= {def.type};
     ref._ensureInstance();
     ref.rootView
       ?..addProviderHooks(injector)
@@ -3556,7 +3563,10 @@ class NodeInjector extends Injector {
     final providers = _providers;
     if (providers != null) {
       final view = providers.viewProvidersCount;
-      final i = providers.indexOf(token, canSeeViewProviders ? 0 : view, hostOnly ? view : providers.length);
+      var i = providers.indexOf(token, canSeeViewProviders ? 0 : view, hostOnly ? view : providers.length);
+      if (i < 0 && hostOnly && (providers.hostTokens?.contains(token) ?? false)) {
+        i = providers.indexOf(token, view, providers.length);
+      }
       if (i >= 0) return _provider(i);
     }
     if (hideLocal && localDirectiveTokens!.contains(token)) return notFound;

@@ -24,6 +24,19 @@ final RegExp _SELECTOR_REGEXP = RegExp(
   r'(\s*,\s*)', // 8: ","
 );
 
+/// The attribute selectors of AngularDart that Angular does not have
+/// (ngcompiler `attribute_matcher.dart`): `[name^=value]`...
+final RegExp _attributeOperator = RegExp(r'''\[([-\w]+)([~|^$*])=(["']?)([^\]"']*)\3\]''');
+
+/// Whether the [value] of an attribute matches `[name<operator>=operand]`.
+bool _matchesOperator(String operator, String operand, String value) => switch (operator) {
+      '~' => value.split(RegExp(r'\s+')).contains(operand),
+      '|' => value == operand || value.startsWith('$operand-'),
+      '^' => value.startsWith(operand),
+      r'$' => value.endsWith(operand),
+      _ => value.contains(operand),
+    };
+
 /// These offsets should match the match-groups in `_SELECTOR_REGEXP` offsets.
 abstract final class _SelectorRegexp {
   static const int NOT = 1;
@@ -54,7 +67,31 @@ class CssSelector {
   List<String> attrs = <String>[];
   List<CssSelector> notSelectors = <CssSelector>[];
 
-  static List<CssSelector> parse(String selector) {
+  /// The `[name^=value]` selectors of AngularDart (see [parse]): the
+  /// attribute is also in [attrs], without value.
+  List<(String name, String operator, String operand)> attributeOperators = const [];
+
+  /// Whether [element] has the [attributeOperators] of this selector.
+  bool matchesOperators(CssSelector element) => attributeOperators.every((o) {
+        for (var i = 0; i < element.attrs.length; i += 2) {
+          if (element.attrs[i] == o.$1 && _matchesOperator(o.$2, o.$3, element.attrs[i + 1])) return true;
+        }
+        return false;
+      });
+
+  /// Parses [selector]. With [angularDart], attributes can also be selected
+  /// with the operators `~=`, `|=`, `^=`, `$=` and `*=`.
+  static List<CssSelector> parse(String selector, {bool angularDart = false}) {
+    final operators = <(String, String, String)>[];
+    if (angularDart) {
+      selector = selector.replaceAllMapped(_attributeOperator, (m) {
+        // As in ngcompiler, nothing is selected by an empty value, which is
+        // then ignored.
+        if (m[4]!.isEmpty) return '';
+        operators.add((m[1]!, m[2]!, m[4]!.toLowerCase()));
+        return '[${m[1]}=$_operatorMark${operators.length - 1}]';
+      });
+    }
     final results = <CssSelector>[];
     void addResult(List<CssSelector> res, CssSelector cssSel) {
       if (cssSel.notSelectors.isNotEmpty &&
@@ -95,10 +132,15 @@ class CssSelector {
       final attribute = match[_SelectorRegexp.ATTRIBUTE];
 
       if (_nonEmpty(attribute)) {
-        current.addAttribute(
-          current.unescapeAttribute(attribute!),
-          match[_SelectorRegexp.ATTRIBUTE_VALUE],
-        );
+        final value = match[_SelectorRegexp.ATTRIBUTE_VALUE];
+        if (operators.isNotEmpty && value != null && value.startsWith(_operatorMark)) {
+          final operator = operators[int.parse(value.substring(_operatorMark.length))];
+          current
+            ..addAttribute(operator.$1)
+            ..attributeOperators = [...current.attributeOperators, operator];
+        } else {
+          current.addAttribute(current.unescapeAttribute(attribute!), value);
+        }
       }
       if (_nonEmpty(match[_SelectorRegexp.NOT_END])) {
         inNot = false;
@@ -115,6 +157,8 @@ class CssSelector {
     addResult(results, cssSelector);
     return results;
   }
+
+  static const String _operatorMark = 'ngx-operator:';
 
   /// Unescape `\$` sequences from the CSS attribute selector.
   ///
@@ -198,6 +242,9 @@ class CssSelector {
       final name = escapeAttribute(attrs[i]);
       final value = attrs[i + 1];
       res.write('[$name${value.isNotEmpty ? '=$value' : ''}]');
+    }
+    for (final (name, operator, operand) in attributeOperators) {
+      res.write('[$name$operator=$operand]');
     }
     for (final notSelector in notSelectors) {
       res.write(':not($notSelector)');
@@ -455,6 +502,7 @@ class SelectorContext<T> {
     CssSelector cssSelector,
     void Function(CssSelector c, T a)? callback,
   ) {
+    if (selector.attributeOperators.isNotEmpty && !selector.matchesOperators(cssSelector)) return false;
     var result = true;
     final listContext = this.listContext;
     if (notSelectors.isNotEmpty &&

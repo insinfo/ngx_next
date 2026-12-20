@@ -589,7 +589,8 @@ void main() {
       destroyLog.clear();
       final f = TestBed.createComponent(DestroyOrderNgDef)..detectChanges();
       f.destroy();
-      expect(destroyLog, ['embedded', 'child-view', 'inner', 'child', 'host', 'outer', 'after']);
+      // LogDir comes before LogChild in `directives:`.
+      expect(destroyLog, ['embedded', 'child-view', 'inner', 'host', 'child', 'outer', 'after']);
     });
   });
 

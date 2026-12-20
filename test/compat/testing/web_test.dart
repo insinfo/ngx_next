@@ -151,6 +151,13 @@ void main() {
       expect(fixture.text, contains('section'));
     });
 
+    test('gives elements to the content queries of elements', () async {
+      final fixture = await NgTestBed<ElementQueries>(ng.ElementQueriesNgFactory).create();
+      final queries = fixture.assertOnlyInstance.queries!;
+      expect([for (final e in queries.all!) e.tagName], ['DIV', 'B']);
+      expect(queries.first!.tagName, 'DIV');
+    });
+
     test('reads the members of events', () async {
       final fixture = await NgTestBed<EventMembers>(ng.EventMembersNgFactory).create();
       final box = fixture.rootElement.querySelector('input')!;
@@ -221,6 +228,7 @@ class Counter {
     <a href="#" mark (click)="$event.preventDefault(); tag($event)">a</a>
   ''',
   directives: [MarkDirective],
+  visibility: Visibility.all,
 )
 class EventMembers {
   final log = <String>[];
@@ -256,4 +264,23 @@ class TypedRefs {
     this.custom = custom;
     return '';
   }
+}
+
+@Directive(selector: '[element-queries]')
+class ContentElements {
+  @ContentChildren('ref')
+  List<HTMLElement>? all;
+
+  @ContentChild('ref')
+  HTMLElement? first;
+}
+
+@Component(
+  selector: 'test',
+  template: '<div element-queries #ref><b #ref></b></div>',
+  directives: [ContentElements],
+)
+class ElementQueries {
+  @ViewChild(ContentElements)
+  ContentElements? queries;
 }

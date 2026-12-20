@@ -41,6 +41,7 @@ const IconLabelNgDef = ngx.ComponentDef<IconLabel>(
   id: 'c2171768488',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IconLabel$debugInfo : null,
 );
@@ -88,6 +89,7 @@ const WsNgContentNgDef = ngx.ComponentDef<WsNgContent>(
   template: _WsNgContentView.new,
   id: 'c3112044307',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WsNgContent$debugInfo : null,
 );

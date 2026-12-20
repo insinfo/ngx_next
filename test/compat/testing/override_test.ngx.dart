@@ -51,6 +51,7 @@ const ViewComponentNgDef = ngx.ComponentDef<ViewComponent>(
   id: 'c3960528774',
   encapsulation: ngx.ViewEncapsulation.none,
   providers: _ViewComponent$providers,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ViewComponent$debugInfo : null,
 );
@@ -69,7 +70,8 @@ final class _TestViewComponentView extends ngx.ComponentView<TestViewComponent> 
   _TestViewComponentView(super.ref);
 
   late final ngx.ComponentRef<ViewComponent> _cmp2;
-  late final OverrideDirective _d3;
+  late final ngx.NodeInjector _i3;
+  late final OverrideDirective _d4;
   static final ngx.NodeProviders _np1 = ngx.NodeProviders.resolve(viewProviders: ViewComponentNgDef.viewProviders?.call(), componentProviders: ViewComponentNgDef.providers?.call(), directiveProviders: [OverrideDirectiveNgDef.providers!()]);
 
   @override
@@ -78,8 +80,7 @@ final class _TestViewComponentView extends ngx.ComponentView<TestViewComponent> 
     final nr = nodeRenderer;
     final host = hostElement;
     final e0 = appendElementWithAttributes(nr, host, 'view-comp', const ['override', '']);
-    _cmp2 = createChildComponent(ViewComponentNgDef, e0, injector, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{ViewComponent, OverrideDirective}; i.registerDirectiveFactory(OverrideDirective, OverrideDirectiveNgDef.factory, OverrideDirectiveNgDef); }, attributes: const {'override': ''}, nodeProviders: _np1);
-    _d3 = _cmp2.injector.directive<OverrideDirective>(OverrideDirective);
+    _cmp2 = createChildComponent(ViewComponentNgDef, e0, injector, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{ViewComponent, OverrideDirective}; i.registerDirectiveFactory(OverrideDirective, OverrideDirectiveNgDef.factory, OverrideDirectiveNgDef); _i3 = i; _d4 = _i3.directive<OverrideDirective>(OverrideDirective); }, attributes: const {'override': ''}, nodeProviders: _np1);
     _cmp2.renderView();
     _ngxCreated = true;
   }
@@ -111,6 +112,7 @@ const TestViewComponentNgDef = ngx.ComponentDef<TestViewComponent>(
   template: _TestViewComponentView.new,
   id: 'c1160637603',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestViewComponent$debugInfo : null,
 );

@@ -56,6 +56,7 @@ const TestableAppNgDef = ngx.ComponentDef<TestableApp>(
   id: 'c807752027',
   styles: ['p[_ngcontent-%COMP%] { color: rgb(1, 2, 3); }'],
   encapsulation: ngx.ViewEncapsulation.emulated,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestableApp$debugInfo : null,
 );
@@ -87,6 +88,7 @@ const PlainAppNgDef = ngx.ComponentDef<PlainApp>(
   template: _PlainAppView.new,
   id: 'c4254901519',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PlainApp$debugInfo : null,
 );

@@ -114,6 +114,7 @@ const ChipListNgDef = ngx.ComponentDef<ChipList>(
   template: _ChipListView.new,
   id: 'c3935129594',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChipList$debugInfo : null,
 );

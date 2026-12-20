@@ -159,6 +159,11 @@ class Queries {
 
   @ContentChildren('ref')
   List<Object>? refs;
+
+  final firsts = <String?>[];
+
+  @ContentChild(Item)
+  set firstItem(Item? value) => firsts.add(value?.item);
 }
 
 @Component(
@@ -183,6 +188,98 @@ class OwnQueries {
   Queries? ofTemplate;
 }
 
+// ----- matching and projection -----
+
+final created = <String>[];
+
+@Directive(selector: '[pre^=ab]')
+class PrefixDirective {
+  PrefixDirective() {
+    created.add('prefix');
+  }
+}
+
+@Directive(selector: '[list~=b]:not([end\$=z])')
+class ListDirective {
+  ListDirective() {
+    created.add('list');
+  }
+}
+
+@Directive(selector: '[first]')
+class FirstDirective implements OnInit {
+  FirstDirective() {
+    created.add('first');
+  }
+
+  @override
+  void ngOnInit() => created.add('first init');
+}
+
+@Component(
+  selector: 'slots-comp',
+  template: '<header><ng-content select="[h]"></ng-content></header><ng-content></ng-content>',
+)
+class SlotsComp implements OnInit {
+  SlotsComp() {
+    created.add('component');
+  }
+
+  @override
+  void ngOnInit() => created.add('component init');
+}
+
+@Directive(selector: '[last]')
+class LastDirective implements OnInit {
+  LastDirective() {
+    created.add('last');
+  }
+
+  @override
+  void ngOnInit() => created.add('last init');
+}
+
+@Component(
+  selector: 'matching-comp',
+  template: '''
+<i pre="abc"></i><i pre="b"></i><i list="a b"></i><i list="b" end="xyz"></i><i list="ab"></i>
+<slots-comp last first>a<ng-container><b h>h</b><ng-container><i>i</i><u h>u</u></ng-container></ng-container></slots-comp>
+''',
+  directives: [PrefixDirective, ListDirective, FirstDirective, SlotsComp, LastDirective],
+)
+class MatchingComp {}
+
+@Component(
+  selector: 'null-urls',
+  template: '<iframe [src]="url"></iframe><a [href]="url"></a><img [src]="url"><b [innerHTML]="url"></b>',
+)
+class NullUrls {
+  String? url;
+}
+
+// ----- pipes -----
+
+@Pipe('shared')
+class SharedPipe {
+  SharedPipe() {
+    count++;
+  }
+
+  static int count = 0;
+
+  Object? transform(Object? value, [Object? other]) => '$value$other';
+}
+
+@Component(
+  selector: 'shared-pipes',
+  template: r'{{ $pipe.shared(1) }}{{ $pipe.shared(1, 2) }}<i *ngIf="show">{{ $pipe.shared(3) }}</i>',
+  directives: [NgIf],
+  pipes: [SharedPipe],
+)
+class SharedPipes {
+  bool show = true;
+}
+
 // ----- providers -----
 
 const letters = MultiToken<String>('letters');
@@ -192,8 +289,8 @@ const viewOnly = OpaqueToken<String>('viewOnly');
 @Directive(selector: '[reads-providers]')
 class ReadsProviders {
   ReadsProviders(@Optional() @letter String? one, @Optional() @letters List<String>? all,
-      @Optional() @viewOnly String? private)
-      : seen = '$one $all $private';
+      @Optional() @viewOnly String? private, @Optional() @Host() @letter String? host, @Optional() BothProvidersHost? parent)
+      : seen = '$one $all $private $host ${parent != null}';
 
   final String seen;
 }
@@ -273,12 +370,37 @@ void main() {
     f.componentInstance.show = false;
     f.detectChanges();
     expect('${queries.all}', '[own, 1, 1.1, 2]');
+    // Its first result is never in a template: it is set once, before the
+    // inputs.
+    expect(queries.firsts, [null]);
   });
 
   test('a view provider replaces the provider of the same token, and is public', () {
     final host = (TestBed.createComponent(BothProvidersHostNgDef)..detectChanges()).componentInstance;
-    expect(host.component!.view!.seen, 'b [a, b] v');
-    expect(host.content!.seen, 'b [a, b] null');
+    expect(host.component!.view!.seen, 'b [a, b] v b false');
+    expect(host.content!.seen, 'b [a, b] null b false');
+  });
+
+  test('directives are matched with the attribute operators, and created in the order of the list', () {
+    created.clear();
+    final html = outerHtmlOf((TestBed.createComponent(MatchingCompNgDef)..detectChanges()).nativeElement);
+    expect(created,
+        ['prefix', 'list', 'first', 'component', 'last', 'first init', 'component init', 'last init']);
+    expect(html, contains('<header><b h="">h</b><u h="">u</u></header>a<i>i</i>'.replaceAll('"', '"')));
+  });
+
+  test('URLs and HTML that start as null are not written', () {
+    final f = TestBed.createComponent(NullUrlsNgDef)..detectChanges();
+    expect(outerHtmlOf(f.nativeElement), allOf(isNot(contains('src')), isNot(contains('href'))));
+    f.componentInstance.url = 'javascript:1';
+    expect(f.detectChanges, throwsA(anything));
+  });
+
+  test('the expressions of a component share its pure pipes', () {
+    SharedPipe.count = 0;
+    final f = TestBed.createComponent(SharedPipesNgDef)..detectChanges();
+    expect(textContentOf(f.nativeElement), '1null123null');
+    expect(SharedPipe.count, 1);
   });
 
   test('the names of keyframes are global', () {

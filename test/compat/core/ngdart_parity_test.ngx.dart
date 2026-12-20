@@ -83,6 +83,7 @@ const ListOrderCompNgDef = ngx.ComponentDef<ListOrderComp>(
   template: _ListOrderCompView.new,
   id: 'c3373128094',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ListOrderComp$debugInfo : null,
 );
@@ -206,6 +207,7 @@ const EqualSwitchNgDef = ngx.ComponentDef<EqualSwitch>(
   template: _EqualSwitchView.new,
   id: 'c768201139',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EqualSwitch$debugInfo : null,
 );
@@ -252,6 +254,7 @@ const StreamErrorsNgDef = ngx.ComponentDef<StreamErrors>(
   template: _StreamErrorsView.new,
   id: 'c4227916641',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StreamErrors$debugInfo : null,
 );
@@ -297,6 +300,7 @@ const DetachedCompNgDef = ngx.ComponentDef<DetachedComp>(
   template: _DetachedCompView.new,
   id: 'c1853745837',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DetachedComp$debugInfo : null,
 );
@@ -327,6 +331,7 @@ const LoaderCompNgDef = ngx.ComponentDef<LoaderComp>(
   template: _LoaderCompView.new,
   id: 'c1924449504',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoaderComp$debugInfo : null,
 );

@@ -52,6 +52,7 @@ const AngularLifecycleNgDef = ngx.ComponentDef<AngularLifecycle>(
   template: _AngularLifecycleView.new,
   id: 'c1377058299',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AngularLifecycle$debugInfo : null,
 );
@@ -126,6 +127,7 @@ const NgAfterChangesInitOrderNgDef = ngx.ComponentDef<NgAfterChangesInitOrder>(
   template: _NgAfterChangesInitOrderView.new,
   id: 'c2367366269',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgAfterChangesInitOrder$debugInfo : null,
 );

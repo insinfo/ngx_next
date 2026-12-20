@@ -44,23 +44,27 @@ final class _PipesCompView extends ngx.ComponentView<PipesComp> with ngxc.ViewCr
   _PipesCompView(super.ref);
 
   late final Object _t1;
-  late final _pp2 = ngx.Pure1(ngx.instantiatePipe(_ngx0.DatePipeNgPipe, injector, this).transform);
-  Object? _b3;
-  late final Object _t6;
-  late final _pp7 = ngx.Pure2(ngx.instantiatePipe(_ngx0.DatePipeNgPipe, injector, this).transform);
-  Object? _b8;
-  late final Object _t11;
-  late final _pp12 = ngx.Pure1(ngx.instantiatePipe(_ngx0.PercentPipeNgPipe, injector, this).transform);
-  Object? _b13;
-  late final Object _t16;
-  late final _pp17 = ngx.Pure2(ngx.instantiatePipe(_ngx0.DecimalPipeNgPipe, injector, this).transform);
-  Object? _b18;
-  late final Object _t21;
-  late final _pp22 = ngx.Pure1(ngx.instantiatePipe(_ngx0.CurrencyPipeNgPipe, injector, this).transform);
-  Object? _b23;
-  late final Object _t26;
-  late final _pp27 = ngx.Pure4(ngx.instantiatePipe(_ngx0.CurrencyPipeNgPipe, injector, this).transform);
-  Object? _b28;
+  late final _sp2 = ngx.instantiatePipe(_ngx0.DatePipeNgPipe, injector, this);
+  late final _pp3 = ngx.Pure1(_sp2.transform);
+  Object? _b4;
+  late final Object _t7;
+  late final _pp8 = ngx.Pure2(_sp2.transform);
+  Object? _b9;
+  late final Object _t12;
+  late final _sp13 = ngx.instantiatePipe(_ngx0.PercentPipeNgPipe, injector, this);
+  late final _pp14 = ngx.Pure1(_sp13.transform);
+  Object? _b15;
+  late final Object _t18;
+  late final _sp19 = ngx.instantiatePipe(_ngx0.DecimalPipeNgPipe, injector, this);
+  late final _pp20 = ngx.Pure2(_sp19.transform);
+  Object? _b21;
+  late final Object _t24;
+  late final _sp25 = ngx.instantiatePipe(_ngx0.CurrencyPipeNgPipe, injector, this);
+  late final _pp26 = ngx.Pure1(_sp25.transform);
+  Object? _b27;
+  late final Object _t30;
+  late final _pp31 = ngx.Pure4(_sp25.transform);
+  Object? _b32;
 
   @override
   void createView() {
@@ -70,55 +74,55 @@ final class _PipesCompView extends ngx.ComponentView<PipesComp> with ngxc.ViewCr
     final e0 = appendElementWithAttributes(nr, host, 'i', const ['id', 'date']);
     _t1 = appendText(nr, e0, '');
     appendText(nr, host, '\n');
-    final e5 = appendElementWithAttributes(nr, host, 'i', const ['id', 'skeleton']);
-    _t6 = appendText(nr, e5, '');
+    final e6 = appendElementWithAttributes(nr, host, 'i', const ['id', 'skeleton']);
+    _t7 = appendText(nr, e6, '');
     appendText(nr, host, '\n');
-    final e10 = appendElementWithAttributes(nr, host, 'i', const ['id', 'percent']);
-    _t11 = appendText(nr, e10, '');
+    final e11 = appendElementWithAttributes(nr, host, 'i', const ['id', 'percent']);
+    _t12 = appendText(nr, e11, '');
     appendText(nr, host, '\n');
-    final e15 = appendElementWithAttributes(nr, host, 'i', const ['id', 'number']);
-    _t16 = appendText(nr, e15, '');
+    final e17 = appendElementWithAttributes(nr, host, 'i', const ['id', 'number']);
+    _t18 = appendText(nr, e17, '');
     appendText(nr, host, '\n');
-    final e20 = appendElementWithAttributes(nr, host, 'i', const ['id', 'code']);
-    _t21 = appendText(nr, e20, '');
+    final e23 = appendElementWithAttributes(nr, host, 'i', const ['id', 'code']);
+    _t24 = appendText(nr, e23, '');
     appendText(nr, host, '\n');
-    final e25 = appendElementWithAttributes(nr, host, 'i', const ['id', 'symbol']);
-    _t26 = appendText(nr, e25, '');
+    final e29 = appendElementWithAttributes(nr, host, 'i', const ['id', 'symbol']);
+    _t30 = appendText(nr, e29, '');
   }
 
   @override
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    final v4 = ngx.str(_pp2.call(ctx.day));
-    if (ngxc.bindingUpdated(_b3, v4)) {
-      r.setValue(_t1, v4);
-      _b3 = v4;
+    final v5 = ngx.str(_pp3.call(ctx.day));
+    if (ngxc.bindingUpdated(_b4, v5)) {
+      r.setValue(_t1, v5);
+      _b4 = v5;
     }
-    final v9 = ngx.str(_pp7.call(ctx.day, 'yMMMMd'));
-    if (ngxc.bindingUpdated(_b8, v9)) {
-      r.setValue(_t6, v9);
-      _b8 = v9;
+    final v10 = ngx.str(_pp8.call(ctx.day, 'yMMMMd'));
+    if (ngxc.bindingUpdated(_b9, v10)) {
+      r.setValue(_t7, v10);
+      _b9 = v10;
     }
-    final v14 = ngx.str(_pp12.call(ctx.ratio));
-    if (ngxc.bindingUpdated(_b13, v14)) {
-      r.setValue(_t11, v14);
-      _b13 = v14;
+    final v16 = ngx.str(_pp14.call(ctx.ratio));
+    if (ngxc.bindingUpdated(_b15, v16)) {
+      r.setValue(_t12, v16);
+      _b15 = v16;
     }
-    final v19 = ngx.str(_pp17.call(ctx.ratio, '1.1-2'));
-    if (ngxc.bindingUpdated(_b18, v19)) {
-      r.setValue(_t16, v19);
-      _b18 = v19;
+    final v22 = ngx.str(_pp20.call(ctx.ratio, '1.1-2'));
+    if (ngxc.bindingUpdated(_b21, v22)) {
+      r.setValue(_t18, v22);
+      _b21 = v22;
     }
-    final v24 = ngx.str(_pp22.call(ctx.price));
-    if (ngxc.bindingUpdated(_b23, v24)) {
-      r.setValue(_t21, v24);
-      _b23 = v24;
+    final v28 = ngx.str(_pp26.call(ctx.price));
+    if (ngxc.bindingUpdated(_b27, v28)) {
+      r.setValue(_t24, v28);
+      _b27 = v28;
     }
-    final v29 = ngx.str(_pp27.call(ctx.price, 'BRL', true, '1.2-2'));
-    if (ngxc.bindingUpdated(_b28, v29)) {
-      r.setValue(_t26, v29);
-      _b28 = v29;
+    final v33 = ngx.str(_pp31.call(ctx.price, 'BRL', true, '1.2-2'));
+    if (ngxc.bindingUpdated(_b32, v33)) {
+      r.setValue(_t30, v33);
+      _b32 = v33;
     }
   }
 }
@@ -131,6 +135,7 @@ const PipesCompNgDef = ngx.ComponentDef<PipesComp>(
   template: _PipesCompView.new,
   id: 'c1282021775',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PipesComp$debugInfo : null,
 );

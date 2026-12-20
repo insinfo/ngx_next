@@ -50,6 +50,7 @@ const ExampleCompNgDef = ngx.ComponentDef<ExampleComp>(
   template: _ExampleCompView.new,
   id: 'c1391875600',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ExampleComp$debugInfo : null,
 );

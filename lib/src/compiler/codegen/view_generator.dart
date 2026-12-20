@@ -727,7 +727,7 @@ class _Component {
     for (final entry in scope.directives) {
       final selector = entry.meta.selector;
       if (selector == null || selector.isEmpty) continue;
-      matcher.addSelectables(CssSelector.parse(selector), entry);
+      matcher.addSelectables(CssSelector.parse(selector, angularDart: entry.meta.isCompat), entry);
     }
     for (var i = 0; i < scope.directives.length; i++) {
       _order[scope.directives[i]] = i;
@@ -766,6 +766,10 @@ class _Component {
   /// Every query of this template: the component's view queries and the
   /// content queries of each directive instance declared in it.
   final List<_QueryDef> queries = [];
+
+  /// AngularDart: the fields of the component view with the pure pipes of the
+  /// template, by name.
+  final Map<String, String> sharedPipes = {};
 
   /// The component's view queries (active on every node of the template).
   final List<_QueryDef> viewQueries = [];
@@ -837,6 +841,15 @@ class _Component {
   /// [code] annotated with [span] (see [spanned]).
   String spannedAt(String code, ParseSourceSpan span) => spanned(code, span.start.offset, span.end.offset);
 
+  /// AngularDart: how many of the [directives] of an element come before its
+  /// [component] in `directives:`. They are created before it, and their
+  /// hooks run before its hooks.
+  int directivesBefore(
+      ScopeEntry<DirectiveMeta>? component, List<ScopeEntry<DirectiveMeta>> directives) {
+    if (!meta.isCompat || component == null || directives.any((d) => d.isHostDirective)) return 0;
+    return directives.where((d) => _order[d]! < _order[component]!).length;
+  }
+
   /// Directives matching [node], component first, then in scope order
   /// (Angular's directive matching order).
   List<ScopeEntry<DirectiveMeta>> match(t.Node node) {
@@ -844,6 +857,8 @@ class _Component {
     matcher.match(createCssSelectorFromNode(node), (_, entry) => found.add(entry));
     final list = found.toList()
       ..sort((a, b) {
+        // ngcompiler keeps the order of `directives:`.
+        if (meta.isCompat) return _order[a]! - _order[b]!;
         final ac = a.meta.isComponent ? 0 : 1;
         final bc = b.meta.isComponent ? 0 : 1;
         if (ac != bc) return ac - bc;
@@ -1398,6 +1413,22 @@ class _BranchParent extends _Parent {
   String project(String cv, int slot) => throw UnsupportedError('a block projects nothing');
 }
 
+/// AngularDart: an `<ng-container>` in the content of a child component,
+/// whose children are projected one by one (ngcompiler
+/// `_ParseContext.forContainer`).
+class _ProjectedContainerParent extends _Parent {
+  _ProjectedContainerParent(this.anchorParent, this.parentFor);
+
+  /// The place of the anchor of the container.
+  final _Parent anchorParent;
+  final _Parent Function(t.Node child) parentFor;
+
+  @override
+  String append(String node) => anchorParent.append(node);
+  @override
+  String project(String cv, int slot) => anchorParent.project(cv, slot);
+}
+
 /// Content of a child component with Shadow DOM encapsulation: attached to
 /// the component's host element, where the native `<slot>`s of its shadow
 /// root distribute it, and added to the projection slot that selects it (if
@@ -1562,7 +1593,21 @@ class _View {
   /// set before the first change detection.
   bool _isStaticQuery(_QueryRefresh r) =>
       r.query.meta.isStatic ||
-      (r.compat && !queryEntries.any((e) => e is _QViews && e.views.any((v) => v.participates(r.query))));
+      (r.compat && !_queryNestedViews(r.query));
+
+  /// Whether the results of [q] (the first one, of a single query) come from
+  /// nested views.
+  bool _queryNestedViews(_QueryDef q) {
+    for (final e in queryEntries) {
+      switch (e) {
+        case _QMatch():
+          if (q.meta.first && e.values.containsKey(q.id)) return false;
+        case _QViews():
+          if (e.views.any((v) => v.participates(q))) return true;
+      }
+    }
+    return false;
+  }
 
   Iterable<String> _queryRefresh(List<_QueryRefresh> refresh, {required bool static}) => [
         for (final r in refresh)
@@ -1602,24 +1647,28 @@ class _View {
     }
 
     host.componentHostDirectives.forEach(directive);
+    host.directives.take(host.beforeComponent).forEach(directive);
     final component = host.component;
     if (component != null && _hasPostOrderHooks(component.meta)) {
       create.line('moveHooksToEnd(${host.componentField});');
     }
-    host.directives.forEach(directive);
+    host.directives.skip(host.beforeComponent).forEach(directive);
   }
 
   void _recordCompatDestroy(_Host host) {
     if (!comp.meta.isCompat) return;
+    void directive(ScopeEntry<DirectiveMeta> d) {
+      final ref = host.directiveFields[d]?.$2;
+      if (ref != null) _compatDestroyOrder.add(ref);
+    }
+
+    host.directives.take(host.beforeComponent).forEach(directive);
     final cf = host.componentField;
     if (cf != null) {
       _compatDestroyedViews.add(cf);
       _compatDestroyOrder.add(cf);
     }
-    for (final d in host.directives) {
-      final ref = host.directiveFields[d]?.$2;
-      if (ref != null) _compatDestroyOrder.add(ref);
-    }
+    host.directives.skip(host.beforeComponent).forEach(directive);
   }
 
   int _n = 0;
@@ -2092,7 +2141,13 @@ class _View {
     final i18nRoot = _i18nStartRoot(n.i18n);
     final childParent = i18nTag?.childParent ?? (i18nRoot == null ? parent : _I18nParent(i18nRoot, -1));
     final hooksCount = _postOrderHooksCount;
-    _nodes(n.children, childParent, host.injector ?? inj);
+    if (childParent is _ProjectedContainerParent) {
+      for (final child in n.children) {
+        _node(child, childParent.parentFor(child), host.injector ?? inj);
+      }
+    } else {
+      _nodes(n.children, childParent, host.injector ?? inj);
+    }
     _postOrderHooks(host, hooksCount);
     if (i18nRoot != null) _i18nEndBlock(i18nRoot, _i18nTargetOf(parent));
     _leaveQueryNode(hostQueries);
@@ -2183,7 +2238,7 @@ class _View {
     Set<String> bindingNames = const {},
     List<t.BoundAttribute> inputs = const [],
   }) {
-    final host = _Host(component, directives, componentHostDirectives);
+    final host = _Host(component, directives, componentHostDirectives, comp.directivesBefore(component, directives));
     if (!anchorContainer) _elementStyling(host, native, staticAttrs, inputs);
     if (component == null && directives.isEmpty) {
       beforeDirectives?.call(null);
@@ -2235,12 +2290,13 @@ class _View {
           'i.registerDirectiveFactory(${d.classRef}, ${host.typeCtorSites[d]?.field ?? '${d.defRef}.factory'}, ${d.defRef});',
       ];
       String? hostInjector;
-      if (componentHostDirectives.isNotEmpty) {
+      final before = [...componentHostDirectives, ...directives.take(host.beforeComponent)];
+      if (before.isNotEmpty) {
         // Created, with their host bindings, before the component.
         hostInjector = next('_i');
         fields.add('late final ngx.NodeInjector $hostInjector;');
         register.add('$hostInjector = i;');
-        for (final d in componentHostDirectives) {
+        for (final d in before) {
           _createDirective(d, host, hostInjector, native, register.add);
         }
       }
@@ -2293,7 +2349,7 @@ class _View {
         create.line('$injector.registerDirectiveFactory(${d.classRef}, $factory, ${d.defRef});');
       }
     }
-    for (final d in directives) {
+    for (final d in directives.skip(host.beforeComponent)) {
       _createDirective(d, host, injector, native, create.line, single: single,
           embeddedTemplate: embeddedTemplate,
           containerTag: !anchorContainer ? null : (embeddedTemplate ? 'ng-template' : 'ng-container'));
@@ -2415,9 +2471,10 @@ class _View {
     }
 
     host.componentHostDirectives.forEach(directive);
+    host.directives.take(host.beforeComponent).forEach(directive);
     final c = host.component;
     if (c != null && _hasPreOrderHooks(c.meta)) update.line('${host.componentField}.ngDoCheckHooks();');
-    host.directives.forEach(directive);
+    host.directives.skip(host.beforeComponent).forEach(directive);
   }
 
   // ----- references ----------------------------------------------------------
@@ -2976,15 +3033,21 @@ class _View {
           final bound = b.type == e.BindingType.TwoWay
               ? _twoWayValue(b.value, host.injector).$1
               : _i18nBindingValue(b, host.injector ?? 'injector');
-          var code = _sanitize(b.securityContext, bound, tagName, b.name, elc);
-          if (_isImgVideoSrc(b, tagName)) code = 'ngx.imgVideoSrc($code)';
+          String sanitized(String v) {
+            final code = _sanitize(b.securityContext, v, tagName, b.name, elc);
+            return _isImgVideoSrc(b, tagName) ? 'ngx.imgVideoSrc($code)' : code;
+          }
+
+          // AngularDart sanitizes the values it writes: a binding that starts
+          // as null writes nothing.
+          final late = comp.meta.isCompat;
           // `[aria-label]` without an input is an attribute (Angular's
           // `ɵɵariaProperty`).
           binding(
-              code,
+              late ? bound : sanitized(bound),
               (v, _) => update.line(isAriaAttribute(b.name)
                   ? 'ngx.setAttributeValue(r, $elc, ${dartString(b.name)}, $v);'
-                  : 'r.setProperty($elc, ${dartString(prop)}, $v);'),
+                  : 'r.setProperty($elc, ${dartString(prop)}, ${late ? sanitized(v) : v});'),
               b.name);
         case e.BindingType.Attribute:
           final (ns, local) = splitNsName(b.name, false);
@@ -3004,12 +3067,16 @@ class _View {
                 'attr.$local');
             continue;
           }
-          var code =
-              _sanitize(b.securityContext, _i18nBindingValue(b, host.injector ?? 'injector'), tagName, b.name, elc);
-          if (_isImgVideoSrc(b, tagName)) code = 'ngx.unwrapSafeValue($code)';
+          String sanitized(String v) {
+            final code = _sanitize(b.securityContext, v, tagName, b.name, elc);
+            return _isImgVideoSrc(b, tagName) ? 'ngx.unwrapSafeValue($code)' : code;
+          }
+
+          final bound = _i18nBindingValue(b, host.injector ?? 'injector');
+          final late = comp.meta.isCompat;
           binding(
-              code,
-              (v, _) => update.line('ngx.setAttributeValue(r, $elc, ${dartString(local)}, $v'
+              late ? bound : sanitized(bound),
+              (v, _) => update.line('ngx.setAttributeValue(r, $elc, ${dartString(local)}, ${late ? sanitized(v) : v}'
                   '${ns == null ? '' : ', ${dartString(ns)}'});'),
               'attr.$local');
         // A container node has no styling: Angular ignores these bindings.
@@ -3533,7 +3600,7 @@ class _View {
       final m = SelectorMatcher<int>();
       if (selectors[i] != '*') {
         try {
-          m.addSelectables(CssSelector.parse(selectors[i]), i);
+          m.addSelectables(CssSelector.parse(selectors[i], angularDart: meta.isCompat), i);
         } on Object {
           // Reported when compiling the child component.
         }
@@ -3577,21 +3644,25 @@ class _View {
       i18n.block.postEnd.add('$cf.renderView([${slotVars.join(', ')}]);');
       return _i18nRoute(i18n.block, children, slotOf, slotsOf, slotVars, slotOfSelector(_tagLessSelector()), attachRouted);
     }
-    for (final child in children) {
-      _Parent parentOf(int slot) {
-        if (shadow) return _ShadowContentParent(native, slot < 0 ? null : slotVars[slot]);
-        return slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]);
-      }
+    _Parent parentOf(int slot) {
+      if (shadow) return _ShadowContentParent(native, slot < 0 ? null : slotVars[slot]);
+      return slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]);
+    }
 
+    _Parent parentFor(t.Node child) {
+      if (comp.meta.isCompat && child is t.Element && child.name == 'ng-container') {
+        return _ProjectedContainerParent(parentOf(wildcard), parentFor);
+      }
       final slots = [for (final (_, slot) in slotsOf(child) ?? const <(t.Node, int)>[]) slot];
-      _node(
-          child,
-          switch (slots.toSet().length) {
-            0 => parentOf(slotOf(child)),
-            1 => parentOf(slots.first),
-            _ => _BranchParent([for (final slot in slots) parentOf(slot)]),
-          },
-          inj);
+      return switch (slots.toSet().length) {
+        0 => parentOf(slotOf(child)),
+        1 => parentOf(slots.first),
+        _ => _BranchParent([for (final slot in slots) parentOf(slot)]),
+      };
+    }
+
+    for (final child in children) {
+      _node(child, parentFor(child), inj);
     }
     create.line('$cf.renderView([${slotVars.join(', ')}]);');
     return null;
@@ -4745,7 +4816,8 @@ class _View {
       for (var i = 0; i < cqs.length; i++) {
         final qm = cqs[i];
         if (qm.propertyName.startsWith('_')) continue; // NGX0003, reported with the directive
-        final q = comp.addQuery(qm, this, next('_cq'), 'Object?', hostId: id, directive: d);
+        final type = qm.isSignal ? 'Object?' : ViewGenerator.queryResultType(d.meta, qm);
+        final q = comp.addQuery(qm, this, next('_cq'), type, hostId: id, directive: d);
         final inst = host.instanceOf(d);
         fields.add('late final ngx.Query<Object?> ${q.field};');
         create.line('${q.field} = ${d.defRef}.createContentQuery!($i, $inst, _qc${q.id}, this);');
@@ -4996,12 +5068,16 @@ class _StylingSource {
 }
 
 class _Host {
-  _Host(this.component, this.directives, [this.componentHostDirectives = const []]);
+  _Host(this.component, this.directives, [this.componentHostDirectives = const [], this.beforeComponent = 0]);
   final ScopeEntry<DirectiveMeta>? component;
 
   /// The directives, each group of host directives before the directives
   /// matching the node.
   final List<ScopeEntry<DirectiveMeta>> directives;
+
+  /// How many of the first [directives] come before [component]
+  /// (AngularDart, see [_Component.directivesBefore]).
+  final int beforeComponent;
 
   /// The host directives of [component], applied before it.
   final List<ScopeEntry<DirectiveMeta>> componentHostDirectives;
@@ -5030,8 +5106,9 @@ class _Host {
     ...componentHostDirectives,
     for (final d in directives)
       if (d.isHostDirective) d,
+    for (final d in directives.take(beforeComponent)) d,
     if (component != null) component!,
-    for (final d in directives)
+    for (final d in directives.skip(beforeComponent))
       if (!d.isHostDirective) d,
   ];
 
@@ -5264,6 +5341,19 @@ class _Scope implements ExpressionScope, LocalAccessChecks, TypeChecks {
     final instance = 'ngx.instantiatePipe(${entry.defRef}, $injector, this)';
     final args = [valueCode, ...argCodes];
     final n = args.length;
+    if (angularDart && entry.meta.pure && n <= 4) {
+      // ngcompiler: the expressions of a component share its pure pipes, which
+      // belong to the component view.
+      final comp = view.comp;
+      final shared = comp.sharedPipes.putIfAbsent(name, () {
+        final p = comp.rootView.next('_sp');
+        comp.rootView.fields.add('late final $p = ngx.instantiatePipe(${entry.defRef}, injector, this);');
+        return p;
+      });
+      final pf = view.next('_pp');
+      view.fields.add("late final $pf = ngx.Pure$n(${'declaration.' * view.depth}$shared.transform);");
+      return '$pf.call(${args.join(', ')})';
+    }
     if (entry.meta.pure && n <= 4) {
       // The pipe is created with its memoizing wrapper, on first use.
       final pf = view.next('_pp');
@@ -5383,7 +5473,7 @@ class _HostBindingsCompiler {
   /// `createHostElement`).
   late final List<String> _hostTagNames = () {
     final names = [
-      for (final s in CssSelector.parse(meta.selector ?? ''))
+      for (final s in CssSelector.parse(meta.selector ?? '', angularDart: meta.isCompat))
         if (s.element case final element? when element != '*') element,
     ];
     return names.isEmpty ? [meta.isComponent ? 'ng-component' : 'ng-directive'] : names;
@@ -5509,14 +5599,17 @@ class _HostBindingsCompiler {
           }
           final prop = gen._registry.getMappedPropName(bound.name);
           _checkProperty(prop);
-          var code = _sanitize(
-              _securityContexts(parser, bound.name, false), bound.name, tr.value(bound.value));
-          if (prop == 'src') code = 'ngx.hostSrc($code, view.sanitization, hostElement)';
+          String sanitized(String v) {
+            final code = _sanitize(_securityContexts(parser, bound.name, false), bound.name, v);
+            return prop == 'src' ? 'ngx.hostSrc($code, view.sanitization, hostElement)' : code;
+          }
+
+          final code = tr.value(bound.value);
           bind(
-              code,
+              meta.isCompat ? code : sanitized(code),
               (v) => isAriaAttribute(bound.name)
                   ? 'ngx.setAttributeValue(r, hostElement, ${dartString(bound.name)}, $v);'
-                  : 'r.setProperty(hostElement, ${dartString(prop)}, $v);',
+                  : 'r.setProperty(hostElement, ${dartString(prop)}, ${meta.isCompat ? sanitized(v) : v});',
               bound.name);
         case e.BindingType.Attribute:
           final (ns, local) = splitNsName(bound.name, false);
@@ -5530,11 +5623,15 @@ class _HostBindingsCompiler {
                 'attr.$name');
             continue;
           }
-          var code = _sanitize(_securityContexts(parser, name, true), name, tr.value(bound.value));
-          if (bound.name == 'src') code = 'ngx.hostSrc($code, view.sanitization, hostElement, attribute: true)';
+          String sanitized(String v) {
+            final code = _sanitize(_securityContexts(parser, name, true), name, v);
+            return bound.name == 'src' ? 'ngx.hostSrc($code, view.sanitization, hostElement, attribute: true)' : code;
+          }
+
+          final code = tr.value(bound.value);
           bind(
-              code,
-              (v) => 'ngx.setAttributeValue(r, hostElement, ${dartString(local)}, $v'
+              meta.isCompat ? code : sanitized(code),
+              (v) => 'ngx.setAttributeValue(r, hostElement, ${dartString(local)}, ${meta.isCompat ? sanitized(v) : v}'
                   '${ns == null ? '' : ', ${dartString(ns)}'});',
               'attr.$name');
         case e.BindingType.Class when !meta.isCompat && props.any((p) => p.name == 'class'):

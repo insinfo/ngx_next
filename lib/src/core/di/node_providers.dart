@@ -59,6 +59,15 @@ final class NodeProviderRecord {
   int providerIndex = -1;
 }
 
+/// A provider of a component that `@Host()` lookups from its view find too,
+/// as they find its `viewProviders`: AngularDart's view providers of a token
+/// that is also in `providers`.
+final class HostVisibleProvider {
+  const HostVisibleProvider(this.token, this.provider);
+  final Object token;
+  final Object provider;
+}
+
 /// The resolved `viewProviders` and `providers` of the component and
 /// directives of an element (Angular's provider block of a `TNode`: the
 /// view providers first, then the providers).
@@ -132,7 +141,15 @@ final class NodeProviders {
     return -1;
   }
 
+  /// The tokens of the [HostVisibleProvider]s, if any.
+  Set<Object>? hostTokens;
+
   void _resolve(Object provider, {required bool isComponent, required bool isViewProvider}) {
+    if (provider is HostVisibleProvider) {
+      (hostTokens ??= {}).add(provider.token);
+      _resolve(provider.provider, isComponent: isComponent, isViewProvider: isViewProvider);
+      return;
+    }
     if (provider is List) {
       for (final Object? p in provider) {
         if (p != null) _resolve(p, isComponent: isComponent, isViewProvider: isViewProvider);

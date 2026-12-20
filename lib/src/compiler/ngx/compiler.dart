@@ -1231,6 +1231,7 @@ class _LibraryEmitter {
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
       if (m.viewProvidersSource != null) w.line('viewProviders: _${m.name}\$viewProviders,');
+      if (m.isCompat && !m.visibilityAll) w.line('localVisibility: true,');
       if (m.animationsSource != null) w.line('animations: ${m.animationsSource},');
       if (m.animatedSuperclass case (final library, final name)?) {
         w.line('animatedSuperclass: ${_generatedPrefixFor(library)}${name}NgDef,');

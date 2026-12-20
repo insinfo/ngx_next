@@ -87,6 +87,7 @@ const EventsCompNgDef = ngx.ComponentDef<EventsComp>(
   template: _EventsCompView.new,
   id: 'c436689589',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EventsComp$debugInfo : null,
 );
@@ -119,6 +120,7 @@ const KeyframesCompNgDef = ngx.ComponentDef<KeyframesComp>(
   id: 'c615682014',
   styles: ['@keyframes spin { to { opacity: 0 } } .a[_ngcontent-%COMP%] { animation: spin 1s }'],
   encapsulation: ngx.ViewEncapsulation.emulated,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _KeyframesComp$debugInfo : null,
 );
@@ -232,6 +234,7 @@ const DefaultsCompNgDef = ngx.ComponentDef<DefaultsComp>(
   template: _DefaultsCompView.new,
   id: 'c992811961',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DefaultsComp$debugInfo : null,
 );
@@ -359,6 +362,7 @@ const AttributesCompNgDef = ngx.ComponentDef<AttributesComp>(
   template: _AttributesCompView.new,
   id: 'c88404098',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AttributesComp$debugInfo : null,
 );
@@ -460,6 +464,7 @@ const WholeClassNgDef = ngx.ComponentDef<WholeClass>(
   template: _WholeClassView.new,
   id: 'c1042673721',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WholeClass$debugInfo : null,
 );
@@ -579,6 +584,7 @@ const ConditionalAttributesNgDef = ngx.ComponentDef<ConditionalAttributes>(
   template: _ConditionalAttributesView.new,
   id: 'c3221522991',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ConditionalAttributes$debugInfo : null,
 );
@@ -627,6 +633,9 @@ ngx.Query<Object?> _Queries$contentQueryCreate(int index, Queries instance, void
     case 3:
       final q = ngx.Query<Object>(collect);
       return q;
+    case 4:
+      final q = ngx.Query<Item>(collect);
+      return q;
   }
   throw RangeError.index(index, const <Object?>[], 'index');
 }
@@ -644,6 +653,9 @@ void _Queries$contentQueryRefresh(int index, Queries instance, ngx.Query<Object?
     case 3:
       final q = query as ngx.Query<Object>;
       if (q.refresh()) instance.refs = q.list.toList();
+    case 4:
+      final q = query as ngx.Query<Item>;
+      if (q.refresh()) instance.firstItem = q.list.firstOrNull;
   }
 }
 
@@ -664,6 +676,7 @@ List<ngx.DebugProperty> _Queries$debugProps() {
     ngx.DebugProperty('direct', (o) => (o as Queries).direct, write: (o, v) { (o as Queries).direct = ngx.typedValue(v); }),
     ngx.DebugProperty('first', (o) => (o as Queries).first, write: (o, v) { (o as Queries).first = ngx.typedValue(v); }),
     ngx.DebugProperty('refs', (o) => (o as Queries).refs, write: (o, v) { (o as Queries).refs = ngx.typedValue(v); }),
+    ngx.DebugProperty('firsts', (o) => (o as Queries).firsts),
   ];
 }
 
@@ -682,63 +695,65 @@ final class _OwnQueriesView extends ngx.ComponentView<OwnQueries> with ngxc.View
   late final ngx.Query<Object?> _cq12;
   late final ngx.Query<Object?> _cq13;
   late final Object _qn14;
-  late final ngx.NodeInjector _i16;
-  late final Item _d17;
-  Object? _b18;
-  late final ngx.NodeInjector _i21;
-  late final Item _d22;
-  Object? _b23;
-  late final ngx.NodeInjector _i27;
-  late final Item _d28;
-  Object? _b29;
-  late final ngx.TemplateRef<Object?> _tpl32;
-  late final ngx.NodeInjector _i34;
-  late final ngx.ViewContainer _vc35;
-  late final _d36 = _i34.typedDirective(_ngx0.NgIf, _tc33);
-  Object? _b37;
-  late final ngx.TemplateRef<Object?> _tpl40;
-  late final ngx.NodeInjector _i42;
-  late final ngx.ViewContainer _vc43;
-  late final _d44 = _i42.typedDirective(_ngx0.NgIf, _tc41);
-  late final Queries _d45;
+  late final ngx.Query<Object?> _cq15;
+  late final ngx.NodeInjector _i17;
+  late final Item _d18;
+  Object? _b19;
+  late final ngx.NodeInjector _i22;
+  late final Item _d23;
+  Object? _b24;
+  late final ngx.NodeInjector _i28;
+  late final Item _d29;
+  Object? _b30;
+  late final ngx.TemplateRef<Object?> _tpl33;
+  late final ngx.NodeInjector _i35;
+  late final ngx.ViewContainer _vc36;
+  late final _d37 = _i35.typedDirective(_ngx0.NgIf, _tc34);
+  Object? _b38;
+  late final ngx.TemplateRef<Object?> _tpl41;
+  late final ngx.NodeInjector _i43;
+  late final ngx.ViewContainer _vc44;
+  late final _d45 = _i43.typedDirective(_ngx0.NgIf, _tc42);
+  late final Queries _d46;
   late final Queries _r3;
-  Object? _b46;
-  late final ngx.Query<Object?> _cq48;
+  Object? _b47;
   late final ngx.Query<Object?> _cq49;
   late final ngx.Query<Object?> _cq50;
   late final ngx.Query<Object?> _cq51;
-  late final _tc33 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
-  late final _tc41 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  late final ngx.Query<Object?> _cq52;
+  late final ngx.Query<Object?> _cq53;
+  late final _tc34 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  late final _tc42 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
   void _qc0(List<Object?> out) {
     out.add(_d7);
-    out.add(_d45);
+    out.add(_d46);
   }
   void _qc1(List<Object?> out) {
-    out.add(_d45);
+    out.add(_d46);
   }
   void _qc2(List<Object?> out) {
     out.add(_d6);
-    out.add(_d17);
-    out.add(_d22);
-    out.add(_d28);
-    for (final v in _tpl32.attachedViews) {
+    out.add(_d18);
+    out.add(_d23);
+    out.add(_d29);
+    for (final v in _tpl33.attachedViews) {
       if (v is _OwnQueriesTemplate0) v._qc2(out);
     }
   }
   void _qc3(List<Object?> out) {
     out.add(_d6);
-    out.add(_d17);
-    out.add(_d28);
-    for (final v in _tpl32.attachedViews) {
+    out.add(_d18);
+    out.add(_d29);
+    for (final v in _tpl33.attachedViews) {
       if (v is _OwnQueriesTemplate0) v._qc3(out);
     }
   }
   void _qc4(List<Object?> out) {
     out.add(_d6);
-    out.add(_d17);
-    out.add(_d22);
-    out.add(_d28);
-    for (final v in _tpl32.attachedViews) {
+    out.add(_d18);
+    out.add(_d23);
+    out.add(_d29);
+    for (final v in _tpl33.attachedViews) {
       if (v is _OwnQueriesTemplate0) v._qc4(out);
     }
   }
@@ -746,6 +761,13 @@ final class _OwnQueriesView extends ngx.ComponentView<OwnQueries> with ngxc.View
     out.add(ngx.ElementRef<Object>(_qn14));
   }
   void _qc6(List<Object?> out) {
+    out.add(_d6);
+    out.add(_d18);
+    out.add(_d23);
+    out.add(_d29);
+    for (final v in _tpl33.attachedViews) {
+      if (v is _OwnQueriesTemplate0) v._qc6(out);
+    }
   }
   void _qc7(List<Object?> out) {
   }
@@ -753,11 +775,14 @@ final class _OwnQueriesView extends ngx.ComponentView<OwnQueries> with ngxc.View
   }
   void _qc9(List<Object?> out) {
   }
+  void _qc10(List<Object?> out) {
+  }
+  void _qc11(List<Object?> out) {
+  }
   @override
   void refreshContentQueries() {
     QueriesNgDef.refreshContentQuery!(0, _d7, _cq10);
     QueriesNgDef.refreshContentQuery!(1, _d7, _cq11);
-    QueriesNgDef.refreshContentQuery!(2, _d7, _cq12);
   }
 
   @override
@@ -786,68 +811,76 @@ final class _OwnQueriesView extends ngx.ComponentView<OwnQueries> with ngxc.View
     _cq13 = QueriesNgDef.createContentQuery!(3, _d7, _qc5, this);
     addCleanup(_cq13.destroy);
     _qn14 = e4;
-    final e15 = appendElementWithAttributes(nr, e4, 'b', const ['item', '1']);
-    _i16 = ngx.NodeInjector(_i5, e15, renderer: r, view: this)..attributes = const {'item': '1'};
-    _i16.localDirectiveTokens = const <Object>{Item};
-    _i16.registerDirectiveFactory(Item, ItemNgDef.factory, ItemNgDef);
-    _d17 = _i16.directive<Item>(Item);
-    final e20 = appendElementWithAttributes(nr, e15, 'i', const ['item', '1.1']);
-    _i21 = ngx.NodeInjector(_i16, e20, renderer: r, view: this)..attributes = const {'item': '1.1'};
-    _i21.localDirectiveTokens = const <Object>{Item};
-    _i21.registerDirectiveFactory(Item, ItemNgDef.factory, ItemNgDef);
-    _d22 = _i21.directive<Item>(Item);
+    _cq15 = QueriesNgDef.createContentQuery!(4, _d7, _qc6, this);
+    addCleanup(_cq15.destroy);
+    final e16 = appendElementWithAttributes(nr, e4, 'b', const ['item', '1']);
+    _i17 = ngx.NodeInjector(_i5, e16, renderer: r, view: this)..attributes = const {'item': '1'};
+    _i17.localDirectiveTokens = const <Object>{Item};
+    _i17.registerDirectiveFactory(Item, ItemNgDef.factory, ItemNgDef);
+    _d18 = _i17.directive<Item>(Item);
+    final e21 = appendElementWithAttributes(nr, e16, 'i', const ['item', '1.1']);
+    _i22 = ngx.NodeInjector(_i17, e21, renderer: r, view: this)..attributes = const {'item': '1.1'};
+    _i22.localDirectiveTokens = const <Object>{Item};
+    _i22.registerDirectiveFactory(Item, ItemNgDef.factory, ItemNgDef);
+    _d23 = _i22.directive<Item>(Item);
     appendText(nr, e4, ' ');
-    final e25 = appendElement(nr, e4, 'span');
-    final e26 = appendElementWithAttributes(nr, e25, 'b', const ['item', '2']);
-    _i27 = ngx.NodeInjector(_i5, e26, renderer: r, view: this)..attributes = const {'item': '2'};
-    _i27.localDirectiveTokens = const <Object>{Item};
-    _i27.registerDirectiveFactory(Item, ItemNgDef.factory, ItemNgDef);
-    _d28 = _i27.directive<Item>(Item);
+    final e26 = appendElement(nr, e4, 'span');
+    final e27 = appendElementWithAttributes(nr, e26, 'b', const ['item', '2']);
+    _i28 = ngx.NodeInjector(_i5, e27, renderer: r, view: this)..attributes = const {'item': '2'};
+    _i28.localDirectiveTokens = const <Object>{Item};
+    _i28.registerDirectiveFactory(Item, ItemNgDef.factory, ItemNgDef);
+    _d29 = _i28.directive<Item>(Item);
     appendText(nr, e4, ' ');
-    final a31 = nr.createComment('');
-    nr.appendChild(e4, a31);
-    _i34 = ngx.NodeInjector(_i5, a31, renderer: r, view: this);
-    addContainer(_vc35 = ngx.ViewContainer(this, a31));
-    _i34.viewContainer = _vc35;
-    _tpl32 = ngx.TemplateRef<Object?>(this, (c) => _OwnQueriesTemplate0(this, c), elementRef: ngx.ElementRef(a31), injector: _i34);
-    _i34.templateRef = _tpl32;
-    _tpl32.declarationContainer = _i34.viewContainer;
-    _i34.registerDirectiveFactory(_ngx0.NgIf, _tc33, _ngx0.NgIfNgDef);
-    _d36;
-    final a39 = nr.createComment('');
-    nr.appendChild(host, a39);
-    _i42 = ngx.NodeInjector(injector, a39, renderer: r, view: this)..attributes = const {'queries': ''};
-    addContainer(_vc43 = ngx.ViewContainer(this, a39));
-    _i42.viewContainer = _vc43;
-    _tpl40 = ngx.TemplateRef<Object?>(this, (c) => _OwnQueriesTemplate1(this, c), elementRef: ngx.ElementRef(a39), injector: _i42);
-    _i42.templateRef = _tpl40;
-    _tpl40.declarationContainer = _i42.viewContainer;
-    _i42.localDirectiveTokens = const <Object>{Queries};
-    _i42.registerDirectiveFactory(_ngx0.NgIf, _tc41, _ngx0.NgIfNgDef);
-    _i42.registerDirectiveFactory(Queries, QueriesNgDef.factory, QueriesNgDef);
-    _d44;
-    _d45 = _i42.directive<Queries>(Queries);
-    _r3 = _d45;
-    _cq48 = QueriesNgDef.createContentQuery!(0, _d45, _qc6, this);
-    addCleanup(_cq48.destroy);
-    _cq49 = QueriesNgDef.createContentQuery!(1, _d45, _qc7, this);
+    final a32 = nr.createComment('');
+    nr.appendChild(e4, a32);
+    _i35 = ngx.NodeInjector(_i5, a32, renderer: r, view: this);
+    addContainer(_vc36 = ngx.ViewContainer(this, a32));
+    _i35.viewContainer = _vc36;
+    _tpl33 = ngx.TemplateRef<Object?>(this, (c) => _OwnQueriesTemplate0(this, c), elementRef: ngx.ElementRef(a32), injector: _i35);
+    _i35.templateRef = _tpl33;
+    _tpl33.declarationContainer = _i35.viewContainer;
+    _i35.registerDirectiveFactory(_ngx0.NgIf, _tc34, _ngx0.NgIfNgDef);
+    _d37;
+    final a40 = nr.createComment('');
+    nr.appendChild(host, a40);
+    _i43 = ngx.NodeInjector(injector, a40, renderer: r, view: this)..attributes = const {'queries': ''};
+    addContainer(_vc44 = ngx.ViewContainer(this, a40));
+    _i43.viewContainer = _vc44;
+    _tpl41 = ngx.TemplateRef<Object?>(this, (c) => _OwnQueriesTemplate1(this, c), elementRef: ngx.ElementRef(a40), injector: _i43);
+    _i43.templateRef = _tpl41;
+    _tpl41.declarationContainer = _i43.viewContainer;
+    _i43.localDirectiveTokens = const <Object>{Queries};
+    _i43.registerDirectiveFactory(_ngx0.NgIf, _tc42, _ngx0.NgIfNgDef);
+    _i43.registerDirectiveFactory(Queries, QueriesNgDef.factory, QueriesNgDef);
+    _d45;
+    _d46 = _i43.directive<Queries>(Queries);
+    _r3 = _d46;
+    _cq49 = QueriesNgDef.createContentQuery!(0, _d46, _qc7, this);
     addCleanup(_cq49.destroy);
-    _cq50 = QueriesNgDef.createContentQuery!(2, _d45, _qc8, this);
+    _cq50 = QueriesNgDef.createContentQuery!(1, _d46, _qc8, this);
     addCleanup(_cq50.destroy);
-    _cq51 = QueriesNgDef.createContentQuery!(3, _d45, _qc9, this);
+    _cq51 = QueriesNgDef.createContentQuery!(2, _d46, _qc9, this);
     addCleanup(_cq51.destroy);
-    _tpl32.queries = [_cq10, _cq11, _cq12];
+    _cq52 = QueriesNgDef.createContentQuery!(3, _d46, _qc10, this);
+    addCleanup(_cq52.destroy);
+    _cq53 = QueriesNgDef.createContentQuery!(4, _d46, _qc11, this);
+    addCleanup(_cq53.destroy);
+    _tpl33.queries = [_cq10, _cq11, _cq12, _cq15];
     _vq0.setDirty();
     _vq1.setDirty();
     _cq10.setDirty();
     _cq11.setDirty();
     _cq12.setDirty();
     _cq13.setDirty();
+    _cq15.setDirty();
+    QueriesNgDef.refreshContentQuery!(2, _d7, _cq12);
     QueriesNgDef.refreshContentQuery!(3, _d7, _cq13);
-    QueriesNgDef.refreshContentQuery!(0, _d45, _cq48);
-    QueriesNgDef.refreshContentQuery!(1, _d45, _cq49);
-    QueriesNgDef.refreshContentQuery!(2, _d45, _cq50);
-    QueriesNgDef.refreshContentQuery!(3, _d45, _cq51);
+    QueriesNgDef.refreshContentQuery!(4, _d7, _cq15);
+    QueriesNgDef.refreshContentQuery!(0, _d46, _cq49);
+    QueriesNgDef.refreshContentQuery!(1, _d46, _cq50);
+    QueriesNgDef.refreshContentQuery!(2, _d46, _cq51);
+    QueriesNgDef.refreshContentQuery!(3, _d46, _cq52);
+    QueriesNgDef.refreshContentQuery!(4, _d46, _cq53);
     if (_vq0.refresh()) ctx.queries = _vq0.list.firstOrNull;
     if (_vq1.refresh()) ctx.ofTemplate = _vq1.list.firstOrNull;
   }
@@ -866,55 +899,55 @@ final class _OwnQueriesView extends ngx.ComponentView<OwnQueries> with ngxc.View
       }
       _b8 = v9;
     }
-    final v19 = '1';
-    if (ngxc.bindingUpdated(_b18, v19)) {
-      final cv19 = ngx.setActiveConsumer(null);
+    final v20 = '1';
+    if (ngxc.bindingUpdated(_b19, v20)) {
+      final cv20 = ngx.setActiveConsumer(null);
       try {
-        _d17.item = v19;
+        _d18.item = v20;
       } finally {
-        ngx.setActiveConsumer(cv19);
+        ngx.setActiveConsumer(cv20);
       }
-      _b18 = v19;
+      _b19 = v20;
     }
-    final v24 = '1.1';
-    if (ngxc.bindingUpdated(_b23, v24)) {
-      final cv24 = ngx.setActiveConsumer(null);
+    final v25 = '1.1';
+    if (ngxc.bindingUpdated(_b24, v25)) {
+      final cv25 = ngx.setActiveConsumer(null);
       try {
-        _d22.item = v24;
+        _d23.item = v25;
       } finally {
-        ngx.setActiveConsumer(cv24);
+        ngx.setActiveConsumer(cv25);
       }
-      _b23 = v24;
+      _b24 = v25;
     }
-    final v30 = '2';
-    if (ngxc.bindingUpdated(_b29, v30)) {
-      final cv30 = ngx.setActiveConsumer(null);
+    final v31 = '2';
+    if (ngxc.bindingUpdated(_b30, v31)) {
+      final cv31 = ngx.setActiveConsumer(null);
       try {
-        _d28.item = v30;
+        _d29.item = v31;
       } finally {
-        ngx.setActiveConsumer(cv30);
+        ngx.setActiveConsumer(cv31);
       }
-      _b29 = v30;
+      _b30 = v31;
     }
-    final v38 = ctx.show;
-    if (ngxc.bindingUpdated(_b37, v38)) {
-      final cv38 = ngx.setActiveConsumer(null);
+    final v39 = ctx.show;
+    if (ngxc.bindingUpdated(_b38, v39)) {
+      final cv39 = ngx.setActiveConsumer(null);
       try {
-        _d36.ngIf = v38;
+        _d37.ngIf = v39;
       } finally {
-        ngx.setActiveConsumer(cv38);
+        ngx.setActiveConsumer(cv39);
       }
-      _b37 = v38;
+      _b38 = v39;
     }
-    final v47 = ctx.show;
-    if (ngxc.bindingUpdated(_b46, v47)) {
-      final cv47 = ngx.setActiveConsumer(null);
+    final v48 = ctx.show;
+    if (ngxc.bindingUpdated(_b47, v48)) {
+      final cv48 = ngx.setActiveConsumer(null);
       try {
-        _d44.ngIf = v47;
+        _d45.ngIf = v48;
       } finally {
-        ngx.setActiveConsumer(cv47);
+        ngx.setActiveConsumer(cv48);
       }
-      _b46 = v47;
+      _b47 = v48;
     }
   }
 }
@@ -924,7 +957,7 @@ final class _OwnQueriesTemplate0 extends ngx.TemplateView<_OwnQueriesView, Objec
 
   OwnQueries get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i34;
+  ngx.Injector get declarationInjector => declaration._i35;
   late final ngx.NodeInjector _i1;
   late final Item _d2;
   Object? _b3;
@@ -935,6 +968,9 @@ final class _OwnQueriesTemplate0 extends ngx.TemplateView<_OwnQueriesView, Objec
     out.add(_d2);
   }
   void _qc4(List<Object?> out) {
+    out.add(_d2);
+  }
+  void _qc6(List<Object?> out) {
     out.add(_d2);
   }
 
@@ -951,6 +987,7 @@ final class _OwnQueriesTemplate0 extends ngx.TemplateView<_OwnQueriesView, Objec
     declaration._cq10.setDirty();
     declaration._cq11.setDirty();
     declaration._cq12.setDirty();
+    declaration._cq15.setDirty();
   }
 
   @override
@@ -975,7 +1012,7 @@ final class _OwnQueriesTemplate1 extends ngx.TemplateView<_OwnQueriesView, Objec
 
   OwnQueries get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i42;
+  ngx.Injector get declarationInjector => declaration._i43;
   late final ngx.NodeInjector _i1;
   late final Item _d2;
   Object? _b3;
@@ -1017,10 +1054,11 @@ const OwnQueriesNgDef = ngx.ComponentDef<OwnQueries>(
   template: _OwnQueriesView.new,
   id: 'c3149853004',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OwnQueries$debugInfo : null,
 );
-const _OwnQueries$debugInfo = ngx.ClassDebugInfo(className: 'OwnQueries', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 176, properties: _OwnQueries$debugProps);
+const _OwnQueries$debugInfo = ngx.ClassDebugInfo(className: 'OwnQueries', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 181, properties: _OwnQueries$debugProps);
 List<ngx.DebugProperty> _OwnQueries$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as OwnQueries).show, write: (o, v) { (o as OwnQueries).show = ngx.typedValue(v); }),
@@ -1029,14 +1067,375 @@ List<ngx.DebugProperty> _OwnQueries$debugProps() {
   ];
 }
 
-ReadsProviders _ReadsProviders$factory() => (() => ReadsProviders(ngxc.multiValue(letter, ngx.inject(letter, optional: true)), ngxc.multiValue(letters, ngx.inject(letters, optional: true)), ngxc.multiValue(viewOnly, ngx.inject(viewOnly, optional: true))))();
+PrefixDirective _PrefixDirective$factory() => (() => PrefixDirective())();
+const PrefixDirectiveNgDef = ngx.DirectiveDef<PrefixDirective>(
+  type: PrefixDirective,
+  selector: '[pre^=ab]',
+  factory: _PrefixDirective$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _PrefixDirective$debugInfo : null,
+);
+const _PrefixDirective$debugInfo = ngx.ClassDebugInfo(className: 'PrefixDirective', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 196, properties: _PrefixDirective$debugProps);
+List<ngx.DebugProperty> _PrefixDirective$debugProps() {
+  return [
+  ];
+}
+
+ListDirective _ListDirective$factory() => (() => ListDirective())();
+const ListDirectiveNgDef = ngx.DirectiveDef<ListDirective>(
+  type: ListDirective,
+  selector: '[list~=b]:not([end\$=z])',
+  factory: _ListDirective$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _ListDirective$debugInfo : null,
+);
+const _ListDirective$debugInfo = ngx.ClassDebugInfo(className: 'ListDirective', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 203, properties: _ListDirective$debugProps);
+List<ngx.DebugProperty> _ListDirective$debugProps() {
+  return [
+  ];
+}
+
+FirstDirective _FirstDirective$factory() => (() => FirstDirective())();
+const FirstDirectiveNgDef = ngx.DirectiveDef<FirstDirective>(
+  type: FirstDirective,
+  selector: '[first]',
+  factory: _FirstDirective$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _FirstDirective$debugInfo : null,
+);
+const _FirstDirective$debugInfo = ngx.ClassDebugInfo(className: 'FirstDirective', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 210, properties: _FirstDirective$debugProps);
+List<ngx.DebugProperty> _FirstDirective$debugProps() {
+  return [
+  ];
+}
+
+final class _SlotsCompView extends ngx.ComponentView<SlotsComp> with ngxc.ViewCrashDetection {
+  _SlotsCompView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'header');
+    this.project(e0, 0);
+    this.project(host, 1);
+  }
+}
+
+SlotsComp _SlotsComp$factory() => (() => SlotsComp())();
+const SlotsCompNgDef = ngx.ComponentDef<SlotsComp>(
+  type: SlotsComp,
+  selector: 'slots-comp',
+  factory: _SlotsComp$factory,
+  template: _SlotsCompView.new,
+  id: 'c3631131503',
+  ngContentSelectors: ['[h]', '*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _SlotsComp$debugInfo : null,
+);
+const _SlotsComp$debugInfo = ngx.ClassDebugInfo(className: 'SlotsComp', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 223, properties: _SlotsComp$debugProps);
+List<ngx.DebugProperty> _SlotsComp$debugProps() {
+  return [
+  ];
+}
+
+LastDirective _LastDirective$factory() => (() => LastDirective())();
+const LastDirectiveNgDef = ngx.DirectiveDef<LastDirective>(
+  type: LastDirective,
+  selector: '[last]',
+  factory: _LastDirective$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _LastDirective$debugInfo : null,
+);
+const _LastDirective$debugInfo = ngx.ClassDebugInfo(className: 'LastDirective', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 233, properties: _LastDirective$debugProps);
+List<ngx.DebugProperty> _LastDirective$debugProps() {
+  return [
+  ];
+}
+
+final class _MatchingCompView extends ngx.ComponentView<MatchingComp> with ngxc.ViewCrashDetection {
+  _MatchingCompView(super.ref);
+
+  late final ngx.NodeInjector _i1;
+  late final PrefixDirective _d2;
+  late final ngx.NodeInjector _i5;
+  late final ListDirective _d6;
+  late final ngx.ComponentRef<SlotsComp> _cmp10;
+  late final ngx.NodeInjector _i11;
+  late final FirstDirective _d12;
+  late final ngx.DirectiveRef<FirstDirective> _dr13;
+  late final LastDirective _d14;
+  late final ngx.DirectiveRef<LastDirective> _dr15;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElementWithAttributes(nr, host, 'i', const ['pre', 'abc']);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'pre': 'abc'};
+    _i1.localDirectiveTokens = const <Object>{PrefixDirective};
+    _i1.registerDirectiveFactory(PrefixDirective, PrefixDirectiveNgDef.factory, PrefixDirectiveNgDef);
+    _d2 = _i1.directive<PrefixDirective>(PrefixDirective);
+    final e3 = appendElementWithAttributes(nr, host, 'i', const ['pre', 'b']);
+    final e4 = appendElementWithAttributes(nr, host, 'i', const ['list', 'a b']);
+    _i5 = ngx.NodeInjector(injector, e4, renderer: r, view: this)..attributes = const {'list': 'a b'};
+    _i5.localDirectiveTokens = const <Object>{ListDirective};
+    _i5.registerDirectiveFactory(ListDirective, ListDirectiveNgDef.factory, ListDirectiveNgDef);
+    _d6 = _i5.directive<ListDirective>(ListDirective);
+    final e7 = appendElementWithAttributes(nr, host, 'i', const ['list', 'b', 'end', 'xyz']);
+    final e8 = appendElementWithAttributes(nr, host, 'i', const ['list', 'ab']);
+    final e9 = appendElementWithAttributes(nr, host, 'slots-comp', const ['last', '', 'first', '']);
+    _cmp10 = createChildComponent(SlotsCompNgDef, e9, injector, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{SlotsComp, FirstDirective, LastDirective}; i.registerDirectiveFactory(FirstDirective, FirstDirectiveNgDef.factory, FirstDirectiveNgDef); i.registerDirectiveFactory(LastDirective, LastDirectiveNgDef.factory, LastDirectiveNgDef); _i11 = i; _d12 = _i11.directive<FirstDirective>(FirstDirective); _dr13 = addDirectiveRef(_d12, e9, FirstDirectiveNgDef); }, attributes: const {'last': '', 'first': ''});
+    _d14 = _i11.directive<LastDirective>(LastDirective);
+    _dr15 = addDirectiveRef(_d14, e9, LastDirectiveNgDef);
+    final s16 = <Object>[];
+    final s17 = <Object>[];
+    s17.add(appendText(nr, null, 'a'));
+    final a18 = nr.createComment('');
+    final e19 = appendElementWithAttributes(nr, null, 'b', const ['h', '']);
+    s16.add(e19);
+    appendText(nr, e19, 'h');
+    final a20 = nr.createComment('');
+    final e21 = appendElement(nr, null, 'i');
+    s17.add(e21);
+    appendText(nr, e21, 'i');
+    final e22 = appendElementWithAttributes(nr, null, 'u', const ['h', '']);
+    s16.add(e22);
+    appendText(nr, e22, 'u');
+    s17.add(a20);
+    s17.add(a18);
+    _cmp10.renderView([s16, s17]);
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      destroyContainers();
+      _cmp10.componentView.destroyInternal();
+      _dr13.destroy();
+      _cmp10.destroy();
+      _dr15.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    _dr13.ngDoCheckHooks();
+    _cmp10.ngDoCheckHooks();
+    _dr15.ngDoCheckHooks();
+  }
+}
+
+MatchingComp _MatchingComp$factory() => (() => MatchingComp())();
+const MatchingCompNgDef = ngx.ComponentDef<MatchingComp>(
+  type: MatchingComp,
+  selector: 'matching-comp',
+  factory: _MatchingComp$factory,
+  template: _MatchingCompView.new,
+  id: 'c2712965377',
+  encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _MatchingComp$debugInfo : null,
+);
+const _MatchingComp$debugInfo = ngx.ClassDebugInfo(className: 'MatchingComp', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 250, properties: _MatchingComp$debugProps);
+List<ngx.DebugProperty> _MatchingComp$debugProps() {
+  return [
+  ];
+}
+
+final class _NullUrlsView extends ngx.ComponentView<NullUrls> with ngxc.ViewCrashDetection {
+  _NullUrlsView(super.ref);
+
+  late final Object _e1;
+  Object? _b2;
+  late final Object _e5;
+  Object? _b6;
+  late final Object _e9;
+  Object? _b10;
+  late final Object _e13;
+  Object? _b14;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'iframe');
+    _e1 = e0;
+    final e4 = appendElement(nr, host, 'a');
+    _e5 = e4;
+    final e8 = appendElement(nr, host, 'img');
+    _e9 = e8;
+    final e12 = appendElement(nr, host, 'b');
+    _e13 = e12;
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v3 = ctx.url;
+    if (ngxc.bindingUpdated(_b2, v3)) {
+      r.setProperty(_e1, 'src', ngx.sanitizeResourceUrl(v3, sanitization));
+      _b2 = v3;
+    }
+    final v7 = ctx.url;
+    if (ngxc.bindingUpdated(_b6, v7)) {
+      r.setProperty(_e5, 'href', ngx.sanitizeUrl(v7, sanitization));
+      _b6 = v7;
+    }
+    final v11 = ctx.url;
+    if (ngxc.bindingUpdated(_b10, v11)) {
+      r.setProperty(_e9, 'src', ngx.imgVideoSrc(v11));
+      _b10 = v11;
+    }
+    final v15 = ctx.url;
+    if (ngxc.bindingUpdated(_b14, v15)) {
+      r.setProperty(_e13, 'innerHTML', ngx.sanitizeHtml(v15, sanitization));
+      _b14 = v15;
+    }
+  }
+}
+
+NullUrls _NullUrls$factory() => (() => NullUrls())();
+const NullUrlsNgDef = ngx.ComponentDef<NullUrls>(
+  type: NullUrls,
+  selector: 'null-urls',
+  factory: _NullUrls$factory,
+  template: _NullUrlsView.new,
+  id: 'c2227591487',
+  encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _NullUrls$debugInfo : null,
+);
+const _NullUrls$debugInfo = ngx.ClassDebugInfo(className: 'NullUrls', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 256, properties: _NullUrls$debugProps);
+List<ngx.DebugProperty> _NullUrls$debugProps() {
+  return [
+    ngx.DebugProperty('url', (o) => (o as NullUrls).url, write: (o, v) { (o as NullUrls).url = ngx.typedValue(v); }),
+  ];
+}
+
+final class _SharedPipesView extends ngx.ComponentView<SharedPipes> with ngxc.ViewCrashDetection {
+  _SharedPipesView(super.ref);
+
+  late final Object _t0;
+  late final _sp1 = ngx.instantiatePipe(SharedPipeNgPipe, injector, this);
+  late final _pp2 = ngx.Pure1(_sp1.transform);
+  late final _pp3 = ngx.Pure2(_sp1.transform);
+  Object? _b4;
+  late final ngx.TemplateRef<Object?> _tpl7;
+  late final ngx.NodeInjector _i9;
+  late final ngx.ViewContainer _vc10;
+  late final _d11 = _i9.typedDirective(_ngx0.NgIf, _tc8);
+  Object? _b12;
+  late final _tc8 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _t0 = appendText(nr, host, '');
+    final a6 = nr.createComment('');
+    nr.appendChild(host, a6);
+    _i9 = ngx.NodeInjector(injector, a6, renderer: r, view: this);
+    addContainer(_vc10 = ngx.ViewContainer(this, a6));
+    _i9.viewContainer = _vc10;
+    _tpl7 = ngx.TemplateRef<Object?>(this, (c) => _SharedPipesTemplate0(this, c), elementRef: ngx.ElementRef(a6), injector: _i9);
+    _i9.templateRef = _tpl7;
+    _tpl7.declarationContainer = _i9.viewContainer;
+    _i9.registerDirectiveFactory(_ngx0.NgIf, _tc8, _ngx0.NgIfNgDef);
+    _d11;
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v5 = '${ngx.str(_pp2.call(1))}${ngx.str(_pp3.call(1, 2))}';
+    if (ngxc.bindingUpdated(_b4, v5)) {
+      r.setValue(_t0, v5);
+      _b4 = v5;
+    }
+    final v13 = ctx.show;
+    if (ngxc.bindingUpdated(_b12, v13)) {
+      final cv13 = ngx.setActiveConsumer(null);
+      try {
+        _d11.ngIf = v13;
+      } finally {
+        ngx.setActiveConsumer(cv13);
+      }
+      _b12 = v13;
+    }
+  }
+}
+
+final class _SharedPipesTemplate0 extends ngx.TemplateView<_SharedPipesView, Object?> with ngxc.ViewCrashDetection {
+  _SharedPipesTemplate0(super.declaration, super.context);
+
+  SharedPipes get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i9;
+  late final Object _t1;
+  late final _pp2 = ngx.Pure1(declaration._sp1.transform);
+  Object? _b3;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, null, 'i');
+    root(e0);
+    _t1 = appendText(nr, e0, '');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v4 = ngx.str(_pp2.call(3));
+    if (ngxc.bindingUpdated(_b3, v4)) {
+      r.setValue(_t1, v4);
+      _b3 = v4;
+    }
+  }
+}
+
+SharedPipes _SharedPipes$factory() => (() => SharedPipes())();
+const SharedPipesNgDef = ngx.ComponentDef<SharedPipes>(
+  type: SharedPipes,
+  selector: 'shared-pipes',
+  factory: _SharedPipes$factory,
+  template: _SharedPipesView.new,
+  id: 'c1393451725',
+  encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _SharedPipes$debugInfo : null,
+);
+const _SharedPipes$debugInfo = ngx.ClassDebugInfo(className: 'SharedPipes', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 279, properties: _SharedPipes$debugProps);
+List<ngx.DebugProperty> _SharedPipes$debugProps() {
+  return [
+    ngx.DebugProperty('show', (o) => (o as SharedPipes).show, write: (o, v) { (o as SharedPipes).show = ngx.typedValue(v); }),
+  ];
+}
+
+ReadsProviders _ReadsProviders$factory() => (() => ReadsProviders(ngxc.multiValue(letter, ngx.inject(letter, optional: true)), ngxc.multiValue(letters, ngx.inject(letters, optional: true)), ngxc.multiValue(viewOnly, ngx.inject(viewOnly, optional: true)), ngxc.multiValue(letter, ngx.inject(letter, optional: true, host: true)), ngx.inject(BothProvidersHost, optional: true)))();
 const ReadsProvidersNgDef = ngx.DirectiveDef<ReadsProviders>(
   type: ReadsProviders,
   selector: '[reads-providers]',
   factory: _ReadsProviders$factory,
   debugInfo: ngx.ngDevModeEnabled ? _ReadsProviders$debugInfo : null,
 );
-const _ReadsProviders$debugInfo = ngx.ClassDebugInfo(className: 'ReadsProviders', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 193, properties: _ReadsProviders$debugProps);
+const _ReadsProviders$debugInfo = ngx.ClassDebugInfo(className: 'ReadsProviders', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 290, properties: _ReadsProviders$debugProps);
 List<ngx.DebugProperty> _ReadsProviders$debugProps() {
   return [
     ngx.DebugProperty('seen', (o) => (o as ReadsProviders).seen),
@@ -1082,10 +1481,11 @@ const BothProvidersNgDef = ngx.ComponentDef<BothProviders>(
   encapsulation: ngx.ViewEncapsulation.none,
   providers: _BothProviders$providers,
   viewProviders: _BothProviders$viewProviders,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BothProviders$debugInfo : null,
 );
-const _BothProviders$debugInfo = ngx.ClassDebugInfo(className: 'BothProviders', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 212, properties: _BothProviders$debugProps);
+const _BothProviders$debugInfo = ngx.ClassDebugInfo(className: 'BothProviders', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 309, properties: _BothProviders$debugProps);
 List<ngx.DebugProperty> _BothProviders$debugProps() {
   return [
     ngx.DebugProperty('view', (o) => (o as BothProviders).view, write: (o, v) { (o as BothProviders).view = ngx.typedValue(v); }),
@@ -1169,16 +1569,20 @@ const BothProvidersHostNgDef = ngx.ComponentDef<BothProvidersHost>(
   template: _BothProvidersHostView.new,
   id: 'c1852566543',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BothProvidersHost$debugInfo : null,
 );
-const _BothProvidersHost$debugInfo = ngx.ClassDebugInfo(className: 'BothProvidersHost', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 222, properties: _BothProvidersHost$debugProps);
+const _BothProvidersHost$debugInfo = ngx.ClassDebugInfo(className: 'BothProvidersHost', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 319, properties: _BothProvidersHost$debugProps);
 List<ngx.DebugProperty> _BothProvidersHost$debugProps() {
   return [
     ngx.DebugProperty('component', (o) => (o as BothProvidersHost).component, write: (o, v) { (o as BothProvidersHost).component = ngx.typedValue(v); }),
     ngx.DebugProperty('content', (o) => (o as BothProvidersHost).content, write: (o, v) { (o as BothProvidersHost).content = ngx.typedValue(v); }),
   ];
 }
+
+SharedPipe _SharedPipe$factory() => (() => SharedPipe())();
+const SharedPipeNgPipe = ngx.PipeDef<SharedPipe>(type: SharedPipe, name: 'shared', factory: _SharedPipe$factory, pure: true);
 
 /// The AngularDart factory of [EventsComp].
 const EventsCompNgFactory = ngxc.ComponentFactory<EventsComp>(EventsCompNgDef);
@@ -1200,6 +1604,18 @@ const ConditionalAttributesNgFactory = ngxc.ComponentFactory<ConditionalAttribut
 
 /// The AngularDart factory of [OwnQueries].
 const OwnQueriesNgFactory = ngxc.ComponentFactory<OwnQueries>(OwnQueriesNgDef);
+
+/// The AngularDart factory of [SlotsComp].
+const SlotsCompNgFactory = ngxc.ComponentFactory<SlotsComp>(SlotsCompNgDef);
+
+/// The AngularDart factory of [MatchingComp].
+const MatchingCompNgFactory = ngxc.ComponentFactory<MatchingComp>(MatchingCompNgDef);
+
+/// The AngularDart factory of [NullUrls].
+const NullUrlsNgFactory = ngxc.ComponentFactory<NullUrls>(NullUrlsNgDef);
+
+/// The AngularDart factory of [SharedPipes].
+const SharedPipesNgFactory = ngxc.ComponentFactory<SharedPipes>(SharedPipesNgDef);
 
 /// The AngularDart factory of [BothProviders].
 const BothProvidersNgFactory = ngxc.ComponentFactory<BothProviders>(BothProvidersNgDef);

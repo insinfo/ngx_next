@@ -1588,7 +1588,7 @@ class MetadataExtractor {
     if (m.isCompat) m.selector = m.selector?.replaceAllMapped(_templateElementSelector, (x) => '${x[1]}ng-template');
     if (m.selector case final selector? when selector.isNotEmpty) {
       try {
-        CssSelector.parse(selector);
+        CssSelector.parse(selector, angularDart: m.isCompat);
       } on StateError catch (e) {
         meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Invalid selector "$selector" of ${c.name}: ${e.message}',
             code: 'NG2009'));

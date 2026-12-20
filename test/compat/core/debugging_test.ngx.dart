@@ -40,6 +40,7 @@ const ChildNgDef = ngx.ComponentDef<Child>(
   inputs: {'value': 'value', 'text': 'text'},
   setInput: _Child$setInput,
   readInput: _Child$readInput,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Child$debugInfo : null,
 );
@@ -114,6 +115,7 @@ const FreshNgDef = ngx.ComponentDef<Fresh>(
   template: _FreshView.new,
   id: 'c4157913274',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Fresh$debugInfo : null,
 );
@@ -198,6 +200,7 @@ const StableNgDef = ngx.ComponentDef<Stable>(
   template: _StableView.new,
   id: 'c202903148',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Stable$debugInfo : null,
 );

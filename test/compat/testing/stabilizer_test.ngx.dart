@@ -38,6 +38,7 @@ const WillNeverStabilizeComponentNgDef = ngx.ComponentDef<WillNeverStabilizeComp
   template: _WillNeverStabilizeComponentView.new,
   id: 'c3470278855',
   encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WillNeverStabilizeComponent$debugInfo : null,
 );
