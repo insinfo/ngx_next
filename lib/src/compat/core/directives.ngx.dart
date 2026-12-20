@@ -26,7 +26,7 @@ export 'directives.dart';
 NgSwitchWhen _NgSwitchWhen$factory() => (() => NgSwitchWhen())();
 const NgSwitchWhenNgDef = ngx.DirectiveDef<NgSwitchWhen>(
   type: NgSwitchWhen,
-  selector: '[ngSwitchWhen]',
+  selector: '[ngSwitchWhen],[ngSwitchCase]',
   factory: _NgSwitchWhen$factory,
   inputs: {'ngSwitchCase': 'ngSwitchCase', 'ngSwitchWhen': 'ngSwitchWhen'},
   setInput: _NgSwitchWhen$setInput,
@@ -40,7 +40,7 @@ void _NgSwitchWhen$setInput(NgSwitchWhen instance, String name, Object? value) {
       instance.ngSwitchWhen = ngx.typedValue(value);
   }
 }
-const _NgSwitchWhen$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchWhen', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 31, properties: _NgSwitchWhen$debugProps);
+const _NgSwitchWhen$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchWhen', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 32, properties: _NgSwitchWhen$debugProps);
 List<ngx.DebugProperty> _NgSwitchWhen$debugProps() {
   return [
     ngx.DebugProperty('ngSwitchCase', (o) => (o as NgSwitchWhen).ngSwitchCase, write: (o, v) { (o as NgSwitchWhen).ngSwitchCase = ngx.typedValue(v); }),
@@ -66,7 +66,7 @@ void _NgTemplateOutlet$setInput(NgTemplateOutlet instance, String name, Object? 
       instance.ngTemplateOutletValue = ngx.typedValue(value);
   }
 }
-const _NgTemplateOutlet$debugInfo = ngx.ClassDebugInfo(className: 'NgTemplateOutlet', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 43, properties: _NgTemplateOutlet$debugProps);
+const _NgTemplateOutlet$debugInfo = ngx.ClassDebugInfo(className: 'NgTemplateOutlet', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 44, properties: _NgTemplateOutlet$debugProps);
 List<ngx.DebugProperty> _NgTemplateOutlet$debugProps() {
   return [
   ];

@@ -2393,10 +2393,11 @@ class _View {
       final field = _refFields[r]!;
       if (r.value.isEmpty) {
         if (templateRef != null) {
-          // AngularDart: typed `dynamic`, assignable to the AngularDart
-          // `TemplateRef` (an extension type over this one).
-          fields.add('late final ${comp.meta.isCompat ? 'dynamic' : 'ngx.TemplateRef<Object?>'} $field;');
-          create.line('$field = $templateRef;');
+          // AngularDart has its own `TemplateRef`, an extension type over this
+          // one.
+          final compat = comp.meta.isCompat;
+          fields.add('late final ${compat ? 'ngxc.TemplateRef' : 'ngx.TemplateRef<Object?>'} $field;');
+          create.line('$field = ${compat ? 'ngxc.TemplateRef($templateRef)' : templateRef};');
         } else if (host.component != null) {
           final site = host.typeCtorSites[host.component!];
           if (site != null) {

@@ -17,7 +17,7 @@ import 'debugging.dart' show debugChecksAllBindings;
 export 'crash_detection.dart' show ViewCrashDetection;
 export 'di.dart'
     show Injector, compatInjector, compatProviders, generatedInjector, multiValue, registerClassFactory, registerFunctionFactory;
-export 'linker.dart' show ComponentFactory, ComponentLoader;
+export 'linker.dart' show ComponentFactory, ComponentLoader, TemplateRef;
 
 /// The host element of the directive being created (constructor parameters
 /// typed `Element` / `HtmlElement` / `HTMLElement`), as `dynamic` so it is

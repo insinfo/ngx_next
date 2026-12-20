@@ -26,8 +26,9 @@ export '../../common/directives/ng_style.dart' show NgStyle;
 export '../../common/directives/ng_switch.dart' show NgSwitch, NgSwitchDefault;
 
 /// Renders its template when its value equals the value of the enclosing
-/// `[ngSwitch]` (ngdart `NgSwitchWhen`, Angular's `NgSwitchCase`).
-@Directive(selector: '[ngSwitchWhen]')
+/// `[ngSwitch]` (ngdart `NgSwitchWhen`, Angular's `NgSwitchCase`): as in
+/// ngdart, the value is that of `ngSwitchWhen` or of `ngSwitchCase`.
+@Directive(selector: '[ngSwitchWhen],[ngSwitchCase]')
 class NgSwitchWhen extends NgSwitchCase implements DoCheck {
   NgSwitchWhen();
 

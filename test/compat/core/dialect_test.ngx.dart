@@ -440,7 +440,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
   late final ngx.Query<ElementRef> _vq2;
   late final ngx.Query<ContentReader> _vq3;
   late final ngx.TemplateRef<Object?> _tpl7;
-  late final dynamic _r4;
+  late final ngxc.TemplateRef _r4;
   late final dynamic _r5;
   late final Object _qn9;
   late final ngx.TemplateRef<Object?> _tpl11;
@@ -526,7 +526,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
     final a6 = nr.createComment('');
     nr.appendChild(host, a6);
     _tpl7 = ngx.TemplateRef<Object?>(this, (c) => _StaticQueriesTemplate0(this, c), elementRef: ngx.ElementRef(a6), injector: injector);
-    _r4 = _tpl7;
+    _r4 = ngxc.TemplateRef(_tpl7);
     appendText(nr, host, ' ');
     final e8 = appendElement(nr, host, 'span');
     _r5 = e8;
