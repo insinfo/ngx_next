@@ -272,7 +272,8 @@ abstract class ElementHandle implements DomEventTarget {
   void setAttribute(String name, String value);
   void removeAttribute(String name);
   bool hasAttribute(String name);
-  void focus();
+  /// Focuses the element, with the `FocusOptions` of the DOM.
+  void focus({bool preventScroll = false, bool? focusVisible});
   void blur();
   void click();
 

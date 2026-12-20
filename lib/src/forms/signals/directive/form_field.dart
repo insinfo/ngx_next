@@ -10,12 +10,15 @@
 // core/view/control.dart): [FormField.ngControlCreate] runs once the
 // element's directives exist and [FormField.ngControlUpdate] after the
 // element's input bindings, on every update pass.
+import '../../../common/errors.dart' show formatRuntimeError;
+import '../../../common/util/console.dart' show consoleWarn;
 import '../../../core/authoring.dart';
 import '../../../core/di/injector.dart';
 import '../../../core/metadata.dart';
+import '../../../core/render/after_render.dart';
 import '../../../core/render/renderer.dart';
 import '../../../core/signals/signals.dart';
-import '../../../core/view/view.dart' show ElementRef;
+import '../../../core/view/view.dart' show ElementRef, ngDevModeEnabled;
 import '../../../core/view/control.dart' show ControlDirectiveHost;
 import '../../directives/control_value_accessor.dart';
 import '../../directives/ng_control.dart';
@@ -34,6 +37,8 @@ import '../field/node.dart';
 import '../util/array.dart';
 import '../util/parser.dart';
 import 'bindings.dart';
+import 'control_dom_vm.dart' if (dart.library.js_interop) 'control_dom_web.dart' show hasDom, observeSelectMutations;
+import 'input_validity_monitor.dart';
 import 'native.dart';
 
 /// Token of the `[formField]` directive on an element (Angular's
@@ -174,9 +179,7 @@ class FormField implements FormFieldBinding, FormControlIntegration {
     if (focuser != null) {
       focuser(options);
     } else {
-      // TODO(forms): FocusOptions (preventScroll/focusVisible) need a
-      // Renderer/ElementHandle API; the handle only exposes `focus()`.
-      _handle.focus();
+      _handle.focus(preventScroll: options?.preventScroll ?? false, focusVisible: options?.focusVisible);
     }
   }
 
@@ -195,7 +198,7 @@ class FormField implements FormFieldBinding, FormControlIntegration {
     } else if (host.customControl != null) {
       _controlUpdate = _customControlCreate(host);
     } else if (nativeControl != null) {
-      _controlUpdate = _nativeControlCreate(nativeControl!);
+      _controlUpdate = _nativeControlCreate(host, nativeControl!);
     } else {
       throw SignalFormsError(
         SignalFormsErrorCode.invalidFieldDirectiveHost,
@@ -239,6 +242,18 @@ class FormField implements FormFieldBinding, FormControlIntegration {
         if (remaining.isEmpty && !untracked(fieldNode.structure.isOrphaned.call)) fieldNode.flushSync();
       });
     });
+
+    if (ngDevModeEnabled) {
+      _addEffect((_) {
+        final fieldNode = state() as FieldNode;
+        if (!fieldNode.hidden()) return;
+        final path = fieldNode.structure.pathKeys().join('.');
+        consoleWarn(formatRuntimeError(
+            SignalFormsErrorCode.renderedHiddenField,
+            "Field '${path.isEmpty ? '<root>' : path}' is hidden but is being rendered. "
+            'Hidden fields should be removed from the DOM using @if.'));
+      });
+    }
   }
 
   void _addEffect(void Function(EffectCleanupRegisterFn onCleanup) fn) {
@@ -263,9 +278,7 @@ class FormField implements FormFieldBinding, FormControlIntegration {
       for (final e in classes.entries) (e.key, computed<bool>(() => e.value(this))),
     ];
     final bindings = <String, Object?>{};
-    // TODO(forms): Angular uses `afterRenderEffect({write})`; ngx_next has no
-    // after-render effects, so classes are written from a regular effect.
-    _addEffect((_) {
+    void write(EffectCleanupRegisterFn _) {
       if ((state() as FieldNode).structure.isOrphaned()) return;
       for (final (className, computation) in computations) {
         final active = computation();
@@ -277,7 +290,15 @@ class FormField implements FormFieldBinding, FormControlIntegration {
           }
         }
       }
-    });
+    }
+
+    if (hasDom) {
+      afterRenderEffect(write, phase: AfterRenderPhase.write, injector: injector);
+    } else {
+      // After-render effects never run on the server: unlike Angular, the
+      // classes are in the server-rendered HTML.
+      _addEffect(write);
+    }
   }
 
   /// Whether the native host accepts the DOM property bound under [key].
@@ -305,15 +326,16 @@ class FormField implements FormFieldBinding, FormControlIntegration {
   // Native controls (control_native.ts)
   // ---------------------------------------------------------------------------
 
-  void Function() _nativeControlCreate(NativeControlInfo info) {
+  void Function() _nativeControlCreate(ControlDirectiveHost host, NativeControlInfo info) {
     final bindings = <String, Object?>{};
+    final validityMonitor = injector.get<InputValidityMonitor>(INPUT_VALIDITY_MONITOR);
+    var updateMode = false;
     DomEventTarget target = _handle;
     final parser = createParser<Object?, Object?>(
       () => state().value(),
       (rawValue) => state().controlValue.set(rawValue),
-      // TODO(forms): `badInput` needs the element's `validity` (Angular's
-      // InputValidityMonitor); Renderer/DomEventTarget do not expose it.
-      (_) => getNativeControlValue(info, target, () => untracked(state().value.call), false),
+      (_) => getNativeControlValue(
+          info, target, () => untracked(state().value.call), info.isInput && validityMonitor.isBadInput(element)),
     );
     parseErrorsSource.set(parser.errors);
     onReset = (_) {
@@ -333,17 +355,28 @@ class FormField implements FormFieldBinding, FormControlIntegration {
       unlistenBlur();
     });
 
+    if (inputRequiresValidityTracking(info)) {
+      validityMonitor.watchValidity(destroyRef, element, () => parser.setRawValue(null));
+    }
+
     registerAsBinding();
 
-    // TODO(forms): Angular re-syncs a `<select>` when its `<option>`s are
-    // created, removed or change value (MutationObserver, gated on the first
-    // update pass); needs a DOM mutation observation API in the Renderer.
+    // A `<select>` ignores a value whose `<option>` does not exist yet: it is
+    // written again when an `<option>` is created, removed or changes value.
+    if (info.isSelect) {
+      observeSelectMutations(element, () {
+        // `state()` is not readable before the first update pass, which
+        // writes the value anyway.
+        if (updateMode) setNativeControlValue(renderer, element, info, state().controlValue());
+      }, destroyRef);
+    }
 
     return () {
       final s = state();
       for (final name in controlBindingNames) {
         final value = readFieldStateBindingValue(s, name);
         if (bindingUpdated(bindings, name, value)) {
+          host.setInputOnDirectives(name, value);
           if (elementAcceptsNativeProperty(name)) {
             setNativeDomProperty(renderer, element, name, formatDateForMinMax(name, value, info.type));
           }
@@ -357,6 +390,7 @@ class FormField implements FormFieldBinding, FormControlIntegration {
       if (controlValueChanged || radioValueChanged) {
         untracked(() => setNativeControlValue(renderer, element, info, controlValue, radioValue: radioValue));
       }
+      updateMode = true;
     };
   }
 

@@ -293,7 +293,8 @@ class _TestElementHandle extends ServerElementHandle {
   void click() => _testRenderer.dispatchEvent(element, _testRenderer.createEvent('click', element));
 
   @override
-  void focus() => _testRenderer.dispatchEvent(element, _testRenderer.createEvent('focus', element, bubbles: false));
+  void focus({bool preventScroll = false, bool? focusVisible}) =>
+      _testRenderer.dispatchEvent(element, _testRenderer.createEvent('focus', element, bubbles: false));
 
   @override
   void blur() => _testRenderer.dispatchEvent(element, _testRenderer.createEvent('blur', element, bubbles: false));

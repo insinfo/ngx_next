@@ -5,6 +5,8 @@ import '../../../core/signals/signals.dart';
 import '../api/rules/metadata.dart';
 import '../api/rules/validation/validation_errors.dart';
 import '../api/types.dart';
+import '../directive/control_dom_vm.dart' if (dart.library.js_interop) '../directive/control_dom_web.dart'
+    show hasDom, isAfterInDom;
 import '../schema/logic.dart';
 import '../schema/logic_node.dart';
 import '../schema/path_node.dart';
@@ -74,12 +76,6 @@ final class _NotifyingValueSignal implements WritableSignal<Object?> {
   @override
   Signal<Object?> asReadonly() => _node.value.asReadonly();
 }
-
-/// Orders bindings by document position (installed by the browser
-/// platform). When null, the first registered binding wins.
-// TODO(forms): install from the browser platform
-// (`Node.compareDocumentPosition`); needs a Renderer API to compare nodes.
-int Function(Object a, Object b)? elementPositionComparator;
 
 /// A field of a signal form (Angular's `FieldNode`). Exposed to users through
 /// the [FieldTree]/[FieldState] extension types.
@@ -311,10 +307,9 @@ class FieldNode {
 final Signal<List<RegExp>> _empty = computed<List<RegExp>>(() => const []);
 final Signal<bool> _false = computed<bool>(() => false);
 
+/// Given two bindings, returns the one whose element appears earlier in the DOM.
 FormFieldBinding? _firstInDom(FormFieldBinding? a, FormFieldBinding? b) {
   if (a == null) return b;
   if (b == null) return a;
-  final compare = elementPositionComparator;
-  if (compare == null) return a;
-  return compare(a.element, b.element) > 0 ? b : a;
+  return hasDom && isAfterInDom(a.element, b.element) ? b : a;
 }

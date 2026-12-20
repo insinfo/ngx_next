@@ -7,10 +7,14 @@
 // [Renderer] (writes) and [DomEventTarget]/[ElementHandle] (reads). The DOM's
 // `valueAsNumber`/`valueAsDate` getters and setters are re-implemented from
 // the `value` string following the HTML spec value formats.
+import '../../../common/errors.dart' show formatRuntimeError;
+import '../../../common/util/console.dart' show consoleWarn;
 import '../../../common/util/js.dart' show jsToString;
 import '../../../core/render/renderer.dart';
+import '../../../core/view/view.dart' show ngDevModeEnabled;
 import '../api/rules/validation/validation_errors.dart';
 import '../api/transformed_value.dart';
+import '../errors.dart';
 
 export '../../directives/native.dart' show isNativeFormElement, setNativeDomProperty;
 
@@ -157,7 +161,13 @@ void setNativeControlValue(Renderer renderer, Object element, NativeControlInfo 
       return;
     }
     if (value == null) {
-      // Angular warns (NG01918 TEXT_INPUT_NULL_VALUE) in dev mode for inputs.
+      if (ngDevModeEnabled && info.isInput) {
+        final name = renderer.elementHandle(element).getAttribute('name') ?? '';
+        consoleWarn(formatRuntimeError(
+            SignalFormsErrorCode.textInputNullValue,
+            'The text input $name received a null value. Text inputs should use empty strings to represent null '
+            "values. The input's value will be set to an empty string instead."));
+      }
       renderer.setProperty(element, 'value', '');
       return;
     }

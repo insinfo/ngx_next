@@ -9,6 +9,8 @@ import 'package:ngx_next/src/core/metadata.dart' show SimpleChange;
 import 'package:ngx_next/src/core/render/renderer.dart';
 import 'package:ngx_next/src/core/signals/signals.dart';
 import 'package:ngx_next/src/core/view/view.dart' show ElementRef;
+import 'package:ngx_next/src/forms/signals/directive/control_dom_vm.dart' show createInputValidityMonitor;
+import 'package:ngx_next/src/forms/signals/directive/input_validity_monitor.dart';
 import 'package:test/test.dart';
 
 import '../../directives/integration_test.dart' show FakeHost;
@@ -47,6 +49,7 @@ FormField createFormField(FakeElement el, FieldTree<Object?> field) {
   final injector = Injector.create(providers: [
     ValueProvider(Renderer, FakeRenderer()),
     ValueProvider(ElementRef, ElementRef<Object>(el)),
+    const FactoryProvider(INPUT_VALIDITY_MONITOR, createInputValidityMonitor),
   ]);
   final dir = runInInjectionContext(injector, FormField.new);
   dir.field.applyValue(field);

@@ -627,7 +627,14 @@ class BrowserElementHandle extends BrowserEventTarget implements ElementHandle {
   bool hasAttribute(String name) => element.hasAttribute(name);
 
   @override
-  void focus() => _call('focus');
+  void focus({bool preventScroll = false, bool? focusVisible}) {
+    if (!preventScroll && focusVisible == null) return _call('focus');
+    if (!_js.has('focus')) return;
+    final options = JSObject();
+    if (preventScroll) options.setProperty('preventScroll'.toJS, true.toJS);
+    if (focusVisible != null) options.setProperty('focusVisible'.toJS, focusVisible.toJS);
+    _js.callMethod<JSAny?>('focus'.toJS, options);
+  }
 
   @override
   void blur() => _call('blur');

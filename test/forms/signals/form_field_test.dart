@@ -7,6 +7,8 @@ import 'package:ngx_next/src/core/di/injector.dart';
 import 'package:ngx_next/src/core/render/renderer.dart';
 import 'package:ngx_next/src/core/signals/signals.dart';
 import 'package:ngx_next/src/core/view/view.dart' show ElementRef;
+import 'package:ngx_next/src/forms/signals/directive/control_dom_vm.dart' show createInputValidityMonitor;
+import 'package:ngx_next/src/forms/signals/directive/input_validity_monitor.dart';
 import 'package:ngx_next/src/forms/signals/signals.dart';
 import 'package:test/test.dart';
 
@@ -54,7 +56,7 @@ class FakeElement implements ElementHandle {
   @override
   bool hasAttribute(String name) => attributes.containsKey(name);
   @override
-  void focus() => focusCount++;
+  void focus({bool preventScroll = false, bool? focusVisible}) => focusCount++;
   @override
   void blur() => dispatch('blur');
   @override
@@ -173,6 +175,7 @@ class FakeRenderer extends Renderer {
   final injector = Injector.create(providers: [
     ValueProvider(Renderer, FakeRenderer()),
     ValueProvider(ElementRef, ElementRef<Object>(el)),
+    const FactoryProvider(INPUT_VALIDITY_MONITOR, createInputValidityMonitor),
     ...providers,
   ]);
   final dir = runInInjectionContext(injector, FormField.new);

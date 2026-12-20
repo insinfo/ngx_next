@@ -486,7 +486,7 @@ class ServerElementHandle implements ElementHandle {
   bool hasAttribute(String name) => element.getAttribute(name) != null;
 
   @override
-  void focus() {}
+  void focus({bool preventScroll = false, bool? focusVisible}) {}
 
   @override
   void blur() {}
