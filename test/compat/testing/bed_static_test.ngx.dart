@@ -20,7 +20,7 @@ final class _ExampleCompView extends ngx.ComponentView<ExampleComp> with ngxc.Vi
   _ExampleCompView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {

@@ -64,7 +64,7 @@ final class _FreshView extends ngx.ComponentView<Fresh> with ngxc.ViewCrashDetec
   _FreshView(super.ref);
 
   late final ngx.ComponentRef<Child> _cmp1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {
@@ -129,8 +129,8 @@ final class _StableView extends ngx.ComponentView<Stable> with ngxc.ViewCrashDet
 
   late final ngx.Query<Child> _vq0;
   late final ngx.ComponentRef<Child> _cmp2;
-  Object? _b3 = ngx.unset;
-  Object? _b5 = ngx.unset;
+  Object? _b3;
+  Object? _b5;
   void _qc0(List<Object?> out) {
     out.add(_cmp2.instance);
   }

@@ -26,7 +26,7 @@ final class _ChipListView extends ngx.ComponentView<ChipList> with ngxc.ViewCras
   late final ngx.ViewContainer _vc4;
   late final _d5 = _i3.typedDirective(_ngx0.NgForOf, _tc2);
   late final ngx.DirectiveRef<_ngx0.NgForOfNgType> _dr6;
-  Object? _b7 = ngx.unset;
+  Object? _b7;
   late final _tc2 = _ngx0.NgForOfNgTypeCtor(ngForOf: false ? (ctx.chips).ngxWitness : null, ngForOf$bound: false ? (ctx.chips).ngxWitness : null);
 
   @override
@@ -83,7 +83,7 @@ final class _ChipListTemplate0 extends ngx.TemplateView<_ChipListView, Object?> 
   @override
   ngx.Injector get declarationInjector => declaration._i3;
   late final Object _t1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {

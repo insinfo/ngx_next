@@ -45,22 +45,22 @@ final class _PipesCompView extends ngx.ComponentView<PipesComp> with ngxc.ViewCr
 
   late final Object _t1;
   late final _pp2 = ngx.Pure1(ngx.instantiatePipe(_ngx3.DatePipeNgPipe, injector, this).transform);
-  Object? _b3 = ngx.unset;
+  Object? _b3;
   late final Object _t6;
   late final _pp7 = ngx.Pure2(ngx.instantiatePipe(_ngx3.DatePipeNgPipe, injector, this).transform);
-  Object? _b8 = ngx.unset;
+  Object? _b8;
   late final Object _t11;
   late final _pp12 = ngx.Pure1(ngx.instantiatePipe(_ngx3.PercentPipeNgPipe, injector, this).transform);
-  Object? _b13 = ngx.unset;
+  Object? _b13;
   late final Object _t16;
   late final _pp17 = ngx.Pure2(ngx.instantiatePipe(_ngx3.DecimalPipeNgPipe, injector, this).transform);
-  Object? _b18 = ngx.unset;
+  Object? _b18;
   late final Object _t21;
   late final _pp22 = ngx.Pure1(ngx.instantiatePipe(_ngx3.CurrencyPipeNgPipe, injector, this).transform);
-  Object? _b23 = ngx.unset;
+  Object? _b23;
   late final Object _t26;
   late final _pp27 = ngx.Pure4(ngx.instantiatePipe(_ngx3.CurrencyPipeNgPipe, injector, this).transform);
-  Object? _b28 = ngx.unset;
+  Object? _b28;
 
   @override
   void createView() {

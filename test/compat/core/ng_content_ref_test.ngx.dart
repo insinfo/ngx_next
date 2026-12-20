@@ -31,7 +31,7 @@ final class _CardView extends ngx.ComponentView<Card> with ngxc.ViewCrashDetecti
   late final ngx.NodeInjector _i11;
   late final ngx.ViewContainer _vc12;
   late final _d13 = _i11.typedDirective(_ngx0.NgIf, _tc10);
-  Object? _b14 = ngx.unset;
+  Object? _b14;
   late final _tc10 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (!ngx.truthy(_r4.hasContent)).ngxWitness : null);
   void _qc0(List<Object?> out) {
     out.add(_nc7);
@@ -101,7 +101,7 @@ final class _CardTemplate0 extends ngx.TemplateView<_CardView, Object?> with ngx
   @override
   ngx.Injector get declarationInjector => declaration._i11;
   late final Object _t1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {
@@ -262,14 +262,14 @@ final class _CardsView extends ngx.ComponentView<Cards> with ngxc.ViewCrashDetec
   late final ngx.NodeInjector _i31;
   late final ngx.ViewContainer _vc32;
   late final _d33 = _i31.typedDirective(_ngx0.NgIf, _tc30);
-  Object? _b34 = ngx.unset;
+  Object? _b34;
   late final ngx.ComponentRef<Forward> _cmp37;
   late final Forward _r10;
   late final ngx.TemplateRef<Object?> _tpl40;
   late final ngx.NodeInjector _i42;
   late final ngx.ViewContainer _vc43;
   late final _d44 = _i42.typedDirective(_ngx0.NgIf, _tc41);
-  Object? _b45 = ngx.unset;
+  Object? _b45;
   late final ngx.ComponentRef<Plain> _cmp48;
   late final _tc30 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
   late final _tc41 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);

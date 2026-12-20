@@ -22,7 +22,7 @@ final class _AngularLifecycleView extends ngx.ComponentView<AngularLifecycle> wi
   _AngularLifecycleView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {
@@ -67,7 +67,7 @@ final class _NgAfterChangesInitOrderView extends ngx.ComponentView<NgAfterChange
 
   late final ngx.Query<ChildWithLifeCycles> _vq0;
   late final ngx.ComponentRef<ChildWithLifeCycles> _cmp2;
-  Object? _b3 = ngx.unset;
+  Object? _b3;
   void _qc0(List<Object?> out) {
     out.add(_cmp2.instance);
   }

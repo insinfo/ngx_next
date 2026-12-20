@@ -397,7 +397,10 @@ class ViewGenerator implements TemplateCompiler {
     if (styles.isNotEmpty) {
       final namespaced = [for (final s in styles) namespaceCssVariables(s)];
       final values =
-          encapsulation == Encapsulation.emulated ? compileStyles(namespaced, CONTENT_ATTR, HOST_ATTR) : namespaced;
+          // The names of the keyframes of AngularDart components are global.
+          encapsulation == Encapsulation.emulated
+              ? compileStyles(namespaced, CONTENT_ATTR, HOST_ATTR, scopeKeyframes: !m.isCompat)
+              : namespaced;
       compiled = [
         for (final s in values)
           if (s.trim().isNotEmpty) s
@@ -1853,7 +1856,9 @@ class _View {
   /// created for, when its own expression does not tell it.
   void binding(String valueCode, void Function(String v, String prev) apply, [String? name, String? type]) {
     final b = next('_b');
-    fields.add('Object? $b = ngx.unset;');
+    // AngularDart: the previous value is null at first, so a binding that
+    // starts as null writes nothing (an input keeps its initializer).
+    fields.add(comp.meta.isCompat ? 'Object? $b;' : 'Object? $b = ngx.unset;');
     final v = next('v');
     update.line('final ${type == null ? '' : '$type '}$v = $valueCode;');
     final check = comp.meta.isCompat ? 'ngxc' : 'ngx';
@@ -2007,7 +2012,7 @@ class _View {
     _staticInputs(n.attributes, host);
     _animations(n, el, host, inj);
     final controlUpdate = _controlCreate(n, host, el);
-    _inputs(n, n.inputs, host, el, tagName: n.name);
+    _inputs(n, n.inputs, host, el, tagName: n.name, attributes: n.attributes);
     if (controlUpdate != null) update.line(controlUpdate);
     _outputs(n, n.outputs, host, el, inj, isElement: true);
     _preOrderHooks(host);
@@ -2078,7 +2083,7 @@ class _View {
     comp.checkHost(n, host);
     _staticInputs(n.attributes, host);
     _animations(n, anchor, host, inj);
-    _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
+    _inputs(n, n.inputs, host, anchor, tagName: 'ng-container', attributes: n.attributes);
     _outputs(n, n.outputs, host, anchor, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, transparent: true);
@@ -2691,18 +2696,18 @@ class _View {
 
   /// Static attributes initialize directive inputs at creation (Angular's
   /// `setInputsFromAttrs`).
+  ///
+  /// AngularDart writes them in the first change detection, with the bound
+  /// inputs: see [_inputs].
   void _staticInputs(List<t.Node> attributes, _Host host) {
+    if (comp.meta.isCompat) return;
     for (final a in attributes) {
       if (a is! t.TextAttribute || _isI18nAttr(a.name)) continue;
       for (final d in host.all) {
         final input = d.meta.inputByBinding(a.name);
         if (input == null) continue;
         final target = host.instanceOf(d);
-        var v = _i18nAttrValue(a);
-        // AngularDart: an empty attribute sets a `bool` input to true
-        // (`<my-button disabled>`, ngcompiler `bound_value_converter.dart`).
-        final type = input.type?.replaceAll(' ', '');
-        if (d.meta.isCompat && a.value.isEmpty && (type == 'bool' || type == 'bool?')) v = 'true';
+        var v = _staticInputValue(a, d, input);
         // Angular's `checkTypeOfAttributes`: a text attribute binds a string.
         host.typeCtorSites[d]?.bind(input, v, const {});
         v = _transformed(d, input, v);
@@ -2711,6 +2716,14 @@ class _View {
         if (rec != null) create.line(rec);
       }
     }
+  }
+
+  /// The value the attribute [a] gives to [input].
+  String _staticInputValue(t.TextAttribute a, ScopeEntry<DirectiveMeta> d, InputMeta input) {
+    // AngularDart: an empty attribute sets a `bool` input to true
+    // (`<my-button disabled>`, ngcompiler `bound_value_converter.dart`).
+    final type = input.type?.replaceAll(' ', '');
+    return d.meta.isCompat && a.value.isEmpty && (type == 'bool' || type == 'bool?') ? 'true' : _i18nAttrValue(a);
   }
 
   /// [v] through the `transform:` of the annotation of [input], if any.
@@ -2731,7 +2744,8 @@ class _View {
     return ref == null ? null : '$ref.recordChange($name, $prev, $v);';
   }
 
-  void _inputs(t.Node node, List<t.BoundAttribute> inputs, _Host host, String native, {required String tagName}) {
+  void _inputs(t.Node node, List<t.BoundAttribute> inputs, _Host host, String native,
+      {required String tagName, required List<t.Node> attributes}) {
     String? elField;
     String element() {
       if (elField == null) {
@@ -2785,6 +2799,48 @@ class _View {
       return SourceType(type, input.typeScope?.unit ?? d.meta.sourceUnit);
     }
 
+    // Writes the value [code] of the input [name] of [consumers]. [witness]
+    // is null when its type is not known.
+    void writeInput(
+        String name, ParseSourceSpan span, String code, String? witness, List<ScopeEntry<DirectiveMeta>> consumers,
+        [String? type]) {
+      binding(code, (variable, prev) {
+        // A value of unknown type is cast to the type of the input.
+        final v = witness == null ? 'ngx.typedValue($variable)' : variable;
+        // Inputs are written untracked (Angular's writeToDirectiveInput):
+        // setters and input signals may read or write signals.
+        if (consumers.length == 1) {
+          final d = consumers.single;
+          final input = d.meta.inputByBinding(name)!;
+          if (input.isSignal && _recordChange(host, d, input, prev, variable) == null) {
+            update.line(comp.spannedAt(
+                '${host.instanceOf(d)}.${input.classPropertyName}.applyValueUntracked($v);', span));
+            if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
+            return;
+          }
+        }
+        update.line('final c$variable = ngx.setActiveConsumer(null);');
+        update.block('try', () {
+          for (final d in consumers) {
+            final input = d.meta.inputByBinding(name)!;
+            var value = v;
+            var previous = prev;
+            if (input.hasDecoratorTransform) {
+              value = next('v');
+              update.line(comp.spannedAt('final $value = ${_transformed(d, input, v)};', span));
+              previous = 'identical($prev, ngx.unset) ? null : ${_transformed(d, input, 'ngx.typedValue($prev)')}';
+            }
+            final rec = _recordChange(host, d, input, previous, identical(value, v) ? variable : value);
+            if (rec != null) update.line(rec);
+            update.line(comp.spannedAt(_assignInput(host.instanceOf(d), input, value), span));
+            if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
+          }
+        }, close: '} finally {');
+        update.indent(() => update.line('ngx.setActiveConsumer(c$variable);'));
+        update.line('}');
+      }, name, type);
+    }
+
     // Writes the binding [b] to the inputs of [consumers].
     void directiveInput(t.BoundAttribute b, List<ScopeEntry<DirectiveMeta>> consumers) {
       late String code;
@@ -2807,41 +2863,8 @@ class _View {
         final site = host.typeCtorSites[d];
         if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
       }
-      binding(code, (variable, prev) {
-        // A value of unknown type is cast to the type of the input.
-        final v = witness == null ? 'ngx.typedValue($variable)' : variable;
-        // Inputs are written untracked (Angular's writeToDirectiveInput):
-        // setters and input signals may read or write signals.
-        if (consumers.length == 1) {
-          final d = consumers.single;
-          final input = d.meta.inputByBinding(b.name)!;
-          if (input.isSignal && _recordChange(host, d, input, prev, variable) == null) {
-            update.line(comp.spannedAt(
-                '${host.instanceOf(d)}.${input.classPropertyName}.applyValueUntracked($v);', b.sourceSpan));
-            if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
-            return;
-          }
-        }
-        update.line('final c$variable = ngx.setActiveConsumer(null);');
-        update.block('try', () {
-          for (final d in consumers) {
-            final input = d.meta.inputByBinding(b.name)!;
-            var value = v;
-            var previous = prev;
-            if (input.hasDecoratorTransform) {
-              value = next('v');
-              update.line(comp.spannedAt('final $value = ${_transformed(d, input, v)};', b.sourceSpan));
-              previous = 'identical($prev, ngx.unset) ? null : ${_transformed(d, input, 'ngx.typedValue($prev)')}';
-            }
-            final rec = _recordChange(host, d, input, previous, identical(value, v) ? variable : value);
-            if (rec != null) update.line(rec);
-            update.line(comp.spannedAt(_assignInput(host.instanceOf(d), input, value), b.sourceSpan));
-            if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
-          }
-        }, close: '} finally {');
-        update.indent(() => update.line('ngx.setActiveConsumer(c$variable);'));
-        update.line('}');
-      }, b.name, type == null ? null : comp.scope.sourceText(type.unit, type.text));
+      writeInput(b.name, b.sourceSpan, code, witness, consumers,
+          type == null ? null : comp.scope.sourceText(type.unit, type.text));
     }
 
     bool isInput(t.BoundAttribute b) => b.type == e.BindingType.Property || b.type == e.BindingType.TwoWay;
@@ -2850,7 +2873,7 @@ class _View {
       // AngularDart: ngcompiler writes the inputs of each directive in turn
       // (`bindDirectiveInputs`), in the order the directive declares them
       // (`_SortInputsVisitor`: superclasses first, then for each class its
-      // fields before its setters), the immutable ones (literals, exports,
+      // fields before its setters), the immutable ones (attributes, literals, exports,
       // final fields and methods of the component: `isImmutable`) first,
       // whatever the template order: `[dataSource]="rows" [labelKey]="'name'"`
       // sets labelKey before dataSource.
@@ -2860,25 +2883,36 @@ class _View {
       // subclass keeps the position of the inherited declaration.
       for (final d in host.all) {
         final declared = d.meta.inputs;
-        int order(t.BoundAttribute b) {
-          final input = d.meta.inputByBinding(b.name)!;
+        int order(String name) {
+          final input = d.meta.inputByBinding(name)!;
           return declared.indexWhere((i) => identical(i, input));
+        }
+
+        void text(t.TextAttribute a) {
+          final input = d.meta.inputByBinding(a.name)!;
+          final v = _staticInputValue(a, d, input);
+          host.typeCtorSites[d]?.bind(input, v, const {});
+          writeInput(a.name, a.sourceSpan, v, v, [d]);
         }
 
         final bound = [
           for (final b in inputs)
-            if (isInput(b) && d.meta.inputByBinding(b.name) != null) b,
+            // A literal null is never written.
+            if (isInput(b) && d.meta.inputByBinding(b.name) != null && !_isNull(b.value)) b,
         ];
         final immutable = [
+          for (final a in attributes)
+            if (a is t.TextAttribute && !_isI18nAttr(a.name) && d.meta.inputByBinding(a.name) != null)
+              (order(a.name), () => text(a)),
           for (final b in bound)
-            if (_isImmutable(b.value)) b
-        ]..sort((a, b) => order(a).compareTo(order(b)));
+            if (_isImmutable(b.value)) (order(b.name), () => directiveInput(b, [d])),
+        ]..sort((a, b) => a.$1.compareTo(b.$1));
         final others = [
           for (final b in bound)
-            if (!_isImmutable(b.value)) b
-        ]..sort((a, b) => order(a).compareTo(order(b)));
-        for (final b in [...immutable, ...others]) {
-          directiveInput(b, [d]);
+            if (!_isImmutable(b.value)) (order(b.name), () => directiveInput(b, [d])),
+        ]..sort((a, b) => a.$1.compareTo(b.$1));
+        for (final (_, write) in [...immutable, ...others]) {
+          write();
         }
       }
     }
@@ -3000,6 +3034,11 @@ class _View {
           }
       }
     }
+  }
+
+  static bool _isNull(e.AST ast) {
+    final a = _unwrap(ast);
+    return a is e.LiteralPrimitive && a.value == null;
   }
 
   /// Whether ngcompiler considers the AngularDart binding [ast] immutable
@@ -3417,9 +3456,10 @@ class _View {
           : type == null || type == 'dynamic'
               ? eventVar
               : '$eventVar as $type';
-      return isDom ? '$_arrow$method($arg)' : ' $method($arg); ';
+      return ' $method($arg); ';
     }
-    if (isDom && handler is! e.Chain && handler is! e.EmptyExpr) {
+    // AngularDart ignores what the handlers return.
+    if (isDom && !comp.meta.isCompat && handler is! e.Chain && handler is! e.EmptyExpr) {
       // A single expression: its value is returned (see [_domHandler]).
       return '$_arrow${tr.actionExpression(handler)}';
     }
@@ -3775,7 +3815,7 @@ class _View {
     _references(n.references, host, elementNative: null, templateRef: tplRef, containerAnchor: anchor);
     comp.checkHost(n, host);
     _staticInputs(staticAttrs, host);
-    _inputs(n, boundInputs, host, anchor, tagName: 'ng-template');
+    _inputs(n, boundInputs, host, anchor, tagName: 'ng-template', attributes: staticAttrs);
     // The outputs of a structural template are those of its element, hoisted
     // for directive matching only: the element listens to them (Angular's
     // `ingestTemplateBindings` creates listeners for `<ng-template>` only).
@@ -5383,9 +5423,9 @@ class _HostBindingsCompiler {
       final target = ev.targetOrPhase == null ? 'hostElement' : dartString(ev.targetOrPhase!);
       // A host listener returning false prevents the default action, as a
       // template listener does (Angular's `wrapListener`): NgForm's submit,
-      // RouterLink's click.
+      // RouterLink's click. AngularDart ignores what the listeners return.
       final handler = _View._unwrap(ev.handler);
-      final listener = handler is e.Chain || handler is e.EmptyExpr
+      final listener = meta.isCompat || handler is e.Chain || handler is e.EmptyExpr
           ? '(\$event) { $body }'
           : '(\$event) => ${tr.actionExpression(handler)}';
       create.line('view.listen($target, ${dartString(ev.name)}, $listener);');
@@ -5398,7 +5438,7 @@ class _HostBindingsCompiler {
       final tr = ExpressionTranslator(scope);
       void bind(String code, String Function(String v) apply, String name) {
         final b = '_b${n++}';
-        fields.add('Object? $b = ngx.unset;');
+        fields.add(meta.isCompat ? 'Object? $b;' : 'Object? $b = ngx.unset;');
         final v = 'v${n++}';
         update.line('final $v = $code;');
         // AngularDart directives compare as ngdart (ngxc.bindingUpdated).

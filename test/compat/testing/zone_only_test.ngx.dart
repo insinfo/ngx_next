@@ -21,7 +21,7 @@ final class _CounterView extends ngx.ComponentView<Counter> with ngxc.ViewCrashD
   _CounterView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {

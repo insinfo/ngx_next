@@ -1,0 +1,143 @@
+// The code generated for AngularDart components, next to the one of ngcompiler
+// 3.0.0-dev.3, where it differs from the one of Angular.
+import 'package:ngx_next/compat/ngdart/angular.dart';
+import 'package:ngx_next/testing.dart';
+import 'package:test/test.dart';
+
+import 'codegen_parity_test.ngx.dart';
+
+// ----- events -----
+
+@Directive(selector: '[cancels]')
+class Cancels {
+  @HostListener('click')
+  bool onClick() => false;
+}
+
+@Component(
+  selector: 'events-comp',
+  template: r'''
+<a id="call" (click)="refuse($event)"></a>
+<a id="tear-off" (click)="refuse"></a>
+<a id="host" cancels (click)="last = $event"></a>
+''',
+  directives: [Cancels],
+)
+class EventsComp {
+  dynamic last;
+
+  bool refuse(Object? event) {
+    last = event;
+    return false;
+  }
+}
+
+// ----- styles -----
+
+@Component(
+  selector: 'keyframes-comp',
+  template: '<i class="a"></i>',
+  styles: ['@keyframes spin { to { opacity: 0 } } .a { animation: spin 1s }'],
+)
+class KeyframesComp {}
+
+// ----- inputs -----
+
+@Directive(selector: '[defaults]')
+class Defaults {
+  @Input('defaults')
+  String? label = 'initial';
+
+  final writes = <Object?>[];
+
+  @Input()
+  set value(Object? v) => writes.add(v);
+}
+
+@Component(
+  selector: 'defaults-comp',
+  template: '<i [defaults]="label" [value]="value" [title]="title"></i><b [defaults]="null"></b>',
+  directives: [Defaults],
+)
+class DefaultsComp {
+  String? label;
+  Object? value;
+  dynamic title;
+
+  @ViewChildren(Defaults)
+  List<Defaults>? all;
+}
+
+final _log = <String>[];
+
+@Directive(selector: '[logs]')
+class Logs implements OnInit {
+  Logs() {
+    _log.add('create');
+  }
+
+  @Input()
+  set logs(String value) => _log.add('logs $value');
+
+  @Input()
+  set other(String value) => _log.add('other $value');
+
+  @override
+  void ngOnInit() => _log.add('init');
+}
+
+@Component(
+  selector: 'attributes-comp',
+  template: '''<i other="o" logs="a"></i><i logs="b"></i>''',
+  directives: [Logs],
+)
+class AttributesComp {}
+
+void main() {
+  registerTestBedHooks(setUp, tearDown);
+
+  group('handlers that return false', () {
+    for (final id in ['call', 'tear-off', 'host']) {
+      test('do not cancel the event: $id', () {
+        final f = TestBed.createComponent(EventsCompNgDef)..detectChanges();
+        dispatchEvent(querySelector(f.nativeElement, '#$id')!, 'click');
+        // ignore: avoid_dynamic_calls
+        expect(f.componentInstance.last.defaultPrevented, isFalse);
+      });
+    }
+  });
+
+  test('the names of keyframes are global', () {
+    final css = KeyframesCompNgDef.styles.join();
+    expect(css, contains('@keyframes spin '));
+    expect(css, contains('animation: spin 1s'));
+  });
+
+  group('inputs', () {
+    test('a binding that starts as null is not written', () {
+      final f = TestBed.createComponent(DefaultsCompNgDef)..detectChanges();
+      final c = f.componentInstance;
+      final [first, second] = c.all!;
+      expect([first.label, second.label, first.writes], ['initial', 'initial', isEmpty]);
+      c
+        ..label = 'a'
+        ..value = 1;
+      f.detectChanges();
+      c
+        ..label = null
+        ..value = null;
+      f.detectChanges();
+      expect([first.label, first.writes], [null, [1, null]]);
+    });
+
+    test('attributes are written by the first change detection, in the order of the class', () {
+      _log.clear();
+      final f = TestBed.createComponent(AttributesCompNgDef);
+      expect(_log, ['create', 'create']);
+      f.detectChanges();
+      expect(_log.skip(2), ['logs a', 'other o', 'init', 'logs b', 'init']);
+      f.detectChanges();
+      expect(_log, hasLength(7));
+    });
+  });
+}

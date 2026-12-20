@@ -145,7 +145,7 @@ final class _CatchNativeEventSynchronousErrorsView extends ngx.ComponentView<Cat
     final nr = nodeRenderer;
     final host = hostElement;
     final e0 = appendElement(nr, host, 'button');
-    listen(e0, 'click', ($event) => _to1());
+    listen(e0, 'click', ($event) { _to1(); });
     appendText(nr, e0, 'Throw');
   }
 }
@@ -178,7 +178,7 @@ final class _CatchNativeEventAsynchronousErrorsView extends ngx.ComponentView<Ca
     final nr = nodeRenderer;
     final host = hostElement;
     final e0 = appendElement(nr, host, 'button');
-    listen(e0, 'click', ($event) => _to1());
+    listen(e0, 'click', ($event) { _to1(); });
     appendText(nr, e0, 'Throw');
   }
 }
@@ -233,7 +233,7 @@ final class _CatchInChangeDetectionView extends ngx.ComponentView<CatchInChangeD
   _CatchInChangeDetectionView(super.ref);
 
   late final ngx.ComponentRef<ChildChangeDetectionError> _cmp1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {
@@ -334,7 +334,7 @@ final class _NoExceptionsSwallowedTestView extends ngx.ComponentView<NoException
   _NoExceptionsSwallowedTestView(super.ref);
 
   late final Object _t1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {

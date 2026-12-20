@@ -24,7 +24,7 @@ final class _TestableAppView extends ngx.ComponentView<TestableApp> with ngxc.Vi
   _TestableAppView(super.ref);
 
   late final Object _t1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {

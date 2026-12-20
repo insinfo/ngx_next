@@ -51,7 +51,7 @@ final class _BeforeChangeDetectionView extends ngx.ComponentView<BeforeChangeDet
   _BeforeChangeDetectionView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {

@@ -116,18 +116,18 @@ final class _ExprCompView extends ngx.ComponentView<ExprComp> with ngxc.ViewCras
   late final ngx.NodeInjector _i3;
   late final ngx.ViewContainer _vc4;
   late final _d5 = _i3.typedDirective(_ngx0.NgIf, _tc2);
-  Object? _b6 = ngx.unset;
+  Object? _b6;
   late final Object _t9;
-  Object? _b10 = ngx.unset;
+  Object? _b10;
   late final Object _t13;
   late final _pp14 = ngx.Pure1(ngx.instantiatePipe(_ngx1.UpperCasePipeNgPipe, injector, this).transform);
-  Object? _b15 = ngx.unset;
+  Object? _b15;
   late final Object _t18;
-  Object? _b19 = ngx.unset;
+  Object? _b19;
   late final Object _t22;
-  Object? _b23 = ngx.unset;
+  Object? _b23;
   late final Object _t26;
-  Object? _b27 = ngx.unset;
+  Object? _b27;
   late final _tc2 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
 
   @override
@@ -247,7 +247,7 @@ final class _FlagDir$HostBindings extends ngx.HostBindings<FlagDir> {
   @override
   void create(FlagDir instance, Object hostElement, ngx.View view) {
     final r = hostRenderer ?? view.renderer;
-    view.listen(hostElement, 'click', ($event) => instance.onClick(ngx.typedValue($event.native)));
+    view.listen(hostElement, 'click', ($event) { instance.onClick(ngx.typedValue($event.native)); });
   }
 }
 
@@ -287,7 +287,8 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
   late final ngx.NodeInjector _i2;
   late final FlagDir _d3;
   late final ngx.DirectiveRef<FlagDir> _dr4;
-  Object? _b5 = ngx.unset;
+  Object? _b5;
+  Object? _b7;
   void _qc0(List<Object?> out) {
     out.add(_d3);
   }
@@ -305,8 +306,6 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
     _i2.registerDirectiveFactory(FlagDir, FlagDirNgDef.factory, FlagDirNgDef);
     _d3 = _i2.directive<FlagDir>(FlagDir);
     _dr4 = addDirectiveRef(_d3, e1, FlagDirNgDef);
-    _d3.disabled = true;
-    _dr4.recordChange('disabled', null, true);
     _vq0.setDirty();
     if (_vq0.refresh()) ctx.flag = _vq0.list.firstOrNull;
     _ngxCreated = true;
@@ -326,16 +325,27 @@ final class _HostCompView extends ngx.ComponentView<HostComp> with ngxc.ViewCras
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    final v6 = ctx.label;
+    final v6 = true;
     if (ngxc.bindingUpdated(_b5, v6)) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
-        _dr4.recordChange('label', _b5, v6);
-        _d3.label = v6;
+        _dr4.recordChange('disabled', _b5, v6);
+        _d3.disabled = v6;
       } finally {
         ngx.setActiveConsumer(cv6);
       }
       _b5 = v6;
+    }
+    final v8 = ctx.label;
+    if (ngxc.bindingUpdated(_b7, v8)) {
+      final cv8 = ngx.setActiveConsumer(null);
+      try {
+        _dr4.recordChange('label', _b7, v8);
+        _d3.label = v8;
+      } finally {
+        ngx.setActiveConsumer(cv8);
+      }
+      _b7 = v8;
     }
     _dr4.ngDoCheckHooks();
   }
@@ -447,7 +457,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
   late final ngx.NodeInjector _i13;
   late final ngx.ViewContainer _vc14;
   late final _d15 = _i13.typedDirective(_ngx0.NgIf, _tc12);
-  Object? _b16 = ngx.unset;
+  Object? _b16;
   late final ngx.ComponentRef<ContentReader> _cmp19;
   late final ngx.Query<Object?> _cq20;
   late final ngx.Query<Object?> _cq21;
@@ -462,9 +472,9 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> with ngx
   late final ngx.NodeInjector _i37;
   late final ngx.ViewContainer _vc38;
   late final _d39 = _i37.typedDirective(_ngx0.NgIf, _tc36);
-  Object? _b40 = ngx.unset;
+  Object? _b40;
   late final Object _t42;
-  Object? _b43 = ngx.unset;
+  Object? _b43;
   late final _tc12 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
   late final _tc36 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
   void _qc0(List<Object?> out) {
@@ -768,6 +778,7 @@ final class _LogChildView extends ngx.ComponentView<LogChild> with ngxc.ViewCras
   late final ngx.NodeInjector _i1;
   late final LogDir _d2;
   late final ngx.DirectiveRef<LogDir> _dr3;
+  Object? _b4;
 
   @override
   void createView() {
@@ -780,7 +791,6 @@ final class _LogChildView extends ngx.ComponentView<LogChild> with ngxc.ViewCras
     _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d2 = _i1.directive<LogDir>(LogDir);
     _dr3 = addDirectiveRef(_d2, e0, LogDirNgDef);
-    _d2.log = 'child-view';
     _ngxCreated = true;
   }
   bool _ngxCreated = false;
@@ -792,6 +802,22 @@ final class _LogChildView extends ngx.ComponentView<LogChild> with ngxc.ViewCras
       _dr3.destroy();
     }
     super.destroyComponentsAndDirectives();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v5 = 'child-view';
+    if (ngxc.bindingUpdated(_b4, v5)) {
+      final cv5 = ngx.setActiveConsumer(null);
+      try {
+        _d2.log = v5;
+      } finally {
+        ngx.setActiveConsumer(cv5);
+      }
+      _b4 = v5;
+    }
   }
 }
 
@@ -818,21 +844,25 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
   late final ngx.NodeInjector _i1;
   late final LogDir _d2;
   late final ngx.DirectiveRef<LogDir> _dr3;
-  late final ngx.NodeInjector _i5;
-  late final LogDir _d6;
-  late final ngx.DirectiveRef<LogDir> _dr7;
-  late final ngx.ComponentRef<LogChild> _cmp9;
-  late final LogDir _d10;
-  late final ngx.DirectiveRef<LogDir> _dr11;
-  late final ngx.TemplateRef<Object?> _tpl13;
-  late final ngx.NodeInjector _i15;
-  late final ngx.ViewContainer _vc16;
-  late final _d17 = _i15.typedDirective(_ngx0.NgIf, _tc14);
-  Object? _b18 = ngx.unset;
+  Object? _b4;
+  late final ngx.NodeInjector _i7;
+  late final LogDir _d8;
+  late final ngx.DirectiveRef<LogDir> _dr9;
+  Object? _b10;
+  late final ngx.ComponentRef<LogChild> _cmp13;
+  late final LogDir _d14;
+  late final ngx.DirectiveRef<LogDir> _dr15;
+  Object? _b16;
+  late final ngx.TemplateRef<Object?> _tpl19;
   late final ngx.NodeInjector _i21;
-  late final LogDir _d22;
-  late final ngx.DirectiveRef<LogDir> _dr23;
-  late final _tc14 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (true).ngxWitness : null);
+  late final ngx.ViewContainer _vc22;
+  late final _d23 = _i21.typedDirective(_ngx0.NgIf, _tc20);
+  Object? _b24;
+  late final ngx.NodeInjector _i27;
+  late final LogDir _d28;
+  late final ngx.DirectiveRef<LogDir> _dr29;
+  Object? _b30;
+  late final _tc20 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (true).ngxWitness : null);
 
   @override
   void createView() {
@@ -845,38 +875,34 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
     _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d2 = _i1.directive<LogDir>(LogDir);
     _dr3 = addDirectiveRef(_d2, e0, LogDirNgDef);
-    _d2.log = 'outer';
-    final e4 = appendElementWithAttributes(nr, e0, 'span', const ['log', 'inner']);
-    _i5 = ngx.NodeInjector(_i1, e4, renderer: r, view: this)..attributes = const {'log': 'inner'};
-    _i5.localDirectiveTokens = const <Object>{LogDir};
-    _i5.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
-    _d6 = _i5.directive<LogDir>(LogDir);
-    _dr7 = addDirectiveRef(_d6, e4, LogDirNgDef);
-    _d6.log = 'inner';
-    final e8 = appendElementWithAttributes(nr, e0, 'log-child', const ['log', 'host']);
-    _cmp9 = createChildComponent(LogChildNgDef, e8, _i1, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{LogChild, LogDir}; i.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef); }, attributes: const {'log': 'host'});
-    _d10 = _cmp9.injector.directive<LogDir>(LogDir);
-    _dr11 = addDirectiveRef(_d10, e8, LogDirNgDef);
-    _d10.log = 'host';
-    _cmp9.renderView();
+    final e6 = appendElementWithAttributes(nr, e0, 'span', const ['log', 'inner']);
+    _i7 = ngx.NodeInjector(_i1, e6, renderer: r, view: this)..attributes = const {'log': 'inner'};
+    _i7.localDirectiveTokens = const <Object>{LogDir};
+    _i7.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
+    _d8 = _i7.directive<LogDir>(LogDir);
+    _dr9 = addDirectiveRef(_d8, e6, LogDirNgDef);
+    final e12 = appendElementWithAttributes(nr, e0, 'log-child', const ['log', 'host']);
+    _cmp13 = createChildComponent(LogChildNgDef, e12, _i1, registerDirectives: (i) { i.localDirectiveTokens = const <Object>{LogChild, LogDir}; i.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef); }, attributes: const {'log': 'host'});
+    _d14 = _cmp13.injector.directive<LogDir>(LogDir);
+    _dr15 = addDirectiveRef(_d14, e12, LogDirNgDef);
+    _cmp13.renderView();
     moveHooksToEnd(_dr3);
-    final a12 = nr.createComment('');
-    nr.appendChild(host, a12);
-    _i15 = ngx.NodeInjector(injector, a12, renderer: r, view: this);
-    addContainer(_vc16 = ngx.ViewContainer(this, a12));
-    _i15.viewContainer = _vc16;
-    _tpl13 = ngx.TemplateRef<Object?>(this, (c) => _DestroyOrderTemplate0(this, c), elementRef: ngx.ElementRef(a12), injector: _i15);
-    _i15.templateRef = _tpl13;
-    _tpl13.declarationContainer = _i15.viewContainer;
-    _i15.registerDirectiveFactory(_ngx0.NgIf, _tc14, _ngx0.NgIfNgDef);
-    _d17;
-    final e20 = appendElementWithAttributes(nr, host, 'p', const ['log', 'after']);
-    _i21 = ngx.NodeInjector(injector, e20, renderer: r, view: this)..attributes = const {'log': 'after'};
-    _i21.localDirectiveTokens = const <Object>{LogDir};
-    _i21.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
-    _d22 = _i21.directive<LogDir>(LogDir);
-    _dr23 = addDirectiveRef(_d22, e20, LogDirNgDef);
-    _d22.log = 'after';
+    final a18 = nr.createComment('');
+    nr.appendChild(host, a18);
+    _i21 = ngx.NodeInjector(injector, a18, renderer: r, view: this);
+    addContainer(_vc22 = ngx.ViewContainer(this, a18));
+    _i21.viewContainer = _vc22;
+    _tpl19 = ngx.TemplateRef<Object?>(this, (c) => _DestroyOrderTemplate0(this, c), elementRef: ngx.ElementRef(a18), injector: _i21);
+    _i21.templateRef = _tpl19;
+    _tpl19.declarationContainer = _i21.viewContainer;
+    _i21.registerDirectiveFactory(_ngx0.NgIf, _tc20, _ngx0.NgIfNgDef);
+    _d23;
+    final e26 = appendElementWithAttributes(nr, host, 'p', const ['log', 'after']);
+    _i27 = ngx.NodeInjector(injector, e26, renderer: r, view: this)..attributes = const {'log': 'after'};
+    _i27.localDirectiveTokens = const <Object>{LogDir};
+    _i27.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
+    _d28 = _i27.directive<LogDir>(LogDir);
+    _dr29 = addDirectiveRef(_d28, e26, LogDirNgDef);
     _ngxCreated = true;
   }
   bool _ngxCreated = false;
@@ -885,12 +911,12 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
   void destroyComponentsAndDirectives() {
     if (_ngxCreated) {
       destroyContainers();
-      _cmp9.componentView.destroyInternal();
-      _dr7.destroy();
-      _cmp9.destroy();
-      _dr11.destroy();
+      _cmp13.componentView.destroyInternal();
+      _dr9.destroy();
+      _cmp13.destroy();
+      _dr15.destroy();
       _dr3.destroy();
-      _dr23.destroy();
+      _dr29.destroy();
     }
     super.destroyComponentsAndDirectives();
   }
@@ -899,15 +925,55 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    final v19 = true;
-    if (ngxc.bindingUpdated(_b18, v19)) {
-      final cv19 = ngx.setActiveConsumer(null);
+    final v5 = 'outer';
+    if (ngxc.bindingUpdated(_b4, v5)) {
+      final cv5 = ngx.setActiveConsumer(null);
       try {
-        _d17.ngIf = v19;
+        _d2.log = v5;
       } finally {
-        ngx.setActiveConsumer(cv19);
+        ngx.setActiveConsumer(cv5);
       }
-      _b18 = v19;
+      _b4 = v5;
+    }
+    final v11 = 'inner';
+    if (ngxc.bindingUpdated(_b10, v11)) {
+      final cv11 = ngx.setActiveConsumer(null);
+      try {
+        _d8.log = v11;
+      } finally {
+        ngx.setActiveConsumer(cv11);
+      }
+      _b10 = v11;
+    }
+    final v17 = 'host';
+    if (ngxc.bindingUpdated(_b16, v17)) {
+      final cv17 = ngx.setActiveConsumer(null);
+      try {
+        _d14.log = v17;
+      } finally {
+        ngx.setActiveConsumer(cv17);
+      }
+      _b16 = v17;
+    }
+    final v25 = true;
+    if (ngxc.bindingUpdated(_b24, v25)) {
+      final cv25 = ngx.setActiveConsumer(null);
+      try {
+        _d23.ngIf = v25;
+      } finally {
+        ngx.setActiveConsumer(cv25);
+      }
+      _b24 = v25;
+    }
+    final v31 = 'after';
+    if (ngxc.bindingUpdated(_b30, v31)) {
+      final cv31 = ngx.setActiveConsumer(null);
+      try {
+        _d28.log = v31;
+      } finally {
+        ngx.setActiveConsumer(cv31);
+      }
+      _b30 = v31;
     }
   }
 }
@@ -917,10 +983,11 @@ final class _DestroyOrderTemplate0 extends ngx.TemplateView<_DestroyOrderView, O
 
   DestroyOrder get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i15;
+  ngx.Injector get declarationInjector => declaration._i21;
   late final ngx.NodeInjector _i1;
   late final LogDir _d2;
   late final ngx.DirectiveRef<LogDir> _dr3;
+  Object? _b4;
 
   @override
   void createView() {
@@ -933,7 +1000,6 @@ final class _DestroyOrderTemplate0 extends ngx.TemplateView<_DestroyOrderView, O
     _i1.registerDirectiveFactory(LogDir, LogDirNgDef.factory, LogDirNgDef);
     _d2 = _i1.directive<LogDir>(LogDir);
     _dr3 = addDirectiveRef(_d2, e0, LogDirNgDef);
-    _d2.log = 'embedded';
     _ngxCreated = true;
   }
   bool _ngxCreated = false;
@@ -945,6 +1011,22 @@ final class _DestroyOrderTemplate0 extends ngx.TemplateView<_DestroyOrderView, O
       _dr3.destroy();
     }
     super.destroyComponentsAndDirectives();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v5 = 'embedded';
+    if (ngxc.bindingUpdated(_b4, v5)) {
+      final cv5 = ngx.setActiveConsumer(null);
+      try {
+        _d2.log = v5;
+      } finally {
+        ngx.setActiveConsumer(cv5);
+      }
+      _b4 = v5;
+    }
   }
 }
 
@@ -966,7 +1048,7 @@ List<ngx.DebugProperty> _DestroyOrder$debugProps() {
 }
 
 final class _Marked$HostBindings extends ngx.HostBindings<Marked> {
-  Object? _b0 = ngx.unset;
+  Object? _b0;
   @override
   void update(Marked instance, Object hostElement, ngx.View view) {
     final r = hostRenderer ?? view.renderer;
@@ -1118,12 +1200,12 @@ final class _UnstableBindingsView extends ngx.ComponentView<UnstableBindings> wi
 
   late final ngx.NodeInjector _i1;
   late final Sink _d2;
-  Object? _b3 = ngx.unset;
+  Object? _b3;
   late final ngx.NodeInjector _i6;
   late final Sink _d7;
-  Object? _b8 = ngx.unset;
+  Object? _b8;
   late final Object _t11;
-  Object? _b12 = ngx.unset;
+  Object? _b12;
 
   @override
   void createView() {
@@ -1230,20 +1312,20 @@ final class _InputOrderView extends ngx.ComponentView<InputOrder> with ngxc.View
   late final ngx.Query<Keyed> _vq0;
   late final ngx.NodeInjector _i2;
   late final Keyed _d3;
-  Object? _b4 = ngx.unset;
-  Object? _b6 = ngx.unset;
+  Object? _b4;
+  Object? _b6;
   late final ngx.NodeInjector _i9;
   late final Keyed _d10;
-  Object? _b11 = ngx.unset;
-  Object? _b13 = ngx.unset;
+  Object? _b11;
+  Object? _b13;
   late final ngx.NodeInjector _i16;
   late final Keyed _d17;
-  Object? _b18 = ngx.unset;
-  Object? _b20 = ngx.unset;
+  Object? _b18;
+  Object? _b20;
   late final ngx.NodeInjector _i23;
   late final Keyed _d24;
-  Object? _b25 = ngx.unset;
-  Object? _b27 = ngx.unset;
+  Object? _b25;
+  Object? _b27;
   void _qc0(List<Object?> out) {
     out.add(_d3);
     out.add(_d10);
@@ -1514,7 +1596,7 @@ final class _VisibilityCompView extends ngx.ComponentView<VisibilityComp> with n
   late final ngx.NodeInjector _i12;
   late final ngx.ViewContainer _vc13;
   late final _d14 = _i12.typedDirective(_ngx0.NgIf, _tc11);
-  Object? _b15 = ngx.unset;
+  Object? _b15;
   late final ngx.ComponentRef<AllParent> _cmp18;
   late final ngx.NodeInjector _i20;
   late final NeedsParent _d21;
@@ -1664,7 +1746,7 @@ final class _DiCompView extends ngx.ComponentView<DiComp> with ngxc.ViewCrashDet
   _DiCompView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {
@@ -1767,7 +1849,7 @@ final class _LoadedCompView extends ngx.ComponentView<LoadedComp> with ngxc.View
   _LoadedCompView(super.ref);
 
   late final Object _t1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {
@@ -1871,7 +1953,7 @@ final class _CompatChildView extends ngx.ComponentView<CompatChild> with ngxc.Vi
   _CompatChildView(super.ref);
 
   late final Object _t1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {
@@ -1926,7 +2008,7 @@ final class _CompatParentView extends ngx.ComponentView<CompatParent> with ngxc.
   _CompatParentView(super.ref);
 
   late final ngx.ComponentRef<_ngx2.V22Child> _cmp1;
-  Object? _b2 = ngx.unset;
+  Object? _b2;
 
   @override
   void createView() {
@@ -1986,7 +2068,7 @@ final class _TrustedHtmlView extends ngx.ComponentView<TrustedHtml> with ngxc.Vi
 
   late final ngx.NodeInjector _i1;
   late final _ngx3.SafeInnerHtmlDirective _d2;
-  Object? _b3 = ngx.unset;
+  Object? _b3;
 
   @override
   void createView() {

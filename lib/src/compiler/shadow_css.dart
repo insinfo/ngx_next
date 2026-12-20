@@ -103,9 +103,10 @@ const String CONTENT_ATTR = '_ngcontent-$COMPONENT_VARIABLE';
 List<String> compileStyles(
   List<String> styles,
   String selector,
-  String hostSelector,
-) {
-  final shadowCss = ShadowCss();
+  String hostSelector, {
+  bool scopeKeyframes = true,
+}) {
+  final shadowCss = ShadowCss(scopeKeyframes: scopeKeyframes);
   return <String>[
     for (final style in styles)
       shadowCss.shimCssText(style, selector, hostSelector),
@@ -240,6 +241,12 @@ String encapsulateStyle(String style, [String? componentIdentifier]) {
   in comments in lieu of the next selector when running under polyfill.
 */
 class ShadowCss {
+  /// With [scopeKeyframes] false, the names of `@keyframes` are left as they
+  /// are (AngularDart, as Angular before v15).
+  ShadowCss({this.scopeKeyframes = true});
+
+  final bool scopeKeyframes;
+
   /*
    * Shim some cssText with the given selector. Returns cssText that can be included in the document
    *
@@ -439,7 +446,7 @@ class ShadowCss {
     cssText = _convertColonHost(cssText);
     cssText = _convertColonHostContext(cssText);
     if (scopeSelector.isNotEmpty) {
-      cssText = _scopeKeyframesRelatedCss(cssText, scopeSelector);
+      if (scopeKeyframes) cssText = _scopeKeyframesRelatedCss(cssText, scopeSelector);
       cssText = _scopeSelectors(cssText, scopeSelector, hostSelector);
     }
     return _jsTrim(cssText);

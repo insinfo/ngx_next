@@ -55,7 +55,7 @@ final class _BeforeChangeDetectionView extends ngx.ComponentView<BeforeChangeDet
   _BeforeChangeDetectionView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {
@@ -99,7 +99,7 @@ final class _AngularLifecycleView extends ngx.ComponentView<AngularLifecycle> wi
   _AngularLifecycleView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {
@@ -143,7 +143,7 @@ final class _AngularInjectorView extends ngx.ComponentView<AngularInjector> with
   _AngularInjectorView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {
@@ -188,7 +188,7 @@ final class _CounterView extends ngx.ComponentView<Counter> with ngxc.ViewCrashD
 
   late final _to1 = ctx.onClick;
   late final Object _t2;
-  Object? _b3 = ngx.unset;
+  Object? _b3;
 
   @override
   void createView() {
@@ -196,7 +196,7 @@ final class _CounterView extends ngx.ComponentView<Counter> with ngxc.ViewCrashD
     final nr = nodeRenderer;
     final host = hostElement;
     final e0 = appendElement(nr, host, 'button');
-    listen(e0, 'click', ($event) => _to1(ngx.typedValue($event.native) as MouseEvent));
+    listen(e0, 'click', ($event) { _to1(ngx.typedValue($event.native) as MouseEvent); });
     _t2 = appendText(nr, e0, '');
   }
 
@@ -246,7 +246,7 @@ final class _EventMembersView extends ngx.ComponentView<EventMembers> with ngxc.
     final host = hostElement;
     final e0 = appendElement(nr, host, 'input');
     listen(e0, 'keydown', ($event) { ctx.add(($event.native as ngxw.KeyboardEvent).key); ctx.ctrl = ($event.native as ngxw.KeyboardEvent).ctrlKey; });
-    listen(e0, 'keyup.enter', ($event) => ctx.add(((($event.native as ngxw.KeyboardEvent).type + ' ') + ($event.native as ngxw.KeyboardEvent).key)));
+    listen(e0, 'keyup.enter', ($event) { ctx.add(((($event.native as ngxw.KeyboardEvent).type + ' ') + ($event.native as ngxw.KeyboardEvent).key)); });
     appendText(nr, host, ' ');
     final e1 = appendElementWithAttributes(nr, host, 'a', const ['href', '#', 'mark', '']);
     _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'href': '#', 'mark': ''};
@@ -292,7 +292,7 @@ final class _MarkDirective$HostBindings extends ngx.HostBindings<MarkDirective> 
   @override
   void create(MarkDirective instance, Object hostElement, ngx.View view) {
     final r = hostRenderer ?? view.renderer;
-    view.listen(hostElement, 'click', ($event) => instance.onClick(($event.native as ngxw.MouseEvent).clientX));
+    view.listen(hostElement, 'click', ($event) { instance.onClick(($event.native as ngxw.MouseEvent).clientX); });
   }
 }
 
@@ -316,9 +316,9 @@ final class _TypedRefsView extends ngx.ComponentView<TypedRefs> with ngxc.ViewCr
   late final ngxw.HTMLInputElement _r0;
   late final ngxw.HTMLElement _r1;
   late final Object _t4;
-  Object? _b5 = ngx.unset;
+  Object? _b5;
   late final Object _t8;
-  Object? _b9 = ngx.unset;
+  Object? _b9;
 
   @override
   void createView() {
@@ -327,7 +327,7 @@ final class _TypedRefsView extends ngx.ComponentView<TypedRefs> with ngxc.ViewCr
     final host = hostElement;
     final e2 = appendElementWithAttributes(nr, host, 'input', const ['type', 'checkbox']);
     _r0 = e2 as ngxw.HTMLInputElement;
-    listen(e2, 'change', ($event) => ctx.checked = _r0.checked);
+    listen(e2, 'change', ($event) { ctx.checked = _r0.checked; });
     final e3 = appendElement(nr, host, 'section');
     _r1 = e3 as ngxw.HTMLElement;
     _t4 = appendText(nr, e3, '');

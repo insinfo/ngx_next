@@ -23,7 +23,7 @@ final class _AngularInjectorView extends ngx.ComponentView<AngularInjector> with
   _AngularInjectorView(super.ref);
 
   late final Object _t0;
-  Object? _b1 = ngx.unset;
+  Object? _b1;
 
   @override
   void createView() {
