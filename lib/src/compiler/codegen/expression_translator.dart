@@ -241,10 +241,29 @@ class ExpressionTranslator extends e.AstVisitor {
   }
 
   String? _localCode(String name) {
-    if (_isLocal(name)) return name;
+    if (_isLocal(name)) return _parameter(name);
     if (name == r'$event' && scope.eventVar != null) return scope.eventVar;
     return scope.resolveLocal(name);
   }
+
+  /// Names the generated expressions read unqualified: an arrow function
+  /// parameter of the same name would capture them.
+  static const Set<String> _generatedNames = {
+    'ctx', 'instance', 'declaration', 'injector', 'context', rt, 'ngxc', 'ngxw', //
+    'index', 'count', 'first', 'last', 'even', 'odd',
+  };
+
+  /// Reserved words of Dart that are identifiers in templates (and the ones
+  /// of both, which the expression parser accepts as parameters).
+  static const Set<String> _reservedWords = {
+    'assert', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'do', 'else', 'enum', //
+    'extends', 'false', 'final', 'finally', 'for', 'if', 'in', 'is', 'new', 'null', 'rethrow', 'return', //
+    'super', 'switch', 'this', 'throw', 'true', 'try', 'var', 'void', 'while', 'with',
+  };
+
+  /// The Dart name of the arrow function parameter [name].
+  static String _parameter(String name) =>
+      _generatedNames.contains(name) || _reservedWords.contains(name) || name.startsWith('_') ? 'p\$$name' : name;
 
   String _tmp() => '\$\$t${_temp++}';
 
@@ -802,7 +821,7 @@ class ExpressionTranslator extends e.AstVisitor {
     final names = {for (final p in ast.parameters) p.name};
     _arrowScopes.add(names);
     try {
-      return _Code('(${ast.parameters.map((p) => p.name).join(', ')}) => ${_v(ast.body).code}');
+      return _Code('(${ast.parameters.map((p) => _parameter(p.name)).join(', ')}) => ${_v(ast.body).code}');
     } finally {
       _arrowScopes.removeLast();
     }

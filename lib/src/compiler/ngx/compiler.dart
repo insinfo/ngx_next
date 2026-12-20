@@ -719,7 +719,7 @@ class _LibraryEmitter {
     // Not declared by a scanned library: `dart:` (dart:core included).
     final key = '${owner.uri}|${prefix ?? ''}';
     final p = _dartScopes.putIfAbsent(key, () {
-      final p = '_ngxd${_dartScopes.length}';
+      final p = '_ngxl${_dartScopes.length}';
       if (prefix == null) _dartScopeImports.add("import 'dart:core' as $p;");
       for (final d in owner.info.directives) {
         if (d.kind != DartDirectiveKind.import || d.prefix != prefix || !d.uri.startsWith('dart:')) continue;
