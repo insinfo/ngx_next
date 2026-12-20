@@ -222,11 +222,12 @@ class TestServerRenderer extends ServerRenderer implements TestComponentRenderer
 }
 
 /// A [DomEvent] dispatched by the server test platform.
-class TestDomEvent implements DomEvent {
+class TestDomEvent implements DomEvent, KeyCodeEvent {
   TestDomEvent(this.type,
       {this.target,
       this.key,
       this.code,
+      this.keyCode = 0,
       this.altKey = false,
       this.ctrlKey = false,
       this.metaKey = false,
@@ -244,6 +245,8 @@ class TestDomEvent implements DomEvent {
   final String? key;
   @override
   final String? code;
+  @override
+  final int keyCode;
   @override
   final bool altKey;
   @override

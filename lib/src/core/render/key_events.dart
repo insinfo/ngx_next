@@ -20,6 +20,40 @@ const Map<String, String> _keyMap = {
   'Win': 'OS',
 };
 
+/// A [DomEvent] that knows the `KeyboardEvent.keyCode` (0 for none).
+abstract interface class KeyCodeEvent {
+  int get keyCode;
+}
+
+/// The names ngdart gives to the key codes other than those of the letters,
+/// of the digits of the numeric keypad and of the function keys.
+const Map<int, String> _keyCodeNames = {
+  8: 'backspace', 9: 'tab', 12: 'clear', 13: 'enter', 16: 'shift', 17: 'control', 18: 'alt', 19: 'pause',
+  20: 'capslock', 27: 'escape', 32: 'space', 33: 'pageup', 34: 'pagedown', 35: 'end', 36: 'home', 37:
+  'arrowleft', 38: 'arrowup', 39: 'arrowright', 40: 'arrowdown', 45: 'insert', 46: 'delete', 91: 'os', 93:
+  'contextmenu', 106: '*', 107: '+', 109: '-', 110: 'dot', 111: '/', 144: 'numlock', 145: 'scrolllock',
+};
+
+String? _keyCodeName(int code) {
+  if (code >= 65 && code <= 90) return String.fromCharCode(code + 32);
+  if (code >= 96 && code <= 105) return '${code - 96}';
+  if (code >= 112 && code <= 123) return 'f${code - 111}';
+  return _keyCodeNames[code];
+}
+
+/// The name the code generated for AngularDart gives to the key event
+/// [eventName]: ngdart finds the key by its code, which is the same whatever
+/// the keyboard layout and the modifiers (Alt+A is `å` on macOS).
+String keyCodeEventName(String eventName) {
+  if (parseKeyEventName(eventName) == null) return eventName;
+  final dot = eventName.indexOf('.');
+  return '${eventName.substring(0, dot)}.keycode${eventName.substring(dot)}';
+}
+
+/// The name in the template of a listener to [eventName] (see
+/// [keyCodeEventName]).
+String templateEventName(String eventName) => eventName.replaceFirst('.keycode.', '.');
+
 bool _modifier(String name, DomEvent e) => switch (name) {
       'alt' => e.altKey,
       'control' => e.ctrlKey,
@@ -53,6 +87,7 @@ KeyEventName? parseKeyEventName(String eventName) {
     parts.removeAt(codeIX);
     fullKey = 'code.';
   }
+  if (parts.remove('keycode')) fullKey = 'keycode.';
   for (final modifierName in _modifierKeys) {
     final index = parts.indexOf(modifierName);
     if (index > -1) {
@@ -69,9 +104,15 @@ bool matchEventFullKeyCode(DomEvent event, String fullKeyCode) {
   final eventKey = event.key;
   String? keycode = eventKey == null ? null : (_keyMap[eventKey] ?? eventKey);
   var key = '';
-  if (fullKeyCode.contains('code.')) {
+  if (fullKeyCode.startsWith('code.')) {
     keycode = event.code;
     key = 'code.';
+  }
+  if (fullKeyCode.startsWith('keycode.')) {
+    key = 'keycode.';
+    // An event created by code may have a key without its code, and ngdart
+    // has no name for some codes.
+    if (event is KeyCodeEvent) keycode = _keyCodeName((event as KeyCodeEvent).keyCode) ?? keycode;
   }
   if (keycode == null || keycode.isEmpty) return false;
   keycode = keycode.toLowerCase();

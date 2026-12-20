@@ -20,6 +20,7 @@
 //   `ɵɵpureFunctionN`),
 // * static attributes initialize matching directive inputs at creation.
 import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
+import '../../core/render/key_events.dart' show keyCodeEventName;
 import '../core.dart' show CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA, SchemaMetadata, SecurityContext;
 import '../dart_scanner/dart_scanner.dart'
     show
@@ -3369,7 +3370,8 @@ class _View {
       }
       if (ev.target == null) comp.checkUnclaimedEvent(node, ev, host);
       final target = ev.target == null ? native : dartString(ev.target!);
-      create.line('listen($target, ${dartString(ev.name)}, ${_domHandler(ev, listenerInj)});');
+      final name = comp.meta.isCompat ? keyCodeEventName(ev.name) : ev.name;
+      create.line('listen($target, ${dartString(name)}, ${_domHandler(ev, listenerInj)});');
     }
   }
 
@@ -5450,7 +5452,8 @@ class _HostBindingsCompiler {
       final listener = meta.isCompat || handler is e.Chain || handler is e.EmptyExpr
           ? '(\$event) { $body }'
           : '(\$event) => ${tr.actionExpression(handler)}';
-      create.line('view.listen($target, ${dartString(ev.name)}, $listener);');
+      final name = meta.isCompat ? keyCodeEventName(ev.name) : ev.name;
+      create.line('view.listen($target, ${dartString(name)}, $listener);');
     }
 
     String? classStyling;

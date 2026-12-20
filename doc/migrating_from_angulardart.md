@@ -169,6 +169,10 @@ Each kind can use the other:
   takes one parameter, with no arguments otherwise.
 - What a handler or a `@HostListener` returns is ignored: returning `false`
   does not cancel the event, as it does in Angular.
+- `(keydown.a)`, `(keyup.control.enter)` and the like find the key by its code,
+  as ngdart did: the keyboard layout and the modifiers do not matter. The
+  names ngdart had no code for, such as the digits above the letters, are
+  compared with `$event.key`.
 - An attribute without a value sets a `bool` input to `true`
   (`<my-check disabled>`).
 - A binding that is `null` in the first change detection is not written: the

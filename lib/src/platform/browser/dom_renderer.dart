@@ -508,7 +508,7 @@ class _BrowserStyleDom implements StyleDom {
 }
 
 /// [DomEvent] backed by a `web.Event`.
-class BrowserDomEvent implements DomEvent {
+class BrowserDomEvent implements DomEvent, KeyCodeEvent {
   BrowserDomEvent(this.event);
   final web.Event event;
 
@@ -537,6 +537,9 @@ class BrowserDomEvent implements DomEvent {
 
   @override
   String? get code => _isKeyboard ? (event as web.KeyboardEvent).code : null;
+
+  @override
+  int get keyCode => _isKeyboard ? (event as web.KeyboardEvent).keyCode : 0;
 
   bool _flag(String name) {
     final v = (event as JSObject).getProperty<JSAny?>(name.toJS);

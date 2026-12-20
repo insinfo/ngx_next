@@ -246,7 +246,7 @@ final class _EventMembersView extends ngx.ComponentView<EventMembers> with ngxc.
     final host = hostElement;
     final e0 = appendElement(nr, host, 'input');
     listen(e0, 'keydown', ($event) { ctx.add(($event.native as ngxw.KeyboardEvent).key); ctx.ctrl = ($event.native as ngxw.KeyboardEvent).ctrlKey; });
-    listen(e0, 'keyup.enter', ($event) { ctx.add(((($event.native as ngxw.KeyboardEvent).type + ' ') + ($event.native as ngxw.KeyboardEvent).key)); });
+    listen(e0, 'keyup.keycode.enter', ($event) { ctx.add(((($event.native as ngxw.KeyboardEvent).type + ' ') + ($event.native as ngxw.KeyboardEvent).key)); });
     appendText(nr, host, ' ');
     final e1 = appendElementWithAttributes(nr, host, 'a', const ['href', '#', 'mark', '']);
     _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'href': '#', 'mark': ''};

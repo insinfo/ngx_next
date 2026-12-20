@@ -11,7 +11,7 @@ import '../core/debug/debug_registry.dart' show debugContextOf, debugTokenOfInst
 import '../core/debug/discovery_utils.dart' as discovery;
 import '../core/di/injector.dart';
 import '../core/render/renderer.dart' show DomEvent;
-import '../core/render/key_events.dart' show parseKeyEventName;
+import '../core/render/key_events.dart' show parseKeyEventName, templateEventName;
 import 'test_platform.dart';
 
 TestComponentRenderer? _activeRenderer;
@@ -226,7 +226,7 @@ class DebugElement extends DebugNode {
   void triggerEventHandler(String eventName, [Object? eventObj]) {
     Object? event = eventObj;
     for (final listener in listeners) {
-      if (listener.name != eventName) continue;
+      if (templateEventName(listener.name) != eventName) continue;
       event ??= _createEvent(eventName);
       Function.apply(listener.callback, [event]);
     }
