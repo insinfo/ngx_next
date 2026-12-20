@@ -29,6 +29,7 @@ presets:
       - test/common/util/browser_console_test.dart
       # The AngularDart compat layer (and its ngtest port) as apps run it.
       - test/compat
+      - test/core/binding_identity_browser_test.dart
       - test/core/defer/platform_triggers_browser_test.dart
       - test/core/event_dispatch/contract_binary_browser_test.dart
       - test/core/event_dispatch/dispatcher_test.dart
