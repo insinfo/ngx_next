@@ -135,6 +135,54 @@ class ConditionalAttributes {
   HostAttributes? host;
 }
 
+// ----- content queries -----
+
+@Directive(selector: '[item]')
+class Item {
+  @Input()
+  String? item;
+
+  @override
+  String toString() => '$item';
+}
+
+@Directive(selector: '[queries]', exportAs: 'queries')
+class Queries {
+  @ContentChildren(Item)
+  List<Item>? all;
+
+  @ContentChildren(Item, descendants: false)
+  List<Item>? direct;
+
+  @ContentChild(Item)
+  Item? first;
+
+  @ContentChildren('ref')
+  List<Object>? refs;
+}
+
+@Component(
+  selector: 'own-queries',
+  template: '''
+<div queries item="own" #ref>
+  <b item="1"><i item="1.1"></i></b>
+  <span><b item="2"></b></span>
+  <b *ngIf="show" item="3"></b>
+</div>
+<template queries #template="queries" [ngIf]="show"><b item="4"></b></template>
+''',
+  directives: [NgIf, Item, Queries],
+)
+class OwnQueries {
+  bool show = true;
+
+  @ViewChild(Queries)
+  Queries? queries;
+
+  @ViewChild('template')
+  Queries? ofTemplate;
+}
+
 // ----- providers -----
 
 const letters = MultiToken<String>('letters');
@@ -212,6 +260,19 @@ void main() {
       ..host!.hidden = true;
     f.detectChanges();
     expect(html(), allOf(contains('readonly=""'), contains('hidden=""'), isNot(contains('disabled'))));
+  });
+
+  test('content queries select the own element, and only count the nodes with directives', () {
+    final f = TestBed.createComponent(OwnQueriesNgDef)..detectChanges();
+    final queries = f.componentInstance.queries!;
+    expect('${queries.all}', '[own, 1, 1.1, 2, 3]');
+    expect('${queries.direct}', '[own, 1, 2, 3]');
+    expect('${queries.first}', 'own');
+    expect(queries.refs, hasLength(1));
+    expect(f.componentInstance.ofTemplate!.all, isEmpty);
+    f.componentInstance.show = false;
+    f.detectChanges();
+    expect('${queries.all}', '[own, 1, 1.1, 2]');
   });
 
   test('a view provider replaces the provider of the same token, and is public', () {

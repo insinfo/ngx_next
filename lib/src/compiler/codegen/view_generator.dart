@@ -3787,7 +3787,7 @@ class _View {
     // directives, a template reference, or a query reading it.
     final needsRef = directives.isNotEmpty ||
         n.references.isNotEmpty ||
-        _activeQueries().any((q) => _queryMatchKinds(q, n, directives, isTemplate: true).isNotEmpty);
+        _activeQueries(directives).any((q) => _queryMatchKinds(q, n, directives, isTemplate: true).isNotEmpty);
     String? tplRef;
     if (needsRef) {
       tplRef = next('_tpl');
@@ -4491,24 +4491,33 @@ class _View {
     return false;
   }
 
-  /// Queries that can match the node being generated.
-  Iterable<_QueryDef> _activeQueries() sync* {
+  /// Queries that can match the node being generated, which has [directives].
+  Iterable<_QueryDef> _activeQueries([Iterable<ScopeEntry<DirectiveMeta>> directives = const []]) sync* {
     yield* comp.viewQueries;
     for (final q in comp.activeContentQueries) {
-      if (_inQueryScope(q)) yield q;
+      if (_inQueryScope(q, directives)) yield q;
     }
   }
 
   /// Whether the node being generated is in the content of [q]'s host (a
   /// direct child with `descendants: false`: only `<ng-container>`s and
   /// templates may come in between, as in Angular's `isApplyingToNode`).
-  bool _inQueryScope(_QueryDef q) {
+  bool _inQueryScope(_QueryDef q, Iterable<ScopeEntry<DirectiveMeta>> directives) {
     final anc = comp.ancestors;
     var i = anc.length - 1;
     while (i >= 0 && anc[i].id != q.hostId) {
       i--;
     }
     if (i < 0) return false;
+    if (q.directive!.meta.isCompat) {
+      // ngcompiler (`CompileElement._getQueriesFor`): the parent of the nodes
+      // of a template is the one of the template, whose directives do not
+      // find them. Only the nodes with directives count, the one being
+      // generated included.
+      if (anc[i].isTemplate) return false;
+      final own = directives.isEmpty ? 0 : 1;
+      return q.meta.descendants || anc.skip(i + 1).where((a) => a.hasDirectives && !a.isTemplate).length + own <= 1;
+    }
     if (q.meta.descendants) return true;
     for (var j = i + 1; j < anc.length; j++) {
       if (!anc[j].transparent) return false;
@@ -4722,12 +4731,13 @@ class _View {
   List<_QueryDef> _enterQueryNode(t.Node node, _Host host,
       {required String native, required String inj, String? tplRef, required bool transparent}) {
     final values = <int, List<String>>{};
-    for (final q in _activeQueries()) {
+    void match(_QueryDef q) {
       final kinds = _queryMatchKinds(q, node, host.all, isTemplate: node is t.Template);
-      if (kinds.isEmpty) continue;
+      if (kinds.isEmpty) return;
       values[q.id] = [for (final k in kinds) _queryValueCode(q, k, host, native: native, inj: inj, tplRef: tplRef)];
     }
-    if (values.isNotEmpty) queryEntries.add(_QMatch(values));
+
+    _activeQueries(host.all).forEach(match);
     final id = comp.nextHostId();
     final declared = <_QueryDef>[];
     for (final d in host.all) {
@@ -4745,10 +4755,14 @@ class _View {
           _contentQueryRefresh.add(_QueryRefresh(q, stmt, compat: d.meta.isCompat));
         }
         declared.add(q);
+        // AngularDart: the content queries of a directive select its own
+        // element too.
+        if (d.meta.isCompat) match(q);
       }
     }
+    if (values.isNotEmpty) queryEntries.add(_QMatch(values));
     comp.activeContentQueries.addAll(declared);
-    comp.ancestors.add(_Ancestor(id, transparent: transparent));
+    comp.ancestors.add(_Ancestor(id, transparent: transparent, hasDirectives: host.all.isNotEmpty, isTemplate: node is t.Template));
     return declared;
   }
 
@@ -5104,8 +5118,10 @@ class _QueryDef {
 
 /// A host node enclosing the node being generated.
 class _Ancestor {
-  const _Ancestor(this.id, {required this.transparent});
+  const _Ancestor(this.id, {required this.transparent, required this.hasDirectives, required this.isTemplate});
   final int id;
+  final bool hasDirectives;
+  final bool isTemplate;
 
   /// `<ng-container>`s and templates do not count as parents for
   /// `descendants: false` content queries.
