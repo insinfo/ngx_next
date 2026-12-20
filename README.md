@@ -385,6 +385,14 @@ httpResponse.statusCode = response.status ?? 200;
 inject<ResponseInit?>(RESPONSE_INIT)?.status = 404;
 ```
 
+`CriticalCss` puts in each page the rules of its stylesheets that the page uses, as `@angular/ssr` does, so that the
+browser shows it without waiting for them:
+
+```dart
+final criticalCss = CriticalCss({'styles.css': File('web/styles.css').readAsStringSync()});
+final html = criticalCss.inline(await renderApplication(AppNgDef, document: indexHtml, url: url));
+```
+
 ### Code splitting with `@defer`
 
 As in Angular, the dependencies of a `@defer` block are loaded when the block triggers

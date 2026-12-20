@@ -122,19 +122,14 @@ class StyleOptions {
   final bool removeSpecialComments;
 
   /// `optimization.styles.inlineCritical`: accepted for angular.json
-  /// parity; it has no effect yet.
+  /// parity; it has no effect on the build.
   ///
-  /// TODO(styles): critical CSS inlining (the CLI runs Beasties on the
-  /// generated `index.html`: it inlines the rules matching the document's
-  /// initial markup in a `<style>` element and turns the global stylesheet
-  /// `<link>`s into `media="print" onload="this.media='all'"` links with a
-  /// `<noscript>` fallback). ngx does not generate `index.html` (pages in
-  /// `web/` are served and deployed as written), so this needs an HTML
-  /// output step for `ngx build` first (and SSR route rendering for the
-  /// server manifest's `inlineCriticalCss`); then a port of Beasties
-  /// (`beasties` 0.3: its CSS selector matching against the parsed HTML,
-  /// `pruneSource`, `mergeStylesheets`, the `media` preload strategy and
-  /// the `keyframes`/`fonts` options the CLI sets).
+  /// Server rendered pages inline their critical CSS with `CriticalCss`
+  /// (`package:ngx_next/server.dart`), as `@angular/ssr` does.
+  ///
+  /// TODO(styles): the Angular CLI also does it on the `index.html` it
+  /// generates. ngx generates none (pages in `web/` are served and deployed as
+  /// written), so this needs an HTML output step for `ngx build` first.
   final bool inlineCritical;
 
   /// Generates source maps for stylesheets (`sourceMap.styles`): an inline

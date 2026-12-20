@@ -309,6 +309,7 @@ Future<void> main() async {
   final dev = Platform.environment['NGX_DEV'] == 'true';
   final indexFile = File('web/index.html');
   var document = indexFile.readAsStringSync();
+  final criticalCss = dev ? null : CriticalCss({'styles.css': File('web/styles.css').readAsStringSync()});
 
   final server = await HttpServer.bind(host, port);
   stdout.writeln('SSR server listening on http://\$host:\${server.port}');
@@ -317,7 +318,8 @@ Future<void> main() async {
     try {
       // In development, pick up edits of index.html without a restart.
       if (dev) document = indexFile.readAsStringSync();
-      final html = await renderApplication(AppNgDef, document: document, url: request.uri.toString());
+      var html = await renderApplication(AppNgDef, document: document, url: request.uri.toString());
+      if (criticalCss != null) html = criticalCss.inline(html);
       response.headers.contentType = ContentType.html;
       response.write(html);
     } catch (e, st) {

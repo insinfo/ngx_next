@@ -27,6 +27,7 @@ void main() {
     expect(read('lib/app.dart'), contains("selector: 'app-root'"));
     expect(read('lib/app.dart'), contains("final title = 'Welcome to my_app!';"));
     expect(read('bin/server.dart'), contains("Platform.environment['PORT']"));
+    expect(read('bin/server.dart'), contains('html = criticalCss.inline(html);'));
     expect(read('bin/server.dart'), contains("stderr.writeln('SSR failed for \${request.uri}: \$e\\n\$st');"));
     expect(read('.gitignore'), contains('*.ngx.dart'));
   });
