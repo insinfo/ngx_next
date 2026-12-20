@@ -17,3 +17,8 @@ class V22Child {
 class V22Parent {
   String text = 'from v22';
 }
+
+@Component(selector: 'v22-push', template: '{{ text }},', changeDetection: ChangeDetectionStrategy.onPush)
+class V22Push {
+  String text = 'old';
+}

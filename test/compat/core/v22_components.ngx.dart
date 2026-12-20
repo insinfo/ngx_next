@@ -119,6 +119,51 @@ List<ngx.DebugProperty> _V22Parent$debugProps() {
   ];
 }
 
+final class _V22PushView extends ngx.ComponentView<V22Push> {
+  _V22PushView(super.ref);
+
+  late final Object _t0;
+  Object? _b1 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _t0 = appendText(nr, host, '');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v2 = '${ngx.str(ctx.text)},';
+    if (ngx.bindingUpdated(_b1, v2)) {
+      r.setValue(_t0, v2);
+      _b1 = v2;
+    }
+  }
+}
+
+V22Push _V22Push$factory() => (() => V22Push())();
+const V22PushNgDef = ngx.ComponentDef<V22Push>(
+  type: V22Push,
+  selector: 'v22-push',
+  factory: _V22Push$factory,
+  template: _V22PushView.new,
+  id: 'c948686476',
+  encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _V22Push$debugInfo : null,
+);
+const _V22Push$debugInfo = ngx.ClassDebugInfo(className: 'V22Push', filePath: 'test/compat/core/v22_components.dart', lineNumber: 22, properties: _V22Push$debugProps);
+List<ngx.DebugProperty> _V22Push$debugProps() {
+  return [
+    ngx.DebugProperty('text', (o) => (o as V22Push).text, write: (o, v) { (o as V22Push).text = ngx.typedValue(v); }),
+  ];
+}
+
 bool _ngxInitialized = false;
 
 /// Registers the injectables of this library and its imports.

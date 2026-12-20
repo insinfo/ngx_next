@@ -354,9 +354,6 @@ void main() {
 
 Each of these gaps is also marked `TODO(compat)` in the sources.
 
-- **`ChangeDetectorRef.markChildForCheck`:** not ported. Set the inputs of the
-  child in the template, or inject the child's own `ChangeDetectorRef` and call
-  `markForCheck()`.
 - **`NgContentRef`:** a reference to an `<ng-content>` is not supported.
 - **`directiveTypes`:** the explicit type arguments in
   `directiveTypes: [Typed<Foo<int>>()]` are not applied. Generic

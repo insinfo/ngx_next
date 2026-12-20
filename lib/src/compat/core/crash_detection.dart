@@ -20,7 +20,8 @@ library;
 
 import 'dart:async';
 
-import '../../core/view/view.dart' show View;
+import '../../core/view/view.dart' show ComponentRef, View;
+import 'mark_child_for_check.dart' show registerTemplateComponent;
 
 /// The error being propagated from the view it disabled, so that the views
 /// it then propagates through stay enabled. Cleared once the propagation is
@@ -29,8 +30,15 @@ Object? _propagatingError;
 bool _clearScheduled = false;
 
 /// Disables the change detection of a view of an AngularDart template whose
-/// change detection threw (see the file comment).
+/// change detection threw (see the file comment). As the mixin of all these
+/// views, it also registers their components for `markChildForCheck`.
 mixin ViewCrashDetection on View {
+  @override
+  void addComponent(ComponentRef<Object?> c) {
+    super.addComponent(c);
+    registerTemplateComponent(c);
+  }
+
   @override
   void refreshView() {
     try {
