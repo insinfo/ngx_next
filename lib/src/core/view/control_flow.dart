@@ -52,9 +52,6 @@ class ConditionalContainer extends ViewContainer {
 
   int get activeBranch => _activeBranch;
 
-  /// The value of an `@if (expr; as alias)` expression for the active branch.
-  Object? aliasValue;
-
   /// Port of `ɵɵconditional`: switches to [branch], creating its view with
   /// [create] if it changed.
   void update(int branch, BranchFactory create) {

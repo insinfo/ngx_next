@@ -2203,6 +2203,28 @@ Object viewRootItem(View view, Object node) {
   return node;
 }
 
+/// The view whose template declares [item], a root item of [view]: another
+/// one for projected content (Angular's `applyProjectionRecursive` goes on in
+/// the parent of the component's LView).
+View viewOfRootItem(View view, Object item) {
+  if (view is! EmbeddedView || !view._hasRootProjection) return view;
+  var owner = view as View;
+  while (true) {
+    View? cur = owner;
+    while (cur is EmbeddedView) {
+      cur = cur.declaration;
+    }
+    if (cur is! ComponentView<Object?>) return owner;
+    final slots = cur.ref.projectableNodes;
+    final declaration = cur.ref.parentView;
+    if (slots == null || declaration == null) return owner;
+    // A container of the declaring view is projected by its anchor.
+    final node = item is ViewContainer ? item.anchor : item;
+    if (!slots.any((slot) => slot.any((n) => identical(n, item) || identical(n, node)))) return owner;
+    owner = declaration;
+  }
+}
+
 /// A root or projected item whose native nodes change over time, such as an
 /// i18n ICU expression (its active case followed by its anchor). Angular
 /// collects them through `TNodeType.Icu` (`icuContainerIterate`).
@@ -3265,6 +3287,9 @@ abstract class EmbeddedView<P extends View> extends View {
 
   final List<Object> _rootNodes = [];
 
+  /// Whether some root nodes are projected content.
+  bool _hasRootProjection = false;
+
   @override
   List<Object> get rootNodes => _rootNodes;
 
@@ -3280,6 +3305,7 @@ abstract class EmbeddedView<P extends View> extends View {
     if (nodes == null) return false;
     renderer.hydration?.projectNodes(this, nodes);
     _rootNodes.addAll(nodes);
+    _hasRootProjection = true;
     return true;
   }
 

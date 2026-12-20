@@ -139,13 +139,14 @@ class NodeAnimationRuntime implements ViewNodeAnimations {
         }
         continue;
       }
-      final data = _dataOf(view, item);
+      final owner = viewOfRootItem(view, item);
+      final data = _dataOf(owner, item);
       if (data == null) continue;
-      final queue = _queueOf(view);
+      final queue = _queueOf(owner);
       if (queue == null) continue;
       final platform = queue.platform;
-      final key = _leaveKeyOf(view, item);
-      if (key != null) cancelLeavingNodes(platform, key, item, view);
+      final key = _leaveKeyOf(owner, item);
+      if (key != null) cancelLeavingNodes(platform, key, item, owner);
       // Port of `maybeQueueEnterAnimation`: Angular queues the whole enter
       // map of the LView (the queue deduplicates the functions).
       final enter = data.enter;
@@ -169,12 +170,9 @@ class NodeAnimationRuntime implements ViewNodeAnimations {
           removeViewNodes(v);
         }
       } else {
-        _detachNode(view, item);
+        _detachNode(viewOfRootItem(view, item), item);
       }
     }
-    // TODO(animations): nodes projected at the root of an embedded view
-    // (`<ng-content>` as root node) belong to the declaring view; Angular
-    // runs their leave animations with the projection's parent LView.
   }
 
   void _detachNode(View view, Object node) {

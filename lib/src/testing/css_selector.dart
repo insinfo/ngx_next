@@ -6,12 +6,13 @@
 // Supported: selector lists, the descendant / child / next-sibling /
 // subsequent-sibling combinators, type and universal selectors, `#id`,
 // `.class`, attribute selectors (`[a]`, `=`, `~=`, `|=`, `^=`, `$=`, `*=`,
-// with the `i` flag), `:not()`, `:is()` / `:where()`, `:first-child`,
-// `:last-child`, `:only-child`, `:first-of-type`, `:last-of-type`,
-// `:empty`, `:root` and `:nth-child()` / `:nth-of-type()` (`an+b`, `odd`,
-// `even`).
-// TODO(testing): other pseudo-classes (`:checked`, `:disabled`, `:has()`,
-// `:nth-last-child()`...) throw a FormatException.
+// with the `i` flag), `:not()`, `:is()` / `:where()`, `:has()`,
+// `:first-child`, `:last-child`, `:only-child` and their `-of-type` forms,
+// `:empty`, `:root`, `:nth-child()`, `:nth-last-child()` and their `-of-type`
+// forms (`an+b`, `odd`, `even`), and of the form controls `:checked`,
+// `:disabled`, `:enabled`, `:required` and `:optional`. Pseudo-classes
+// depending on the user or the page (`:hover`, `:focus`, `:visited`...)
+// throw a FormatException.
 import '../platform/server/dom.dart';
 
 /// A parsed selector list.
@@ -186,6 +187,91 @@ final class _Not extends _Simple {
   }
 }
 
+/// The element a `:has()` is checked on.
+final class _Scope extends _Simple {
+  SElement? element;
+  @override
+  bool matches(SElement e) => identical(e, element);
+}
+
+final class _Has extends _Simple {
+  _Has(this.scope, this.list);
+  final _Scope scope;
+
+  /// The relative selectors, whose leftmost compound is [scope].
+  final List<_Complex> list;
+
+  @override
+  bool matches(SElement e) {
+    final previous = scope.element;
+    scope.element = e;
+    try {
+      return list.any((c) => _candidates(e, c.combinators.last).any(c.matches));
+    } finally {
+      scope.element = previous;
+    }
+  }
+
+  static Iterable<SElement> _candidates(SElement e, _Combinator combinator) sync* {
+    if (combinator == _Combinator.child || combinator == _Combinator.descendant) {
+      yield* e.descendants;
+    } else {
+      final siblings = _elementSiblings(e);
+      for (final s in siblings.skip(siblings.indexOf(e) + 1)) {
+        yield s;
+        yield* s.descendants;
+      }
+    }
+  }
+}
+
+/// The state of a form control, by its attributes (the server renderer
+/// reflects the boolean properties).
+final class _FormState extends _Simple {
+  _FormState(this.name);
+  final String name;
+
+  static const _inputs = {'input', 'select', 'textarea'};
+  static const _disableable = {..._inputs, 'button', 'option', 'optgroup', 'fieldset'};
+
+  @override
+  bool matches(SElement e) {
+    final tag = e.tagName.toLowerCase();
+    switch (name) {
+      case 'checked':
+        if (tag == 'option') return e.attributes.containsKey('selected');
+        final type = e.getAttribute('type')?.toLowerCase();
+        return tag == 'input' && (type == 'checkbox' || type == 'radio') && e.attributes.containsKey('checked');
+      case 'disabled':
+        return _disableable.contains(tag) && _isDisabled(e, tag);
+      case 'enabled':
+        return _disableable.contains(tag) && !_isDisabled(e, tag);
+      case 'required':
+        return _inputs.contains(tag) && e.attributes.containsKey('required');
+      default:
+        return _inputs.contains(tag) && !e.attributes.containsKey('required');
+    }
+  }
+
+  static bool _isDisabled(SElement e, String tag) {
+    if (e.attributes.containsKey('disabled')) return true;
+    if (tag == 'optgroup') return false;
+    if (tag == 'option') {
+      final group = _parentElement(e);
+      return group != null && group.tagName.toLowerCase() == 'optgroup' && group.attributes.containsKey('disabled');
+    }
+    // A disabled fieldset disables its controls, except those of its first
+    // legend.
+    var child = e;
+    for (var p = _parentElement(e); p != null; child = p, p = _parentElement(p)) {
+      if (p.tagName.toLowerCase() != 'fieldset' || !p.attributes.containsKey('disabled')) continue;
+      final legend = p.children.whereType<SElement>().where((c) => c.tagName.toLowerCase() == 'legend').firstOrNull;
+      if (!identical(legend, child)) return true;
+    }
+    return false;
+  }
+}
+
 final class _Structural extends _Simple {
   _Structural(this.kind, [this.a = 0, this.b = 0]);
   final String kind;
@@ -212,10 +298,13 @@ final class _Structural extends _Simple {
       case 'last-of-type':
         return index == siblings.length - 1;
       case 'only-child':
+      case 'only-of-type':
         return siblings.length == 1;
       case 'nth-child':
       case 'nth-of-type':
-        final n1 = index + 1;
+      case 'nth-last-child':
+      case 'nth-last-of-type':
+        final n1 = kind.startsWith('nth-last') ? siblings.length - index : index + 1;
         if (a == 0) return n1 == b;
         final k = (n1 - b) / a;
         return k >= 0 && k == k.truncateToDouble();
@@ -285,6 +374,36 @@ final class _Parser {
     }
     if (topLevel && !_done) _error('unexpected input');
     return list;
+  }
+
+  /// The relative selectors of a `:has()`: each may start with a combinator,
+  /// the descendant one by default, relating it to [scope].
+  List<_Complex> _relativeList(_Scope scope) {
+    final list = <_Complex>[];
+    while (true) {
+      _skipWhitespace();
+      final combinator = switch (_done ? '' : _peek) {
+        '>' => _Combinator.child,
+        '+' => _Combinator.nextSibling,
+        '~' => _Combinator.subsequentSibling,
+        _ => _Combinator.descendant,
+      };
+      if (combinator != _Combinator.descendant) {
+        _pos++;
+        _skipWhitespace();
+      }
+      final complex = _complex();
+      list.add(_Complex([
+        ...complex.compounds,
+        _Compound([scope])
+      ], [
+        ...complex.combinators,
+        combinator
+      ]));
+      _skipWhitespace();
+      if (_done || _peek != ',') return list;
+      _pos++;
+    }
   }
 
   _Complex _complex() {
@@ -402,8 +521,22 @@ final class _Parser {
         final list = parseList(topLevel: false);
         _expect(')');
         return _Not(list, negate: name == 'not');
+      case 'has':
+        _expect('(');
+        final scope = _Scope();
+        final list = _relativeList(scope);
+        _expect(')');
+        return _Has(scope, list);
+      case 'checked':
+      case 'disabled':
+      case 'enabled':
+      case 'required':
+      case 'optional':
+        return _FormState(name);
       case 'nth-child':
       case 'nth-of-type':
+      case 'nth-last-child':
+      case 'nth-last-of-type':
         _expect('(');
         final close = source.indexOf(')', _pos);
         if (close < 0) _error('expected ")"');
@@ -415,6 +548,7 @@ final class _Parser {
       case 'only-child':
       case 'first-of-type':
       case 'last-of-type':
+      case 'only-of-type':
       case 'empty':
       case 'root':
         return _Structural(name);

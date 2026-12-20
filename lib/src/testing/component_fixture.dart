@@ -157,9 +157,13 @@ abstract class AbstractFixture<C> {
     return completer.future;
   }
 
-  /// Completes when rendering is done (Angular waits for animations; ngx has
-  /// none yet, so this is [whenStable]).
-  Future<bool> whenRenderingDone() => whenStable();
+  /// Completes when the application is stable (see [whenStable]) and the
+  /// renderer is done, with the players of `@trigger` animations finished.
+  Future<bool> whenRenderingDone() async {
+    final result = await whenStable();
+    await hostRef.renderer.whenRenderingDone();
+    return result;
+  }
 
   /// Destroys the component.
   void destroy() {

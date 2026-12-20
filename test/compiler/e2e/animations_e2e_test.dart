@@ -39,10 +39,9 @@ void main() {
     expect(gen, contains('ngx.animateLeave(this, e'));
     expect(gen, contains('() => ctx.enterClass()'));
     expect(gen, contains(r'ngx.animateLeaveListener(this, e'));
-    expect(gen, contains('static final Object _lk'));
     // Host bindings.
     expect(gen, contains("ngx.animateEnter(view, hostElement, 'host-in');"));
-    expect(gen, contains('ngx.animateLeaveListener(view, hostElement, _lk,'));
+    expect(gen, contains('ngx.animateLeaveListener(view, hostElement,'));
     expect(gen, contains("r.setProperty(hostElement, '@hostTrigger',"));
     // Legacy bindings and listeners.
     expect(gen, contains("'@openClose',"));

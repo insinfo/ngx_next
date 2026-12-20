@@ -1,6 +1,7 @@
 // Port of angular/packages/core/src/animation/utils.ts.
 import '../../common/errors.dart' show RuntimeError;
 import '../render/renderer.dart';
+import '../signals/api.dart' show Signal;
 import '../view/view.dart';
 import 'interfaces.dart';
 import 'longest_animation.dart';
@@ -78,6 +79,9 @@ class _LeavingNode {
 /// Nodes animating away, by template node key (Angular keys them by TNode).
 /// Prevents duplicates when nodes of `@if` / `@for` are toggled quickly.
 final Map<Object, List<_LeavingNode>> _leavingNodes = {};
+
+/// The nodes whose removal waits for their leave animations, for tests.
+int get debugLeavingNodesCount => _leavingNodes.values.fold(0, (count, nodes) => count + nodes.length);
 
 /// The view declaring the template [view] was created from (Angular's
 /// `lView[DECLARATION_VIEW] ?? lView`).
@@ -161,19 +165,37 @@ Map<Object, EnterNodeAnimations> getViewEnterAnimations(View view) =>
 Map<Object, LeaveNodeAnimations> getViewLeaveAnimations(View view) =>
     (view.animationData ??= ViewAnimationData()).leave ??= <Object, LeaveNodeAnimations>{};
 
-/// Records the template node key of [element], a node of [view] with
-/// leave animations.
-void setLeaveNodeKey(View view, Object element, Object nodeKey) =>
-    ((view.animationData ??= ViewAnimationData()).leaveNodeKeys ??= <Object, Object>{})[element] = nodeKey;
+/// The template node of [element], a node of [view] with leave animations
+/// (Angular's `TNode`), shared by the instances of the template: the class of
+/// the view, which is per template, and the position of the node among those
+/// registered, which is the same each time the view is created. All the
+/// animations of an element, of its template and of host bindings, share it.
+Object leaveNodeKey(View view, Object element) {
+  final keys = (view.animationData ??= ViewAnimationData()).leaveNodeKeys ??= <Object, Object>{};
+  return keys[element] ??= _createLeaveNodeKey(view, element, keys.length);
+}
 
-/// The template node key of [element] in [view], if it has leave animations.
-Object? leaveNodeKey(View view, Object element) => view.animationData?.leaveNodeKeys?[element];
+Object _createLeaveNodeKey(View view, Object element, int index) {
+  // The host bindings of a component register with its own view; its node is
+  // one of the template using it.
+  if (view is ComponentView<Object?> && (identical(element, view.hostElement) || element == view.hostElement)) {
+    final parent = view.parentView;
+    return (view.runtimeType, parent.runtimeType, parent?.debugComponents.length);
+  }
+  return (view.runtimeType, index);
+}
 
 /// The list of classes of an animation value (resolving functions).
 List<String>? getClassListFromValue(Object? value) {
   var classes = value;
-  while (classes is Function) {
-    classes = (classes as Object? Function())();
+  while (true) {
+    if (classes is Signal<Object?>) {
+      classes = classes();
+    } else if (classes is Function) {
+      classes = (classes as Object? Function())();
+    } else {
+      break;
+    }
   }
   if (classes is List) return [for (final c in classes) c.toString()];
   if (classes is String) {

@@ -125,9 +125,8 @@ void animateEnterListener(View view, Object element, AnimationFunction value) {
 }
 
 /// `animate.leave="classes"` / `[animate.leave]="expr"` on [element], a node
-/// of [view]; [nodeKey] identifies the template node (unique per element of
-/// a template).
-void animateLeave(View view, Object element, Object nodeKey, Object? value) {
+/// of [view].
+void animateLeave(View view, Object element, Object? value) {
   final queue = _queueOf(view);
   final platform = queue.platform;
   if (!platform.supported) return;
@@ -136,7 +135,7 @@ void animateLeave(View view, Object element, Object nodeKey, Object? value) {
   final ngZone = _zoneOf(view);
   enableAnimationRuntimeSupport();
   enableViewDetachAnimationsSupport();
-  setLeaveNodeKey(view, element, nodeKey);
+  final nodeKey = leaveNodeKey(view, element);
   (getViewLeaveAnimations(view)[element] ??= LeaveNodeAnimations())
       .animateFns
       .add(() => _runLeaveAnimations(view, element, nodeKey, value, ngZone, platform));
@@ -226,7 +225,7 @@ void _animateLeaveClassRunner(Object el, Object nodeKey, View view, List<String>
 
 /// `(animate.leave)="fn($event)"` on [element], a node of [view]: [value]
 /// animates the element and calls `event.animationComplete()` when done.
-void animateLeaveListener(View view, Object element, Object nodeKey, AnimationFunction value) {
+void animateLeaveListener(View view, Object element, AnimationFunction value) {
   final queue = _queueOf(view);
   final platform = queue.platform;
   if (!platform.supported) return;
@@ -236,7 +235,7 @@ void animateLeaveListener(View view, Object element, Object nodeKey, AnimationFu
   final maxAnimationTimeout = view.injector.get<int?>(MAX_ANIMATION_TIMEOUT, optional: true) ?? 4000;
   enableAnimationRuntimeSupport();
   enableViewDetachAnimationsSupport();
-  setLeaveNodeKey(view, element, nodeKey);
+  final nodeKey = leaveNodeKey(view, element);
   (getViewLeaveAnimations(view)[element] ??= LeaveNodeAnimations()).animateFns.add(
       () => _runLeaveAnimationFunction(view, element, nodeKey, value, ngZone, maxAnimationTimeout, platform));
   initializeAnimationQueueScheduler(queue);

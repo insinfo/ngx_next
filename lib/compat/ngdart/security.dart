@@ -2,6 +2,4 @@
 library;
 
 export '../../src/compat/core/security.dart';
-
-// TODO(compat): ngdart's `SafeInnerHtmlDirective` (`[safeInnerHtml]`) is not
-// ported yet.
+export '../../src/compat/core/safe_inner_html.dart' show SafeInnerHtmlDirective;

@@ -78,9 +78,8 @@ class ViewAnimationData {
   /// Leave animations of nodes of the view.
   Map<Object, LeaveNodeAnimations>? leave;
 
-  /// The template node keys of the nodes with leave animations (Angular
-  /// identifies template nodes by their TNode; generated code passes one
-  /// identity key per template element).
+  /// The template node keys of the nodes with leave animations (see
+  /// `leaveNodeKey`).
   Map<Object, Object>? leaveNodeKeys;
 
   /// Leave animations running for the view.

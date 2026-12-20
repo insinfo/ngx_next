@@ -2042,11 +2042,8 @@ class _View {
   /// `animate.enter` / `animate.leave` on an element: static classes,
   /// bound values (evaluated when the animation runs) and listeners, in the
   /// creation pass right after the element (Angular's `convertAnimations`
-  /// phase). Leave animations get an identity key for the template node
-  /// (Angular's TNode), shared by all instances of the view.
+  /// phase).
   void _animations(t.Element n, String native, _Host host, String inj) {
-    String? leaveKey;
-    String key() => leaveKey ??= _animationNodeKey();
     String? kindOf(String name, ParseSourceSpan span) {
       if (name == 'animate.enter') return 'Enter';
       if (name == 'animate.leave') return 'Leave';
@@ -2060,14 +2057,14 @@ class _View {
       if (!_isAnimateAttr(a.name)) continue;
       final kind = kindOf(a.name, a.sourceSpan);
       if (kind == null) continue;
-      create.line('ngx.animate$kind(this, $native${kind == 'Leave' ? ', ${key()}' : ''}, ${dartString(a.value)});');
+      create.line('ngx.animate$kind(this, $native, ${dartString(a.value)});');
     }
     for (final b in n.inputs) {
       if (b.type != e.BindingType.Animation) continue;
       final kind = kindOf(b.name, b.sourceSpan);
       if (kind == null) continue;
       final code = value(b.value, valueInj);
-      create.line('ngx.animate$kind(this, $native${kind == 'Leave' ? ', ${key()}' : ''}, () => $code);');
+      create.line('ngx.animate$kind(this, $native, () => $code);');
     }
     for (final ev in n.outputs) {
       if (ev.type != e.ParsedEventType.Animation) continue;
@@ -2075,15 +2072,8 @@ class _View {
       if (kind == null) continue;
       final body = _handlerBody(ev, host.injector ?? inj, isDom: false);
       create
-          .line('ngx.animate${kind}Listener(this, $native${kind == 'Leave' ? ', ${key()}' : ''}, (\$event) {$body});');
+          .line('ngx.animate${kind}Listener(this, $native, (\$event) {$body});');
     }
-  }
-
-  /// A static identity key of a template node with leave animations.
-  String _animationNodeKey() {
-    final k = next('_lk');
-    extraMembers.add('static final Object $k = Object();');
-    return k;
   }
 
   /// The classes of the AngularDart directives of [dirs] injectable only
@@ -4748,17 +4738,6 @@ class _HostBindingsCompiler {
     final update = CodeWriter();
     final fields = <String>[];
     var n = 0;
-    // Host `animate.leave` bindings: an identity key for the host node.
-    String? leaveKey;
-    String animateArgs(String name) {
-      if (name != 'animate.leave') return 'view, hostElement';
-      if (leaveKey == null) {
-        leaveKey = '_lk';
-        fields.add('static final Object _lk = Object();');
-      }
-      return 'view, hostElement, _lk';
-    }
-
     String? animateKind(String name) {
       if (name == 'animate.enter') return 'Enter';
       if (name == 'animate.leave') return 'Leave';
@@ -4778,7 +4757,7 @@ class _HostBindingsCompiler {
             'ngx.parseStyle(${dartString(value)}).forEach((k, v) => ngx.setStyleProperty(r, hostElement, k, v));');
       } else if (attr.startsWith('animate.')) {
         final kind = animateKind(attr);
-        if (kind != null) create.line('ngx.animate$kind(${animateArgs(attr)}, ${dartString(value)});');
+        if (kind != null) create.line('ngx.animate$kind(view, hostElement, ${dartString(value)});');
       } else {
         create.line('r.setAttribute(hostElement, ${dartString(attr)}, ${dartString(value)});');
       }
@@ -4790,7 +4769,7 @@ class _HostBindingsCompiler {
       final body = tr.statements(ev.handler).join(' ');
       if (ev.type == e.ParsedEventType.Animation) {
         final kind = animateKind(ev.name);
-        if (kind != null) create.line('ngx.animate${kind}Listener(${animateArgs(ev.name)}, (\$event) { $body });');
+        if (kind != null) create.line('ngx.animate${kind}Listener(view, hostElement, (\$event) { $body });');
         continue;
       }
       if (ev.type == e.ParsedEventType.LegacyAnimation) {
@@ -4865,7 +4844,7 @@ class _HostBindingsCompiler {
           // Evaluated when the animation runs, created once.
           final kind = animateKind(bound.name);
           if (kind != null)
-            create.line('ngx.animate$kind(${animateArgs(bound.name)}, () => ${tr.value(bound.value)});');
+            create.line('ngx.animate$kind(view, hostElement, () => ${tr.value(bound.value)});');
       }
     }
     if (classStyling != null) {

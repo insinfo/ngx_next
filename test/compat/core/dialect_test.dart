@@ -3,6 +3,7 @@
 // rendered with ngx_next's TestBed against the server DOM, next to
 // Angular-style (v22) components.
 import 'package:ngx_next/compat/ngdart/angular.dart';
+import 'package:ngx_next/compat/ngdart/security.dart';
 import 'package:ngx_next/core.dart' as ng show EnvironmentInjector, ExpressionChangedAfterItHasBeenCheckedError, Injector;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
@@ -478,6 +479,11 @@ class CompatParent {
   String text = 'from compat';
 }
 
+@Component(selector: 'trusted-html', template: '<div [safeInnerHtml]="html"></div>', directives: [SafeInnerHtmlDirective])
+class TrustedHtml {
+  Object? html = DomSanitizationService().bypassSecurityTrustHtml('<script>a()</script>');
+}
+
 void main() {
   registerTestBedHooks(setUp, tearDown);
 
@@ -737,5 +743,15 @@ void main() {
       final f = TestBed.createComponent(V22ParentNgDef)..detectChanges();
       expect(text(f, '.compat'), 'from v22');
     });
+  });
+
+  test('[safeInnerHtml] sets trusted HTML only', () {
+    final f = TestBed.createComponent(TrustedHtmlNgDef)..detectChanges();
+    expect(html(f, 'div'), '<div><script>a()</script></div>');
+    f.componentInstance.html = null;
+    f.detectChanges();
+    expect(html(f, 'div'), '<div></div>');
+    f.componentInstance.html = '<b>text</b>';
+    expect(f.detectChanges, throwsUnsupportedError);
   });
 }

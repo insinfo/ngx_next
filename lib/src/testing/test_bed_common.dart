@@ -20,6 +20,10 @@ const bool throwOnUnknownPropertiesDefault = false;
 /// `DEFER_BLOCK_DEFAULT_BEHAVIOR`).
 const DeferBlockBehavior deferBlockDefaultBehavior = DeferBlockBehavior.playthrough;
 
+/// Whether `animate.enter` and `animate.leave` run in tests by default
+/// (Angular's `ANIMATIONS_ENABLED_DEFAULT`).
+const bool animationsEnabledDefault = false;
+
 /// Whether errors of the application are rethrown by default (Angular's
 /// `RETHROW_APPLICATION_ERRORS_DEFAULT`).
 const bool rethrowApplicationErrorsDefault = true;
@@ -74,6 +78,7 @@ class TestModuleMetadata {
     this.rethrowApplicationErrors,
     this.deferBlockBehavior,
     this.inferTagName,
+    this.animationsEnabled,
   });
 
   /// Providers of the test application's environment injector.
@@ -102,6 +107,10 @@ class TestModuleMetadata {
   /// How `@defer` blocks behave. Defaults to
   /// [DeferBlockBehavior.playthrough].
   final DeferBlockBehavior? deferBlockBehavior;
+
+  /// Whether `animate.enter` and `animate.leave` run as usual. By default
+  /// ([animationsEnabledDefault]) they are disabled.
+  final bool? animationsEnabled;
 
   /// Whether the host element of created components is named after their
   /// selector instead of `div`.

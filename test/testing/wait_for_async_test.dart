@@ -57,9 +57,11 @@ void main() {
   test('does not wait for cancelled timers', () async {
     await run(() {
       Timer(const Duration(minutes: 1), () {}).cancel();
+      // Not `timer.tick`, which skips the periods missed on a busy machine.
+      var ticks = 0;
       Timer.periodic(const Duration(milliseconds: 1), (timer) {
-        log.add('tick ${timer.tick}');
-        if (timer.tick == 2) timer.cancel();
+        log.add('tick ${++ticks}');
+        if (ticks == 2) timer.cancel();
       });
     });
     expect(log, ['tick 1', 'tick 2', 'finished']);

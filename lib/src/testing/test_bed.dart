@@ -13,6 +13,7 @@
 import 'dart:async';
 
 import '../common/location/testing/mock_platform_location.dart' show provideFakePlatformNavigation;
+import '../core/animation/interfaces.dart' show ANIMATIONS_DISABLED;
 import '../core/application_ref.dart';
 import '../core/defer/defer.dart' show DEFER_BLOCK_CONFIG, DeferBlockBehavior, DeferBlockConfig;
 import '../core/di/chained_injector.dart';
@@ -67,6 +68,7 @@ abstract final class TestBed {
     bool? rethrowApplicationErrors,
     DeferBlockBehavior? deferBlockBehavior,
     bool? inferTagName,
+    bool? animationsEnabled,
   }) =>
       TestBedImpl.instance.configureTestingModule(TestModuleMetadata(
         providers: providers,
@@ -77,6 +79,7 @@ abstract final class TestBed {
         rethrowApplicationErrors: rethrowApplicationErrors,
         deferBlockBehavior: deferBlockBehavior,
         inferTagName: inferTagName,
+        animationsEnabled: animationsEnabled,
       ));
 
   /// Completes once the test application's asynchronous `APP_INITIALIZER`s
@@ -244,6 +247,7 @@ class TestBedImpl {
   bool? _instanceErrorOnUnknownPropertiesOption;
   bool? _instanceInferTagName;
   DeferBlockBehavior _instanceDeferBlockBehavior = deferBlockDefaultBehavior;
+  bool _instanceAnimationsEnabled = animationsEnabledDefault;
   bool _rethrowApplicationErrors = rethrowApplicationErrorsDefault;
 
   // The instantiated test module.
@@ -301,6 +305,7 @@ class TestBedImpl {
         _instanceErrorOnUnknownPropertiesOption = null;
         _instanceInferTagName = null;
         _instanceDeferBlockBehavior = deferBlockDefaultBehavior;
+        _instanceAnimationsEnabled = animationsEnabledDefault;
         _rethrowApplicationErrors = rethrowApplicationErrorsDefault;
       }
     }
@@ -317,6 +322,7 @@ class TestBedImpl {
     _instanceErrorOnUnknownPropertiesOption = moduleDef.errorOnUnknownProperties;
     _instanceInferTagName = moduleDef.inferTagName;
     _instanceDeferBlockBehavior = moduleDef.deferBlockBehavior ?? deferBlockDefaultBehavior;
+    _instanceAnimationsEnabled = moduleDef.animationsEnabled ?? animationsEnabledDefault;
     _rethrowApplicationErrors = moduleDef.rethrowApplicationErrors ?? rethrowApplicationErrorsDefault;
     _imports.addAll(moduleDef.imports);
     _providers.addAll(moduleDef.providers);
@@ -432,7 +438,9 @@ class TestBedImpl {
     F initComponent() {
       final ref = createDynamicComponent(
         component,
-        renderer: renderer,
+        // The one of the test module, which may wrap the platform's
+        // (`provideAnimations()`).
+        renderer: app.renderer,
         hostElement: host,
         // As a root component: element-only lookups stop at the root, then
         // the test application's environment injector.
@@ -528,6 +536,7 @@ class TestBedImpl {
         ...provideFakePlatformNavigation(),
         ValueProvider(TestComponentRenderer, renderer),
         ValueProvider(DEFER_BLOCK_CONFIG, DeferBlockConfig(behavior: _instanceDeferBlockBehavior)),
+        ValueProvider(ANIMATIONS_DISABLED, !_instanceAnimationsEnabled),
         FactoryProvider(TestBedApplicationErrorHandler,
             () => TestBedApplicationErrorHandler(di.inject<EnvironmentInjector>(EnvironmentInjector))),
         FactoryProvider(INTERNAL_APPLICATION_ERROR_HANDLER, () {
