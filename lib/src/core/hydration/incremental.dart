@@ -11,7 +11,7 @@ import '../debug/debug_registry.dart' show debugNodeAdapter;
 import '../render/after_render.dart' show afterNextRender;
 import '../defer/defer.dart' show DeferBlock;
 import '../defer/registry.dart';
-import '../defer/triggers.dart';
+import '../defer/application_triggers.dart';
 import '../di/injector.dart';
 import '../transfer_state.dart';
 import '../view/change_detection_scheduler.dart' show PendingTasksInternal;
@@ -251,7 +251,7 @@ void bootstrapIncrementalHydration(Injector injector, ClientHydration hydration,
   }
   // Port of `processAndInitTriggers`.
   final registry = injector.get<DehydratedBlockRegistry>(DEHYDRATED_BLOCK_REGISTRY);
-  final triggers = injector.get<DeferTriggers?>(DeferTriggers, optional: true) ?? DeferTriggers.platform();
+  final triggers = deferTriggersOf(injector);
   final immediate = <String>[];
   blocks.forEach((blockId, data) {
     final comment = comments[blockId];

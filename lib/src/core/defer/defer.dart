@@ -29,8 +29,9 @@ import '../signals/primitives/graph.dart' show setActiveConsumer;
 import '../view/change_detection_scheduler.dart' show ChangeDetectionScheduler, NotificationSource, PendingTasksInternal;
 import '../view/js_semantics.dart' show truthy;
 import '../view/view.dart';
+import '../zone/ng_zone.dart' show NgZone;
+import 'application_triggers.dart';
 import 'registry.dart';
-import 'idle_service.dart' show deferTriggersOf;
 import 'triggers.dart';
 
 /// The state of a `@defer` block (Angular's `DeferBlockState`): the index is
@@ -534,6 +535,7 @@ class DeferBlock extends ViewContainer {
       void Function() Function(Object element, void Function() callback) register, void Function() callback,
       DeferTriggerType type) {
     if (!_shouldTriggerDeferBlock(type)) return;
+    final zone = _injector.get<NgZone?>(NgZone, optional: true);
     late final AfterRenderRef poll;
     void pollDomTrigger() {
       // The block's view was destroyed: nothing to do.
@@ -561,11 +563,14 @@ class DeferBlock extends ViewContainer {
         remove?.call();
       }
 
-      remove = register(element, () {
+      void trigger() {
         // The listener of a trigger in another view is cleaned up with it.
         if (!identical(triggerView, hostView)) cleanup();
         callback();
-      });
+      }
+
+      // Render hooks, and the listeners they add, run outside the zone.
+      remove = register(element, zone == null ? trigger : () => zone.run(trigger));
       // A trigger in the placeholder removes its listeners when the
       // placeholder is destroyed; the block's own cleanup covers the rest.
       if (!identical(triggerView, hostView)) triggerView.onDestroy(cleanup);
@@ -601,11 +606,11 @@ class DeferBlock extends ViewContainer {
     // rendered once the dependencies loaded (SSR serializes it checked).
     final tasks = _injector.get<PendingTasksInternal?>(PendingTasksInternal, optional: true);
     final taskId = tasks?.add();
+    // The application may be destroyed by the time the dependencies load.
+    final scheduler = _injector.get<ChangeDetectionScheduler?>(ChangeDetectionScheduler, optional: true);
     void removeTask() {
       if (taskId == null) return;
-      _injector
-          .get<ChangeDetectionScheduler?>(ChangeDetectionScheduler, optional: true)
-          ?.notify(NotificationSource.pendingTaskRemoved);
+      scheduler?.notify(NotificationSource.pendingTaskRemoved);
       tasks!.remove(taskId);
     }
 

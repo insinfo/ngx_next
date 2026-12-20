@@ -551,6 +551,7 @@ final class _InputsView extends ngx.ComponentView<Inputs> {
     _d6 = _i5.directive<MyButton>(MyButton);
     _d7 = _i5.directive<OtherDisabled>(OtherDisabled);
     _d8 = _i5.directive<OtherDir>(OtherDir);
+    listen(e4, 'click', ($event) => ctx.counter = (ctx.counter + 1));
     final sub13 = _d8.clicks.listen(outputListener(e4, 'click', ($event) { ctx.counter = (ctx.counter + 1); }));
     addCleanup(() { sub13.cancel(); });
     appendText(nr, e4, '1');
@@ -841,6 +842,7 @@ final class _AttributesView extends ngx.ComponentView<Attributes> {
     _d4.role = 'button';
     _d5.roleB = 'button';
     _d4.direction = 'rtl';
+    listenAsStream(_d4.changes, e2, 'change', ($event) => ctx.counter = (ctx.counter + $event));
     final sub6 = _d4.changes.listen(outputListener(e2, 'change', ($event) { ctx.counter = (ctx.counter + $event); }));
     addCleanup(() { sub6.cancel(); });
     final e7 = appendElementWithAttributes(nr, host, 'div', const ['role', 'button', 'myDir', '']);

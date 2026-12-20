@@ -1,10 +1,10 @@
-// Port of packages/core/primitives/defer/src/triggers.ts, the idle and timer
-// schedulers of packages/core/src/defer (idle_scheduler.ts,
-// timer_scheduler.ts) and onViewportWrapper (dom_triggers.ts).
+// Port of packages/core/primitives/defer/src/triggers.ts and
+// onViewportWrapper (dom_triggers.ts).
 //
 // The platform-specific parts (requestIdleCallback, IntersectionObserver,
 // capture/passive DOM listeners) live behind [DeferTriggers]; the browser
-// implementation is selected by conditional import.
+// implementation is selected by conditional import. Applications batch the
+// idle and timer triggers (see application_triggers.dart).
 import 'dart:async';
 
 import '../render/renderer.dart';
@@ -19,7 +19,8 @@ abstract class DeferTriggers {
   const DeferTriggers();
 
   /// The default for the current platform: browser APIs in the browser, the
-  /// [Renderer] and timers elsewhere.
+  /// [Renderer] and timers elsewhere. Its idle and timer callbacks are not
+  /// batched.
   factory DeferTriggers.platform() = platform.PlatformDeferTriggers;
 
   /// `on idle` / `on idle(timeout)`.

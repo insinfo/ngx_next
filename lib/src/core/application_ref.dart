@@ -299,6 +299,9 @@ class ApplicationRef {
     }
   }
 
+  /// Checks the views notified as changed, now (Angular's internal `_tick`).
+  void tickWhereDirty() => _scheduledTick(NotificationSource.listener);
+
   /// Tick triggered by the scheduler (targeted unless globally requested).
   void _scheduledTick(NotificationSource source) {
     if (_destroyed || _runningTick) return;

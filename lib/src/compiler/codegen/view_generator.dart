@@ -1997,7 +1997,7 @@ class _View {
     final controlUpdate = _controlCreate(n, host, el);
     _inputs(n, n.inputs, host, el, tagName: n.name);
     if (controlUpdate != null) update.line(controlUpdate);
-    _outputs(n, n.outputs, host, el, inj);
+    _outputs(n, n.outputs, host, el, inj, isElement: true);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: el, inj: inj, transparent: false);
 
@@ -3063,7 +3063,8 @@ class _View {
         code: 'NG8007');
   }
 
-  void _outputs(t.Node node, List<t.BoundEvent> outputs, _Host host, String native, String inj) {
+  void _outputs(t.Node node, List<t.BoundEvent> outputs, _Host host, String native, String inj,
+      {bool isElement = false}) {
     final listenerInj = host.injector ?? inj;
     for (final ev in outputs) {
       switch (ev.type) {
@@ -3086,6 +3087,7 @@ class _View {
       ];
       if (ev.type == e.ParsedEventType.TwoWay && !comp.meta.isCompat) _checkSplitTwoWay(node, ev, host, consumers);
       if (consumers.isNotEmpty) {
+        if (isElement) _shadowedDomEvent(ev, host, consumers.first, native, listenerInj);
         for (final d in consumers) {
           final output = d.meta.outputByBinding(ev.name)!;
           final source = '${host.instanceOf(d)}.${output.classPropertyName}';
@@ -3105,6 +3107,32 @@ class _View {
       final target = ev.target == null ? native : dartString(ev.target!);
       create.line('listen($target, ${dartString(ev.name)}, ${_domHandler(ev, listenerInj)});');
     }
+  }
+
+  /// Listens to the DOM event of the same name as the output [ev] is bound to
+  /// (Angular adds a native listener for every event binding of an element).
+  ///
+  /// Angular runs the handler with whatever the DOM event or the output gives
+  /// it. `$event` has the type of the output here, so a handler using it only
+  /// gets the DOM events when that type accepts them. Outputs not named as an
+  /// event of the DOM have no listener: a custom event of that name does not
+  /// run their handlers.
+  void _shadowedDomEvent(
+      t.BoundEvent ev, _Host host, ScopeEntry<DirectiveMeta> consumer, String native, String inj) {
+    if (comp.meta.isCompat ||
+        ev.type != e.ParsedEventType.Regular ||
+        !comp.gen._registry.isKnownEventOfAnyElement(ev.name)) {
+      return;
+    }
+    final handler = _domHandler(ev, inj);
+    if (!handler.substring(r'($event)'.length).contains(r'$event')) {
+      create.line('listen($native, ${dartString(ev.name)}, $handler);');
+      return;
+    }
+    final output = consumer.meta.outputByBinding(ev.name)!;
+    final source = '${host.instanceOf(consumer)}.${output.classPropertyName}';
+    final method = output.kind == OutputKind.stream ? 'listenAsStream' : 'listenAsOutput';
+    create.line('$method($source, $native, ${dartString(ev.name)}, $handler);');
   }
 
   /// The handler of a DOM event listener: an arrow function returning the

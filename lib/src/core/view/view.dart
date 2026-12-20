@@ -730,6 +730,20 @@ abstract class View implements ViewRef, DestroyRef {
     addCleanup(output.subscribe(outputListener<E>(element, outputName, handler)).unsubscribe);
   }
 
+  /// Listens to the DOM event [eventName] of [element], which has the name of
+  /// [output], with the handler of the output, unless its events cannot be
+  /// DOM events.
+  void listenAsOutput<E>(OutputRef<E> output, Object element, String eventName, dynamic Function(E event) handler) =>
+      _listenAs<E>(element, eventName, handler);
+
+  /// As [listenAsOutput], for an output that is a stream.
+  void listenAsStream<E>(Stream<E> output, Object element, String eventName, dynamic Function(E event) handler) =>
+      _listenAs<E>(element, eventName, handler);
+
+  void _listenAs<E>(Object element, String eventName, dynamic Function(E event) handler) {
+    if (handler is dynamic Function(DomEvent event)) listen(element, eventName, handler as dynamic Function(DomEvent));
+  }
+
   /// Runs the creation pass once.
   void create() {
     // Creation never tracks signals: embedded views are often created during
@@ -1008,6 +1022,8 @@ abstract class View implements ViewRef, DestroyRef {
   /// Called when the view is detached from the `ApplicationRef`.
   void detachedFromApplication() {
     if (_flags & ViewFlags.transplanted != 0) _untrackTransplantedView(this as EmbeddedView<View>);
+    // Those of a destroyed view are removed by its destruction.
+    if (!destroyed) _detachFromDom(this);
   }
 
   /// Synchronously checks this view and its children (Angular's
@@ -2221,6 +2237,16 @@ void _insertItemNativeNodes(Object item, Renderer renderer, Object parent, Objec
   } else {
     renderer.insertBefore(parent, item, before, true);
   }
+}
+
+/// Removes the native nodes of [view] from the DOM (Angular's
+/// `detachViewFromDOM`), once their leave animations are done.
+void _detachFromDom(View view) {
+  // The `afterRender` hooks run again: they may read the DOM.
+  view.scheduler?.notify(NotificationSource.viewDetachedFromDom);
+  final animations = viewNodeAnimations;
+  if (animations != null) return animations.removeViewNodes(view);
+  _removeViewNativeNodes(view, view.renderer);
 }
 
 /// Removes the native nodes of [view] from the DOM with [renderer].
@@ -3748,13 +3774,9 @@ class ViewContainer {
     viewNodeAnimations?.viewInserted(view);
   }
 
-  void _removeNodes(View view) {
-    // Leave animations defer the removal (Angular's `runLeaveAnimations
-    // WithCallback` in `applyToElementOrContainer`).
-    final animations = viewNodeAnimations;
-    if (animations != null) return animations.removeViewNodes(view);
-    _removeViewNativeNodes(view, view.renderer);
-  }
+  // Leave animations defer the removal (Angular's `runLeaveAnimations
+  // WithCallback` in `applyToElementOrContainer`).
+  void _removeNodes(View view) => _detachFromDom(view);
 
   void move(View view, int newIndex) {
     final cur = views.indexOf(view);

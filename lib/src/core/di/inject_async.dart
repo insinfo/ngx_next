@@ -1,7 +1,7 @@
 // Port of angular/packages/core/src/di/inject_async.ts.
 import 'dart:async';
 
-import '../defer/idle_service.dart';
+import '../defer/application_triggers.dart';
 import 'injector.dart';
 
 /// Injects a dependency that is loaded lazily, with a deferred import:
@@ -42,7 +42,7 @@ Future<T> Function() injectAsync<T>(Future<Object> Function() loader, {Future<vo
 }
 
 /// A prefetch trigger of [injectAsync] completing when the browser is idle
-/// (see [IdleService]), after at most [timeout] milliseconds.
+/// (see `IdleService`), after at most [timeout] milliseconds.
 Future<void> onIdle({int? timeout}) {
   final completer = Completer<void>();
   deferTriggersOf(inject<Injector>(Injector)).onIdle(completer.complete, timeout: timeout);

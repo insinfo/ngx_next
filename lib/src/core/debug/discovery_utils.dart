@@ -16,6 +16,19 @@ import 'debug_registry.dart';
 /// Returns the component instance hosted by [element], or null.
 Object? getComponent(Object element) => debugContextOf(element)?.component?.instance;
 
+/// Returns the class name of the component hosted by the closest ancestor of
+/// [node], itself included, or null. [predicate] may skip components by
+/// returning false (Angular's `ɵgetClosestComponentName`).
+String? getClosestComponentName(Object node, [bool Function(Object element, String componentName)? predicate]) {
+  for (Object? current = node; current != null; current = debugNodeAdapter.parentNode(current)) {
+    final def = debugContextOf(current)?.component?.def;
+    if (def == null) continue;
+    final name = def.debugInfo?.className ?? '${def.type}';
+    if (predicate == null || predicate(current, name)) return name;
+  }
+  return null;
+}
+
 /// Returns the context of the view [element] belongs to: the component
 /// instance for elements of a component template, the template context for
 /// elements of embedded views (`<ng-template>`, `@for` rows).

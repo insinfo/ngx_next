@@ -707,6 +707,18 @@ class ExpressionTranslator extends e.AstVisitor {
       }
       return _Code('(${_v(ast.args.first).code} as dynamic)');
     }
+    if (recv is e.PropertyRead &&
+        _isImplicit(recv.receiver) &&
+        recv.name == r'$safeNavigationMigration' &&
+        _localCode(recv.name) == null) {
+      // It chooses between the `null` and the `undefined` of `a?.b` in
+      // Angular; there is only null here.
+      if (ast.args.length != 1) {
+        scope.error(r'The $safeNavigationMigration builtin function expects exactly one argument.', ast);
+        return const _Code('null');
+      }
+      return _v(ast.args.first);
+    }
     if (scope.angularDart &&
         recv is e.PropertyRead &&
         recv.receiver is e.PropertyRead &&

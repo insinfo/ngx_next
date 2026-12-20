@@ -1,20 +1,24 @@
-// `@defer` triggers in the browser: ports of IdleScheduler / IdleService
-// (requestIdleCallback buckets), and of the DOM triggers of
-// packages/core/primitives/defer/src/triggers.ts (shared capture/passive
-// listeners per element, IntersectionObservers shared per option set).
+// `@defer` triggers in the browser: ports of RequestIdleCallbackService, and
+// of the DOM triggers of packages/core/primitives/defer/src/triggers.ts
+// (shared capture/passive listeners per element, IntersectionObservers shared
+// per option set).
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
 import '../render/renderer.dart';
+import 'idle_service.dart';
 import 'triggers.dart';
 
 class PlatformDeferTriggers extends DeferTriggers {
   const PlatformDeferTriggers();
 
   @override
-  void Function() onIdle(void Function() callback, {int? timeout}) => _IdleScheduler.instance.add(callback, timeout);
+  void Function() onIdle(void Function() callback, {int? timeout}) {
+    final id = _idleService.requestOnIdle(([_]) => callback(), timeout: timeout);
+    return () => _idleService.cancelOnIdle(id);
+  }
 
   @override
   void Function() onHover(Object element, void Function() callback, Renderer renderer) =>
@@ -30,81 +34,35 @@ class PlatformDeferTriggers extends DeferTriggers {
 }
 
 // ---------------------------------------------------------------------------
-// Idle (Angular's IdleScheduler over requestIdleCallback)
+// Idle (requestIdleCallback)
 // ---------------------------------------------------------------------------
 
-class _IdleBucket {
-  int? idleId;
-  final Set<void Function()> queue = {};
+final PlatformIdleService _idleService = PlatformIdleService();
+
+/// The default `IDLE_SERVICE`.
+class PlatformIdleService implements IdleService {
+  @override
+  int requestOnIdle(void Function([IdleDeadline? deadline]) callback, {int? timeout}) {
+    if (!_hasRequestIdleCallback) return web.window.setTimeout((() => callback()).toJS, 0.toJS);
+    final run = ((web.IdleDeadline deadline) => callback(_WebIdleDeadline(deadline))).toJS;
+    return timeout == null
+        ? web.window.requestIdleCallback(run)
+        : web.window.requestIdleCallback(run, web.IdleRequestOptions(timeout: timeout));
+  }
+
+  @override
+  void cancelOnIdle(int id) =>
+      _hasRequestIdleCallback ? web.window.cancelIdleCallback(id) : web.window.clearTimeout(id);
 }
 
-class _IdleScheduler {
-  static final _IdleScheduler instance = _IdleScheduler();
+class _WebIdleDeadline implements IdleDeadline {
+  _WebIdleDeadline(this._deadline);
+  final web.IdleDeadline _deadline;
 
-  final Map<String, _IdleBucket> _buckets = {};
-  final Map<void Function(), String> _callbackBucket = {};
-
-  void Function() add(void Function() callback, int? timeout) {
-    final key = timeout == null ? '' : '$timeout';
-    _callbackBucket[callback] = key;
-    final bucket = _buckets[key] ??= _IdleBucket();
-    bucket.queue.add(callback);
-    _schedule(bucket, key, timeout);
-    return () => _remove(callback);
-  }
-
-  void _remove(void Function() callback) {
-    final key = _callbackBucket.remove(callback);
-    if (key == null) return;
-    final bucket = _buckets[key];
-    if (bucket == null) return;
-    bucket.queue.remove(callback);
-    if (bucket.queue.isEmpty) {
-      _cancel(bucket);
-      _buckets.remove(key);
-    }
-  }
-
-  void _schedule(_IdleBucket bucket, String key, int? timeout) {
-    if (bucket.idleId != null) return;
-    void run(web.IdleDeadline? deadline) {
-      for (final cb in List<void Function()>.of(bucket.queue)) {
-        try {
-          // Each callback renders a defer block state; inserting its view
-          // schedules change detection.
-          cb();
-        } finally {
-          bucket.queue.remove(cb);
-          _callbackBucket.remove(cb);
-        }
-        if (deadline != null && deadline.timeRemaining() == 0 && !deadline.didTimeout) break;
-      }
-      bucket.idleId = null;
-      if (bucket.queue.isNotEmpty) {
-        _schedule(bucket, key, timeout);
-      } else if (identical(_buckets[key], bucket)) {
-        _buckets.remove(key);
-      }
-    }
-
-    if (_hasRequestIdleCallback) {
-      final options = timeout == null ? web.IdleRequestOptions() : web.IdleRequestOptions(timeout: timeout);
-      bucket.idleId = web.window.requestIdleCallback(((web.IdleDeadline d) => run(d)).toJS, options);
-    } else {
-      bucket.idleId = web.window.setTimeout((() => run(null)).toJS, 0.toJS);
-    }
-  }
-
-  void _cancel(_IdleBucket bucket) {
-    final id = bucket.idleId;
-    if (id == null) return;
-    if (_hasRequestIdleCallback) {
-      web.window.cancelIdleCallback(id);
-    } else {
-      web.window.clearTimeout(id);
-    }
-    bucket.idleId = null;
-  }
+  @override
+  bool get didTimeout => _deadline.didTimeout;
+  @override
+  double timeRemaining() => _deadline.timeRemaining().toDouble();
 }
 
 // Safari has no requestIdleCallback (Angular falls back to setTimeout).
@@ -117,16 +75,16 @@ final bool _hasRequestIdleCallback = (web.window as JSObject).has('requestIdleCa
 final web.AddEventListenerOptions _listenerOptions = web.AddEventListenerOptions(capture: true, passive: true);
 
 class _DeferEventEntry {
-  _DeferEventEntry() {
-    listener = ((web.Event _) {
-      for (final cb in List<void Function()>.of(callbacks)) {
-        cb();
-      }
-    }).toJS;
-  }
-
   final Set<void Function()> callbacks = {};
-  late final JSFunction listener;
+
+  /// Listener of DOM events running the callbacks.
+  late final JSFunction listener = ((web.Event _) => run()).toJS;
+
+  void run() {
+    for (final callback in List<void Function()>.of(callbacks)) {
+      callback();
+    }
+  }
 }
 
 class _EventTriggers {
@@ -183,7 +141,7 @@ web.IntersectionObserver _createObserver(String key, Map<String, Object?>? optio
   void onEntries(JSArray<web.IntersectionObserverEntry> entries, web.IntersectionObserver _) {
     for (final current in entries.toDart) {
       if (!current.isIntersecting) continue;
-      _viewportTriggers[current.target]?[key]?.listener.callAsFunction();
+      _viewportTriggers[current.target]?[key]?.run();
     }
   }
 
