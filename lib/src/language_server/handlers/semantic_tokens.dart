@@ -34,7 +34,8 @@ const semanticTokenTypes = [
   'decorator',
 ];
 
-/// The LSP 3.17 predefined token modifiers, in legend order.
+/// The LSP 3.17 predefined token modifiers and the `local` of TypeScript's
+/// legend, in legend order.
 const semanticTokenModifiers = [
   'declaration',
   'definition',
@@ -46,9 +47,14 @@ const semanticTokenModifiers = [
   'modification',
   'documentation',
   'defaultLibrary',
+  'local',
 ];
 
-final _typeIndex = {for (var i = 0; i < semanticTokenTypes.length; i++) semanticTokenTypes[i]: i};
+final _typeIndex = {
+  for (var i = 0; i < semanticTokenTypes.length; i++) semanticTokenTypes[i]: i,
+  // TypeScript's name of a method, which the language service uses too.
+  'member': semanticTokenTypes.indexOf('method'),
+};
 final _modifierIndex = {for (var i = 0; i < semanticTokenModifiers.length; i++) semanticTokenModifiers[i]: i};
 
 class SemanticTokensHandler {
@@ -103,8 +109,6 @@ class SemanticTokensHandler {
 
   int _unknown(String what, String name) {
     if (_reportedUnknown.add('$what:$name')) {
-      // TODO(ngx): let the language service declare its legend up front so
-      // custom token kinds survive (needs an API addition).
       ctx.logger.warn('Semantic $what "$name" is not in the LSP legend; dropping those tokens.');
     }
     return -1;
