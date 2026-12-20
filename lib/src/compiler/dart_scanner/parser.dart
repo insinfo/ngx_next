@@ -32,14 +32,15 @@ const List<String> angularAnnotationNames = [
   'Directive',
   'Pipe',
   'Injectable',
+  'Service',
   'NgModule',
   // AngularDart: `@GenerateInjector` on top-level variables.
   'GenerateInjector',
 ];
 
 /// Cheap pre-filter: true if [source] contains `@Component`, `@Directive`,
-/// `@Pipe`, `@Injectable` or `@NgModule` (optionally import-prefixed, e.g.
-/// `@ng.Component`). May return false positives (comments, strings) but never
+/// `@Pipe`, `@Injectable`, `@Service` or `@NgModule` (optionally
+/// import-prefixed, e.g. `@ng.Component`). May return false positives (comments, strings) but never
 /// false negatives for annotations written in the usual way.
 bool mightContainAngularAnnotations(String source,
     {List<String> names = angularAnnotationNames}) {

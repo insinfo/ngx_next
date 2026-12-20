@@ -8,7 +8,7 @@ library;
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'standalone_test.dart';
 import 'package:ngx_next/common.dart';
-import 'package:ngx_next/core.dart';
+import 'package:ngx_next/core.dart' hide Service;
 import 'package:ngx_next/src/platform/server/dom.dart' show SElement;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';

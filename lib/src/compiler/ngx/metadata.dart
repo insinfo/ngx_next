@@ -896,6 +896,9 @@ class MetadataExtractor {
   /// The annotations of which a class can have only one.
   static const _primaryAnnotations = ['Component', 'Directive', 'Pipe'];
 
+  /// The annotations of the classes created by dependency injection.
+  static const _injectableAnnotations = ['Injectable', 'Service'];
+
   LibraryMeta extract(LibraryNode library) {
     final meta = LibraryMeta(library);
     _extractUnit(library, meta);
@@ -921,6 +924,17 @@ class MetadataExtractor {
           case [_, final second, ...]) {
         meta.diagnostics.add(NgxDiagnostic(lib, second.offset, second.end, 'Two incompatible decorators on class ${c.name}',
             code: 'NG1006'));
+      }
+      if (_find(lib, c.annotations, 'Service') case final service?) {
+        for (final a in c.annotations) {
+          if ([..._primaryAnnotations, 'Injectable'].any((n) => _isFrameworkAnnotation(lib, a, n))) {
+            meta.diagnostics.add(NgxDiagnostic(
+                lib, a.offset, a.end, 'Cannot apply more than one Angular decorator on an @Service class.',
+                code: 'NG1006'));
+          }
+        }
+        meta.injectables.add(_service(lib, c, service, meta));
+        continue;
       }
       if (cmp != null) {
         meta.directives.add(_component(lib, c, cmp, meta));
@@ -966,11 +980,44 @@ class MetadataExtractor {
     }
   }
 
+  /// The `@Service` class [c] (port of ngtsc's `ServiceDecoratorHandler`).
+  InjectableMeta _service(LibraryNode lib, DartClassInfo c, DartAnnotation annotation, LibraryMeta meta) {
+    final args = annotation.arguments?.named ?? const <String, ConstExpr>{};
+    var provided = true;
+    switch (args['autoProvided']) {
+      case null:
+        break;
+      case BoolLiteral(:final value):
+        provided = value;
+      case final e:
+        meta.diagnostics
+            .add(NgxDiagnostic(lib, e.offset, e.end, '`autoProvided` property must be a boolean literal', code: 'NG1010'));
+    }
+    final m = InjectableMeta(lib, c, provided ? 'root' : null);
+    // Dart classes do not inherit constructors.
+    if (c.constructors.any((k) => k.name == null && k.parameters.isNotEmpty)) {
+      meta.diagnostics.add(NgxDiagnostic(lib, c.nameOffset, c.nameOffset + c.name.length,
+          '@Service class cannot use constructor dependency injection. Use the `inject` function instead.',
+          code: 'NG2028'));
+      return m..deps = const [];
+    }
+    final factory = args['factory'];
+    if (factory == null || factory is NullLiteral) {
+      m.deps = _deps(lib, c, meta);
+    } else {
+      m
+        ..deps = const []
+        ..useKind = 'useFactory'
+        ..useSource = _exported(lib, factory, meta, c.name, 'factory');
+    }
+    return m;
+  }
+
   /// Reports the annotations of [c], a declaration ngx generates nothing for.
   /// (TypeScript only accepts decorators on classes.)
   void _reportNotAClass(LibraryNode lib, DartClassInfo c, LibraryMeta meta) {
     for (final a in c.annotations) {
-      if (a.name != 'Injectable' && !_primaryAnnotations.contains(a.name)) continue;
+      if (!_injectableAnnotations.contains(a.name) && !_primaryAnnotations.contains(a.name)) continue;
       if (!_isFrameworkAnnotation(lib, a, a.name)) continue;
       final what = switch (c.kind) {
         DartClassKind.enumDecl => 'the enum',

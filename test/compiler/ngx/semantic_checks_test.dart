@@ -282,6 +282,20 @@ class Bare extends A {}
     });
   });
 
+  group('@Service', () {
+    const cases = <String, List<String>>{
+      '@Service() class A {}': [],
+      '@Service(autoProvided: false) class A { A(); }': [],
+      '@Service(autoProvided: !true) class A {}': ['NG1010: !true'],
+      "@Service() @Pipe(name: 'x') class A { int transform(int x) => x; }": ["NG1006: @Pipe(name: 'x')"],
+      '@Injectable() @Service() class A {}': ['NG1006: @Injectable()'],
+      '@Service() class A { A(ElementRef ref); }': ['NG2028: A'],
+      '@Service() class A { A([int? x]); }': ['NG2028: A'],
+      '@Service() class A { A(); A.of(int x); }': [],
+    };
+    cases.forEach((source, expected) => test(source, () => expect(errors(source), expected)));
+  });
+
   group('initializer APIs outside initializers', () {
     const component = "@Component(selector: 'x', template: '')";
     const cases = <String, List<String>>{

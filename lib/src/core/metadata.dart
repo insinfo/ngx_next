@@ -206,6 +206,22 @@ class Injectable {
   final Type? useClass;
 }
 
+/// Marks a class as a service: available to dependency injection in the whole
+/// application, unless [autoProvided] is false.
+///
+/// Unlike an [Injectable], its constructor takes no dependencies: the class
+/// calls `inject()`.
+class Service {
+  const Service({this.autoProvided = true, this.factory});
+
+  /// Whether the service is provided without being listed in `providers`.
+  final bool autoProvided;
+
+  /// A function creating the instance, run in an injection context (it may
+  /// call `inject()`).
+  final Function? factory;
+}
+
 /// Decorator-style input (prefer the `input()` signal function).
 class Input {
   const Input([this.alias, this.required = false, this.transform]);
