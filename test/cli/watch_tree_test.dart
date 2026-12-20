@@ -28,116 +28,117 @@ void main() {
   /// written before it (macOS reports them).
   Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 400));
 
-  // Linux needs the watch of each directory; the others have the two kinds.
-  for (final perDirectory in [true, if (!Platform.isLinux) false]) {
-    group(perDirectory ? 'one watch per directory' : 'recursive watch', () {
-      late Set<String> seen;
-      late StreamSubscription<FileSystemEvent> subscription;
-      late StreamController<void> arrived;
+  // Of each platform, the kind it uses. The other one is no substitute to test
+  // on: a new watch of macOS misses what is written right after it starts, and
+  // a watched directory of Windows cannot be moved.
+  final perDirectory = Platform.isLinux;
+  group('watchTree', () {
+    late Set<String> seen;
+    late StreamSubscription<FileSystemEvent> subscription;
+    late StreamController<void> arrived;
 
-      Future<void> watch({bool Function(String path)? skip}) async {
-        seen = {};
-        arrived = StreamController<void>.broadcast();
-        subscription = watchTree(root.path, skip: skip, perDirectory: perDirectory).listen((e) {
-          seen.addAll(pathsOf(e).map(normalizePath));
-          arrived.add(null);
-        });
-        await settle();
-        seen.clear();
-      }
-
-      tearDown(() async {
-        await subscription.cancel();
-        await arrived.close();
+    Future<void> watch({bool Function(String path)? skip}) async {
+      seen = {};
+      arrived = StreamController<void>.broadcast();
+      subscription = watchTree(root.path, skip: skip, perDirectory: perDirectory).listen((e) {
+        seen.addAll(pathsOf(e).map(normalizePath));
+        arrived.add(null);
       });
+      await settle();
+      seen.clear();
+    }
 
-      Future<void> expectSeen(String path) async {
-        final wanted = at(path);
-        final deadline = DateTime.now().add(const Duration(seconds: 15));
-        while (!seen.contains(wanted)) {
-          final left = deadline.difference(DateTime.now());
-          if (left.isNegative) fail('$path was not reported; seen: $seen');
-          await arrived.stream.first.timeout(left, onTimeout: () {});
-        }
-      }
-
-      test('reports the files of nested directories', () async {
-        write('a.dart');
-        write('src/deep/b.dart');
-        await watch();
-        write('src/deep/b.dart', 'changed');
-        await expectSeen('src/deep/b.dart');
-        write('a.dart', 'changed');
-        await expectSeen('a.dart');
-        File(at('src/deep/b.dart')).deleteSync();
-        await settle();
-      });
-
-      test('reports the files of new directories', () async {
-        await watch();
-        write('new/deep/c.dart');
-        await expectSeen('new/deep/c.dart');
-        seen.clear();
-        write('new/deep/c.dart', 'changed');
-        await expectSeen('new/deep/c.dart');
-      });
-
-      test('follows a directory that moves', () async {
-        write('old/deep/d.dart');
-        await watch();
-        Directory(at('old')).renameSync(at('moved'));
-        await expectSeen('moved/deep/d.dart');
-        await settle();
-        seen.clear();
-        write('moved/deep/d.dart', 'changed');
-        await expectSeen('moved/deep/d.dart');
-        expect(seen, isNot(contains(at('old/deep/d.dart'))));
-      });
-
-      test('follows a directory that is deleted and created again', () async {
-        write('src/e.dart');
-        await watch();
-        Directory(at('src')).deleteSync(recursive: true);
-        await expectSeen('src');
-        await settle();
-        seen.clear();
-        write('src/e.dart');
-        await expectSeen('src/e.dart');
-        seen.clear();
-        write('src/e.dart', 'changed');
-        await expectSeen('src/e.dart');
-      });
-
-      test('reports the target of a rename', () async {
-        write('src/f.dart');
-        await watch();
-        // How editors save a file.
-        write('src/f.tmp', 'changed').renameSync(at('src/f.dart'));
-        await expectSeen('src/f.dart');
-      });
-
-      test('stops when cancelled', () async {
-        write('src/g.dart');
-        await watch();
-        await subscription.cancel();
-        write('src/g.dart', 'changed');
-        await settle();
-        expect(seen, isEmpty);
-      });
-
-      if (perDirectory) {
-        test('does not watch the skipped directories', () async {
-          write('.git/objects/h');
-          write('src/h.dart');
-          await watch(skip: (path) => path.endsWith('.git'));
-          write('.git/objects/h', 'changed');
-          write('src/h.dart', 'changed');
-          await expectSeen('src/h.dart');
-          expect(seen, isNot(contains(at('.git/objects/h'))));
-        });
-      }
+    tearDown(() async {
+      await subscription.cancel();
+      await arrived.close();
     });
-  }
+
+    Future<void> expectSeen(String path) async {
+      final wanted = at(path);
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
+      while (!seen.contains(wanted)) {
+        final left = deadline.difference(DateTime.now());
+        if (left.isNegative) fail('$path was not reported; seen: $seen');
+        await arrived.stream.first.timeout(left, onTimeout: () {});
+      }
+    }
+
+    test('reports the files of nested directories', () async {
+      write('a.dart');
+      write('src/deep/b.dart');
+      await watch();
+      write('src/deep/b.dart', 'changed');
+      await expectSeen('src/deep/b.dart');
+      write('a.dart', 'changed');
+      await expectSeen('a.dart');
+      File(at('src/deep/b.dart')).deleteSync();
+      await settle();
+    });
+
+    test('reports the files of new directories', () async {
+      await watch();
+      write('new/deep/c.dart');
+      await expectSeen('new/deep/c.dart');
+      seen.clear();
+      write('new/deep/c.dart', 'changed');
+      await expectSeen('new/deep/c.dart');
+    });
+
+    test('follows a directory that moves', () async {
+      write('old/deep/d.dart');
+      await watch();
+      Directory(at('old')).renameSync(at('moved'));
+      await expectSeen('moved/deep/d.dart');
+      await settle();
+      seen.clear();
+      write('moved/deep/d.dart', 'changed');
+      await expectSeen('moved/deep/d.dart');
+      expect(seen, isNot(contains(at('old/deep/d.dart'))));
+    });
+
+    test('follows a directory that is deleted and created again', () async {
+      write('src/e.dart');
+      await watch();
+      Directory(at('src')).deleteSync(recursive: true);
+      await expectSeen('src');
+      await settle();
+      seen.clear();
+      write('src/e.dart');
+      await expectSeen('src/e.dart');
+      seen.clear();
+      write('src/e.dart', 'changed');
+      await expectSeen('src/e.dart');
+    });
+
+    test('reports the target of a rename', () async {
+      write('src/f.dart');
+      await watch();
+      // How editors save a file.
+      write('src/f.tmp', 'changed').renameSync(at('src/f.dart'));
+      await expectSeen('src/f.dart');
+    });
+
+    test('stops when cancelled', () async {
+      write('src/g.dart');
+      await watch();
+      await subscription.cancel();
+      write('src/g.dart', 'changed');
+      await settle();
+      expect(seen, isEmpty);
+    });
+
+    if (perDirectory) {
+      test('does not watch the skipped directories', () async {
+        write('.git/objects/h');
+        write('src/h.dart');
+        await watch(skip: (path) => path.endsWith('.git'));
+        write('.git/objects/h', 'changed');
+        write('src/h.dart', 'changed');
+        await expectSeen('src/h.dart');
+        expect(seen, isNot(contains(at('.git/objects/h'))));
+      });
+    }
+  });
 
   test('SourceWatcher reports the generated files of the dependencies only', () async {
     write('app/lib/src/a.dart');
