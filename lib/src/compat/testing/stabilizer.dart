@@ -189,7 +189,7 @@ class _DelegatingNgTestStabilizer extends NgTestStabilizer {
   Future<void> stabilizeWithThreshold(int threshold) async {
     try {
       _updatedAtLeastOnce = false;
-      return super.stabilizeWithThreshold(threshold);
+      await super.stabilizeWithThreshold(threshold);
     } finally {
       _updatedAtLeastOnce = false;
     }

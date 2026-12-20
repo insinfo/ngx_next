@@ -509,7 +509,7 @@ class Driver implements Debuggable, UpdateSource {
             // Something went wrong with handling the request from this version.
             debugger.log(err, 'Driver.handleFetch(version: ${appVersion.manifestHash})');
             await _versionFailed(appVersion, err);
-            return safeFetch(event.request);
+            return await safeFetch(event.request);
           }
           rethrow;
         }
@@ -519,7 +519,7 @@ class Driver implements Debuggable, UpdateSource {
       // the request or if the assigned `AppVersion`'s manifest doesn't specify
       // what to do about the request. In that case, just fall back on the
       // network.
-      if (res == null) return safeFetch(event.request);
+      if (res == null) return await safeFetch(event.request);
 
       // The `AppVersion` returned a usable response, so return it.
       return res;

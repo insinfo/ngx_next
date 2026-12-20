@@ -192,7 +192,7 @@ publish_to: none
 version: 0.1.0
 
 environment:
-  sdk: '>=3.6.2 <4.0.0'
+  sdk: '>=3.6.0 <4.0.0'
 
 dependencies:
 $dependency

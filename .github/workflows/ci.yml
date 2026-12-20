@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         # Lowest supported SDK, current stable and the next release.
-        sdk: ['3.6.2', stable, beta]
+        sdk: ['3.6.0', stable, beta]
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
@@ -39,7 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        sdk: ['3.6.2', stable]
+        sdk: ['3.6.0', stable]
         include:
           # The ngx CLI handles file paths: cover the other host platforms too.
           - os: windows-latest

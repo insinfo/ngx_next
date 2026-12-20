@@ -172,7 +172,7 @@ class Typed {
     final diagnostics = f.service.getDiagnostics(f.path('lib/typed.dart'));
     expect([for (final d in diagnostics) f.textAt('lib/typed.dart', d.range)], unorderedEquals(['toggle(1)', 'nope']));
     expect(diagnostics.map((d) => d.code), everyElement('dart'));
-    expect(diagnostics.map((d) => d.message), contains("The getter 'nope' isn't defined for the class 'String'."));
+    expect(diagnostics.map((d) => d.message), contains(matches("The getter 'nope' isn't defined for the (class|type) 'String'.")));
     // Not shown any more once the file changes (until the next check).
     f.edit('lib/typed.dart', '${f.texts['lib/typed.dart']}\n');
     expect(f.service.getDiagnostics(f.path('lib/typed.dart')), isEmpty);

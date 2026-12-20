@@ -262,7 +262,8 @@ void main() {
       final analyze = await Process.run(Platform.resolvedExecutable, ['analyze', '--fatal-infos', 'lib'],
           workingDirectory: dir.path);
       analysis = '${analyze.stdout}${analyze.stderr}';
-      final run = await Process.run(Platform.resolvedExecutable, ['run', 'bin/main.dart'], workingDirectory: dir.path);
+      // Not `dart run`, which may resolve the packages of the fixture again.
+      final run = await Process.run(Platform.resolvedExecutable, ['bin/main.dart'], workingDirectory: dir.path);
       if (run.exitCode != 0) fail('app failed (${run.exitCode}):\n${run.stdout}\n${run.stderr}\n$generated');
       out = (run.stdout as String).replaceAll('\r\n', '\n').split('---\n');
     });
@@ -359,7 +360,7 @@ void main() {
     });
 
     test('a template variable missing from the guarded context', () {
-      expect(analysis, contains("The getter 'missing' isn't defined for the type 'NgForOfContext<Task, List<Task>>'"));
+      expect(analysis, matches("The (getter|member) 'missing' isn't defined for the type 'NgForOfContext<Task, List<Task>>'"));
     });
 
     test('a two-way binding to a template variable that is not a signal', () {

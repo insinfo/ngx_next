@@ -19,7 +19,7 @@ void main() {
     // On Windows `/src/ngx_next` is rooted on the current drive.
     final expected = Platform.isWindows ? '${Directory.current.path.substring(0, 2).toUpperCase()}/src/ngx_next' : '/src/ngx_next';
     expect(read('pubspec.yaml'), contains("  ngx_next:\n    path: '$expected'"));
-    expect(read('pubspec.yaml'), contains("sdk: '>=3.6.2 <4.0.0'"));
+    expect(read('pubspec.yaml'), contains("sdk: '>=3.6.0 <4.0.0'"));
     expect(read('web/index.html'), contains('<script defer src="main.dart.js"></script>'));
     expect(read('web/index.html'), contains('<app-root></app-root>'));
     expect(read('web/main.dart'), contains("import 'package:my_app/app.ngx.dart';"));

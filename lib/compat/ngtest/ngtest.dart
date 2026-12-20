@@ -16,6 +16,9 @@
 library;
 
 export '../../src/compat/testing/frontend.dart'
+    // The platforms with `dart:html`, whose types it exports: not dart2wasm,
+    // which has `dart.library.js_interop`.
+    // ignore: deprecated_web_configuration
     if (dart.library.html) '../../src/compat/testing/html.dart' show NgTestBed, NgTestFixture;
 export '../../src/compat/testing/frontend.dart'
     show

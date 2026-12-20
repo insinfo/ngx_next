@@ -31,7 +31,7 @@ starts over from current Angular sources and is designed around a few goals:
   libraries that `dart run`, `dart compile js` / `wasm` and `dart compile exe` consume directly.
 - **Minimal dependencies.** The runtime depends only on [`package:web`](https://pub.dev/packages/web),
   and the tests use [`package:test`](https://pub.dev/packages/test).
-- **Broad SDK support.** It works on Dart **3.6.2** up to the latest 3.x releases.
+- **Broad SDK support.** It works on Dart **3.6.0** up to the latest 3.x releases.
 - **First-class SEO and SSR:**
   - server rendering without a browser DOM;
   - `Title`, `Meta` and `Seo` services (canonical, robots, hreflang, JSON-LD);

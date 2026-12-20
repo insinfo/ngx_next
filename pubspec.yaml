@@ -7,7 +7,7 @@ version: 0.1.0-dev.1
 publish_to: none
 
 environment:
-  sdk: '>=3.6.2 <4.0.0'
+  sdk: '>=3.6.0 <4.0.0'
 
 # Only package:web (browser DOM bindings). No build_runner, no analyzer.
 dependencies:
