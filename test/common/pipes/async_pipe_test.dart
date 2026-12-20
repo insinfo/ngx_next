@@ -212,6 +212,33 @@ void main() {
               'from the argument (an explicit type argument is required); no runtime behaviour to port.');
     });
 
+    group('Stream of a StreamController', () {
+      // `StreamController.stream` creates an object on every read.
+      for (final broadcast in [false, true]) {
+        test('should keep the subscription when read again (${broadcast ? 'broadcast' : 'single subscription'})',
+            () async {
+          var listens = 0;
+          var cancels = 0;
+          void onListen() => listens++;
+          void onCancel() => cancels++;
+          final controller = broadcast
+              ? StreamController<int>.broadcast(onListen: onListen, onCancel: onCancel)
+              : StreamController<int>(onListen: onListen, onCancel: onCancel);
+          expect(pipe.transform<int>(controller.stream), isNull);
+          controller.add(1);
+          await Future<void>.delayed(Duration.zero);
+          expect(pipe.transform<int>(controller.stream), 1);
+          controller.add(2);
+          await Future<void>.delayed(Duration.zero);
+          expect(pipe.transform<int>(controller.stream), 2);
+          expect((listens, cancels), (1, 0));
+
+          expect(pipe.transform<int>(const Stream<int>.empty()), isNull);
+          expect((listens, cancels), (1, 1));
+        });
+      }
+    });
+
     group('Promise', () {
       final message = Object();
       late Completer<Object?> completer;

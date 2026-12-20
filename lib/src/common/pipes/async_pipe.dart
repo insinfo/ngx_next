@@ -151,7 +151,9 @@ class AsyncPipe implements OnDestroy, PipeTransform {
       return _latestValue as T?;
     }
 
-    if (!identical(obj, _obj)) {
+    // `StreamController.stream` is another object on every read, equal to the
+    // previous one.
+    if (!identical(obj, _obj) && !(obj is Stream<Object?> && obj == _obj)) {
       _dispose();
       return transform<T>(obj);
     }
