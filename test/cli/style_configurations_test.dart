@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
+import 'package:ngx_next/src/cli/paths.dart' show joinPath;
 import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/compiler/styles/style_options.dart';
 import 'package:test/test.dart';
@@ -193,11 +194,11 @@ class AComponent {}
       expect(noop.compiledStylesheets, isEmpty);
       // An edited map is rewritten.
       File('${app.path}/web/styles.css.map').writeAsStringSync('{}');
-      expect(build(['development']).writtenPaths, [File('${app.path}/web/styles.css.map').path]);
+      expect(build(['development']).writtenPaths, [joinPath(app.path, 'web/styles.css.map')]);
 
       // Back to no configuration: the outputs of the first build, the map removed.
       final again = build([]);
-      expect(again.deletedPaths, [File('${app.path}/web/styles.css.map').path]);
+      expect(again.deletedPaths, [joinPath(app.path, 'web/styles.css.map')]);
       expect(read('lib/a.ngx.dart'), baseCode);
       expect(read('web/styles.css'), baseCss);
     });
@@ -217,16 +218,22 @@ class AComponent {}
       File('${app.path}/web/styles.scss').deleteSync();
       final stats = build(['development']);
       expect(stats.deletedPaths.toSet(),
-          {File('${app.path}/web/styles.css').path, File('${app.path}/web/styles.css.map').path});
+          {joinPath(app.path, 'web/styles.css'), joinPath(app.path, 'web/styles.css.map')});
     });
 
     test('ngx clean removes the generated CSS and its map', () async {
       build(['development']);
       expect(exists('web/styles.css.map'), isTrue);
+      // Not the package's: left alone.
+      File('${app.path}/.dart_tool/other/x.ngx.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// GENERATED CODE - DO NOT MODIFY BY HAND.\n');
       final r = await Process.run(Platform.resolvedExecutable, ['run', 'bin/ngx.dart', 'clean', '--root', app.path]);
       expect(r.exitCode, 0, reason: '${r.stderr}');
       expect(exists('web/styles.css'), isFalse);
       expect(exists('web/styles.css.map'), isFalse);
+      expect(exists('lib/a.ngx.dart'), isFalse);
+      expect(exists('.dart_tool/other/x.ngx.dart'), isTrue);
 
       // The command line: -c and the --[no-]source-map / --[no-]optimization flags.
       final dev = await Process.run(Platform.resolvedExecutable,

@@ -1,0 +1,8 @@
+# Check text files out with LF on every platform: sources, goldens, generated
+# grammars and *.ngx.dart files are compared byte for byte.
+* text=auto eol=lf
+
+*.png binary
+
+# Third-party file kept with its original CRLF line endings.
+lib/src/third_party/charcode/LICENSE -text

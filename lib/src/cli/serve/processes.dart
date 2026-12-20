@@ -1,4 +1,5 @@
-// Stopping child processes of `ngx serve`, including their descendants.
+// Running the Dart tools, and stopping child processes of `ngx serve`,
+// including their descendants.
 //
 // On Windows the `dart` executable is a launcher: `dart file.dart` runs the
 // program in a separate VM process (Windows has no exec()), so the pid of
@@ -7,7 +8,17 @@
 // whole process tree is terminated with `taskkill /T` instead. On POSIX
 // `dart` replaces itself with the VM, so signalling the child is enough.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+
+/// Runs a Dart tool to completion, decoding its output as UTF-8, which Dart
+/// programs write on every platform ([Process.run] would decode it with the
+/// ANSI code page on Windows).
+Future<ProcessResult> runTool(String executable, List<String> arguments, {String? workingDirectory}) =>
+    Process.run(executable, arguments,
+        workingDirectory: workingDirectory,
+        stdoutEncoding: const Utf8Codec(allowMalformed: true),
+        stderrEncoding: const Utf8Codec(allowMalformed: true));
 
 /// Terminates [process] and, on Windows, every process it started.
 ///

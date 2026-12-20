@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'paths.dart';
+import 'serve/processes.dart' show runTool;
 
 const String newUsage = '''
 Usage: ngx new <name> [options]
@@ -128,7 +129,7 @@ Future<int> runNew(List<String> args) async {
     stdout.writeln('ngx new: created ${dir.path}');
     if (pub) {
       stdout.writeln('ngx new: running dart pub get...');
-      final r = await Process.run(Platform.resolvedExecutable, ['pub', 'get'], workingDirectory: dir.path);
+      final r = await runTool(Platform.resolvedExecutable, ['pub', 'get'], workingDirectory: dir.path);
       stdout.write(r.stdout);
       stderr.write(r.stderr);
       if (r.exitCode != 0) return r.exitCode;

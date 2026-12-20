@@ -5,6 +5,7 @@ import 'dart:io';
 import 'options.dart';
 import 'project_manager.dart';
 import 'server.dart';
+import 'stdin_reader.dart';
 
 export 'options.dart' show languageServerUsage, LanguageServerOptions;
 export 'project_manager.dart' show LanguageServiceFactory;
@@ -24,7 +25,8 @@ Future<int> runLanguageServer(List<String> args, {LanguageServiceFactory? servic
     stdout.write(languageServerUsage);
     return 0;
   }
-  final server = NgxLanguageServer(input: stdin, output: stdout, options: options, serviceFactory: serviceFactory);
+  final input = Platform.isWindows ? backgroundStdin() : stdin;
+  final server = NgxLanguageServer(input: input, output: stdout, options: options, serviceFactory: serviceFactory);
   // stdout carries the protocol: a stray print() would corrupt it.
   return runZoned(
     server.run,

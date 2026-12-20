@@ -582,7 +582,8 @@ class Program {
     }
 
     for (final d in dirs) {
-      final dir = Directory('${root.path}/$d');
+      // The platform separator: the entries' paths start with this one.
+      final dir = Directory('${root.path}${Platform.pathSeparator}$d');
       if (!dir.existsSync() || File('${dir.path}/pubspec.yaml').existsSync()) continue;
       walk(dir);
     }

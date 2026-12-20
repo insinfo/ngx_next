@@ -160,6 +160,15 @@ void main() {
     fullBuildOutputs();
   });
 
+  test('changed paths and the root may be spelled in any way', () {
+    builder = Builder(BuildOptions(root: Directory('${dir.path}/lib/..'), dirs: const ['lib'], printDiagnostics: false));
+    builder.build();
+    edit('lib/child.html', (s) => s.replaceFirst('select="h1"', 'select="h2"'));
+    final stats = builder.build(changedPaths: {'${dir.path}/./lib//child.html'});
+    expect(names(stats.recompiledPaths), ['app.dart', 'child.dart']);
+    fullBuildOutputs();
+  });
+
   test('creating a missing import recompiles the libraries importing it', () {
     final first = builder.build();
     expect(first.errors, greaterThan(0));

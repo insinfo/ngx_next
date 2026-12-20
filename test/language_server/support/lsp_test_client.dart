@@ -241,9 +241,13 @@ Map<String, Object?> range(int l1, int c1, int l2, int c2) => {'start': pos(l1, 
 
 Map<String, Object?> textDocument(String path) => {'uri': pathToUri(path)};
 
+/// The path of the file [rel] (`/` separators) of [dir], spelled with the
+/// platform separator as the server spells the path of its URI.
+String pathIn(Directory dir, String rel) => [dir.path, ...rel.split('/')].join(Platform.pathSeparator);
+
 /// Creates a Dart package directory with [files] (relative paths).
 Directory createPackage(Directory parent, String name, Map<String, String> files, {bool usesNgx = true}) {
-  final dir = Directory('${parent.path}/$name')..createSync(recursive: true);
+  final dir = Directory(pathIn(parent, name))..createSync(recursive: true);
   File('${dir.path}/pubspec.yaml').writeAsStringSync(
     'name: $name\nenvironment:\n  sdk: ^3.6.0\n'
     '${usesNgx ? 'dependencies:\n  ngx_next:\n    path: ../ngx_next\n' : ''}',

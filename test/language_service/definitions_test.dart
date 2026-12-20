@@ -59,7 +59,7 @@ class App {
       f.service.getDefinition(app, f.at(rel, needle, delta: delta, occurrence: occurrence));
 
   String textOf(LsLocation l) {
-    final rel = l.path.substring(f.path('').length);
+    final rel = f.relative(l.path);
     return f.textAt(rel, l.range);
   }
 

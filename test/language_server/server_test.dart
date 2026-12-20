@@ -112,7 +112,7 @@ void main() {
       final pkg = createPackage(tmp, 'app', {'lib/app.dart': componentSource});
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [pkg.path]);
-      final path = '${pkg.path}/lib/app.dart';
+      final path = pathIn(pkg, 'lib/app.dart');
       client.didOpen(path, componentSource, version: 3);
       final published = await client.diagnosticsFor(pathToUri(path));
       expect(published['version'], 3);
@@ -135,7 +135,7 @@ void main() {
         options: const LanguageServerOptions(diagnosticsDelay: Duration(milliseconds: 80)),
       );
       await client.initialize(workspaceFolders: [pkg.path]);
-      final path = '${pkg.path}/lib/app.html';
+      final path = pathIn(pkg, 'lib/app.html');
       final uri = pathToUri(path);
       client.didOpen(path, '<p>unknownProp</p>');
       for (var v = 2; v <= 5; v++) {
@@ -159,8 +159,8 @@ void main() {
       final pkg = createPackage(tmp, 'app', {});
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [pkg.path]);
-      final dart = '${pkg.path}/lib/app.dart';
-      final html = '${pkg.path}/lib/app.html';
+      final dart = pathIn(pkg, 'lib/app.dart');
+      final html = pathIn(pkg, 'lib/app.html');
       client
         ..didOpen(dart, componentSource)
         ..didOpen(html, '<p></p>');
@@ -197,7 +197,7 @@ void main() {
       await client.initialize(workspaceFolders: [pkg.path], initializationOptions: {
         'suppressDiagnosticCodes': ['NG8103'],
       });
-      final path = '${pkg.path}/lib/a.html';
+      final path = pathIn(pkg, 'lib/a.html');
       final uri = pathToUri(path);
       client.didOpen(path, 'unusedThing unknownProp');
       final published = await client.diagnosticsFor(uri);
@@ -213,7 +213,7 @@ void main() {
       final plain = createPackage(tmp, 'plain', {}, usesNgx: false);
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [plain.path]);
-      final path = '${plain.path}/lib/a.dart';
+      final path = pathIn(plain, 'lib/a.dart');
       client.didOpen(path, componentSource);
       final hover = await client.request('textDocument/hover', {
         'textDocument': textDocument(path),
@@ -230,14 +230,14 @@ void main() {
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [a.path, b.path]);
       client
-        ..didOpen('${a.path}/lib/x.html', 'unknownProp')
-        ..didOpen('${b.path}/web/nested/y.html', 'ok');
-      await client.diagnosticsFor(pathToUri('${a.path}/lib/x.html'));
-      await client.diagnosticsFor(pathToUri('${b.path}/web/nested/y.html'));
+        ..didOpen(pathIn(a, 'lib/x.html'), 'unknownProp')
+        ..didOpen(pathIn(b, 'web/nested/y.html'), 'ok');
+      await client.diagnosticsFor(pathToUri(pathIn(a, 'lib/x.html')));
+      await client.diagnosticsFor(pathToUri(pathIn(b, 'web/nested/y.html')));
       expect(FakeNgxLanguageService.instances.map((s) => s.packageRoot), unorderedEquals([a.path, b.path]));
-      expect(serviceFor(a).isOpen('${a.path}/lib/x.html'), isTrue);
-      expect(serviceFor(b).isOpen('${b.path}/web/nested/y.html'), isTrue);
-      expect(serviceFor(a).isOpen('${b.path}/web/nested/y.html'), isFalse);
+      expect(serviceFor(a).isOpen(pathIn(a, 'lib/x.html')), isTrue);
+      expect(serviceFor(b).isOpen(pathIn(b, 'web/nested/y.html')), isTrue);
+      expect(serviceFor(a).isOpen(pathIn(b, 'web/nested/y.html')), isFalse);
     });
   });
 
@@ -247,7 +247,7 @@ void main() {
 
     Future<void> open(String text, {Map<String, Object?> capabilities = vscodeCapabilities}) async {
       pkg = createPackage(tmp, 'app', {});
-      path = '${pkg.path}/lib/app.html';
+      path = pathIn(pkg, 'lib/app.html');
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [pkg.path], capabilities: capabilities);
       client.didOpen(path, text);
@@ -278,7 +278,7 @@ void main() {
       expect(command['command'], 'ngx.applyCompletionCodeAction');
       final edit = (command['arguments']! as List).single as Map;
       final change = (edit['documentChanges']! as List).single as Map;
-      expect((change['textDocument']! as Map)['uri'], pathToUri('${pkg.path}/lib/app.dart'));
+      expect((change['textDocument']! as Map)['uri'], pathToUri(pathIn(pkg, 'lib/app.dart')));
 
       final resolved = await client.request('completionItem/resolve', title) as Map<String, Object?>;
       expect(resolved['documentation'], {'kind': 'markdown', 'value': 'The **title**.'});
@@ -295,7 +295,7 @@ void main() {
       expect((items[3]['command']! as Map)['arguments'], [
         {
           'changes': {
-            pathToUri('${pkg.path}/lib/app.dart'): [
+            pathToUri(pathIn(pkg, 'lib/app.dart')): [
               {'range': range(0, 0, 0, 0), 'newText': '// remote\n'},
             ],
           },
@@ -341,7 +341,7 @@ void main() {
 
     test('prepareRename and rename produce versioned document changes', () async {
       await open('{{ name }}\n{{ name }}');
-      final other = '${pkg.path}/lib/other.html';
+      final other = pathIn(pkg, 'lib/other.html');
       client.didOpen(other, '<b>{{ name }}</b>', version: 7);
       expect(await client.request('textDocument/prepareRename', at(0, 4)), {
         'range': range(0, 3, 0, 7),
@@ -461,7 +461,7 @@ void main() {
 
     test('ngx/... template requests and the "Go to component" code lens', () async {
       await open('<p></p>');
-      final component = '${pkg.path}/lib/app.dart';
+      final component = pathIn(pkg, 'lib/app.dart');
       File(component)
         ..createSync(recursive: true)
         ..writeAsStringSync(componentSource);
@@ -498,15 +498,15 @@ void main() {
       final pkg = createPackage(tmp, 'app', {'lib/a.html': 'unknownProp', 'lib/b.html': ''});
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [pkg.path]);
-      final a = '${pkg.path}/lib/a.html';
-      final b = '${pkg.path}/lib/b.html';
+      final a = pathIn(pkg, 'lib/a.html');
+      final b = pathIn(pkg, 'lib/b.html');
       client.didOpen(a, 'unknownProp');
       await client.diagnosticsFor(pathToUri(a));
       client.notify('workspace/didChangeWatchedFiles', {
         'changes': [
           {'uri': pathToUri(a), 'type': 2},
           {'uri': pathToUri(b), 'type': 2},
-          {'uri': pathToUri('${pkg.path}/README.md'), 'type': 2},
+          {'uri': pathToUri(pathIn(pkg, 'README.md')), 'type': 2},
         ],
       });
       await client.diagnosticsFor(pathToUri(a));
@@ -520,12 +520,12 @@ void main() {
       final pkg = createPackage(tmp, 'app', {});
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [pkg.path]);
-      final a = '${pkg.path}/lib/a.html';
+      final a = pathIn(pkg, 'lib/a.html');
       client.didOpen(a, 'unknownProp');
       await client.diagnosticsFor(pathToUri(a));
       client.notify('workspace/didChangeWatchedFiles', {
         'changes': [
-          {'uri': pathToUri('${pkg.path}/pubspec.yaml'), 'type': 2},
+          {'uri': pathToUri(pathIn(pkg, 'pubspec.yaml')), 'type': 2},
         ],
       });
       await client.diagnosticsFor(pathToUri(a));
@@ -533,10 +533,10 @@ void main() {
       expect(FakeNgxLanguageService.instances.last.isOpen(a), isTrue);
 
       // The package drops ngx_next: its documents leave the language service.
-      File('${pkg.path}/pubspec.yaml').writeAsStringSync('name: app\n');
+      File(pathIn(pkg, 'pubspec.yaml')).writeAsStringSync('name: app\n');
       client.notify('workspace/didChangeWatchedFiles', {
         'changes': [
-          {'uri': pathToUri('${pkg.path}/pubspec.yaml'), 'type': 2},
+          {'uri': pathToUri(pathIn(pkg, 'pubspec.yaml')), 'type': 2},
         ],
       });
       final cleared = await client.diagnosticsFor(pathToUri(a));
@@ -549,7 +549,7 @@ void main() {
       client = LspTestClient.inMemory();
       await client.initialize(workspaceFolders: [a.path]);
       await client.request('textDocument/hover', {
-        'textDocument': textDocument('${a.path}/lib/x.html'),
+        'textDocument': textDocument(pathIn(a, 'lib/x.html')),
         'position': pos(0, 0),
       });
       expect(FakeNgxLanguageService.instances, hasLength(1));
@@ -562,7 +562,7 @@ void main() {
         },
       });
       await client.request('textDocument/hover', {
-        'textDocument': textDocument('${a.path}/lib/x.html'),
+        'textDocument': textDocument(pathIn(a, 'lib/x.html')),
         'position': pos(0, 0),
       });
       // The next request had to create a new service.

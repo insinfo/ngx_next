@@ -21,6 +21,7 @@ import '../paths.dart';
 import 'diagnostics.dart';
 import 'frontend_server.dart';
 import 'mime.dart';
+import 'processes.dart';
 import 'web_compiler.dart';
 
 // TODO(serve): hot restart/reload without a full page reload. Dart 3.6's DDC
@@ -400,7 +401,7 @@ class DdcSdkCache {
     final tmp = Directory(joinPath(cacheDir, '.tmp-$pid-${DateTime.now().microsecondsSinceEpoch}'))..createSync(recursive: true);
     final tmpJs = joinPath(tmp.path, 'dart_sdk.js');
     try {
-      final r = await Process.run(sdk.dart, [
+      final r = await runTool(sdk.dart, [
         sdk.snapshot('dartdevc.dart.snapshot'),
         '--compile-sdk',
         '--no-summarize',

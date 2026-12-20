@@ -60,7 +60,7 @@ class App {
   Map<String, List<String>> byFile(List<LsLocation> locs) {
     final out = <String, List<String>>{};
     for (final l in locs) {
-      final r = l.path.substring(f.path('').length);
+      final r = f.relative(l.path);
       out.putIfAbsent(r, () => []).add(f.textAt(r, l.range));
     }
     return out;

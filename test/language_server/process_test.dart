@@ -50,7 +50,7 @@ void main() {
 
     final result = await client.initialize(workspaceFolders: [pkg.path]);
     expect((result['serverInfo']! as Map)['name'], 'ngx-language-server');
-    final path = '${pkg.path}/lib/a.html';
+    final path = pathIn(pkg, 'lib/a.html');
     client.didOpen(path, '<p>unknownProp é😀</p>');
     final diagnostics = await client.diagnosticsFor(pathToUri(path));
     expect((diagnostics['diagnostics']! as List).single, containsPair('code', 'NG8002'));
@@ -63,7 +63,7 @@ void main() {
     final pkg = createPackage(tmp, 'app', {});
     client = await LspTestClient.spawn([fakeServer]);
     await client.initialize(workspaceFolders: [pkg.path]);
-    final path = '${pkg.path}/lib/a.html';
+    final path = pathIn(pkg, 'lib/a.html');
     client.didOpen(path, 'SLOW name');
     final slow = client.request('textDocument/hover', {'textDocument': textDocument(path), 'position': pos(0, 1)});
     // Sent while the server is blocked in the slow hover (300ms).

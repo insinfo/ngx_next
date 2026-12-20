@@ -4,6 +4,7 @@
 @Timeout(Duration(minutes: 4))
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/build.dart';
@@ -12,7 +13,9 @@ import 'package:test/test.dart';
 import 'fixture_support.dart';
 
 Future<String> _run(Directory dir, List<String> args) async {
-  final run = await Process.run(Platform.resolvedExecutable, args, workingDirectory: dir.path);
+  // The app writes UTF-8 (the default would be the ANSI code page on Windows).
+  final run = await Process.run(Platform.resolvedExecutable, args,
+      workingDirectory: dir.path, stdoutEncoding: utf8, stderrEncoding: utf8);
   if (run.exitCode != 0) {
     final gen = File('${dir.path}/lib/app.ngx.dart');
     fail('app failed (${run.exitCode}):\n${run.stdout}\n${run.stderr}\n${gen.existsSync() ? gen.readAsStringSync() : ''}');
