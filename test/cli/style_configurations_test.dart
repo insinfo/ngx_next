@@ -103,7 +103,7 @@ void main() {
         {'sourceMap': {'hidden': 'true'}},
         {'sourceMap': {'map': true}},
         {'browserslist': 1},
-        {'browserslist': ['defaults']},
+        {'browserslist': ['last versions']},
         {'configurations': []},
         {'configurations': {'production': true}},
       ]) {
@@ -125,6 +125,12 @@ void main() {
       expect('${load().targets}', 'chrome100, ios15.4');
       expect('${load(configurations: ['modern']).targets}', '');
       expect('${load(configurations: ['one']).targets}', 'safari16');
+      // Else the configuration of browserslist.
+      config({});
+      File('${dir.path}/.browserslistrc').writeAsStringSync('last 2 Chrome versions\nsafari 18.0\n');
+      expect('${load().targets}', matches(r'^chrome1\d\d, safari18$'));
+      File('${dir.path}/.browserslistrc').writeAsStringSync('last versions\n');
+      expect(load, throwsFormatException);
     });
 
     test('every option is part of the cache key', () {

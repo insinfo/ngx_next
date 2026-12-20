@@ -10,7 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ngx_next/src/compiler/shadow_css.dart' show encapsulateStyle;
-import 'package:ngx_next/src/compiler/styles/browser_targets.dart' show parseBrowserTargets;
+import 'package:ngx_next/src/compiler/styles/browser_targets.dart' show loadBrowserTargets;
 import 'package:ngx_next/src/compiler/styles/style_options.dart';
 import 'package:ngx_next/src/compiler/styles/stylesheet_compiler.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/source_map.dart';
@@ -93,7 +93,7 @@ void main() {
     test('are those of the options', () {
       write('lib/inset.css', '.a { inset: 0; user-select: none; }\n');
       String compile(List<String> browsers, {bool minify = false}) => compileFile(
-              compiler(StyleOptions(sassPath: '', minify: minify, targets: parseBrowserTargets(browsers))), 'lib/inset.css')
+              compiler(StyleOptions(sassPath: '', minify: minify, targets: loadBrowserTargets('.', queries: browsers))), 'lib/inset.css')
           .css!;
       expect(compile([]), '.a { inset: 0; user-select: none; }\n');
       expect(compile([], minify: true), '.a{inset:0;user-select:none}\n');

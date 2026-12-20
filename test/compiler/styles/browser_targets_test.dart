@@ -1,23 +1,62 @@
 @TestOn('vm')
 library;
 
+import 'dart:io';
+
 import 'package:ngx_next/src/compiler/styles/browser_targets.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('parseBrowserTargets', () {
-    String parse(List<String> queries) => '${parseBrowserTargets(queries)}';
-    expect(parse(['chrome >= 111', 'Safari 16.4']), 'chrome111, safari16.4');
-    // The lowest version counts.
-    expect(parse(['ios_saf 15.2-15.3, ios_saf 16.0', 'ff 120', 'Firefox >=115']), 'firefox115, ios15.2');
-    // Browsers that esbuild does not know are ignored.
-    expect(parse(['and_chr 120', 'samsung 4', 'edge 119']), 'edge119');
-    expect(parse(['safari TP']), 'safari999');
-    expect(parse([]), '');
-    for (final bad in ['last 2 versions', 'defaults', '> 0.5%', 'netscape 4', 'chrome', 'chrome < 100', 'not dead']) {
-      expect(() => parse([bad]), throwsFormatException, reason: bad);
-    }
-    expect('$angularBrowserTargets', 'chrome119, edge119, firefox119, ios17, safari17');
+  group('loadBrowserTargets', () {
+    late Directory root;
+    late List<String> warnings;
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('browser_targets');
+      warnings = [];
+    });
+    tearDown(() => root.deleteSync(recursive: true));
+
+    String load({List<String>? queries, Map<String, String> environment = const {}}) =>
+        '${loadBrowserTargets(root.path, queries: queries, environment: {
+              'BROWSERSLIST_ROOT_PATH': root.path,
+              ...environment,
+            }, onWarning: warnings.add)}';
+
+    test('the lowest version of each browser counts', () {
+      expect(load(queries: ['chrome 120', 'Safari 17.4']), 'chrome120, safari17.4');
+      expect(load(queries: ['ios_saf 17.6-17.7, ios_saf 18', 'ff 125', 'Firefox >=120']), 'firefox120, ios17.6');
+      expect(load(queries: []), '');
+      expect(warnings, isEmpty);
+      expect(load(queries: ['safari TP']), 'safari999');
+      // Browsers that esbuild does not know do not count.
+      expect(load(queries: ['samsung 24', 'edge 119']), 'edge119');
+      expect(() => load(queries: ['netscape 4']), throwsFormatException);
+    });
+
+    test('the default ones are those of Angular', () {
+      const angular = 'chrome119, edge119, firefox119, ios17, safari17';
+      expect('$angularBrowserTargets', angular);
+      expect(load(), angular);
+      expect(load(queries: [angularBrowserslist]), angular);
+      expect(load(queries: ['defaults, chrome 121']), angular);
+      expect(warnings, isEmpty);
+    });
+
+    test('the configuration of the project', () {
+      File('${root.path}/.browserslistrc').writeAsStringSync('chrome 120\n[staging]\nsafari 17.4\n');
+      expect(load(), 'chrome120');
+      expect(load(environment: {'BROWSERSLIST_ENV': 'staging'}), 'safari17.4');
+      expect(load(environment: {'BROWSERSLIST': 'edge 125'}), 'edge125');
+      expect(load(queries: ['safari 18.0']), 'safari18');
+    });
+
+    test('warns about the browsers that Angular does not support', () {
+      expect(load(queries: ['ie 11, chrome 60, chrome 100-101, chrome 120']), 'chrome100');
+      expect(warnings, [
+        contains('are ignored, as they have no ES modules: chrome 60, ie 11.'),
+        contains('are not among those Angular 22 supports: chrome 101, chrome 100.'),
+      ]);
+    });
   });
 
   test('LoweringFilter finds what may need a change', () {
@@ -46,9 +85,9 @@ void main() {
     ]) {
       expect(filter.matches(css), isFalse, reason: css);
     }
-    final none = LoweringFilter(parseBrowserTargets([]));
+    final none = LoweringFilter(CssTargets(const {}));
     expect(none.matches('a { b { user-select: none } }'), isFalse);
-    final old = LoweringFilter(parseBrowserTargets(['safari 12']));
+    final old = LoweringFilter(browserTargets(['safari 12']));
     for (final css in [
       'a { inset: 0 }',
       'a { position: sticky }',

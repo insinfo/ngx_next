@@ -83,7 +83,8 @@ Future<int> runServe(List<String> args) async {
         includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths,
         configurations: configurations,
         optimization: o.optimization,
-        sourceMap: o.sourceMap);
+        sourceMap: o.sourceMap,
+        onWarning: (message) => stderr.writeln('warning: $message'));
   } on FormatException catch (e) {
     return _fail(e.message);
   }

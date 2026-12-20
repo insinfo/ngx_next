@@ -84,9 +84,9 @@ void main() {
   group('minifyCss matches esbuild 0.28.2 --target', () {
     // Random stylesheets, with `--sourcemap=external`, and `--minify` (`min`).
     final targets = {
-      'ng22': parseBrowserTargets(['chrome 119, edge 119, firefox 119, safari 17.1, ios_saf 17.1']),
-      'mid': parseBrowserTargets(['chrome 88, firefox 80, safari 14, ios_saf 14']),
-      'old': parseBrowserTargets(['chrome 1, edge 12, firefox 1, ie 8, ios_saf 3, opera 10, safari 1']),
+      'ng22': browserTargets(const ['chrome 119', 'edge 119', 'firefox 119', 'safari 17.1', 'ios_saf 17.1']),
+      'mid': browserTargets(const ['chrome 88', 'firefox 80', 'safari 14', 'ios_saf 14']),
+      'old': browserTargets(const ['chrome 1', 'edge 12', 'firefox 1', 'ie 8', 'ios_saf 3', 'opera 10', 'safari 1']),
     };
     for (final c in _load('lower_goldens.json')) {
       final input = c['input']! as String;

@@ -22,7 +22,7 @@
 //       "sourceLocale": "pt",
 //       "locales": {"fr": "messages.fr.xlf"}
 //     },
-//     "browserslist": ["chrome >= 119", "safari >= 17"],
+//     "browserslist": ["last 2 versions", "not dead"],
 //     "localize": true,
 //     "i18nMissingTranslation": "warning",
 //     "serve": {"port": 4200, "proxyConfig": "proxy.conf.json"},
@@ -42,10 +42,10 @@
 // defaults `optimization` to true), so a build without a configuration
 // produces the stylesheets as compiled.
 //
-// `browserslist` has the browsers the stylesheets are for, as the CLI takes
-// them from the browserslist configuration: the ones Angular supports by
-// default, none (`[]`) to leave the CSS as it is. The queries are names of
-// browsers with a version (see `parseBrowserTargets`).
+// `browserslist` has the queries of the browsers the stylesheets are for; none
+// (`[]`) leaves the CSS as it is. Without it they come from the browserslist
+// configuration of the project, as in the CLI (`.browserslistrc`,
+// `browserslist` or package.json), else they are the ones Angular supports.
 //
 // `extendedDiagnostics` is Angular's compiler option of the same name: the
 // category (`warning`, `error` or `suppress`) of the extended template
@@ -77,7 +77,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../compiler/ngx/extended_diagnostics.dart';
-import '../compiler/styles/browser_targets.dart' show parseBrowserTargets;
+import '../compiler/styles/browser_targets.dart' show loadBrowserTargets;
 import '../compiler/styles/style_options.dart';
 import '../localize/tools/diagnostics.dart' show DiagnosticHandlingStrategy;
 import 'localize.dart' show LocaleOutput;
@@ -96,17 +96,19 @@ const Map<String, Map<String, Object?>> builtInConfigurations = {
 /// present) with the [configurations] applied in order, overridden by the
 /// command line options [optimization], [sourceMap], [inlineStyleLanguage]
 /// and [includePaths] when given. Throws a [FormatException] for an invalid
-/// configuration or an unknown configuration name.
+/// configuration or an unknown configuration name. [onWarning] gets the
+/// warnings about the browsers of the project.
 StyleOptions loadStyleOptions(String root,
     {String? inlineStyleLanguage,
     List<String>? includePaths,
     List<String> configurations = const [],
     bool? optimization,
-    bool? sourceMap}) {
+    bool? sourceMap,
+    void Function(String message)? onWarning}) {
   final options = _loadOptions(root, configurations);
   if (optimization != null) options['optimization'] = optimization;
   if (sourceMap != null) options['sourceMap'] = sourceMap;
-  var styles = _styleOptions(options);
+  var styles = _styleOptions(root, options, onWarning);
   if (inlineStyleLanguage != null) styles = styles.copyWith(inlineStyleLanguage: _language(inlineStyleLanguage, '--inline-style-language'));
   if (includePaths != null && includePaths.isNotEmpty) styles = styles.copyWith(includePaths: includePaths);
   return styles;
@@ -382,7 +384,7 @@ List<String> parseConfigurations(Iterable<String> values) => [
           if (name.trim().isNotEmpty) name.trim(),
     ];
 
-StyleOptions _styleOptions(Map<String, Object?> json) {
+StyleOptions _styleOptions(String root, Map<String, Object?> json, void Function(String message)? onWarning) {
   final language = json['inlineStyleLanguage'];
   final pre = json['stylePreprocessorOptions'];
   if (pre != null && pre is! Map<String, Object?>) {
@@ -411,15 +413,16 @@ StyleOptions _styleOptions(Map<String, Object?> json) {
     sourceMapHidden: sourceMap.hidden,
     sourceMapVendor: sourceMap.vendor,
     sourcesContent: sourceMap.sourcesContent,
-    targets: _targets(json['browserslist']),
+    targets: _targets(root, json['browserslist'], onWarning),
   );
 }
 
-CssTargets? _targets(Object? value) {
-  if (value == null) return null;
-  final queries = value is String ? [value] : _strings(value, 'browserslist');
+CssTargets _targets(String root, Object? value, void Function(String message)? onWarning) {
+  final queries = value == null || value is String ? value as String? : _strings(value, 'browserslist');
+  if (queries == null) return loadBrowserTargets(root, onWarning: onWarning);
   try {
-    return parseBrowserTargets(queries);
+    return loadBrowserTargets(root,
+        queries: queries is String ? [queries] : queries as List<String>, onWarning: onWarning);
   } on FormatException catch (e) {
     throw FormatException('$projectConfigFile: "browserslist": ${e.message}');
   }

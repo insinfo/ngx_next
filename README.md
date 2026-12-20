@@ -252,9 +252,12 @@ class Card {}
   are removed by the next build, and all of them by `ngx clean`; other files of `web/media/` are never touched.
 - What the supported browsers do not have is converted as the CLI does with esbuild: nested rules, newer colors and
   gradients, media ranges, `inset`; and the vendor prefixes they need are added (`-webkit-user-select`...). The browsers
-  are those of Angular 22 (Chrome, Edge and Firefox 119, Safari 17), or the `browserslist` of `ngx.json`:
-  `["chrome >= 111", "safari 16.4"]`, or `[]` to leave the CSS as it is. Only queries with a browser and a version are
-  supported, and `.browserslistrc` is not read.
+  are those of the project's [browserslist](https://github.com/browserslist/browserslist) configuration
+  (`.browserslistrc`, `browserslist` or package.json, or `"browserslist"` in `ngx.json`), with queries like
+  `last 2 versions`, `> 0.5%` or `baseline widely available`; or else those of Angular 22 (Chrome, Edge and Firefox
+  119, Safari 17). `"browserslist": []` leaves the CSS as it is. `extends`, the usage by country (`> 1% in US`) and
+  `supports` (except `supports es6-module`) are not supported. ngx warns, as the CLI does, about the browsers that
+  Angular does not support.
 - Errors and warnings (`@warn`, `@debug`, deprecations) are reported at their file, line and column, including
   inline styles (mapped into the Dart file), by `ngx build`/`watch`/`serve` and the language server. Deprecation
   warnings of `node_modules`, include-path and `SASS_PATH` stylesheets are hidden (`quietDeps`).

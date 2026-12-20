@@ -1,13 +1,17 @@
 // The browsers the stylesheets are for (the Angular CLI's browserslist
 // configuration), and the check that tells which stylesheets need a change
 // for them.
+import '../../third_party/browserslist/browserslist.dart';
 import '../../third_party/esbuild_css/compat.dart';
 import '../../third_party/esbuild_css/decl_table.dart';
 
 export '../../third_party/esbuild_css/compat.dart' show CssEngine, CssTargets;
 
-/// The browsers Angular 22 supports: those of the Angular CLI's
-/// `baseline widely available on 2026-05-07` that esbuild knows.
+/// The browsers Angular 22 supports (the CLI's own .browserslistrc).
+const String angularBrowserslist = 'baseline widely available on 2026-05-07';
+
+/// The targets of [angularBrowserslist], without looking for them in the data
+/// of browserslist.
 final CssTargets angularBrowserTargets = CssTargets(const {
   CssEngine.chrome: (119, 0, 0),
   CssEngine.edge: (119, 0, 0),
@@ -16,67 +20,66 @@ final CssTargets angularBrowserTargets = CssTargets(const {
   CssEngine.safari: (17, 0, 0),
 });
 
+/// The targets of the package at [root]: the browsers of [queries], else those
+/// of its browserslist configuration (see [BrowserslistConfig]), else
+/// [angularBrowserTargets].
+///
+/// As in the CLI (`getSupportedBrowsers`), browsers without ES modules are
+/// ignored, and [onWarning] is told about them and about those that Angular
+/// does not support. Throws a [FormatException] for an invalid query or
+/// configuration.
+CssTargets loadBrowserTargets(String root,
+    {List<String>? queries, Map<String, String>? environment, void Function(String message)? onWarning}) {
+  final config = BrowserslistConfig(environment: environment, onWarning: onWarning);
+  queries ??= config.load(root);
+  if (queries == null) return angularBrowserTargets;
+  final browserslist = Browserslist(path: root, config: config, defaults: const [angularBrowserslist]);
+  final browsers = browserslist.resolve(queries);
+  final supported = browserslist.resolve(const [angularBrowserslist]).toSet();
+  final withModules = browserslist.resolve(const ['supports es6-module']).toSet();
+  final ignored = [
+    for (final browser in browsers)
+      if (!withModules.contains(browser)) browser,
+  ];
+  final unsupported = [
+    for (final browser in browsers)
+      if (withModules.contains(browser) && !supported.contains(browser)) browser,
+  ];
+  if (ignored.isNotEmpty) {
+    onWarning?.call('these browsers of the browserslist configuration are ignored, as they have no ES modules: '
+        '${ignored.join(', ')}.');
+  }
+  if (unsupported.isNotEmpty) {
+    onWarning?.call('these browsers of the browserslist configuration are not among those Angular 22 supports: '
+        '${unsupported.join(', ')}.');
+  }
+  return browserTargets(browsers.where(withModules.contains));
+}
+
 /// The names browserslist gives to the engines of esbuild. It also knows
 /// browsers that esbuild has no data about, which are ignored like the CLI
 /// does.
-const Map<String, CssEngine?> _browsers = {
+const Map<String, CssEngine> _engines = {
   'chrome': CssEngine.chrome,
   'edge': CssEngine.edge,
   'firefox': CssEngine.firefox,
-  'ff': CssEngine.firefox,
   'ie': CssEngine.ie,
-  'explorer': CssEngine.ie,
   'ios_saf': CssEngine.ios,
-  'ios': CssEngine.ios,
   'opera': CssEngine.opera,
   'safari': CssEngine.safari,
-  'and_chr': null,
-  'chromeandroid': null,
-  'and_ff': null,
-  'firefoxandroid': null,
-  'and_qq': null,
-  'qqandroid': null,
-  'and_uc': null,
-  'ucandroid': null,
-  'android': null,
-  'baidu': null,
-  'bb': null,
-  'blackberry': null,
-  'ie_mob': null,
-  'explorermobile': null,
-  'kaios': null,
-  'op_mini': null,
-  'operamini': null,
-  'op_mob': null,
-  'operamobile': null,
-  'samsung': null,
 };
 
-final RegExp _query = RegExp(r'^(\w+)\s*(>=)?\s*(tp|\d+(?:\.\d+)*)(?:\s*-\s*\d+(?:\.\d+)*)?$', caseSensitive: false);
-
-/// The targets of the browserslist [queries], which name browsers and their
-/// versions: `chrome >= 111`, `safari 16.4`, `ios_saf 15.2-15.3`. As in the
-/// CLI (`transformSupportedBrowsersToTargets`), the lowest version of each
-/// browser counts. Throws a [FormatException] for any other query.
-///
-/// TODO(styles): the queries that need the data of browserslist (`last 2
-/// Chrome versions`, `> 0.5%`, `defaults`, `not dead`...), and the
-/// `.browserslistrc` and package.json of the project.
-CssTargets parseBrowserTargets(Iterable<String> queries) {
+/// The targets for [browsers], as browserslist names them (`ios_saf
+/// 15.2-15.3`): the lowest version of each one counts (the CLI's
+/// `transformSupportedBrowsersToTargets`).
+CssTargets browserTargets(Iterable<String> browsers) {
   final versions = <CssEngine, (int, int, int)>{};
-  for (final query in queries.expand((q) => q.split(',')).map((q) => q.trim())) {
-    if (query.isEmpty) continue;
-    final match = _query.firstMatch(query);
-    final name = match?[1]!.toLowerCase();
-    if (match == null || !_browsers.containsKey(name)) {
-      throw FormatException('unsupported browser query "$query" (expected a browser and a version, '
-          'like "chrome >= 111" or "safari 16.4").');
-    }
-    final engine = _browsers[name];
+  for (final browser in browsers) {
+    final [name, text] = browser.split(' ');
+    final engine = _engines[name];
     if (engine == null) continue;
-    final text = match[3]!.toLowerCase();
     // The CLI supposes that a Technology Preview supports everything.
-    final parts = text == 'tp' ? const [999] : [for (final part in text.split('.')) int.parse(part)];
+    final parts = text == 'TP' ? const [999] : [for (final part in text.split('-').first.split('.')) int.parse(part)];
     int at(int i) => i < parts.length ? parts[i] : 0;
     final version = (at(0), at(1), at(2));
     final current = versions[engine];
