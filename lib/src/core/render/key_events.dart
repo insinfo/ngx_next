@@ -43,11 +43,23 @@ String? _keyCodeName(int code) {
 
 /// The name the code generated for AngularDart gives to the key event
 /// [eventName]: ngdart finds the key by its code, which is the same whatever
-/// the keyboard layout and the modifiers (Alt+A is `å` on macOS).
+/// the keyboard layout and the modifiers (Alt+A is `å` on macOS). It ignores
+/// the modifiers it does not know: `keydown.ctrl.enter` is `keydown.enter`.
 String keyCodeEventName(String eventName) {
-  if (parseKeyEventName(eventName) == null) return eventName;
-  final dot = eventName.indexOf('.');
-  return '${eventName.substring(0, dot)}.keycode${eventName.substring(dot)}';
+  var name = eventName;
+  if (parseKeyEventName(name) == null) {
+    final parts = name.split('.');
+    if (parts.length < 3) return eventName;
+    name = [
+      parts.first,
+      for (final part in parts.sublist(1, parts.length - 1))
+        if (_modifierKeys.contains(part.toLowerCase())) part,
+      parts.last,
+    ].join('.');
+    if (parseKeyEventName(name) == null) return eventName;
+  }
+  final dot = name.indexOf('.');
+  return '${name.substring(0, dot)}.keycode${name.substring(dot)}';
 }
 
 /// The name in the template of a listener to [eventName] (see

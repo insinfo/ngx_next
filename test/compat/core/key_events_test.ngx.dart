@@ -69,6 +69,7 @@ final class _KeyCompView extends ngx.ComponentView<KeyComp> with ngxc.ViewCrashD
     listen(e1, 'keydown.keycode.dot', ($event) { ctx.log.add('dot'); });
     listen(e1, 'keydown.keycode.enter', ($event) { ctx.log.add('enter'); });
     listen(e1, 'keydown.keycode.1', ($event) { ctx.log.add('1'); });
+    listen(e1, 'keydown.keycode.shift.tab', ($event) { ctx.log.add('shift tab'); });
     _vq0.setDirty();
     if (_vq0.refresh()) ctx.dir = _vq0.list.firstOrNull;
     _ngxCreated = true;
@@ -91,12 +92,12 @@ const KeyCompNgDef = ngx.ComponentDef<KeyComp>(
   selector: 'key-comp',
   factory: _KeyComp$factory,
   template: _KeyCompView.new,
-  id: 'c4111046006',
+  id: 'c3543531256',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _KeyComp$debugInfo : null,
 );
-const _KeyComp$debugInfo = ngx.ClassDebugInfo(className: 'KeyComp', filePath: 'test/compat/core/key_events_test.dart', lineNumber: 29, properties: _KeyComp$debugProps);
+const _KeyComp$debugInfo = ngx.ClassDebugInfo(className: 'KeyComp', filePath: 'test/compat/core/key_events_test.dart', lineNumber: 30, properties: _KeyComp$debugProps);
 List<ngx.DebugProperty> _KeyComp$debugProps() {
   return [
     ngx.DebugProperty('log', (o) => (o as KeyComp).log),

@@ -22,7 +22,8 @@ class KeyDir {
   selector: 'key-comp',
   template: '''
 <input key-dir (keydown.alt.a)="log.add('alt a')" (keydown.a)="log.add('a')" (keydown.dot)="log.add('dot')"
-    (keydown.enter)="log.add('enter')" (keydown.1)="log.add('1')">
+    (keydown.enter)="log.add('enter')" (keydown.1)="log.add('1')"
+    (keydown.ctrl.shift.tab)="log.add('shift tab')">
 ''',
   directives: [KeyDir],
 )
@@ -43,9 +44,9 @@ void main() {
     input = querySelector(f.nativeElement, 'input')!;
   });
 
-  List<String> press(String key, int keyCode, {bool alt = false, String type = 'keydown'}) {
+  List<String> press(String key, int keyCode, {bool alt = false, bool shift = false, String type = 'keydown'}) {
     f.componentInstance.log.clear();
-    activeTestRenderer.dispatchEvent(input, TestDomEvent(type, key: key, keyCode: keyCode, altKey: alt));
+    activeTestRenderer.dispatchEvent(input, TestDomEvent(type, key: key, keyCode: keyCode, altKey: alt, shiftKey: shift));
     return f.componentInstance.log;
   }
 
@@ -61,6 +62,11 @@ void main() {
   test('take the key of the events without a known code', () {
     expect(press('1', 49), ['1']);
     expect(press('a', 0), ['a']);
+  });
+
+  test('ignore the modifiers that ngdart does not know', () {
+    expect(press('Tab', 9, shift: true), ['shift tab']);
+    expect(press('Tab', 9), isEmpty);
   });
 
   test('of host listeners and triggerEventHandler', () {
