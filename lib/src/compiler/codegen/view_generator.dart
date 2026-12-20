@@ -1133,7 +1133,8 @@ class _Component {
       final args = [
         for (final e in site.args.entries) '${e.key}: false ? (${e.value.code}).ngxWitness : null',
       ];
-      site.view.fields.add('late final ${site.field} = ${site.entry.typeCtorRef}(${args.join(', ')});');
+      site.view.fields.add('late final ${site.field} = '
+          '${site.entry.typeCtorRef}${site.typeArguments ?? ''}(${args.join(', ')});');
     }
   }
 
@@ -1283,7 +1284,7 @@ final class _GuardNarrowing extends _Narrowing {
 /// A generic directive or component instance whose type arguments are
 /// inferred from the expressions bound to its inputs.
 class _TypeCtorSite {
-  _TypeCtorSite(this.view, this.entry, this.field);
+  _TypeCtorSite(this.view, this.entry, this.field, {this.typeArguments});
   final _View view;
   final ScopeEntry<DirectiveMeta> entry;
 
@@ -1291,12 +1292,17 @@ class _TypeCtorSite {
   /// instance with the inferred type arguments.
   final String field;
 
+  /// The type arguments given by AngularDart's `directiveTypes:` (then
+  /// nothing is inferred), or null.
+  final String? typeArguments;
+
   /// Type constructor parameter → witness expression.
   final Map<String, _TypeCtorArg> args = {};
 
   /// Records [code], bound to input [input] (locals [uses]); the first
   /// binding of an input wins (Angular's `genericInputs`).
   void bind(InputMeta input, String code, Set<_Local> uses) {
+    if (typeArguments != null) return;
     for (final p in entry.meta.typeCtorInputs) {
       if (!identical(p.input, input)) continue;
       args.putIfAbsent(p.parameter, () => _TypeCtorArg(code, uses));
@@ -2149,6 +2155,11 @@ class _View {
     return local.isEmpty ? null : 'const <Object>{${local.join(', ')}}';
   }
 
+  static Iterable<String> _referenceNames(t.Node node) => switch (node) {
+        t.Element(:final references) || t.Template(:final references) => references.map((r) => r.name),
+        _ => const [],
+      };
+
   /// Instantiates the component and directives of a node.
   _Host _instantiate({
     required t.Node node,
@@ -2172,10 +2183,12 @@ class _View {
     }
     // Generic directives binding an input whose type mentions their type
     // parameters get their type arguments inferred (Angular's
-    // `TcbDirectiveCtorOp`); the others are instantiated to bounds.
+    // `TcbDirectiveCtorOp`); the others are instantiated to bounds. The
+    // arguments of AngularDart's `directiveTypes:` come first.
     for (final d in host.all) {
-      if (!d.meta.infersTypeArgumentsFrom(bindingNames)) continue;
-      final site = _TypeCtorSite(this, d, next('_tc'));
+      final explicit = !d.meta.hasTypeCtor ? null : comp.meta.explicitTypeArguments(d.meta, _referenceNames(node));
+      if (explicit == null && !d.meta.infersTypeArgumentsFrom(bindingNames)) continue;
+      final site = _TypeCtorSite(this, d, next('_tc'), typeArguments: explicit);
       host.typeCtorSites[d] = site;
       comp.typeCtorSites.add(site);
     }

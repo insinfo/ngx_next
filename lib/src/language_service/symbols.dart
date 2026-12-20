@@ -322,6 +322,20 @@ class TemplateTypes {
   InterfaceType directiveInstanceType(DirectiveMeta meta, t.Node node) {
     final c = ts.classElement(meta.library, meta.classInfo);
     if (!meta.hasTypeCtor) return classType(meta);
+    final references = switch (node) {
+      t.Element(:final references) || t.Template(:final references) => references,
+      _ => const <t.Reference>[],
+    };
+    final explicit = analysis.meta.explicitTypeArguments(meta, references.map((r) => r.name));
+    if (explicit != null && explicit.isNotEmpty) {
+      final ctx = TypeContext(analysis.meta.library, {
+        for (final p in componentType.element.typeParameters) p: dynamicType,
+      });
+      final arguments = splitTypeArguments(explicit.substring(1, explicit.length - 1));
+      if (arguments.length == c.typeParameters.length) {
+        return InterfaceType(c, [for (final a in arguments) ts.resolveTypeString(a, ctx)]);
+      }
+    }
     final bindings = <String, e.AST>{
       if (node is t.Template)
         for (final a in node.templateAttrs)

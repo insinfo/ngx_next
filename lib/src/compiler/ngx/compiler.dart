@@ -945,14 +945,15 @@ class _LibraryEmitter {
         if (i.boundType != null) 'ngx.TypeWitness<${i.boundType}>? ${i.boundParameter}',
       ],
     ];
+    final parameters = witnesses.isEmpty ? '()' : '({${witnesses.join(', ')}})';
     w.line('$type _${m.name}\$factoryOf$typeParams() => (${_factory(m, typeArguments: typeArgs)})();');
     w.line('/// Type constructor of [${m.name}]: infers its type arguments from the bound inputs.');
     if (viewClass == null) {
-      w.line('$type Function() ${m.name}NgTypeCtor$typeParams({${witnesses.join(', ')}}) => '
+      w.line('$type Function() ${m.name}NgTypeCtor$typeParams$parameters => '
           '_${m.name}\$factoryOf$typeArgs;');
     } else {
       w.line('({$type Function() factory, ngx.ComponentView<${m.typeName}> Function(ngx.ComponentRef<${m.typeName}>) '
-          'template}) ${m.name}NgTypeCtor$typeParams({${witnesses.join(', ')}}) => '
+          'template}) ${m.name}NgTypeCtor$typeParams$parameters => '
           '(factory: _${m.name}\$factoryOf$typeArgs, template: $viewClass$typeArgs.new);');
     }
   }
@@ -1138,10 +1139,34 @@ class _LibraryEmitter {
     });
   }
 
+  /// Reports the entries of `directiveTypes:` typing no directive of the
+  /// template scope (ngcompiler's `UnusedDirectiveTypeError`) or one that
+  /// takes no type arguments.
+  void _checkDirectiveTypes(ComponentMeta m, CompilationScope scope) {
+    for (final type in m.directiveTypes) {
+      final name = type.directive.name;
+      final directive = scope.directives.where((d) => type.types(d.meta)).firstOrNull?.meta;
+      final String message;
+      if (directive == null) {
+        message = 'Entry in "directiveTypes" missing corresponding entry in "directives" for "$name"';
+      } else if (!directive.isGeneric) {
+        message = 'Expected a generic type to be used as a type argument of "Typed", but "$name" is not generic';
+      } else if (!directive.hasTypeCtor) {
+        // TODO(compat): only the directives of the AngularDart dialect always
+        // have a type constructor.
+        message = '"$name" cannot be typed by "directiveTypes": it is not an AngularDart directive';
+      } else {
+        continue;
+      }
+      diagnostics.add(NgxDiagnostic(m.sourceUnit, type.offset, type.end, message, code: 'NG2012'));
+    }
+  }
+
   void _emitComponent(ComponentMeta m, CodeWriter w) {
     _emitTypeAlias(m, w);
     if (!_checkPublic(m)) return;
     final scope = _scopeOf(m);
+    _checkDirectiveTypes(m, scope);
     final id = componentId(m);
     // Generated code of the template outside of any finer span maps to the
     // component class.

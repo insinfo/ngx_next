@@ -149,4 +149,31 @@ class App {
     expect(hover('track').markdown, contains('(keyword) track'));
     expect(hover('@placeholder').markdown, contains('(block) @placeholder'));
   });
+
+  test('types generic directives by the directiveTypes of AngularDart', () {
+    final f = Fixture({
+      'lib/app.dart': """
+import 'package:ngx_next/compat/ngdart/angular.dart';
+
+@Component(selector: 'generic', template: '')
+class Generic<T> {
+  late T item;
+}
+
+@Component(
+  selector: 'app-root',
+  template: '<generic #a></generic><generic #b></generic>{{ a.item }}{{ b.item }}',
+  directives: [Generic],
+  directiveTypes: [Typed<Generic<String>>(), Typed<Generic>.of([int], on: 'b')],
+)
+class App {}
+""",
+    });
+    addTearDown(f.dispose);
+    final app = f.path('lib/app.dart');
+    String hover(String needle) => f.service.getQuickInfo(app, f.at(rel, needle, delta: 2))!.markdown;
+
+    expect(hover('a.item'), contains('Generic.item: String'));
+    expect(hover('b.item'), contains('Generic.item: int'));
+  });
 }

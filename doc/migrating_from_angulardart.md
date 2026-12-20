@@ -354,9 +354,9 @@ void main() {
 
 Each of these gaps is also marked `TODO(compat)` in the sources.
 
-- **`directiveTypes`:** the explicit type arguments in
-  `directiveTypes: [Typed<Foo<int>>()]` are not applied. Generic
-  directives are instantiated to their bounds.
+- **`directiveTypes`:** the entries must be written in the library of the
+  component, and can only type directives annotated with the AngularDart
+  annotations. The build reports the others.
 - **Generic component factories:** `create<Name>Factory<T>()` for generic
   components is not generated.
 - **Formatting pipes:** `number`, `percent`, `currency` and `date` read their

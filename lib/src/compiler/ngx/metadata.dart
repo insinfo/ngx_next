@@ -365,6 +365,30 @@ abstract class ClassMeta {
   List<DependencyMeta>? deps;
 }
 
+/// An entry of AngularDart's `directiveTypes:`, such as
+/// `Typed<Foo<String>>(on: 'ref')` or `Typed<Foo>.of([#T])`: the type
+/// arguments of a generic directive of the template.
+class DirectiveTypeMeta {
+  DirectiveTypeMeta(this.directive, this.typeArguments, this.on, this.offset, this.end);
+  final Declaration directive;
+
+  /// `<String, T>`, in the scope of the component's library and class, or
+  /// null for a raw type.
+  final String? typeArguments;
+
+  /// The template reference of the elements it applies to (null: all).
+  final String? on;
+
+  /// Where the entry is written.
+  final int offset, end;
+
+  bool types(DirectiveMeta meta) {
+    if (directive.name != meta.name) return false;
+    LibraryNode root(LibraryNode l) => l.partOwner ?? l;
+    return root(directive.library).uri == root(meta.library).uri;
+  }
+}
+
 class DirectiveMeta extends ClassMeta {
   DirectiveMeta(super.library, super.classInfo, {required this.isComponent});
 
@@ -445,8 +469,9 @@ class DirectiveMeta extends ClassMeta {
   late final List<TypeCtorInput> typeCtorInputs = _typeCtorInputs();
 
   /// Whether generated views infer the type arguments of this generic class
-  /// from the inputs bound on each element (see [typeCtorInputs]).
-  bool get hasTypeCtor => typeCtorInputs.isNotEmpty;
+  /// from the inputs bound on each element (see [typeCtorInputs]), or give
+  /// it those of an AngularDart `directiveTypes:` (see [DirectiveTypeMeta]).
+  bool get hasTypeCtor => typeCtorInputs.isNotEmpty || isCompat && isGeneric;
 
   /// Whether the type constructor can be called with the inputs [bindings]:
   /// some give it a type and, as Dart finds none for an unconstrained
@@ -657,6 +682,22 @@ class ComponentMeta extends DirectiveMeta {
 
   /// Offset of the `imports` list in [sourceUnit].
   int? importsOffset;
+
+  /// AngularDart `directiveTypes: [...]`.
+  final List<DirectiveTypeMeta> directiveTypes = [];
+
+  /// The type arguments [directiveTypes] gives to [directive] on an element
+  /// with the template references [references], or null (ngcompiler's
+  /// `CompileView.lookupTypeArgumentsOf`): an entry naming one of the
+  /// references first, else the first one for every element.
+  String? explicitTypeArguments(DirectiveMeta directive, Iterable<String> references) {
+    if (directiveTypes.isEmpty) return null;
+    final entries = directiveTypes.where((t) => t.types(directive));
+    final entry = entries.where((t) => t.on != null && references.contains(t.on)).firstOrNull ??
+        entries.where((t) => t.on == null).firstOrNull;
+    if (entry == null) return null;
+    return entry.typeArguments ?? directive.regularTypeArguments ?? '';
+  }
 
   /// AngularDart `exports: [...]`: identifiers usable in the template.
   List<ConstExpr> exports = const [];
@@ -1425,12 +1466,7 @@ class MetadataExtractor {
       }
     }
     m.imports = scope;
-    final directiveTypes = args?.named['directiveTypes'];
-    if (directiveTypes is ListLiteral && directiveTypes.elements.isNotEmpty) {
-      // TODO(compat): `directiveTypes: [Typed<Foo<int>>()]` (explicit type
-      // arguments of generic directives); type arguments are inferred from
-      // the bound inputs instead.
-    }
+    if (args?.named['directiveTypes'] case final types?) _directiveTypes(lib, types, m, meta);
     final exports = args?.named['exports'];
     if (exports is ListLiteral) {
       for (final el in exports.elements) {
@@ -1448,6 +1484,101 @@ class MetadataExtractor {
     final pw = args?.named['preserveWhitespace'];
     if (pw is BoolLiteral) m.preserveWhitespaces = pw.value;
   }
+
+  /// Reads `directiveTypes:` (port of ngcompiler's `TypedReader`).
+  void _directiveTypes(LibraryNode lib, ConstExpr types, ComponentMeta m, LibraryMeta meta) {
+    void error(ConstExpr at, String message) =>
+        meta.diagnostics.add(NgxDiagnostic(lib, at.offset, at.end, message, code: 'NG1010'));
+    final elements = _listElements(lib, types);
+    if (elements == null) return error(types, 'directiveTypes must be a list literal');
+    final parameters = {...?parseTypeParameters(m.classInfo.typeParameters)?.map((p) => p.name)};
+
+    bool isTyped(ConstExpr e) =>
+        e is Instantiation && e.typeName == 'Typed' && (e.constructorName == null || e.constructorName == 'of');
+
+    late final String? Function(ConstExpr e) typeArgument;
+
+    /// The type [e] (a `Typed`) gives: its name and its type arguments.
+    (String, String?)? typed(Instantiation e) {
+      final argument = e.typeArguments?.trim();
+      final type = argument == null ? '' : argument.substring(1, argument.length - 1).trim();
+      final generic = type.indexOf('<');
+      final name = generic < 0 ? type : type.substring(0, generic).trim();
+      if (!_typeName.hasMatch(name)) {
+        error(e, 'Expected a generic type to be used as a type argument of "Typed"');
+        return null;
+      }
+      if (e.constructorName == null) return (name, generic < 0 ? null : type.substring(generic));
+      final list = e.arguments.positional.firstOrNull;
+      if (list is! ListLiteral) {
+        error(e, 'The type arguments of "Typed.of" must be a list literal');
+        return null;
+      }
+      final arguments = [for (final a in list.elements) typeArgument(a)];
+      return arguments.contains(null) ? null : (name, '<${arguments.join(', ')}>');
+    }
+
+    typeArgument = (e) {
+      if (isTyped(e)) {
+        e as Instantiation;
+        if (e.arguments.named['on'] case final on?) {
+          error(on, 'The "on" argument is only supported on the root "Typed" of a "Typed" expression');
+          return null;
+        }
+        final type = typed(e);
+        return type == null ? null : '${type.$1}${type.$2 ?? ''}';
+      }
+      final source = _src(lib, e).trim();
+      if (source.startsWith('#')) {
+        final symbol = source.substring(1).trim();
+        if (parameters.contains(symbol)) return symbol;
+        error(e, 'Attempted to flow a type parameter "$symbol", but "${m.name}" declares no such generic type parameter');
+        return null;
+      }
+      if (e is Identifier || e is PropertyAccess || e is FunctionReference) return source;
+      error(e, 'Expected a type argument of "Typed" to be a "Symbol", a "Type" or a "Typed"');
+      return null;
+    };
+
+    for (final (unit, e, at) in elements) {
+      if (!identical(unit, lib)) {
+        // TODO(compat): entries of a constant of another library, whose types
+        // the generated library may not be able to name.
+        error(at, 'The entries of directiveTypes must be written in the library of ${m.name}');
+        continue;
+      }
+      if (!isTyped(e)) {
+        error(e, 'Expected an expression of type "Typed"');
+        continue;
+      }
+      final type = typed(e as Instantiation);
+      if (type == null) continue;
+      final (name, typeArguments) = type;
+      String? on;
+      if (e.arguments.named['on'] case final ConstExpr reference when reference is! NullLiteral) {
+        on = _constantString(lib, reference, 0);
+        if (on == null) {
+          error(reference, 'The "on" argument of "Typed" must be a string literal');
+          continue;
+        }
+      }
+      if (typeArguments != null) _checkExported(lib, _src(lib, e), e.offset, meta, m.name, 'directiveTypes');
+      final dot = name.indexOf('.');
+      Declaration? directive;
+      try {
+        directive = program.resolve(lib, name.substring(dot + 1), prefix: dot < 0 ? null : name.substring(0, dot));
+      } on ProgramError {
+        // Imported from two libraries: Dart reports it.
+      }
+      if (directive == null) {
+        error(e, "Cannot resolve '$name' in directiveTypes of ${m.name}");
+        continue;
+      }
+      m.directiveTypes.add(DirectiveTypeMeta(directive, typeArguments, on, e.offset, e.end));
+    }
+  }
+
+  static final RegExp _typeName = RegExp(r'^[\w$]+(\.[\w$]+)?$');
 
   DirectiveMeta _directive(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta, DirectiveMeta m) {
     final args = a.arguments;
