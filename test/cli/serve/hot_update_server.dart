@@ -77,32 +77,10 @@ Future<void> hybridMain(StreamChannel<Object?> channel) async {
     logger: const ServeLogger(quiet: true),
     watch: false,
   );
-  final client = HttpClient()..autoUncompress = false;
-  final front = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-  // Dart forbids the frames of other origins, as the one of the test is.
-  front.defaultResponseHeaders.removeAll('x-frame-options');
   try {
     final url = await server.start();
     if (server.hasErrors) throw StateError('${server.diagnostics}');
-    front.listen((request) async {
-      try {
-        final upstream = await client.openUrl(request.method, url.resolveUri(request.uri));
-        request.headers.forEach((name, values) {
-          if (name != 'host') upstream.headers.set(name, values);
-        });
-        final answer = await upstream.close();
-        final response = request.response
-          ..bufferOutput = false
-          ..statusCode = answer.statusCode;
-        answer.headers.forEach((name, values) {
-          if (name != 'x-frame-options' && name != 'transfer-encoding') response.headers.set(name, values);
-        });
-        await answer.cast<List<int>>().pipe(response);
-      } on IOException {
-        // The page is gone.
-      }
-    });
-    channel.sink.add(front.port);
+    channel.sink.add(url.port);
     while (await messages.moveNext()) {
       final [String path, String content] = (messages.current! as List).cast<String>();
       write(path, content);
@@ -110,8 +88,6 @@ Future<void> hybridMain(StreamChannel<Object?> channel) async {
       channel.sink.add('${[for (final d in server.diagnostics) d.format()]}');
     }
   } finally {
-    client.close(force: true);
-    await front.close(force: true);
     await server.close();
     Directory(root).deleteSync(recursive: true);
   }

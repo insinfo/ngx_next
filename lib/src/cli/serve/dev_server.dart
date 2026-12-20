@@ -176,6 +176,9 @@ class DevServer {
         ? await HttpServer.bind(config.host, config.port)
         : await HttpServer.bindSecure(config.host, config.port, tls);
     _http!.autoCompress = false;
+    // Dart forbids the frames of other origins, which the previews of editors
+    // are. `ng serve` does not.
+    _http!.defaultResponseHeaders.removeAll('x-frame-options');
     _http!.listen((req) {
       _handle(req).catchError((Object e, StackTrace st) {
         logger.error('ngx serve: error serving ${req.uri}: $e');

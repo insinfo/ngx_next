@@ -350,9 +350,34 @@ class DdcCompiler implements WebCompiler {
     // Not loaded yet (a deferred library): it will be the new one.
     if (!requirejs.defined(module)) return Promise.resolve([{}, {}]);
     return new Promise(function (resolve, reject) {
-      requirejs([path + '?ngx_v=' + version], function (next) { resolve([requirejs(module), next]); }, reject);
+      requirejs([path + '?ngx_v=' + version], function (next) {
+        var now = requirejs(module);
+        readDefinitions(now);
+        forgetTearoffs(module);
+        readDefinitions(next);
+        resolve([now, next]);
+      }, reject);
     });
   };
+  // Newer SDKs keep the constant tear-offs, as the factories of the definitions
+  // are, by the names of their library and class: the definitions of the new
+  // version would have the functions of the one that was read first. Reading a
+  // definition makes its constants.
+  function readDefinitions(libraries) {
+    Object.keys(libraries).forEach(function (library) {
+      Object.getOwnPropertyNames(libraries[library]).forEach(function (name) {
+        if (/NgDef\$/.test(name)) libraries[library][name];
+      });
+    });
+  }
+  function forgetTearoffs(module) {
+    var dart = requirejs('dart_sdk').dart, cache = dart.tearoffCache;
+    if (!cache) return;
+    var uris = Object.keys(dart.getModuleLibraries(module) || {});
+    Array.from(cache.keys()).forEach(function (label) {
+      if (uris.some(function (uri) { return String(label).indexOf(uri + ':') === 0; })) cache.delete(label);
+    });
+  }
   // Dart asks for the source map of each script in a stack trace it prints. The
   // frames of a script without one stay as they are, and those that a map does
   // not map (the loader's) are left out.

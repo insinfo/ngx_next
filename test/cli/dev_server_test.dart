@@ -56,6 +56,7 @@ void main() {
       final r = await httpGet(url, headers: htmlAccept);
       expect(r.status, 200);
       expect(r.headers.contentType?.mimeType, 'text/html');
+      expect(r.headers.value('x-frame-options'), isNull, reason: 'editors show the page in a frame');
       expect(r.body, contains('<app-root></app-root>'));
       expect(r.body, contains('<script src="$devClientPath?b=${Uri.encodeQueryComponent(server.buildId)}" async></script></head>'));
       expect(build.calls, [null], reason: 'initial full ngx build');
