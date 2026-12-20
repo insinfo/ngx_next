@@ -34,6 +34,11 @@ final class ContainerHostRenderer extends HostRenderer {
   }
 
   @override
+  void setTrustedAttribute(Object el, String name, Object value, [String? namespace]) {
+    if (created) _rejectAttribute(name);
+  }
+
+  @override
   void removeAttribute(Object el, String name, [String? namespace]) {
     if (created) _rejectAttribute(name);
   }

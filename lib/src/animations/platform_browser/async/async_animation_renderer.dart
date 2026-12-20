@@ -162,6 +162,9 @@ class AsyncAnimationRendererFactory extends Renderer implements OnDestroy {
   void setAttribute(Object el, String name, String value, [String? namespace]) =>
       _platformRenderer.setAttribute(el, name, value, namespace);
   @override
+  void setTrustedAttribute(Object el, String name, Object value, [String? namespace]) =>
+      _platformRenderer.setTrustedAttribute(el, name, value, namespace);
+  @override
   void removeAttribute(Object el, String name, [String? namespace]) =>
       _platformRenderer.removeAttribute(el, name, namespace);
   @override
@@ -280,6 +283,9 @@ class DynamicDelegationRenderer extends Renderer implements TypedAnimationRender
   @override
   void setAttribute(Object el, String name, String value, [String? namespace]) =>
       _delegate.setAttribute(el, name, value, namespace);
+  @override
+  void setTrustedAttribute(Object el, String name, Object value, [String? namespace]) =>
+      _delegate.setTrustedAttribute(el, name, value, namespace);
   @override
   void removeAttribute(Object el, String name, [String? namespace]) => _delegate.removeAttribute(el, name, namespace);
   @override

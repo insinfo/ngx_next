@@ -186,6 +186,22 @@ class DomRenderer extends Renderer {
   }
 
   @override
+  void setTrustedAttribute(Object el, String name, Object value, [String? namespace]) {
+    if (!_isTrustedTypeObject(value)) {
+      setAttribute(el, name, value.toString(), namespace);
+      return;
+    }
+    final e = el as _TrustedElement;
+    final trusted = value as JSAny;
+    final ns = namespaceUris[namespace];
+    if (ns != null) {
+      e.setAttributeNS(ns, '$namespace:$name', trusted);
+    } else {
+      e.setAttribute(namespace == null ? name : '$namespace:$name', trusted);
+    }
+  }
+
+  @override
   @pragma('dart2js:as:trust')
   void removeAttribute(Object el, String name, [String? namespace]) {
     final e = el as web.Element;
@@ -700,6 +716,23 @@ abstract final class _WasmStrings {
     if (cache.length < _limit) cache[s] = js;
     return js;
   }
+}
+
+/// Whether [value] is an object of Trusted Types, which are strings in the
+/// browsers without them.
+bool _isTrustedTypeObject(Object value) {
+  if (value is num || value is bool) return false;
+  // With dart2wasm, a Dart object is not a JS value.
+  // ignore: invalid_runtime_check_with_js_interop_types
+  if (value is! JSAny || !(web.window as JSObject).has('trustedTypes')) return false;
+  final types = web.window.trustedTypes;
+  return types.isHTML(value) || types.isScriptURL(value) || types.isScript(value);
+}
+
+/// The methods of an element that take objects of Trusted Types.
+extension type _TrustedElement._(JSObject _) implements JSObject {
+  external void setAttribute(String name, JSAny value);
+  external void setAttributeNS(String namespace, String name, JSAny value);
 }
 
 // dart2wasm views of DOM APIs taking already converted strings (see

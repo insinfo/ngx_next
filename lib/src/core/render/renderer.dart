@@ -95,6 +95,12 @@ abstract class Renderer {
   Object? nextSibling(Object node);
 
   void setAttribute(Object el, String name, String value, [String? namespace]);
+
+  /// [setAttribute] with a [value] that may be a Trusted Types object
+  /// (`TrustedHTML`, `TrustedScript` or `TrustedScriptURL`), which the browser
+  /// needs as it is when it enforces them. Others are converted to a string.
+  void setTrustedAttribute(Object el, String name, Object value, [String? namespace]) =>
+      setAttribute(el, name, value.toString(), namespace);
   void removeAttribute(Object el, String name, [String? namespace]);
   void addClass(Object el, String name);
   void removeClass(Object el, String name);

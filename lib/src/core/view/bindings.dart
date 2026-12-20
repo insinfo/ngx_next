@@ -581,8 +581,10 @@ bool _truthy(Object? v) {
 void setAttributeValue(Renderer renderer, Object element, String name, Object? value, [String? namespace]) {
   if (value == null) {
     renderer.removeAttribute(element, name, namespace);
+  } else if (value is String) {
+    renderer.setAttribute(element, name, value, namespace);
   } else {
-    renderer.setAttribute(element, name, value is String ? value : value.toString(), namespace);
+    renderer.setTrustedAttribute(element, name, value, namespace);
   }
 }
 

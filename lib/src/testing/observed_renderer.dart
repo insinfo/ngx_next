@@ -94,6 +94,10 @@ class ObservedComponentRenderer extends Renderer {
       inner.setAttribute(el, name, value, namespace);
 
   @override
+  void setTrustedAttribute(Object el, String name, Object value, [String? namespace]) =>
+      inner.setTrustedAttribute(el, name, value, namespace);
+
+  @override
   void removeAttribute(Object el, String name, [String? namespace]) => inner.removeAttribute(el, name, namespace);
 
   @override

@@ -14,15 +14,9 @@
 //   namespace from the selected TNode. Here generated code passes the
 //   element's static namespace and, for host bindings, the native element.
 // * Values typed `TrustedHTML | string` in Angular are `Object` here: a
-//   [String], or a JS Trusted Types object in browsers that enforce them.
-//
-// TODO(security): with Trusted Types enforced, `sanitizeHtml` /
-// `sanitizeResourceUrl` / `sanitizeScript` return JS TrustedHTML /
-// TrustedScriptURL / TrustedScript objects. `Renderer.setProperty` accepts
-// them (Object), but `Renderer.setAttribute` takes a String, so attribute
-// bindings to TT sinks (e.g. `[attr.srcdoc]`, `[attr.src]` on <script>)
-// would stringify them and violate the CSP. Renderer.setAttribute needs an
-// Object value that the browser renderer passes through untouched.
+//   [String], or a JS Trusted Types object in browsers that support them,
+//   which `Renderer.setProperty` and `Renderer.setTrustedAttribute` pass to
+//   the DOM untouched.
 import '../../common/util/js.dart' show jsToString;
 import '../di/injector.dart';
 import '../render/renderer.dart';

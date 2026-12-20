@@ -21,6 +21,8 @@ import 'package:ngx_next/src/core/sanitization/html5_inert_body.dart';
 import 'package:ngx_next/src/core/sanitization/html_sanitizer.dart';
 import 'package:ngx_next/src/core/sanitization/sanitization.dart';
 import 'package:ngx_next/src/core/sanitization/trusted_types.dart';
+import 'package:ngx_next/src/core/view/bindings.dart' show setAttributeValue;
+import 'package:ngx_next/src/platform/browser/dom_renderer.dart';
 import 'package:ngx_next/src/platform/browser/dom_sanitizer_impl.dart';
 import 'package:test/test.dart';
 import 'package:web/web.dart' as web;
@@ -181,6 +183,28 @@ void main() {
       }
       expect(trustedHTMLFromStringBypass('<i>').toString(), '<i>');
       expect(sanitizeHtml(bypassSanitizationTrustHtml('<s>'), const SanitizationEnvironment()).toString(), '<s>');
+    });
+
+    test('an attribute gets the object, and other values as strings', () {
+      installBrowserTrustedTypes();
+      final renderer = DomRenderer();
+      final element = web.document.createElement('iframe');
+      // What the browser sees, which rejects a string when it enforces them.
+      final seen = <(String, JSAny)>[];
+      (element as JSObject)['setAttribute'] = ((JSString name, JSAny value) {
+        seen.add((name.toDart, value));
+      }).toJS;
+      final html = trustedHTMLFromString('<b>x</b>');
+      setAttributeValue(renderer, element, 'srcdoc', html);
+      setAttributeValue(renderer, element, 'width', 10);
+      setAttributeValue(renderer, element, 'title', Uri(path: 'a'));
+      expect([for (final (name, _) in seen) name], ['srcdoc', 'width', 'title']);
+      if (html is! String) expect((web.window.trustedTypes).isHTML(seen.first.$2), isTrue);
+      expect([for (final (_, value) in seen.skip(1)) (value as JSString).toDart], ['10', 'a']);
+
+      final script = web.document.createElementNS('http://www.w3.org/2000/svg', 'script');
+      setAttributeValue(renderer, script, 'href', trustedScriptURLFromString('/a.js'), 'xlink');
+      expect(script.getAttributeNS('http://www.w3.org/1999/xlink', 'href'), '/a.js');
     });
   });
 }

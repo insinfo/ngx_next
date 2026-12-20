@@ -44,6 +44,9 @@ abstract class DelegatingRenderer extends Renderer {
   void setAttribute(Object el, String name, String value, [String? namespace]) =>
       delegate.setAttribute(el, name, value, namespace);
   @override
+  void setTrustedAttribute(Object el, String name, Object value, [String? namespace]) =>
+      delegate.setTrustedAttribute(el, name, value, namespace);
+  @override
   void removeAttribute(Object el, String name, [String? namespace]) => delegate.removeAttribute(el, name, namespace);
   @override
   void addClass(Object el, String name) => delegate.addClass(el, name);

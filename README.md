@@ -320,10 +320,10 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
 workspace), and recompiles the application when they change. It builds the components of the application only: run
 `ngx watch` in a library with components, whose `.ngx.dart` files are then picked up as it writes them.
 
-### Development with DartForge (experimental)
-
 The SDK module of DDC (`dart_sdk.js`) is compiled once per SDK version for all the projects of the user, in `ngx` in
 the cache directory of the system, or in `NGX_CACHE_DIR`.
+
+### Development with DartForge (experimental)
 
 `ngx serve --compiler dartforge` compiles the application with [DartForge](https://github.com/insinfo/dartforge), a
 native Dart compiler, instead of DDC. `ngx serve` still generates the `.ngx.dart` files and watches the sources; it
