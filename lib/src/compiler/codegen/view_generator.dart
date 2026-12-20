@@ -2177,8 +2177,7 @@ class _View {
     // parameters get their type arguments inferred (Angular's
     // `TcbDirectiveCtorOp`); the others are instantiated to bounds.
     for (final d in host.all) {
-      if (!d.meta.hasTypeCtor) continue;
-      if (!d.meta.typeCtorInputs.any((i) => bindingNames.contains(i.input.bindingPropertyName))) continue;
+      if (!d.meta.infersTypeArgumentsFrom(bindingNames)) continue;
       final site = _TypeCtorSite(this, d, next('_tc'));
       host.typeCtorSites[d] = site;
       comp.typeCtorSites.add(site);

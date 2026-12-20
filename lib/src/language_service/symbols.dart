@@ -321,7 +321,7 @@ class TemplateTypes {
       final value = bindings[i.input.bindingPropertyName];
       if (value == null) continue;
       final type = typeOf(value);
-      constraints.add((i.type, type));
+      constraints.add((i.scope?.expand(i.type) ?? i.type, type));
       final boundType = i.boundType;
       if (boundType != null) constraints.add((boundType, type));
     }

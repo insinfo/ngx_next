@@ -78,13 +78,48 @@ class ContextGuardMeta {
   final Set<String> nonNullMembers;
 }
 
+/// Where the types written in a superclass (or mixin) of a directive are
+/// source text: the library of the superclass, whose type parameters stand
+/// for the arguments its subclass gives them.
+class InheritedTypeScope {
+  InheritedTypeScope(this.unit, this.parameters, this.arguments, this.argumentScope);
+  final LibraryNode unit;
+  final List<String> parameters;
+
+  /// The type arguments of [parameters], source text in [argumentScope];
+  /// missing for a raw type.
+  final List<String> arguments;
+
+  /// The scope of the subclass, null for the directive itself.
+  final InheritedTypeScope? argumentScope;
+
+  /// [type] in the scope of the directive. [rewrite] maps the text of a type
+  /// written in a library, except for the names it gets as the second
+  /// argument (type parameters → their replacement), to the directive's.
+  String resolve(String type, String Function(LibraryNode unit, String text, Map<String, String> names) rewrite) =>
+      rewrite(unit, type, {
+        for (var i = 0; i < parameters.length; i++)
+          parameters[i]: i >= arguments.length
+              ? 'dynamic'
+              : argumentScope == null
+                  ? arguments[i]
+                  : argumentScope!.resolve(arguments[i], rewrite),
+      });
+
+  /// [type] with the type parameters replaced, the other names as written.
+  String expand(String type) => resolve(type, (_, text, names) => substituteTypeParameters(text, names));
+}
+
 /// One parameter of a directive's type constructor.
 class TypeCtorInput {
-  TypeCtorInput(this.input, this.type, {this.boundType});
+  TypeCtorInput(this.input, this.type, {this.boundType, this.scope});
   final InputMeta input;
 
   /// The input's write type (mentions type parameters of the class).
   final String type;
+
+  /// Where [type] is written, when the input is inherited.
+  final InheritedTypeScope? scope;
 
   /// For an input typed by a type parameter whose bound mentions other type
   /// parameters: that bound (nullable). The same expression is given as a
@@ -106,6 +141,7 @@ class InputMeta {
     this.transformSource,
     this.transformUnit,
     this.transformInputType,
+    this.typeScope,
   });
 
   final String classPropertyName;
@@ -125,6 +161,10 @@ class InputMeta {
 
   /// Write type of an input with transform (`input.withTransform<T, W>`).
   final String? transformInputType;
+
+  /// Where [type] and [transformInputType] are written, for an input declared
+  /// by a superclass; null for the directive itself.
+  final InheritedTypeScope? typeScope;
 
   bool get isSignal => kind == InputKind.signal || kind == InputKind.model;
 
@@ -296,7 +336,15 @@ abstract class ClassMeta {
   /// through the `<Name>NgType` typedef its generated library declares (see
   /// [instantiatedTypeArguments]): its bounds may name types only its own
   /// library imports.
-  String get typeName => isGeneric ? '${name}NgType' : name;
+  ///
+  /// The bounds of a class such as `Foo<T extends Comparable<T>>` have no
+  /// instantiation an alias (or an instance) may have: the raw type names it.
+  String get typeName => isGeneric && regularTypeArguments == null ? '${name}NgType' : name;
+
+  /// The type arguments an instance is created with when nothing gives them,
+  /// for a class whose [instantiatedTypeArguments] do not respect its bounds
+  /// (`T extends Comparable<T>`), or null for the others.
+  late final String? regularTypeArguments = regularBoundedArguments(classInfo.typeParameters);
 
   /// Type arguments of the class instantiated to bounds, as Dart does for a
   /// raw type (`<T, U extends Iterable<T>>` gives `<dynamic,
@@ -392,6 +440,24 @@ class DirectiveMeta extends ClassMeta {
   /// from the inputs bound on each element (see [typeCtorInputs]).
   bool get hasTypeCtor => typeCtorInputs.isNotEmpty;
 
+  /// Whether the type constructor can be called with the inputs [bindings]:
+  /// some give it a type and, as Dart finds none for an unconstrained
+  /// `T extends Comparable<T>`, they give every such parameter one.
+  bool infersTypeArgumentsFrom(Set<String> bindings) {
+    if (!hasTypeCtor) return false;
+    final bound = [for (final i in typeCtorInputs) if (bindings.contains(i.input.bindingPropertyName)) i];
+    if (bound.isEmpty) return false;
+    final regular = regularTypeArguments;
+    if (regular == null) return true;
+    final arguments = splitTypeArguments(regular.substring(1, regular.length - 1));
+    for (final (index, parameter) in parseTypeParameters(classInfo.typeParameters)!.indexed) {
+      if (arguments[index] != 'Never') continue;
+      bool constrains(TypeCtorInput i) => mentionsTypeParameter(i.scope?.expand(i.type) ?? i.type, {parameter.name});
+      if (!bound.any(constrains)) return false;
+    }
+    return true;
+  }
+
   List<TypeCtorInput> _typeCtorInputs() {
     final params = parseTypeParameters(classInfo.typeParameters);
     if (params == null || params.isEmpty) return const [];
@@ -402,18 +468,21 @@ class DirectiveMeta extends ClassMeta {
     for (final i in inputs) {
       if (!seen.add(i.classPropertyName)) continue;
       final type = inputWriteType(i);
-      if (type == null || !mentionsTypeParameter(type, names)) continue;
+      final scope = i.typeScope;
+      // An inherited type names the type parameters of the superclass.
+      final own = type == null || scope == null ? type : scope.expand(type);
+      if (type == null || !mentionsTypeParameter(own!, names)) continue;
       // Dart 3.6 does not infer a type parameter from the bound of another
       // one (`inference-using-bounds` is Dart 3.7), as TypeScript does from
       // Angular's `U & NgIterable<T>`: an input typed by a type parameter
       // whose bound mentions other parameters also constrains them through
       // that bound.
-      var param = type.trim();
+      var param = own.trim();
       final nullable = param.endsWith('?');
       if (nullable) param = param.substring(0, param.length - 1).trim();
       final bound = bounds[param];
       out.add(
-          TypeCtorInput(i, type, boundType: bound != null && mentionsTypeParameter(bound, names) ? '$bound?' : null));
+          TypeCtorInput(i, type, scope: scope, boundType: bound != null && mentionsTypeParameter(bound, names) ? '$bound?' : null));
     }
     return out;
   }
@@ -517,6 +586,7 @@ class DirectiveMeta extends ClassMeta {
         transformSource: i.transformSource,
         transformUnit: i.transformUnit,
         transformInputType: i.transformInputType,
+        typeScope: i.typeScope,
       ));
       if (templateGuards[i.bindingPropertyName] case final guard?) m.templateGuards[name] = guard;
     }
@@ -1359,10 +1429,20 @@ class MetadataExtractor {
     _inheritedMembers(lib, c, m, meta, {c});
     _annotationMembers(lib, args, m, meta);
     _ownMembers(lib, c, m, meta);
+    // A binding declared again for another member is that of the most derived
+    // class (Angular's `fillProperties`); two of a class are an error (NG1054).
+    _keepLast(m.inputs, (i) => i.bindingPropertyName);
+    _keepLast(m.outputs, (o) => o.bindingPropertyName);
     if (!m.isCompat) _checkMembers(lib, c, args, m.isComponent ? 'Component' : 'Directive', meta);
   }
 
-  void _inheritedMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta, Set<DartClassInfo> seen) {
+  static void _keepLast<T>(List<T> list, String Function(T) key) {
+    final last = <String, T>{for (final e in list) key(e): e};
+    if (last.length != list.length) list.retainWhere((e) => identical(last[key(e)], e));
+  }
+
+  void _inheritedMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta, Set<DartClassInfo> seen,
+      [InheritedTypeScope? scope]) {
     for (final t in [if (c.superclass != null) c.superclass!, ...c.mixins]) {
       final (prefix, name) = splitTypeName(t);
       Declaration? decl;
@@ -1377,7 +1457,10 @@ class MetadataExtractor {
       for (final u in [decl.library, ...program.partsOf(decl.library)]) {
         if (u.info.classes.contains(info)) unit = u;
       }
-      _inheritedMembers(unit, info, m, meta, seen);
+      final inherited = InheritedTypeScope(
+          unit, [for (final p in parseTypeParameters(info.typeParameters) ?? const <TypeParameter>[]) p.name],
+          _typeArguments(t), scope);
+      _inheritedMembers(unit, info, m, meta, seen, inherited);
       final annotation = _find(unit, info.annotations, 'Directive') ?? _find(unit, info.annotations, 'Component');
       if (annotation != null && !_isCompatAnnotation(unit, annotation)) {
         _annotationMembers(unit, annotation.arguments, m, meta);
@@ -1394,8 +1477,15 @@ class MetadataExtractor {
           }
         }
       }
-      _ownMembers(unit, info, m, meta);
+      _ownMembers(unit, info, m, meta, inherited);
     }
+  }
+
+  /// The type arguments of the type [type].
+  static List<String> _typeArguments(String type) {
+    final lt = type.indexOf('<');
+    final end = type.lastIndexOf('>');
+    return lt < 0 || end < lt ? const [] : splitTypeArguments(type.substring(lt + 1, end));
   }
 
   /// The types and functions giving signals.
@@ -1411,7 +1501,9 @@ class MetadataExtractor {
 
   String? _callee(LibraryNode lib, DartField f) => initializerCalleeOf(program, lib, f.initializerCallee);
 
-  void _ownMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta) {
+  /// The members declared by [c], the class of [m] or, with the [scope] of
+  /// its types, one it inherits from.
+  void _ownMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta, [InheritedTypeScope? scope]) {
     for (final f in c.fields) {
       if (f.isStatic) continue;
       final callee = _callee(lib, f);
@@ -1425,6 +1517,7 @@ class MetadataExtractor {
         case 'input.requiredWithTransform':
           final alias = _namedString(initArgs, 'alias') ?? f.name;
           final transform = initArgs?.named['transform'];
+          _forget(m, f.name);
           m.inputs.add(InputMeta(
             classPropertyName: f.name,
             bindingPropertyName: alias,
@@ -1433,22 +1526,26 @@ class MetadataExtractor {
             type: typeArgs.isNotEmpty ? typeArgs.first : null,
             transformSource: transform == null ? null : _exported(lib, transform, meta, m.name, 'input transform'),
             transformInputType: typeArgs.length > 1 ? typeArgs[1] : null,
+            typeScope: scope,
           ));
           continue;
         case 'model':
         case 'model.required':
           final alias = _namedString(initArgs, 'alias') ?? f.name;
           final t = typeArgs.isNotEmpty ? typeArgs.first : null;
+          _forget(m, f.name);
           m.inputs.add(InputMeta(
               classPropertyName: f.name,
               bindingPropertyName: alias,
               kind: InputKind.model,
               required: callee == 'model.required',
-              type: t));
+              type: t,
+              typeScope: scope));
           m.outputs.add(OutputMeta(
               classPropertyName: f.name, bindingPropertyName: '${alias}Change', kind: OutputKind.model, eventType: t));
           continue;
         case 'output':
+          _forget(m, f.name);
           m.outputs.add(OutputMeta(
               classPropertyName: f.name,
               bindingPropertyName: _namedString(initArgs, 'alias') ?? f.name,
@@ -1456,6 +1553,7 @@ class MetadataExtractor {
               eventType: typeArgs.isNotEmpty ? typeArgs.first : null));
           continue;
         case 'outputFromStream':
+          _forget(m, f.name);
           m.outputs.add(OutputMeta(classPropertyName: f.name, bindingPropertyName: f.name, kind: OutputKind.stream));
           continue;
         case 'viewChild':
@@ -1464,13 +1562,15 @@ class MetadataExtractor {
         case 'contentChild':
         case 'contentChild.required':
         case 'contentChildren':
+          _forget(m, f.name);
           final q = _signalQuery(lib, f.name, callee!, initArgs, meta, f, m.name);
           if (q != null) (callee.startsWith('view') ? m.viewQueries : m.contentQueries).add(q);
           continue;
       }
       // `final changes = EventEmitter<int>()`: the type of the initializer.
       final inferred = callee == null ? null : '${callee.split('.').first}${f.initializerTypeArgs ?? ''}';
-      _memberAnnotations(lib, m, meta, f.annotations, f.name, f.type, isSetter: false, initializerType: inferred);
+      _memberAnnotations(lib, m, meta, f.annotations, f.name, f.type,
+          isSetter: false, initializerType: inferred, scope: scope);
     }
     // Fields and getters hide the methods of the superclasses (event
     // tear-offs, see [DirectiveMeta.instanceMethods]).
@@ -1495,8 +1595,17 @@ class MetadataExtractor {
       final isSetter = method.kind == DartMethodKind.setter;
       final type = isSetter && method.parameters.isNotEmpty ? method.parameters.first.type : method.returnType;
       _memberAnnotations(lib, m, meta, method.annotations, method.name, type,
-          isSetter: isSetter, method: method);
+          isSetter: isSetter, method: method, scope: scope);
     }
+  }
+
+  /// Drops the inherited bindings and queries of the member [name], which a
+  /// subclass declares again.
+  static void _forget(DirectiveMeta m, String name) {
+    m.inputs.removeWhere((i) => i.classPropertyName == name);
+    m.outputs.removeWhere((o) => o.classPropertyName == name);
+    m.viewQueries.removeWhere((q) => q.propertyName == name);
+    m.contentQueries.removeWhere((q) => q.propertyName == name);
   }
 
   static List<String> _typeArgs(String? src) {
@@ -1545,7 +1654,7 @@ class MetadataExtractor {
 
   void _memberAnnotations(LibraryNode lib, DirectiveMeta m, LibraryMeta meta, List<DartAnnotation> annotations,
       String name, String? type,
-      {required bool isSetter, DartMethod? method, String? initializerType}) {
+      {required bool isSetter, DartMethod? method, String? initializerType, InheritedTypeScope? scope}) {
     for (final a in annotations) {
       if (_isFrameworkAnnotation(lib, a, 'Input')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
@@ -1563,7 +1672,8 @@ class MetadataExtractor {
             required: required,
             type: type,
             transformSource: transform,
-            transformUnit: lib));
+            transformUnit: lib,
+            typeScope: scope));
       } else if (_isFrameworkAnnotation(lib, a, 'Output')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
         final alias = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
@@ -1697,7 +1807,8 @@ class MetadataExtractor {
           '${c.name} has no public constructor to be created by dependency injection', code: 'NG2003'));
       return null;
     }
-    final deps = _parameterDeps(unit, c.name, ctor.parameters, c, meta, compat: true, service: true);
+    final deps = _parameterDeps(unit, c.name, ctor.parameters, c, meta,
+        compat: true, service: true, superConstructor: _superConstructor(ctor));
     diagnostics.addAll(meta.diagnostics);
     return deps == null ? null : (ctor.name, deps);
   }
@@ -1714,13 +1825,20 @@ class MetadataExtractor {
 
   List<DependencyMeta>? _constructorDeps(LibraryNode lib, DartClassInfo c, DartConstructor ctor, LibraryMeta meta,
           {required bool compat}) =>
-      _parameterDeps(lib, c.name, ctor.parameters, c, meta, compat: compat);
+      _parameterDeps(lib, c.name, ctor.parameters, c, meta,
+          compat: compat, superConstructor: _superConstructor(ctor));
 
-  /// The declared type of the parameter of the superclass's unnamed
-  /// constructor a `super.x` parameter [p] forwards to ([index]: its
-  /// position among the positional super parameters), with the library (or
-  /// part) it is written in.
-  (String, LibraryNode)? _superParameterType(LibraryNode lib, DartClassInfo c, DartParameter p, int index, Set<DartClassInfo> seen) {
+  /// The superclass constructor the initializers of [ctor] call.
+  static String? _superConstructor(DartConstructor ctor) => _superCall.firstMatch(ctor.initializers ?? '')?.group(1);
+  static final RegExp _superCall = RegExp(r'(?<![\w$.])super\s*(?:\.\s*([\w$]+)\s*)?\(');
+
+  /// The declared type of the parameter of the superclass's constructor
+  /// [constructor] (null: the unnamed one) a `super.x` parameter [p] forwards
+  /// to ([index]: its position among the positional super parameters), with
+  /// the library (or part) it is written in. A type parameter of the
+  /// superclass is the type argument [c] gives it.
+  (String, LibraryNode)? _superParameterType(LibraryNode lib, DartClassInfo c, String? constructor, DartParameter p,
+      int index, Set<DartClassInfo> seen) {
     final superclass = c.superclass;
     if (superclass == null || !seen.add(c)) return null;
     final (prefix, name) = splitTypeName(superclass);
@@ -1732,7 +1850,7 @@ class MetadataExtractor {
     }
     final sc = decl?.classInfo;
     if (decl == null || sc == null) return null;
-    final ctor = sc.constructors.where((k) => k.name == null).firstOrNull;
+    final ctor = sc.constructors.where((k) => k.name == constructor).firstOrNull;
     if (ctor == null) return null;
     DartParameter? target;
     if (p.isNamed) {
@@ -1742,23 +1860,42 @@ class MetadataExtractor {
       if (index >= 0 && index < positional.length) target = positional[index];
     }
     if (target == null) return null;
-    if (target.type case final type?) return (type, decl.library);
-    if (target.isInitializingFormal) {
+    (String, LibraryNode)? found;
+    if (target.type case final type?) {
+      found = (type, decl.library);
+    } else if (target.isInitializingFormal) {
       for (final f in sc.fields) {
-        if (f.name != target.name) continue;
-        return f.type == null ? null : (f.type!, decl.library);
+        if (f.name == target.name && f.type != null) found = (f.type!, decl.library);
       }
-    }
-    if (target.isSuperFormal) {
+    } else if (target.isSuperFormal) {
       final positional = ctor.parameters.where((q) => q.isSuperFormal && !q.isNamed).toList();
-      return _superParameterType(decl.library, sc, target, positional.indexOf(target), seen);
+      found = _superParameterType(
+          decl.library, sc, _superConstructor(ctor), target, positional.indexOf(target), seen);
     }
-    return null;
+    if (found == null) return null;
+    final nullable = found.$1.endsWith('?');
+    final type = nullable ? found.$1.substring(0, found.$1.length - 1) : found.$1;
+    final parameter = (parseTypeParameters(sc.typeParameters) ?? const <TypeParameter>[]).indexWhere((q) => q.name == type);
+    if (parameter < 0) return found;
+    final arguments = _typeArguments(superclass);
+    if (parameter >= arguments.length) return null;
+    final argument = arguments[parameter];
+    return (nullable && !argument.endsWith('?') ? '$argument?' : argument, lib);
   }
+
+  /// Whether the type [type] of a parameter of [c] is no injection token: a
+  /// type parameter, a function or a record type.
+  static bool _isNoToken(String type, DartClassInfo? c) {
+    final t = type.endsWith('?') ? type.substring(0, type.length - 1).trimRight() : type.trim();
+    if (t.startsWith('(') || t == 'void' || _functionType.hasMatch(t)) return true;
+    return (parseTypeParameters(c?.typeParameters) ?? const <TypeParameter>[]).any((p) => p.name == t);
+  }
+
+  static final RegExp _functionType = RegExp(r'(?<![\w$.])Function\s*(?:<[^()]*>\s*)?\(.*\)$', dotAll: true);
 
   List<DependencyMeta>? _parameterDeps(
       LibraryNode lib, String ownerName, List<DartParameter> parameters, DartClassInfo? c, LibraryMeta meta,
-      {required bool compat, bool service = false}) {
+      {required bool compat, bool service = false, String? superConstructor}) {
     final deps = <DependencyMeta>[];
     var skipPositional = false;
     for (final p in parameters) {
@@ -1816,12 +1953,16 @@ class MetadataExtractor {
         }
         if (token == null && c != null && p.isSuperFormal) {
           final positional = parameters.where((q) => q.isSuperFormal && !q.isNamed).toList();
-          if (_superParameterType(lib, c, p, positional.indexOf(p), {}) case (final type, final library)?) {
+          if (_superParameterType(lib, c, superConstructor, p, positional.indexOf(p), {}) case (final type, final library)?) {
             token = type;
             unit = library;
           }
         }
       }
+      // The nullable type of a `this.x` or `super.x` makes it optional, as
+      // that of any parameter.
+      if (token != null && !injectToken && token.endsWith('?')) optional = true;
+      if (token != null && !injectToken && _isNoToken(token, c)) token = null;
       if (token != null && !injectToken && attr == null) {
         // The type is the token: generated code names it.
         _checkExported(lib, token, p.offset, meta, ownerName, 'constructor dependencies', scope: unit);
@@ -1853,8 +1994,10 @@ class MetadataExtractor {
       }
       if (token != null && token.endsWith('?')) token = token.substring(0, token.length - 1);
       if (token != null) {
+        // The type arguments of a type; those of a token expression
+        // (`const ng.InjectionToken<String>('x')`) are kept.
         final lt = token.indexOf('<');
-        if (lt > 0 && !token.startsWith('InjectionToken')) token = token.substring(0, lt);
+        if (lt > 0 && token.endsWith('>')) token = token.substring(0, lt);
       }
       deps.add(DependencyMeta(
         token: token ?? 'String',
@@ -1896,7 +2039,18 @@ String? initializerCalleeOf(Program program, LibraryNode lib, String? callee) {
 /// bounds: unbounded parameters become `dynamic`, references to parameters in
 /// bounds are replaced by their instantiation, and parameters in a bound
 /// cycle (`T extends Comparable<T>`) by `dynamic`.
-String? instantiateToBounds(String? typeParameters) {
+String? instantiateToBounds(String? typeParameters) => _instantiateToBounds(typeParameters, null);
+
+/// [instantiateToBounds] with `Never`, the only type respecting every bound,
+/// for the parameters of a bound cycle; null without a cycle.
+String? regularBoundedArguments(String? typeParameters) {
+  final cyclic = _instantiateToBounds(typeParameters, 'Never');
+  return cyclic == instantiateToBounds(typeParameters) ? null : cyclic;
+}
+
+/// [cyclic] is the argument of the parameters of a bound cycle; by default
+/// their bound, with `dynamic` for the parameters it names.
+String? _instantiateToBounds(String? typeParameters, String? cyclic) {
   final params = parseTypeParameters(typeParameters);
   if (params == null) return null;
   final names = [for (final p in params) p.name];
@@ -1921,21 +2075,27 @@ String? instantiateToBounds(String? typeParameters) {
   }
   for (final n in names) {
     if (resolved.contains(n)) continue;
+    if (cyclic != null) {
+      values[n] = cyclic;
+      continue;
+    }
     values[n] = values[n]!.replaceAllMapped(
         pattern, (m) => resolved.contains(m.group(1)) ? values[m.group(1)!]! : 'dynamic');
   }
   return '<${names.map((n) => values[n]).join(', ')}>';
 }
 
+typedef TypeParameter = ({String name, String? bound});
+
 /// The parameters of a type parameter list (`<T extends B, ...>`, source
 /// text): names and bounds (source text), or null when the list can't be
 /// split.
-List<({String name, String? bound})>? parseTypeParameters(String? typeParameters) {
+List<TypeParameter>? parseTypeParameters(String? typeParameters) {
   if (typeParameters == null) return null;
   final inner = typeParameters.trim();
   if (!inner.startsWith('<') || !inner.endsWith('>')) return null;
   final body = inner.substring(1, inner.length - 1);
-  final params = <({String name, String? bound})>[];
+  final params = <TypeParameter>[];
   for (var part in _splitTopLevel(body)) {
     part = part.trim();
     // Metadata on type parameters (`@A() T`) has no effect on the type.
@@ -1960,6 +2120,18 @@ bool mentionsTypeParameter(String text, Set<String> typeParameters) {
     if (typeParameters.contains(m.group(0))) return true;
   }
   return false;
+}
+
+/// [type] (source text) with the type parameters [names] replaced. A nullable
+/// parameter (`T?`) given a nullable type stays nullable once.
+String substituteTypeParameters(String type, Map<String, String> names) {
+  if (names.isEmpty) return type;
+  return type.replaceAllMapped(RegExp(r'(?<![\w$.])([A-Za-z_$][\w$]*)(\s*\?)?'), (m) {
+    final value = names[m.group(1)!];
+    if (value == null) return m.group(0)!;
+    final nullable = m.group(2) != null && !value.endsWith('?') && value != 'dynamic';
+    return nullable ? '$value?' : value;
+  });
 }
 
 /// Splits the inside of a type argument list (`A, B<C, D>`) at top-level

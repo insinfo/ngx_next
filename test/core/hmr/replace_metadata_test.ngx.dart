@@ -1505,26 +1505,21 @@ List<ngx.DebugProperty> _Children2$debugProps() {
 final class _ChildrenView extends ngx.ComponentView<Children> {
   _ChildrenView(super.ref);
 
-  late final ngx.Query<Object?> _vq0;
-  late final ngx.Query<QueryChild> _vq1;
-  late final ngx.Query<Object?> _vq2;
-  late final ngx.ComponentRef<QueryChild> _cmp4;
-  late final ngx.ComponentRef<QueryChild> _cmp6;
+  late final ngx.Query<QueryChild> _vq0;
+  late final ngx.Query<Object?> _vq1;
+  late final ngx.ComponentRef<QueryChild> _cmp3;
+  late final ngx.ComponentRef<QueryChild> _cmp5;
   void _qc0(List<Object?> out) {
-    out.add(_cmp4.instance);
-    out.add(_cmp6.instance);
+    out.add(_cmp3.instance);
+    out.add(_cmp5.instance);
   }
   void _qc1(List<Object?> out) {
-    out.add(_cmp4.instance);
-    out.add(_cmp6.instance);
-  }
-  void _qc2(List<Object?> out) {
-    out.add(_cmp4.instance);
-    out.add(_cmp6.instance);
+    out.add(_cmp3.instance);
+    out.add(_cmp5.instance);
   }
   @override
   void refreshViewQueries() {
-    if (_vq1.refresh()) ctx.children = _vq1.list;
+    if (_vq0.refresh()) ctx.children = _vq0.list;
   }
 
   @override
@@ -1532,25 +1527,21 @@ final class _ChildrenView extends ngx.ComponentView<Children> {
     final r = renderer;
     final nr = nodeRenderer;
     final host = hostElement;
-    _vq0 = ngx.Query<Object?>(_qc0);
+    _vq0 = ngx.Query<QueryChild>(_qc0);
     addCleanup(_vq0.destroy);
-    ngx.bindQuerySignal(ctx.signalChildren, _vq0, this);
-    _vq1 = ngx.Query<QueryChild>(_qc1);
+    _vq1 = ngx.Query<Object?>(_qc1);
     addCleanup(_vq1.destroy);
-    _vq2 = ngx.Query<Object?>(_qc2);
-    addCleanup(_vq2.destroy);
-    ngx.bindQuerySignal(ctx.signalChildren, _vq2, this);
-    final e3 = appendElementWithAttributes(nr, host, 'q-child', const ['text', 'A']);
-    _cmp4 = createChildComponent(QueryChildNgDef, e3, injector, attributes: const {'text': 'A'});
-    _cmp4.instance.text = 'A';
-    _cmp4.renderView();
-    final e5 = appendElementWithAttributes(nr, host, 'q-child', const ['text', 'B']);
-    _cmp6 = createChildComponent(QueryChildNgDef, e5, injector, attributes: const {'text': 'B'});
-    _cmp6.instance.text = 'B';
-    _cmp6.renderView();
+    ngx.bindQuerySignal(ctx.signalChildren, _vq1, this);
+    final e2 = appendElementWithAttributes(nr, host, 'q-child', const ['text', 'A']);
+    _cmp3 = createChildComponent(QueryChildNgDef, e2, injector, attributes: const {'text': 'A'});
+    _cmp3.instance.text = 'A';
+    _cmp3.renderView();
+    final e4 = appendElementWithAttributes(nr, host, 'q-child', const ['text', 'B']);
+    _cmp5 = createChildComponent(QueryChildNgDef, e4, injector, attributes: const {'text': 'B'});
+    _cmp5.instance.text = 'B';
+    _cmp5.renderView();
     _vq0.setDirty();
     _vq1.setDirty();
-    _vq2.setDirty();
   }
 }
 

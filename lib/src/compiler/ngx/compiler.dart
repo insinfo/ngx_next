@@ -521,7 +521,8 @@ class _LibraryEmitter {
 
   // ---------------------------------------------------------------------------
 
-  String _factory(ClassMeta m, {String typeArguments = ''}) {
+  String _factory(ClassMeta m, {String? typeArguments}) {
+    typeArguments ??= m.regularTypeArguments ?? '';
     final deps = m.deps;
     // The definition of an abstract class only serves its subclasses.
     final info = m.classInfo;
@@ -618,7 +619,8 @@ class _LibraryEmitter {
   ///
   /// With [keepVisible], the names with the same meaning in the source
   /// library, whose imports the generated one copies, are left as written.
-  String _inScopeOf(LibraryNode unit, String text, {bool keepVisible = false}) {
+  /// The names [except] are left as written too.
+  String _inScopeOf(LibraryNode unit, String text, {bool keepVisible = false, Set<String> except = const {}}) {
     final owner = unit.partOwner ?? unit;
     if (owner.uri == lib.uri) return text;
     final out = StringBuffer();
@@ -671,7 +673,7 @@ class _LibraryEmitter {
           (previous == 0x28 || previous == 0x2C) &&
           next < text.length &&
           text.codeUnitAt(next) == 0x3A;
-      out.write(isLabel ? name : _scopedName(owner, name, prefix, keepVisible: keepVisible) ?? text.substring(i, j));
+      out.write(isLabel || except.contains(name) ? name : _scopedName(owner, name, prefix, keepVisible: keepVisible) ?? text.substring(i, j));
       previous = 0x61;
       i = j;
     }
@@ -681,6 +683,17 @@ class _LibraryEmitter {
   /// [text], a constant expression of the source of [unit] (the library of a
   /// superclass or of a directive), in the scope of the generated library.
   String _sourceText(LibraryNode unit, String text) => _inScopeOf(unit, text, keepVisible: true);
+
+  /// See [InheritedTypeScope.resolve].
+  String _inheritedType(LibraryNode unit, String text, Map<String, String> names) {
+    final owner = unit.partOwner ?? unit;
+    // The names are replaced by placeholders (no identifier of a source has
+    // them), which keep the rest of the type in the scope of [unit].
+    final marks = {for (final (i, name) in names.keys.indexed) name: '\$\$ngx$i'};
+    var type = substituteTypeParameters(text, marks);
+    if (owner.uri != lib.uri) type = _inScopeOf(unit, type, keepVisible: true, except: marks.values.toSet());
+    return substituteTypeParameters(type, {for (final e in marks.entries) e.value: names[e.key]!});
+  }
 
   /// Whether [name] (imported with [prefix]), which is [decl] in the scope of
   /// [owner], is the same in the one of [lib].
@@ -898,7 +911,7 @@ class _LibraryEmitter {
   /// `typedef <Name>NgType = <Name><instantiated to bounds>;` for a generic
   /// class ([ClassMeta.typeName]).
   void _emitTypeAlias(ClassMeta m, CodeWriter w) {
-    if (!m.isGeneric || !_typeAliases.add(m.name)) return;
+    if (m.typeName == m.name || !_typeAliases.add(m.name)) return;
     // TODO(ngx): a type parameter list the scanner can't split is aliased raw.
     w.line('typedef ${m.typeName} = ${m.name}${m.instantiatedTypeArguments ?? ''};');
   }
@@ -923,7 +936,7 @@ class _LibraryEmitter {
     final type = '${m.name}$typeArgs';
     final witnesses = <String>[
       for (final i in m.typeCtorInputs) ...[
-        'ngx.TypeWitness<${i.type}>? ${i.parameter}',
+        'ngx.TypeWitness<${i.scope?.resolve(i.type, _inheritedType) ?? i.type}>? ${i.parameter}',
         if (i.boundType != null) 'ngx.TypeWitness<${i.boundType}>? ${i.boundParameter}',
       ],
     ];
@@ -1142,7 +1155,7 @@ class _LibraryEmitter {
       w.line('type: ${m.name},');
       w.line('selector: ${_str(m.selector ?? 'ng-component')},');
       w.line('factory: _${m.name}\$factory,');
-      w.line('template: ${compiled.viewClass}.new,');
+      w.line('template: ${compiled.viewClass}${m.regularTypeArguments ?? ''}.new,');
       w.line('id: ${_str(id)},');
       if (compiled.ngContentSelectors.isNotEmpty) {
         w.line('ngContentSelectors: [${compiled.ngContentSelectors.map(_str).join(', ')}],');
