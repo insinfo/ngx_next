@@ -195,7 +195,7 @@ class _I18nTemplate {
 String _i18nTargetOf(_Parent parent) => switch (parent) {
       _HostParent() => 'ngx.I18nTarget.element(host)',
       _ElementParent(:final element) => 'ngx.I18nTarget.element($element)',
-      _RootParent() => 'ngx.I18nTarget.list(root)',
+      _RootParent() => 'ngx.I18nTarget.list(i18nRoot)',
       _SlotParent(:final slot) => 'ngx.I18nTarget.list($slot.add)',
       _ => 'ngx.I18nTarget.list((_) {})',
     };
@@ -347,14 +347,14 @@ extension _I18nView on _View {
   void _i18nBuildRoot(List<t.Node> nodes, i18n.Message message) {
     final block = _i18nStartBlock(comp._i18nNewMessage(message, _I18nMsgKind.block), 0);
     build(nodes, _I18nParent(block, -1));
-    _i18nEndBlock(block, 'ngx.I18nTarget.list(root)');
+    _i18nEndBlock(block, 'ngx.I18nTarget.list(i18nRoot)');
   }
 
   /// Builds the nodes of this view as sub-template [sub] of [msg] (TS: `wrapTemplateWithI18n`).
   void _i18nBuildSub(List<t.Node> nodes, _I18nMsg msg, int sub, {int? structural}) {
     final block = _i18nStartBlock(msg, sub)..pendingStructural = structural;
     build(nodes, _I18nParent(block, -1));
-    _i18nEndBlock(block, 'ngx.I18nTarget.list(root)');
+    _i18nEndBlock(block, 'ngx.I18nTarget.list(i18nRoot)');
   }
 
   // ----- placeholders -----------------------------------------------------------

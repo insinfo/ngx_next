@@ -240,7 +240,7 @@ final class _OnStructuralContainerTemplate0 extends ngx.TemplateView<_OnStructur
     final nr = nodeRenderer;
     final a0 = nr.createComment('');
     _ib1 = ngx.I18nBlock(this, _OnStructuralContainerView._i18n0, 0);
-    _ib1.end(ngx.I18nTarget.list(root));
+    _ib1.end(ngx.I18nTarget.list(i18nRoot));
     root(a0);
   }
 }
@@ -1639,7 +1639,7 @@ final class _WithNgForTemplate0 extends ngx.TemplateView<_WithNgForView, Object?
     _ib0 = ngx.I18nBlock(this, _WithNgForView._i18n0, 1);
     final e1 = appendElement(nr, null, 'li');
     _ib0.element(0, e1);
-    _ib0.end(ngx.I18nTarget.list(root));
+    _ib0.end(ngx.I18nTarget.list(i18nRoot));
   }
 
   @override
@@ -1718,7 +1718,7 @@ final class _WithForFor0 extends ngx.ForView<_WithForView, Object?> {
     _ib0 = ngx.I18nBlock(this, _WithForView._i18n0, 1);
     final e1 = appendElement(nr, null, 'li');
     _ib0.element(0, e1);
-    _ib0.end(ngx.I18nTarget.list(root));
+    _ib0.end(ngx.I18nTarget.list(i18nRoot));
   }
 
   @override
@@ -1872,7 +1872,7 @@ final class _LiveFor0 extends ngx.ForView<_LiveView, Object?> {
     final nr = nodeRenderer;
     final a0 = nr.createComment('');
     _ib1 = ngx.I18nBlock(this, _LiveView._i18n3, 0);
-    _ib1.end(ngx.I18nTarget.list(root));
+    _ib1.end(ngx.I18nTarget.list(i18nRoot));
     root(a0);
   }
 

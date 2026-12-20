@@ -23,6 +23,7 @@ import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
 import '../core.dart' show CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA, SchemaMetadata, SecurityContext;
 import '../dart_scanner/dart_scanner.dart'
     show
+        BoolLiteral,
         DartClassInfo,
         ConstExpr,
         DartDirectiveKind,
@@ -31,7 +32,8 @@ import '../dart_scanner/dart_scanner.dart'
         Instantiation,
         ListLiteral,
         PropertyAccess,
-        SpreadElement;
+        SpreadElement,
+        StringLiteral;
 import '../dart_scanner/literal_offsets.dart' show TemplateSourceMap, decodeDartStringLiteral;
 import '../directive_matching.dart';
 import '../expression_parser/expression_parser.dart' as e;
@@ -1751,8 +1753,8 @@ class _View {
                   r.sourceSpan.start.offset, r.sourceSpan.end.offset, 'Reference "#${r.name}" is defined several times',
                   isError: false, code: 'NG8017');
             } else {
-              comp.errorAt(r.sourceSpan, 'Cannot have duplicate references with the same name "${r.name}"',
-                  code: 'NG8017');
+              // The first one is read by expressions; queries match them all.
+              continue;
             }
           }
           locals[r.name] = _Local(field, isReference: true);
@@ -3086,7 +3088,7 @@ class _View {
     // i18n content of a Shadow DOM component: the route attaches each item
     // to the host element.
     final attachRouted =
-        shadow ? ' for (final node in ngx.collectNativeNodes(item)) nr.appendChild($native, node);' : '';
+        shadow ? ' ngx.insertProjectable(nr, $native, item);' : '';
     if (selectors.isEmpty) {
       if (i18n != null) {
         _nodes(children, i18n, inj);
@@ -3098,7 +3100,7 @@ class _View {
       return null;
     }
     // Slot matchers (Angular's `matchingProjectionSlotIndex`).
-    final wildcard = selectors.indexOf('*');
+    final wildcard = selectors.lastIndexOf('*');
     final matchers = <SelectorMatcher<int>>[];
     for (var i = 0; i < selectors.length; i++) {
       final m = SelectorMatcher<int>();
@@ -4040,8 +4042,8 @@ class _View {
             return;
           }
         }
-        // TODO(queries): `read` tokens provided by the node's directives
-        // (`providers`), Angular's locateDirectiveOrProvider.
+        final provided = _providedToken(directives, q.meta.read!);
+        if (provided != null) results.add(provided);
       }
     }
 
@@ -4065,6 +4067,15 @@ class _View {
           add(value);
           break;
         }
+        // Strings can be DI tokens too.
+        final provided = _providedToken(directives, dartString(name), text: name);
+        if (provided != null) {
+          if (q.readName == null) {
+            results.add(provided);
+          } else {
+            add(null);
+          }
+        }
       }
       return results;
     }
@@ -4083,32 +4094,83 @@ class _View {
     // (Angular's `locateDirectiveOrProvider`: `@ViewChild(NgForm)` finds a
     // directive providing `NgForm`).
     if (type != null && q.meta.predicate is String) {
-      for (final d in directives) {
-        final providers = d.meta.providersExpr;
-        if (providers == null || !_providesToken(providers, type)) continue;
+      final provided = _providedToken(directives, q.meta.predicate as String);
+      if (provided != null) {
         if (q.readName == null) {
-          results.add(_ProvidedToken(q.meta.predicate as String));
+          results.add(provided);
         } else {
           add(null);
         }
-        break;
       }
     }
     return results;
   }
 
-  /// Whether the `providers:` expression [e] provides the token named
-  /// [name] (a class provider of it or the bare class).
-  static bool _providesToken(ConstExpr e, String name) {
-    bool isName(ConstExpr t) =>
-        (t is Identifier && t.name == name) || (t is PropertyAccess && t.name == name && t.target is Identifier);
-    return switch (e) {
-      ListLiteral(:final elements) => elements.any((el) => _providesToken(el, name)),
-      SpreadElement(:final expression) => _providesToken(expression, name),
-      Instantiation(:final typeName, :final arguments) when typeName.endsWith('Provider') || typeName == 'provide' =>
-        arguments.positional.isNotEmpty && isName(arguments.positional.first),
-      _ => isName(e),
-    };
+  static final RegExp _stringLiteral = RegExp('''^r?['"]''');
+
+  /// The token with the source [token], with the value [text] if it is a
+  /// string, when one of [directives] provides it in its `providers`.
+  _ProvidedToken? _providedToken(Iterable<ScopeEntry<DirectiveMeta>> directives, String token, {String? text}) {
+    if (text == null && _stringLiteral.hasMatch(token)) text = decodeDartStringLiteral(token, 0, token.length).value;
+    final name = _QueryDef.simpleTypeName(token);
+    for (final d in directives) {
+      final providers = d.meta.providersExpr;
+      if (providers == null) continue;
+      final multi = _providesToken(d.meta.sourceUnit, providers, name, text, {});
+      if (multi != null) return _ProvidedToken(token, multi: multi);
+    }
+    return null;
+  }
+
+  /// Whether the `providers:` expression [e] of [lib] provides the token
+  /// named [name], or the string [text]: with a provider of it, the bare
+  /// class, or through a constant list. Returns whether it is a multi
+  /// provider, or null when the token is not provided.
+  bool? _providesToken(LibraryNode lib, ConstExpr e, String name, String? text, Set<String> visited) {
+    bool isToken(ConstExpr t) => text != null
+        ? t is StringLiteral && t.value == text
+        : (t is Identifier && t.name == name) || (t is PropertyAccess && t.name == name && t.target is Identifier);
+    switch (e) {
+      case ListLiteral(:final elements):
+        for (final el in elements) {
+          final multi = _providesToken(lib, el, name, text, visited);
+          if (multi != null) return multi;
+        }
+        return null;
+      case SpreadElement(:final expression):
+        return _providesToken(lib, expression, name, text, visited);
+      case Instantiation(:final typeName, :final arguments):
+        if (!typeName.endsWith('Provider') && typeName != 'provide') return null;
+        if (arguments.positional.isEmpty || !isToken(arguments.positional.first)) return null;
+        return switch (arguments.named['multi']) { BoolLiteral(value: true) => true, _ => false };
+      case _ when isToken(e):
+        return false;
+      case Identifier(name: final variable, :final prefix):
+        return _listProvidesToken(lib, variable, prefix, name, text, visited);
+      case PropertyAccess(target: Identifier(name: final prefix, prefix: null), name: final variable):
+        return _listProvidesToken(lib, variable, prefix, name, text, visited);
+      default:
+        return null;
+    }
+  }
+
+  bool? _listProvidesToken(
+      LibraryNode lib, String variable, String? prefix, String name, String? text, Set<String> visited) {
+    final Declaration? decl;
+    try {
+      decl = comp.gen.program.resolve(lib, variable, prefix: prefix);
+    } on ProgramError {
+      return null;
+    }
+    if (decl == null || decl.kind != DeclarationKind.variable) return null;
+    if (!visited.add('${decl.library.uri}#$variable')) return null;
+    for (final unit in [decl.library, ...comp.gen.program.partsOf(decl.library)]) {
+      for (final v in unit.info.variables) {
+        final init = v.initializerExpression;
+        if (v.name == variable && init != null) return _providesToken(unit, init, name, text, visited);
+      }
+    }
+    return null;
   }
 
   /// A field holding the native node [native] (a local of createView).
@@ -4124,7 +4186,11 @@ class _View {
   String _queryValueCode(_QueryDef q, Object kind, _Host host,
       {required String native, required String inj, String? tplRef}) {
     if (kind is ScopeEntry<DirectiveMeta>) return host.instanceOf(kind);
-    if (kind is _ProvidedToken) return '${host.injector ?? inj}.get<Object?>(${kind.token})';
+    // A multi provider contributes each of its values.
+    if (kind is _ProvidedToken) {
+      final value = '${host.injector ?? inj}.get<Object?>(${kind.token})';
+      return kind.multi ? '...$value as List<Object?>' : value;
+    }
     switch (kind) {
       case 'templateRef':
         return tplRef!;
@@ -4201,7 +4267,7 @@ class _View {
           switch (e) {
             case _QMatch():
               for (final v in e.values[q.id] ?? const <String>[]) {
-                out.line('out.add($v);');
+                out.line(v.startsWith('...') ? 'out.addAll(${v.substring(3)});' : 'out.add($v);');
               }
             case _QViews():
               final vs = [
@@ -4429,7 +4495,9 @@ class _Host {
 /// query of one directive instance.
 /// A query match on a token provided by a directive of the node.
 final class _ProvidedToken {
-  const _ProvidedToken(this.token);
+  const _ProvidedToken(this.token, {required this.multi});
+
+  final bool multi;
 
   /// Source of the token (the query's type predicate).
   final String token;

@@ -4,6 +4,7 @@
 @TestOn('vm')
 library;
 
+import 'package:ngx_next/common.dart' show NgTemplateOutlet;
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/router.dart';
 import 'package:ngx_next/server.dart';
@@ -28,6 +29,30 @@ class App {}
 class Animated {
   final late = signal(false);
   final entered = <String>[];
+}
+
+@Component(selector: 'slot-cmp', template: '<div><ng-content></ng-content></div>')
+class Slot {}
+
+@Component(selector: 'slot-if', template: '@if (show()) {<ng-content></ng-content>}|')
+class SlotIf {
+  static final shown = signal(true);
+  final show = shown;
+}
+
+/// Templates rendered after elements: nested ones, root nodes of embedded
+/// views, projected, and in i18n blocks.
+@Component(selector: 'app-root', imports: [NgTemplateOutlet, Slot, SlotIf], template: '''
+<ng-template #t><b>{{ text() }}</b></ng-template>
+<p><i [ngTemplateOutlet]="t">1</i></p>
+@if (true) {<i [ngTemplateOutlet]="t">2</i>}
+<slot-cmp><i [ngTemplateOutlet]="t">3</i></slot-cmp>
+<slot-if>a<i [ngTemplateOutlet]="t">4</i>c</slot-if>
+<p i18n>x <i [ngTemplateOutlet]="t">5</i> y</p>
+@if (true) {<ng-container i18n>x <i [ngTemplateOutlet]="t">6</i> y</ng-container>}
+''')
+class Outlets {
+  final text = signal('T');
 }
 
 const shell = '<html><head></head><body><app-root></app-root></body></html>';
@@ -80,6 +105,33 @@ void main() {
     platform.flushAnimationFrames();
     expect(ref.instance.entered, ['late']);
     expect(byId('late').getAttribute('class'), 'fade');
+    app.destroy();
+  });
+
+  test('the views rendered after elements are reused', () async {
+    addTearDown(() => SlotIf.shown.set(true));
+    final hydration = provideClientHydration([withI18nSupport()]);
+    final html = await renderApplication(OutletsNgDef, document: shell, providers: [hydration]);
+    final app = await browserApp(html, [hydration]);
+    final host = (app.injector.get<DomAdapter>(DomAdapter) as ServerDomAdapter).document.querySelector('app-root')!;
+    String shown() => host.textContent.replaceAll(RegExp(r'\s+'), ' ').trim();
+    List<SElement> elements() => [...host.querySelectorAll('i'), ...host.querySelectorAll('b')];
+    final server = elements();
+    expect(server, hasLength(12));
+    final ref = app.bootstrap(OutletsNgDef);
+    await app.whenStable();
+    expect(logs.where((l) => l.startsWith('error') || l.startsWith('warn')), isEmpty);
+    expect(elements(), server);
+    ref.instance.text.set('U');
+    await app.whenStable();
+    expect(elements(), server);
+    expect(shown(), '1U2U3Ua4Uc|x 5U yx 6U y');
+    SlotIf.shown.set(false);
+    await app.whenStable();
+    expect(shown(), '1U2U3U|x 5U yx 6U y');
+    SlotIf.shown.set(true);
+    await app.whenStable();
+    expect(shown(), '1U2U3Ua4Uc|x 5U yx 6U y');
     app.destroy();
   });
 

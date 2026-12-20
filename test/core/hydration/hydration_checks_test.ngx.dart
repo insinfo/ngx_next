@@ -7,6 +7,7 @@ library;
 
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'hydration_checks_test.dart';
+import 'package:ngx_next/common.dart' show NgTemplateOutlet;
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/router.dart';
 import 'package:ngx_next/server.dart';
@@ -18,7 +19,25 @@ import 'package:ngx_next/src/core/debug/debug.dart' show DebugHydrationStatus, d
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'hydration_checks_test.ngx.dart';
-import 'package:ngx_next/src/router/router_library.ngx.dart' as _ngx0;
+import 'package:ngx_next/src/common/directives/ng_template_outlet.ngx.dart' as _ngx0;
+import 'package:ngx_next/src/common/directives/ng_class.ngx.dart' as _ngx1;
+import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx10;
+import 'package:ngx_next/src/common/pipes/date_pipe.ngx.dart' as _ngx11;
+import 'package:ngx_next/src/common/pipes/i18n_plural_pipe.ngx.dart' as _ngx12;
+import 'package:ngx_next/src/common/pipes/i18n_select_pipe.ngx.dart' as _ngx13;
+import 'package:ngx_next/src/common/pipes/json_pipe.ngx.dart' as _ngx14;
+import 'package:ngx_next/src/common/pipes/keyvalue_pipe.ngx.dart' as _ngx15;
+import 'package:ngx_next/src/common/pipes/number_pipe.ngx.dart' as _ngx16;
+import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx17;
+import 'package:ngx_next/src/router/router_library.ngx.dart' as _ngx18;
+import 'package:ngx_next/src/common/directives/ng_component_outlet.ngx.dart' as _ngx2;
+import 'package:ngx_next/src/common/directives/ng_for_of.ngx.dart' as _ngx3;
+import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx4;
+import 'package:ngx_next/src/common/directives/ng_optimized_image/ng_optimized_image.ngx.dart' as _ngx5;
+import 'package:ngx_next/src/common/directives/ng_plural.ngx.dart' as _ngx6;
+import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx7;
+import 'package:ngx_next/src/common/directives/ng_switch.ngx.dart' as _ngx8;
+import 'package:ngx_next/src/common/pipes/async_pipe.ngx.dart' as _ngx9;
 export 'hydration_checks_test.dart';
 
 final class _AppView extends ngx.ComponentView<App> {
@@ -46,7 +65,7 @@ const AppNgDef = ngx.ComponentDef<App>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _App$debugInfo : null,
 );
-const _App$debugInfo = ngx.ClassDebugInfo(className: 'App', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 21, properties: _App$debugProps);
+const _App$debugInfo = ngx.ClassDebugInfo(className: 'App', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 22, properties: _App$debugProps);
 List<ngx.DebugProperty> _App$debugProps() {
   return [
   ];
@@ -117,11 +136,399 @@ const AnimatedNgDef = ngx.ComponentDef<Animated>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Animated$debugInfo : null,
 );
-const _Animated$debugInfo = ngx.ClassDebugInfo(className: 'Animated', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 28, properties: _Animated$debugProps);
+const _Animated$debugInfo = ngx.ClassDebugInfo(className: 'Animated', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 29, properties: _Animated$debugProps);
 List<ngx.DebugProperty> _Animated$debugProps() {
   return [
     ngx.DebugProperty('late', (o) => (o as Animated).late),
     ngx.DebugProperty('entered', (o) => (o as Animated).entered),
+  ];
+}
+
+final class _SlotView extends ngx.ComponentView<Slot> {
+  _SlotView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'div');
+    this.project(e0, 0);
+  }
+}
+
+Slot _Slot$factory() => (() => Slot())();
+const SlotNgDef = ngx.ComponentDef<Slot>(
+  type: Slot,
+  selector: 'slot-cmp',
+  factory: _Slot$factory,
+  template: _SlotView.new,
+  id: 'c1968889557',
+  ngContentSelectors: ['*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _Slot$debugInfo : null,
+);
+const _Slot$debugInfo = ngx.ClassDebugInfo(className: 'Slot', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 35, properties: _Slot$debugProps);
+List<ngx.DebugProperty> _Slot$debugProps() {
+  return [
+  ];
+}
+
+final class _SlotIfView extends ngx.ComponentView<SlotIf> {
+  _SlotIfView(super.ref);
+
+  late final ngx.ConditionalContainer _c1;
+  @pragma('dart2js:as:trust')
+  static ngx.View _if2(ngx.View host, int branch) {
+    return _SlotIfIf0(host as _SlotIfView);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final a0 = appendAnchor(nr, host);
+    addContainer(_c1 = ngx.ConditionalContainer(this, a0, _if2));
+    appendText(nr, host, '|');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final int b3;
+    if (ngx.truthy(ctx.show())) {
+      b3 = 0;
+    }
+    else {
+      b3 = -1;
+    }
+    _c1.branch(b3);
+  }
+}
+
+final class _SlotIfIf0 extends ngx.EmbeddedView<_SlotIfView> {
+  _SlotIfIf0(super.declaration);
+
+  SlotIf get ctx => declaration.ctx;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    rootProjection(declaration, 0);
+  }
+}
+
+SlotIf _SlotIf$factory() => (() => SlotIf())();
+const SlotIfNgDef = ngx.ComponentDef<SlotIf>(
+  type: SlotIf,
+  selector: 'slot-if',
+  factory: _SlotIf$factory,
+  template: _SlotIfView.new,
+  id: 'c2997122819',
+  ngContentSelectors: ['*'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _SlotIf$debugInfo : null,
+);
+const _SlotIf$debugInfo = ngx.ClassDebugInfo(className: 'SlotIf', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 38, properties: _SlotIf$debugProps);
+List<ngx.DebugProperty> _SlotIf$debugProps() {
+  return [
+    ngx.DebugProperty('show', (o) => (o as SlotIf).show),
+  ];
+}
+
+final class _OutletsView extends ngx.ComponentView<Outlets> {
+  _OutletsView(super.ref);
+
+  late final ngx.TemplateRef<Object?> _tpl2;
+  late final ngx.TemplateRef<Object?> _r0;
+  late final ngx.NodeInjector _i5;
+  late final _ngx0.NgTemplateOutletNgType _d6;
+  late final ngx.DirectiveRef<_ngx0.NgTemplateOutletNgType> _dr7;
+  Object? _b8 = ngx.unset;
+  late final ngx.ConditionalContainer _c11;
+  late final ngx.ComponentRef<Slot> _cmp15;
+  late final ngx.NodeInjector _i18;
+  late final _ngx0.NgTemplateOutletNgType _d19;
+  late final ngx.DirectiveRef<_ngx0.NgTemplateOutletNgType> _dr20;
+  Object? _b21 = ngx.unset;
+  late final ngx.ComponentRef<SlotIf> _cmp24;
+  late final ngx.NodeInjector _i27;
+  late final _ngx0.NgTemplateOutletNgType _d28;
+  late final ngx.DirectiveRef<_ngx0.NgTemplateOutletNgType> _dr29;
+  Object? _b30 = ngx.unset;
+  late final ngx.I18nBlock _ib33;
+  late final ngx.NodeInjector _i35;
+  late final _ngx0.NgTemplateOutletNgType _d36;
+  late final ngx.DirectiveRef<_ngx0.NgTemplateOutletNgType> _dr37;
+  Object? _b38 = ngx.unset;
+  late final ngx.ConditionalContainer _c41;
+  static final ngx.I18nMessage _i18n0 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟1a9a76423492cd7e109fe6ff0d23c0856b65a02f␟4778340462781746001:x ', ':START_ITALIC_TEXT:5', ':CLOSE_ITALIC_TEXT: y'], <String>[':␟1a9a76423492cd7e109fe6ff0d23c0856b65a02f␟4778340462781746001:x ', ':START_ITALIC_TEXT:5', ':CLOSE_ITALIC_TEXT: y']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD']));
+  static final ngx.I18nMessage _i18n1 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟8f6f007582bcbb30329f6498601edbed65439603␟8574091597172728287:x ', ':START_ITALIC_TEXT:6', ':CLOSE_ITALIC_TEXT: y'], <String>[':␟8f6f007582bcbb30329f6498601edbed65439603␟8574091597172728287:x ', ':START_ITALIC_TEXT:6', ':CLOSE_ITALIC_TEXT: y']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD']));
+  @pragma('dart2js:as:trust')
+  static ngx.View _if12(ngx.View host, int branch) {
+    return _OutletsIf1(host as _OutletsView);
+  }
+  @pragma('dart2js:as:trust')
+  static ngx.View _if42(ngx.View host, int branch) {
+    return _OutletsIf2(host as _OutletsView);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final a1 = nr.createComment('');
+    nr.appendChild(host, a1);
+    _tpl2 = ngx.TemplateRef<Object?>(this, (c) => _OutletsTemplate0(this, c), elementRef: ngx.ElementRef(a1), injector: injector);
+    _r0 = _tpl2;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, a1, () => {'t': _r0});
+    final e3 = appendElement(nr, host, 'p');
+    final e4 = appendElement(nr, e3, 'i');
+    _i5 = ngx.NodeInjector(injector, e4, renderer: r, view: this);
+    _d6 = _i5.createDirective(_ngx0.NgTemplateOutlet, _ngx0.NgTemplateOutletNgDef);
+    _dr7 = addDirectiveRef(_d6, e4, _ngx0.NgTemplateOutletNgDef);
+    appendText(nr, e4, '1');
+    final a10 = appendAnchor(nr, host);
+    addContainer(_c11 = ngx.ConditionalContainer(this, a10, _if12));
+    final e14 = appendElement(nr, host, 'slot-cmp');
+    _cmp15 = createChildComponent(SlotNgDef, e14, injector);
+    final s16 = <Object>[];
+    final e17 = appendElement(nr, null, 'i');
+    s16.add(e17);
+    _i18 = ngx.NodeInjector(_cmp15.injector, e17, renderer: r, view: this);
+    _d19 = _i18.createDirective(_ngx0.NgTemplateOutlet, _ngx0.NgTemplateOutletNgDef);
+    _dr20 = addDirectiveRef(_d19, e17, _ngx0.NgTemplateOutletNgDef);
+    appendText(nr, e17, '3');
+    _cmp15.renderView([s16]);
+    final e23 = appendElement(nr, host, 'slot-if');
+    _cmp24 = createChildComponent(SlotIfNgDef, e23, injector);
+    final s25 = <Object>[];
+    s25.add(appendText(nr, null, 'a'));
+    final e26 = appendElement(nr, null, 'i');
+    s25.add(e26);
+    _i27 = ngx.NodeInjector(_cmp24.injector, e26, renderer: r, view: this);
+    _d28 = _i27.createDirective(_ngx0.NgTemplateOutlet, _ngx0.NgTemplateOutletNgDef);
+    _dr29 = addDirectiveRef(_d28, e26, _ngx0.NgTemplateOutletNgDef);
+    appendText(nr, e26, '4');
+    s25.add(appendText(nr, null, 'c'));
+    _cmp24.renderView([s25]);
+    final e32 = appendElement(nr, host, 'p');
+    _ib33 = ngx.I18nBlock(this, _OutletsView._i18n0, 0);
+    final e34 = appendElement(nr, null, 'i');
+    _ib33.element(0, e34);
+    _i35 = ngx.NodeInjector(injector, e34, renderer: r, view: this);
+    _d36 = _i35.createDirective(_ngx0.NgTemplateOutlet, _ngx0.NgTemplateOutletNgDef);
+    _dr37 = addDirectiveRef(_d36, e34, _ngx0.NgTemplateOutletNgDef);
+    _ib33.end(ngx.I18nTarget.element(e32));
+    final a40 = appendAnchor(nr, host);
+    addContainer(_c41 = ngx.ConditionalContainer(this, a40, _if42));
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v9 = _r0;
+    if (ngx.bindingUpdated(_b8, v9)) {
+      final cv9 = ngx.setActiveConsumer(null);
+      try {
+        _dr7.recordChange('ngTemplateOutlet', _b8, v9);
+        _d6.ngTemplateOutlet = v9;
+      } finally {
+        ngx.setActiveConsumer(cv9);
+      }
+      _b8 = v9;
+    }
+    _dr7.ngDoCheckHooks();
+    final int b13;
+    if (true) {
+      b13 = 0;
+    }
+    else {
+      b13 = -1;
+    }
+    _c11.branch(b13);
+    final v22 = _r0;
+    if (ngx.bindingUpdated(_b21, v22)) {
+      final cv22 = ngx.setActiveConsumer(null);
+      try {
+        _dr20.recordChange('ngTemplateOutlet', _b21, v22);
+        _d19.ngTemplateOutlet = v22;
+      } finally {
+        ngx.setActiveConsumer(cv22);
+      }
+      _b21 = v22;
+    }
+    _dr20.ngDoCheckHooks();
+    final v31 = _r0;
+    if (ngx.bindingUpdated(_b30, v31)) {
+      final cv31 = ngx.setActiveConsumer(null);
+      try {
+        _dr29.recordChange('ngTemplateOutlet', _b30, v31);
+        _d28.ngTemplateOutlet = v31;
+      } finally {
+        ngx.setActiveConsumer(cv31);
+      }
+      _b30 = v31;
+    }
+    _dr29.ngDoCheckHooks();
+    final v39 = _r0;
+    if (ngx.bindingUpdated(_b38, v39)) {
+      final cv39 = ngx.setActiveConsumer(null);
+      try {
+        _dr37.recordChange('ngTemplateOutlet', _b38, v39);
+        _d36.ngTemplateOutlet = v39;
+      } finally {
+        ngx.setActiveConsumer(cv39);
+      }
+      _b38 = v39;
+    }
+    _dr37.ngDoCheckHooks();
+    final int b43;
+    if (true) {
+      b43 = 0;
+    }
+    else {
+      b43 = -1;
+    }
+    _c41.branch(b43);
+  }
+}
+
+final class _OutletsTemplate0 extends ngx.TemplateView<_OutletsView, Object?> {
+  _OutletsTemplate0(super.declaration, super.context);
+
+  Outlets get ctx => declaration.ctx;
+  late final Object _t1;
+  Object? _b2 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, null, 'b');
+    root(e0);
+    _t1 = appendText(nr, e0, '');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v3 = ngx.str(ctx.text());
+    if (ngx.bindingUpdated(_b2, v3)) {
+      r.setValue(_t1, v3);
+      _b2 = v3;
+    }
+  }
+}
+
+final class _OutletsIf1 extends ngx.EmbeddedView<_OutletsView> {
+  _OutletsIf1(super.declaration);
+
+  Outlets get ctx => declaration.ctx;
+  late final ngx.NodeInjector _i1;
+  late final _ngx0.NgTemplateOutletNgType _d2;
+  late final ngx.DirectiveRef<_ngx0.NgTemplateOutletNgType> _dr3;
+  Object? _b4 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, null, 'i');
+    root(e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
+    _d2 = _i1.createDirective(_ngx0.NgTemplateOutlet, _ngx0.NgTemplateOutletNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.NgTemplateOutletNgDef);
+    appendText(nr, e0, '2');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v5 = declaration._r0;
+    if (ngx.bindingUpdated(_b4, v5)) {
+      final cv5 = ngx.setActiveConsumer(null);
+      try {
+        _dr3.recordChange('ngTemplateOutlet', _b4, v5);
+        _d2.ngTemplateOutlet = v5;
+      } finally {
+        ngx.setActiveConsumer(cv5);
+      }
+      _b4 = v5;
+    }
+    _dr3.ngDoCheckHooks();
+  }
+}
+
+final class _OutletsIf2 extends ngx.EmbeddedView<_OutletsView> {
+  _OutletsIf2(super.declaration);
+
+  Outlets get ctx => declaration.ctx;
+  late final ngx.I18nBlock _ib1;
+  late final ngx.NodeInjector _i3;
+  late final _ngx0.NgTemplateOutletNgType _d4;
+  late final ngx.DirectiveRef<_ngx0.NgTemplateOutletNgType> _dr5;
+  Object? _b6 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final a0 = nr.createComment('');
+    _ib1 = ngx.I18nBlock(this, _OutletsView._i18n1, 0);
+    final e2 = appendElement(nr, null, 'i');
+    _ib1.element(0, e2);
+    _i3 = ngx.NodeInjector(injector, e2, renderer: r, view: this);
+    _d4 = _i3.createDirective(_ngx0.NgTemplateOutlet, _ngx0.NgTemplateOutletNgDef);
+    _dr5 = addDirectiveRef(_d4, e2, _ngx0.NgTemplateOutletNgDef);
+    _ib1.end(ngx.I18nTarget.list(i18nRoot));
+    root(a0);
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v7 = declaration._r0;
+    if (ngx.bindingUpdated(_b6, v7)) {
+      final cv7 = ngx.setActiveConsumer(null);
+      try {
+        _dr5.recordChange('ngTemplateOutlet', _b6, v7);
+        _d4.ngTemplateOutlet = v7;
+      } finally {
+        ngx.setActiveConsumer(cv7);
+      }
+      _b6 = v7;
+    }
+    _dr5.ngDoCheckHooks();
+  }
+}
+
+Outlets _Outlets$factory() => (() => Outlets())();
+const OutletsNgDef = ngx.ComponentDef<Outlets>(
+  type: Outlets,
+  selector: 'app-root',
+  factory: _Outlets$factory,
+  template: _OutletsView.new,
+  id: 'c919181605',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _Outlets$debugInfo : null,
+);
+const _Outlets$debugInfo = ngx.ClassDebugInfo(className: 'Outlets', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 54, properties: _Outlets$debugProps);
+List<ngx.DebugProperty> _Outlets$debugProps() {
+  return [
+    ngx.DebugProperty('text', (o) => (o as Outlets).text),
   ];
 }
 
@@ -131,5 +538,23 @@ bool _ngxInitialized = false;
 void ngxInit() {
   if (_ngxInitialized) return;
   _ngxInitialized = true;
+  _ngx1.ngxInit();
+  _ngx2.ngxInit();
+  _ngx3.ngxInit();
+  _ngx4.ngxInit();
+  _ngx5.ngxInit();
+  _ngx6.ngxInit();
+  _ngx7.ngxInit();
+  _ngx8.ngxInit();
   _ngx0.ngxInit();
+  _ngx9.ngxInit();
+  _ngx10.ngxInit();
+  _ngx11.ngxInit();
+  _ngx12.ngxInit();
+  _ngx13.ngxInit();
+  _ngx14.ngxInit();
+  _ngx15.ngxInit();
+  _ngx16.ngxInit();
+  _ngx17.ngxInit();
+  _ngx18.ngxInit();
 }

@@ -825,11 +825,7 @@ final class _ElementTarget extends I18nTarget {
   final Object element;
 
   @override
-  void _add(Renderer renderer, Object item, int placeholder) {
-    for (final native in collectNativeNodes(item)) {
-      renderer.appendChild(element, native);
-    }
-  }
+  void _add(Renderer renderer, Object item, int placeholder) => insertProjectable(renderer, element, item);
 }
 
 final class _ListTarget extends I18nTarget {

@@ -52,8 +52,13 @@ Set<Object>? projectedNodesOf(
   if (slots == null) return null;
   Set<Object>? set;
   for (final slot in slots) {
-    for (final item in slot) {
+    for (var item in slot) {
       final out = set ??= Set<Object>.identity();
+      final container = elementContainerOf(item);
+      if (container != null) {
+        out.add(item);
+        item = container;
+      }
       if (item is ViewContainer) {
         out.addAll(collectNativeNodes(item));
         final dehydrated = dehydratedViews(item);

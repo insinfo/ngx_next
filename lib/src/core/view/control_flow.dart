@@ -3,6 +3,7 @@
 // (ɵɵconditional, ɵɵrepeater, LiveCollectionLContainerImpl, RepeaterContext)
 // and the public TemplateRef / ViewContainerRef APIs
 // (linker/template_ref.ts, linker/view_container_ref.ts).
+import '../../common/errors.dart' show RuntimeError;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/chained_injector.dart';
 import '../di/injector.dart';
@@ -292,7 +293,7 @@ class TemplateRef<C> {
   /// when the template has one): its views come first in query results.
   ViewContainer? declarationContainer;
 
-  /// Live views created from this template, in creation order.
+  /// Live views created from this template, in insertion order.
   final List<View> _views = [];
 
   List<Query<Object?>>? _queries;
@@ -310,19 +311,26 @@ class TemplateRef<C> {
 
   /// The attached views created from this template, in query order: those
   /// in [declarationContainer] by position, then the ones inserted in other
-  /// containers in creation order (Angular's declaration container views
+  /// containers in insertion order (Angular's declaration container views
   /// followed by its moved views).
   Iterable<View> get attachedViews sync* {
     final own = declarationContainer;
     if (own != null) {
       for (final v in own.views) {
-        if (_views.contains(v)) yield v;
+        if (v is TemplateView<View, Object?> && identical(v.templateRef, this)) yield v;
       }
     }
     for (final v in _views) {
       final c = v.container;
       if (c != null && !identical(c, own)) yield v;
     }
+  }
+
+  /// Called when [view] is inserted in or moved within a container, to keep
+  /// the order of the query results.
+  void viewInserted(View view) {
+    if (_queries == null || identical(_views.lastOrNull, view)) return;
+    if (_views.remove(view)) _views.add(view);
   }
 
   /// Creates a view from this template, not yet attached to any container.
@@ -365,7 +373,7 @@ class ViewContainerRef {
     return i is NodeInjector ? i.parent : i;
   }
 
-  ViewRef? get(int index) => index < container.length ? container.get(index) : null;
+  ViewRef? get(int index) => index >= 0 && index < container.length ? container.get(index) : null;
 
   /// Creates a view from [templateRef] and inserts it at [index].
   ///
@@ -373,9 +381,10 @@ class ViewContainerRef {
   /// descendants are checked (the view acts as an error boundary).
   EmbeddedViewRef<C> createEmbeddedView<C>(TemplateRef<C> templateRef, C context,
       {int? index, Injector? injector, ViewErrorCallback? onError}) {
+    final at = _adjustIndex(index);
     final view = templateRef.createEmbeddedView(context, injector, container);
     if (onError != null) (view as View).onError = onError;
-    container.insert(view as View, index);
+    container.insert(view as View, at);
     return view;
   }
 
@@ -399,6 +408,7 @@ class ViewContainerRef {
       List<Binding> bindings = const [],
       ViewErrorCallback? onError}) {
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentStart);
+    final at = _adjustIndex(index);
     final renderer = container.renderer;
     final host = renderer.hydration?.claimComponentHost(container, def) ?? createHostElement(renderer, def);
     // Like `ComponentFactory.create`: the style host of the new element.
@@ -415,16 +425,38 @@ class ViewContainerRef {
         bindings: bindings);
     final hostView = ref.rootView!;
     if (onError != null) hostView.onError = onError;
-    container.insert(hostView, index);
+    container.insert(hostView, at);
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentEnd, ref);
     return ref;
   }
 
-  ViewRef insert(ViewRef viewRef, [int? index]) => container.insert(viewRef as View, index);
-
-  ViewRef move(ViewRef viewRef, int currentIndex) {
-    container.move(viewRef as View, currentIndex);
+  /// Inserts [viewRef] at [index], at the end by default, after detaching it
+  /// from the container it is in.
+  ViewRef insert(ViewRef viewRef, [int? index]) {
+    if (ngDevModeEnabled && viewRef.destroyed) {
+      throw RuntimeError(922, 'Cannot insert a destroyed View in a ViewContainer!');
+    }
+    final current = indexOf(viewRef);
+    if (current == -1) {
+      container.insert(viewRef as View, _adjustIndex(index));
+    } else {
+      container.move(container.views[current], _adjustIndex(index, -1));
+    }
     return viewRef;
+  }
+
+  /// Moves [viewRef] to [newIndex]; a detached view is inserted.
+  ViewRef move(ViewRef viewRef, int newIndex) {
+    if (ngDevModeEnabled && viewRef.destroyed) {
+      throw RuntimeError(923, 'Cannot move a destroyed View in a ViewContainer!');
+    }
+    return insert(viewRef, newIndex);
+  }
+
+  int _adjustIndex(int? index, [int shift = 0]) {
+    if (index == null) return length + shift;
+    if (ngDevModeEnabled) RangeError.checkValueInInterval(index, 0, length + shift, 'index');
+    return index;
   }
 
   int indexOf(ViewRef viewRef) {
@@ -435,9 +467,16 @@ class ViewContainerRef {
     return -1;
   }
 
-  void remove([int? index]) => container.remove(index);
+  /// Destroys the view at [index], the last one by default.
+  void remove([int? index]) {
+    if (index == null && container.views.isEmpty) return;
+    container.remove(_adjustIndex(index, -1));
+  }
 
-  ViewRef? detach([int? index]) => container.views.isEmpty ? null : container.detach(index ?? container.length - 1);
+  /// Detaches the view at [index], the last one by default, without
+  /// destroying it.
+  ViewRef? detach([int? index]) =>
+      index == null && container.views.isEmpty ? null : container.detach(_adjustIndex(index, -1));
 
   void clear() => container.clear();
 }
@@ -483,6 +522,8 @@ class ComponentHostView extends View {
   late final List<Object> rootNodes = [ref.hostElement];
 
   @override
-  void insertRootNodeAfter(Object reference, Object node) =>
-      rootNodes.insert(rootNodes.indexOf(reference) + 1, node);
+  bool insertRootNodeAfter(Object reference, Object node) {
+    rootNodes.insert(rootNodes.indexOf(reference) + 1, node);
+    return true;
+  }
 }

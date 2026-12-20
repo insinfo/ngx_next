@@ -32,7 +32,7 @@ import '../debug/injector_profiler.dart' as di_profiler;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../tracing.dart' show TRACING_SERVICE, TracingService;
 import 'change_detection_scheduler.dart';
-import 'control_flow.dart' show TemplateRef, ViewContainerRef;
+import 'control_flow.dart' show TemplateRef, ViewContainerRef, TemplateView;
 import 'query.dart' show Query, setQueriesDirty;
 import 'view_errors.dart';
 
@@ -356,7 +356,7 @@ abstract class View implements ViewRef, DestroyRef {
       // `locateOrCreateAnchorNode`).
       final located = hydration.locateElementContainer(this, element);
       if (located != null) {
-        insertRootNodeAfter(element, located.anchor);
+        if (!insertRootNodeAfter(element, located.anchor)) _addElementContainer(element, located);
         addContainer(located);
         return located;
       }
@@ -366,15 +366,15 @@ abstract class View implements ViewRef, DestroyRef {
     if (parent != null) {
       renderer.insertBefore(parent, anchor, renderer.nextSibling(element));
     }
-    insertRootNodeAfter(element, anchor);
     final container = ViewContainer(this, anchor);
+    if (!insertRootNodeAfter(element, anchor)) _addElementContainer(element, container);
     addContainer(container);
     return container;
   }
 
   /// Inserts [node] in the root nodes after [reference] if [reference] is a
-  /// root node of this view.
-  void insertRootNodeAfter(Object reference, Object node) {}
+  /// root node of this view. Returns whether it is one.
+  bool insertRootNodeAfter(Object reference, Object node) => false;
 
   /// Effects created in the injection context of an element of this view
   /// (Angular's `LView[EFFECTS]`), run by change detection after the
@@ -2007,12 +2007,15 @@ List<List<Object>> _debugOverriddenSlots(ComponentDef<Object?> def, List<List<Ob
   final original = _debugOriginalDef(def);
   if (original is! ComponentDef<Object?>) return projectableNodes;
   final selectors = original.ngContentSelectors;
-  List<Object> nodesOf(String selector) {
-    final index = selectors.indexOf(selector);
+  final slots = def.ngContentSelectors;
+  List<Object> nodesOf(int slot) {
+    final selector = slots[slot];
+    if (selector == '*' && slot != slots.lastIndexOf('*')) return const [];
+    final index = selector == '*' ? selectors.lastIndexOf('*') : selectors.indexOf(selector);
     return index == -1 || index >= projectableNodes.length ? const [] : projectableNodes[index];
   }
 
-  return [for (final selector in def.ngContentSelectors) nodesOf(selector)];
+  return [for (var i = 0; i < slots.length; i++) nodesOf(i)];
 }
 
 /// Base class of generated component views.
@@ -2071,12 +2074,39 @@ abstract class ComponentView<C> extends View {
     final hydration = renderer.hydration;
     if (hydration != null && hydration.projectNodes(this, nodes)) return true;
     for (final n in nodes) {
-      for (final native in collectNativeNodes(n)) {
-        renderer.insertBefore(parent, native, before);
-      }
+      insertProjectable(renderer, parent, n, before);
     }
     return true;
   }
+}
+
+/// The containers of the elements that are not root nodes of the view
+/// declaring them, created by the first one.
+Expando<ViewContainer>? _elementContainers;
+
+void _addElementContainer(Object element, ViewContainer container) =>
+    (_elementContainers ??= Expando('ngx-element-container'))[element] = container;
+
+/// The container anchored after [item] when it is an element with a
+/// `ViewContainerRef`: where the element is projected, or placed by the
+/// translation of an i18n block, the container and its views go along.
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+ViewContainer? elementContainerOf(Object item) => _elementContainers?[item];
+
+/// Inserts the native nodes of a projectable [item] into [parent], at the
+/// end by default, with the container of the element.
+void insertProjectable(Renderer renderer, Object parent, Object item, [Object? before]) {
+  for (final native in collectNativeNodes(item)) {
+    if (before == null) {
+      // The renderer of views being hydrated keeps the appended nodes in place.
+      renderer.appendChild(parent, native);
+    } else {
+      renderer.insertBefore(parent, native, before);
+    }
+  }
+  final container = elementContainerOf(item);
+  if (container != null) insertProjectable(renderer, parent, container, before);
 }
 
 /// Port of `collectNativeNodes`: expands a projectable item (a native node,
@@ -3291,7 +3321,23 @@ abstract class EmbeddedView<P extends View> extends View {
   bool _hasRootProjection = false;
 
   @override
-  List<Object> get rootNodes => _rootNodes;
+  List<Object> get rootNodes =>
+      _hasRootProjection && _elementContainers != null ? _rootNodesWithContainers() : _rootNodes;
+
+  /// The projected elements followed by their containers, which may be
+  /// created after the projection.
+  List<Object> _rootNodesWithContainers() {
+    List<Object>? nodes;
+    for (var i = 0; i < _rootNodes.length; i++) {
+      final node = _rootNodes[i];
+      final container = elementContainerOf(node);
+      if (container != null) nodes ??= _rootNodes.sublist(0, i);
+      if (nodes == null) continue;
+      nodes.add(node);
+      if (container != null) nodes.add(container);
+    }
+    return nodes ?? _rootNodes;
+  }
 
   /// Adds a root node (called by generated createView for top-level nodes).
   @pragma('vm:prefer-inline')
@@ -3309,10 +3355,25 @@ abstract class EmbeddedView<P extends View> extends View {
     return true;
   }
 
+  /// Adds an item of an i18n block at the root of this view.
+  void i18nRoot(Object item) {
+    _rootNodes.add(item);
+    final container = elementContainerOf(item);
+    if (container == null) return;
+    if (identical(container.hostView, this)) {
+      _rootNodes.add(container.anchor);
+      _elementContainers![item] = null;
+    } else {
+      _hasRootProjection = true;
+    }
+  }
+
   @override
-  void insertRootNodeAfter(Object reference, Object node) {
+  bool insertRootNodeAfter(Object reference, Object node) {
     final i = _rootNodes.indexOf(reference);
-    if (i >= 0) _rootNodes.insert(i + 1, node);
+    if (i < 0) return false;
+    _rootNodes.insert(i + 1, node);
+    return true;
   }
 
   /// Injector of the template's declaration point. Generated views override
@@ -3423,10 +3484,8 @@ class ViewContainer {
 
   /// Inserts [view] at [index] (default: end), creating it on first use.
   View insert(View view, [int? index]) {
+    view.container?.detachView(view);
     final i = index == null || index > views.length ? views.length : index;
-    if (view.container != null) {
-      view.container!.detachView(view);
-    }
     final hydration = renderer.hydration;
     if (view.creationMode) {
       hydration?.prepareView(this, view);
@@ -3446,6 +3505,7 @@ class ViewContainer {
       views.insert(i, view);
     }
     if (!hydrated) _insertNodes(view, i);
+    if (view is TemplateView<View, Object?>) view.templateRef?.viewInserted(view);
     _queriesChanged(view);
     if (!_isRefreshingViews) {
       // Inserted outside of change detection (e.g. by ViewContainerRef from a
@@ -3489,6 +3549,7 @@ class ViewContainer {
     views.insert(i, view);
     _insertNodes(view, i);
     animations?.clearViewDetach(view);
+    if (view is TemplateView<View, Object?>) view.templateRef?.viewInserted(view);
     _queriesChanged(view);
   }
 

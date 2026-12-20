@@ -96,13 +96,16 @@ class AComponent {}
       expect(stats.warnings, 1, reason: '${stats.diagnostics}');
     });
 
-    test('a duplicate reference is an error in Angular templates', () {
-      final stats = build('''
+    test('a duplicate reference is an error in Angular templates on the same element only', () {
+      BuildStats withTemplate(String template) => build('''
 import 'package:ngx_next/core.dart';
 
-@Component(selector: 'a-comp', template: '<input #box><input #box>')
+@Component(selector: 'a-comp', template: '$template')
 class AComponent {}
 ''');
+      var stats = withTemplate('<input #box><input #box>');
+      expect(stats.errors, 0, reason: '${stats.diagnostics}');
+      stats = withTemplate('<input #box #box>');
       expect(stats.errors, 1, reason: '${stats.diagnostics}');
     });
 

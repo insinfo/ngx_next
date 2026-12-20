@@ -286,7 +286,9 @@ class _HydrationContext {
       position[c.anchor] = at;
     });
     for (final (at, items) in hooks._projections[view] ?? const <(int, List<Object>)>[]) {
-      for (final item in items) {
+      for (final item in [
+        for (final item in items) ...[item, if (elementContainerOf(item) case final container?) container]
+      ]) {
         for (final n in collectNativeNodes(item)) {
           position[n] = at;
         }

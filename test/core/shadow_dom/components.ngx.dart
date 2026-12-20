@@ -187,7 +187,7 @@ final class _ShadowDynamicHostView extends ngx.ComponentView<ShadowDynamicHost> 
     _ib14 = ngx.I18nBlock(this, _ShadowDynamicHostView._i18n0, 0);
     final e15 = appendElementWithAttributes(nr, null, 'b', const ['id', 'i18n-b']);
     _ib14.element(0, e15);
-    _ib14.end(ngx.I18nTarget.route((Object item, int ph) { for (final node in ngx.collectNativeNodes(item)) nr.appendChild(e12, node); }));
+    _ib14.end(ngx.I18nTarget.route((Object item, int ph) { ngx.insertProjectable(nr, e12, item); }));
     _cmp13.renderView();
     final e16 = appendElementWithAttributes(nr, host, 'mixed-shadow', const ['id', 'i18n-mixed']);
     _cmp17 = createChildComponent(MixedShadowNgDef, e16, injector, attributes: const {'id': 'i18n-mixed'});
@@ -197,7 +197,7 @@ final class _ShadowDynamicHostView extends ngx.ComponentView<ShadowDynamicHost> 
     _ib18.element(0, e20);
     final e21 = appendElementWithAttributes(nr, null, 'u', const ['id', 'i18n-rest']);
     _ib18.element(1, e21);
-    _ib18.end(ngx.I18nTarget.route((Object item, int ph) { for (final node in ngx.collectNativeNodes(item)) nr.appendChild(e16, node); if (ph == 0) { s19.add(item); } }));
+    _ib18.end(ngx.I18nTarget.route((Object item, int ph) { ngx.insertProjectable(nr, e16, item); if (ph == 0) { s19.add(item); } }));
     _cmp17.renderView([s19]);
   }
 
