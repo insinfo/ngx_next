@@ -1,8 +1,9 @@
 // Port of angular/packages/core/src/application/application_ref.ts
-// (tick / synchronize / synchronizeOnce / dirty flags), application_init.ts
-// and application_tokens.ts.
+// (tick / synchronize / synchronizeOnce / dirty flags) and
+// application_tokens.ts.
 import 'dart:async';
 
+import 'application_init.dart';
 import 'debug/debug_registry.dart' as debug;
 import 'debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import 'di/chained_injector.dart';
@@ -22,6 +23,7 @@ import '../animations/browser_animation_builder.dart' show ensureAnimationBuilde
 import 'render/dom_renderer_factory.dart' show ensureRendererInjectables;
 import 'render/renderer.dart';
 import 'render/shared_styles_host.dart';
+import 'image_performance_warning.dart';
 import 'platform.dart';
 import 'tracing.dart';
 import 'view/change_detection_scheduler.dart';
@@ -29,6 +31,8 @@ import 'view/dynamic_component.dart' show Binding, createDynamicComponent, usesS
 import 'view/view.dart';
 import 'zone/ng_zone.dart';
 import 'zone/ng_zone_scheduling.dart';
+
+export 'application_init.dart';
 
 /// The platform's document (browser `Document` or server `SDocument`).
 const InjectionToken<Object> DOCUMENT = InjectionToken<Object>('DocumentToken');
@@ -56,9 +60,6 @@ String? _cspNonceFromDocument() {
   return nonce == null || nonce.isEmpty ? null : nonce;
 }
 
-/// Functions run (and awaited) before the root component is bootstrapped.
-const InjectionToken<List<Object?>> APP_INITIALIZER = InjectionToken<List<Object?>>('Application Initializer');
-
 /// Called with the root ComponentRef after bootstrap.
 const InjectionToken<List<Object?>> APP_BOOTSTRAP_LISTENER = InjectionToken<List<Object?>>('appBootstrapListener');
 
@@ -71,11 +72,6 @@ const InjectionToken<void Function(Object error, StackTrace? stackTrace)> INTERN
 
 bool isPlatformBrowser(String platformId) => platformId == 'browser';
 bool isPlatformServer(String platformId) => platformId == 'server';
-
-/// `provideAppInitializer(() => ...)`: the function runs in the injection
-/// context and may return a Future, which bootstrap awaits.
-Provider provideAppInitializer(FutureOr<void> Function() initializer) =>
-    FactoryProvider(APP_INITIALIZER, () => initializer, multi: true);
 
 /// Dirty flags of the application (Angular's `ApplicationRefDirtyFlags`).
 abstract final class AppDirtyFlags {
@@ -264,13 +260,19 @@ class ApplicationRef {
     return ref;
   }
 
-  void attachView(View view) {
+  /// Attaches a view to the application: it is checked by every [tick], until
+  /// it is destroyed or passed to [detachView].
+  void attachView(ViewRef viewRef) {
+    final view = viewRef as View;
     _views.add(view);
     scheduler.notify(NotificationSource.viewAttached);
     view.attachedToApplication();
   }
 
-  void detachView(View view) => _views.remove(view);
+  void detachView(ViewRef viewRef) {
+    final view = viewRef as View;
+    if (_views.remove(view)) view.detachedFromApplication();
+  }
 
   /// Runs change detection over the whole application (Angular's `tick`).
   void tick() {
@@ -450,8 +452,13 @@ Future<ApplicationRef> createApplicationRef({
   // The application is not stable until then.
   final taskId = app.pendingTasks.add();
   try {
-    final initializing = app.injector.get<NgZone>(NgZone).run(() => runApplicationInitializers(app));
-    if (initializing != null) await initializing;
+    final initStatus = app.injector.get<ApplicationInitStatus>(ApplicationInitStatus);
+    app.injector.get<NgZone>(NgZone).run(initStatus.runInitializers);
+    if (!initStatus.done) await initStatus.donePromise;
+    // An initializer, or something else meanwhile, may destroy the
+    // application.
+    if (app.injector.destroyed) return app;
+    if (ngDevModeEnabled) app.injector.get<ImagePerformanceWarning>(ImagePerformanceWarning).start();
     onInitialized?.call(app);
   } finally {
     app.pendingTasks.remove(taskId);
@@ -461,7 +468,7 @@ Future<ApplicationRef> createApplicationRef({
 }
 
 /// Creates an application synchronously, without running its
-/// [APP_INITIALIZER]s (see [runApplicationInitializers]). Used by
+/// application initializers (see [ApplicationInitStatus]). Used by
 /// [createApplicationRef] and by TestBed, whose test module is created
 /// synchronously (Angular's `TestBedCompiler.finalize`).
 ///
@@ -504,6 +511,8 @@ ApplicationRef createApplicationRefSync({
       FactoryProvider(ChangeDetectionScheduler, () => app.scheduler),
       FactoryProvider(EffectScheduler, () => effects),
       FactoryProvider(AfterRenderImpl, () => app._afterRender),
+      const FactoryProvider(ApplicationInitStatus, ApplicationInitStatus.new),
+      if (ngDevModeEnabled) const FactoryProvider(ImagePerformanceWarning, ImagePerformanceWarning.new),
       // Zoneless by default (Angular's `provideZonelessChangeDetectionInternal`);
       // `provideZoneChangeDetection()` in [providers] overrides it.
       ...provideZonelessChangeDetectionInternal(),
@@ -645,22 +654,6 @@ SharedStylesHost? _createSharedStylesHost(Renderer renderer, String platformId) 
   if (dom == null) return null;
   return SharedStylesHost(dom, inject<String>(APP_ID),
       nonce: inject<String?>(CSP_NONCE, optional: true), serverMode: isPlatformServer(platformId));
-}
-
-/// Runs the [APP_INITIALIZER]s of [app] (Angular's
-/// `ApplicationInitStatus.runInitializers`). Returns a future completing
-/// when the asynchronous ones are done, or null when all of them were
-/// synchronous.
-Future<void>? runApplicationInitializers(ApplicationRef app) {
-  final injector = app.injector;
-  final initializers = injector.get<List<Object?>?>(APP_INITIALIZER, optional: true);
-  if (initializers == null) return null;
-  final futures = <Future<void>>[];
-  for (final init in initializers) {
-    final r = injector.runInContext(() => (init! as FutureOr<void> Function())());
-    if (r is Future<void>) futures.add(r);
-  }
-  return futures.isEmpty ? null : Future.wait(futures);
 }
 
 /// Adapts [INTERNAL_APPLICATION_ERROR_HANDLER] to an [ErrorHandler].

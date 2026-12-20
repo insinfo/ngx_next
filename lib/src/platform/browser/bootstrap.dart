@@ -98,12 +98,12 @@ void requestAnimationFrameScheduler(void Function() callback) => _requestAnimati
 /// Bootstraps [root] into the element matching its selector.
 Future<ComponentRef<C>> bootstrapApplication<C>(ComponentDef<C> root,
     {List<Object> providers = const [], PlatformRef? platformRef}) async {
-  late ComponentRef<C> ref;
+  ComponentRef<C>? ref;
   // With `provideClientHydration()` in [providers], the root component
   // hydrates the server-rendered content of its host element; otherwise the
   // content is replaced.
   await _createApplication(providers, platformRef, (app) => ref = app.bootstrap(root));
-  return ref;
+  return ref ?? (throw StateError('The application was destroyed before its root component was bootstrapped.'));
 }
 
 void _requestAnimationFrame(void Function() callback) {

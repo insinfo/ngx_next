@@ -545,7 +545,8 @@ class TestBedImpl {
       ],
     );
     _testRenderer = renderer;
-    _initializing = runApplicationInitializers(app);
+    final initStatus = app.injector.get<ApplicationInitStatus>(ApplicationInitStatus)..runInitializers();
+    if (!initStatus.done) _initializing = initStatus.donePromise;
     return app;
   }
 

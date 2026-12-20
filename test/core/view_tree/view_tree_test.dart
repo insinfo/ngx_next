@@ -44,4 +44,44 @@ void main() {
     await fixture.whenStable();
     expect(html(fixture, 'vcr'), '<div id="vcr"></div>');
   });
+
+  // The destroy order of lifecycle_spec.ts ('should call all hooks in correct
+  // order').
+  group('ngOnDestroy', () {
+    List<String> destroyOrder(int template) {
+      final fixture = TestBed.createComponent(DestroyOrderNgDef);
+      fixture.componentInstance.show.set(template);
+      fixture.detectChanges();
+      destroyed.clear();
+      fixture.componentInstance.show.set(0);
+      fixture.detectChanges();
+      final order = List.of(destroyed);
+      destroyed.clear();
+      fixture.destroy();
+      expect(destroyed, isEmpty);
+      return order;
+    }
+
+    test('runs after the views of all the components of the view are destroyed', () {
+      expect(destroyOrder(1), ['child of parent1', 'child of parent2', 'parent1', 'parent2']);
+    });
+
+    test('runs for the projected content before the component', () {
+      expect(destroyOrder(2),
+          ['child of parent1', 'child of parent2', 'projected1', 'parent1', 'projected2', 'parent2']);
+    });
+
+    test('runs for the content of an element before its directives', () {
+      expect(destroyOrder(3), [
+        'child of plain',
+        'inner',
+        'both',
+        'directive',
+        'outer',
+        'projected',
+        'inside',
+        'container',
+      ]);
+    });
+  });
 }

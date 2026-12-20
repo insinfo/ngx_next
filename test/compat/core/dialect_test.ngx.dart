@@ -854,6 +854,7 @@ final class _DestroyOrderView extends ngx.ComponentView<DestroyOrder> with ngxc.
     _dr11 = addDirectiveRef(_d10, e8, LogDirNgDef);
     _d10.log = 'host';
     _cmp9.renderView();
+    moveHooksToEnd(_dr3);
     final a12 = nr.createComment('');
     nr.appendChild(host, a12);
     _i15 = ngx.NodeInjector(injector, a12, renderer: r, view: this);

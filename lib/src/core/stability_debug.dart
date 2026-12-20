@@ -2,7 +2,8 @@
 // stability_debug_impl}.ts.
 import 'dart:async';
 
-import 'application_ref.dart' show ApplicationRef, provideAppInitializer;
+import 'application_init.dart' show provideAppInitializer;
+import 'application_ref.dart' show ApplicationRef;
 import 'di/injector.dart';
 import 'view/change_detection_scheduler.dart' show DEBUG_TASK_TRACKER, DebugTaskTracker;
 import 'zone/ng_zone.dart' show NgZone;

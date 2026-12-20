@@ -1189,6 +1189,8 @@ final class _SelectControlTestView extends ngx.ComponentView<SelectControlTest> 
     _d20 = _i19.createDirective(_ngx7.NgSelectOption, _ngx7.NgSelectOptionNgDef);
     _dr21 = addDirectiveRef(_d20, e18, _ngx7.NgSelectOptionNgDef);
     _d20.value = 'NYC';
+    moveHooksToEnd(_dr11);
+    moveHooksToEnd(_dr13);
     moveHooksToEnd(_dr4);
   }
 

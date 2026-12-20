@@ -21,9 +21,12 @@ class ImageConfig {
   /// The width of automatic placeholders.
   final int placeholderResolution;
 
-  // TODO(core): the image performance warnings of Angular
-  // (image_performance_warning.ts), which read these two.
+  /// Disables the development mode warning about images much larger than
+  /// their rendered size.
   final bool disableImageSizeWarning;
+
+  /// Disables the development mode warning about a lazy-loaded Largest
+  /// Contentful Paint image.
   final bool disableImageLazyLoadWarning;
 }
 

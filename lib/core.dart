@@ -5,6 +5,7 @@
 library;
 
 export 'src/core/application_config.dart';
+export 'src/core/application_init.dart' show APP_INITIALIZER, ApplicationInitStatus, provideAppInitializer;
 export 'src/core/application_ref.dart'
     show
         ApplicationRef,
@@ -12,9 +13,7 @@ export 'src/core/application_ref.dart'
         PLATFORM_ID,
         APP_ID,
         CSP_NONCE,
-        APP_INITIALIZER,
         APP_BOOTSTRAP_LISTENER,
-        provideAppInitializer,
         provideCheckNoChangesConfig,
         isPlatformBrowser,
         isPlatformServer;
@@ -46,6 +45,7 @@ export 'src/core/di/injector.dart'
 export 'src/core/di/host_tokens.dart' show HostAttributeToken, HOST_TAG_NAME;
 export 'src/core/di/inject_async.dart' show injectAsync, onIdle;
 export 'src/core/event_emitter.dart' show EventEmitter;
+export 'src/core/debug/chrome_dev_tools_performance.dart' show enableProfiling;
 export 'src/core/defer/defer.dart'
     show DeferBlockState, DeferBlockBehavior, DeferBlockConfig, DEFER_BLOCK_CONFIG, DependencyResolverFn;
 export 'src/core/defer/idle_service.dart' show IDLE_SERVICE, IdleService, provideIdleServiceWith;

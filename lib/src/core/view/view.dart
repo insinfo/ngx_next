@@ -48,6 +48,10 @@ abstract final class ViewFlags {
   static const int initPhaseOnInitDone = 1 << 8;
   static const int initPhaseContentDone = 1 << 9;
   static const int initPhaseViewDone = 1 << 10;
+
+  /// The view is in the [_ViewData.transplantedViews] of its declaration
+  /// view.
+  static const int transplanted = 1 << 11;
 }
 
 enum ChangeDetectionMode { global, targeted }
@@ -294,11 +298,6 @@ abstract class View implements ViewRef, DestroyRef {
   @pragma('dart2js:prefer-inline')
   set animationData(ViewAnimationData? value) => _d.animationData = value;
 
-  // TODO(transplanted-views): Angular marks views declared in an OnPush
-  // component but inserted elsewhere for refresh when their declaration view
-  // is checked (`markTransplantedViewsForRefresh`). Port it with
-  // ViewContainerRef support for foreign TemplateRefs.
-
   // ----- generated hooks -----
 
   /// Creation pass: builds nodes, listeners, child components and containers.
@@ -399,7 +398,7 @@ abstract class View implements ViewRef, DestroyRef {
     if (ref._hooks != 0) (_d.postOrderHooks ??= []).add(ref);
   }
 
-  /// Runs the content and view hooks of [ref] after those already added:
+  /// Runs the content, view and destroy hooks of [ref] after those already added:
   /// called at the end of an element whose content has directives.
   void moveHooksToEnd(PostOrderHooks ref) {
     if (ref._hooks == 0) return;
@@ -678,11 +677,19 @@ abstract class View implements ViewRef, DestroyRef {
     scheduler?.notify(NotificationSource.signal);
   }
 
-  /// Port of `detectChangesInView`.
+  /// Port of `detectChangesInViewIfAttached`: the visit of a view by the
+  /// traversal of its parent.
+  @pragma('vm:prefer-inline')
+  void detectChangesInViewIfAttached(ChangeDetectionMode mode) {
+    if (_flags & ViewFlags.attached != 0) detectChangesInView(mode);
+  }
+
+  /// Port of `detectChangesInView`. The root of a change detection is
+  /// checked even if it is detached.
   void detectChangesInView(ChangeDetectionMode mode) {
     final isInCheckNoChangesPass = ngDevModeEnabled && _checkNoChangesMode;
     final flags = _flags;
-    if (flags & ViewFlags.attached == 0 || flags & ViewFlags.destroyed != 0) return;
+    if (flags & ViewFlags.destroyed != 0) return;
     final consumer = _consumer;
 
     var shouldRefreshView = mode == ChangeDetectionMode.global && flags & ViewFlags.checkAlways != 0;
@@ -741,6 +748,16 @@ abstract class View implements ViewRef, DestroyRef {
       // components are invoked by the generated update code in template
       // order, through DirectiveRef.ngDoCheckHooks().
       if (!isInCheckNoChangesPass) _markInit(ViewFlags.initPhaseOnInitDone);
+
+      // Port of `markTransplantedViewsForRefresh`: the views declared in this
+      // view and inserted in other components need a refresh at their
+      // insertion points. The exhaustive checks reach all the views anyway.
+      final transplanted = _d.transplantedViews;
+      if (transplanted != null && !(isInCheckNoChangesPass && _exhaustiveCheckNoChanges)) {
+        for (var i = 0; i < transplanted.length; i++) {
+          markViewForRefresh(transplanted[i]);
+        }
+      }
 
       // View effects run after the template update and the pre-order hooks,
       // so they see the inputs of this pass (Angular's `runEffectsInView`).
@@ -867,7 +884,7 @@ abstract class View implements ViewRef, DestroyRef {
   static void _profiledDetectChangesInComponent(ComponentRef<Object?> ref, ChangeDetectionMode mode) {
     profiler(ProfilerEvent.componentStart);
     try {
-      ref.hostView.detectChangesInView(mode);
+      ref.hostView.detectChangesInViewIfAttached(mode);
     } finally {
       profiler(ProfilerEvent.componentEnd, ref.instance);
     }
@@ -895,17 +912,23 @@ abstract class View implements ViewRef, DestroyRef {
   /// view): a view that was never checked, or marked for check while it was
   /// not attached.
   void attachedToApplication() {
+    if (this case final EmbeddedView<View> view) _trackTransplantedView(view);
     if (_flags & ViewFlags.dirty != 0) _flags |= ViewFlags.refreshView;
     if (requiresRefreshOrTraversal(this)) markAncestorsForTraversal(this);
   }
 
+  /// Called when the view is detached from the `ApplicationRef`.
+  void detachedFromApplication() {
+    if (_flags & ViewFlags.transplanted != 0) _untrackTransplantedView(this as EmbeddedView<View>);
+  }
+
   /// Synchronously checks this view and its children (Angular's
-  /// `ChangeDetectorRef.detectChanges`, including the rerun loop and, in
-  /// dev mode, the checkNoChanges pass).
+  /// `ChangeDetectorRef.detectChanges`), even if it is detached or not dirty.
   @override
   void detectChanges() {
+    // `refreshView` rather than `dirty`: it is cleared before the refresh.
+    _flags |= ViewFlags.refreshView;
     detectChangesInternal(this, ChangeDetectionMode.global);
-    if (ngDevModeEnabled) checkNoChanges();
   }
 
   @override
@@ -920,7 +943,7 @@ abstract class View implements ViewRef, DestroyRef {
     _checkNoChangesMode = true;
     _exhaustiveCheckNoChanges = exhaustive;
     try {
-      detectChangesInView(ChangeDetectionMode.global);
+      detectChangesInternal(this, ChangeDetectionMode.global);
     } finally {
       _checkNoChangesMode = prev;
       _exhaustiveCheckNoChanges = prevExhaustive;
@@ -964,31 +987,35 @@ abstract class View implements ViewRef, DestroyRef {
   @pragma('dart2js:prefer-inline')
   set container(ViewContainer? value) => _d.container = value;
 
-  /// Destroys the components of this view, then runs the `ngOnDestroy` of
-  /// its directives, in creation order (part of [destroyInternal], after
-  /// the views of its containers are destroyed). The views of AngularDart
-  /// components override it to destroy in AngularDart's order.
+  /// Destroys the views of the components of this view, then runs the
+  /// `ngOnDestroy` of its components and directives, in the order of the
+  /// content and view hooks: those of the content of an element first
+  /// (part of [destroyInternal], after the views of its containers are
+  /// destroyed). The views of AngularDart components override it to destroy in
+  /// AngularDart's order.
   //
-  // TODO(core): Angular destroys the views of all components first, then runs
-  // `ngOnDestroy` in the order of the content and view hooks
-  // (`executeOnDestroys`).
+  // TODO(core): Angular destroys the views of containers and components in
+  // the order of their nodes (`destroyViewTree`), not those of the containers
+  // first, and runs the `ngOnDestroy` of the providers of an element before
+  // those of its content, not after the one of its component.
   void destroyComponentsAndDirectives() {
     final comps = _components;
     if (comps != null) {
       for (final c in comps) {
+        c.hostView.destroyInternal();
+      }
+    }
+    // Every component and directive with an `ngOnDestroy`.
+    final hooks = _d.postOrderHooks;
+    if (hooks != null) {
+      for (final h in hooks) {
+        h.destroy();
+      }
+    }
+    // The renderers and the injectors of the other components.
+    if (comps != null) {
+      for (final c in comps) {
         c.destroy();
-      }
-    }
-    final hostDirs = _d.componentHostDirectives;
-    if (hostDirs != null) {
-      for (final d in hostDirs) {
-        d.destroy();
-      }
-    }
-    final dirs = _directives;
-    if (dirs != null) {
-      for (final d in dirs) {
-        d.destroy();
       }
     }
   }
@@ -997,6 +1024,7 @@ abstract class View implements ViewRef, DestroyRef {
     if (destroyed) return;
     _flags |= ViewFlags.destroyed;
     _flags &= ~ViewFlags.attached;
+    if (_flags & ViewFlags.transplanted != 0) _untrackTransplantedView(this as EmbeddedView<View>);
     final containers = _containers;
     if (containers != null) {
       for (final c in containers) {
@@ -1072,6 +1100,11 @@ final class _ViewData {
   /// Directives (non-component) instantiated on elements of this view.
   List<DirectiveRef<Object?>>? directives;
 
+  /// The views created from the templates of this view that are inserted in
+  /// another component or attached to the application (Angular's
+  /// `LContainer[MOVED_VIEWS]` of containers with transplanted views).
+  List<View>? transplantedViews;
+
   /// The host directives of [components].
   List<DirectiveRef<Object?>>? componentHostDirectives;
 
@@ -1119,7 +1152,7 @@ final class _ViewData {
     for (var i = 0; i < containers.length; i++) {
       final views = containers[i].views;
       for (var j = 0; j < views.length; j++) {
-        views[j].detectChangesInView(mode);
+        views[j].detectChangesInViewIfAttached(mode);
       }
     }
   }
@@ -1131,7 +1164,7 @@ final class _ViewData {
       if (ngDevModeEnabled && profilerEnabled) {
         View._profiledDetectChangesInComponent(components[i], mode);
       } else {
-        components[i].hostView.detectChangesInView(mode);
+        components[i].hostView.detectChangesInViewIfAttached(mode);
       }
     }
   }
@@ -1327,6 +1360,8 @@ void detectChangesInternal(View view, ChangeDetectionMode mode) {
 /// Port of `detectChangesInViewWhileDirty`.
 void detectChangesInViewWhileDirty(View view, ChangeDetectionMode mode) {
   view.detectChangesInView(mode);
+  // The exhaustive checks already traverse all the views.
+  if (ngDevModeEnabled && _checkNoChangesMode && _exhaustiveCheckNoChanges) return;
   var retries = 0;
   while (view._flags & (ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0 ||
       (view._consumer?.dirty ?? false)) {
@@ -1366,29 +1401,35 @@ void _profileHostBindings(Object? instance, void Function() fn) {
   }
 }
 
-/// Bits of the content and view lifecycle hooks of a directive instance.
+/// Bits of the content, view and destroy lifecycle hooks of a directive
+/// instance.
 abstract final class _Hook {
   static const int afterContentInit = 1;
   static const int afterContentChecked = 2;
   static const int afterViewInit = 4;
   static const int afterViewChecked = 8;
+  static const int onDestroy = 16;
   static const int afterContent = afterContentInit | afterContentChecked;
   static const int afterView = afterViewInit | afterViewChecked;
 }
 
-int _contentAndViewHooksOf(Object? i) =>
+int _postOrderHooksOf(Object? i) =>
     (i is AfterContentInit ? _Hook.afterContentInit : 0) |
     (i is AfterContentChecked ? _Hook.afterContentChecked : 0) |
     (i is AfterViewInit ? _Hook.afterViewInit : 0) |
-    (i is AfterViewChecked ? _Hook.afterViewChecked : 0);
+    (i is AfterViewChecked ? _Hook.afterViewChecked : 0) |
+    (i is OnDestroy ? _Hook.onDestroy : 0);
 
-/// The content and view hooks of a component or directive instance.
+/// The content, view and destroy hooks of a component or directive instance.
 mixin PostOrderHooks {
   Object? get instance;
 
-  /// The `ngAfter*` hooks the instance has ([_Hook] bits), tested once:
-  /// they are called on every refresh.
-  late final int _hooks = _contentAndViewHooksOf(instance);
+  /// The `ngAfter*` and `ngOnDestroy` hooks the instance has ([_Hook] bits),
+  /// tested once: most are called on every refresh.
+  late final int _hooks = _postOrderHooksOf(instance);
+
+  /// Runs the `ngOnDestroy` of the instance, once.
+  void destroy();
 
   void afterContentHooks(bool first) {
     if (_hooks & (first ? _Hook.afterContent : _Hook.afterContentChecked) == 0) return;
@@ -1547,6 +1588,7 @@ class DirectiveRef<D> with PostOrderHooks {
     }
   }
 
+  @override
   void destroy() {
     if (_destroyed) return;
     _destroyed = true;
@@ -2438,6 +2480,7 @@ class ComponentRef<C> with PostOrderHooks {
 
   bool _destroyed = false;
 
+  @override
   void destroy() {
     if (_destroyed) return;
     _destroyed = true;
@@ -3067,6 +3110,29 @@ abstract class EmbeddedView<P extends View> extends View {
   Object? get declarationComponent => declaration.declarationComponent;
 }
 
+/// The component (or root) view whose template declares [view] (Angular's
+/// `LView[DECLARATION_COMPONENT_VIEW]`).
+View _componentViewOf(View view) {
+  var v = view;
+  while (v is EmbeddedView<View>) {
+    v = v.declaration;
+  }
+  return v;
+}
+
+/// Port of `trackMovedView`, for the views of other components only.
+void _trackTransplantedView(EmbeddedView<View> view) {
+  if (view._flags & ViewFlags.transplanted != 0) return;
+  view._flags |= ViewFlags.transplanted;
+  (view.declaration._d.transplantedViews ??= []).add(view);
+}
+
+/// Port of `detachMovedView`.
+void _untrackTransplantedView(EmbeddedView<View> view) {
+  view._flags &= ~ViewFlags.transplanted;
+  view.declaration._d.transplantedViews?.remove(view);
+}
+
 /// An embedded view whose template only creates static nodes (elements
 /// with static attributes, text): generated code gives it a creation
 /// function instead of a view class of its own (Angular's template
@@ -3131,6 +3197,10 @@ class ViewContainer {
     final hydrated = hydration != null && hydration.takeHydrated(view);
     view.parentView = hostView;
     view.container = this;
+    // The views of control flow blocks are inserted in their declaration view.
+    if (view is EmbeddedView<View> && !identical(view.declaration, hostView)) {
+      if (!identical(_componentViewOf(view), _componentViewOf(hostView))) _trackTransplantedView(view);
+    }
     if (i == views.length) {
       views.add(view);
     } else {
@@ -3194,6 +3264,7 @@ class ViewContainer {
     final view = views.removeAt(index);
     _removeNodes(view);
     view.container = null;
+    if (view._flags & ViewFlags.transplanted != 0) _untrackTransplantedView(view as EmbeddedView<View>);
     _queriesChanged(view);
     return view;
   }

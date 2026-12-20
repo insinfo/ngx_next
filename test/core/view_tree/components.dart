@@ -30,3 +30,66 @@ class RootVcr {
   @ViewChild('vc', read: ViewContainerRef)
   ViewContainerRef? vc;
 }
+
+/// The `ngOnDestroy` calls of the destroy order specs.
+final List<String> destroyed = [];
+
+@Component(selector: 'destroy-child', template: '')
+class DestroyChild implements OnDestroy {
+  final name = input('');
+
+  @override
+  void ngOnDestroy() => destroyed.add(name());
+}
+
+@Component(
+  selector: 'destroy-parent',
+  imports: [DestroyChild],
+  template: r'<ng-content /><destroy-child [name]="`child of ${name()}`" />',
+)
+class DestroyParent implements OnDestroy {
+  final name = input('');
+
+  @override
+  void ngOnDestroy() => destroyed.add(name());
+}
+
+@Directive(selector: '[destroyDir]')
+class DestroyDir implements OnDestroy {
+  final name = input('', alias: 'destroyDir');
+
+  @override
+  void ngOnDestroy() => destroyed.add(name());
+}
+
+/// No hooks of its own: only its view has some.
+@Component(
+  selector: 'destroy-plain',
+  imports: [DestroyChild],
+  template: '<ng-content /><destroy-child name="child of plain" />',
+)
+class DestroyPlain {}
+
+@Component(
+  selector: 'destroy-order',
+  imports: [DestroyChild, DestroyDir, DestroyParent, DestroyPlain],
+  template: '''
+@if (show() == 1) {
+  <div>
+    <destroy-parent name="parent1" /><destroy-parent name="parent2" />
+  </div>
+}
+@if (show() == 2) {
+  <destroy-parent name="parent1"><destroy-child name="projected1" /></destroy-parent>
+  <destroy-parent name="parent2"><destroy-child name="projected2" /></destroy-parent>
+}
+@if (show() == 3) {
+  <p destroyDir="outer"><i destroyDir="inner"></i><destroy-child name="both" destroyDir="directive" /></p>
+  <destroy-plain><b destroyDir="projected"></b></destroy-plain>
+  <ng-container destroyDir="container"><u destroyDir="inside"></u></ng-container>
+}
+''',
+)
+class DestroyOrder {
+  final show = signal(1);
+}
