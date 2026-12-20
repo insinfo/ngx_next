@@ -392,7 +392,8 @@ LsCodeAction? _convertToSignalInput(
     return null;
   }
 
-  final locations = findLocations(project, MemberTarget(member));
+  final target = MemberTarget(member);
+  final locations = findLocations(project, target);
   final edits = <LsTextEdit>[];
   final declPath = normalizePath(ts.declarationSource(lib, d.classInfo).path);
   final lines = project.lineIndex(declPath);
@@ -425,9 +426,35 @@ LsCodeAction? _convertToSignalInput(
           : LsTextEdit(l.location.path, l.location.range.copyWithStart(l.location.range.end), '()'));
     }
   }
-  // TODO(ngx): reads of the input from other Dart libraries are not
-  // rewritten (no cross-library resolution of `obj.member`).
-  return LsCodeAction('Convert @Input() ${field.name} to signal input', refactorRewriteKind, edits);
+  return LsCodeAction('Convert @Input() ${field.name} to signal input', refactorRewriteKind, edits,
+      otherUsages: _SignalReads(project, target));
+}
+
+/// The reads of an input converted to a signal: `x.name` → `x.name()`.
+class _SignalReads implements LsUsageEdits {
+  _SignalReads(this._project, this._target);
+  final LsProject _project;
+  final MemberTarget _target;
+
+  @override
+  LsPossibleUsages? get possible => possibleUsages(_project, _target);
+
+  @override
+  List<LsTextEdit>? edits(List<LsLocation> usages) {
+    final out = <LsTextEdit>[];
+    for (final LsLocation(:path, :range) in usages) {
+      final text = _project.readText(path) ?? '';
+      final end = _project.lineIndex(path).offsetOf(range.end);
+      if (_isWrittenAt(text, end) || _isPrefixWritten(text, end - _target.name.length)) return null;
+      out.add(LsTextEdit(path, range.copyWithStart(range.end), '()'));
+    }
+    return out;
+  }
+
+  /// Whether `++` or `--` comes before the `x.y.name` whose name is at
+  /// [start].
+  static bool _isPrefixWritten(String src, int start) =>
+      RegExp(r'(\+\+|--)\s*[\w$.?!\s]*\.\s*$').hasMatch(src.substring(start < 200 ? 0 : start - 200, start));
 }
 
 /// The type of the parameter of the [function] named in [lib] (a top-level

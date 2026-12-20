@@ -34,6 +34,12 @@ const vscodeCapabilities = <String, Object?>{
       'contentFormat': ['markdown', 'plaintext'],
     },
     'rename': {'prepareSupport': true},
+    'codeAction': {
+      'dataSupport': true,
+      'resolveSupport': {
+        'properties': ['edit'],
+      },
+    },
     'signatureHelp': {
       'signatureInformation': {
         'parameterInformation': {'labelOffsetSupport': true},

@@ -62,6 +62,7 @@ void main() {
       expect(caps['signatureHelpProvider'], containsPair('triggerCharacters', ['(', ',']));
       expect(caps['codeActionProvider'], {
         'codeActionKinds': ['quickfix', 'refactor'],
+        'resolveProvider': true,
       });
       expect(caps['codeLensProvider'], {'resolveProvider': true});
       final legend = (caps['semanticTokensProvider']! as Map)['legend'] as Map;

@@ -240,6 +240,7 @@ class NgxLanguageServer {
     _request('textDocument/prepareRename', (p) => onPrepareRename(_ctx, p));
     _request('textDocument/rename', (p) => onRename(_ctx, p));
     _request('textDocument/codeAction', (p) => onCodeAction(_ctx, p));
+    _request('codeAction/resolve', (p) => onCodeActionResolve(_ctx, p));
     _request('textDocument/codeLens', (p) => onCodeLens(_ctx, p));
     _request('codeLens/resolve', (p) => onCodeLensResolve(_ctx, p));
     _request('textDocument/foldingRange', (p) => onFoldingRanges(_ctx, p));
@@ -313,7 +314,7 @@ class NgxLanguageServer {
         'typeDefinitionProvider': true,
         'referencesProvider': true,
         'renameProvider': prepareRename ? {'prepareProvider': true} : true,
-        'codeActionProvider': {'codeActionKinds': codeActionKinds},
+        'codeActionProvider': {'codeActionKinds': codeActionKinds, 'resolveProvider': true},
         'codeLensProvider': {'resolveProvider': true},
         'foldingRangeProvider': true,
         'selectionRangeProvider': true,

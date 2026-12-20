@@ -176,13 +176,26 @@ class LsTextEdit {
   String toString() => 'LsTextEdit($path$range, ${newText.replaceAll('\n', r'\n')})';
 }
 
+/// The edits of the usages of a member that only the Dart analyzer knows.
+abstract interface class LsUsageEdits {
+  LsPossibleUsages? get possible;
+
+  /// The edits of the [usages] that are of the member, or null when one of
+  /// them cannot be edited.
+  List<LsTextEdit>? edits(List<LsLocation> usages);
+}
+
 /// A code action. [kind] follows LSP (`quickfix`, `refactor.rewrite`, ...).
 class LsCodeAction {
-  const LsCodeAction(this.title, this.kind, this.edits);
+  const LsCodeAction(this.title, this.kind, this.edits, {this.otherUsages});
 
   final String title;
   final String kind;
   final List<LsTextEdit> edits;
+
+  /// The edits of the Dart code outside of the classes having the member the
+  /// action changes; null for an action that changes none.
+  final LsUsageEdits? otherUsages;
 
   @override
   String toString() => 'LsCodeAction($kind: $title, $edits)';

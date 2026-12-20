@@ -6,6 +6,7 @@ library;
 import 'dart:io';
 
 import 'package:ngx_next/src/language_server/dart_analysis.dart';
+import 'package:ngx_next/src/language_server/json_rpc.dart' show ResponseError;
 import 'package:ngx_next/src/language_server/uri.dart';
 import 'package:ngx_next/src/language_service/api.dart';
 import 'package:ngx_next/src/language_service/language_service.dart';
@@ -22,6 +23,12 @@ import 'package:ngx_next/core.dart';
 @Component(selector: 'my-counter', template: '{{ total }}')
 class Counter {
   int total = 0;
+
+  @Input()
+  String label = '';
+
+  @Input()
+  String written = '';
 }
 
 class Other {
@@ -37,6 +44,11 @@ int sum(List<Counter> counters, Other other, dynamic any) {
   make().total = 1;
   final first = counters.first;
   return first.total + other.total + (any.total as int);
+}
+
+String describe(Counter counter) {
+  counter.written = 'x';
+  return '${counter.label}${make().label.length}';
 }
 """,
 };
@@ -113,6 +125,44 @@ void main() {
 
     await client.shutdownAndExit();
     expect(await client.exitCode, 0);
+  });
+
+  test('the reads of an input converted to a signal are edited once the action is chosen', () async {
+    client = LspTestClient.inMemory(factory: NgxLanguageServiceImpl.new, usesDartSdk: true);
+    await client.initialize(workspaceFolders: [dir.path]);
+    client.didOpen('${dir.path}/lib/counter.dart', text('lib/counter.dart'), languageId: 'dart');
+
+    Future<Map<String, Object?>> action(String needle) async {
+      final (line, character) = position(text('lib/counter.dart'), needle, 0);
+      final at = {'line': line, 'character': character};
+      final actions = await client.request('textDocument/codeAction', {
+        'textDocument': {'uri': pathToUri('${dir.path}/lib/counter.dart')},
+        'range': {'start': at, 'end': at},
+        'context': {'diagnostics': <Object?>[]},
+      }, const Duration(minutes: 1)) as List;
+      return actions.single as Map<String, Object?>;
+    }
+
+    final convert = await action('label =');
+    expect(convert, isNot(contains('edit')));
+    final resolved = await client.request('codeAction/resolve', convert, const Duration(minutes: 3)) as Map;
+    expect(resolved['title'], 'Convert @Input() label to signal input');
+    final changes = ((resolved['edit'] as Map)['documentChanges'] as List).cast<Map<String, Object?>>();
+    expect(changes, hasLength(2));
+    final lines = text('lib/use.dart').split('\n');
+    expect([
+      for (final change in changes)
+        if (((change['textDocument']! as Map)['uri'] as String).endsWith('use.dart'))
+          for (final edit in (change['edits']! as List).cast<Map<String, Object?>>())
+            () {
+              final start = (edit['range']! as Map)['start'] as Map;
+              return '${lines[start['line'] as int].substring(0, start['character'] as int).trim()}${edit['newText']}';
+            }(),
+    ], unorderedEquals([r"return '${counter.label()", r"return '${counter.label}${make().label()"]));
+    expect(client.notifications('window/showMessage'), isEmpty);
+
+    await expectLater(client.request('codeAction/resolve', await action('written ='), const Duration(minutes: 3)),
+        throwsA(isA<ResponseError>().having((e) => e.message, 'message', contains('is written outside'))));
   });
 
   test('it is stopped when it is not used, and started again', () async {

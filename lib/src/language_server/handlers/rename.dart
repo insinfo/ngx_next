@@ -1,8 +1,8 @@
 // textDocument/prepareRename and textDocument/rename.
 import '../../language_service/api.dart';
-import '../../cli/paths.dart' show relativePathWithin;
 import '../json_rpc.dart';
 import '../protocol.dart';
+import 'code_actions.dart' show warnOfUsages;
 import 'utils.dart';
 
 Object? onPrepareRename(HandlerContext ctx, Object? params) {
@@ -30,12 +30,6 @@ Future<Object?> onRename(HandlerContext ctx, Object? params) async {
   final (:confirmed, unknown: others) =
       await ctx.resolveUsages(doc.project, possible, const Duration(seconds: 60));
   edits.addAll([for (final usage in confirmed) LsTextEdit(usage.path, usage.range, newName)]);
-  if (others.isNotEmpty) {
-    const shown = 5;
-    final places = [for (final l in others.take(shown)) '${relativePathWithin(l.path, doc.project.root) ?? l.path}:${l.range.start.line + 1}'];
-    ctx.showWarning('The rename to "$newName" does not cover Dart code that may name the member: '
-        '${places.join(', ')}${others.length > shown ? ' and ${others.length - shown} more' : ''}. '
-        'Check these places.');
-  }
+  warnOfUsages(ctx, doc.project.root, others, 'The rename to "$newName"');
   return ctx.workspaceEditToJson(edits);
 }
