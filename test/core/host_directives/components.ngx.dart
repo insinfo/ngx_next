@@ -1111,6 +1111,7 @@ final class _IoAppView extends ngx.ComponentView<IoApp> {
     _d5 = _i4.directive<IoHostDir>(IoHostDir);
     _d6 = _i4.directive<IoDir>(IoDir);
     _r2 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e3, () => {'ref': _r2});
     _d5.size = 'big';
     listenOutput(_d5.opened, e3, 'opened', ($event) { ctx.log('opened', $event); });
     listenOutput(_d5.closed, e3, 'dirClosed', ($event) { ctx.log('closed', $event); });

@@ -176,8 +176,8 @@ class AsyncAnimationRendererFactory extends Renderer implements OnDestroy {
   @override
   void setValue(Object node, String value) => _platformRenderer.setValue(node, value);
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) =>
-      _platformRenderer.listen(target, eventName, callback);
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      _platformRenderer.listen(target, eventName, callback, options);
   @override
   void Function() listenAnimation(Object target, String eventName, void Function(Object event) callback) =>
       _platformRenderer.listenAnimation(target, eventName, callback);
@@ -294,8 +294,8 @@ class DynamicDelegationRenderer extends Renderer implements TypedAnimationRender
   void setValue(Object node, String value) => _delegate.setValue(node, value);
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) =>
-      _delegate.listen(target, eventName, callback);
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      _delegate.listen(target, eventName, callback, options);
 
   @override
   void Function() listenAnimation(Object target, String eventName, void Function(Object event) callback) {

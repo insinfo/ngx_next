@@ -373,7 +373,8 @@ void main() {
       expect(await t.navigateByUrl('/a'), isTrue);
       expect(t.text, 'simple');
       t.destroy();
-    });
+      // Browsers have view transitions, and the test renders to the server DOM.
+    }, testOn: 'vm');
 
     test('withDebugTracing logs the router events', () async {
       final printed = <String>[];

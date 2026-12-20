@@ -1,4 +1,5 @@
-/// Testing utilities of the router (port of `@angular/router/testing`).
+/// Testing utilities of the router (port of `@angular/router/testing`) and of
+/// the `Location` services (port of `@angular/common/testing`).
 ///
 /// ```dart
 /// TestBed.configureTestingModule(providers: [provideRouter(routes)]);
@@ -8,4 +9,5 @@
 /// ```
 library;
 
+export 'src/common/location/testing/testing.dart';
 export 'src/router/testing/router_testing_harness.dart' show RouterTestingHarness;

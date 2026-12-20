@@ -67,9 +67,42 @@ RouterFeature withInMemoryScrolling([InMemoryScrollingOptions options = const In
       FactoryProvider(ROUTER_SCROLLER, () => RouterScroller(options)),
     ]);
 
-// TODO(router): `withExperimentalPlatformNavigation` needs the
-// `NavigationStateManager` and `NavigationAdapterForLocation` (Navigation
-// API integration), which are not ported.
+/// Uses the browser's Navigation API for the navigations of the router
+/// (Angular's `withExperimentalPlatformNavigation`).
+///
+/// This feature is highly experimental and should not be used in production:
+/// browser support is limited and in development.
+///
+/// * The router also handles the navigations started outside of it: links
+///   without `routerLink` become navigations of the application.
+/// * The browser restores the scroll position and the focus.
+/// * The browser knows about the ongoing navigation, for its loading
+///   indicator, stop button, accessibility announcements and performance
+///   measurements.
+///
+/// It replaces [Location] by an implementation that uses the Navigation API,
+/// so `provideLocationMocks()` cannot be used with it.
+///
+/// @experimental
+RouterFeature withExperimentalPlatformNavigation() {
+  registerPlatformNavigation();
+  return RouterFeature(RouterFeatureKind.experimentalPlatformNavigationFeature, <Object>[
+    const ClassProvider(NavigationStateManager, NavigationStateManager.new),
+    const ExistingProvider(StateManager, NavigationStateManager),
+    const ClassProvider(Location, NavigationAdapterForLocation.new),
+    if (ngDevModeEnabled) provideEnvironmentInitializer(_checkPlatformNavigationLocation),
+  ]);
+}
+
+void _checkPlatformNavigationLocation() {
+  final location = inject<Location>(Location);
+  if (location is NavigationAdapterForLocation) return;
+  final name = '${location.runtimeType}';
+  throw StateError("'withExperimentalPlatformNavigation' provides a 'Location' implementation that ensures navigation "
+      'APIs are consistently used. An instance of $name was found instead.'
+      "${name == 'SpyLocation' ? " 'provideLocationMocks' was likely used. 'withExperimentalPlatformNavigation' does "
+          'not work with it because it overrides the Location implementation.' : ''}");
+}
 
 /// The bootstrap listener of `provideRouter`: starts the initial navigation
 /// (unless blocking or disabled), the preloader and the scroller once the

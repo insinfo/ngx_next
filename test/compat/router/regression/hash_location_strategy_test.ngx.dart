@@ -58,6 +58,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     _d4 = _i3.createDirective(_ngx0.RouterLink, _ngx0.RouterLinkNgDef);
     _dr5 = addDirectiveRef(_d4, e2, _ngx0.RouterLinkNgDef);
     _r1 = r.elementHandle(e2);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'routerLink': _r1});
     _qn8 = e2;
     final e9 = appendElement(nr, host, 'router-outlet');
     _i10 = ngx.NodeInjector(injector, e9, renderer: r, view: this);

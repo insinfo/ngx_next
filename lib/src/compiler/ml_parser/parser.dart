@@ -133,7 +133,10 @@ class _TreeBuilder {
   }
 
   void _consumeCdata(CdataStartToken startToken) {
-    _consumeText(_advance());
+    // The lexer has reported an unterminated section, which has no text.
+    // (Angular throws there.)
+    final text = _advanceIf(TokenType.RAW_TEXT);
+    if (text != null) _consumeText(text);
     _advanceIf(TokenType.CDATA_END);
   }
 
@@ -682,6 +685,14 @@ class _TreeBuilder {
     LetValueToken valueToken;
     LetEndToken endToken;
 
+    if (name.isEmpty) {
+      // Angular accepts it, declaring a variable that cannot be read.
+      errors.add(TreeError.create(
+          name, startToken.sourceSpan, 'Invalid @let declaration. Declaration must have a name.'));
+      _advanceIf(TokenType.LET_VALUE);
+      _advanceIf(TokenType.LET_END);
+      return;
+    }
     if (_peek.type != TokenType.LET_VALUE) {
       errors.add(
         TreeError.create(

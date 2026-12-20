@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'package:ngx_next/server.dart';
+import 'package:ngx_next/src/common/http/body_parser.dart' show HTTP_FETCH_MAX_RESPONSE_SIZE;
 import 'package:test/test.dart';
 
 const _shell = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shell</title></head>'
     '<body><app-root>loading…</app-root></body></html>';
 
+const _platformToken = InjectionToken<Object>('platformToken');
 const _productKey = StateKey<Map<String, Object?>>('product');
 
 class ProductPage implements OnInit {
@@ -76,6 +78,55 @@ void main() {
     expect(html, contains('"@type":"Product"'));
     expect(html, contains('<script id="ng-state" type="application/json">{"product":{"name":"Café & \\u003CCo>"}}</script>'));
     expect(html, isNot(contains('loading…')));
+  });
+
+  test('the application reads the request and sets the response', () async {
+    final response = ResponseInit();
+    final request = Object();
+    final seen = <Object?>[];
+    final html = await renderApplication(
+      productDef,
+      document: _shell,
+      request: request,
+      requestContext: {'user': 1},
+      responseInit: response,
+      platformProviders: [
+        FactoryProvider(_platformToken, () => inject<PlatformState>(PlatformState).getDocument()),
+      ],
+      providers: [
+        FactoryProvider(BEFORE_APP_SERIALIZED, () {
+          final state = inject<PlatformState>(PlatformState);
+          seen.addAll([inject<Object?>(REQUEST), inject<Object?>(REQUEST_CONTEXT)]);
+          inject<ResponseInit?>(RESPONSE_INIT)!
+            ..status = 404
+            ..headers['x-a'] = 'b';
+          expect(inject<Object?>(_platformToken), same(state.getDocument()));
+          return () => seen.add(state.renderToString());
+        }, multi: true),
+      ],
+    );
+    expect(seen.take(2), [same(request), {'user': 1}]);
+    expect(seen[2], contains('<h1>Café &amp; &lt;Co&gt;</h1>'));
+    expect(html, contains('<h1>Café &amp; &lt;Co&gt;</h1>'));
+    expect(response.status, 404);
+    expect(response.headers, {'x-a': 'b'});
+  });
+
+  test('the request tokens are null when not given', () async {
+    final seen = <Object?>[];
+    await renderApplication(productDef, document: _shell, providers: [
+      ...provideServerRendering(maxResponseBodySize: 10),
+      FactoryProvider(BEFORE_APP_SERIALIZED, () {
+        seen.addAll([
+          inject<Object?>(REQUEST),
+          inject<Object?>(REQUEST_CONTEXT),
+          inject<ResponseInit?>(RESPONSE_INIT),
+          inject<int?>(HTTP_FETCH_MAX_RESPONSE_SIZE),
+        ]);
+        return () {};
+      }, multi: true),
+    ]);
+    expect(seen, [null, null, null, 10]);
   });
 
   test('concurrent renders are isolated', () async {

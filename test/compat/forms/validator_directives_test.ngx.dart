@@ -95,6 +95,7 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
     _dr15 = addDirectiveRef(_d14, e9, _ngx8.DefaultValueAccessorNgDef);
     _d16 = _i11.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r2 = _d12;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e9, () => {'dynamicControl': _r2});
     _d12.name = 'dynamic';
     _dr13.recordChange('name', null, 'dynamic');
     final sub21 = _d12.update.listen(outputListener(e9, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
@@ -111,6 +112,7 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
     _dr28 = addDirectiveRef(_d27, e22, _ngx8.DefaultValueAccessorNgDef);
     _d29 = _i24.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r3 = _d25;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e22, () => {'staticControl': _r3});
     _d25.name = 'static';
     _dr26.recordChange('name', null, 'static');
     _d29.required = '';
@@ -255,6 +257,7 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
     _d16 = _i11.directive<_ngx12.PatternValidator>(_ngx12.PatternValidator);
     _dr17 = addDirectiveRef(_d16, e9, _ngx12.PatternValidatorNgDef);
     _r2 = _d12;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e9, () => {'dynamicControl': _r2});
     _d12.name = 'dynamic';
     _dr13.recordChange('name', null, 'dynamic');
     final sub22 = _d12.update.listen(outputListener(e9, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
@@ -272,6 +275,7 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
     _d30 = _i25.directive<_ngx12.PatternValidator>(_ngx12.PatternValidator);
     _dr31 = addDirectiveRef(_d30, e23, _ngx12.PatternValidatorNgDef);
     _r3 = _d26;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e23, () => {'staticControl': _r3});
     _d26.name = 'static';
     _dr27.recordChange('name', null, 'static');
     _d30.pattern = '[A-Za-z]';

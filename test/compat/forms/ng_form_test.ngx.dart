@@ -94,6 +94,7 @@ final class _NgFormTestView extends ngx.ComponentView<NgFormTest> {
     _d6 = _i5.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr7 = addDirectiveRef(_d6, e3, _ngx5.NgFormNgDef);
     _r2 = _d6;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e3, () => {'form': _r2});
     final a10 = nr.createComment('');
     nr.appendChild(e3, a10);
     _i13 = ngx.NodeInjector(_i5, a10, renderer: r, view: this);
@@ -192,6 +193,7 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     _dr15 = addDirectiveRef(_d14, e9, _ngx8.DefaultValueAccessorNgDef);
     _d16 = _i11.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r0 = _d12;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e9, () => {'login': _r0});
     _d16.required = '';
     final e19 = appendElement(nr, e2, 'input');
     _i21 = ngx.NodeInjector(_i4, e19, renderer: r, view: this, providers: _np20);
@@ -203,6 +205,7 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     _d24 = _i21.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
     _dr25 = addDirectiveRef(_d24, e19, _ngx8.DefaultValueAccessorNgDef);
     _r1 = r.elementHandle(e19);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e19, () => {'input': _r1});
     moveHooksToEnd(_dr6);
     declaration._vq1.setDirty();
   }
@@ -304,6 +307,7 @@ final class _OnPushControlTestView extends ngx.ComponentView<OnPushControlTest> 
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     _r0 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'form': _r0});
     final a7 = nr.createComment('');
     nr.appendChild(e2, a7);
     _i10 = ngx.NodeInjector(_i4, a7, renderer: r, view: this);
@@ -316,6 +320,7 @@ final class _OnPushControlTestView extends ngx.ComponentView<OnPushControlTest> 
     _d12;
     final e15 = appendElement(nr, e2, 'button');
     _r1 = r.elementHandle(e15);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e15, () => {'submit': _r1});
     _e16 = e15;
     appendText(nr, e15, ' Submit ');
   }
@@ -435,6 +440,7 @@ final class _OnPushControlGroupTestView extends ngx.ComponentView<OnPushControlG
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     _r0 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'form': _r0});
     final a7 = nr.createComment('');
     nr.appendChild(e2, a7);
     _i10 = ngx.NodeInjector(_i4, a7, renderer: r, view: this);
@@ -447,6 +453,7 @@ final class _OnPushControlGroupTestView extends ngx.ComponentView<OnPushControlG
     _d12;
     final e15 = appendElement(nr, e2, 'button');
     _r1 = r.elementHandle(e15);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e15, () => {'submit': _r1});
     _e16 = e15;
     appendText(nr, e15, ' Submit ');
   }

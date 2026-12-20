@@ -6,6 +6,8 @@ library;
 
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/compat/ngrouter/ngrouter.dart';
+import 'package:ngx_next/src/common/location/platform_location.dart' as core;
+import 'package:ngx_next/src/common/location/browser_platform_location.dart' as core;
 import 'package:ngx_next/testing.dart';
 
 import 'ng_test_bed.dart';
@@ -25,7 +27,12 @@ void main() {
   setUp(() async {
     routerHook = TestRouterHook();
     final testBed = NgTestBed<TestComponent>(ng.TestComponentNgDef,
-        providers: [ValueProvider(RouterHook, routerHook), ...testModule]);
+        providers: [
+          ValueProvider(RouterHook, routerHook),
+          // The history of the browser: TestBed has a fake one.
+          ClassProvider(core.PlatformLocation, core.BrowserPlatformLocation.new),
+          ...testModule,
+        ]);
     testFixture = await testBed.create(beforeComponentCreated: (injector) {
       location = injector.get(Location)..replaceState('/a');
       router = injector.get(Router);

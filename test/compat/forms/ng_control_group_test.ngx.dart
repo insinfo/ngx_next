@@ -79,6 +79,7 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     _d13 = _i12.createDirective(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef);
     _dr14 = addDirectiveRef(_d13, e10, _ngx1.NgControlGroupNgDef);
     _r1 = _d13;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e10, () => {'controlGroup': _r1});
     final e19 = appendElement(nr, e10, 'input');
     _i21 = ngx.NodeInjector(_i12, e19, renderer: r, view: this, providers: _np20);
     addCleanup(_i21.destroy);
@@ -89,6 +90,7 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     _d24 = _i21.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
     _dr25 = addDirectiveRef(_d24, e19, _ngx8.DefaultValueAccessorNgDef);
     _r2 = r.elementHandle(e19);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e19, () => {'input': _r2});
     moveHooksToEnd(_dr14);
     moveHooksToEnd(_dr7);
     _vq0.setDirty();

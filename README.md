@@ -286,6 +286,31 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
   `index.html`, which ngx does not produce.
 - Processed stylesheets are cached like compiled ones: a no-op build processes nothing.
 
+### Proxy and HTTPS in development
+
+`ngx serve --proxy-config proxy.conf.json` forwards requests to back ends, with the JSON configuration of `ng serve`
+(comments and trailing commas are allowed):
+
+```json
+{
+  "/api": {"target": "http://localhost:3000", "changeOrigin": true, "pathRewrite": {"^/api": ""}},
+  "/live/**": {"target": "http://localhost:3000", "ws": true}
+}
+```
+
+Keys are prefixes, globs or (starting with `^`) regular expressions; the first that matches wins. The list form with
+`context` works too. Options: `target`, `changeOrigin`, `secure`, `ws`, `xfwd`, `headers`, `auth`, `pathRewrite`,
+`prependPath`, `ignorePath`, `autoRewrite`, `hostRewrite`, `protocolRewrite`, `cookieDomainRewrite`,
+`cookiePathRewrite` and `proxyTimeout`. JavaScript configuration files are not supported.
+
+`ngx serve --ssl` serves over HTTPS, with `--ssl-cert` and `--ssl-key` or else a self-signed certificate that the
+browser asks to accept (generated in `.dart_tool/ngx/ssl`, valid for 30 days). These options can be in `ngx.json`
+too, also by configuration:
+
+```json
+{"serve": {"port": 4200, "host": "localhost", "open": true, "ssl": true, "proxyConfig": "proxy.conf.json"}}
+```
+
 ### Bootstrap in the browser
 
 ```dart
@@ -307,6 +332,18 @@ Future<String> handle(String url) => renderApplication(
       url: url,
       allowedHosts: ['example.com'],
     );
+```
+
+The application can read the request and set the status and the headers of the response, when the server provides
+them:
+
+```dart
+final response = ResponseInit();
+final html = await renderApplication(AppNgDef, document: indexHtml, url: url, request: request, responseInit: response);
+httpResponse.statusCode = response.status ?? 200;
+
+// In the application (null in the browser):
+inject<ResponseInit?>(RESPONSE_INIT)?.status = 404;
 ```
 
 ### Code splitting with `@defer`
@@ -400,12 +437,15 @@ Done or mostly done:
       `@content` blocks need foreign components, which Angular does not export publicly yet
 - [x] Sanitization
 - [x] Router, with error boundaries (`withErrorBoundaries`, `errorComponent`) and route resources
-      (`withRouterResources`, `resources: (ctx) => {...}`)
+      (`withRouterResources`, `resources: (ctx) => {...}`), and navigation on the browser's Navigation API
+      (`withExperimentalPlatformNavigation`, `PlatformNavigation`)
 - [x] Dev server, language service and VS Code extension, DevTools
 - [x] i18n in templates: `i18n`/`i18n-<attr>`, ICU messages, runtime (`loadTranslations`) and
       compile-time translation (`ngx build --translation fr=messages.fr.xlf`), per-locale builds
 - [x] Testing library (`TestBed`, `ComponentFixture`, `DirectiveFixture`, `DebugElement`, `fakeAsync`,
-      `DeferBlockFixture`, `RouterTestingHarness`, `overrideComponent`, `overrideProvider`)
+      `DeferBlockFixture`, `RouterTestingHarness`, `overrideComponent`, `overrideProvider`, `waitForAsync`)
+- [x] Event manager plugins (`EventManagerPlugin`, `provideEventManagerPlugins`)
+- [x] `Testability` for end-to-end test tools (`provideProtractorTestingSupport`)
 - [x] Platforms (`platformBrowser`, `createPlatform`), environment injectors and initializers, `rxjs-interop` on
       Dart streams (`takeUntilDestroyed`, `outputToStream`, `streamResource`)
 - [x] Angular Elements (`createCustomElement`)
@@ -422,7 +462,7 @@ Done or mostly done:
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
-- [ ] `waitForAsync`, `PlatformNavigation`, critical CSS inlining, and other smaller APIs
+- [ ] Critical CSS inlining, and other smaller APIs
 
 ## Development
 

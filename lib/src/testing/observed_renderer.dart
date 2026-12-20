@@ -21,7 +21,7 @@ abstract interface class ComponentRendererObserver {
   void recordProperty(Object el, String name, Object? value);
 
   /// Adds a listener for a view rendered with [renderer].
-  void Function() listenWith(Renderer renderer, Object target, String eventName, void Function(DomEvent event) callback);
+  void Function() listenWith(Renderer renderer, Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]);
 
   /// The element handle of [element] for a view rendered with [renderer].
   ElementHandle elementHandleWith(Renderer renderer, Object element);
@@ -116,8 +116,8 @@ class ObservedComponentRenderer extends Renderer {
   void setValue(Object node, String value) => inner.setValue(node, value);
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) =>
-      owner.listenWith(inner, target, eventName, callback);
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      owner.listenWith(inner, target, eventName, callback, options);
 
   @override
   void Function() listenAnimation(Object target, String eventName, void Function(Object event) callback) =>

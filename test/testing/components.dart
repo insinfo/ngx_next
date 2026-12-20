@@ -4,6 +4,7 @@
 // `dart run bin/ngx.dart build` into components.ngx.dart.
 import 'dart:async';
 
+import 'package:ngx_next/common.dart' show NgTemplateOutlet;
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/http.dart';
 
@@ -350,3 +351,28 @@ class HttpCmp {
         .listen((body) => user.set((body as Map<String, Object?>)['name'] as String));
   }
 }
+
+/// `DebugElement.references`.
+@Directive(selector: '[named]', exportAs: 'named')
+class NamedDir {
+  final name = input('');
+}
+
+@Component(
+  selector: 'references-cmp',
+  imports: [NamedDir, SimpleChildCmp, NgTemplateOutlet],
+  template: '''
+    <p #plain #alice="named" named [name]="plain.hashCode != 0 ? 'Alice' : ''">x</p>
+    <references-child #child />
+    <ng-container #container named #bob="named">y</ng-container>
+    <ng-template #template let-item><b #inner>{{ item }}</b></ng-template>
+    <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="context" />
+    <i>none</i>
+  ''',
+)
+class ReferencesCmp {
+  final context = {r'$implicit': 1};
+}
+
+@Component(selector: 'references-child', template: 'child')
+class SimpleChildCmp {}

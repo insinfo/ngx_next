@@ -87,14 +87,9 @@ class DebugNode {
           if (l.type == 'dom') DebugEventListener(l.name, l.callback),
       ];
 
-  /// The template reference variables declared on this node.
-  ///
-  /// TODO(testing): references (`#ref`) are compiled to fields of the
-  /// generated views and not recorded for debugging; Angular reads them from
-  /// the LView. Needs dev-mode emission of local refs by the compiler.
-  Map<String, Object?> get references =>
-      throw UnimplementedError('DebugNode.references is not supported yet: the compiler does not record '
-          'template reference variables for debugging.');
+  /// The template reference variables declared on this node (`#ref`), by
+  /// name, with the values they have in the template.
+  Map<String, Object?> get references => discovery.getLocalRefs(nativeNode);
 
   /// The DI tokens of this node (Angular's `providerTokens`): the tokens of
   /// the providers declared by its directives, then the component type and

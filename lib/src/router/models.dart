@@ -371,10 +371,6 @@ class LoadedRouterConfig {
   final EnvironmentInjector? injector;
 }
 
-/// Where scroll and focus are reset after a navigation (Angular's
-/// `NavigationBehaviorOptions.scroll`/`focusReset`).
-enum NavigationResetBehavior { manual, afterTransition }
-
 /// Options that modify the [Router] navigation strategy (Angular's
 /// `NavigationBehaviorOptions`).
 class NavigationBehaviorOptions {

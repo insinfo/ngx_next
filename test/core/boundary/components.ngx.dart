@@ -176,6 +176,7 @@ final class _VcHostView extends ngx.ComponentView<VcHost> {
     addCleanup(_vq0.destroy);
     final a2 = nr.createComment('');
     _r1 = a2;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, a2, () => {'vc': _r1});
     _qn4 = a2;
     nr.appendChild(host, a2);
     _vq0.setDirty();
@@ -231,8 +232,10 @@ final class _TemplateVcHostView extends ngx.ComponentView<TemplateVcHost> {
     nr.appendChild(host, a4);
     _tpl5 = ngx.TemplateRef<Object?>(this, (c) => _TemplateVcHostTemplate0(this, c), elementRef: ngx.ElementRef(a4), injector: injector);
     _r2 = _tpl5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, a4, () => {'tpl': _r2});
     final a6 = nr.createComment('');
     _r3 = a6;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, a6, () => {'vc': _r3});
     _qn8 = a6;
     nr.appendChild(host, a6);
     _vq0.setDirty();
@@ -1007,6 +1010,7 @@ final class _VcrBoundaryHostBoundary0 extends ngx.EmbeddedView<_VcrBoundaryHostV
     final nr = nodeRenderer;
     final a1 = nr.createComment('');
     _r0 = a1;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, a1, () => {'vcr': _r0});
     _qn3 = a1;
     root(a1);
     declaration._vq0.setDirty();
@@ -3129,6 +3133,7 @@ final class _SignalWritingAppView extends ngx.ComponentView<SignalWritingApp> {
     addContainer(_c3 = ngx.BoundaryContainer(this, a2, _bnd4));
     final e5 = appendElement(nr, host, 'div');
     _r1 = r.elementHandle(e5);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e5, () => {'anchor': _r1});
     _qn6 = e5;
     _vq0.setDirty();
   }
@@ -5028,6 +5033,7 @@ final class _ScopedHostBoundary0 extends ngx.EmbeddedView<_ScopedHostView> {
     final e1 = appendElement(nr, null, 'b');
     root(e1);
     _r0 = r.elementHandle(e1);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e1, () => {'main': _r0});
     _t2 = appendText(nr, e1, '');
   }
 

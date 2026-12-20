@@ -103,8 +103,9 @@ abstract class Renderer {
   void setValue(Object node, String value);
 
   /// Listens to [eventName] on [target] (an element, or `'window'`,
-  /// `'document'`, `'body'`). Returns a function that removes the listener.
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback);
+  /// `'document'`, `'body'`), with the given [options]. Returns a function that
+  /// removes the listener.
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]);
 
   /// Listens to the legacy animation event [eventName] (`@trigger.phase`,
   /// `@@id:event` for `AnimationBuilder` players) of [target]. Only the
@@ -216,6 +217,22 @@ abstract class DomEvent {
 
   /// The underlying platform event (a `web.Event` in the browser).
   Object get native;
+}
+
+/// Options of `Renderer.listen`, as those of the DOM's `addEventListener`.
+/// They only have an effect in the browser, except [once].
+class ListenerOptions {
+  const ListenerOptions({this.capture, this.once, this.passive});
+
+  /// Handles the event before it reaches the target.
+  final bool? capture;
+
+  /// Removes the listener after its first event.
+  final bool? once;
+
+  /// The listener does not prevent the default action. Browsers have their own
+  /// default for touch and wheel events.
+  final bool? passive;
 }
 
 abstract class DomEventTarget {

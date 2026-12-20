@@ -18,6 +18,7 @@ import '../di/injector.dart';
 import '../hydration/hooks.dart' show HydrationHooks;
 import '../metadata.dart' show ViewEncapsulation;
 import '../view/view.dart' show ngDevModeEnabled;
+import 'event_manager.dart' show EventManager;
 import 'renderer.dart';
 import 'shared_styles_host.dart';
 
@@ -232,7 +233,15 @@ abstract class DomRendererFactory {
     _nonceResolved = false;
     _nonce = null;
     _sharedStylesHost = null;
+    _eventManager = _get<EventManager>(EventManager);
   }
+
+  EventManager? _eventManager;
+
+  /// Adds the listener with the event plugin that supports [eventName]; null
+  /// if there is none.
+  void Function()? listenWithPlugin(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      _eventManager?.pluginFor(eventName)?.addEventListener(target, eventName, callback, options);
 
   T? _get<T>(Object token) => _injector?.get<T?>(token, optional: true);
 

@@ -120,7 +120,7 @@ class _ClickRenderer extends ServerRenderer {
   final listeners = <void Function(DomEvent)>[];
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) {
     final bound = bindEventListenerToZone(callback);
     listeners.add(bound);
     return () => listeners.remove(bound);

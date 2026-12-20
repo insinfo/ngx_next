@@ -255,7 +255,9 @@ class DomRenderer extends Renderer {
   ElementHandle elementHandle(Object element) => BrowserElementHandle(element as web.Element);
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) {
+    final removeFromPlugin = _factory.listenWithPlugin(target, eventName, callback, options);
+    if (removeFromPlugin != null) return removeFromPlugin;
     final web.EventTarget t = target is String
         ? switch (target) {
             'window' => web.window,
@@ -270,9 +272,11 @@ class DomRenderer extends Renderer {
     final key = parseKeyEventName(eventName);
     // The closures are built by separate functions so that they capture
     // final parameters only (no shared context object per listener).
-    return key == null
-        ? _addListener(t, eventName, _eventListener(zoned))
-        : _addListener(t, key.domEventName, _keyEventListener(zoned, key.fullKey));
+    final jsListener = key == null ? _eventListener(zoned) : _keyEventListener(zoned, key.fullKey);
+    final domEvent = key?.domEventName ?? eventName;
+    return options == null
+        ? _addListener(t, domEvent, jsListener)
+        : _addListenerWithOptions(t, domEvent, jsListener, options);
   }
 
   static JSFunction _eventListener(void Function(DomEvent event) callback) =>
@@ -287,6 +291,18 @@ class DomRenderer extends Renderer {
     if (_isWasm) return _addWasmListener(target as _WasmEventTarget, _WasmStrings.of(domEvent), listener);
     target.addEventListener(domEvent, listener);
     return () => target.removeEventListener(domEvent, listener);
+  }
+
+  static void Function() _addListenerWithOptions(
+      web.EventTarget target, String domEvent, JSFunction listener, ListenerOptions options) {
+    // Only the options that are set: the default of `passive` depends on the
+    // event.
+    final jsOptions = web.AddEventListenerOptions();
+    if (options.capture case final capture?) jsOptions.capture = capture;
+    if (options.once case final once?) jsOptions.once = once;
+    if (options.passive case final passive?) jsOptions.passive = passive;
+    target.addEventListener(domEvent, listener, jsOptions);
+    return () => target.removeEventListener(domEvent, listener, jsOptions);
   }
 
   static void Function() _addWasmListener(_WasmEventTarget target, JSString domEvent, JSFunction listener) {

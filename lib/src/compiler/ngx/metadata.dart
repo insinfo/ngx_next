@@ -3,6 +3,7 @@
 // injectable handlers (and ng-analyze's analyzer/directive.rs, component.rs,
 // input_output.rs, host_binding.rs, queries.rs) for Dart sources.
 import '../dart_scanner/dart_scanner.dart';
+import '../directive_matching.dart';
 import 'compat_dialect.dart';
 import 'program.dart';
 
@@ -932,6 +933,15 @@ class MetadataExtractor {
     // AngularDart's `<template>` is `<ng-template>` (see
     // `angular_dart_dialect.dart`): so are the element names of selectors.
     if (m.isCompat) m.selector = m.selector?.replaceAllMapped(_templateElementSelector, (x) => '${x[1]}ng-template');
+    if (m.selector case final selector? when selector.isNotEmpty) {
+      try {
+        CssSelector.parse(selector);
+      } on StateError catch (e) {
+        meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Invalid selector "$selector" of ${c.name}: ${e.message}',
+            code: 'NG2009'));
+        m.selector = null;
+      }
+    }
     // Without a selector the directive only applies as a host directive, or
     // is a base class.
     if (m.selector == '' && !m.isComponent) {

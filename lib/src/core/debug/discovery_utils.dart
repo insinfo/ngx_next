@@ -90,6 +90,10 @@ List<Object> getDirectives(Object node) {
 /// Returns the host element of a component or directive instance.
 Object? getHostElement(Object componentOrDirective) => debugInjectorOfInstance(componentOrDirective)?.element;
 
+/// Returns the template reference variables (`#ref`) declared on [node], by
+/// name.
+Map<String, Object?> getLocalRefs(Object node) => debugContextOf(node)?.references?.call() ?? const {};
+
 /// Returns the template listeners registered on [element], sorted by name.
 List<DebugListener> getListeners(Object element) {
   final listeners = debugContextOf(element)?.listeners;

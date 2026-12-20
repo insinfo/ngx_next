@@ -83,6 +83,10 @@ class ServerRenderer extends Renderer {
   @override
   void attachApplication(Injector injector) => _factory.attach(injector);
 
+  /// See [DomRendererFactory.listenWithPlugin] (used by the test renderer).
+  void Function()? listenWithPlugin(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      _factory.listenWithPlugin(target, eventName, callback, options);
+
   @override
   StyleDom get styleDom => _factory.dom;
 
@@ -216,7 +220,7 @@ class ServerRenderer extends Renderer {
   }
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) => _noop;
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) => _noop;
 
   @override
   ElementHandle elementHandle(Object element) => ServerElementHandle(element as SElement, this);

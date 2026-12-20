@@ -134,7 +134,7 @@ class FakeRenderer extends Renderer {
   @override
   void removeClass(Object el, String name) => (el as FakeElement).classes.remove(name);
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) {
     final list = (target as FakeElement).listeners.putIfAbsent(eventName, () => []);
     list.add(callback);
     return () => list.remove(callback);

@@ -146,6 +146,36 @@ void main() {
   });
 
   group('listen', () {
+    test('listener options', () {
+      final parent = r.createElement('div');
+      final child = r.createElement('button');
+      r.appendChild(root, parent);
+      r.appendChild(parent, child);
+      final log = <String>[];
+      final offs = [
+        r.listen(child, 'click', (_) => log.add('child')),
+        r.listen(parent, 'click', (_) => log.add('capture'), const ListenerOptions(capture: true)),
+        r.listen(parent, 'click', (_) => log.add('once'), const ListenerOptions(once: true)),
+        r.listen(parent, 'click', (e) {
+          e.preventDefault();
+          log.add('passive ${e.defaultPrevented}');
+        }, const ListenerOptions(passive: true)),
+      ];
+      void click() =>
+          (child as web.Element).dispatchEvent(web.Event('click', web.EventInit(bubbles: true, cancelable: true)));
+      click();
+      expect(log, ['capture', 'child', 'once', 'passive false']);
+      log.clear();
+      click();
+      expect(log, ['capture', 'child', 'passive false']);
+      log.clear();
+      for (final off in offs) {
+        off();
+      }
+      click();
+      expect(log, isEmpty);
+    });
+
     test('event listener and teardown', () {
       final e = r.createElement('button') as web.HTMLElement;
       r.appendChild(root, e);

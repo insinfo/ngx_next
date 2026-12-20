@@ -75,6 +75,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     appendText(nr, e2, 'Mock URL: ');
     final e3 = appendElementWithAttributes(nr, e1, 'input', const ['id', 'url-bar']);
     _r0 = r.elementHandle(e3);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e3, () => {'urlBar': _r0});
     _e4 = e3;
     final e7 = appendElementWithAttributes(nr, e1, 'button', const ['type', 'submit']);
     appendText(nr, e7, 'Update');

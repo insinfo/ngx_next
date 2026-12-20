@@ -219,6 +219,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _d7 = _i6.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr8 = addDirectiveRef(_d7, e4, _ngx5.NgFormNgDef);
     _r2 = _d7;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e4, () => {'f': _r2});
     final sub9 = _d7.ngSubmit.listen(outputListener(e4, 'ngSubmit', ($event) { ctx.save(_r2); }));
     addCleanup(() { sub9.cancel(); });
     final e10 = appendElementWithAttributes(nr, e4, 'input', const ['ngControl', 'name', 'id', 'name', 'name', 'name', 'required', '']);
@@ -269,6 +270,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _d46 = _i39.directive<AppNumberValueAccessor>(AppNumberValueAccessor);
     _dr47 = addDirectiveRef(_d46, e37, AppNumberValueAccessorNgDef);
     _r3 = _d40;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e37, () => {'age': _r3});
     _d40.name = 'age';
     _dr41.recordChange('name', null, 'age');
     final sub52 = _d40.update.listen(outputListener(e37, 'ngModelChange', ($event) { if (!ngx.twoWaySet(ctx.person.age, $event)) { ctx.person.age = ngx.typedValue($event); } }));
@@ -652,6 +654,7 @@ final class _StandaloneNgModelComponentView extends ngx.ComponentView<Standalone
     _d7 = _i4.directive<_ngx8.DefaultValueAccessor>(_ngx8.DefaultValueAccessor);
     _dr8 = addDirectiveRef(_d7, e2, _ngx8.DefaultValueAccessorNgDef);
     _r1 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'model': _r1});
     final sub11 = _d5.update.listen(outputListener(e2, 'ngModelChange', ($event) { ctx.filter = ngx.typedValue($event); }));
     addCleanup(() { sub11.cancel(); });
     final sub12 = _d5.update.listen(outputListener(e2, 'ngModelChange', ($event) { ctx.filterChanged($event); }));

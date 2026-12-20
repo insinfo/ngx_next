@@ -26,6 +26,9 @@ final class DebugElementContext {
   /// Template listeners registered on the node.
   List<DebugListener>? listeners;
 
+  /// Reads the template reference variables declared on the node.
+  Map<String, Object?> Function()? references;
+
   // Markers computed lazily by [refreshDebugMarkers]; valid when their epoch
   // equals the current marker epoch.
   ComponentRef<Object?>? _projectedInto;
@@ -154,6 +157,11 @@ void debugRecordListener(View view, Object target, String name, Function callbac
   final ctx = _contextFor(_adapterOf(view.renderer), target);
   (ctx.listeners ??= <DebugListener>[]).add(DebugListener(name, target, callback, type: type));
 }
+
+/// Records the template reference variables declared on [node] (called by
+/// generated code). They are read when asked for.
+void debugRecordReferences(View view, Object node, Map<String, Object?> Function() read) =>
+    _contextFor(_adapterOf(view.renderer), node).references = read;
 
 /// The component ref of a component instance.
 ComponentRef<Object?>? debugComponentRefOf(Object instance) =>

@@ -299,6 +299,7 @@ final class _RootVcrIf0 extends ngx.EmbeddedView<_RootVcrView> {
     final nr = nodeRenderer;
     final a1 = nr.createComment('');
     _r0 = a1;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, a1, () => {'vc': _r0});
     _qn3 = a1;
     root(a1);
     final e4 = appendElement(nr, null, 'p');

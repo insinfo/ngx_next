@@ -48,11 +48,12 @@
 ///   that Angular distinguishes by `undefined` use named defaults.
 library;
 
-export 'src/common/location/location.dart';
+export 'src/common/location/location.dart' hide LocationUrlChangeListeners;
 export 'src/common/location/location_strategy.dart';
 export 'src/common/location/platform_location.dart';
 export 'src/common/location/server_platform_location.dart' show ServerPlatformLocation, defaultServerOrigin;
 export 'src/common/location/viewport_scroller.dart';
+export 'src/common/navigation/platform_navigation.dart' hide navigationUnset, registerPlatformNavigation;
 export 'src/router/router_library.dart'
     hide
         AbortController,
@@ -68,6 +69,7 @@ export 'src/router/router_library.dart'
         HistoryStateManager,
         NavigationCancelingError,
         NavigationDeferredHandle,
+        NavigationStateManager,
         NavigationTransition,
         NavigationTransitions,
         OutletInjector,

@@ -143,7 +143,7 @@ CssSelector createCssSelectorFromNode(t.Node node) {
   cssSelector.setElement(elementNameNoNs);
 
   attributes.forEach((name, value) {
-    final nameNoNs = splitNsName(name).$2;
+    final nameNoNs = splitNsName(name, false).$2;
 
     cssSelector.addAttribute(nameNoNs, value);
     if (name.toLowerCase() == 'class') {

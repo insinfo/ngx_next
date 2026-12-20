@@ -78,6 +78,7 @@ final class _NgModelTestView extends ngx.ComponentView<NgModelTest> {
     _dr13 = addDirectiveRef(_d12, e7, _ngx8.DefaultValueAccessorNgDef);
     _d14 = _i9.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r1 = _d10;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e7, () => {'login': _r1});
     _d14.required = '';
     final sub17 = _d10.update.listen(outputListener(e7, 'ngModelChange', ($event) { ctx.loginValue = ngx.typedValue($event); }));
     addCleanup(() { sub17.cancel(); });
@@ -216,6 +217,7 @@ final class _NgModelWithNgDisabledTestComponentView extends ngx.ComponentView<Ng
     _d5 = _cmp4.injector.directive<_ngx3.NgModel>(_ngx3.NgModel);
     _dr6 = addDirectiveRef(_d5, e2, _ngx3.NgModelNgDef);
     _r1 = _cmp4.instance;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'editor': _r1});
     final sub11 = _d5.update.listen(outputListener(e2, 'ngModelChange', ($event) { ctx.value = ngx.typedValue($event); }));
     addCleanup(() { sub11.cancel(); });
     _cmp4.renderView();

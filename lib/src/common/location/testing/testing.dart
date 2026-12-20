@@ -6,6 +6,7 @@ import '../location_strategy.dart';
 import 'mock_location_strategy.dart';
 import 'spy_location.dart';
 
+export '../../navigation/testing/fake_navigation.dart';
 export 'mock_location_strategy.dart';
 export 'mock_platform_location.dart';
 export 'spy_location.dart';

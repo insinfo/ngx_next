@@ -11,7 +11,8 @@
 library;
 
 export 'src/common/common.dart';
-export 'src/common/location/location.dart';
+export 'src/common/location/location.dart' hide LocationUrlChangeListeners;
 export 'src/common/location/location_strategy.dart';
 export 'src/common/location/platform_location.dart';
 export 'src/common/location/viewport_scroller.dart';
+export 'src/common/navigation/platform_navigation.dart' hide navigationUnset, registerPlatformNavigation;

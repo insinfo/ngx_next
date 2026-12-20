@@ -765,7 +765,8 @@ void main() {
       expect(component.refresh(), true);
       await harness.fixture.whenStable();
       expect(text(), 'User #2.3|User #2.3|User #2.3');
-    });
+      // Reads the server DOM.
+    }, testOn: 'vm');
 
     test('get the blocking resources in the errorComponent', () async {
       await configure([

@@ -233,6 +233,7 @@ final class _LazyUserView extends ngx.ComponentView<LazyUser> {
     final e4 = appendElement(nr, host, 'lazy-block');
     _cmp5 = createChildComponent(LazyBlockNgDef, e4, injector);
     _r2 = _cmp5.instance;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e4, () => {'block': _r2});
     final s6 = <Object>[];
     final a7 = nr.createComment('');
     s6.add(a7);
@@ -254,6 +255,7 @@ final class _LazyUserView extends ngx.ComponentView<LazyUser> {
     final e20 = appendElement(nr, host, 'lazy-template');
     _cmp21 = createChildComponent(LazyTemplateNgDef, e20, injector);
     _r3 = _cmp21.instance;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e20, () => {'tpl': _r3});
     final s22 = <Object>[];
     final a23 = nr.createComment('');
     s22.add(a23);

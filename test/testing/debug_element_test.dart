@@ -1,9 +1,11 @@
 // DebugElement / By / event dispatch (the parts of Angular's
-// debug_node_spec.ts that do not need `references` or overrides), and
+// debug_node_spec.ts that do not need overrides), and
 // TestBed with `http_testing`. Runs on the server renderer in the VM and on
 // the DOM renderer in the browser.
+import 'package:ngx_next/core.dart';
 import 'package:ngx_next/http.dart';
 import 'package:ngx_next/http_testing.dart';
+import 'package:ngx_next/src/core/render/renderer.dart' show ElementHandle;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
@@ -29,6 +31,21 @@ void main() {
       expect(host.componentInstance, same(fixture.componentInstance));
       expect(host.parent, isNotNull);
       expect(TestBed.createComponent(DebugCmpNgDef, inferTagName: true).debugElement.name, 'debug-cmp');
+    });
+
+    test('lists the template references of a node', () {
+      final fixture = TestBed.createComponent(ReferencesCmpNgDef)..detectChanges();
+      final root = fixture.debugElement;
+      final p = root.query(By.css('p'))!;
+      expect(p.references.keys, ['plain', 'alice']);
+      expect((p.references['alice']! as NamedDir).name(), 'Alice');
+      expect((p.references['plain']! as ElementHandle).textContent, 'x');
+      expect(root.query(By.css('references-child'))!.references['child'], isA<SimpleChildCmp>());
+      expect(root.query(By.css('b'))!.references.keys, ['inner']);
+      expect(root.query(By.css('i'))!.references, isEmpty);
+      final anchors = root.queryAllNodes((node) => node.references.isNotEmpty && node is! DebugElement);
+      expect([for (final node in anchors) ...node.references.keys], unorderedEquals(['container', 'bob', 'template']));
+      expect([for (final node in anchors) node.references['template']].nonNulls.single, isA<TemplateRef<Object?>>());
     });
 
     test('queries by css with combinators', () {

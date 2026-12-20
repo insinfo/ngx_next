@@ -73,21 +73,23 @@ class TestServerRenderer extends ServerRenderer implements TestComponentRenderer
 
   // The server renderer ignores listeners: all of them are kept here.
   @override
-  void Function() listenWith(Renderer renderer, Object target, String eventName, void Function(DomEvent event) callback) =>
-      listen(target, eventName, callback);
+  void Function() listenWith(Renderer renderer, Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      listen(target, eventName, callback, options);
 
   @override
   ElementHandle elementHandleWith(Renderer renderer, Object element) => elementHandle(element);
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) {
+    final removeFromPlugin = listenWithPlugin(target, eventName, callback, options);
+    if (removeFromPlugin != null) return removeFromPlugin;
     // As in the browser renderer (and zone.js' addEventListener): the
     // listener runs in the zone that registered it, as an event task of the
     // NgZone.
     callback = bindEventListenerToZone(callback);
     final key = parseKeyEventName(eventName);
     final String domEvent;
-    final _Listener listener;
+    _Listener listener;
     if (key != null) {
       domEvent = key.domEventName;
       listener = (e) {
@@ -103,8 +105,16 @@ class TestServerRenderer extends ServerRenderer implements TestComponentRenderer
     } else {
       byType = _listeners[target] ??= {};
     }
+    void remove() => byType[domEvent]?.remove(listener);
+    if (options?.once ?? false) {
+      final inner = listener;
+      listener = (e) {
+        remove();
+        inner(e);
+      };
+    }
     (byType[domEvent] ??= []).add(listener);
-    return () => byType[domEvent]?.remove(listener);
+    return remove;
   }
 
   @override

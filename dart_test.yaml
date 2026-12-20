@@ -32,7 +32,12 @@ presets:
       - test/core/event_dispatch/dispatcher_test.dart
       - test/core/event_dispatch/event_dispatcher_test.dart
       - test/core/event_dispatch/eventcontract_test.dart
+      - test/core/event_manager/event_manager_test.dart
       - test/core/i18n/icu/icu_test.dart
       - test/core/sanitization/browser_sanitization_test.dart
+      - test/core/testability
       - test/elements/elements_browser_test.dart
       - test/platform/browser/dom_renderer_browser_test.dart
+      - test/router/platform_navigation
+      - test/testing/debug_element_test.dart
+      - test/testing/wait_for_async_test.dart

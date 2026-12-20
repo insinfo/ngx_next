@@ -80,6 +80,7 @@ final class _NgFormControlTestView extends ngx.ComponentView<NgFormControlTest> 
     _d15 = _i10.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r1 = _d11;
     _r2 = r.elementHandle(e8);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e8, () => {'login': _r1, 'input': _r2});
     _d15.required = '';
     moveHooksToEnd(_dr7);
     _vq0.setDirty();

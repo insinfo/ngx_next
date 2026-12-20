@@ -102,7 +102,8 @@ export 'src/core/resource/resource.dart'
         resource;
 export 'src/core/render/dom_renderer_factory.dart'
     show REMOVE_STYLES_ON_COMPONENT_DESTROY, CSS_VAR_NAMESPACE, provideCssVarNamespacing, CssVarNamespacer;
-export 'src/core/render/renderer.dart' show Renderer, RendererType, RendererStyleFlags, DomEvent, DomEventTarget;
+export 'src/core/render/event_manager.dart';
+export 'src/core/render/renderer.dart' show Renderer, RendererType, RendererStyleFlags, DomEvent, DomEventTarget, ListenerOptions;
 export 'src/core/platform.dart'
     show
         PLATFORM_INITIALIZER,
@@ -115,7 +116,9 @@ export 'src/core/platform.dart'
         providePlatformInitializer;
 export 'src/core/rxjs_interop.dart';
 export 'src/core/signals/signals.dart';
+export 'src/core/platform_tokens.dart' show REQUEST, REQUEST_CONTEXT, RESPONSE_INIT, ResponseInit;
 export 'src/core/stability_debug.dart' show provideStabilityDebugging;
+export 'src/core/testability.dart' show GetTestability, TESTABILITY_GETTER, Testability, TestabilityRegistry;
 export 'src/core/tracing.dart' show TRACING_SERVICE, TracingAction, TracingService, TracingSnapshot;
 export 'src/core/transfer_state.dart';
 export 'src/core/view/change_detection_scheduler.dart' show PendingTasks, ChangeDetectionScheduler;

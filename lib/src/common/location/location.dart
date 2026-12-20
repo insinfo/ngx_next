@@ -91,14 +91,14 @@ class Location implements OnDestroy {
   /// pushes a new item onto the platform's history (`pushState`).
   void go(String path, [String query = '', Object? state]) {
     _locationStrategy.pushState(state, '', path, query);
-    _notifyUrlChangeListeners(prepareExternalUrl(path + util.normalizeQueryParams(query)), state);
+    notifyUrlChangeListeners(prepareExternalUrl(path + util.normalizeQueryParams(query)), state);
   }
 
   /// Changes the browser's URL and replaces the top item on the platform's
   /// history stack (`replaceState`).
   void replaceState(String path, [String query = '', Object? state]) {
     _locationStrategy.replaceState(state, '', path, query);
-    _notifyUrlChangeListeners(prepareExternalUrl(path + util.normalizeQueryParams(query)), state);
+    notifyUrlChangeListeners(prepareExternalUrl(path + util.normalizeQueryParams(query)), state);
   }
 
   /// Navigates forward in the platform's history.
@@ -115,21 +115,15 @@ class Location implements OnDestroy {
   /// Angular framework that are not detectable through "popstate" or
   /// "hashchange" events. Returns a function that unregisters the listener.
   void Function() onUrlChange(void Function(String url, Object? state) fn) {
-    _urlChangeListeners.add(fn);
-    _urlChangeSubscription ??= subscribe((v) => _notifyUrlChangeListeners(v.url, v.state));
+    final remove = addUrlChangeListener(fn);
+    _urlChangeSubscription ??= subscribe((v) => notifyUrlChangeListeners(v.url, v.state));
     return () {
-      _urlChangeListeners.remove(fn);
+      remove();
       if (_urlChangeListeners.isEmpty) {
         _urlChangeSubscription?.cancel();
         _urlChangeSubscription = null;
       }
     };
-  }
-
-  void _notifyUrlChangeListeners(String? url, Object? state) {
-    for (final fn in List.of(_urlChangeListeners)) {
-      fn(url ?? '', state);
-    }
   }
 
   /// Subscribes to the platform's `popState` events.
@@ -151,6 +145,23 @@ class Location implements OnDestroy {
 
   /// Removes a trailing slash from a URL string if needed.
   static String stripTrailingSlash(String url) => util.stripTrailingSlash(url);
+}
+
+/// The URL change listeners of [Location], for its Navigation API
+/// implementation.
+extension LocationUrlChangeListeners on Location {
+  /// Adds a listener of [notifyUrlChangeListeners].
+  void Function() addUrlChangeListener(void Function(String url, Object? state) fn) {
+    _urlChangeListeners.add(fn);
+    return () => _urlChangeListeners.remove(fn);
+  }
+
+  /// Calls the listeners of [onUrlChange].
+  void notifyUrlChangeListeners(String? url, Object? state) {
+    for (final fn in List.of(_urlChangeListeners)) {
+      fn(url ?? '', state);
+    }
+  }
 }
 
 String _stripBasePath(String basePath, String url) {

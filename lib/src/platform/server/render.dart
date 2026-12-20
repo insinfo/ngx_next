@@ -3,9 +3,11 @@
 // isHostAllowed) and transfer_state.ts (serializeTransferStateFactory).
 import 'dart:async';
 
+import '../../common/http/body_parser.dart' show HTTP_FETCH_MAX_RESPONSE_SIZE;
 import '../../common/http/server/server_http.dart' show serverHttpProviders;
 import '../../core/application_ref.dart';
 import '../../core/di/injector.dart';
+import '../../core/platform_tokens.dart';
 import '../../core/hydration/annotate.dart' show annotateForHydration, EventTypesToReplay;
 import '../../core/hydration/interfaces.dart' show ssrContentIntegrityMarker;
 import '../../core/hydration/tokens.dart'
@@ -20,6 +22,7 @@ import '../../common/location/injectables.dart' show ensureLocationInjectables;
 import '../../seo/meta.dart';
 import 'dom.dart';
 import 'html_document.dart';
+import 'platform_state.dart';
 import 'server_dom_adapter.dart';
 import 'server_renderer.dart';
 import 'inert_html.dart' show provideServerSanitization;
@@ -46,6 +49,11 @@ class HostNotAllowedError extends Error {
 ///
 /// The page is serialized once the application is stable: no pending
 /// tasks (HTTP requests, `PendingTasks.run`, scheduled ticks).
+///
+/// The application can inject [request] (`REQUEST`), [requestContext]
+/// (`REQUEST_CONTEXT`) and [responseInit] (`RESPONSE_INIT`), whose status and
+/// headers are for the server to apply. [platformProviders] are added to the
+/// platform, which every render has its own.
 Future<String> renderApplication<C>(
   ComponentDef<C> root, {
   required String document,
@@ -55,12 +63,22 @@ Future<String> renderApplication<C>(
   String serverContext = 'ssr',
   Map<String, String> requestHeaders = const {},
   Duration? stabilityTimeout,
+  Object? request,
+  Object? requestContext,
+  ResponseInit? responseInit,
+  List<Object> platformProviders = const [],
 }) async {
   validateAllowedHosts(url, allowedHosts);
   final doc = parseDocument(document);
   final app = await bootstrapServerApplication(
     doc,
     url: url,
+    platformProviders: [
+      if (request != null) ValueProvider(REQUEST, request),
+      if (requestContext != null) ValueProvider(REQUEST_CONTEXT, requestContext),
+      if (responseInit != null) ValueProvider(RESPONSE_INIT, responseInit),
+      ...platformProviders,
+    ],
     providers: [
       ValueProvider(SERVER_CONTEXT, serverContext),
       ValueProvider(REQUEST_HEADERS, requestHeaders),
@@ -85,6 +103,7 @@ Future<ApplicationRef> bootstrapServerApplication(
   SDocument doc, {
   String url = '/',
   List<Object> providers = const [],
+  List<Object> platformProviders = const [],
   void Function(ApplicationRef app)? onInitialized,
 }) {
   // `providedIn` defaults of the location services (Location,
@@ -96,7 +115,7 @@ Future<ApplicationRef> bootstrapServerApplication(
     platformId: 'server',
     onInitialized: onInitialized,
     document: doc,
-    platformProviders: serverPlatformInjectorProviders(doc, url: url),
+    platformProviders: [...serverPlatformInjectorProviders(doc, url: url), ...platformProviders],
     providers: [
       ...serverPlatformProviders(doc, renderer),
       ...providers,
@@ -109,11 +128,21 @@ Future<ApplicationRef> bootstrapServerApplication(
   );
 }
 
+/// Options of the server rendering of an application. Server rendering needs
+/// no providers: [renderApplication] and [bootstrapServerApplication] add
+/// them.
+///
+/// [maxResponseBodySize] is the largest body, in bytes, that `HttpClient`
+/// accepts on the server (default: 1 MiB).
+List<Object> provideServerRendering({int? maxResponseBodySize}) =>
+    [if (maxResponseBodySize != null) ValueProvider(HTTP_FETCH_MAX_RESPONSE_SIZE, maxResponseBodySize)];
+
 /// The providers of the platform injector of a server application rendering
 /// into [doc]: every render has its own platform.
 List<Object> serverPlatformInjectorProviders(SDocument doc, {String url = '/'}) => [
       ValueProvider(DomAdapter, ServerDomAdapter(doc, url: Uri.parse(url))),
       ValueProvider(INITIAL_URL, url),
+      ValueProvider(PlatformState, PlatformState(doc)),
     ];
 
 /// The providers of a server application rendering into

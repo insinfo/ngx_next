@@ -12,6 +12,7 @@
 // there is no `overrideTemplate`.
 import 'dart:async';
 
+import '../common/location/testing/mock_platform_location.dart' show provideFakePlatformNavigation;
 import '../core/application_ref.dart';
 import '../core/defer/defer.dart' show DEFER_BLOCK_CONFIG, DeferBlockBehavior, DeferBlockConfig;
 import '../core/di/chained_injector.dart';
@@ -522,6 +523,9 @@ class TestBedImpl {
       platformProviders: platform.platformProviders(renderer),
       providers: [
         ...platform.providers(renderer),
+        // As Angular's testing modules, unlike the AngularDart test beds, which
+        // use the same platforms with the history of the browser.
+        ...provideFakePlatformNavigation(),
         ValueProvider(TestComponentRenderer, renderer),
         ValueProvider(DEFER_BLOCK_CONFIG, DeferBlockConfig(behavior: _instanceDeferBlockBehavior)),
         FactoryProvider(TestBedApplicationErrorHandler,

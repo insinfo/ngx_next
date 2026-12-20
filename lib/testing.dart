@@ -35,3 +35,4 @@ export 'src/testing/server_test_platform.dart' show ServerTestPlatform, platform
 export 'src/testing/test_bed.dart';
 export 'src/testing/test_bed_common.dart';
 export 'src/testing/test_platform.dart';
+export 'src/testing/wait_for_async.dart';

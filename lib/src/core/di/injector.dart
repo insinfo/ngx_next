@@ -14,13 +14,16 @@ import '../view/view.dart' show ngDevModeEnabled;
 
 /// A DI token that is not a class, e.g. `const apiUrl = InjectionToken<String>('apiUrl')`.
 class InjectionToken<T> {
-  const InjectionToken(this.description, {this.factory});
+  const InjectionToken(this.description, {this.factory, this.providedIn = 'root'});
 
   final String description;
 
-  /// When set, the token is provided in the root injector using this factory
-  /// (equivalent to Angular's `{providedIn: 'root', factory}`).
+  /// When set, the token is provided in the injector of [providedIn] using
+  /// this factory (equivalent to Angular's `{providedIn: 'root', factory}`).
   final T Function()? factory;
+
+  /// `'root'`, `'platform'` or `'any'`. Only used with a [factory].
+  final String providedIn;
 
   @override
   String toString() => 'InjectionToken $description';
@@ -363,7 +366,9 @@ class EnvironmentInjector extends Injector implements DestroyRef {
   }
 
   bool _injectableInThisScope(Object token) {
-    if (token is InjectionToken && token.factory != null) return scopes.contains('root');
+    if (token is InjectionToken && token.factory != null) {
+      return token.providedIn == 'any' || scopes.contains(token.providedIn);
+    }
     final def = injectableRegistry[token];
     if (def == null) return false;
     return def.providedIn == 'any' || scopes.contains(def.providedIn);

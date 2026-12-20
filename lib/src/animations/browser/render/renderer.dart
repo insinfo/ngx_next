@@ -140,8 +140,8 @@ class BaseAnimationRenderer extends Renderer implements TypedAnimationRenderer {
   void setValue(Object node, String value) => delegate.setValue(node, value);
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) =>
-      delegate.listen(target, eventName, callback);
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      delegate.listen(target, eventName, callback, options);
 
   @override
   void Function() listenAnimation(Object target, String eventName, void Function(Object event) callback) =>

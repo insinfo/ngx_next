@@ -1,8 +1,11 @@
 // Port of angular/packages/common/testing/src/mock_platform_location.ts
-// (MockPlatformLocation).
+// and navigation/provide_fake_platform_navigation.ts.
 import 'dart:convert';
 
 import '../../../core/di/injector.dart';
+import '../../navigation/platform_navigation.dart';
+import '../../navigation/testing/fake_navigation.dart';
+import '../../../platform/server/tokens.dart' show INITIAL_URL;
 import '../platform_location.dart';
 import '../subject.dart';
 import '../url_parts.dart';
@@ -179,3 +182,83 @@ class MockPlatformLocation extends PlatformLocation {
     }
   }
 }
+
+/// A [PlatformLocation] on a [FakeNavigation] (Angular's
+/// `ɵFakeNavigationPlatformLocation`).
+class FakeNavigationPlatformLocation extends PlatformLocation {
+  FakeNavigationPlatformLocation() : _navigation = _injectFakeNavigation();
+
+  final FakeNavigation _navigation;
+  final MockPlatformLocationConfig? _config =
+      inject<MockPlatformLocationConfig?>(MOCK_PLATFORM_LOCATION_CONFIG, optional: true);
+
+  static FakeNavigation _injectFakeNavigation() {
+    final navigation = inject<PlatformNavigation>(PlatformNavigation);
+    if (navigation is FakeNavigation) return navigation;
+    throw StateError('FakeNavigationPlatformLocation cannot be used without FakeNavigation. Use '
+        '`provideFakePlatformNavigation` to have all these services provided together.');
+  }
+
+  UrlParts get _url => parseUrlParts(_navigation.currentEntry.url);
+
+  @override
+  String getBaseHrefFromDOM() => _config?.appBaseHref ?? '';
+
+  @override
+  void Function() onPopState(LocationChangeListener fn) => _navigation.onPopState(fn);
+
+  @override
+  void Function() onHashChange(LocationChangeListener fn) => _navigation.onHashChange(fn);
+
+  @override
+  String get href => _navigation.currentEntry.url;
+  @override
+  String get protocol => _url.protocol;
+  @override
+  String get hostname => _url.hostname;
+  @override
+  String get port => _url.port;
+  @override
+  String get pathname => _url.pathname;
+  @override
+  String get search => _url.search;
+  @override
+  String get hash => _url.hash;
+
+  @override
+  void pushState(Object? state, String title, String url) => _navigation.pushState(state, title, url);
+
+  @override
+  void replaceState(Object? state, String title, String url) => _navigation.replaceState(state, title, url);
+
+  @override
+  void forward() => _navigation.forward().ignore();
+
+  @override
+  void back() => _navigation.back().ignore();
+
+  @override
+  void historyGo([int relativePosition = 0]) => _navigation.go(relativePosition);
+
+  @override
+  Object? getState() => _navigation.currentEntry.getHistoryState();
+}
+
+final InjectionToken<FakeNavigation> _fakeNavigation = InjectionToken<FakeNavigation>('fakeNavigation', factory: () {
+  final config = inject<MockPlatformLocationConfig?>(MOCK_PLATFORM_LOCATION_CONFIG, optional: true);
+  final startUrl = config?.startUrl ?? inject<String?>(INITIAL_URL, optional: true) ?? '/';
+  return FakeNavigation(parseUrlParts(startUrl, base: parseUrlParts('http://_empty_/')).href)
+    ..setSynchronousTraversalsForTesting(true);
+});
+
+/// Provides a [FakeNavigation], a [PlatformLocation] that uses it and the
+/// support of precommit handlers (Angular's `ɵprovideFakePlatformNavigation`).
+/// `TestBed` provides it by default.
+///
+/// The start URL comes from [MOCK_PLATFORM_LOCATION_CONFIG], or else from
+/// `INITIAL_URL`.
+List<Object> provideFakePlatformNavigation() => <Object>[
+      FactoryProvider(PlatformNavigation, () => inject<FakeNavigation>(_fakeNavigation)),
+      const ClassProvider(PlatformLocation, FakeNavigationPlatformLocation.new),
+      const ValueProvider(PRECOMMIT_HANDLER_SUPPORTED, true),
+    ];

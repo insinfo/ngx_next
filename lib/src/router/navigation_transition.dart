@@ -26,12 +26,13 @@ class Navigation {
     this.targetBrowserUrl,
     this.targetRouterState,
     required this.trigger,
-    required this.extras,
+    required NavigationExtras extras,
     this.previousNavigation,
     required void Function() abort,
     required this.routesRecognizeHandler,
     required this.beforeActivateHandler,
-  }) : _abort = abort;
+  })  : _extras = extras,
+        _abort = abort;
 
   /// The unique identifier of the current navigation.
   final int id;
@@ -57,7 +58,8 @@ class Navigation {
   final NavigationTrigger trigger;
 
   /// Options that controlled the strategy used for this navigation.
-  final NavigationExtras extras;
+  NavigationExtras get extras => _extras;
+  NavigationExtras _extras;
 
   /// The previously successful navigation (its own previousNavigation is
   /// null).

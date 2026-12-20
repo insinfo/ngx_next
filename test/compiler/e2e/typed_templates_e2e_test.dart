@@ -179,7 +179,7 @@ class ClickRenderer extends ServerRenderer {
   final listeners = <(Object, String, void Function(DomEvent))>[];
 
   @override
-  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback) {
+  void Function() listen(Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) {
     final entry = (target, eventName, callback);
     listeners.add(entry);
     return () => listeners.remove(entry);

@@ -83,6 +83,7 @@ final class _NgControlNameTestView extends ngx.ComponentView<NgControlNameTest> 
     _d17 = _i12.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _r1 = _d13;
     _r2 = r.elementHandle(e10);
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e10, () => {'login': _r1, 'input': _r2});
     _d17.required = '';
     final sub24 = _d13.update.listen(outputListener(e10, 'ngModelChange', ($event) { ctx.loginValue = ngx.typedValue($event); }));
     addCleanup(() { sub24.cancel(); });

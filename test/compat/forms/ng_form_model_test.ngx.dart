@@ -108,6 +108,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     _d8 = _i7.createDirective(_ngx4.NgFormModel, _ngx4.NgFormModelNgDef);
     _dr9 = addDirectiveRef(_d8, e5, _ngx4.NgFormModelNgDef);
     _r3 = _d8;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e5, () => {'form': _r3});
     final a12 = nr.createComment('');
     nr.appendChild(e5, a12);
     _i15 = ngx.NodeInjector(_i7, a12, renderer: r, view: this);
@@ -127,6 +128,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     _dr24 = addDirectiveRef(_d23, e20, _ngx1.NgControlGroupNgDef);
     _d25 = _i22.directive<MatchingPasswordsValidator>(MatchingPasswordsValidator);
     _r4 = _d23;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e20, () => {'passwords': _r4});
     moveHooksToEnd(_dr9);
     _tpl13.queries = [_vq1];
     _vq0.setDirty();
@@ -215,6 +217,7 @@ final class _NgFormModelTestTemplate0 extends ngx.TemplateView<_NgFormModelTestV
     _d9 = _i4.directive<_ngx12.RequiredValidator>(_ngx12.RequiredValidator);
     _d10 = _i4.directive<DummyControlValueAccessor>(DummyControlValueAccessor);
     _r0 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'login': _r0});
     _d9.required = '';
     declaration._vq1.setDirty();
   }

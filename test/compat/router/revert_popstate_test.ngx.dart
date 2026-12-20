@@ -9,6 +9,8 @@ import 'package:ngx_next/runtime.dart' as ngx;
 import 'revert_popstate_test.dart';
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/compat/ngrouter/ngrouter.dart';
+import 'package:ngx_next/src/common/location/platform_location.dart' as core;
+import 'package:ngx_next/src/common/location/browser_platform_location.dart' as core;
 import 'package:ngx_next/testing.dart';
 import 'ng_test_bed.dart';
 import 'package:ngx_next/src/compat/core/component_factory.dart';
@@ -72,7 +74,7 @@ const TestComponentNgDef = ngx.ComponentDef<TestComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestComponent$debugInfo : null,
 );
-const _TestComponent$debugInfo = ngx.ClassDebugInfo(className: 'TestComponent', filePath: 'test/compat/router/revert_popstate_test.dart', lineNumber: 90, properties: _TestComponent$debugProps);
+const _TestComponent$debugInfo = ngx.ClassDebugInfo(className: 'TestComponent', filePath: 'test/compat/router/revert_popstate_test.dart', lineNumber: 97, properties: _TestComponent$debugProps);
 List<ngx.DebugProperty> _TestComponent$debugProps() {
   return [
     ngx.DebugProperty('routes', (o) => (o as TestComponent).routes),
@@ -102,7 +104,7 @@ const RouteComponentNgDef = ngx.ComponentDef<RouteComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RouteComponent$debugInfo : null,
 );
-const _RouteComponent$debugInfo = ngx.ClassDebugInfo(className: 'RouteComponent', filePath: 'test/compat/router/revert_popstate_test.dart', lineNumber: 111, properties: _RouteComponent$debugProps);
+const _RouteComponent$debugInfo = ngx.ClassDebugInfo(className: 'RouteComponent', filePath: 'test/compat/router/revert_popstate_test.dart', lineNumber: 118, properties: _RouteComponent$debugProps);
 List<ngx.DebugProperty> _RouteComponent$debugProps() {
   return [
   ];

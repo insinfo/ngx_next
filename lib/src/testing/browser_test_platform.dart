@@ -66,8 +66,8 @@ class TestDomRenderer extends DomRenderer implements TestComponentRenderer, Comp
   void recordProperty(Object el, String name, Object? value) => (_properties[el] ??= <String, Object?>{})[name] = value;
 
   @override
-  void Function() listenWith(Renderer renderer, Object target, String eventName, void Function(DomEvent event) callback) =>
-      renderer.listen(target, eventName, callback);
+  void Function() listenWith(Renderer renderer, Object target, String eventName, void Function(DomEvent event) callback, [ListenerOptions? options]) =>
+      renderer.listen(target, eventName, callback, options);
 
   @override
   ElementHandle elementHandleWith(Renderer renderer, Object element) => renderer.elementHandle(element);

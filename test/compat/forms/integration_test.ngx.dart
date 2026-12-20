@@ -1802,6 +1802,7 @@ final class _MyInputTestView extends ngx.ComponentView<MyInputTest> {
     _d12 = _cmp11.injector.directive<_ngx0.NgControlName>(_ngx0.NgControlName);
     _dr13 = addDirectiveRef(_d12, e9, _ngx0.NgControlNameNgDef);
     _r1 = _cmp11.instance;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e9, () => {'input': _r1});
     _d12.name = 'name';
     _dr13.recordChange('name', null, 'name');
     _cmp11.renderView();
@@ -2309,6 +2310,7 @@ final class _TemplateFormTestView extends ngx.ComponentView<TemplateFormTest> {
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     _r1 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'myForm': _r1});
     final e7 = appendElementWithAttributes(nr, e2, 'div', const ['ngControlGroup', 'user']);
     _i9 = ngx.NodeInjector(_i4, e7, renderer: r, view: this, providers: _np8)..attributes = const {'ngControlGroup': 'user'};
     addCleanup(_i9.destroy);
@@ -2452,11 +2454,13 @@ final class _NgNoFormTestView extends ngx.ComponentView<NgNoFormTest> {
     final e9 = appendElement(nr, e4, 'ng-form-child');
     _cmp10 = createChildComponent(NoNgFormChildNgDef, e9, _i6);
     _r2 = _cmp10.instance;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e9, () => {'hasForm': _r2});
     _cmp10.renderView();
     final e11 = appendElementWithAttributes(nr, host, 'form', const ['ngNoForm', '']);
     final e12 = appendElement(nr, e11, 'ng-form-child');
     _cmp13 = createChildComponent(NoNgFormChildNgDef, e12, injector);
     _r3 = _cmp13.instance;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e12, () => {'noForm': _r3});
     _cmp13.renderView();
     _vq0.setDirty();
     _vq1.setDirty();
@@ -2555,6 +2559,7 @@ final class _RemoveControlsTestView extends ngx.ComponentView<RemoveControlsTest
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     _r1 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'myForm': _r1});
     final a7 = nr.createComment('');
     nr.appendChild(e2, a7);
     _i10 = ngx.NodeInjector(_i4, a7, renderer: r, view: this);
@@ -2682,6 +2687,7 @@ final class _RemoveControlGroupTestView extends ngx.ComponentView<RemoveControlG
     _d5 = _i4.createDirective(_ngx5.NgForm, _ngx5.NgFormNgDef);
     _dr6 = addDirectiveRef(_d5, e2, _ngx5.NgFormNgDef);
     _r1 = _d5;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e2, () => {'myForm': _r1});
     final a7 = nr.createComment('');
     nr.appendChild(e2, a7);
     _i10 = ngx.NodeInjector(_i4, a7, renderer: r, view: this);
@@ -3342,6 +3348,7 @@ final class _NgModelValidityTestView extends ngx.ComponentView<NgModelValidityTe
     _d9 = _i8.createDirective(_ngx1.NgControlGroup, _ngx1.NgControlGroupNgDef);
     _dr10 = addDirectiveRef(_d9, e6, _ngx1.NgControlGroupNgDef);
     _r0 = _d9;
+    if (ngx.ngDevModeEnabled) ngx.debugRecordReferences(this, e6, () => {'x': _r0});
     _d9.name = 'x';
     _dr10.recordChange('name', null, 'x');
     final e11 = appendElementWithAttributes(nr, e6, 'input', const ['type', 'text', 'ngControl', 'test']);
