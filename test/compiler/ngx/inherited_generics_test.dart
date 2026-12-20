@@ -23,7 +23,7 @@ void main() {
 import 'package:ngx_next/core.dart';
 
 @Injectable(providedIn: 'root')
-class Service {
+class Api {
   final name = 'service';
 }
 
@@ -52,7 +52,7 @@ abstract class Middle<S> extends Injected<int, S> {
 abstract class Named {
   Named(Missing other) : service = null, missing = other;
   Named.named(this.service, this.missing);
-  final Service? service;
+  final Api? service;
   final Missing? missing;
 }
 
@@ -81,11 +81,11 @@ abstract class Redeclared {
         'lib/app.dart': r'''
 import 'package:ngx_next/core.dart';
 import 'base.dart';
-import 'types.dart' show Service;
+import 'types.dart' show Api;
 import 'types.dart' as t show Box;
 
 @Component(selector: 'injected-cmp', template: '{{ service.name }} {{ missing }}')
-class InjectedCmp extends Middle<Service> {
+class InjectedCmp extends Middle<Api> {
   InjectedCmp(super.service, {super.missing});
 }
 

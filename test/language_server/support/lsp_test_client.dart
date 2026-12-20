@@ -227,18 +227,15 @@ class LspTestClient {
     notify('exit');
   }
 
-  /// Closes the server's input; a server process gets a few seconds to exit
-  /// on its own before it is killed.
+  /// Closes the server's input and waits for the server to stop; a server
+  /// process gets a few seconds to exit on its own before it is killed.
   Future<void> close() async {
     _inputClosed = true;
     await _closeInput?.call();
-    final p = process;
-    if (p != null) {
-      await exitCode.timeout(const Duration(seconds: 10), onTimeout: () {
-        p.kill();
-        return -1;
-      });
-    }
+    await exitCode.timeout(const Duration(seconds: 10), onTimeout: () {
+      process?.kill();
+      return -1;
+    });
     await _subscription.cancel();
   }
 }

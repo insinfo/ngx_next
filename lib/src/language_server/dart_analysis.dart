@@ -233,7 +233,10 @@ class DartAnalysisServer implements DartDefinitions {
     if (connection != null) {
       unawaited(connection.sendRequest('shutdown').then((_) => connection.sendNotification('exit')).catchError((_) {}));
     }
-    await process.exitCode.timeout(const Duration(seconds: 2), onTimeout: () {
+    // On Windows, killing `dart` leaves the process it runs the server in: the
+    // server gets the time to stop by itself.
+    await process.exitCode.timeout(const Duration(seconds: 5), onTimeout: () {
+      process.stdin.close().ignore();
       process.kill(ProcessSignal.sigkill);
       return process.exitCode;
     });

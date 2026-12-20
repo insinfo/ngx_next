@@ -27,7 +27,7 @@ int twice(Object? v) => int.parse('$v') * 2;
 int thrice(Object? v) => int.parse('$v') * 3;
 
 @Injectable(providedIn: 'root')
-class Service {
+class Api {
   final name = 'service';
 }
 
@@ -61,9 +61,9 @@ mixin Queries {
 
 @Directive(selector: '[base]')
 class Base {
-  Base(this.service, [util.Service? other]) : same = identical(service, other);
+  Base(this.service, [util.Api? other]) : same = identical(service, other);
 
-  final Service service;
+  final Api service;
   final bool same;
 
   @Input('a', false, twice)

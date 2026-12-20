@@ -1,6 +1,7 @@
 // textDocument/codeAction and codeAction/resolve.
 import '../../cli/paths.dart' show relativePathWithin;
 import '../../language_service/api.dart';
+import '../dart_analysis.dart' show realPath;
 import '../json_rpc.dart';
 import '../protocol.dart';
 import 'utils.dart';
@@ -80,8 +81,11 @@ Future<Object?> onCodeActionResolve(HandlerContext ctx, Object? params) async {
 void warnOfUsages(HandlerContext ctx, String root, List<LsLocation> usages, String change) {
   if (usages.isEmpty) return;
   const shown = 5;
+  // The same directory may be spelled in several ways (symbolic links, the
+  // short names of Windows).
+  final realRoot = realPath(root);
   final places = [
-    for (final l in usages.take(shown)) '${relativePathWithin(l.path, root) ?? l.path}:${l.range.start.line + 1}',
+    for (final l in usages.take(shown)) '${relativePathWithin(realPath(l.path), realRoot) ?? l.path}:${l.range.start.line + 1}',
   ];
   ctx.showWarning('$change does not cover Dart code that may name the member: '
       '${places.join(', ')}${usages.length > shown ? ' and ${usages.length - shown} more' : ''}. '
