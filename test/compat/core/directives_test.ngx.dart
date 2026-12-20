@@ -17,11 +17,9 @@ import 'package:ngx_next/src/common/directives/ng_for_of.ngx.dart' as _ngx1;
 import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx2;
 import 'package:ngx_next/src/compat/core/directives.ngx.dart' as _ngx3;
 import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx4;
-import 'package:ngx_next/src/common/directives/ng_switch.ngx.dart' as _ngx5;
-import 'package:ngx_next/src/common/pipes/async_pipe.ngx.dart' as _ngx6;
-import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx7;
-import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx8;
-import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx9;
+import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx5;
+import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx6;
+import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx7;
 import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;
 export 'directives_test.dart';
 
@@ -29,36 +27,32 @@ final class _SwitchCompView extends ngx.ComponentView<SwitchComp> with ngxc.View
   _SwitchCompView(super.ref);
 
   late final ngx.NodeInjector _i1;
-  late final _ngx5.NgSwitch _d2;
+  late final _ngx3.NgSwitch _d2;
   Object? _b3;
   late final ngx.TemplateRef<Object?> _tpl6;
   late final ngx.NodeInjector _i7;
   late final ngx.ViewContainer _vc8;
   late final _ngx3.NgSwitchWhen _d9;
-  late final ngx.DirectiveRef<_ngx3.NgSwitchWhen> _dr10;
-  Object? _b11;
-  late final ngx.TemplateRef<Object?> _tpl14;
-  late final ngx.NodeInjector _i15;
-  late final ngx.ViewContainer _vc16;
-  late final _ngx3.NgSwitchWhen _d17;
-  late final ngx.DirectiveRef<_ngx3.NgSwitchWhen> _dr18;
-  Object? _b19;
-  late final ngx.TemplateRef<Object?> _tpl22;
-  late final ngx.NodeInjector _i23;
-  late final ngx.ViewContainer _vc24;
-  late final _ngx3.NgSwitchWhen _d25;
-  late final ngx.DirectiveRef<_ngx3.NgSwitchWhen> _dr26;
-  Object? _b27;
-  late final ngx.TemplateRef<Object?> _tpl30;
-  late final ngx.NodeInjector _i31;
-  late final ngx.ViewContainer _vc32;
-  late final _ngx3.NgSwitchWhen _d33;
-  late final ngx.DirectiveRef<_ngx3.NgSwitchWhen> _dr34;
-  Object? _b35;
-  late final ngx.TemplateRef<Object?> _tpl38;
-  late final ngx.NodeInjector _i39;
-  late final ngx.ViewContainer _vc40;
-  late final _ngx5.NgSwitchDefault _d41;
+  Object? _b10;
+  late final ngx.TemplateRef<Object?> _tpl13;
+  late final ngx.NodeInjector _i14;
+  late final ngx.ViewContainer _vc15;
+  late final _ngx3.NgSwitchWhen _d16;
+  Object? _b17;
+  late final ngx.TemplateRef<Object?> _tpl20;
+  late final ngx.NodeInjector _i21;
+  late final ngx.ViewContainer _vc22;
+  late final _ngx3.NgSwitchWhen _d23;
+  Object? _b24;
+  late final ngx.TemplateRef<Object?> _tpl27;
+  late final ngx.NodeInjector _i28;
+  late final ngx.ViewContainer _vc29;
+  late final _ngx3.NgSwitchWhen _d30;
+  Object? _b31;
+  late final ngx.TemplateRef<Object?> _tpl34;
+  late final ngx.NodeInjector _i35;
+  late final ngx.ViewContainer _vc36;
+  late final _ngx3.NgSwitchDefault _d37;
 
   @override
   void createView() {
@@ -67,7 +61,7 @@ final class _SwitchCompView extends ngx.ComponentView<SwitchComp> with ngxc.View
     final host = hostElement;
     final e0 = appendElement(nr, host, 'ul');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _d2 = _i1.createDirective(_ngx5.NgSwitch, _ngx5.NgSwitchNgDef);
+    _d2 = _i1.createDirective(_ngx3.NgSwitch, _ngx3.NgSwitchNgDef);
     final a5 = nr.createComment('');
     nr.appendChild(e0, a5);
     _i7 = ngx.NodeInjector(_i1, a5, renderer: r, view: this);
@@ -77,60 +71,42 @@ final class _SwitchCompView extends ngx.ComponentView<SwitchComp> with ngxc.View
     _i7.templateRef = _tpl6;
     _tpl6.declarationContainer = _i7.viewContainer;
     _d9 = _i7.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
-    addDirective(_dr10 = ngx.DirectiveRef(_d9, a5, this));
-    final a13 = nr.createComment('');
-    nr.appendChild(e0, a13);
-    _i15 = ngx.NodeInjector(_i1, a13, renderer: r, view: this);
-    addContainer(_vc16 = ngx.ViewContainer(this, a13));
-    _i15.viewContainer = _vc16;
-    _tpl14 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate1(this, c), elementRef: ngx.ElementRef(a13), injector: _i15);
-    _i15.templateRef = _tpl14;
-    _tpl14.declarationContainer = _i15.viewContainer;
-    _d17 = _i15.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
-    addDirective(_dr18 = ngx.DirectiveRef(_d17, a13, this));
-    final a21 = nr.createComment('');
-    nr.appendChild(e0, a21);
-    _i23 = ngx.NodeInjector(_i1, a21, renderer: r, view: this)..attributes = const {'ngSwitchCase': 'c'};
-    addContainer(_vc24 = ngx.ViewContainer(this, a21));
-    _i23.viewContainer = _vc24;
-    _tpl22 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate2(this, c), elementRef: ngx.ElementRef(a21), injector: _i23);
-    _i23.templateRef = _tpl22;
-    _tpl22.declarationContainer = _i23.viewContainer;
-    _d25 = _i23.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
-    addDirective(_dr26 = ngx.DirectiveRef(_d25, a21, this));
-    final a29 = nr.createComment('');
-    nr.appendChild(e0, a29);
-    _i31 = ngx.NodeInjector(_i1, a29, renderer: r, view: this);
-    addContainer(_vc32 = ngx.ViewContainer(this, a29));
-    _i31.viewContainer = _vc32;
-    _tpl30 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate3(this, c), elementRef: ngx.ElementRef(a29), injector: _i31);
-    _i31.templateRef = _tpl30;
-    _tpl30.declarationContainer = _i31.viewContainer;
-    _d33 = _i31.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
-    addDirective(_dr34 = ngx.DirectiveRef(_d33, a29, this));
-    final a37 = nr.createComment('');
-    nr.appendChild(e0, a37);
-    _i39 = ngx.NodeInjector(_i1, a37, renderer: r, view: this)..attributes = const {'ngSwitchDefault': ''};
-    addContainer(_vc40 = ngx.ViewContainer(this, a37));
-    _i39.viewContainer = _vc40;
-    _tpl38 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate4(this, c), elementRef: ngx.ElementRef(a37), injector: _i39);
-    _i39.templateRef = _tpl38;
-    _tpl38.declarationContainer = _i39.viewContainer;
-    _d41 = _i39.createDirective(_ngx5.NgSwitchDefault, _ngx5.NgSwitchDefaultNgDef);
-    _ngxCreated = true;
-  }
-  bool _ngxCreated = false;
-
-  @override
-  void destroyComponentsAndDirectives() {
-    if (_ngxCreated) {
-      destroyContainers();
-      _dr10.destroy();
-      _dr18.destroy();
-      _dr26.destroy();
-      _dr34.destroy();
-    }
-    super.destroyComponentsAndDirectives();
+    final a12 = nr.createComment('');
+    nr.appendChild(e0, a12);
+    _i14 = ngx.NodeInjector(_i1, a12, renderer: r, view: this);
+    addContainer(_vc15 = ngx.ViewContainer(this, a12));
+    _i14.viewContainer = _vc15;
+    _tpl13 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate1(this, c), elementRef: ngx.ElementRef(a12), injector: _i14);
+    _i14.templateRef = _tpl13;
+    _tpl13.declarationContainer = _i14.viewContainer;
+    _d16 = _i14.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
+    final a19 = nr.createComment('');
+    nr.appendChild(e0, a19);
+    _i21 = ngx.NodeInjector(_i1, a19, renderer: r, view: this)..attributes = const {'ngSwitchCase': 'c'};
+    addContainer(_vc22 = ngx.ViewContainer(this, a19));
+    _i21.viewContainer = _vc22;
+    _tpl20 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate2(this, c), elementRef: ngx.ElementRef(a19), injector: _i21);
+    _i21.templateRef = _tpl20;
+    _tpl20.declarationContainer = _i21.viewContainer;
+    _d23 = _i21.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
+    final a26 = nr.createComment('');
+    nr.appendChild(e0, a26);
+    _i28 = ngx.NodeInjector(_i1, a26, renderer: r, view: this);
+    addContainer(_vc29 = ngx.ViewContainer(this, a26));
+    _i28.viewContainer = _vc29;
+    _tpl27 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate3(this, c), elementRef: ngx.ElementRef(a26), injector: _i28);
+    _i28.templateRef = _tpl27;
+    _tpl27.declarationContainer = _i28.viewContainer;
+    _d30 = _i28.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
+    final a33 = nr.createComment('');
+    nr.appendChild(e0, a33);
+    _i35 = ngx.NodeInjector(_i1, a33, renderer: r, view: this)..attributes = const {'ngSwitchDefault': ''};
+    addContainer(_vc36 = ngx.ViewContainer(this, a33));
+    _i35.viewContainer = _vc36;
+    _tpl34 = ngx.TemplateRef<Object?>(this, (c) => _SwitchCompTemplate4(this, c), elementRef: ngx.ElementRef(a33), injector: _i35);
+    _i35.templateRef = _tpl34;
+    _tpl34.declarationContainer = _i35.viewContainer;
+    _d37 = _i35.createDirective(_ngx3.NgSwitchDefault, _ngx3.NgSwitchDefaultNgDef);
   }
 
   @override
@@ -147,54 +123,46 @@ final class _SwitchCompView extends ngx.ComponentView<SwitchComp> with ngxc.View
       }
       _b3 = v4;
     }
-    final v12 = 'a';
-    if (ngxc.bindingUpdated(_b11, v12)) {
-      final cv12 = ngx.setActiveConsumer(null);
+    final v11 = 'a';
+    if (ngxc.bindingUpdated(_b10, v11)) {
+      final cv11 = ngx.setActiveConsumer(null);
       try {
-        _dr10.recordChange('ngSwitchCase', _b11, v12);
-        _d9.ngSwitchCase = v12;
+        _d9.ngSwitchCase = v11;
       } finally {
-        ngx.setActiveConsumer(cv12);
+        ngx.setActiveConsumer(cv11);
       }
-      _b11 = v12;
+      _b10 = v11;
     }
-    _dr10.ngDoCheckHooks();
-    final v20 = 'b';
-    if (ngxc.bindingUpdated(_b19, v20)) {
-      final cv20 = ngx.setActiveConsumer(null);
+    final v18 = 'b';
+    if (ngxc.bindingUpdated(_b17, v18)) {
+      final cv18 = ngx.setActiveConsumer(null);
       try {
-        _dr18.recordChange('ngSwitchWhen', _b19, v20);
-        _d17.ngSwitchWhen = v20;
+        _d16.ngSwitchWhen = v18;
       } finally {
-        ngx.setActiveConsumer(cv20);
+        ngx.setActiveConsumer(cv18);
       }
-      _b19 = v20;
+      _b17 = v18;
     }
-    _dr18.ngDoCheckHooks();
-    final v28 = 'c';
-    if (ngxc.bindingUpdated(_b27, v28)) {
-      final cv28 = ngx.setActiveConsumer(null);
+    final v25 = 'c';
+    if (ngxc.bindingUpdated(_b24, v25)) {
+      final cv25 = ngx.setActiveConsumer(null);
       try {
-        _dr26.recordChange('ngSwitchCase', _b27, v28);
-        _d25.ngSwitchCase = v28;
+        _d23.ngSwitchCase = v25;
       } finally {
-        ngx.setActiveConsumer(cv28);
+        ngx.setActiveConsumer(cv25);
       }
-      _b27 = v28;
+      _b24 = v25;
     }
-    _dr26.ngDoCheckHooks();
-    final v36 = ctx.own;
-    if (ngxc.bindingUpdated(_b35, v36)) {
-      final cv36 = ngx.setActiveConsumer(null);
+    final v32 = ctx.own;
+    if (ngxc.bindingUpdated(_b31, v32)) {
+      final cv32 = ngx.setActiveConsumer(null);
       try {
-        _dr34.recordChange('ngSwitchWhen', _b35, v36);
-        _d33.ngSwitchWhen = v36;
+        _d30.ngSwitchWhen = v32;
       } finally {
-        ngx.setActiveConsumer(cv36);
+        ngx.setActiveConsumer(cv32);
       }
-      _b35 = v36;
+      _b31 = v32;
     }
-    _dr34.ngDoCheckHooks();
   }
 }
 
@@ -220,7 +188,7 @@ final class _SwitchCompTemplate1 extends ngx.TemplateView<_SwitchCompView, Objec
 
   SwitchComp get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i15;
+  ngx.Injector get declarationInjector => declaration._i14;
 
   @override
   void createView() {
@@ -237,7 +205,7 @@ final class _SwitchCompTemplate2 extends ngx.TemplateView<_SwitchCompView, Objec
 
   SwitchComp get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i23;
+  ngx.Injector get declarationInjector => declaration._i21;
 
   @override
   void createView() {
@@ -254,7 +222,7 @@ final class _SwitchCompTemplate3 extends ngx.TemplateView<_SwitchCompView, Objec
 
   SwitchComp get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i31;
+  ngx.Injector get declarationInjector => declaration._i28;
 
   @override
   void createView() {
@@ -271,7 +239,7 @@ final class _SwitchCompTemplate4 extends ngx.TemplateView<_SwitchCompView, Objec
 
   SwitchComp get ctx => declaration.ctx;
   @override
-  ngx.Injector get declarationInjector => declaration._i39;
+  ngx.Injector get declarationInjector => declaration._i35;
 
   @override
   void createView() {
@@ -633,7 +601,7 @@ final class _StreamCompView extends ngx.ComponentView<StreamComp> with ngxc.View
   _StreamCompView(super.ref);
 
   late final Object _t1;
-  late final _p2 = ngx.instantiatePipe(_ngx6.AsyncPipeNgPipe, injector, this);
+  late final _p2 = ngx.instantiatePipe(_ngx5.AsyncPipeNgPipe, injector, this);
   Object? _b3;
 
   @override
@@ -698,5 +666,5 @@ void ngxInit() {
   if (_ngxInitialized) return;
   _ngxInitialized = true;
   _ngx3.ngxInit();
-  _ngx9.ngxInit();
+  _ngx5.ngxInit();
 }

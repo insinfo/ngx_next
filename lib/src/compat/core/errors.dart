@@ -9,8 +9,9 @@ import '../../core/di/injector.dart' show NullInjectorError;
 /// Thrown when a token has no provider (ngdart `NoProviderError`).
 typedef NoProviderError = NullInjectorError;
 
-/// Errors of dependency injection (ngdart `InjectionError`).
-typedef InjectionError = Error;
+/// Errors of dependency injection (ngdart `InjectionError`, whose only
+/// subclass is [NoProviderError]).
+typedef InjectionError = NullInjectorError;
 
 /// A `ngForTrackBy` function (ngdart `TrackByFn`).
 typedef TrackByFn = Object? Function(int index, dynamic item);

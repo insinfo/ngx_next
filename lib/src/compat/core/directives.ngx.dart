@@ -11,17 +11,37 @@ import '../../common/directives/ng_class.dart' show NgClass;
 import '../../common/directives/ng_for_of.dart' show NgFor;
 import '../../common/directives/ng_if.dart' show NgIf;
 import '../../common/directives/ng_style.dart' show NgStyle;
-import '../../common/directives/ng_switch.dart' show NgSwitch, NgSwitchCase, NgSwitchDefault;
 import '../../core/di/injector.dart' show inject;
 import '../../core/metadata.dart';
-import '../../core/view/control_flow.dart' as core show ViewContainerRef;
+import '../../core/view/control_flow.dart' as core show TemplateRef, ViewContainerRef;
+import '../../core/view/view.dart' show looseIdentical;
 import 'linker.dart';
 import 'package:ngx_next/src/common/directives/ng_class.ngx.dart' as _ngx0;
 import 'package:ngx_next/src/common/directives/ng_for_of.ngx.dart' as _ngx1;
 import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx2;
 import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx3;
-import 'package:ngx_next/src/common/directives/ng_switch.ngx.dart' as _ngx4;
 export 'directives.dart';
+
+NgSwitch _NgSwitch$factory() => (() => NgSwitch())();
+const NgSwitchNgDef = ngx.DirectiveDef<NgSwitch>(
+  type: NgSwitch,
+  selector: '[ngSwitch]',
+  factory: _NgSwitch$factory,
+  inputs: {'ngSwitch': 'ngSwitch'},
+  setInput: _NgSwitch$setInput,
+  debugInfo: ngx.ngDevModeEnabled ? _NgSwitch$debugInfo : null,
+);
+void _NgSwitch$setInput(NgSwitch instance, String name, Object? value) {
+  switch (name) {
+    case 'ngSwitch':
+      instance.ngSwitch = ngx.typedValue(value);
+  }
+}
+const _NgSwitch$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitch', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 45, properties: _NgSwitch$debugProps);
+List<ngx.DebugProperty> _NgSwitch$debugProps() {
+  return [
+  ];
+}
 
 NgSwitchWhen _NgSwitchWhen$factory() => (() => NgSwitchWhen())();
 const NgSwitchWhenNgDef = ngx.DirectiveDef<NgSwitchWhen>(
@@ -40,10 +60,22 @@ void _NgSwitchWhen$setInput(NgSwitchWhen instance, String name, Object? value) {
       instance.ngSwitchWhen = ngx.typedValue(value);
   }
 }
-const _NgSwitchWhen$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchWhen', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 32, properties: _NgSwitchWhen$debugProps);
+const _NgSwitchWhen$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchWhen', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 120, properties: _NgSwitchWhen$debugProps);
 List<ngx.DebugProperty> _NgSwitchWhen$debugProps() {
   return [
-    ngx.DebugProperty('ngSwitchCase', (o) => (o as NgSwitchWhen).ngSwitchCase, write: (o, v) { (o as NgSwitchWhen).ngSwitchCase = ngx.typedValue(v); }),
+  ];
+}
+
+NgSwitchDefault _NgSwitchDefault$factory() => (() => NgSwitchDefault())();
+const NgSwitchDefaultNgDef = ngx.DirectiveDef<NgSwitchDefault>(
+  type: NgSwitchDefault,
+  selector: '[ngSwitchDefault]',
+  factory: _NgSwitchDefault$factory,
+  debugInfo: ngx.ngDevModeEnabled ? _NgSwitchDefault$debugInfo : null,
+);
+const _NgSwitchDefault$debugInfo = ngx.ClassDebugInfo(className: 'NgSwitchDefault', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 144, properties: _NgSwitchDefault$debugProps);
+List<ngx.DebugProperty> _NgSwitchDefault$debugProps() {
+  return [
   ];
 }
 
@@ -66,7 +98,7 @@ void _NgTemplateOutlet$setInput(NgTemplateOutlet instance, String name, Object? 
       instance.ngTemplateOutletValue = ngx.typedValue(value);
   }
 }
-const _NgTemplateOutlet$debugInfo = ngx.ClassDebugInfo(className: 'NgTemplateOutlet', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 44, properties: _NgTemplateOutlet$debugProps);
+const _NgTemplateOutlet$debugInfo = ngx.ClassDebugInfo(className: 'NgTemplateOutlet', filePath: 'package:ngx_next/src/compat/core/directives.dart', lineNumber: 157, properties: _NgTemplateOutlet$debugProps);
 List<ngx.DebugProperty> _NgTemplateOutlet$debugProps() {
   return [
   ];
@@ -82,5 +114,4 @@ void ngxInit() {
   _ngx1.ngxInit();
   _ngx2.ngxInit();
   _ngx3.ngxInit();
-  _ngx4.ngxInit();
 }

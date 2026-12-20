@@ -1,10 +1,10 @@
 // AngularDart core directives (ngdart 8.0.0-dev.4
 // lib/src/common/directives.dart, directives/ng_switch.dart,
 // directives/ng_template_outlet.dart): the `coreDirectives` list, and the
-// directives whose AngularDart API differs from Angular's (`NgSwitchWhen`,
-// `NgTemplateOutlet`). `NgClass`, `NgFor`, `NgIf`, `NgStyle`, `NgSwitch`
-// and `NgSwitchDefault` are the ngx_next directives, with the same selectors
-// and inputs.
+// directives whose AngularDart API or behavior differs from Angular's
+// (`NgSwitch`, `NgSwitchWhen`, `NgSwitchDefault`, `NgTemplateOutlet`).
+// `NgClass`, `NgFor`, `NgIf` and `NgStyle` are the ngx_next directives, with the
+// same selectors and inputs.
 // Copyright (c) 2014-2020 Dart Project Authors. MIT license, see
 // lib/src/compat/LICENSE.
 library;
@@ -13,28 +13,141 @@ import '../../common/directives/ng_class.dart' show NgClass;
 import '../../common/directives/ng_for_of.dart' show NgFor;
 import '../../common/directives/ng_if.dart' show NgIf;
 import '../../common/directives/ng_style.dart' show NgStyle;
-import '../../common/directives/ng_switch.dart' show NgSwitch, NgSwitchCase, NgSwitchDefault;
 import '../../core/di/injector.dart' show inject;
 import '../../core/metadata.dart';
-import '../../core/view/control_flow.dart' as core show ViewContainerRef;
+import '../../core/view/control_flow.dart' as core show TemplateRef, ViewContainerRef;
+import '../../core/view/view.dart' show looseIdentical;
 import 'linker.dart';
 
 export '../../common/directives/ng_class.dart' show NgClass;
 export '../../common/directives/ng_for_of.dart' show NgFor;
 export '../../common/directives/ng_if.dart' show NgIf;
 export '../../common/directives/ng_style.dart' show NgStyle;
-export '../../common/directives/ng_switch.dart' show NgSwitch, NgSwitchDefault;
 
-/// Renders its template when its value equals the value of the enclosing
-/// `[ngSwitch]` (ngdart `NgSwitchWhen`, Angular's `NgSwitchCase`): as in
-/// ngdart, the value is that of `ngSwitchWhen` or of `ngSwitchCase`.
-@Directive(selector: '[ngSwitchWhen],[ngSwitchCase]')
-class NgSwitchWhen extends NgSwitchCase implements DoCheck {
-  NgSwitchWhen();
+const Object _whenDefault = Object();
 
-  /// The value matched against the `[ngSwitch]` value.
+class _SwitchView {
+  _SwitchView(core.ViewContainerRef container, this._templateRef) : _container = ViewContainerRef(container);
+
+  final ViewContainerRef _container;
+  final TemplateRef _templateRef;
+
+  void create() => _container.createEmbeddedView(_templateRef);
+  void destroy() => _container.clear();
+}
+
+/// Renders the templates whose `ngSwitchWhen` or `ngSwitchCase` is its value,
+/// or those with `ngSwitchDefault` when there are none (ngdart `NgSwitch`).
+///
+/// Unlike in Angular, a new value is looked up with `==` and `hashCode`, so
+/// equal objects of a class that declares them match.
+@Directive(selector: '[ngSwitch]')
+class NgSwitch {
+  Object? _switchValue;
+  bool _useDefault = false;
+  final Map<Object?, List<_SwitchView>> _valueViews = {};
+  List<_SwitchView> _activeViews = [];
+
   @Input()
-  set ngSwitchWhen(Object? value) => ngSwitchCase = value;
+  set ngSwitch(Object? value) {
+    var views = _valueViews[value];
+    if (views != null) {
+      _useDefault = false;
+    } else {
+      // The default views, if any, are already rendered.
+      if (_useDefault) return;
+      _useDefault = true;
+      views = _valueViews[_whenDefault];
+    }
+    _emptyAllActiveViews();
+    _activateViews(views);
+    _switchValue = value;
+  }
+
+  void _onWhenValueChanged(Object? oldWhen, Object? newWhen, _SwitchView view) {
+    _deregisterView(oldWhen, view);
+    _registerView(newWhen, view);
+    if (looseIdentical(oldWhen, _switchValue)) {
+      view.destroy();
+      _activeViews.remove(view);
+    } else if (looseIdentical(newWhen, _switchValue)) {
+      if (_useDefault) {
+        _useDefault = false;
+        _emptyAllActiveViews();
+      }
+      view.create();
+      _activeViews.add(view);
+    }
+    // Switch to the default when there is no active view left.
+    if (_activeViews.isEmpty && !_useDefault) {
+      _useDefault = true;
+      _activateViews(_valueViews[_whenDefault]);
+    }
+  }
+
+  void _emptyAllActiveViews() {
+    for (final view in _activeViews) {
+      view.destroy();
+    }
+    _activeViews = [];
+  }
+
+  void _activateViews(List<_SwitchView>? views) {
+    if (views == null) return;
+    for (final view in views) {
+      view.create();
+    }
+    _activeViews = views;
+  }
+
+  void _registerView(Object? value, _SwitchView view) => (_valueViews[value] ??= []).add(view);
+
+  void _deregisterView(Object? value, _SwitchView view) {
+    // `_whenDefault` marks a view that has no value yet.
+    if (identical(value, _whenDefault)) return;
+    final views = _valueViews[value]!;
+    if (views.length == 1) {
+      _valueViews.remove(value);
+    } else {
+      views.remove(view);
+    }
+  }
+}
+
+/// Renders its template when its value is that of the enclosing `[ngSwitch]`
+/// (ngdart `NgSwitchWhen`, Angular's `NgSwitchCase`).
+@Directive(selector: '[ngSwitchWhen],[ngSwitchCase]')
+class NgSwitchWhen {
+  NgSwitchWhen()
+      : _switch = inject<NgSwitch>(NgSwitch, host: true),
+        _view = _SwitchView(
+            inject<core.ViewContainerRef>(core.ViewContainerRef), TemplateRef(inject<core.TemplateRef<dynamic>>(core.TemplateRef)));
+
+  final NgSwitch _switch;
+  final _SwitchView _view;
+  Object? _value = _whenDefault;
+
+  @Input()
+  set ngSwitchCase(Object? value) => ngSwitchWhen = value;
+
+  @Input()
+  set ngSwitchWhen(Object? value) {
+    if (looseIdentical(value, _value)) return;
+    _switch._onWhenValueChanged(_value, value, _view);
+    _value = value;
+  }
+}
+
+/// Renders its template when no `ngSwitchWhen` of the enclosing `[ngSwitch]`
+/// has its value (ngdart `NgSwitchDefault`).
+@Directive(selector: '[ngSwitchDefault]')
+class NgSwitchDefault {
+  NgSwitchDefault() {
+    inject<NgSwitch>(NgSwitch, host: true)._registerView(
+        _whenDefault,
+        _SwitchView(
+            inject<core.ViewContainerRef>(core.ViewContainerRef), TemplateRef(inject<core.TemplateRef<dynamic>>(core.TemplateRef))));
+  }
 }
 
 /// Inserts the view of a template (ngdart `NgTemplateOutlet`): its locals

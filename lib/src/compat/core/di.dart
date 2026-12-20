@@ -54,7 +54,7 @@ T multiValue<T>(Object token, Object? value) => _compatValue<T>(token, value);
 /// The injector of a `@GenerateInjector` (generated `<name>$Injector`
 /// functions): AngularDart [providers] under [parent].
 Injector generatedInjector(Object? providers, Injector parent) =>
-    compatInjector(core.EnvironmentInjector(compatProviders(providers), ngxInjector(parent)));
+    compatInjector(core.EnvironmentInjector(compatProviders(providers, modulesFirst: true), ngxInjector(parent)));
 
 /// Creates a [Provider] (ngdart `provide`).
 Provider<T> provide<T extends Object>(
@@ -351,32 +351,35 @@ Object? Function() _dependency(Object dep) {
 /// Converts AngularDart providers (lists, [Module]s, [Provider]s, types)
 /// into ngx_next providers. ngx_next providers pass through.
 ///
-/// Order follows ngcompiler (`analyzer/di/modules.dart`): in a list, the
-/// providers of [Module]s come first, then the other entries; a module's
-/// `include`s come before its `provide`s. As in the ngx_next injectors, the
+/// Order follows ngcompiler (`analyzer/di/modules.dart`): a module's
+/// `include`s come before its `provide`s, and the entries of a list keep
+/// their order, except in a `@GenerateInjector` ([modulesFirst]), where its
+/// [Module]s and lists come before its other entries. As in the ngx_next injectors, the
 /// last provider of a token wins, and every provider of a [MultiToken]
 /// contributes to its list.
-List<Object> compatProviders(Object? providers) {
+List<Object> compatProviders(Object? providers, {bool modulesFirst = false}) {
   final out = <Object>[];
-  _flatten(providers, out);
+  _flatten(providers, out, modulesFirst);
   return out;
 }
 
-void _flatten(Object? p, List<Object> out) {
+void _flatten(Object? p, List<Object> out, bool modulesFirst) {
   if (p == null) return;
   if (p is List) {
-    for (final e in p) {
-      if (e is Module) _flatten(e, out);
+    if (modulesFirst) {
+      for (final e in p) {
+        if (e is Module || e is List) _flatten(e, out, true);
+      }
     }
     for (final e in p) {
-      if (e is! Module) _flatten(e, out);
+      if (!modulesFirst || e is! Module && e is! List) _flatten(e, out, modulesFirst);
     }
   } else if (p is Module) {
     for (final m in p.include) {
-      _flatten(m, out);
+      _flatten(m, out, modulesFirst);
     }
     for (final e in p.provide) {
-      _flatten(e, out);
+      _flatten(e, out, modulesFirst);
     }
   } else if (p is Provider) {
     out.add(_convert(p));

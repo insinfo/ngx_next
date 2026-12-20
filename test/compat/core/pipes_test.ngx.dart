@@ -17,11 +17,11 @@ import 'package:ngx_next/locales/pt.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'pipes_test.ngx.dart';
-import 'package:ngx_next/src/common/pipes/async_pipe.ngx.dart' as _ngx0;
+import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx0;
 import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx1;
-import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx10;
-import 'package:ngx_next/src/common/directives/ng_switch.ngx.dart' as _ngx11;
-import 'package:ngx_next/src/common/directives/ng_template_outlet.ngx.dart' as _ngx12;
+import 'package:ngx_next/src/common/directives/ng_switch.ngx.dart' as _ngx10;
+import 'package:ngx_next/src/common/directives/ng_template_outlet.ngx.dart' as _ngx11;
+import 'package:ngx_next/src/common/pipes/async_pipe.ngx.dart' as _ngx12;
 import 'package:ngx_next/src/common/pipes/date_pipe.ngx.dart' as _ngx13;
 import 'package:ngx_next/src/common/pipes/i18n_plural_pipe.ngx.dart' as _ngx14;
 import 'package:ngx_next/src/common/pipes/i18n_select_pipe.ngx.dart' as _ngx15;
@@ -30,13 +30,13 @@ import 'package:ngx_next/src/common/pipes/keyvalue_pipe.ngx.dart' as _ngx17;
 import 'package:ngx_next/src/common/pipes/number_pipe.ngx.dart' as _ngx18;
 import 'package:ngx_next/src/compat/core/directives.ngx.dart' as _ngx19;
 import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx2;
-import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx3;
-import 'package:ngx_next/src/common/directives/ng_class.ngx.dart' as _ngx4;
-import 'package:ngx_next/src/common/directives/ng_component_outlet.ngx.dart' as _ngx5;
-import 'package:ngx_next/src/common/directives/ng_for_of.ngx.dart' as _ngx6;
-import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx7;
-import 'package:ngx_next/src/common/directives/ng_optimized_image/ng_optimized_image.ngx.dart' as _ngx8;
-import 'package:ngx_next/src/common/directives/ng_plural.ngx.dart' as _ngx9;
+import 'package:ngx_next/src/common/directives/ng_class.ngx.dart' as _ngx3;
+import 'package:ngx_next/src/common/directives/ng_component_outlet.ngx.dart' as _ngx4;
+import 'package:ngx_next/src/common/directives/ng_for_of.ngx.dart' as _ngx5;
+import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx6;
+import 'package:ngx_next/src/common/directives/ng_optimized_image/ng_optimized_image.ngx.dart' as _ngx7;
+import 'package:ngx_next/src/common/directives/ng_plural.ngx.dart' as _ngx8;
+import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx9;
 import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;
 export 'pipes_test.dart';
 
@@ -44,22 +44,22 @@ final class _PipesCompView extends ngx.ComponentView<PipesComp> with ngxc.ViewCr
   _PipesCompView(super.ref);
 
   late final Object _t1;
-  late final _pp2 = ngx.Pure1(ngx.instantiatePipe(_ngx3.DatePipeNgPipe, injector, this).transform);
+  late final _pp2 = ngx.Pure1(ngx.instantiatePipe(_ngx0.DatePipeNgPipe, injector, this).transform);
   Object? _b3;
   late final Object _t6;
-  late final _pp7 = ngx.Pure2(ngx.instantiatePipe(_ngx3.DatePipeNgPipe, injector, this).transform);
+  late final _pp7 = ngx.Pure2(ngx.instantiatePipe(_ngx0.DatePipeNgPipe, injector, this).transform);
   Object? _b8;
   late final Object _t11;
-  late final _pp12 = ngx.Pure1(ngx.instantiatePipe(_ngx3.PercentPipeNgPipe, injector, this).transform);
+  late final _pp12 = ngx.Pure1(ngx.instantiatePipe(_ngx0.PercentPipeNgPipe, injector, this).transform);
   Object? _b13;
   late final Object _t16;
-  late final _pp17 = ngx.Pure2(ngx.instantiatePipe(_ngx3.DecimalPipeNgPipe, injector, this).transform);
+  late final _pp17 = ngx.Pure2(ngx.instantiatePipe(_ngx0.DecimalPipeNgPipe, injector, this).transform);
   Object? _b18;
   late final Object _t21;
-  late final _pp22 = ngx.Pure1(ngx.instantiatePipe(_ngx3.CurrencyPipeNgPipe, injector, this).transform);
+  late final _pp22 = ngx.Pure1(ngx.instantiatePipe(_ngx0.CurrencyPipeNgPipe, injector, this).transform);
   Object? _b23;
   late final Object _t26;
-  late final _pp27 = ngx.Pure4(ngx.instantiatePipe(_ngx3.CurrencyPipeNgPipe, injector, this).transform);
+  late final _pp27 = ngx.Pure4(ngx.instantiatePipe(_ngx0.CurrencyPipeNgPipe, injector, this).transform);
   Object? _b28;
 
   @override
@@ -153,6 +153,7 @@ bool _ngxInitialized = false;
 void ngxInit() {
   if (_ngxInitialized) return;
   _ngxInitialized = true;
+  _ngx3.ngxInit();
   _ngx4.ngxInit();
   _ngx5.ngxInit();
   _ngx6.ngxInit();
@@ -162,7 +163,6 @@ void ngxInit() {
   _ngx10.ngxInit();
   _ngx11.ngxInit();
   _ngx12.ngxInit();
-  _ngx0.ngxInit();
   _ngx1.ngxInit();
   _ngx13.ngxInit();
   _ngx14.ngxInit();
@@ -172,5 +172,5 @@ void ngxInit() {
   _ngx18.ngxInit();
   _ngx2.ngxInit();
   _ngx19.ngxInit();
-  _ngx3.ngxInit();
+  _ngx0.ngxInit();
 }

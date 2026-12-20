@@ -12,6 +12,7 @@
 // detection runs guarded by the zone), to `NgZone.onUncaughtError`.
 library;
 
+import '../../common/i18n/locale_data.dart' show LOCALE_ID;
 import '../../core/application_ref.dart' show ApplicationRef;
 import '../../core/di/injector.dart' as core;
 import '../../core/view/view.dart' show ErrorHandler;
@@ -21,6 +22,7 @@ import '../../core/zone/ng_zone_scheduling.dart'
 import 'application_tokens.dart';
 import 'di.dart';
 import 'linker.dart' show ComponentLoader;
+import 'pipe_locale.dart';
 import 'zone.dart';
 
 /// The application providers of an AngularDart application, added to the
@@ -55,6 +57,7 @@ Injector createUserInjector(ApplicationRef app, InjectorFactory createInjector) 
   final injector = zone.run(() => createInjector(compatInjector(app.injector)));
   final bridge = app.errorHandler;
   if (bridge is _ExceptionHandlerBridge) bridge.injector = injector;
+  applicationLocale = injector.get(LOCALE_ID, null) as String?;
   return injector;
 }
 

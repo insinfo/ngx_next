@@ -30,11 +30,8 @@ class PipesComp {
   final price = 0.5;
 }
 
-T _pipe<T>(T Function() create, [String? locale]) {
+T _pipe<T>(T Function() create) {
   TestBed.resetTestingModule();
-  if (locale != null) {
-    TestBed.configureTestingModule(providers: [ng.ValueProvider(LOCALE_ID, locale)]);
-  }
   return TestBed.runInInjectionContext(create);
 }
 
@@ -58,6 +55,14 @@ void main() {
     expect(text('number'), '0.12');
     expect(text('code'), 'USD0.5');
     expect(text('symbol'), r'R$0.50');
+  });
+
+  test('in a template, in the LOCALE_ID of the injector', () {
+    TestBed.resetTestingModule();
+    addTearDown(TestBed.resetTestingModule);
+    TestBed.configureTestingModule(providers: [ng.ValueProvider(LOCALE_ID, 'pt-BR')]);
+    final fixture = TestBed.createComponent(PipesCompNgDef)..detectChanges();
+    expect(textContentOf(querySelector(fixture.nativeElement, '#date')!), '15 de jun. de 2015');
   });
 
   group('DatePipe', () {
@@ -91,11 +96,11 @@ void main() {
     }
 
     test('has the order, the words and the digits of the locale', () {
-      final pipe = _pipe(DatePipe.new, 'pt-BR');
+      final pipe = const DatePipe('pt-BR');
       expect(pipe.transform(date), '15 de jun. de 2015');
       expect(pipe.transform(date, 'short'), '15/06/2015, 21:03');
       expect(pipe.transform(date, 'fullDate'), 'segunda-feira, 15 de junho de 2015');
-      expect(_pipe(DatePipe.new, 'ar').transform(date), '١٥ يونيو ٢٠١٥');
+      expect(const DatePipe('ar').transform(date), '١٥ يونيو ٢٠١٥');
     });
 
     test('has the patterns of every language after initializeDateFormatting()', () async {
@@ -111,7 +116,7 @@ void main() {
       final pipe = _pipe(DatePipe.new);
       expect(pipe.transform(null), isNull);
       expect(pipe.transform(date.millisecondsSinceEpoch), 'Jun 15, 2015');
-      expect(() => pipe.transform('2015-06-15'), throwsA(isA<Error>()));
+      expect(() => pipe.transform('2015-06-15'), throwsFormatException);
     });
   });
 
@@ -136,7 +141,7 @@ void main() {
     test('take null and numbers only', () {
       expect(_pipe(DecimalPipe.new).transform(null), isNull);
       expect(_pipe(PercentPipe.new).transform(double.nan), 'NaN');
-      expect(() => _pipe(PercentPipe.new).transform('1'), throwsA(isA<Error>()));
+      expect(() => _pipe(PercentPipe.new).transform('1'), throwsFormatException);
     });
   });
 }
