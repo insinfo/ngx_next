@@ -139,7 +139,8 @@ void main() {
   test('builds', () => expect(stats.diagnostics, isEmpty));
 
   test('the sources name what they name in their library', () async {
-    final result = await Process.run(Platform.resolvedExecutable, ['run', 'bin/main.dart'], workingDirectory: dir.path);
+    // Not `dart run`, which may resolve the packages of the fixture again.
+    final result = await Process.run(Platform.resolvedExecutable, ['bin/main.dart'], workingDirectory: dir.path);
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
     expect((result.stdout as String).trim().split(RegExp('\r?\n')), [
       '4 X <y> zz',
