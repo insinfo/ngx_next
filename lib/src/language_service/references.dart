@@ -82,6 +82,10 @@ class RefLocation {
 /// to rename (Angular's `getTargetDetailsAtTemplatePosition` +
 /// `getRenameTextAndSpanAtPosition`).
 (RefTarget, int, int)? templateTargetAt(ComponentAnalysis a, int position) {
+  // First: the options of a trigger, which do not have its reference, span it.
+  for (final use in _triggerReferences(a)) {
+    if (position >= use.start && position <= use.end) return (LocalTarget(a, use.reference), use.start, use.end);
+  }
   final target = getTargetAtPosition(a.nodes, position);
   if (target == null) return null;
   final ctx = target.context;
@@ -147,6 +151,33 @@ class RefLocation {
       return null;
   }
   return null;
+}
+
+/// The references of elements that the `@defer` triggers of [a] name
+/// (`on viewport(ref)`), with the place of the name. The AST does not have it.
+Iterable<({t.Reference reference, int start, int end})> _triggerReferences(ComponentAnalysis a) sync* {
+  for (final block in a.bound.getDeferBlocks()) {
+    for (final triggers in [block.triggers, block.prefetchTriggers, block.hydrateTriggers]) {
+      for (final trigger in [triggers.hover, triggers.interaction, triggers.viewport]) {
+        final name = switch (trigger) {
+          t.HoverDeferredTrigger(:final reference) => reference,
+          t.InteractionDeferredTrigger(:final reference) => reference,
+          t.ViewportDeferredTrigger(:final reference) => reference,
+          _ => null,
+        };
+        if (trigger == null || name == null) continue;
+        final element = a.bound.getDeferredTriggerTarget(block, trigger);
+        final reference = element?.references.where((r) => r.name == name).firstOrNull;
+        if (reference == null) continue;
+        final from = trigger.nameSpan!.end.offset;
+        // `viewport(ref)` or `viewport({trigger: ref, rootMargin: '1px'})`.
+        final match = RegExp(r'\s*\(\s*(?:\{.*?\btrigger\b[\x27"]?\s*:\s*)?' '(?=${RegExp.escape(name)}(?![\\w\$]))', dotAll: true)
+            .matchAsPrefix(a.templateText, from);
+        if (match == null) continue;
+        yield (reference: reference, start: match.end, end: match.end + name.length);
+      }
+    }
+  }
 }
 
 /// The string literal holding the name of [pipe] in its `@Pipe(name)`
@@ -275,8 +306,9 @@ List<RefLocation> findLocations(LsProject project, RefTarget target) {
           }
         });
       }
-    // TODO(ngx): references used by `@defer` triggers (`on viewport(ref)`)
-    // have no source span for the reference name in the R3 AST.
+      for (final use in _triggerReferences(analysis)) {
+        if (identical(use.reference, entity)) out.add(_templateLoc(analysis, use.start, use.end));
+      }
     case MemberTarget(:final member):
       out.addAll(_dartMemberLocations(project, member));
       for (final a in allTemplates(project)) {

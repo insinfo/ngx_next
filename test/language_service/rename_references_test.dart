@@ -158,6 +158,26 @@ class Ext {
     expect(out, contains('@for (it of items; track it) {<i>{{ it }}{{ it.length }}</i>}'));
   });
 
+  test('rename a reference of @defer triggers', () {
+    f.write(htmlRel, """
+<b #near>{{ near.title }}</b><i #nearby></i>
+@defer (on viewport(near); prefetch on hover(near)) { <p #other></p> }
+@defer (on viewport({rootMargin: '9px', trigger: near}), interaction(nearby)) { a }
+@defer (on interaction( inner )) { b } @placeholder { <u #inner></u> }
+""");
+    String renamed(LsPosition at) => applyEdits(f.texts[htmlRel]!, f.service.rename(f.path(htmlRel), at, 'close'));
+    const expected = """
+<b #close>{{ close.title }}</b><i #nearby></i>
+@defer (on viewport(close); prefetch on hover(close)) { <p #other></p> }
+@defer (on viewport({rootMargin: '9px', trigger: close}), interaction(nearby)) { a }
+@defer (on interaction( inner )) { b } @placeholder { <u #inner></u> }
+""";
+    expect(renamed(f.at(htmlRel, 'near>', delta: 1)), expected);
+    expect(renamed(f.at(htmlRel, 'viewport(near', delta: 10)), expected);
+    expect(renamed(f.at(htmlRel, 'trigger: near', delta: 10)), expected);
+    expect(renamed(f.at(htmlRel, 'inner )', delta: 1)), allOf(contains('interaction( close )'), contains('<u #close>')));
+  });
+
   test('rename a pipe renames the @Pipe name and its applications', () {
     final edits = f.service.rename(f.path(rel), f.at(rel, 'shout', delta: 1), 'yell');
     expect(applyEdits(f.texts['lib/widgets.dart']!, edits.where((e) => e.path == f.path('lib/widgets.dart')).toList()),
