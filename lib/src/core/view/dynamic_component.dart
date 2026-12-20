@@ -8,6 +8,7 @@
 import 'dart:async' show Stream;
 
 import '../authoring.dart' show OutputRef;
+import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/chained_injector.dart';
 import '../di/injector.dart';
 import '../di/node_providers.dart';
@@ -166,6 +167,38 @@ ComponentRef<C> createDynamicComponent<C>(
   ChangeDetectionScheduler? scheduler,
   List<Object> directives = const [],
   List<Binding> bindings = const [],
+}) {
+  ComponentRef<C> create() => _createDynamicComponent(def,
+      renderer: renderer,
+      hostElement: hostElement,
+      parentInjector: parentInjector,
+      parentView: parentView,
+      projectableNodes: projectableNodes,
+      errorHandler: errorHandler,
+      scheduler: scheduler,
+      directives: directives,
+      bindings: bindings);
+  if (!ngDevModeEnabled || !profilerEnabled) return create();
+  profiler(ProfilerEvent.dynamicComponentStart);
+  ComponentRef<C>? ref;
+  try {
+    return ref = create();
+  } finally {
+    profiler(ProfilerEvent.dynamicComponentEnd, ref);
+  }
+}
+
+ComponentRef<C> _createDynamicComponent<C>(
+  ComponentDef<C> def, {
+  required Renderer renderer,
+  required Object hostElement,
+  required Injector parentInjector,
+  required View? parentView,
+  required List<List<Object>>? projectableNodes,
+  required ErrorHandler? errorHandler,
+  required ChangeDetectionScheduler? scheduler,
+  required List<Object> directives,
+  required List<Binding> bindings,
 }) {
   assertNotScriptHostElement(
       hostElement, parentInjector.get<SanitizationDomAdapter?>(SanitizationDomAdapter, optional: true));
@@ -529,6 +562,11 @@ final class _DynamicHostView extends ComponentHostView {
   final List<DynamicDirective> _others;
   final List<_BoundInput> _inputs = [];
   ControlDirective? _control;
+
+  /// Angular gives the root view a template when there are bindings.
+  @override
+  bool get hasTemplate => _inputs.isNotEmpty;
+
   _DynamicControlHost? _controlHost;
 
   /// Connects the first control directive of the host element, if any

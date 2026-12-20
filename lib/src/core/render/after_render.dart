@@ -332,6 +332,9 @@ class AfterRenderSequence implements AfterRenderRef {
 
   void Function()? _unregisterOnDestroy;
 
+  /// Called once when the sequence is destroyed.
+  List<void Function()>? onDestroyFns;
+
   void afterRun() {
     erroredOrDestroyed = false;
     pipelinedValue = null;
@@ -348,6 +351,12 @@ class AfterRenderSequence implements AfterRenderRef {
     _unregisterOnDestroy = null;
     unregister?.call();
     view?.unscheduleAfterRenderSequence(this);
+    final destroyFns = onDestroyFns;
+    if (destroyFns == null) return;
+    onDestroyFns = null;
+    for (final fn in destroyFns) {
+      fn();
+    }
   }
 }
 
@@ -361,7 +370,9 @@ typedef _EffectHook = Object? Function(Object? previous, EffectCleanupRegisterFn
 /// next phase receives a `Signal` of that type.
 typedef _NodeFactory = _PhaseNode<Object?> Function(_AfterRenderEffectSequence sequence, AfterRenderPhase phase);
 
-_NodeFactory _nodeFactory<T>(_EffectHook hook) => (sequence, phase) => _PhaseNode<T>(sequence, phase, hook);
+/// [userFn] is the function [hook] calls, for debugging.
+_NodeFactory _nodeFactory<T>(Object userFn, _EffectHook hook) =>
+    (sequence, phase) => _PhaseNode<T>(sequence, phase, hook, userFn);
 
 /// After-render effects for several phases, for [afterRenderEffectPhases].
 /// Each phase receives the result of the closest previous one as a [Signal],
@@ -382,20 +393,20 @@ class RenderEffectPhases {
 
   /// Starts with [AfterRenderPhase.earlyRead].
   static RenderEffectPhasesAfterEarlyRead<E> earlyRead<E>(E Function(EffectCleanupRegisterFn onCleanup) callback) =>
-      RenderEffectPhasesAfterEarlyRead<E>._([_nodeFactory<E>((_, c) => callback(c)), null, null, null]);
+      RenderEffectPhasesAfterEarlyRead<E>._([_nodeFactory<E>(callback, (_, c) => callback(c)), null, null, null]);
 
   /// Starts with [AfterRenderPhase.write].
   static RenderEffectPhasesAfterWrite<W> write<W>(W Function(EffectCleanupRegisterFn onCleanup) callback) =>
-      RenderEffectPhasesAfterWrite<W>._([null, _nodeFactory<W>((_, c) => callback(c)), null, null]);
+      RenderEffectPhasesAfterWrite<W>._([null, _nodeFactory<W>(callback, (_, c) => callback(c)), null, null]);
 
   /// Starts with [AfterRenderPhase.mixedReadWrite].
   static RenderEffectPhasesAfterMixedReadWrite<M> mixedReadWrite<M>(
           M Function(EffectCleanupRegisterFn onCleanup) callback) =>
-      RenderEffectPhasesAfterMixedReadWrite<M>._([null, null, _nodeFactory<M>((_, c) => callback(c)), null]);
+      RenderEffectPhasesAfterMixedReadWrite<M>._([null, null, _nodeFactory<M>(callback, (_, c) => callback(c)), null]);
 
   /// Only [AfterRenderPhase.read].
   static RenderEffectPhases read(void Function(EffectCleanupRegisterFn onCleanup) callback) =>
-      RenderEffectPhases._([null, null, null, _nodeFactory<void>((_, c) => _callWith(callback, c))]);
+      RenderEffectPhases._([null, null, null, _nodeFactory<void>(callback, (_, c) => _callWith(callback, c))]);
 }
 
 Object? _callWith(void Function(EffectCleanupRegisterFn) callback, EffectCleanupRegisterFn onCleanup) {
@@ -412,7 +423,7 @@ class RenderEffectPhasesAfterMixedReadWrite<T> extends RenderEffectPhases {
   RenderEffectPhases read(void Function(Signal<T> previous, EffectCleanupRegisterFn onCleanup) callback) =>
       RenderEffectPhases._(_with(
           AfterRenderPhase.read,
-          _nodeFactory<void>((previous, onCleanup) {
+          _nodeFactory<void>(callback, (previous, onCleanup) {
             callback(previous! as Signal<T>, onCleanup);
             return null;
           })));
@@ -427,7 +438,7 @@ class RenderEffectPhasesAfterWrite<T> extends RenderEffectPhasesAfterMixedReadWr
   RenderEffectPhasesAfterMixedReadWrite<M> mixedReadWrite<M>(
           M Function(Signal<T> previous, EffectCleanupRegisterFn onCleanup) callback) =>
       RenderEffectPhasesAfterMixedReadWrite<M>._(_with(
-          AfterRenderPhase.mixedReadWrite, _nodeFactory<M>((previous, c) => callback(previous! as Signal<T>, c))));
+          AfterRenderPhase.mixedReadWrite, _nodeFactory<M>(callback, (previous, c) => callback(previous! as Signal<T>, c))));
 }
 
 /// [RenderEffectPhases] whose last phase so far returns a [T]; the write
@@ -439,7 +450,7 @@ class RenderEffectPhasesAfterEarlyRead<T> extends RenderEffectPhasesAfterWrite<T
   RenderEffectPhasesAfterWrite<W> write<W>(
           W Function(Signal<T> previous, EffectCleanupRegisterFn onCleanup) callback) =>
       RenderEffectPhasesAfterWrite<W>._(
-          _with(AfterRenderPhase.write, _nodeFactory<W>((previous, c) => callback(previous! as Signal<T>, c))));
+          _with(AfterRenderPhase.write, _nodeFactory<W>(callback, (previous, c) => callback(previous! as Signal<T>, c))));
 }
 
 /// Registers an effect that runs in [phase] when the application finishes
@@ -455,7 +466,7 @@ AfterRenderRef afterRenderEffect(void Function(EffectCleanupRegisterFn onCleanup
     bool manualCleanup = false,
     String? debugName}) {
   final factories = List<_NodeFactory?>.filled(4, null);
-  factories[phase.index] = _nodeFactory<void>((_, onCleanup) => _callWith(callback, onCleanup));
+  factories[phase.index] = _nodeFactory<void>(callback, (_, onCleanup) => _callWith(callback, onCleanup));
   return _registerEffect(factories, injector, manualCleanup, debugName);
 }
 
@@ -549,15 +560,21 @@ abstract interface class AfterRenderEffectDebug {
 
 /// The effect of one phase, and the [Signal] of its result for the next
 /// phase (Angular's `AFTER_RENDER_PHASE_EFFECT_NODE`).
-final class _PhaseNode<T> extends ReactiveNode implements Signal<T> {
-  _PhaseNode(this.sequence, this.phase, this.userFn) : super(consumerIsAlwaysLive: true) {
+final class _PhaseNode<T> extends ReactiveNode implements Signal<T>, EffectNodeDebug {
+  _PhaseNode(this.sequence, this.phase, this.hook, this.userFn) : super(consumerIsAlwaysLive: true) {
     consumerAllowSignalWrites = true;
     dirty = true;
   }
 
   final _AfterRenderEffectSequence sequence;
   final AfterRenderPhase phase;
-  final _EffectHook userFn;
+  final _EffectHook hook;
+
+  @override
+  final Object userFn;
+
+  @override
+  void addDestroyFn(void Function() fn) => (sequence.onDestroyFns ??= []).add(fn);
 
   bool _hasValue = false;
   T? _value;
@@ -607,7 +624,7 @@ final class _PhaseNode<T> extends ReactiveNode implements Signal<T> {
     final prevConsumer = consumerBeforeComputation(this);
     final T newValue;
     try {
-      newValue = userFn(previousValue, _registerCleanup) as T;
+      newValue = hook(previousValue, _registerCleanup) as T;
     } finally {
       consumerAfterComputation(this, prevConsumer);
     }

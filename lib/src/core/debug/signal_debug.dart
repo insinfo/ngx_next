@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import '../di/injector.dart';
+import '../signals/effect.dart' show EffectNodeDebug;
 import '../signals/primitives/computed.dart' show ComputedNode, ComputedState;
 import '../signals/primitives/graph.dart';
 import '../signals/primitives/linked_signal.dart' show LinkedSignalNode;
@@ -96,9 +97,12 @@ DebugSignalGraphNode _describe(ReactiveNode node) {
       return DebugSignalGraphNode(
           kind: node.kind, id: id, epoch: node.version, label: node.debugName,
           value: ok ? node.value : null, hasValue: ok,
-          debuggableFn: node.computation, watched: _isWatched(id));
+          error: node.state == ComputedState.errored ? node.error : null,
+          debuggableFn: node.debugComputation, watched: _isWatched(id));
     default:
-      return DebugSignalGraphNode(kind: node.kind, id: id, epoch: node.version, label: node.debugName);
+      return DebugSignalGraphNode(
+          kind: node.kind, id: id, epoch: node.version, label: node.debugName,
+          debuggableFn: node is EffectNodeDebug ? (node as EffectNodeDebug).userFn : null);
   }
 }
 

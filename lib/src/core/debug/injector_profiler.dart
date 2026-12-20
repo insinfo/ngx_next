@@ -223,3 +223,13 @@ R runInInjectorProfilerContext<R>(Injector injector, Object? token, R Function()
     setInjectorProfilerContext(prev);
   }
 }
+
+/// Creates the instance of [token] in an element injector, between the
+/// events of its creation.
+R debugCreateInstance<R>(Injector injector, Object token, R Function() create) =>
+    runInInjectorProfilerContext(injector, token, () {
+      emitInjectorToCreateInstanceEvent(token);
+      final instance = create();
+      emitInstanceCreatedByInjectorEvent(instance);
+      return instance;
+    });

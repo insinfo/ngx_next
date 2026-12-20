@@ -217,14 +217,10 @@ class ZoneStablePendingTask implements OnDestroy {
       }));
     });
 
-    // Listeners run in the zone they subscribed in (Dart `Stream`), so
-    // subscribe inside the Angular zone, where Angular's subscriber runs.
-    _zone.run(() {
-      _subscriptions.add(_zone.onUnstable.listen((_) {
-        NgZone.assertInAngularZone();
-        task ??= _pendingTasks.add();
-      }));
-    });
+    // Listeners run in the zone they subscribed in (Dart `Stream`): this one,
+    // unlike Angular's, may run outside of the Angular zone. Subscribing in
+    // `_zone.run` would end with a tick of the application.
+    _subscriptions.add(_zone.onUnstable.listen((_) => task ??= _pendingTasks.add()));
   }
 
   @override

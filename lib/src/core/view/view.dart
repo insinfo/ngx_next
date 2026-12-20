@@ -753,7 +753,10 @@ abstract class View implements ViewRef, DestroyRef {
     final profiling = ngDevModeEnabled && profilerEnabled;
     final context = profiling ? debug.debugViewContext(this) : null;
     try {
-      if (profiling) profiler(ProfilerEvent.templateCreateStart, context, this);
+      if (profiling) {
+        if (this is ComponentView<Object?>) profiler(ProfilerEvent.componentStart);
+        profiler(ProfilerEvent.templateCreateStart, context, this);
+      }
       final hydration = renderer.hydration;
       if (hydration == null) {
         createView();
@@ -763,14 +766,17 @@ abstract class View implements ViewRef, DestroyRef {
     } finally {
       _flags &= ~ViewFlags.creationMode;
       setActiveConsumer(prev);
-      if (profiling) profiler(ProfilerEvent.templateCreateEnd, context, this);
+      if (profiling) {
+        profiler(ProfilerEvent.templateCreateEnd, context, this);
+        if (this is ComponentView<Object?>) profiler(ProfilerEvent.componentEnd, context);
+      }
     }
   }
 
   // ----- change detection (port of change_detection.ts) -----
 
+  // The view is only refreshed if a producer of its consumer really changed.
   void _onConsumerDirty() {
-    _flags |= ViewFlags.refreshView;
     markAncestorsForTraversal(this);
     scheduler?.notify(NotificationSource.signal);
   }
@@ -840,7 +846,7 @@ abstract class View implements ViewRef, DestroyRef {
         consumer = _consumer ?? _borrowConsumer(this);
         prevConsumer = consumer.enter();
       }
-      if (ngDevModeEnabled && profilerEnabled) {
+      if (ngDevModeEnabled && profilerEnabled && hasTemplate) {
         _profiledUpdateView();
       } else {
         updateView();
@@ -910,6 +916,10 @@ abstract class View implements ViewRef, DestroyRef {
       _isRefreshingViews = prevRefreshing;
     }
   }
+
+  /// Whether [updateView] runs a template, for the profiler: false for the
+  /// views that only host a root component.
+  bool get hasTemplate => true;
 
   void _profiledUpdateView() {
     final context = debug.debugViewContext(this);
@@ -1003,10 +1013,11 @@ abstract class View implements ViewRef, DestroyRef {
   @override
   void reattach() {
     _flags |= ViewFlags.attached;
-    // A reattached view may have pending work.
-    if (_flags & (ViewFlags.dirty | ViewFlags.refreshView | ViewFlags.hasChildViewsToRefresh) != 0) {
-      markAncestorsForTraversal(this);
-    }
+    // Port of `updateAncestorTraversalFlagsOnAttach`: a reattached view may
+    // have pending work.
+    scheduler?.notify(NotificationSource.viewAttached);
+    if (_flags & ViewFlags.dirty != 0) _flags |= ViewFlags.refreshView;
+    if (requiresRefreshOrTraversal(this)) markAncestorsForTraversal(this);
   }
 
   /// Makes the next tick reach this root view if it has pending work (the
@@ -2603,7 +2614,7 @@ class ComponentRef<C> with PostOrderHooks {
     _includeViewProviders = true;
     try {
       if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
-        instance = di_profiler.runInInjectorProfilerContext(
+        instance = di_profiler.debugCreateInstance(
             injector, def.type, () => runInInjectionContext(injector, factory));
       } else {
         instance = runInInjectionContext(injector, factory);
@@ -3062,7 +3073,7 @@ class NodeInjector extends Injector {
     try {
       final Object? instance;
       if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
-        instance = di_profiler.runInInjectorProfilerContext(this, token, () => runInInjectionContext(this, factory));
+        instance = di_profiler.debugCreateInstance(this, token, () => runInInjectionContext(this, factory));
       } else {
         instance = runInInjectionContext(this, factory);
       }
@@ -3099,8 +3110,8 @@ class NodeInjector extends Injector {
     try {
       final Object? value;
       if (ngDevModeEnabled && di_profiler.injectorProfilerEnabled) {
-        value = di_profiler.runInInjectorProfilerContext(
-            this, _providers.tokens[index], () => _debugCreateProvider(record, index));
+        value = di_profiler.debugCreateInstance(
+            this, _providers.tokens[index], () => _createProvider(record, index));
       } else {
         value = _createProvider(record, index);
       }
@@ -3115,13 +3126,6 @@ class NodeInjector extends Injector {
       setActiveConsumer(previousConsumer);
       _includeViewProviders = previousInclude;
     }
-  }
-
-  Object? _debugCreateProvider(NodeProviderRecord record, int index) {
-    di_profiler.emitInjectorToCreateInstanceEvent(_providers!.tokens[index]);
-    final value = _createProvider(record, index);
-    di_profiler.emitInstanceCreatedByInjectorEvent(value);
-    return value;
   }
 
   Object? _createProvider(NodeProviderRecord record, int index) {
@@ -3260,7 +3264,11 @@ class NodeInjector extends Injector {
     if (destroyables == null) return;
     _providerDestroyables = null;
     for (final (_, instance) in destroyables) {
-      instance.ngOnDestroy();
+      if (ngDevModeEnabled && profilerEnabled) {
+        _profileHook(instance, 'ngOnDestroy', instance.ngOnDestroy);
+      } else {
+        instance.ngOnDestroy();
+      }
     }
   }
 

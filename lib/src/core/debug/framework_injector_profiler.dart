@@ -10,6 +10,7 @@
 // the tables directly. Tables are Expandos, so destroyed injectors are
 // garbage collected with their data.
 import '../di/injector.dart';
+import '../signals/effect.dart' show EffectNodeDebug;
 import '../signals/primitives/graph.dart' show ReactiveNode, ReactiveNodeKind, setPostProducerCreatedFn;
 import 'injector_profiler.dart';
 
@@ -78,17 +79,22 @@ void _handleEvent(InjectorProfilerEvent event) {
       if (injector == null) return;
       (_data.resolverToProviders[injector] ??= <ProviderRecord>[]).add(providerRecord);
     case EffectCreatedEvent(:final context, :final effect):
-      final injector = context.injector;
-      if (injector == null || effect is! ReactiveNode) return;
-      (_data.resolverToEffects[injector] ??= <ReactiveNode>[]).add(effect);
+      _trackEffect(context.injector, effect);
     case AfterRenderEffectPhaseCreatedEvent(:final context, :final effectPhase):
       // Listed with the effects of the injector (Angular does the same).
-      final injector = context.injector;
-      if (injector == null || effectPhase is! ReactiveNode) return;
-      (_data.resolverToEffects[injector] ??= <ReactiveNode>[]).add(effectPhase);
+      _trackEffect(context.injector, effectPhase);
     case InjectorToCreateInstanceEvent():
       break;
   }
+}
+
+// Port of `handleEffectCreatedEvent`: the effect is forgotten when it is
+// destroyed.
+void _trackEffect(Injector? injector, Object effect) {
+  if (injector == null || effect is! ReactiveNode) return;
+  final tracked = _data.resolverToEffects[injector] ??= <ReactiveNode>[];
+  tracked.add(effect);
+  if (effect case final EffectNodeDebug node) node.addDestroyFn(() => tracked.remove(effect));
 }
 
 void _handleInject(InjectorProfilerContext context, InjectedService service) {

@@ -43,34 +43,56 @@ InjectorMetadata? getInjectorMetadata(Injector injector) {
 }
 
 /// The injector [injector] delegates to, or null (Angular's
-/// `getInjectorParent`).
-Injector? getInjectorParent(Injector injector) {
-  if (injector is EnvironmentInjector) return injector.parent;
-  if (injector is NodeInjector) {
-    // The root of a component created with an environment injector is a
-    // ChainedInjector: continue with its module side (Angular's
-    // getModuleInjectorOfNodeInjector).
-    final parent = injector.parent;
-    return parent is ChainedInjector ? parent.parentInjector : parent;
+/// `getInjectorParent`): the closest element injector for an element
+/// injector, which has no parent at the top of the tree of elements.
+Injector? getInjectorParent(Injector injector) => switch (injector) {
+      EnvironmentInjector() => injector.parent,
+      ChainedInjector() => injector.parentInjector,
+      NodeInjector() => _closestElementInjector(injector.parent),
+      _ => null,
+    };
+
+Injector? _closestElementInjector(Injector? injector) => switch (injector) {
+      NodeInjector() => injector,
+      // Embedded view injectors are lookup helpers, not part of the tree.
+      EmbeddedViewInjector() => _closestElementInjector(injector.declarationInjector),
+      // The root of a component created with an environment injector.
+      ChainedInjector() => _closestElementInjector(injector.injector),
+      // The injector of a router outlet.
+      LinkedInjector() => _closestElementInjector(injector.parent),
+      _ => null,
+    };
+
+/// The environment injector that a lookup starting at [injector] continues
+/// with after the element injectors (Angular's
+/// `getModuleInjectorOfNodeInjector`).
+Injector? _moduleInjectorOf(Injector injector) {
+  Injector? current = injector;
+  while (true) {
+    switch (current) {
+      case NodeInjector():
+        current = current.parent;
+      case EmbeddedViewInjector():
+        current = current.declarationInjector;
+      case ChainedInjector():
+        return current.parentInjector;
+      default:
+        return current;
+    }
   }
-  if (injector is ChainedInjector) return injector.parentInjector;
-  if (injector is EmbeddedViewInjector) return injector.declarationInjector;
-  return null;
 }
 
-/// Returns [injector] followed by every injector a lookup may reach, ending
-/// with the null injector (Angular's `ɵgetInjectorResolutionPath`).
+/// Returns [injector] followed by every injector a lookup may reach: the
+/// element injectors, the environment injectors of [injector], and the null
+/// injector (Angular's `ɵgetInjectorResolutionPath`).
 List<Injector> getInjectorResolutionPath(Injector injector) {
   final path = <Injector>[injector];
-  var current = injector;
   while (true) {
-    final parent = getInjectorParent(current);
-    if (parent == null) break;
-    // Embedded view injectors are lookup helpers, not part of the tree.
-    if (parent is! EmbeddedViewInjector) path.add(parent);
-    current = parent;
+    final last = path.last;
+    final parent = getInjectorParent(last) ?? (last is NodeInjector ? _moduleInjectorOf(injector) : null);
+    if (parent == null) return path;
+    path.add(parent);
   }
-  return path;
 }
 
 /// Returns the providers configured in [injector] (Angular's

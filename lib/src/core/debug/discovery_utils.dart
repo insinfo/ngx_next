@@ -103,14 +103,25 @@ List<Object> getDirectives(Object node) {
 /// Returns the host element of a component or directive instance.
 Object? getHostElement(Object componentOrDirective) => debugInjectorOfInstance(componentOrDirective)?.element;
 
-/// Returns the template reference variables (`#ref`) declared on [node], by
-/// name.
-Map<String, Object?> getLocalRefs(Object node) => debugContextOf(node)?.references?.call() ?? const {};
+/// Returns the template reference variables (`#ref`) declared on
+/// [elementOrDir] (an element, or the host element of a component/directive
+/// instance), by name. None once its view is destroyed.
+Map<String, Object?> getLocalRefs(Object elementOrDir) {
+  final node = debugNodeAdapter.isNode(elementOrDir) ? elementOrDir : getHostElement(elementOrDir);
+  if (node == null || !_isInLiveView(node)) return const {};
+  return debugContextOf(node)?.references?.call() ?? const {};
+}
+
+bool _isInLiveView(Object node) {
+  final view = debugOwningViewOfNode(node) ?? debugContextOf(node)?.component?.componentView;
+  return view != null && !view.destroyed;
+}
 
 /// Returns the template listeners registered on [element], sorted by name.
+/// None once its view is destroyed.
 List<DebugListener> getListeners(Object element) {
   final listeners = debugContextOf(element)?.listeners;
-  if (listeners == null) return const [];
+  if (listeners == null || !_isInLiveView(element)) return const [];
   return List<DebugListener>.of(listeners)..sort((a, b) => a.name.compareTo(b.name));
 }
 

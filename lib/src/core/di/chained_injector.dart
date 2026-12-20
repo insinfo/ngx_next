@@ -11,6 +11,12 @@ final class _NotFoundCheckOnlyElementInjector {
   const _NotFoundCheckOnlyElementInjector();
 }
 
+/// An injector of a few more tokens than [parent], like that of a router
+/// outlet: the debug APIs continue with [parent].
+abstract interface class LinkedInjector implements Injector {
+  Injector get parent;
+}
+
 /// Injector of a component created with an explicit environment injector
 /// (`ViewContainerRef.createComponent(environmentInjector: ...)`): resolves
 /// from [injector] first, then from [parentInjector].

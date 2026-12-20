@@ -278,7 +278,10 @@ class ApplicationRef {
   void tick() {
     if (_destroyed) throw StateError('NG0406: This instance of ApplicationRef has already been destroyed.');
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
-    if (_runningTick) throw StateError('NG0101: ApplicationRef.tick is called recursively');
+    if (_runningTick) {
+      if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
+      throw StateError('NG0101: ApplicationRef.tick is called recursively');
+    }
     _traceTick(_tickImpl);
   }
 
@@ -478,6 +481,10 @@ Future<ApplicationRef> createApplicationRef({
 /// [platformInjector] is the injector of the platform the application
 /// belongs to, which provides [DOCUMENT] and [PLATFORM_ID]. Without it, the
 /// application gets its own platform, with [platformProviders].
+///
+/// The environment initializers run in the NgZone, which ends with a tick,
+/// unless [initializeInZone] is false: Angular's TestBed creates its module
+/// outside of it.
 ApplicationRef createApplicationRefSync({
   required Renderer renderer,
   required String platformId,
@@ -487,6 +494,7 @@ ApplicationRef createApplicationRefSync({
   Injector? platformInjector,
   List<Object> platformProviders = const [],
   String injectorName = 'Environment Injector',
+  bool initializeInZone = true,
 }) {
   _installEffectResolvers();
   ensureRendererInjectables();
@@ -535,8 +543,7 @@ ApplicationRef createApplicationRefSync({
   if (ownPlatform != null) injector.onDestroy(ownPlatform.destroy);
   tasks.debugTracker = injector.get<DebugTaskTracker?>(DEBUG_TASK_TRACKER, optional: true);
   final ngZone = injector.get<NgZone>(NgZone);
-  // Angular's `bootstrap`: the application is initialized in its zone.
-  return ngZone.run(() {
+  ApplicationRef initialize() {
     // The renderer is the application's renderer factory. Providers may
     // replace it (Angular's `RendererFactory2` token, e.g. the animation
     // renderer factory of `provideAnimations()` wrapping [PLATFORM_RENDERER]).
@@ -570,7 +577,10 @@ ApplicationRef createApplicationRefSync({
     }
     injector.resolveInjectorInitializers();
     return app;
-  });
+  }
+
+  // Angular's `bootstrap`: the application is initialized in its zone.
+  return initializeInZone ? ngZone.run(initialize) : initialize();
 }
 
 const InjectionToken<bool> _useExhaustiveCheckNoChanges = InjectionToken<bool>('exhaustive checkNoChanges');

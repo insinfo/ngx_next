@@ -349,13 +349,14 @@ class RouterOutlet extends RouterOutletContract implements OnDestroy, OnInit, On
 /// the route's [ActivatedRoute], the [ChildrenOutletContexts] of the nested
 /// outlets and [ROUTER_OUTLET_DATA], and delegates everything else to the
 /// outlet's element injector.
-class OutletInjector extends Injector {
+class OutletInjector extends Injector implements LinkedInjector {
   OutletInjector(this._route, this._childContexts, this.parent, this._outletData);
 
   final ActivatedRoute _route;
   final ChildrenOutletContexts _childContexts;
 
   /// The element injector of the outlet.
+  @override
   final Injector parent;
   final Signal<Object?> _outletData;
 

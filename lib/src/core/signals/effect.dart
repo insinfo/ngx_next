@@ -254,7 +254,7 @@ EffectRef effect(
     viewNode.debugName = debugName;
     runPostProducerCreatedFn(viewNode);
     if (registrar != null) {
-      viewNode.onDestroyFns = <void Function()>[registrar(viewNode.destroy)];
+      viewNode.addDestroyFn(registrar(viewNode.destroy));
     }
     return viewNode;
   }
@@ -264,7 +264,7 @@ EffectRef effect(
   runPostProducerCreatedFn(node);
 
   if (registrar != null) {
-    node.onDestroyFns = <void Function()>[registrar(node.destroy)];
+    node.addDestroyFn(registrar(node.destroy));
   }
 
   node.scheduler.add(node);
@@ -295,7 +295,6 @@ final class ViewEffectNode extends BaseEffectNode with _EffectCleanups implement
   @override
   final Zone zone = Zone.current;
 
-  List<void Function()>? onDestroyFns;
   bool _destroyed = false;
 
   /// Whether [destroy] was called.
@@ -336,11 +335,25 @@ final class ViewEffectNode extends BaseEffectNode with _EffectCleanups implement
   String toString() => '[ViewEffect${debugName != null ? ' ($debugName)' : ''}]';
 }
 
+/// What the debug APIs use of the node of an effect.
+abstract interface class EffectNodeDebug {
+  /// The function passed to [effect].
+  Object get userFn;
+
+  /// Calls [fn] when the effect is destroyed.
+  void addDestroyFn(void Function() fn);
+}
+
 /// The cleanup bookkeeping shared by root and view effects (Angular's
 /// `EFFECT_NODE.cleanup` / `createEffectFn`).
-mixin _EffectCleanups on BaseEffectNode {
+mixin _EffectCleanups on BaseEffectNode implements EffectNodeDebug {
+  @override
   void Function(EffectCleanupRegisterFn onCleanup) get userFn;
   List<EffectCleanupFn>? cleanupFns;
+  List<void Function()>? onDestroyFns;
+
+  @override
+  void addDestroyFn(void Function() fn) => (onDestroyFns ??= <void Function()>[]).add(fn);
 
   late final EffectCleanupRegisterFn _onCleanup = _registerCleanup;
 
@@ -379,8 +392,6 @@ final class _RootEffectNode extends BaseEffectNode with _EffectCleanups implemen
 
   @override
   final Zone zone = Zone.current;
-
-  List<void Function()>? onDestroyFns;
 
   @override
   void run() {

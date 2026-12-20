@@ -526,6 +526,7 @@ class TestBedImpl {
     final app = createApplicationRefSync(
       // The name of the testing module of Angular.
       injectorName: 'DynamicTestModule',
+      initializeInZone: false,
       renderer: renderer,
       platformId: platform.platformId,
       document: renderer.document,

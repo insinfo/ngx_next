@@ -42,6 +42,10 @@ class LinkedSignalNode<S, D> extends ReactiveNode {
   /// Produces a new value from the source and the previous values.
   ComputationFn<S, D> computation;
 
+  /// [computation] whatever [S] and [D] are: reading the field itself from a
+  /// `LinkedSignalNode<Object?, Object?>` fails.
+  Object get debugComputation => computation;
+
   ValueEqualityFn<D> equal;
 
   /// Value of the source signal that was used to derive the current value.

@@ -6,7 +6,6 @@
 import '../../common/errors.dart' show RuntimeError;
 import '../../common/util/console.dart' show consoleWarn;
 import '../debug/debug_registry.dart' show debugNodeAdapter;
-import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/chained_injector.dart';
 import '../di/injector.dart';
 import '../sanitization/sanitization.dart' show SanitizationEnvironment;
@@ -438,7 +437,6 @@ class ViewContainerRef {
       List<Object> directives = const [],
       List<Binding> bindings = const [],
       ViewErrorCallback? onError}) {
-    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentStart);
     final at = _adjustIndex(index);
     final renderer = container.renderer;
     final host = renderer.hydration?.claimComponentHost(container, def) ?? createHostElement(renderer, def);
@@ -457,7 +455,6 @@ class ViewContainerRef {
     final hostView = ref.rootView!;
     if (onError != null) hostView.onError = onError;
     container.insert(hostView, at);
-    if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.dynamicComponentEnd, ref);
     return ref;
   }
 
@@ -545,6 +542,9 @@ class ComponentHostView extends View {
 
   @override
   void createView() {}
+
+  @override
+  bool get hasTemplate => false;
 
   @override
   void updateView() => ref.ngDoCheckHooks();

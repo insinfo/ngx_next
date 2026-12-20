@@ -20,6 +20,7 @@ import '../common/location/url_parts.dart';
 import '../common/location/viewport_scroller.dart';
 import '../common/navigation/navigation_adapter_for_location.dart';
 import '../common/navigation/platform_navigation.dart';
+import '../core/di/chained_injector.dart' show LinkedInjector;
 import '../core/application_ref.dart';
 import '../core/authoring.dart';
 import '../core/di/injector.dart';
