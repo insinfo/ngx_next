@@ -308,6 +308,58 @@ $base: '/static'; $name: 'star.svg';
         expect(inline.css, allOf(startsWith('/* lib/app/a.css */\n'), endsWith('/* lib/app/app.dart?x */\n.x {\n  y: z;\n}\n')));
       });
 
+      test('of data: URLs, as esbuild bundles them', () {
+        write('lib/app/a.css', '''
+@import "data:text/css,body{color:red}" screen;
+@import "data:text/css;charset=utf-8,b%7Bcolor:blue%7D%0A/* a long stylesheet with many characters in its url */ c { d: e }";
+@import "data:text/plain,x";
+@import "data:text/css,@import 'data:text/css;base64,bntvOnB9';";
+l { m: n }
+''');
+        final r = compile(compiler(), 'lib/app/a.css');
+        expect(r.diagnostics, isEmpty);
+        expect(r.css, '''
+@import "data:text/plain,x";
+
+/* <data:text/css,body{color:red}> */
+@media screen {
+  body {
+    color: red;
+  }
+}
+
+/* <data:text/css;charset=utf-8,b%7Bcolor:blue%7D%0A/* a long styles...> */
+b {
+  color: blue;
+}
+c {
+  d: e;
+}
+
+/* <data:text/css;base64,bntvOnB9> */
+n {
+  o: p;
+}
+
+/* <data:text/css,@import 'data:text/css;base64,bntvOnB9';> */
+
+/* lib/app/a.css */
+l {
+  m: n;
+}
+''');
+        final mapped = compile(compiler(options: StyleOptions(sassPath: '', sourceMap: true)), 'lib/app/a.css');
+        expect((jsonDecode(mapped.sourceMap!) as Map)['sources'], containsAll(<String>['dataurl:data:text/css;base64,bntvOnB9', 'lib/app/a.css']));
+
+        write('lib/app/a.css', '@import "data:text/css,a%zz{}"; @import "data:text/css,b{c:url(a.png)}";');
+        final bad = compile(compiler(), 'lib/app/a.css');
+        expect(bad.css, allOf(contains('@import "data:text/css,a%zz{}";'), contains('url(a.png)')));
+        expect([for (final d in bad.diagnostics) d.message], [
+          'Could not load data URL: invalid URL escape "%zz"',
+          contains('(in the imported stylesheet <data:text/css,b{c:url(a.png)}>)'),
+        ]);
+      });
+
       test('a cycle ends, and the errors of an imported stylesheet are reported', () {
         write('lib/app/a.css', '@import "b.css"; .a { c: d }');
         write('lib/app/b.css', '@import "a.css"; .b { c: d }');

@@ -1,4 +1,5 @@
-// Port of esbuild v0.28.2 `internal/helpers/dataurl.go`.
+// Port of esbuild v0.28.2 `internal/helpers/dataurl.go` and
+// `internal/resolver/dataurl.go`.
 // Copyright (c) 2020 Evan Wallace. MIT license, see LICENSE.
 
 import 'dart:convert';
@@ -49,3 +50,38 @@ String _percentEscaped(String mimeType, String text) {
 }
 
 bool _isHex(int c) => (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x46) || (c >= 0x61 && c <= 0x66);
+
+/// The CSS of the `data:` [url] of a stylesheet; null for other URLs (esbuild
+/// `ParseDataURL`). Throws a [FormatException] when it cannot be decoded.
+String? cssOfDataUrl(String url) {
+  final comma = url.indexOf(',');
+  if (comma < 0 || !url.startsWith('data:')) return null;
+  final type = url.substring('data:'.length, comma);
+  if (type.split(';').first != 'text/css') return null;
+  final data = url.substring(comma + 1);
+  return utf8.decode(type.endsWith(';base64') ? base64.decode(data) : _percentDecoded(data), allowMalformed: true);
+}
+
+List<int> _percentDecoded(String data) {
+  final bytes = utf8.encode(data);
+  final out = <int>[];
+  for (var i = 0; i < bytes.length; i++) {
+    if (bytes[i] != 0x25) {
+      out.add(bytes[i]);
+      continue;
+    }
+    if (i + 2 >= bytes.length || !_isHex(bytes[i + 1]) || !_isHex(bytes[i + 2])) {
+      final escape = utf8.decode(bytes.sublist(i, i + 3 > bytes.length ? bytes.length : i + 3), allowMalformed: true);
+      throw FormatException('invalid URL escape "$escape"');
+    }
+    out.add(int.parse(String.fromCharCodes(bytes, i + 1, i + 3), radix: 16));
+    i += 2;
+  }
+  return out;
+}
+
+/// The name esbuild gives to the stylesheet of a `data:` [url].
+String prettyDataUrl(String url) {
+  final line = (url.length > 65 ? url.substring(0, 65) : url).replaceAll('\n', r'\n');
+  return line.length > 64 ? '<${line.substring(0, 64)}...>' : '<$line>';
+}

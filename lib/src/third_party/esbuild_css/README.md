@@ -23,7 +23,7 @@ it through `lib/src/compiler/styles/stylesheet_compiler.dart` (see
 | `printer.dart` | `internal/css_printer/css_printer.go` |
 | `source_map.dart` | `internal/sourcemap/sourcemap.go` (`ChunkBuilder`, VLQ), `internal/js_parser/sourcemap_parser.go` |
 | `bundle.dart` | the CSS parts of `internal/linker/linker.go` (`findImportedFilesInCSSOrder`, `wrapRulesWithConditions`, `generateChunkCSS`: `@charset`/`@import` hoisting, file comments, legal comments, chunk source map offsets) and `internal/bundler/bundler.go` (`extractSourceMapFromComment`, through a callback) |
-| `data_url.dart` | `internal/helpers/dataurl.go` |
+| `data_url.dart` | `internal/helpers/dataurl.go`, `internal/resolver/dataurl.go` |
 | `minify.dart` | the entry points of one stylesheet (`minifyCss`, `sourceMapJson`) |
 | `go_fmt.dart`, `go_math.dart` | Go's `%.Nf` (ties to even) and the functions of its `math` package, whose last bits can change a color |
 
@@ -55,4 +55,4 @@ file (and crashes when those are past its end).
 Not ported (each place is marked `TODO(styles)`):
 
 * CSS modules (`:local`, `:global`, `composes`), which Angular does not use;
-* `@import`s of `data:` URLs, and the `lineLimit`/metafile options.
+* the `lineLimit` and metafile options.

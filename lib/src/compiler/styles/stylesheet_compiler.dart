@@ -45,7 +45,6 @@
 // prefixes...). A stylesheet that needs none of this is used as compiled (no
 // esbuild pass), unlike in the CLI, which always prints stylesheets with
 // esbuild.
-// TODO(styles): the `@import`s of `data:` URLs.
 //
 // `url()` resources (see style_resources.dart) are resolved in the resulting
 // CSS when [StylesheetCompiler.resources] says where they go: the files are
@@ -58,6 +57,7 @@ import 'dart:typed_data';
 
 import '../../sass/sass.dart'
     show Deprecation, FileSpan, Importer, OutputStyle, SassException, SingleMapping, SourceSpan, Syntax, Trace;
+import '../../third_party/esbuild_css/data_url.dart' show cssOfDataUrl, prettyDataUrl;
 import '../../third_party/esbuild_css/minify.dart';
 import '../../third_party/esbuild_css/source_map.dart' show Mapping, lineStarts;
 import '../../third_party/path/path.dart' as p;
@@ -551,8 +551,8 @@ class StylesheetCompiler {
         // does for its inputs; for third-party stylesheets only with
         // [StyleOptions.sourceMapVendor].
         loadSourceMap: sheet.isFile ? (url) => _loadSourceMap(url, path, dependencies) : null,
-        packagePath: _packagePath(path),
-        comment: _sourceName(url.toString(), url, sheet.inlineId).$1,
+        packagePath: sheet.isDataUrl ? '' : _packagePath(path),
+        comment: sheet.isDataUrl ? prettyDataUrl(path) : _sourceName(url.toString(), url, sheet.inlineId).$1,
         rewriteUrl: urls?.rewrite,
         resolveImport: urls == null
             ? null
@@ -570,6 +570,10 @@ class StylesheetCompiler {
       if (imported.containsKey(path)) return imported[path];
       if (path == entry.path && entry.inlineId == null) {
         return imported[path] = sheets.keys.firstWhere((f) => identical(sheets[f], entry));
+      }
+      if (path.startsWith('data:')) {
+        return imported[path] =
+            fileOf(_Sheet(cssOfDataUrl(path)!, path: path, isDataUrl: true, urls: entry.urls!.forDataUrl()));
       }
       dependencies.add(path);
       final source = _read(path) ?? '';
@@ -633,6 +637,11 @@ class StylesheetCompiler {
       final ignoreList = <int>[];
       for (final (file, map) in bundle.sources) {
         final sheet = sheets[file]!;
+        if (sheet.isDataUrl) {
+          sources.add('dataurl:${sheet.path}');
+          contents.add(sheet.css);
+          continue;
+        }
         final url = p.toUri(sheet.path);
         contents.addAll(map?.sourcesContent ?? [sheet.css]);
         for (final source in map?.sources ?? [url.toString()]) {
@@ -671,6 +680,9 @@ class StylesheetCompiler {
       if (sheet.isFile) {
         all.add(StylesheetDiagnostic(m.text,
             isError: m.isError, path: sheet.path, text: css, offset: m.offset, end: end));
+      } else if (sheet.isDataUrl) {
+        all.add(StylesheetDiagnostic('${m.text} (in the imported stylesheet ${prettyDataUrl(sheet.path)})',
+            isError: m.isError));
       } else if (logger == null) {
         all.add(StylesheetDiagnostic(m.text, isError: m.isError, inSource: true, offset: m.offset, end: end));
       } else {
@@ -876,15 +888,19 @@ class _CacheEntry {
 /// A stylesheet as CSS: the one compiled, or one that its CSS imports.
 class _Sheet {
   _Sheet(this.css,
-      {required this.path, this.isFile = false, this.inlineId, this.urls, this.logger, this.map});
+      {required this.path, this.isFile = false, this.isDataUrl = false, this.inlineId, this.urls, this.logger, this.map});
 
   final String css;
 
-  /// The stylesheet, or the file declaring an inline one ([inlineId]).
+  /// The stylesheet, or the file declaring an inline one ([inlineId]); see
+  /// also [isDataUrl].
   final String path;
 
   /// Whether [css] is the content of [path], as written.
   final bool isFile;
+
+  /// Whether [path] is the `data:` URL of an `@import`.
+  final bool isDataUrl;
   final String? inlineId;
 
   /// The resolution of its URLs; null: they are left as they are.
@@ -911,9 +927,10 @@ class _Asset {
 class _UrlResolver implements StylesheetFiles {
   _UrlResolver(this.compiler, this.output, this.directory, {required this.global})
       : entryDirectory = directory,
+        inDataUrl = false,
         media = {};
 
-  _UrlResolver._import(_UrlResolver entry, this.directory)
+  _UrlResolver._import(_UrlResolver entry, this.directory, {this.inDataUrl = false})
       : compiler = entry.compiler,
         output = entry.output,
         entryDirectory = entry.entryDirectory,
@@ -923,8 +940,14 @@ class _UrlResolver implements StylesheetFiles {
   /// The resolver of a stylesheet of [directory] bundled into this one.
   _UrlResolver forImport(String directory) => _UrlResolver._import(this, directory);
 
+  /// The resolver of a stylesheet that this one imports with a `data:` URL.
+  _UrlResolver forDataUrl() => _UrlResolver._import(this, directory, inDataUrl: true);
+
   final StylesheetCompiler compiler;
   final StyleResourceOutput output;
+
+  /// Whether the stylesheet has no directory: nothing is relative to it.
+  final bool inDataUrl;
 
   /// The directory of the stylesheet.
   final String directory;
@@ -955,10 +978,18 @@ class _UrlResolver implements StylesheetFiles {
     return rebase.isEmpty ? url : '${p.split(p.normalize(rebase)).join('/')}/$url';
   }
 
-  /// The stylesheet imported by the `@import` of [text] at [start]..[end];
-  /// null when it is loaded by the browser.
+  /// The stylesheet imported by the `@import` of [text] at [start]..[end]: a
+  /// file, or the `data:` URL of one; null when it is loaded by the browser.
   String? resolveImport(String text, int start, int end) {
     final (url, rebase) = _split(text);
+    if (url.startsWith('data:')) {
+      try {
+        return cssOfDataUrl(url) == null ? null : url;
+      } on FormatException catch (e) {
+        messages.add(LogMessage(false, start, end - start, 'Could not load data URL: ${e.message}'));
+        return null;
+      }
+    }
     if (isExternalUrl(url) || hasOtherScheme(url)) return null;
     final path = _find(url, rebase) ?? _find(url.substring(0, urlSuffixStart(url)), rebase);
     if (path == null && !_isPublished(_rebased(url, rebase))) _unresolved(url, start, end);
@@ -1009,6 +1040,7 @@ class _UrlResolver implements StylesheetFiles {
       final path = p.normalize(p.fromUri(file));
       return _exists(path) ? path : null;
     }
+    if (inDataUrl) return null;
     final from = p.join(directory, rebase);
     final path = p.normalize(p.join(from, url));
     if (_exists(path)) return path;
@@ -1025,6 +1057,7 @@ class _UrlResolver implements StylesheetFiles {
   /// Whether [url] resolves at runtime: a file of `web/`, or of a Dart
   /// package by the path development servers serve it at.
   bool _isPublished(String url) {
+    if (inDataUrl) return false;
     var path = url.substring(0, urlSuffixStart(url));
     try {
       path = Uri.decodeComponent(path);
