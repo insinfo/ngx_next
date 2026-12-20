@@ -39,6 +39,17 @@ class BasicSub extends Basic {}
 @Component(template: '<child-cmp/>|<sub-cmp/>', imports: [Basic, BasicSub])
 class SubRoot {}
 
+// ----- a generic component -----
+
+@Component(selector: 'generic-cmp', template: 'Changed {{ value }}!', changeDetection: eager)
+class Generic2<T> {
+  @Input()
+  T? value;
+}
+
+@Component(selector: 'generic-cmp', template: 'Hello {{ value }}', changeDetection: eager)
+class Generic<T> extends Generic2<T> {}
+
 // ----- inputs -----
 
 @Component(
@@ -703,6 +714,22 @@ void main() {
     }
 
     expect(isAttachedOnceDestroyed(fixture), isAttachedOnceDestroyed(create(BasicNgDef)));
+  });
+
+  test('should replace a generic component created with type arguments', () {
+    final (:factory, :template) = GenericNgTypeCtor<String>();
+    final instantiated = GenericNgDef.instantiated(factory: factory, template: template);
+    final fixture = create(instantiated);
+    expect(htmlOf(fixture), 'Hello ');
+    expect(replaceMetadata(GenericNgDef, Generic2NgDef), isTrue);
+    expect(htmlOf(fixture), 'Changed !');
+    // New instances of the same definition use the replacement too, and keep
+    // the type arguments.
+    final other = create(instantiated);
+    expect(other.componentInstance, isA<Generic<String>>());
+    other.componentInstance.value = 'b';
+    other.detectChanges();
+    expect(htmlOf(other), 'Changed b!');
   });
 
   test('should recreate multiple usages of a complex component', () {

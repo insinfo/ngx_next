@@ -246,6 +246,126 @@ List<ngx.DebugProperty> _SubRoot$debugProps() {
   ];
 }
 
+typedef Generic2NgType = Generic2<dynamic>;
+final class _Generic2View<T> extends ngx.ComponentView<Generic2NgType> {
+  _Generic2View(super.ref);
+
+  @override
+  late final Generic2<T> ctx = ref.instance as Generic2<T>;
+  late final Object _t0;
+  Object? _b1 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _t0 = appendText(nr, host, '');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v2 = 'Changed ${ngx.str(ctx.value)}!';
+    if (ngx.bindingUpdated(_b1, v2)) {
+      r.setValue(_t0, v2);
+      _b1 = v2;
+    }
+  }
+}
+
+Generic2NgType _Generic2$factory() => (() => Generic2())();
+Generic2<T> _Generic2$factoryOf<T>() => (() => Generic2<T>())();
+/// Type constructor of [Generic2]: infers its type arguments from the bound inputs.
+({Generic2<T> Function() factory, ngx.ComponentView<Generic2NgType> Function(ngx.ComponentRef<Generic2NgType>) template}) Generic2NgTypeCtor<T>({ngx.TypeWitness<T?>? value}) => (factory: _Generic2$factoryOf<T>, template: _Generic2View<T>.new);
+const Generic2NgDef = ngx.ComponentDef<Generic2NgType>(
+  type: Generic2,
+  selector: 'generic-cmp',
+  factory: _Generic2$factory,
+  template: _Generic2View.new,
+  id: 'c1686692278',
+  encapsulation: ngx.ViewEncapsulation.none,
+  inputs: {'value': 'value'},
+  setInput: _Generic2$setInput,
+  readInput: _Generic2$readInput,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _Generic2$debugInfo : null,
+);
+Object? _Generic2$readInput(Generic2NgType instance, String name) => switch (name) { 'value' => instance.value, _ => null };
+void _Generic2$setInput(Generic2NgType instance, String name, Object? value) {
+  switch (name) {
+    case 'value':
+      instance.value = ngx.typedValue(value);
+  }
+}
+const _Generic2$debugInfo = ngx.ClassDebugInfo(className: 'Generic2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 45, properties: _Generic2$debugProps);
+List<ngx.DebugProperty> _Generic2$debugProps() {
+  return [
+    ngx.DebugProperty('value', (o) => (o as Generic2NgType).value, write: (o, v) { (o as Generic2NgType).value = ngx.typedValue(v); }),
+  ];
+}
+
+typedef GenericNgType = Generic<dynamic>;
+final class _GenericView<T> extends ngx.ComponentView<GenericNgType> {
+  _GenericView(super.ref);
+
+  @override
+  late final Generic<T> ctx = ref.instance as Generic<T>;
+  late final Object _t0;
+  Object? _b1 = ngx.unset;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _t0 = appendText(nr, host, '');
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v2 = 'Hello ${ngx.str(ctx.value)}';
+    if (ngx.bindingUpdated(_b1, v2)) {
+      r.setValue(_t0, v2);
+      _b1 = v2;
+    }
+  }
+}
+
+GenericNgType _Generic$factory() => (() => Generic())();
+Generic<T> _Generic$factoryOf<T>() => (() => Generic<T>())();
+/// Type constructor of [Generic]: infers its type arguments from the bound inputs.
+({Generic<T> Function() factory, ngx.ComponentView<GenericNgType> Function(ngx.ComponentRef<GenericNgType>) template}) GenericNgTypeCtor<T>({ngx.TypeWitness<T?>? value}) => (factory: _Generic$factoryOf<T>, template: _GenericView<T>.new);
+const GenericNgDef = ngx.ComponentDef<GenericNgType>(
+  type: Generic,
+  selector: 'generic-cmp',
+  factory: _Generic$factory,
+  template: _GenericView.new,
+  id: 'c320126017',
+  encapsulation: ngx.ViewEncapsulation.none,
+  inputs: {'value': 'value'},
+  setInput: _Generic$setInput,
+  readInput: _Generic$readInput,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _Generic$debugInfo : null,
+);
+Object? _Generic$readInput(GenericNgType instance, String name) => switch (name) { 'value' => instance.value, _ => null };
+void _Generic$setInput(GenericNgType instance, String name, Object? value) {
+  switch (name) {
+    case 'value':
+      instance.value = ngx.typedValue(value);
+  }
+}
+const _Generic$debugInfo = ngx.ClassDebugInfo(className: 'Generic', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 51, properties: _Generic$debugProps);
+List<ngx.DebugProperty> _Generic$debugProps() {
+  return [
+    ngx.DebugProperty('value', (o) => (o as GenericNgType).value, write: (o, v) { (o as GenericNgType).value = ngx.typedValue(v); }),
+  ];
+}
+
 final class _Complex2View extends ngx.ComponentView<Complex2> {
   _Complex2View(super.ref);
 
@@ -298,7 +418,7 @@ void _Complex2$setInput(Complex2 instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _Complex2$debugInfo = ngx.ClassDebugInfo(className: 'Complex2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 47, properties: _Complex2$debugProps);
+const _Complex2$debugInfo = ngx.ClassDebugInfo(className: 'Complex2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 58, properties: _Complex2$debugProps);
 List<ngx.DebugProperty> _Complex2$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as Complex2).text, write: (o, v) { (o as Complex2).text = ngx.typedValue(v); }),
@@ -355,7 +475,7 @@ void _Complex$setInput(Complex instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _Complex$debugInfo = ngx.ClassDebugInfo(className: 'Complex', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 53, properties: _Complex$debugProps);
+const _Complex$debugInfo = ngx.ClassDebugInfo(className: 'Complex', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 64, properties: _Complex$debugProps);
 List<ngx.DebugProperty> _Complex$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as Complex).text, write: (o, v) { (o as Complex).text = ngx.typedValue(v); }),
@@ -419,7 +539,7 @@ const ComplexRootNgDef = ngx.ComponentDef<ComplexRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComplexRoot$debugInfo : null,
 );
-const _ComplexRoot$debugInfo = ngx.ClassDebugInfo(className: 'ComplexRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 63, properties: _ComplexRoot$debugProps);
+const _ComplexRoot$debugInfo = ngx.ClassDebugInfo(className: 'ComplexRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 74, properties: _ComplexRoot$debugProps);
 List<ngx.DebugProperty> _ComplexRoot$debugProps() {
   return [
   ];
@@ -485,7 +605,7 @@ void _Inputs2$setInput(Inputs2 instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Inputs2$debugInfo = ngx.ClassDebugInfo(className: 'Inputs2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 66, properties: _Inputs2$debugProps);
+const _Inputs2$debugInfo = ngx.ClassDebugInfo(className: 'Inputs2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 77, properties: _Inputs2$debugProps);
 List<ngx.DebugProperty> _Inputs2$debugProps() {
   return [
     ngx.DebugProperty('fixed', (o) => (o as Inputs2).fixed, write: (o, v) { (o as Inputs2).fixed = ngx.typedValue(v); }),
@@ -552,7 +672,7 @@ void _Inputs$setInput(Inputs instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Inputs$debugInfo = ngx.ClassDebugInfo(className: 'Inputs', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 74, properties: _Inputs$debugProps);
+const _Inputs$debugInfo = ngx.ClassDebugInfo(className: 'Inputs', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 85, properties: _Inputs$debugProps);
 List<ngx.DebugProperty> _Inputs$debugProps() {
   return [
     ngx.DebugProperty('fixed', (o) => (o as Inputs).fixed, write: (o, v) { (o as Inputs).fixed = ngx.typedValue(v); }),
@@ -609,7 +729,7 @@ const InputsRootNgDef = ngx.ComponentDef<InputsRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InputsRoot$debugInfo : null,
 );
-const _InputsRoot$debugInfo = ngx.ClassDebugInfo(className: 'InputsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 77, properties: _InputsRoot$debugProps);
+const _InputsRoot$debugInfo = ngx.ClassDebugInfo(className: 'InputsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 88, properties: _InputsRoot$debugProps);
 List<ngx.DebugProperty> _InputsRoot$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as InputsRoot).value, write: (o, v) { (o as InputsRoot).value = ngx.typedValue(v); }),
@@ -666,7 +786,7 @@ void _Item2$setInput(Item2 instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Item2$debugInfo = ngx.ClassDebugInfo(className: 'Item2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 82, properties: _Item2$debugProps);
+const _Item2$debugInfo = ngx.ClassDebugInfo(className: 'Item2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 93, properties: _Item2$debugProps);
 List<ngx.DebugProperty> _Item2$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as Item2).value, write: (o, v) { (o as Item2).value = ngx.typedValue(v); }),
@@ -722,7 +842,7 @@ void _Item$setInput(Item instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Item$debugInfo = ngx.ClassDebugInfo(className: 'Item', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 88, properties: _Item$debugProps);
+const _Item$debugInfo = ngx.ClassDebugInfo(className: 'Item', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 99, properties: _Item$debugProps);
 List<ngx.DebugProperty> _Item$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as Item).value, write: (o, v) { (o as Item).value = ngx.typedValue(v); }),
@@ -809,7 +929,7 @@ const ItemsRootNgDef = ngx.ComponentDef<ItemsRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ItemsRoot$debugInfo : null,
 );
-const _ItemsRoot$debugInfo = ngx.ClassDebugInfo(className: 'ItemsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 94, properties: _ItemsRoot$debugProps);
+const _ItemsRoot$debugInfo = ngx.ClassDebugInfo(className: 'ItemsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 105, properties: _ItemsRoot$debugProps);
 List<ngx.DebugProperty> _ItemsRoot$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as ItemsRoot).items, write: (o, v) { (o as ItemsRoot).items = ngx.typedValue(v); }),
@@ -843,7 +963,7 @@ const WithVcr2NgDef = ngx.ComponentDef<WithVcr2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithVcr2$debugInfo : null,
 );
-const _WithVcr2$debugInfo = ngx.ClassDebugInfo(className: 'WithVcr2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 99, properties: _WithVcr2$debugProps);
+const _WithVcr2$debugInfo = ngx.ClassDebugInfo(className: 'WithVcr2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 110, properties: _WithVcr2$debugProps);
 List<ngx.DebugProperty> _WithVcr2$debugProps() {
   return [
     ngx.DebugProperty('vcr', (o) => (o as WithVcr2).vcr),
@@ -876,7 +996,7 @@ const WithVcrNgDef = ngx.ComponentDef<WithVcr>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithVcr$debugInfo : null,
 );
-const _WithVcr$debugInfo = ngx.ClassDebugInfo(className: 'WithVcr', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 104, properties: _WithVcr$debugProps);
+const _WithVcr$debugInfo = ngx.ClassDebugInfo(className: 'WithVcr', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 115, properties: _WithVcr$debugProps);
 List<ngx.DebugProperty> _WithVcr$debugProps() {
   return [
     ngx.DebugProperty('vcr', (o) => (o as WithVcr).vcr),
@@ -917,7 +1037,7 @@ const WithVcrRootNgDef = ngx.ComponentDef<WithVcrRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithVcrRoot$debugInfo : null,
 );
-const _WithVcrRoot$debugInfo = ngx.ClassDebugInfo(className: 'WithVcrRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 107, properties: _WithVcrRoot$debugProps);
+const _WithVcrRoot$debugInfo = ngx.ClassDebugInfo(className: 'WithVcrRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 118, properties: _WithVcrRoot$debugProps);
 List<ngx.DebugProperty> _WithVcrRoot$debugProps() {
   return [
   ];
@@ -948,7 +1068,7 @@ const Styled2NgDef = ngx.ComponentDef<Styled2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Styled2$debugInfo : null,
 );
-const _Styled2$debugInfo = ngx.ClassDebugInfo(className: 'Styled2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 112, properties: _Styled2$debugProps);
+const _Styled2$debugInfo = ngx.ClassDebugInfo(className: 'Styled2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 123, properties: _Styled2$debugProps);
 List<ngx.DebugProperty> _Styled2$debugProps() {
   return [
   ];
@@ -979,7 +1099,7 @@ const StyledNgDef = ngx.ComponentDef<Styled>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Styled$debugInfo : null,
 );
-const _Styled$debugInfo = ngx.ClassDebugInfo(className: 'Styled', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 115, properties: _Styled$debugProps);
+const _Styled$debugInfo = ngx.ClassDebugInfo(className: 'Styled', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 126, properties: _Styled$debugProps);
 List<ngx.DebugProperty> _Styled$debugProps() {
   return [
   ];
@@ -1024,7 +1144,7 @@ const StyledRootNgDef = ngx.ComponentDef<StyledRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StyledRoot$debugInfo : null,
 );
-const _StyledRoot$debugInfo = ngx.ClassDebugInfo(className: 'StyledRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 118, properties: _StyledRoot$debugProps);
+const _StyledRoot$debugInfo = ngx.ClassDebugInfo(className: 'StyledRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 129, properties: _StyledRoot$debugProps);
 List<ngx.DebugProperty> _StyledRoot$debugProps() {
   return [
   ];
@@ -1051,7 +1171,7 @@ const MyDirectiveNgDef = ngx.DirectiveDef<MyDirective>(
   hostBindings: _MyDirective$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _MyDirective$debugInfo : null,
 );
-const _MyDirective$debugInfo = ngx.ClassDebugInfo(className: 'MyDirective', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 123, properties: _MyDirective$debugProps);
+const _MyDirective$debugInfo = ngx.ClassDebugInfo(className: 'MyDirective', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 134, properties: _MyDirective$debugProps);
 List<ngx.DebugProperty> _MyDirective$debugProps() {
   return [
   ];
@@ -1078,7 +1198,7 @@ const OtherDirectiveNgDef = ngx.DirectiveDef<OtherDirective>(
   hostBindings: _OtherDirective$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _OtherDirective$debugInfo : null,
 );
-const _OtherDirective$debugInfo = ngx.ClassDebugInfo(className: 'OtherDirective', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 126, properties: _OtherDirective$debugProps);
+const _OtherDirective$debugInfo = ngx.ClassDebugInfo(className: 'OtherDirective', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 137, properties: _OtherDirective$debugProps);
 List<ngx.DebugProperty> _OtherDirective$debugProps() {
   return [
   ];
@@ -1109,7 +1229,7 @@ const Swap3NgDef = ngx.ComponentDef<Swap3>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Swap3$debugInfo : null,
 );
-const _Swap3$debugInfo = ngx.ClassDebugInfo(className: 'Swap3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 134, properties: _Swap3$debugProps);
+const _Swap3$debugInfo = ngx.ClassDebugInfo(className: 'Swap3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 145, properties: _Swap3$debugProps);
 List<ngx.DebugProperty> _Swap3$debugProps() {
   return [
   ];
@@ -1160,7 +1280,7 @@ const Swap2NgDef = ngx.ComponentDef<Swap2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Swap2$debugInfo : null,
 );
-const _Swap2$debugInfo = ngx.ClassDebugInfo(className: 'Swap2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 138, properties: _Swap2$debugProps);
+const _Swap2$debugInfo = ngx.ClassDebugInfo(className: 'Swap2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 149, properties: _Swap2$debugProps);
 List<ngx.DebugProperty> _Swap2$debugProps() {
   return [
   ];
@@ -1197,7 +1317,7 @@ const SwapNgDef = ngx.ComponentDef<Swap>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Swap$debugInfo : null,
 );
-const _Swap$debugInfo = ngx.ClassDebugInfo(className: 'Swap', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 141, properties: _Swap$debugProps);
+const _Swap$debugInfo = ngx.ClassDebugInfo(className: 'Swap', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 152, properties: _Swap$debugProps);
 List<ngx.DebugProperty> _Swap$debugProps() {
   return [
   ];
@@ -1305,7 +1425,7 @@ void _Tree2$setInput(Tree2 instance, String name, Object? value) {
       instance.child = ngx.typedValue(value);
   }
 }
-const _Tree2$debugInfo = ngx.ClassDebugInfo(className: 'Tree2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 148, properties: _Tree2$debugProps);
+const _Tree2$debugInfo = ngx.ClassDebugInfo(className: 'Tree2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 159, properties: _Tree2$debugProps);
 List<ngx.DebugProperty> _Tree2$debugProps() {
   return [
     ngx.DebugProperty('label', (o) => (o as Tree2).label, write: (o, v) { (o as Tree2).label = ngx.typedValue(v); }),
@@ -1363,7 +1483,7 @@ void _Tree$setInput(Tree instance, String name, Object? value) {
       instance.child = ngx.typedValue(value);
   }
 }
-const _Tree$debugInfo = ngx.ClassDebugInfo(className: 'Tree', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 156, properties: _Tree$debugProps);
+const _Tree$debugInfo = ngx.ClassDebugInfo(className: 'Tree', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 167, properties: _Tree$debugProps);
 List<ngx.DebugProperty> _Tree$debugProps() {
   return [
     ngx.DebugProperty('label', (o) => (o as Tree).label, write: (o, v) { (o as Tree).label = ngx.typedValue(v); }),
@@ -1419,7 +1539,7 @@ void _QueryChild$setInput(QueryChild instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _QueryChild$debugInfo = ngx.ClassDebugInfo(className: 'QueryChild', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 161, properties: _QueryChild$debugProps);
+const _QueryChild$debugInfo = ngx.ClassDebugInfo(className: 'QueryChild', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 172, properties: _QueryChild$debugProps);
 List<ngx.DebugProperty> _QueryChild$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as QueryChild).text, write: (o, v) { (o as QueryChild).text = ngx.typedValue(v); }),
@@ -1494,7 +1614,7 @@ const Children2NgDef = ngx.ComponentDef<Children2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Children2$debugInfo : null,
 );
-const _Children2$debugInfo = ngx.ClassDebugInfo(className: 'Children2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 170, properties: _Children2$debugProps);
+const _Children2$debugInfo = ngx.ClassDebugInfo(className: 'Children2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 181, properties: _Children2$debugProps);
 List<ngx.DebugProperty> _Children2$debugProps() {
   return [
     ngx.DebugProperty('children', (o) => (o as Children2).children, write: (o, v) { (o as Children2).children = ngx.typedValue(v); }),
@@ -1556,7 +1676,7 @@ const ChildrenNgDef = ngx.ComponentDef<Children>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Children$debugInfo : null,
 );
-const _Children$debugInfo = ngx.ClassDebugInfo(className: 'Children', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 177, properties: _Children$debugProps);
+const _Children$debugInfo = ngx.ClassDebugInfo(className: 'Children', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 188, properties: _Children$debugProps);
 List<ngx.DebugProperty> _Children$debugProps() {
   return [
     ngx.DebugProperty('children', (o) => (o as Children).children, write: (o, v) { (o as Children).children = ngx.typedValue(v); }),
@@ -1608,7 +1728,7 @@ const Ref2NgDef = ngx.ComponentDef<Ref2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Ref2$debugInfo : null,
 );
-const _Ref2$debugInfo = ngx.ClassDebugInfo(className: 'Ref2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 187, properties: _Ref2$debugProps);
+const _Ref2$debugInfo = ngx.ClassDebugInfo(className: 'Ref2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 198, properties: _Ref2$debugProps);
 List<ngx.DebugProperty> _Ref2$debugProps() {
   return [
     ngx.DebugProperty('ref', (o) => (o as Ref2).ref, write: (o, v) { (o as Ref2).ref = ngx.typedValue(v); }),
@@ -1657,7 +1777,7 @@ const RefNgDef = ngx.ComponentDef<Ref>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Ref$debugInfo : null,
 );
-const _Ref$debugInfo = ngx.ClassDebugInfo(className: 'Ref', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 193, properties: _Ref$debugProps);
+const _Ref$debugInfo = ngx.ClassDebugInfo(className: 'Ref', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 204, properties: _Ref$debugProps);
 List<ngx.DebugProperty> _Ref$debugProps() {
   return [
     ngx.DebugProperty('ref', (o) => (o as Ref).ref, write: (o, v) { (o as Ref).ref = ngx.typedValue(v); }),
@@ -1672,7 +1792,7 @@ const QueryDirANgDef = ngx.DirectiveDef<QueryDirA>(
   providers: _QueryDirA$providers,
   debugInfo: ngx.ngDevModeEnabled ? _QueryDirA$debugInfo : null,
 );
-const _QueryDirA$debugInfo = ngx.ClassDebugInfo(className: 'QueryDirA', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 202, properties: _QueryDirA$debugProps);
+const _QueryDirA$debugInfo = ngx.ClassDebugInfo(className: 'QueryDirA', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 213, properties: _QueryDirA$debugProps);
 List<ngx.DebugProperty> _QueryDirA$debugProps() {
   return [
   ];
@@ -1687,7 +1807,7 @@ const QueryDirBNgDef = ngx.DirectiveDef<QueryDirB>(
   providers: _QueryDirB$providers,
   debugInfo: ngx.ngDevModeEnabled ? _QueryDirB$debugInfo : null,
 );
-const _QueryDirB$debugInfo = ngx.ClassDebugInfo(className: 'QueryDirB', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 205, properties: _QueryDirB$debugProps);
+const _QueryDirB$debugInfo = ngx.ClassDebugInfo(className: 'QueryDirB', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 216, properties: _QueryDirB$debugProps);
 List<ngx.DebugProperty> _QueryDirB$debugProps() {
   return [
   ];
@@ -1730,7 +1850,7 @@ const Token3NgDef = ngx.ComponentDef<Token3>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Token3$debugInfo : null,
 );
-const _Token3$debugInfo = ngx.ClassDebugInfo(className: 'Token3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 208, properties: _Token3$debugProps);
+const _Token3$debugInfo = ngx.ClassDebugInfo(className: 'Token3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 219, properties: _Token3$debugProps);
 List<ngx.DebugProperty> _Token3$debugProps() {
   return [
     ngx.DebugProperty('ref', (o) => (o as Token3).ref, write: (o, v) { (o as Token3).ref = ngx.typedValue(v); }),
@@ -1782,7 +1902,7 @@ const Token2NgDef = ngx.ComponentDef<Token2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Token2$debugInfo : null,
 );
-const _Token2$debugInfo = ngx.ClassDebugInfo(className: 'Token2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 214, properties: _Token2$debugProps);
+const _Token2$debugInfo = ngx.ClassDebugInfo(className: 'Token2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 225, properties: _Token2$debugProps);
 List<ngx.DebugProperty> _Token2$debugProps() {
   return [
     ngx.DebugProperty('ref', (o) => (o as Token2).ref, write: (o, v) { (o as Token2).ref = ngx.typedValue(v); }),
@@ -1833,7 +1953,7 @@ const TokenNgDef = ngx.ComponentDef<Token>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Token$debugInfo : null,
 );
-const _Token$debugInfo = ngx.ClassDebugInfo(className: 'Token', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 221, properties: _Token$debugProps);
+const _Token$debugInfo = ngx.ClassDebugInfo(className: 'Token', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 232, properties: _Token$debugProps);
 List<ngx.DebugProperty> _Token$debugProps() {
   return [
     ngx.DebugProperty('ref', (o) => (o as Token).ref, write: (o, v) { (o as Token).ref = ngx.typedValue(v); }),
@@ -1866,7 +1986,7 @@ const Projects2NgDef = ngx.ComponentDef<Projects2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Projects2$debugInfo : null,
 );
-const _Projects2$debugInfo = ngx.ClassDebugInfo(className: 'Projects2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 230, properties: _Projects2$debugProps);
+const _Projects2$debugInfo = ngx.ClassDebugInfo(className: 'Projects2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 241, properties: _Projects2$debugProps);
 List<ngx.DebugProperty> _Projects2$debugProps() {
   return [
   ];
@@ -1897,7 +2017,7 @@ const ProjectsNgDef = ngx.ComponentDef<Projects>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Projects$debugInfo : null,
 );
-const _Projects$debugInfo = ngx.ClassDebugInfo(className: 'Projects', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 233, properties: _Projects$debugProps);
+const _Projects$debugInfo = ngx.ClassDebugInfo(className: 'Projects', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 244, properties: _Projects$debugProps);
 List<ngx.DebugProperty> _Projects$debugProps() {
   return [
   ];
@@ -1966,7 +2086,7 @@ const ProjectsRootNgDef = ngx.ComponentDef<ProjectsRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectsRoot$debugInfo : null,
 );
-const _ProjectsRoot$debugInfo = ngx.ClassDebugInfo(className: 'ProjectsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 240, properties: _ProjectsRoot$debugProps);
+const _ProjectsRoot$debugInfo = ngx.ClassDebugInfo(className: 'ProjectsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 251, properties: _ProjectsRoot$debugProps);
 List<ngx.DebugProperty> _ProjectsRoot$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as ProjectsRoot).show, write: (o, v) { (o as ProjectsRoot).show = ngx.typedValue(v); }),
@@ -1998,7 +2118,7 @@ const Slots3NgDef = ngx.ComponentDef<Slots3>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slots3$debugInfo : null,
 );
-const _Slots3$debugInfo = ngx.ClassDebugInfo(className: 'Slots3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 245, properties: _Slots3$debugProps);
+const _Slots3$debugInfo = ngx.ClassDebugInfo(className: 'Slots3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 256, properties: _Slots3$debugProps);
 List<ngx.DebugProperty> _Slots3$debugProps() {
   return [
   ];
@@ -2032,7 +2152,7 @@ const Slots2NgDef = ngx.ComponentDef<Slots2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slots2$debugInfo : null,
 );
-const _Slots2$debugInfo = ngx.ClassDebugInfo(className: 'Slots2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 250, properties: _Slots2$debugProps);
+const _Slots2$debugInfo = ngx.ClassDebugInfo(className: 'Slots2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 261, properties: _Slots2$debugProps);
 List<ngx.DebugProperty> _Slots2$debugProps() {
   return [
   ];
@@ -2066,7 +2186,7 @@ const SlotsNgDef = ngx.ComponentDef<Slots>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slots$debugInfo : null,
 );
-const _Slots$debugInfo = ngx.ClassDebugInfo(className: 'Slots', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 255, properties: _Slots$debugProps);
+const _Slots$debugInfo = ngx.ClassDebugInfo(className: 'Slots', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 266, properties: _Slots$debugProps);
 List<ngx.DebugProperty> _Slots$debugProps() {
   return [
   ];
@@ -2114,7 +2234,7 @@ const SlotsRootNgDef = ngx.ComponentDef<SlotsRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SlotsRoot$debugInfo : null,
 );
-const _SlotsRoot$debugInfo = ngx.ClassDebugInfo(className: 'SlotsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 259, properties: _SlotsRoot$debugProps);
+const _SlotsRoot$debugInfo = ngx.ClassDebugInfo(className: 'SlotsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 270, properties: _SlotsRoot$debugProps);
 List<ngx.DebugProperty> _SlotsRoot$debugProps() {
   return [
   ];
@@ -2161,7 +2281,7 @@ const Default2NgDef = ngx.ComponentDef<Default2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Default2$debugInfo : null,
 );
-const _Default2$debugInfo = ngx.ClassDebugInfo(className: 'Default2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 295, properties: _Default2$debugProps);
+const _Default2$debugInfo = ngx.ClassDebugInfo(className: 'Default2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 306, properties: _Default2$debugProps);
 List<ngx.DebugProperty> _Default2$debugProps() {
   return [
   ];
@@ -2207,7 +2327,7 @@ const DefaultNgDef = ngx.ComponentDef<Default>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Default$debugInfo : null,
 );
-const _Default$debugInfo = ngx.ClassDebugInfo(className: 'Default', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 298, properties: _Default$debugProps);
+const _Default$debugInfo = ngx.ClassDebugInfo(className: 'Default', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 309, properties: _Default$debugProps);
 List<ngx.DebugProperty> _Default$debugProps() {
   return [
   ];
@@ -2250,7 +2370,7 @@ const DefaultRootNgDef = ngx.ComponentDef<DefaultRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DefaultRoot$debugInfo : null,
 );
-const _DefaultRoot$debugInfo = ngx.ClassDebugInfo(className: 'DefaultRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 301, properties: _DefaultRoot$debugProps);
+const _DefaultRoot$debugInfo = ngx.ClassDebugInfo(className: 'DefaultRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 312, properties: _DefaultRoot$debugProps);
 List<ngx.DebugProperty> _DefaultRoot$debugProps() {
   return [
   ];
@@ -2289,7 +2409,7 @@ void _HookChild$setInput(HookChild instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _HookChild$debugInfo = ngx.ClassDebugInfo(className: 'HookChild', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 306, properties: _HookChild$debugProps);
+const _HookChild$debugInfo = ngx.ClassDebugInfo(className: 'HookChild', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 317, properties: _HookChild$debugProps);
 List<ngx.DebugProperty> _HookChild$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as HookChild).text, write: (o, v) { (o as HookChild).text = ngx.typedValue(v); }),
@@ -2329,7 +2449,7 @@ void _HookParent3$setInput(HookParent3 instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _HookParent3$debugInfo = ngx.ClassDebugInfo(className: 'HookParent3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 316, properties: _HookParent3$debugProps);
+const _HookParent3$debugInfo = ngx.ClassDebugInfo(className: 'HookParent3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 327, properties: _HookParent3$debugProps);
 List<ngx.DebugProperty> _HookParent3$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as HookParent3).text, write: (o, v) { (o as HookParent3).text = ngx.typedValue(v); }),
@@ -2393,7 +2513,7 @@ void _HookParent2$setInput(HookParent2 instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _HookParent2$debugInfo = ngx.ClassDebugInfo(className: 'HookParent2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 329, properties: _HookParent2$debugProps);
+const _HookParent2$debugInfo = ngx.ClassDebugInfo(className: 'HookParent2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 340, properties: _HookParent2$debugProps);
 List<ngx.DebugProperty> _HookParent2$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as HookParent2).text, write: (o, v) { (o as HookParent2).text = ngx.typedValue(v); }),
@@ -2451,7 +2571,7 @@ void _HookParent$setInput(HookParent instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _HookParent$debugInfo = ngx.ClassDebugInfo(className: 'HookParent', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 332, properties: _HookParent$debugProps);
+const _HookParent$debugInfo = ngx.ClassDebugInfo(className: 'HookParent', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 343, properties: _HookParent$debugProps);
 List<ngx.DebugProperty> _HookParent$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as HookParent).text, write: (o, v) { (o as HookParent).text = ngx.typedValue(v); }),
@@ -2501,7 +2621,7 @@ const HookRootNgDef = ngx.ComponentDef<HookRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookRoot$debugInfo : null,
 );
-const _HookRoot$debugInfo = ngx.ClassDebugInfo(className: 'HookRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 335, properties: _HookRoot$debugProps);
+const _HookRoot$debugInfo = ngx.ClassDebugInfo(className: 'HookRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 346, properties: _HookRoot$debugProps);
 List<ngx.DebugProperty> _HookRoot$debugProps() {
   return [
   ];
@@ -2540,7 +2660,7 @@ void _CheckedChild$setInput(CheckedChild instance, String name, Object? value) {
       instance.text = ngx.typedValue(value);
   }
 }
-const _CheckedChild$debugInfo = ngx.ClassDebugInfo(className: 'CheckedChild', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 338, properties: _CheckedChild$debugProps);
+const _CheckedChild$debugInfo = ngx.ClassDebugInfo(className: 'CheckedChild', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 349, properties: _CheckedChild$debugProps);
 List<ngx.DebugProperty> _CheckedChild$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as CheckedChild).text, write: (o, v) { (o as CheckedChild).text = ngx.typedValue(v); }),
@@ -2588,7 +2708,7 @@ const CheckedParent3NgDef = ngx.ComponentDef<CheckedParent3>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CheckedParent3$debugInfo : null,
 );
-const _CheckedParent3$debugInfo = ngx.ClassDebugInfo(className: 'CheckedParent3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 350, properties: _CheckedParent3$debugProps);
+const _CheckedParent3$debugInfo = ngx.ClassDebugInfo(className: 'CheckedParent3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 361, properties: _CheckedParent3$debugProps);
 List<ngx.DebugProperty> _CheckedParent3$debugProps() {
   return [
   ];
@@ -2617,7 +2737,7 @@ const CheckedParent2NgDef = ngx.ComponentDef<CheckedParent2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CheckedParent2$debugInfo : null,
 );
-const _CheckedParent2$debugInfo = ngx.ClassDebugInfo(className: 'CheckedParent2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 356, properties: _CheckedParent2$debugProps);
+const _CheckedParent2$debugInfo = ngx.ClassDebugInfo(className: 'CheckedParent2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 367, properties: _CheckedParent2$debugProps);
 List<ngx.DebugProperty> _CheckedParent2$debugProps() {
   return [
   ];
@@ -2658,7 +2778,7 @@ const CheckedParentNgDef = ngx.ComponentDef<CheckedParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CheckedParent$debugInfo : null,
 );
-const _CheckedParent$debugInfo = ngx.ClassDebugInfo(className: 'CheckedParent', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 360, properties: _CheckedParent$debugProps);
+const _CheckedParent$debugInfo = ngx.ClassDebugInfo(className: 'CheckedParent', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 371, properties: _CheckedParent$debugProps);
 List<ngx.DebugProperty> _CheckedParent$debugProps() {
   return [
   ];
@@ -2698,7 +2818,7 @@ const CheckedRootNgDef = ngx.ComponentDef<CheckedRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CheckedRoot$debugInfo : null,
 );
-const _CheckedRoot$debugInfo = ngx.ClassDebugInfo(className: 'CheckedRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 363, properties: _CheckedRoot$debugProps);
+const _CheckedRoot$debugInfo = ngx.ClassDebugInfo(className: 'CheckedRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 374, properties: _CheckedRoot$debugProps);
 List<ngx.DebugProperty> _CheckedRoot$debugProps() {
   return [
   ];
@@ -2738,7 +2858,7 @@ void _Changes2$setInput(Changes2 instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Changes2$debugInfo = ngx.ClassDebugInfo(className: 'Changes2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 366, properties: _Changes2$debugProps);
+const _Changes2$debugInfo = ngx.ClassDebugInfo(className: 'Changes2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 377, properties: _Changes2$debugProps);
 List<ngx.DebugProperty> _Changes2$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as Changes2).value, write: (o, v) { (o as Changes2).value = ngx.typedValue(v); }),
@@ -2778,7 +2898,7 @@ void _Changes$setInput(Changes instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Changes$debugInfo = ngx.ClassDebugInfo(className: 'Changes', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 377, properties: _Changes$debugProps);
+const _Changes$debugInfo = ngx.ClassDebugInfo(className: 'Changes', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 388, properties: _Changes$debugProps);
 List<ngx.DebugProperty> _Changes$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as Changes).value, write: (o, v) { (o as Changes).value = ngx.typedValue(v); }),
@@ -2832,7 +2952,7 @@ const ChangesRootNgDef = ngx.ComponentDef<ChangesRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChangesRoot$debugInfo : null,
 );
-const _ChangesRoot$debugInfo = ngx.ClassDebugInfo(className: 'ChangesRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 380, properties: _ChangesRoot$debugProps);
+const _ChangesRoot$debugInfo = ngx.ClassDebugInfo(className: 'ChangesRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 391, properties: _ChangesRoot$debugProps);
 List<ngx.DebugProperty> _ChangesRoot$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as ChangesRoot).value, write: (o, v) { (o as ChangesRoot).value = ngx.typedValue(v); }),
@@ -2866,7 +2986,7 @@ const Emits3NgDef = ngx.ComponentDef<Emits3>(
   debugInfo: ngx.ngDevModeEnabled ? _Emits3$debugInfo : null,
 );
 Object? _Emits3$readOutput(Emits3 instance, String name) => switch (name) { 'changed' => instance.changed, _ => null };
-const _Emits3$debugInfo = ngx.ClassDebugInfo(className: 'Emits3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 387, properties: _Emits3$debugProps);
+const _Emits3$debugInfo = ngx.ClassDebugInfo(className: 'Emits3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 398, properties: _Emits3$debugProps);
 List<ngx.DebugProperty> _Emits3$debugProps() {
   return [
     ngx.DebugProperty('changed', (o) => (o as Emits3).changed),
@@ -2901,7 +3021,7 @@ const Emits2NgDef = ngx.ComponentDef<Emits2>(
   debugInfo: ngx.ngDevModeEnabled ? _Emits2$debugInfo : null,
 );
 Object? _Emits2$readOutput(Emits2 instance, String name) => switch (name) { 'changed' => instance.changed, _ => null };
-const _Emits2$debugInfo = ngx.ClassDebugInfo(className: 'Emits2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 394, properties: _Emits2$debugProps);
+const _Emits2$debugInfo = ngx.ClassDebugInfo(className: 'Emits2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 405, properties: _Emits2$debugProps);
 List<ngx.DebugProperty> _Emits2$debugProps() {
   return [
     ngx.DebugProperty('changed', (o) => (o as Emits2).changed),
@@ -2936,7 +3056,7 @@ const EmitsNgDef = ngx.ComponentDef<Emits>(
   debugInfo: ngx.ngDevModeEnabled ? _Emits$debugInfo : null,
 );
 Object? _Emits$readOutput(Emits instance, String name) => switch (name) { 'changed' => instance.changed, _ => null };
-const _Emits$debugInfo = ngx.ClassDebugInfo(className: 'Emits', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 397, properties: _Emits$debugProps);
+const _Emits$debugInfo = ngx.ClassDebugInfo(className: 'Emits', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 408, properties: _Emits$debugProps);
 List<ngx.DebugProperty> _Emits$debugProps() {
   return [
     ngx.DebugProperty('changed', (o) => (o as Emits).changed),
@@ -2979,7 +3099,7 @@ const EmitsRootNgDef = ngx.ComponentDef<EmitsRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmitsRoot$debugInfo : null,
 );
-const _EmitsRoot$debugInfo = ngx.ClassDebugInfo(className: 'EmitsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 400, properties: _EmitsRoot$debugProps);
+const _EmitsRoot$debugInfo = ngx.ClassDebugInfo(className: 'EmitsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 411, properties: _EmitsRoot$debugProps);
 List<ngx.DebugProperty> _EmitsRoot$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as EmitsRoot).count, write: (o, v) { (o as EmitsRoot).count = ngx.typedValue(v); }),
@@ -3015,7 +3135,7 @@ const Zone2NgDef = ngx.ComponentDef<Zone2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Zone2$debugInfo : null,
 );
-const _Zone2$debugInfo = ngx.ClassDebugInfo(className: 'Zone2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 408, properties: _Zone2$debugProps);
+const _Zone2$debugInfo = ngx.ClassDebugInfo(className: 'Zone2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 419, properties: _Zone2$debugProps);
 List<ngx.DebugProperty> _Zone2$debugProps() {
   return [
   ];
@@ -3050,7 +3170,7 @@ const ZoneCmpNgDef = ngx.ComponentDef<ZoneCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ZoneCmp$debugInfo : null,
 );
-const _ZoneCmp$debugInfo = ngx.ClassDebugInfo(className: 'ZoneCmp', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 413, properties: _ZoneCmp$debugProps);
+const _ZoneCmp$debugInfo = ngx.ClassDebugInfo(className: 'ZoneCmp', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 424, properties: _ZoneCmp$debugProps);
 List<ngx.DebugProperty> _ZoneCmp$debugProps() {
   return [
   ];
@@ -3063,7 +3183,7 @@ const ZonedNgDef = ngx.DirectiveDef<Zoned>(
   factory: _Zoned$factory,
   debugInfo: ngx.ngDevModeEnabled ? _Zoned$debugInfo : null,
 );
-const _Zoned$debugInfo = ngx.ClassDebugInfo(className: 'Zoned', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 416, properties: _Zoned$debugProps);
+const _Zoned$debugInfo = ngx.ClassDebugInfo(className: 'Zoned', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 427, properties: _Zoned$debugProps);
 List<ngx.DebugProperty> _Zoned$debugProps() {
   return [
   ];
@@ -3076,7 +3196,7 @@ const DirANgDef = ngx.DirectiveDef<DirA>(
   factory: _DirA$factory,
   debugInfo: ngx.ngDevModeEnabled ? _DirA$debugInfo : null,
 );
-const _DirA$debugInfo = ngx.ClassDebugInfo(className: 'DirA', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 425, properties: _DirA$debugProps);
+const _DirA$debugInfo = ngx.ClassDebugInfo(className: 'DirA', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 436, properties: _DirA$debugProps);
 List<ngx.DebugProperty> _DirA$debugProps() {
   return [
   ];
@@ -3089,7 +3209,7 @@ const DirBNgDef = ngx.DirectiveDef<DirB>(
   factory: _DirB$factory,
   debugInfo: ngx.ngDevModeEnabled ? _DirB$debugInfo : null,
 );
-const _DirB$debugInfo = ngx.ClassDebugInfo(className: 'DirB', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 434, properties: _DirB$debugProps);
+const _DirB$debugInfo = ngx.ClassDebugInfo(className: 'DirB', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 445, properties: _DirB$debugProps);
 List<ngx.DebugProperty> _DirB$debugProps() {
   return [
   ];
@@ -3119,7 +3239,7 @@ const WithDirs2NgDef = ngx.ComponentDef<WithDirs2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirs2$debugInfo : null,
 );
-const _WithDirs2$debugInfo = ngx.ClassDebugInfo(className: 'WithDirs2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 443, properties: _WithDirs2$debugProps);
+const _WithDirs2$debugInfo = ngx.ClassDebugInfo(className: 'WithDirs2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 454, properties: _WithDirs2$debugProps);
 List<ngx.DebugProperty> _WithDirs2$debugProps() {
   return [
   ];
@@ -3148,7 +3268,7 @@ const WithDirsNgDef = ngx.ComponentDef<WithDirs>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirs$debugInfo : null,
 );
-const _WithDirs$debugInfo = ngx.ClassDebugInfo(className: 'WithDirs', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 454, properties: _WithDirs$debugProps);
+const _WithDirs$debugInfo = ngx.ClassDebugInfo(className: 'WithDirs', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 465, properties: _WithDirs$debugProps);
 List<ngx.DebugProperty> _WithDirs$debugProps() {
   return [
   ];
@@ -3196,7 +3316,7 @@ const WithDirsRootNgDef = ngx.ComponentDef<WithDirsRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirsRoot$debugInfo : null,
 );
-const _WithDirsRoot$debugInfo = ngx.ClassDebugInfo(className: 'WithDirsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 457, properties: _WithDirsRoot$debugProps);
+const _WithDirsRoot$debugInfo = ngx.ClassDebugInfo(className: 'WithDirsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 468, properties: _WithDirsRoot$debugProps);
 List<ngx.DebugProperty> _WithDirsRoot$debugProps() {
   return [
   ];
@@ -3226,7 +3346,7 @@ const WithHostDirsNgDef = ngx.ComponentDef<WithHostDirs>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithHostDirs$debugInfo : null,
 );
-const _WithHostDirs$debugInfo = ngx.ClassDebugInfo(className: 'WithHostDirs', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 460, properties: _WithHostDirs$debugProps);
+const _WithHostDirs$debugInfo = ngx.ClassDebugInfo(className: 'WithHostDirs', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 471, properties: _WithHostDirs$debugProps);
 List<ngx.DebugProperty> _WithHostDirs$debugProps() {
   return [
   ];
@@ -3271,7 +3391,7 @@ const WithHostDirsRootNgDef = ngx.ComponentDef<WithHostDirsRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithHostDirsRoot$debugInfo : null,
 );
-const _WithHostDirsRoot$debugInfo = ngx.ClassDebugInfo(className: 'WithHostDirsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 463, properties: _WithHostDirsRoot$debugProps);
+const _WithHostDirsRoot$debugInfo = ngx.ClassDebugInfo(className: 'WithHostDirsRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 474, properties: _WithHostDirsRoot$debugProps);
 List<ngx.DebugProperty> _WithHostDirsRoot$debugProps() {
   return [
   ];
@@ -3284,7 +3404,7 @@ const InjANgDef = ngx.DirectiveDef<InjA>(
   factory: _InjA$factory,
   debugInfo: ngx.ngDevModeEnabled ? _InjA$debugInfo : null,
 );
-const _InjA$debugInfo = ngx.ClassDebugInfo(className: 'InjA', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 473, properties: _InjA$debugProps);
+const _InjA$debugInfo = ngx.ClassDebugInfo(className: 'InjA', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 484, properties: _InjA$debugProps);
 List<ngx.DebugProperty> _InjA$debugProps() {
   return [
   ];
@@ -3297,7 +3417,7 @@ const InjBNgDef = ngx.DirectiveDef<InjB>(
   factory: _InjB$factory,
   debugInfo: ngx.ngDevModeEnabled ? _InjB$debugInfo : null,
 );
-const _InjB$debugInfo = ngx.ClassDebugInfo(className: 'InjB', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 480, properties: _InjB$debugProps);
+const _InjB$debugInfo = ngx.ClassDebugInfo(className: 'InjB', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 491, properties: _InjB$debugProps);
 List<ngx.DebugProperty> _InjB$debugProps() {
   return [
   ];
@@ -3331,7 +3451,7 @@ const InjCmp2NgDef = ngx.ComponentDef<InjCmp2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjCmp2$debugInfo : null,
 );
-const _InjCmp2$debugInfo = ngx.ClassDebugInfo(className: 'InjCmp2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 487, properties: _InjCmp2$debugProps);
+const _InjCmp2$debugInfo = ngx.ClassDebugInfo(className: 'InjCmp2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 498, properties: _InjCmp2$debugProps);
 List<ngx.DebugProperty> _InjCmp2$debugProps() {
   return [
   ];
@@ -3367,7 +3487,7 @@ const InjCmpNgDef = ngx.ComponentDef<InjCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjCmp$debugInfo : null,
 );
-const _InjCmp$debugInfo = ngx.ClassDebugInfo(className: 'InjCmp', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 495, properties: _InjCmp$debugProps);
+const _InjCmp$debugInfo = ngx.ClassDebugInfo(className: 'InjCmp', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 506, properties: _InjCmp$debugProps);
 List<ngx.DebugProperty> _InjCmp$debugProps() {
   return [
   ];
@@ -3409,7 +3529,7 @@ const InjRootNgDef = ngx.ComponentDef<InjRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjRoot$debugInfo : null,
 );
-const _InjRoot$debugInfo = ngx.ClassDebugInfo(className: 'InjRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 498, properties: _InjRoot$debugProps);
+const _InjRoot$debugInfo = ngx.ClassDebugInfo(className: 'InjRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 509, properties: _InjRoot$debugProps);
 List<ngx.DebugProperty> _InjRoot$debugProps() {
   return [
   ];
@@ -3449,7 +3569,7 @@ void _HostBound2$setInput(HostBound2 instance, String name, Object? value) {
       instance.state = ngx.typedValue(value);
   }
 }
-const _HostBound2$debugInfo = ngx.ClassDebugInfo(className: 'HostBound2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 503, properties: _HostBound2$debugProps);
+const _HostBound2$debugInfo = ngx.ClassDebugInfo(className: 'HostBound2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 514, properties: _HostBound2$debugProps);
 List<ngx.DebugProperty> _HostBound2$debugProps() {
   return [
     ngx.DebugProperty('state', (o) => (o as HostBound2).state, write: (o, v) { (o as HostBound2).state = ngx.typedValue(v); }),
@@ -3536,7 +3656,7 @@ void _HostBound$setInput(HostBound instance, String name, Object? value) {
       instance.state = ngx.typedValue(value);
   }
 }
-const _HostBound$debugInfo = ngx.ClassDebugInfo(className: 'HostBound', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 515, properties: _HostBound$debugProps);
+const _HostBound$debugInfo = ngx.ClassDebugInfo(className: 'HostBound', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 526, properties: _HostBound$debugProps);
 List<ngx.DebugProperty> _HostBound$debugProps() {
   return [
     ngx.DebugProperty('state', (o) => (o as HostBound).state, write: (o, v) { (o as HostBound).state = ngx.typedValue(v); }),
@@ -3611,7 +3731,7 @@ const HostBoundRootNgDef = ngx.ComponentDef<HostBoundRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostBoundRoot$debugInfo : null,
 );
-const _HostBoundRoot$debugInfo = ngx.ClassDebugInfo(className: 'HostBoundRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 520, properties: _HostBoundRoot$debugProps);
+const _HostBoundRoot$debugInfo = ngx.ClassDebugInfo(className: 'HostBoundRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 531, properties: _HostBoundRoot$debugProps);
 List<ngx.DebugProperty> _HostBoundRoot$debugProps() {
   return [
     ngx.DebugProperty('state', (o) => (o as HostBoundRoot).state, write: (o, v) { (o as HostBoundRoot).state = ngx.typedValue(v); }),
@@ -3656,7 +3776,7 @@ const Marks2NgDef = ngx.ComponentDef<Marks2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Marks2$debugInfo : null,
 );
-const _Marks2$debugInfo = ngx.ClassDebugInfo(className: 'Marks2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 527, properties: _Marks2$debugProps);
+const _Marks2$debugInfo = ngx.ClassDebugInfo(className: 'Marks2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 538, properties: _Marks2$debugProps);
 List<ngx.DebugProperty> _Marks2$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as Marks2).cdr),
@@ -3702,7 +3822,7 @@ const MarksNgDef = ngx.ComponentDef<Marks>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Marks$debugInfo : null,
 );
-const _Marks$debugInfo = ngx.ClassDebugInfo(className: 'Marks', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 533, properties: _Marks$debugProps);
+const _Marks$debugInfo = ngx.ClassDebugInfo(className: 'Marks', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 544, properties: _Marks$debugProps);
 List<ngx.DebugProperty> _Marks$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as Marks).cdr),
@@ -3744,7 +3864,7 @@ const MarksRootNgDef = ngx.ComponentDef<MarksRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MarksRoot$debugInfo : null,
 );
-const _MarksRoot$debugInfo = ngx.ClassDebugInfo(className: 'MarksRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 536, properties: _MarksRoot$debugProps);
+const _MarksRoot$debugInfo = ngx.ClassDebugInfo(className: 'MarksRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 547, properties: _MarksRoot$debugProps);
 List<ngx.DebugProperty> _MarksRoot$debugProps() {
   return [
   ];
@@ -3787,7 +3907,7 @@ const I18n3NgDef = ngx.ComponentDef<I18n3>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18n3$debugInfo : null,
 );
-const _I18n3$debugInfo = ngx.ClassDebugInfo(className: 'I18n3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 541, properties: _I18n3$debugProps);
+const _I18n3$debugInfo = ngx.ClassDebugInfo(className: 'I18n3', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 552, properties: _I18n3$debugProps);
 List<ngx.DebugProperty> _I18n3$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as I18n3).name, write: (o, v) { (o as I18n3).name = ngx.typedValue(v); }),
@@ -3823,7 +3943,7 @@ const I18n2NgDef = ngx.ComponentDef<I18n2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18n2$debugInfo : null,
 );
-const _I18n2$debugInfo = ngx.ClassDebugInfo(className: 'I18n2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 546, properties: _I18n2$debugProps);
+const _I18n2$debugInfo = ngx.ClassDebugInfo(className: 'I18n2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 557, properties: _I18n2$debugProps);
 List<ngx.DebugProperty> _I18n2$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as I18n2).name, write: (o, v) { (o as I18n2).name = ngx.typedValue(v); }),
@@ -3866,7 +3986,7 @@ const I18nNgDef = ngx.ComponentDef<I18n>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18n$debugInfo : null,
 );
-const _I18n$debugInfo = ngx.ClassDebugInfo(className: 'I18n', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 549, properties: _I18n$debugProps);
+const _I18n$debugInfo = ngx.ClassDebugInfo(className: 'I18n', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 560, properties: _I18n$debugProps);
 List<ngx.DebugProperty> _I18n$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as I18n).name, write: (o, v) { (o as I18n).name = ngx.typedValue(v); }),
@@ -3907,7 +4027,7 @@ const I18nRootNgDef = ngx.ComponentDef<I18nRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18nRoot$debugInfo : null,
 );
-const _I18nRoot$debugInfo = ngx.ClassDebugInfo(className: 'I18nRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 552, properties: _I18nRoot$debugProps);
+const _I18nRoot$debugInfo = ngx.ClassDebugInfo(className: 'I18nRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 563, properties: _I18nRoot$debugProps);
 List<ngx.DebugProperty> _I18nRoot$debugProps() {
   return [
   ];
@@ -3950,7 +4070,7 @@ const Icu2NgDef = ngx.ComponentDef<Icu2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Icu2$debugInfo : null,
 );
-const _Icu2$debugInfo = ngx.ClassDebugInfo(className: 'Icu2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 558, properties: _Icu2$debugProps);
+const _Icu2$debugInfo = ngx.ClassDebugInfo(className: 'Icu2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 569, properties: _Icu2$debugProps);
 List<ngx.DebugProperty> _Icu2$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as Icu2).count, write: (o, v) { (o as Icu2).count = ngx.typedValue(v); }),
@@ -3993,7 +4113,7 @@ const IcuNgDef = ngx.ComponentDef<Icu>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Icu$debugInfo : null,
 );
-const _Icu$debugInfo = ngx.ClassDebugInfo(className: 'Icu', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 566, properties: _Icu$debugProps);
+const _Icu$debugInfo = ngx.ClassDebugInfo(className: 'Icu', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 577, properties: _Icu$debugProps);
 List<ngx.DebugProperty> _Icu$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as Icu).count, write: (o, v) { (o as Icu).count = ngx.typedValue(v); }),
@@ -4034,7 +4154,7 @@ const IcuRootNgDef = ngx.ComponentDef<IcuRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IcuRoot$debugInfo : null,
 );
-const _IcuRoot$debugInfo = ngx.ClassDebugInfo(className: 'IcuRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 569, properties: _IcuRoot$debugProps);
+const _IcuRoot$debugInfo = ngx.ClassDebugInfo(className: 'IcuRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 580, properties: _IcuRoot$debugProps);
 List<ngx.DebugProperty> _IcuRoot$debugProps() {
   return [
   ];
@@ -4068,7 +4188,7 @@ const I18nSlot2NgDef = ngx.ComponentDef<I18nSlot2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18nSlot2$debugInfo : null,
 );
-const _I18nSlot2$debugInfo = ngx.ClassDebugInfo(className: 'I18nSlot2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 572, properties: _I18nSlot2$debugProps);
+const _I18nSlot2$debugInfo = ngx.ClassDebugInfo(className: 'I18nSlot2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 583, properties: _I18nSlot2$debugProps);
 List<ngx.DebugProperty> _I18nSlot2$debugProps() {
   return [
   ];
@@ -4099,7 +4219,7 @@ const I18nSlotNgDef = ngx.ComponentDef<I18nSlot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18nSlot$debugInfo : null,
 );
-const _I18nSlot$debugInfo = ngx.ClassDebugInfo(className: 'I18nSlot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 575, properties: _I18nSlot$debugProps);
+const _I18nSlot$debugInfo = ngx.ClassDebugInfo(className: 'I18nSlot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 586, properties: _I18nSlot$debugProps);
 List<ngx.DebugProperty> _I18nSlot$debugProps() {
   return [
   ];
@@ -4146,7 +4266,7 @@ const I18nSlotRootNgDef = ngx.ComponentDef<I18nSlotRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18nSlotRoot$debugInfo : null,
 );
-const _I18nSlotRoot$debugInfo = ngx.ClassDebugInfo(className: 'I18nSlotRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 579, properties: _I18nSlotRoot$debugProps);
+const _I18nSlotRoot$debugInfo = ngx.ClassDebugInfo(className: 'I18nSlotRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 590, properties: _I18nSlotRoot$debugProps);
 List<ngx.DebugProperty> _I18nSlotRoot$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as I18nSlotRoot).name, write: (o, v) { (o as I18nSlotRoot).name = ngx.typedValue(v); }),
@@ -4194,7 +4314,7 @@ const IcuSlotRootNgDef = ngx.ComponentDef<IcuSlotRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IcuSlotRoot$debugInfo : null,
 );
-const _IcuSlotRoot$debugInfo = ngx.ClassDebugInfo(className: 'IcuSlotRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 587, properties: _IcuSlotRoot$debugProps);
+const _IcuSlotRoot$debugInfo = ngx.ClassDebugInfo(className: 'IcuSlotRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 598, properties: _IcuSlotRoot$debugProps);
 List<ngx.DebugProperty> _IcuSlotRoot$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as IcuSlotRoot).count, write: (o, v) { (o as IcuSlotRoot).count = ngx.typedValue(v); }),
@@ -4251,7 +4371,7 @@ const Block2NgDef = ngx.ComponentDef<Block2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Block2$debugInfo : null,
 );
-const _Block2$debugInfo = ngx.ClassDebugInfo(className: 'Block2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 594, properties: _Block2$debugProps);
+const _Block2$debugInfo = ngx.ClassDebugInfo(className: 'Block2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 605, properties: _Block2$debugProps);
 List<ngx.DebugProperty> _Block2$debugProps() {
   return [
   ];
@@ -4307,7 +4427,7 @@ const BlockNgDef = ngx.ComponentDef<Block>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Block$debugInfo : null,
 );
-const _Block$debugInfo = ngx.ClassDebugInfo(className: 'Block', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 597, properties: _Block$debugProps);
+const _Block$debugInfo = ngx.ClassDebugInfo(className: 'Block', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 608, properties: _Block$debugProps);
 List<ngx.DebugProperty> _Block$debugProps() {
   return [
   ];
@@ -4347,7 +4467,7 @@ const BlockRootNgDef = ngx.ComponentDef<BlockRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BlockRoot$debugInfo : null,
 );
-const _BlockRoot$debugInfo = ngx.ClassDebugInfo(className: 'BlockRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 600, properties: _BlockRoot$debugProps);
+const _BlockRoot$debugInfo = ngx.ClassDebugInfo(className: 'BlockRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 611, properties: _BlockRoot$debugProps);
 List<ngx.DebugProperty> _BlockRoot$debugProps() {
   return [
   ];
@@ -4360,7 +4480,7 @@ const ThrowsDirNgDef = ngx.DirectiveDef<ThrowsDir>(
   factory: _ThrowsDir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowsDir$debugInfo : null,
 );
-const _ThrowsDir$debugInfo = ngx.ClassDebugInfo(className: 'ThrowsDir', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 605, properties: _ThrowsDir$debugProps);
+const _ThrowsDir$debugInfo = ngx.ClassDebugInfo(className: 'ThrowsDir', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 616, properties: _ThrowsDir$debugProps);
 List<ngx.DebugProperty> _ThrowsDir$debugProps() {
   return [
   ];
@@ -4394,7 +4514,7 @@ const Failing2NgDef = ngx.ComponentDef<Failing2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Failing2$debugInfo : null,
 );
-const _Failing2$debugInfo = ngx.ClassDebugInfo(className: 'Failing2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 612, properties: _Failing2$debugProps);
+const _Failing2$debugInfo = ngx.ClassDebugInfo(className: 'Failing2', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 623, properties: _Failing2$debugProps);
 List<ngx.DebugProperty> _Failing2$debugProps() {
   return [
   ];
@@ -4424,7 +4544,7 @@ const FailingNgDef = ngx.ComponentDef<Failing>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Failing$debugInfo : null,
 );
-const _Failing$debugInfo = ngx.ClassDebugInfo(className: 'Failing', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 615, properties: _Failing$debugProps);
+const _Failing$debugInfo = ngx.ClassDebugInfo(className: 'Failing', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 626, properties: _Failing$debugProps);
 List<ngx.DebugProperty> _Failing$debugProps() {
   return [
   ];
@@ -4464,7 +4584,7 @@ const FailingRootNgDef = ngx.ComponentDef<FailingRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FailingRoot$debugInfo : null,
 );
-const _FailingRoot$debugInfo = ngx.ClassDebugInfo(className: 'FailingRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 618, properties: _FailingRoot$debugProps);
+const _FailingRoot$debugInfo = ngx.ClassDebugInfo(className: 'FailingRoot', filePath: 'test/core/hmr/replace_metadata_test.dart', lineNumber: 629, properties: _FailingRoot$debugProps);
 List<ngx.DebugProperty> _FailingRoot$debugProps() {
   return [
   ];

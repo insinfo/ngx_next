@@ -1951,8 +1951,6 @@ class ComponentDef<C> implements RendererType {
   /// type arguments: those of [factory] and [template] (from the type
   /// constructor generated for the component). An override of the definition
   /// (`TestBed.overrideComponent`) stays in place.
-  // TODO: hot module replacement does not reach a definition made here before
-  // the update: its live instances are updated, new ones are not.
   ComponentDef<C> instantiated({
     required C Function() factory,
     required ComponentView<C> Function(ComponentRef<C> ref) template,
@@ -1961,7 +1959,7 @@ class ComponentDef<C> implements RendererType {
       final override = debugOverriddenDef(this);
       if (!identical(override, this)) return override;
     }
-    return ComponentDef<C>(
+    final definition = ComponentDef<C>(
       type: type,
       selector: selector,
       factory: factory,
@@ -1991,6 +1989,8 @@ class ComponentDef<C> implements RendererType {
       animations: _animations,
       animatedSuperclass: animatedSuperclass,
     );
+    if (ngDevModeEnabled) _instantiatedFrom[definition] = this;
+    return definition;
   }
 
   /// Port of `mergeWithExistingDefinition` (hot module replacement): the
@@ -2675,10 +2675,11 @@ class ComponentRef<C> with PostOrderHooks {
     required void Function(NodeInjector injector)? registerDirectives,
     required ElementStyling? styling,
   }) {
-    final original = def;
+    ComponentDef<Object?> original = def;
     ComponentDef<Object?>? replacement;
     if (ngDevModeEnabled && _replacedDefinitions != null) {
-      replacement = _replacedDefinitions![def]?.last.definition;
+      original = _instantiatedFrom[def] ?? def;
+      replacement = _replacedDefinitions![original]?.last.definition;
       if (replacement != null) def = def._replacedBy(replacement);
     }
     def.ngxInit?.call();
@@ -3087,6 +3088,10 @@ class ComponentRef<C> with PostOrderHooks {
 /// The definitions replaced by [replaceMetadata], in dev mode, with all their
 /// replacements: the components created from now on use the last one.
 Map<ComponentDef<Object?>, List<({int update, ComponentDef<Object?> definition})>>? _replacedDefinitions;
+
+/// The definitions that those made by [ComponentDef.instantiated] come from:
+/// the ones that an update replaces.
+final Expando<ComponentDef<Object?>> _instantiatedFrom = Expando('ngx-instantiated-from');
 
 /// The number of calls of [replaceAllMetadata], and the one that brought each
 /// replacement: the templates of an update are compiled with the definitions
