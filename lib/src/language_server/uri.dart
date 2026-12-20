@@ -1,10 +1,14 @@
 // `file:` URI <-> file system path conversion and small path helpers
 // (dart:io only; no package:path).
+//
+// The functions take an optional `windows` flag (default: the host platform)
+// so that the Windows rules can be tested on any OS.
 import 'dart:io';
 
 /// The file system path of a `file:` [uri], or null for other schemes or
 /// malformed URIs.
-String? uriToPath(String uri) {
+String? uriToPath(String uri, {bool? windows}) {
+  final win = windows ?? Platform.isWindows;
   final Uri parsed;
   try {
     parsed = Uri.parse(uri);
@@ -13,9 +17,9 @@ String? uriToPath(String uri) {
   }
   if (parsed.scheme != 'file') return null;
   try {
-    var path = parsed.toFilePath(windows: Platform.isWindows);
+    var path = parsed.toFilePath(windows: win);
     // VS Code lowercases drive letters (`file:///c%3A/...`); keep one spelling.
-    if (Platform.isWindows && path.length >= 2 && path[1] == ':') {
+    if (win && path.length >= 2 && path[1] == ':') {
       path = path[0].toUpperCase() + path.substring(1);
     }
     return path;
@@ -25,13 +29,15 @@ String? uriToPath(String uri) {
 }
 
 /// A `file:` URI for an absolute [path].
-String pathToUri(String path) => Uri.file(path, windows: Platform.isWindows).toString();
+String pathToUri(String path, {bool? windows}) => Uri.file(path, windows: windows ?? Platform.isWindows).toString();
 
 String get pathSeparator => Platform.pathSeparator;
 
+String _separator(bool? windows) => (windows ?? Platform.isWindows) ? r'\' : '/';
+
 /// Parent directory of [path] (the path itself for a file system root).
-String dirname(String path) {
-  final sep = pathSeparator;
+String dirname(String path, {bool? windows}) {
+  final sep = _separator(windows);
   var end = path.length;
   while (end > 1 && path[end - 1] == sep) {
     end--;
@@ -40,7 +46,7 @@ String dirname(String path) {
   if (i < 0) return path;
   if (i == 0) return sep;
   // `C:\` stays a root on Windows.
-  if (Platform.isWindows && i == 2 && path[1] == ':') return path.substring(0, 3);
+  if (sep == r'\' && i == 2 && path[1] == ':') return path.substring(0, 3);
   return path.substring(0, i);
 }
 
@@ -53,8 +59,9 @@ String basename(String path) {
 String joinPath(String dir, String name) => dir.endsWith(pathSeparator) ? '$dir$name' : '$dir$pathSeparator$name';
 
 /// Whether [path] is [dir] or lies below it.
-bool isWithin(String dir, String path) {
+bool isWithin(String dir, String path, {bool? windows}) {
+  final sep = _separator(windows);
   if (path == dir) return true;
-  final prefix = dir.endsWith(pathSeparator) ? dir : '$dir$pathSeparator';
+  final prefix = dir.endsWith(sep) ? dir : '$dir$sep';
   return path.startsWith(prefix);
 }

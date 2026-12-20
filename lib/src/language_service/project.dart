@@ -18,17 +18,16 @@ import '../compiler/ngx/program.dart';
 import '../compiler/render3/template.dart' show ParseTemplateOptions, ParsedTemplate, parseTemplate;
 import '../compiler/styles/style_options.dart';
 import '../compiler/styles/stylesheet_compiler.dart';
+import '../cli/paths.dart' show absolutePath, isWithinPath, joinPath, relativePathWithin;
 import '../cli/project_config.dart' show loadExtendedDiagnostics, loadStyleOptions, projectConfigFile;
 import '../cli/template_maps.dart' show RecordedTypeDiagnostic, readTypeDiagnostics, typeDiagnosticsFile;
 import 'source_map.dart';
 import 'template_analysis.dart';
 import 'types.dart';
 
-/// Normalizes a file system path (absolute, `.`/`..` resolved).
-String normalizePath(String path) {
-  final abs = File(path).isAbsolute ? path : File(path).absolute.path;
-  return Uri.file(abs).normalizePath().toFilePath();
-}
+/// Normalizes a file system path (absolute, `.`/`..` resolved, platform
+/// separators, upper-case drive letter).
+String normalizePath(String path) => absolutePath(path);
 
 class LsProject {
   LsProject._(this.root, this.packages, this._rootAlias) {
@@ -69,8 +68,9 @@ class LsProject {
   String canon(String path) {
     final p = normalizePath(path);
     final alias = _rootAlias;
-    if (alias != null && (p == alias || p.startsWith('$alias/'))) return root + p.substring(alias.length);
-    return p;
+    if (alias == null) return p;
+    final inside = relativePathWithin(p, alias);
+    return inside == null ? p : joinPath(root, inside);
   }
 
   /// Root directory of the package.
@@ -128,7 +128,7 @@ class LsProject {
     _analyses.clear();
     _epochCache.clear();
     _lineIndexes.remove(path);
-    if (path == '$root/$projectConfigFile') {
+    if (path == joinPath(root, projectConfigFile)) {
       _styleOptions = null;
       _extendedDiagnostics = null;
     }
@@ -143,7 +143,7 @@ class LsProject {
 
   bool _isRootSource(String path) {
     for (final d in const ['lib', 'web', 'bin', 'test', 'example', 'benchmark']) {
-      if (path.startsWith('$root/$d/')) return !path.endsWith('.ngx.dart');
+      if (isWithinPath(path, joinPath(root, d))) return !path.endsWith('.ngx.dart');
     }
     return false;
   }

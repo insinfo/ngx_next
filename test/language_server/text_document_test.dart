@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ngx_next/src/language_server/text_document.dart';
 import 'package:ngx_next/src/language_server/uri.dart';
 import 'package:test/test.dart';
@@ -76,29 +78,44 @@ void main() {
   group('DocumentStore', () {
     test('tracks most recently used documents and URIs by path', () {
       final store = DocumentStore();
-      final a = TextDocument(pathToUri('/w/a.dart'), 'dart', 1, '');
-      final b = TextDocument(pathToUri('/w/b.dart'), 'dart', 1, '');
+      final bPath = Platform.isWindows ? r'C:\w\b.dart' : '/w/b.dart';
+      final a = TextDocument('file:///C:/w/a.dart', 'dart', 1, '');
+      final b = TextDocument(pathToUri(bPath), 'dart', 1, '');
       store
         ..open(a)
         ..open(b);
       expect(store.mostRecentlyUsed.map((d) => d.uri), [b.uri, a.uri]);
       store.touch(a.uri);
       expect(store.mostRecentlyUsed.first, same(a));
-      expect(store.byPath('/w/b.dart'), same(b));
-      expect(store.uriForPath('/w/b.dart'), b.uri);
+      expect(store.byPath(bPath), same(b));
+      expect(store.uriForPath(bPath), b.uri);
       store.close(b.uri);
-      expect(store.byPath('/w/b.dart'), isNull);
+      expect(store.byPath(bPath), isNull);
     });
   });
 
+  // Both path styles on every platform.
   test('file URIs round-trip with percent-encoding', () {
-    final uri = pathToUri('/w/my app/ä.dart');
+    final uri = pathToUri('/w/my app/ä.dart', windows: false);
     expect(uri, 'file:///w/my%20app/%C3%A4.dart');
-    expect(uriToPath(uri), '/w/my app/ä.dart');
+    expect(uriToPath(uri, windows: false), '/w/my app/ä.dart');
     expect(uriToPath('untitled:Untitled-1'), isNull);
-    expect(dirname('/w/a/b.dart'), '/w/a');
-    expect(dirname('/w'), '/');
-    expect(isWithin('/w/a', '/w/a/b/c.dart'), isTrue);
-    expect(isWithin('/w/a', '/w/ab/c.dart'), isFalse);
+    expect(dirname('/w/a/b.dart', windows: false), '/w/a');
+    expect(dirname('/w', windows: false), '/');
+    expect(isWithin('/w/a', '/w/a/b/c.dart', windows: false), isTrue);
+    expect(isWithin('/w/a', '/w/ab/c.dart', windows: false), isFalse);
+  });
+
+  test('Windows file URIs round-trip; drive letters get one spelling', () {
+    final uri = pathToUri(r'C:\w\my app\ä.dart', windows: true);
+    expect(uri, 'file:///C:/w/my%20app/%C3%A4.dart');
+    expect(uriToPath(uri, windows: true), r'C:\w\my app\ä.dart');
+    // As VS Code spells them.
+    expect(uriToPath('file:///c%3A/w/a.dart', windows: true), r'C:\w\a.dart');
+    expect(uriToPath('file://server/share/a.dart', windows: true), r'\\server\share\a.dart');
+    expect(dirname(r'C:\w\a\b.dart', windows: true), r'C:\w\a');
+    expect(dirname(r'C:\w', windows: true), r'C:\');
+    expect(isWithin(r'C:\w\a', r'C:\w\a\b\c.dart', windows: true), isTrue);
+    expect(isWithin(r'C:\w\a', r'C:\w\ab\c.dart', windows: true), isFalse);
   });
 }

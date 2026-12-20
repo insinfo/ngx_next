@@ -8,6 +8,7 @@
 // and `templateUrl` `.html` files) and Dart positions (component metadata).
 library;
 
+import '../cli/paths.dart' show isWithinPath;
 import 'api.dart';
 import 'code_fixes.dart' as fixes;
 import 'completions.dart';
@@ -153,7 +154,7 @@ class NgxLanguageServiceImpl implements NgxLanguageService {
     return (range: range, placeholder: text);
   }
 
-  bool _isProjectFile(String path) => project.canon(path).startsWith('${project.root}/');
+  bool _isProjectFile(String path) => isWithinPath(project.canon(path), project.root);
 
   @override
   List<LsTextEdit> rename(String filePath, LsPosition pos, String newName) {

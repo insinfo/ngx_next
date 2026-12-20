@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ngx_next/src/cli/paths.dart' show joinPath, relativePathWithin;
 import 'package:ngx_next/src/language_service/api.dart';
 import 'package:ngx_next/src/language_service/language_service.dart';
 
@@ -34,7 +35,11 @@ class Fixture {
   final Map<String, LsPosition> _cursors = {};
   final Map<String, String> texts = {};
 
-  String path(String rel) => '${dir.resolveSymbolicLinksSync()}/$rel';
+  /// The absolute path of [rel], spelled as the service reports it.
+  String path(String rel) => joinPath(dir.resolveSymbolicLinksSync(), rel);
+
+  /// The path of the package file [path] relative to its root (`/` separators).
+  String relative(String path) => relativePathWithin(path, dir.resolveSymbolicLinksSync())!;
 
   /// Writes [rel] (handling the cursor marker).
   void write(String rel, String text) {
