@@ -20,6 +20,7 @@ import '../compiler/ngx/program.dart';
 import '../compiler/render3/r3_ast.dart' as t;
 import 'api.dart';
 import 'definitions.dart';
+import 'member_usages.dart';
 import 'project.dart';
 import 'symbols.dart';
 import 'template_analysis.dart';
@@ -58,7 +59,7 @@ class PipeTarget extends RefTarget {
 
 /// A location found for a target, with how to edit it on rename.
 class RefLocation {
-  RefLocation(this.location, {this.analysis, this.templateStart, this.templateEnd, this.text});
+  RefLocation(this.location, {this.analysis, this.templateStart, this.templateEnd, this.text, this.isInterpolated = false});
   final LsLocation location;
 
   /// For template locations: the template and the template range.
@@ -68,6 +69,9 @@ class RefLocation {
 
   /// The source text at the location (Angular's `requiredNodeText` check).
   final String? text;
+
+  /// Whether this is the name of a `$name` interpolation of a Dart string.
+  final bool isInterpolated;
 }
 
 // ---------------------------------------------------------------------------
@@ -249,7 +253,8 @@ RefLocation _templateLoc(ComponentAnalysis a, int start, int end) =>
     RefLocation(a.location(start, end), analysis: a, templateStart: start, templateEnd: end, text: a.templateText.substring(start, end));
 
 RefLocation _dartLoc(LsProject project, LibraryNode lib, int start, int end) =>
-    RefLocation(dartLocation(project, lib, start, end), text: lib.source.substring(start, end));
+    RefLocation(dartLocation(project, lib, start, end),
+        text: lib.source.substring(start, end), isInterpolated: start > 0 && lib.source[start - 1] == r'$');
 
 /// All locations of [target], declarations included.
 List<RefLocation> findLocations(LsProject project, RefTarget target) {
@@ -349,61 +354,13 @@ List<RefLocation> _dartMemberLocations(LsProject project, MemberElement member) 
   for (final m in c.methods) {
     if (m.name == member.name) out.add(_dartLoc(project, lib, m.nameOffset, m.nameOffset + m.name.length));
   }
-  // Usages in the class body.
-  final shadowing = <(int, int)>[];
-  for (final ctor in c.constructors) {
-    if (ctor.parameters.any((p) => p.name == member.name && !p.isInitializingFormal)) shadowing.add((ctor.offset, ctor.end));
-  }
-  for (final m in c.methods) {
-    if (m.parameters.any((p) => p.name == member.name)) shadowing.add((m.offset, m.end));
-  }
-  final tokens = tokenize(src.substring(0, c.bodyEnd < src.length ? c.bodyEnd : src.length));
-  final declared = {for (final l in out) l.location.range.start};
-  final lines = project.lineIndex(lib.path);
-  for (var i = 0; i < tokens.length; i++) {
-    if (tokens.kinds[i] != TokenKind.identifier) continue;
-    final start = tokens.starts[i];
-    if (start < c.bodyOffset) continue;
-    if (tokens.lexeme(i) != member.name) continue;
-    if (declared.contains(lines.positionOf(start))) continue;
-    if (i > 0 && tokens.kinds[i - 1] == TokenKind.dot) {
-      if (i < 2 || !(tokens.isWord(i - 2, 'this') || tokens.isWord(i - 2, 'super'))) continue;
-    } else {
-      if (shadowing.any((r) => start >= r.$1 && start <= r.$2)) continue;
-      // Named argument labels (`f(name: x)`) are not member references.
-      if (i + 1 < tokens.length && tokens.kinds[i + 1] == TokenKind.colon && i > 0 &&
-          (tokens.kinds[i - 1] == TokenKind.openParen || tokens.kinds[i - 1] == TokenKind.comma)) {
-        continue;
-      }
-      if (_declaresLocal(tokens, i)) {
-        // A local declaration shadows the member for the rest of its block.
-        // TODO(ngx): track block scopes of locals; until then usages after a
-        // shadowing local in the same method are skipped conservatively.
-        final enclosing = [...c.methods.map((m) => (m.offset, m.end)), ...c.constructors.map((k) => (k.offset, k.end))]
-            .where((r) => start >= r.$1 && start <= r.$2);
-        shadowing.addAll(enclosing);
-        continue;
-      }
-    }
-    out.add(_dartLoc(project, lib, start, tokens.ends[i]));
+  for (final offset in memberUsages(src, c, member.name)) {
+    out.add(_dartLoc(project, lib, offset, offset + member.name.length));
   }
   // TODO(ngx): usages of the member in other Dart libraries (`obj.member`)
   // need receiver type resolution of arbitrary Dart code, which the
   // scanner-based model does not provide.
   return out;
-}
-
-bool _declaresLocal(TokenStream tokens, int i) {
-  if (i == 0 || i + 1 >= tokens.length) return false;
-  final prev = tokens.kinds[i - 1];
-  final next = tokens.kinds[i + 1];
-  final prevIsType = prev == TokenKind.identifier || prev == TokenKind.gt || prev == TokenKind.question;
-  if (!prevIsType) return false;
-  if (prev == TokenKind.identifier) {
-    final w = tokens.lexeme(i - 1);
-    if (const {'return', 'await', 'yield', 'throw', 'else', 'in', 'is', 'as', 'case', 'new', 'const'}.contains(w)) return false;
-  }
-  return next == TokenKind.eq || next == TokenKind.semicolon || next == TokenKind.comma || tokens.isWord(i + 1, 'in');
 }
 
 // ---------------------------------------------------------------------------
@@ -428,7 +385,7 @@ List<LsTextEdit>? renameEdits(LsProject project, RefTarget target, String expect
       if (edit == null) return null;
       edits.add(edit);
     } else {
-      edits.add(LsTextEdit(l.location.path, l.location.range, newName));
+      edits.add(LsTextEdit(l.location.path, l.location.range, l.isInterpolated && newName.contains(r'$') ? '{$newName}' : newName));
     }
   }
   return edits;

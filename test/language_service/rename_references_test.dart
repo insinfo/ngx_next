@@ -114,6 +114,34 @@ class App {
     expect(out, contains('void shadow(String title) {\n    print(title);'));
   });
 
+  test('rename a component member in strings, and next to what shadows it', () {
+    f.edit(extRel, r"""
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'ext-cmp', template: '{{ name }}')
+class Ext {
+  Ext(String name) : name = name;
+  String name;
+  String get hello => 'Hello, $name! ${name.length}';
+  void f() {
+    if (name == '') {
+      final name = 'x';
+      print(name);
+    }
+    name = [for (final name in ['a']) name].join(name);
+  }
+}
+""");
+    String renamed(String to) => applyEdits(f.texts[extRel]!, f.service.rename(f.path(extRel), f.at(extRel, 'name }}'), to));
+    final out = renamed('title');
+    expect(out, contains('{{ title }}'));
+    expect(out, contains('Ext(String name) : title = name;'));
+    expect(out, contains(r"'Hello, $title! ${title.length}'"));
+    expect(out, contains("if (title == '') {\n      final name = 'x';\n      print(name);"));
+    expect(out, contains("title = [for (final name in ['a']) name].join(title);"));
+    expect(renamed(r'a$b'), contains(r"'Hello, ${a$b}! ${a$b.length}'"));
+  });
+
   test('rename an input renames bindings in all templates', () {
     final edits = f.service.rename(f.path(rel), f.at(rel, 'label="a"', delta: 1), 'caption');
     final widgets = applyEdits(f.texts['lib/widgets.dart']!, edits.where((e) => e.path == f.path('lib/widgets.dart')).toList());

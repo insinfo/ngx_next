@@ -6,7 +6,7 @@
 /// [mightContainAngularAnnotations].
 library;
 
-export 'lexer.dart' show TokenKind, Token, TokenStream, DartLexer, tokenize;
+export 'lexer.dart' show TokenKind, Token, TokenStream, DartLexer, skipInterpolation, tokenize;
 export 'model.dart';
 export 'parser.dart'
     show
