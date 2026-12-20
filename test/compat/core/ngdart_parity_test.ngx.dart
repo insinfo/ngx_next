@@ -15,15 +15,14 @@ import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'ngdart_parity_test.ngx.dart';
 import 'ngdart_parity_test.template.dart' as ng;
-import 'package:ngx_next/src/common/directives/ng_class.ngx.dart' as _ngx0;
+import 'package:ngx_next/src/compat/core/directives.ngx.dart' as _ngx0;
 import 'package:ngx_next/src/common/directives/ng_for_of.ngx.dart' as _ngx1;
 import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx2;
-import 'package:ngx_next/src/compat/core/directives.ngx.dart' as _ngx3;
-import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx4;
-import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx5;
-import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx6;
-import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx7;
-import 'package:ngx_next/src/compat/core/safe_inner_html.ngx.dart' as _ngx8;
+import 'package:ngx_next/src/common/directives/ng_style.ngx.dart' as _ngx3;
+import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx4;
+import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx5;
+import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx6;
+import 'package:ngx_next/src/compat/core/safe_inner_html.ngx.dart' as _ngx7;
 import 'package:ngx_next/src/compat/core/runtime.dart' as ngxc;
 export 'ngdart_parity_test.dart';
 
@@ -98,17 +97,17 @@ final class _EqualSwitchView extends ngx.ComponentView<EqualSwitch> with ngxc.Vi
   _EqualSwitchView(super.ref);
 
   late final ngx.NodeInjector _i1;
-  late final _ngx3.NgSwitch _d2;
+  late final _ngx0.NgSwitch _d2;
   Object? _b3;
   late final ngx.TemplateRef<Object?> _tpl6;
   late final ngx.NodeInjector _i7;
   late final ngx.ViewContainer _vc8;
-  late final _ngx3.NgSwitchWhen _d9;
+  late final _ngx0.NgSwitchWhen _d9;
   Object? _b10;
   late final ngx.TemplateRef<Object?> _tpl13;
   late final ngx.NodeInjector _i14;
   late final ngx.ViewContainer _vc15;
-  late final _ngx3.NgSwitchDefault _d16;
+  late final _ngx0.NgSwitchDefault _d16;
 
   @override
   void createView() {
@@ -117,7 +116,7 @@ final class _EqualSwitchView extends ngx.ComponentView<EqualSwitch> with ngxc.Vi
     final host = hostElement;
     final e0 = appendElement(nr, host, 'p');
     _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this);
-    _d2 = _i1.createDirective(_ngx3.NgSwitch, _ngx3.NgSwitchNgDef);
+    _d2 = _i1.createDirective(_ngx0.NgSwitch, _ngx0.NgSwitchNgDef);
     final a5 = nr.createComment('');
     nr.appendChild(e0, a5);
     _i7 = ngx.NodeInjector(_i1, a5, renderer: r, view: this);
@@ -126,7 +125,7 @@ final class _EqualSwitchView extends ngx.ComponentView<EqualSwitch> with ngxc.Vi
     _tpl6 = ngx.TemplateRef<Object?>(this, (c) => _EqualSwitchTemplate0(this, c), elementRef: ngx.ElementRef(a5), injector: _i7);
     _i7.templateRef = _tpl6;
     _tpl6.declarationContainer = _i7.viewContainer;
-    _d9 = _i7.createDirective(_ngx3.NgSwitchWhen, _ngx3.NgSwitchWhenNgDef);
+    _d9 = _i7.createDirective(_ngx0.NgSwitchWhen, _ngx0.NgSwitchWhenNgDef);
     final a12 = nr.createComment('');
     nr.appendChild(e0, a12);
     _i14 = ngx.NodeInjector(_i1, a12, renderer: r, view: this)..attributes = const {'ngSwitchDefault': ''};
@@ -135,7 +134,7 @@ final class _EqualSwitchView extends ngx.ComponentView<EqualSwitch> with ngxc.Vi
     _tpl13 = ngx.TemplateRef<Object?>(this, (c) => _EqualSwitchTemplate1(this, c), elementRef: ngx.ElementRef(a12), injector: _i14);
     _i14.templateRef = _tpl13;
     _tpl13.declarationContainer = _i14.viewContainer;
-    _d16 = _i14.createDirective(_ngx3.NgSwitchDefault, _ngx3.NgSwitchDefaultNgDef);
+    _d16 = _i14.createDirective(_ngx0.NgSwitchDefault, _ngx0.NgSwitchDefaultNgDef);
   }
 
   @override
@@ -223,7 +222,7 @@ final class _StreamErrorsView extends ngx.ComponentView<StreamErrors> with ngxc.
   _StreamErrorsView(super.ref);
 
   late final Object _t0;
-  late final _p1 = ngx.instantiatePipe(_ngx5.AsyncPipeNgPipe, injector, this);
+  late final _p1 = ngx.instantiatePipe(_ngx4.AsyncPipeNgPipe, injector, this);
   Object? _b2;
 
   @override
@@ -342,6 +341,84 @@ List<ngx.DebugProperty> _LoaderComp$debugProps() {
   ];
 }
 
+final class _ClassMapView extends ngx.ComponentView<ClassMap> with ngxc.ViewCrashDetection {
+  _ClassMapView(super.ref);
+
+  late final ngx.NodeInjector _i1;
+  late final _ngx0.NgClass _d2;
+  late final ngx.DirectiveRef<_ngx0.NgClass> _dr3;
+  Object? _b4;
+  Object? _b6;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElementWithAttributes(nr, host, 'i', const ['class', 's t']);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'class': 's t'};
+    _d2 = _i1.createDirective(_ngx0.NgClass, _ngx0.NgClassNgDef);
+    _dr3 = addDirectiveRef(_d2, e0, _ngx0.NgClassNgDef);
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      destroyContainers();
+      _dr3.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v5 = 's t';
+    if (ngxc.bindingUpdated(_b4, v5)) {
+      final cv5 = ngx.setActiveConsumer(null);
+      try {
+        _d2.initialClasses = v5;
+      } finally {
+        ngx.setActiveConsumer(cv5);
+      }
+      _b4 = v5;
+    }
+    final v7 = ctx.classes;
+    if (ngxc.bindingUpdated(_b6, v7)) {
+      final cv7 = ngx.setActiveConsumer(null);
+      try {
+        _d2.rawClass = v7;
+      } finally {
+        ngx.setActiveConsumer(cv7);
+      }
+      _b6 = v7;
+    }
+    _dr3.ngDoCheckHooks();
+  }
+}
+
+ClassMap _ClassMap$factory() => (() => ClassMap())();
+const ClassMapNgDef = ngx.ComponentDef<ClassMap>(
+  type: ClassMap,
+  selector: 'class-map',
+  factory: _ClassMap$factory,
+  template: _ClassMapView.new,
+  id: 'c486875011',
+  encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _ClassMap$debugInfo : null,
+);
+const _ClassMap$debugInfo = ngx.ClassDebugInfo(className: 'ClassMap', filePath: 'test/compat/core/ngdart_parity_test.dart', lineNumber: 96, properties: _ClassMap$debugProps);
+List<ngx.DebugProperty> _ClassMap$debugProps() {
+  return [
+    ngx.DebugProperty('classes', (o) => (o as ClassMap).classes, write: (o, v) { (o as ClassMap).classes = ngx.typedValue(v); }),
+  ];
+}
+
 /// The AngularDart factory of [ListOrderComp].
 const ListOrderCompNgFactory = ngxc.ComponentFactory<ListOrderComp>(ListOrderCompNgDef);
 
@@ -356,6 +433,9 @@ const DetachedCompNgFactory = ngxc.ComponentFactory<DetachedComp>(DetachedCompNg
 
 /// The AngularDart factory of [LoaderComp].
 const LoaderCompNgFactory = ngxc.ComponentFactory<LoaderComp>(LoaderCompNgDef);
+
+/// The AngularDart factory of [ClassMap].
+const ClassMapNgFactory = ngxc.ComponentFactory<ClassMap>(ClassMapNgDef);
 
 /// The injector of `@GenerateInjector` [modulesFirst].
 ngxc.Injector modulesFirst$Injector(ngxc.Injector parent) {
@@ -373,7 +453,7 @@ bool _ngxInitialized = false;
 void ngxInit() {
   if (_ngxInitialized) return;
   _ngxInitialized = true;
-  _ngx3.ngxInit();
-  _ngx5.ngxInit();
-  _ngx8.ngxInit();
+  _ngx0.ngxInit();
+  _ngx4.ngxInit();
+  _ngx7.ngxInit();
 }

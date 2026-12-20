@@ -2,29 +2,126 @@
 // lib/src/common/directives.dart, directives/ng_switch.dart,
 // directives/ng_template_outlet.dart): the `coreDirectives` list, and the
 // directives whose AngularDart API or behavior differs from Angular's
-// (`NgSwitch`, `NgSwitchWhen`, `NgSwitchDefault`, `NgTemplateOutlet`).
-// `NgClass`, `NgFor`, `NgIf` and `NgStyle` are the ngx_next directives, with the
-// same selectors and inputs.
+// (`NgClass`, `NgSwitch`, `NgSwitchWhen`, `NgSwitchDefault`, `NgTemplateOutlet`).
+// `NgFor`, `NgIf` and `NgStyle` are the ngx_next directives, with the same
+// selectors and inputs.
 // TODO(compat): ngdart's NgFor takes a new `ngForTrackBy` function after the
 // first items; this one ignores it.
 // Copyright (c) 2014-2020 Dart Project Authors. MIT license, see
 // lib/src/compat/LICENSE.
 library;
 
-import '../../common/directives/ng_class.dart' show NgClass;
+import '../../common/differs/default_iterable_differ.dart';
+import '../../common/differs/default_keyvalue_differ.dart';
 import '../../common/directives/ng_for_of.dart' show NgFor;
 import '../../common/directives/ng_if.dart' show NgIf;
 import '../../common/directives/ng_style.dart' show NgStyle;
-import '../../core/di/injector.dart' show inject;
+import '../../core/di/injector.dart' show inject, OnDestroy;
 import '../../core/metadata.dart';
+import '../../core/render/renderer.dart' show Renderer;
 import '../../core/view/control_flow.dart' as core show TemplateRef, ViewContainerRef;
+import '../../core/view/view.dart' as view show ElementRef;
 import '../../core/view/view.dart' show looseIdentical;
 import 'linker.dart';
 
-export '../../common/directives/ng_class.dart' show NgClass;
 export '../../common/directives/ng_for_of.dart' show NgFor;
 export '../../common/directives/ng_if.dart' show NgIf;
 export '../../common/directives/ng_style.dart' show NgStyle;
+
+/// Adds and removes classes (ngdart `NgClass`).
+///
+/// Unlike in Angular, a class removed from the value is removed from the
+/// element, also when its `class` attribute has it, and the other classes are
+/// not written again.
+@Directive(selector: '[ngClass]')
+class NgClass implements DoCheck, OnDestroy {
+  NgClass()
+      : _element = inject<view.ElementRef<Object>>(view.ElementRef).nativeElement,
+        _renderer = inject<Renderer>(Renderer);
+
+  static final RegExp _separator = RegExp(r'\s+');
+
+  final Object _element;
+  final Renderer _renderer;
+  DefaultIterableDiffer<Object?>? _iterableDiffer;
+  DefaultKeyValueDiffer<Object?, Object?>? _keyValueDiffer;
+  List<String> _initialClasses = const [];
+  Object? _rawClass;
+
+  @Input('class')
+  set initialClasses(String? value) {
+    _applyInitialClasses(false);
+    _initialClasses = value?.split(' ') ?? const [];
+    _applyInitialClasses(true);
+    _applyClasses(_rawClass, true);
+  }
+
+  @Input('ngClass')
+  set rawClass(Object? value) {
+    _cleanupClasses();
+    _rawClass = value is String ? value.split(' ') : value;
+    _iterableDiffer = null;
+    _keyValueDiffer = null;
+    switch (_rawClass) {
+      case null:
+      case Iterable<Object?>():
+        if (_rawClass != null) _iterableDiffer = DefaultIterableDiffer<Object?>();
+      default:
+        _keyValueDiffer = DefaultKeyValueDiffer<Object?, Object?>();
+    }
+  }
+
+  @override
+  void ngDoCheck() {
+    _iterableDiffer?.diff(_rawClass)
+      ?..forEachAddedItem((record) => _toggleClass(record.item, true))
+      ..forEachRemovedItem((record) => _toggleClass(record.item, false));
+    _keyValueDiffer?.diff(_rawClass)
+      ?..forEachAddedItem((record) => _toggleClass(record.key, record.currentValue))
+      ..forEachChangedItem((record) => _toggleClass(record.key, record.currentValue))
+      ..forEachRemovedItem((record) {
+        if (record.previousValue != null) _toggleClass(record.key, false);
+      });
+  }
+
+  @override
+  void ngOnDestroy() => _cleanupClasses();
+
+  void _cleanupClasses() {
+    _applyClasses(_rawClass, false);
+    _applyInitialClasses(true);
+  }
+
+  void _applyInitialClasses(bool enabled) {
+    for (final className in _initialClasses) {
+      _toggleClass(className, enabled);
+    }
+  }
+
+  void _applyClasses(Object? classes, bool enabled) {
+    switch (classes) {
+      case Iterable<Object?>():
+        for (final className in classes) {
+          _toggleClass(className, enabled);
+        }
+      case Map<Object?, Object?>():
+        classes.forEach((className, value) {
+          if (value != null) _toggleClass(className, enabled);
+        });
+    }
+  }
+
+  void _toggleClass(Object? classes, Object? enabled) {
+    for (final className in (classes as String).split(_separator)) {
+      if (className.isEmpty) continue;
+      if (enabled as bool) {
+        _renderer.addClass(_element, className);
+      } else {
+        _renderer.removeClass(_element, className);
+      }
+    }
+  }
+}
 
 const Object _whenDefault = Object();
 

@@ -88,6 +88,15 @@ class LoaderComp {
   final ComponentLoader loader;
 }
 
+@Component(
+  selector: 'class-map',
+  template: '<i class="s t" [ngClass]="classes"></i>',
+  directives: [NgClass],
+)
+class ClassMap {
+  Map<String, bool> classes = {'s': false, 'm': true, 'n': false};
+}
+
 void main() {
   tearDown(disposeAnyRunningTest);
   registerTestBedHooks(setUp, tearDown);
@@ -185,6 +194,16 @@ void main() {
     f.componentInstance.value = Point(1);
     f.detectChanges();
     expect(textContentOf(f.nativeElement).trim(), 'one');
+  });
+
+  test('NgClass does not restore a class of the element that its map removed', () {
+    final f = TestBed.createComponent(ClassMapNgDef)..detectChanges();
+    expect(outerHtmlOf(f.nativeElement), contains('class="t m"'));
+    f.componentInstance.classes
+      ..remove('s')
+      ..['n'] = true;
+    f.detectChanges();
+    expect(outerHtmlOf(f.nativeElement), contains('class="t m n"'));
   });
 
   test('the async pipe listens to the stream after an error', () async {
