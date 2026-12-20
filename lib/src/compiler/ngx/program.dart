@@ -203,6 +203,10 @@ class Program {
   /// compiled library to know which libraries a resource change affects.
   Set<String>? resourceReads;
 
+  /// The files the stylesheets compiled while this map is non-null need in
+  /// the media directory (see `StylesheetResult.media`).
+  Map<String, String>? resourceMedia;
+
   /// Reads a component resource (templateUrl / styleUrls), recording it in
   /// [resourceReads].
   String? readResource(String path) {

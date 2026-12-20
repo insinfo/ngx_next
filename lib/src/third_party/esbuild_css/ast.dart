@@ -35,11 +35,22 @@ final class CssSymbol {
 
 /// An `@import` or `url()` record. The printer prints [path] as is.
 final class ImportRecord {
-  ImportRecord(this.path, this.start, this.end, {this.isUnused = false});
-  final String path;
+  ImportRecord(this.path, this.start, this.end,
+      {this.isUrl = false, this.isUnused = false});
+  String path;
   final int start;
   final int end;
+
+  /// Whether this is a `url()` token, else an `@import` rule.
+  final bool isUrl;
+
+  /// Whether this is a `url()` that does not load anything (in the prelude
+  /// of an at-rule).
   final bool isUnused;
+
+  /// Whether a `url()` is printed with quotes: [path] is the one of a file
+  /// in the output (which esbuild does not know yet when it prints it).
+  bool isQuoted = false;
 }
 
 final class CssAst {

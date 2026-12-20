@@ -17,6 +17,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../media.dart' show isMediaOutput;
 import '../paths.dart';
 import '../template_maps.dart';
 import 'build_step.dart';
@@ -270,11 +271,8 @@ class DevServer {
       //    the libraries that read them, as in `ngx watch`).
       final sources = {
         for (final p in paths)
-          if (p.endsWith('.dart') ||
-              p.endsWith('.html') ||
-              _isStylesheet(p) ||
-              config.translationFiles.contains(p))
-            p
+          // Stylesheets can reference any file.
+          if (!isMediaOutput(p, config.webDir)) p
       };
       var ngx = BuildStepResult();
       if (sources.isNotEmpty) {
@@ -291,7 +289,7 @@ class DevServer {
         compiled = await compiler.recompile(dartChanged);
         _compileDiagnostics = _mapCompileDiagnostics(compiled.diagnostics);
       }
-      final staticChanged = paths.any((p) => !p.endsWith('.dart') && !_isStylesheet(p) && isWithinPath(p, config.webDir));
+      final staticChanged = paths.any((p) => !p.endsWith('.dart') && !_isStylesheet(p) && isWithinPath(p, config.webDir) && !isMediaOutput(p, config.webDir));
 
       // 4. Report. Only template/web compile errors block the reload and
       //    the SSR restart (a broken SSR server must be restartable).

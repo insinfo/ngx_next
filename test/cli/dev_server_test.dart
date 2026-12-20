@@ -420,6 +420,33 @@ void main() {
       expect((await httpGet(url.replace(path: '/theme.css'))).body, 'body {\n  color: blue;\n}');
     });
 
+    test('files referenced by url() are served', () async {
+      write('web/css/theme.scss', "body { background: url('../../lib/bg.png'); }\n");
+      write('lib/bg.png', 'png');
+      await startServer();
+      final css = await httpGet(url.replace(path: '/css/theme.css'));
+      expect(css.body, contains('url("../media/bg-PVIPRHR2.png")'));
+      final image = await httpGet(url.replace(path: '/media/bg-PVIPRHR2.png'));
+      expect((image.status, image.headers.value('content-type'), image.body), (200, 'image/png', 'png'));
+      expect((await httpGet(url.replace(path: '/media/bg.png'))).status, 404);
+
+      final sse = await SseListener.connect(url);
+      addTearDown(sse.close);
+      await sse.next('hello');
+      write('lib/bg.png', 'woff2');
+      build.calls.clear();
+      await server.onChanges({p('lib/bg.png')});
+      expect(((await sse.next('css')).json as Map)['path'], '/css/theme.css');
+      expect((await httpGet(url.replace(path: '/css/theme.css'))).body, contains('bg-3KIEXZKG.png'));
+      expect(build.calls.single, {p('lib/bg.png')}, reason: 'components can reference it');
+
+      // The copies made by the build are not changes.
+      build.calls.clear();
+      await server.onChanges({p('web/media/bg-3KIEXZKG.png')});
+      expect(build.calls, isEmpty);
+      expect(sse.events.where((e) => e.name == 'reload'), isEmpty);
+    });
+
     test('Sass errors are reported with their location', () async {
       write('web/theme.scss', 'body {\n  color: \$missing;\n}\n');
       await startServer();

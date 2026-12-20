@@ -53,6 +53,15 @@ const int _layoutSingleLine = 1;
 /// Prints rules (esbuild `css_printer.Print`). One instance may print
 /// several rule lists in sequence (the linker's prefix rules and the file),
 /// sharing one output and one source map [builder].
+/// The `url()` token of [url], quoted.
+String cssUrl(String url) {
+  final printer = CssPrinter(const PrinterOptions(asciiOnly: false))
+    .._print('url(')
+    .._printQuotedWithQuote(url, bestQuoteCharForString(url, false))
+    .._print(')');
+  return printer.css;
+}
+
 final class CssPrinter {
   CssPrinter(this.options);
 
@@ -908,9 +917,11 @@ final class CssPrinter {
           _printQuoted(t.text);
 
         case T.url:
-          final text = _importRecords[t.payloadIndex].path;
+          final record = _importRecords[t.payloadIndex];
+          final text = record.path;
           _print('url(');
-          _printQuotedWithQuote(text, bestQuoteCharForString(text, true));
+          _printQuotedWithQuote(
+              text, bestQuoteCharForString(text, !record.isQuoted));
           _print(')');
 
         case T.unterminatedString:

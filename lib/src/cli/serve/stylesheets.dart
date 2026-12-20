@@ -19,6 +19,7 @@ import 'dart:io';
 
 import '../../compiler/ngx/program.dart' show PackageResolver, ProgramError;
 import '../../compiler/styles/style_options.dart';
+import '../../compiler/styles/style_resources.dart';
 import '../../compiler/styles/stylesheet_compiler.dart';
 import '../global_styles.dart';
 import '../paths.dart';
@@ -38,7 +39,8 @@ class DevStylesheets {
         options: options,
         workspaceRoot: root,
         packageResolver: (uri) => _packages?.resolve(uri),
-        packageUrlFor: (uri) => _packages?.canonicalize(uri));
+        packageUrlFor: (uri) => _packages?.canonicalize(uri),
+        resources: StyleResourceOutput.media(webDir));
   }
 
   /// Absolute package root and served directory (normalized paths).
@@ -96,8 +98,10 @@ class DevStylesheets {
 
   /// The compiled CSS for URL [urlPath], or null when no Sass stylesheet is
   /// served there; for `<url>.map`, the source map of the stylesheet served
-  /// at `<url>` (when it has one).
+  /// at `<url>` (when it has one); for `/media/<name>`, a file a compiled
+  /// stylesheet references.
   CompiledAsset? serve(String urlPath) {
+    if (urlPath.startsWith('/$mediaDirectory/')) return _serveMedia(urlPath);
     if (urlPath.endsWith('.css.map') || urlPath.endsWith('.scss.map') || urlPath.endsWith('.sass.map')) {
       return _serveMap(urlPath.substring(0, urlPath.length - '.map'.length));
     }
@@ -116,6 +120,16 @@ class DevStylesheets {
     }
     return CompiledAsset.text(css,
         contentType: contentTypeFor('x.css'), etag: '"sass-${css.length}-${css.hashCode.toRadixString(16)}"');
+  }
+
+  /// A file referenced by a compiled stylesheet, which the build copies to
+  /// the media directory.
+  CompiledAsset? _serveMedia(String urlPath) {
+    final name = Uri.decodeComponent(urlPath.substring(mediaDirectory.length + 2));
+    for (final served in _served.values) {
+      if (served.result?.media[name] case final path?) return CompiledAsset.fromFile(File(path));
+    }
+    return null;
   }
 
   CompiledAsset? _serveMap(String cssUrlPath) {
@@ -141,7 +155,7 @@ class DevStylesheets {
 
   StylesheetResult _compile(String source, {required bool global}) {
     final text = File(source).readAsStringSync();
-    return compiler.compileFile(source, text, global: global);
+    return compiler.compileFile(source, text, global: global, linked: !global);
   }
 
   /// Compiles the global stylesheets of web/ (for their diagnostics).

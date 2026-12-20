@@ -203,6 +203,8 @@ $dependency
 .dart_tool/
 build/
 *.ngx.dart
+# Files referenced by stylesheets, copied by ngx build
+web/media/*-[A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7].*
 ${sass ? '# Compiled by ngx build from web/styles.$style\nweb/styles.css\n' : ''}''',
     if (sass)
       'ngx.json': '''

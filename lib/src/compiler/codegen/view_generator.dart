@@ -464,6 +464,7 @@ class ViewGenerator implements TemplateCompiler {
   String? _compileStylesheet(ComponentMeta m, String path, String text, List<NgxDiagnostic> diagnostics) {
     final result = stylesheets.compileFile(path, text);
     program.resourceReads?.addAll(result.inputs);
+    program.resourceMedia?.addAll(result.media);
     for (final d in result.diagnostics) {
       diagnostics.add(d.hasLocation && d.path != null
           ? NgxDiagnostic(m.sourceUnit, d.offset, d.end, d.message,
@@ -491,6 +492,7 @@ class ViewGenerator implements TemplateCompiler {
     final result = stylesheets.compileInline(source,
         containingFile: containingFile, language: language, id: 'class=${m.name}&order=$order');
     program.resourceReads?.addAll(result.inputs);
+    program.resourceMedia?.addAll(result.media);
     for (final d in result.diagnostics) {
       if (d.inSource && base != null) {
         diagnostics.add(NgxDiagnostic(m.sourceUnit, base + d.offset, base + d.end, d.message, isError: d.isError));

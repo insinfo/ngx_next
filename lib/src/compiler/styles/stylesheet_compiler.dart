@@ -44,12 +44,15 @@
 // TODO(styles): esbuild's CSS lowering and vendor prefixing for the
 // browserslist targets (`target`), and its `@import` bundling of plain CSS
 // files (relative `@import`s stay external here, as Sass leaves them).
-// TODO(styles): `url()` resources are not resolved or copied to the output
-// (the CLI's css-resource-plugin emits them as hashed `media/` files);
-// relative URLs are rebased to the entry stylesheet and then resolve at
-// runtime against the document (or the linked stylesheet).
+//
+// `url()` resources (see style_resources.dart) are resolved in the resulting
+// CSS when [StylesheetCompiler.resources] says where they go: the files are
+// reported in [StylesheetResult.media] (the build copies them) or embedded.
+// Otherwise relative URLs are rebased to the entry stylesheet and then
+// resolve at runtime against the document (or the linked stylesheet).
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../../sass/sass.dart'
     show Deprecation, FileSpan, Importer, OutputStyle, SassException, SingleMapping, SourceSpan, Syntax, Trace;
@@ -62,6 +65,7 @@ import '../../third_party/sass/src/logger.dart' show LoggerWithDeprecationType;
 import 'node_module_resolver.dart';
 import 'rebasing_importer.dart';
 import 'style_options.dart';
+import 'style_resources.dart';
 
 /// First line of the CSS files ngx generates from Sass stylesheets (global
 /// stylesheets, see `lib/src/cli/global_styles.dart`).
@@ -118,7 +122,7 @@ class StylesheetDiagnostic {
 
 /// The result of compiling a stylesheet.
 class StylesheetResult {
-  StylesheetResult(this.css, this.diagnostics, this.inputs, {this.sourceMap});
+  StylesheetResult(this.css, this.diagnostics, this.inputs, {this.sourceMap, this.media = const {}});
 
   /// The CSS, or null when the compilation failed. It has no
   /// `sourceMappingURL` comment (see [inlineSourceMapComment] and
@@ -141,6 +145,11 @@ class StylesheetResult {
   /// stylesheet of the directory). After a failure, every file probed.
   final List<String> inputs;
 
+  /// The files the URLs of [css] refer to that must be in the
+  /// [mediaDirectory] of `web/`: by their name there, the absolute path of
+  /// the file to copy. They are [inputs] too, as the files looked for.
+  final Map<String, String> media;
+
   bool get failed => css == null;
 }
 
@@ -160,7 +169,8 @@ class StylesheetCompiler {
   /// against it, and it scopes cached module resolutions (as the CLI's
   /// working directory). [packageResolver] maps Dart `package:` URLs to
   /// `file:` URLs. [readFile] reads every file (null: missing or not a
-  /// file; default: from disk); [realPath] resolves symbolic links of
+  /// file; default: from disk), [readBytes] those referenced by `url()`;
+  /// [realPath] resolves symbolic links of
   /// node_modules resolutions (default: from the file system).
   /// [packageUrlFor] maps a `file:` URL to its Dart `package:` URL (or
   /// returns it unchanged), for the source names of stylesheets outside the
@@ -171,12 +181,15 @@ class StylesheetCompiler {
     Uri? Function(Uri packageUrl)? packageResolver,
     Uri? Function(Uri fileUrl)? packageUrlFor,
     String? Function(String path)? readFile,
+    Uint8List? Function(String path)? readBytes,
     String Function(String path)? realPath,
+    this.resources,
   })  : options = options ?? StyleOptions(),
         workspaceRoot = p.normalize(p.absolute(workspaceRoot ?? Directory.current.path)),
         _packageResolver = packageResolver,
         _packageUrlFor = packageUrlFor,
         _readFile = readFile ?? _readFromDisk,
+        _readBytes = readBytes ?? _readBytesFromDisk,
         _nodeModules = NodeModuleResolver(realPath: realPath) {
     _includePaths = [for (final path in this.options.includePaths) p.normalize(p.join(this.workspaceRoot, path))];
     _sassPath = [
@@ -193,6 +206,11 @@ class StylesheetCompiler {
   final Uri? Function(Uri)? _packageResolver;
   final Uri? Function(Uri)? _packageUrlFor;
   final String? Function(String) _readFile;
+  final Uint8List? Function(String) _readBytes;
+
+  /// Where the files referenced by `url()` go; null: the URLs are left as
+  /// they are.
+  final StyleResourceOutput? resources;
   late final List<String> _includePaths;
   late final List<String> _sassPath;
   late final Set<Deprecation> _silence;
@@ -208,8 +226,17 @@ class StylesheetCompiler {
     }
   }
 
+  static Uint8List? _readBytesFromDisk(String path) {
+    try {
+      return File(path).readAsBytesSync();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   // Per build.
   final Map<String, String?> _contents = {};
+  final Map<String, _Asset?> _assets = {};
   final Map<String, _Context> _contexts = {};
 
   final NodeModuleResolver _nodeModules;
@@ -229,6 +256,7 @@ class StylesheetCompiler {
   /// stay cached; they are revalidated against their inputs.
   void beginBuild() {
     _contents.clear();
+    _assets.clear();
     _contexts.clear();
   }
 
@@ -237,27 +265,44 @@ class StylesheetCompiler {
     return _contents[path] = _readFile(path);
   }
 
+  /// The file at [path], referenced by a `url()`; null when missing.
+  _Asset? _asset(String path) {
+    if (_assets.containsKey(path)) return _assets[path];
+    final bytes = _readBytes(path);
+    if (bytes == null) return _assets[path] = null;
+    return _assets[path] = _Asset(mediaFileName(path, bytes), resources?.webDir == null ? dataUrl(path, bytes) : null);
+  }
+
   /// Compiles the stylesheet file at [path] whose contents are [source]
   /// (`.scss`, `.sass`; `.css` is returned unchanged unless processed, see
   /// [StyleOptions.minify] and [StyleOptions.sourceMap]; `.less` is reported
   /// as unsupported). [global]: a global stylesheet (legal comments and
-  /// hidden source maps are handled as the CLI's global styles bundle does),
-  /// else a component stylesheet.
-  StylesheetResult compileFile(String path, String source, {bool global = false}) {
+  /// hidden source maps are handled as the CLI's global styles bundle does;
+  /// its CSS file is next to it), else a component stylesheet, inlined in
+  /// the document unless [linked] (from its own directory: its URLs are then
+  /// left as they are).
+  StylesheetResult compileFile(String path, String source, {bool global = false, bool linked = false}) {
     path = p.normalize(p.absolute(path));
     final language = StyleLanguage.forPath(path);
-    return _cached('${global ? 'global' : 'file'}:$path', source, language, () {
+    final kind = global ? 'global' : linked ? 'linked' : 'file';
+    return _cached('$kind:$path', source, language, () {
+      final urls = linked ? null : _urls(p.dirname(path), global: global);
       switch (language) {
         case StyleLanguage.css:
           final inputs = [path];
-          if (!_processes(global)) return StylesheetResult(source, const [], inputs);
-          return _process(source, global: global, inputs: inputs, entryPath: path, cssPath: path);
+          if (!_processes(global)) {
+            return _plain(source, urls: urls, inputs: inputs, entryPath: path, cssPath: path);
+          }
+          return _process(source, urls: urls, global: global, inputs: inputs, entryPath: path, cssPath: path);
         case StyleLanguage.less:
           return StylesheetResult(null, [_lessNotSupported(path: path, text: source)], [path]);
         case StyleLanguage.scss:
         case StyleLanguage.sass:
           return _compile(source,
-              entryPath: path, syntax: language == StyleLanguage.sass ? Syntax.sass : Syntax.scss, global: global);
+              urls: urls,
+              entryPath: path,
+              syntax: language == StyleLanguage.sass ? Syntax.sass : Syntax.scss,
+              global: global);
       }
     });
   }
@@ -272,16 +317,23 @@ class StylesheetCompiler {
   StylesheetResult compileInline(String source,
       {required String containingFile, required StyleLanguage language, required String id}) {
     containingFile = p.normalize(p.absolute(containingFile));
-    if (language == StyleLanguage.css && !_processes(false)) return StylesheetResult(source, const [], const []);
+    if (language == StyleLanguage.css && !_processes(false) && (resources == null || !_hasUrl(source))) {
+      return StylesheetResult(source, const [], const []);
+    }
     return _cached('inline:$containingFile?$id', source, language, () {
+      final urls = _urls(p.dirname(containingFile), global: false);
       switch (language) {
         case StyleLanguage.css:
-          return _process(source, global: false, inputs: const [], entryPath: containingFile, inlineId: id);
+          if (!_processes(false)) {
+            return _plain(source, urls: urls, inputs: const [], entryPath: containingFile, inlineId: id);
+          }
+          return _process(source, urls: urls, global: false, inputs: const [], entryPath: containingFile, inlineId: id);
         case StyleLanguage.less:
           return StylesheetResult(null, [_lessNotSupported()], const []);
         case StyleLanguage.scss:
         case StyleLanguage.sass:
           return _compile(source,
+              urls: urls,
               entryPath: containingFile,
               syntax: language == StyleLanguage.sass ? Syntax.sass : Syntax.scss,
               global: false,
@@ -298,16 +350,37 @@ class StylesheetCompiler {
 
   StylesheetResult _cached(String key, String source, StyleLanguage language, StylesheetResult Function() compile) {
     final hit = _cache[key];
-    if (hit != null && hit.source == source && hit.language == language && hit.inputs.every((i) => _read(i.$1) == i.$2)) {
+    if (hit != null &&
+        hit.source == source &&
+        hit.language == language &&
+        hit.inputs.every((i) => _read(i.$1) == i.$2) &&
+        hit.assets.every((a) => _asset(a.$1)?.name == a.$2)) {
       return hit.result;
     }
-    final result = compile();
-    _cache[key] = _CacheEntry(source, language, [for (final i in result.inputs) (i, _read(i))], result);
+    final assets = _assetReads = {};
+    final StylesheetResult result;
+    try {
+      result = compile();
+    } finally {
+      _assetReads = null;
+    }
+    _cache[key] = _CacheEntry(
+        source,
+        language,
+        [
+          for (final i in result.inputs)
+            if (!assets.contains(i)) (i, _read(i)),
+        ],
+        [for (final a in assets) (a, _asset(a)?.name)],
+        result);
     return result;
   }
 
+  /// The files the running compilation looked for with [_asset].
+  Set<String>? _assetReads;
+
   StylesheetResult _compile(String source,
-      {required String entryPath, required Syntax syntax, required bool global, String? inlineId}) {
+      {required _UrlResolver? urls, required String entryPath, required Syntax syntax, required bool global, String? inlineId}) {
     compilations++;
     final inline = inlineId != null;
     final sourceMap = _maps(global);
@@ -351,8 +424,17 @@ class StylesheetCompiler {
       );
       addLoaded(result.loadedUrls);
       addResolution();
-      if (!_processes(global)) return StylesheetResult(result.css, logger.diagnostics, inputs.toList());
+      if (!_processes(global)) {
+        return _plain(result.css,
+            urls: urls,
+            inputs: inputs.toList(),
+            entryPath: entryPath,
+            inlineId: inlineId,
+            diagnostics: logger.diagnostics,
+            logger: logger);
+      }
       return _process(result.css,
+          urls: urls,
           global: global,
           inputs: inputs.toList(),
           entryPath: entryPath,
@@ -383,6 +465,39 @@ class StylesheetCompiler {
   /// maps are disabled when hidden, as in the CLI).
   bool _maps(bool global) => options.sourceMap && (global || !options.sourceMapHidden);
 
+  static final RegExp _url = RegExp(r'url\(', caseSensitive: false);
+
+  static bool _hasUrl(String css) => css.contains(_url);
+
+  /// The result of [css], which is not processed by the esbuild CSS port,
+  /// with its `url()`s resolved (see [_process] for the parameters).
+  StylesheetResult _plain(String css,
+      {required _UrlResolver? urls,
+      required List<String> inputs,
+      required String entryPath,
+      String? cssPath,
+      String? inlineId,
+      List<StylesheetDiagnostic> diagnostics = const [],
+      _CollectingLogger? logger}) {
+    if (urls == null || !_hasUrl(css)) return StylesheetResult(joinRebasedUrls(css), diagnostics, inputs);
+    final rewritten = rewriteCssUrls(css, urls.rewrite);
+    return StylesheetResult(
+        joinRebasedUrls(rewritten),
+        [
+          ...diagnostics,
+          ..._located(urls.messages, css,
+              entryPath: entryPath, cssPath: cssPath, inlineId: inlineId, logger: logger),
+        ],
+        [...inputs, ...?_assetReads],
+        media: urls.media);
+  }
+
+  /// The resolution of the `url()`s of a stylesheet in [directory].
+  _UrlResolver? _urls(String directory, {required bool global}) {
+    final output = resources;
+    return output == null ? null : _UrlResolver(this, output, directory, global: global);
+  }
+
   /// Processes [css] with the esbuild CSS port (minifies it and/or maps it,
   /// see the file comment), like the CLI's esbuild stylesheet bundles.
   ///
@@ -394,7 +509,8 @@ class StylesheetCompiler {
   /// Sass sources, [logger] the logger of that compilation (to locate
   /// esbuild warnings in the Sass sources).
   StylesheetResult _process(String css,
-      {required bool global,
+      {required _UrlResolver? urls,
+      required bool global,
       required List<String> inputs,
       required String entryPath,
       String? cssPath,
@@ -424,29 +540,13 @@ class StylesheetCompiler {
           isThirdParty: thirdParty,
           sourcePath: thirdParty ? _relativeName(entryPath) : '',
           fileComment: _sourceName(entryUrl.toString(), entryUrl, inlineId).$1,
+          rewriteUrl: urls?.rewrite,
         ));
-
-    final all = [...diagnostics];
-    for (final m in result.messages) {
-      final end = m.offset + m.length;
-      if (sassMap == null && cssPath != null) {
-        all.add(StylesheetDiagnostic(m.text, isError: m.isError, path: cssPath, text: css, offset: m.offset, end: end));
-      } else if (sassMap == null && inlineId != null) {
-        all.add(StylesheetDiagnostic(m.text, isError: m.isError, inSource: true, offset: m.offset, end: end));
-      } else {
-        // In the CSS compiled by Sass: located in its sources through the
-        // Sass source map when there is one.
-        final (line, column) = _lineColumn(css, m.offset);
-        final mapping = inputMap?.find(line, column);
-        all.add(mapping != null && logger != null
-            ? logger.locate(m.text, Uri.parse(inputMap!.sources[mapping.sourceIndex]), mapping.originalLine,
-                mapping.originalColumn, mapping.originalLine, mapping.originalColumn, isError: m.isError)
-            : StylesheetDiagnostic('${m.text} (in the CSS compiled from ${p.basename(entryPath)}, line ${line + 1}, '
-                'column ${column + 1})',
-                isError: m.isError));
-      }
-    }
-
+    final all = [
+      ...diagnostics,
+      ..._located([...result.messages, ...?urls?.messages], css,
+          entryPath: entryPath, cssPath: cssPath, inlineId: inlineId, inputMap: inputMap, logger: logger),
+    ];
     String? sourceMap;
     if (map && result.mappings != null) {
       final used = result.inputSourceMap;
@@ -468,7 +568,38 @@ class StylesheetCompiler {
           names: result.names,
           ignoreList: ignoreList);
     }
-    return StylesheetResult(result.css, all, dependencies, sourceMap: sourceMap);
+    return StylesheetResult(result.css, all, [...dependencies, ...?_assetReads],
+        sourceMap: sourceMap, media: urls?.media ?? const {});
+  }
+
+  /// The diagnostics of the [messages] about [css] (see [_process]).
+  List<StylesheetDiagnostic> _located(List<LogMessage> messages, String css,
+      {required String entryPath,
+      String? cssPath,
+      String? inlineId,
+      InputSourceMap? inputMap,
+      _CollectingLogger? logger}) {
+    final all = <StylesheetDiagnostic>[];
+    for (final m in messages) {
+      final end = m.offset + m.length;
+      if (cssPath != null) {
+        all.add(StylesheetDiagnostic(m.text, isError: m.isError, path: cssPath, text: css, offset: m.offset, end: end));
+      } else if (logger == null && inlineId != null) {
+        all.add(StylesheetDiagnostic(m.text, isError: m.isError, inSource: true, offset: m.offset, end: end));
+      } else {
+        // In the CSS compiled by Sass: located in its sources through the
+        // Sass source map when there is one.
+        final (line, column) = _lineColumn(css, m.offset);
+        final mapping = inputMap?.find(line, column);
+        all.add(mapping != null && logger != null
+            ? logger.locate(m.text, Uri.parse(inputMap!.sources[mapping.sourceIndex]), mapping.originalLine,
+                mapping.originalColumn, mapping.originalLine, mapping.originalColumn, isError: m.isError)
+            : StylesheetDiagnostic('${m.text} (in the CSS compiled from ${p.basename(entryPath)}, line ${line + 1}, '
+                'column ${column + 1})',
+                isError: m.isError));
+      }
+    }
+    return all;
   }
 
   /// The map of a Sass compilation as an esbuild input source map (sources
@@ -482,7 +613,10 @@ class StylesheetCompiler {
         mappings.add(Mapping(line.line, e.column, source, e.sourceLine!, e.sourceColumn!, e.sourceNameId ?? -1));
       }
     }
-    return InputSourceMap(map.urls, [for (final f in map.files) f?.getText(0)], mappings, map.names);
+    return InputSourceMap(map.urls, [
+      for (final f in map.files)
+        if (f == null) null else joinRebasedUrls(f.getText(0))
+    ], mappings, map.names);
   }
 
   /// Loads the source map [url] of the CSS file [cssPath] (its
@@ -638,13 +772,152 @@ class StylesheetCompiler {
 }
 
 class _CacheEntry {
-  _CacheEntry(this.source, this.language, this.inputs, this.result);
+  _CacheEntry(this.source, this.language, this.inputs, this.assets, this.result);
   final String source;
   final StyleLanguage language;
 
   /// Each input with its contents when compiled (null: missing).
   final List<(String, String?)> inputs;
+
+  /// Each file looked for by the resolution of a `url()`, with its name in
+  /// the media directory (which has the hash of its contents; null:
+  /// missing).
+  final List<(String, String?)> assets;
   final StylesheetResult result;
+}
+
+/// A file referenced by a `url()`.
+class _Asset {
+  _Asset(this.name, this.dataUrl);
+
+  /// Its name in the media directory.
+  final String name;
+
+  /// Set for a library (see [StyleResourceOutput]).
+  final String? dataUrl;
+}
+
+/// Resolves the `url()`s of one stylesheet (see style_resources.dart).
+class _UrlResolver implements StylesheetFiles {
+  _UrlResolver(this.compiler, this.output, this.directory, {required this.global});
+
+  final StylesheetCompiler compiler;
+  final StyleResourceOutput output;
+
+  /// The directory of the stylesheet.
+  final String directory;
+
+  /// Whether its CSS is a file in [directory], else it is in the document.
+  final bool global;
+
+  /// See [StylesheetResult.media].
+  final Map<String, String> media = {};
+  final List<LogMessage> messages = [];
+
+  String rewrite(String text, int start, int end, {required bool isUrl}) {
+    final marker = text.indexOf(rebasedUrlMarker);
+    final url = marker < 0 ? text : text.substring(marker + rebasedUrlMarker.length);
+    final rebase = marker < 0 ? '' : text.substring(0, marker);
+    if (isUrl && (isExternalUrl(url) || hasOtherScheme(url))) return url;
+    final rebased = marker < 0 ? text : '$rebase/$url';
+    if (!isUrl) return rebased;
+
+    var suffix = '';
+    var path = _find(url, rebase);
+    if (path == null) {
+      final at = urlSuffixStart(url);
+      if (at < url.length) {
+        suffix = url.substring(at);
+        path = _find(url.substring(0, at), rebase);
+      }
+    }
+    if (path == null) {
+      if (!_isPublished(rebased)) _unresolved(url, start, end);
+      return rebased;
+    }
+    final asset = compiler._asset(path)!;
+    if (asset.dataUrl case final data?) return suffix.startsWith('#') ? '$data$suffix' : data;
+    final webDir = output.webDir!;
+    final base = global ? directory : webDir;
+    if (p.isWithin(webDir, path)) {
+      final written = rebased.substring(0, rebased.length - suffix.length);
+      // Already relative to the document (or to the CSS file).
+      if (p.equals(p.normalize(p.join(base, written)), path)) return rebased;
+      return '${relativeUrl(path, base)}$suffix';
+    }
+    media[asset.name] = path;
+    return '${relativeUrl(p.join(webDir, mediaDirectory, asset.name), base)}$suffix';
+  }
+
+  /// The file [url] names: relative to the stylesheet that has it (in
+  /// [rebase], relative to [directory]), a file of a Dart package
+  /// (`package:`), or of a package of `node_modules`.
+  String? _find(String url, String rebase) {
+    if (url.startsWith('package:')) {
+      final uri = Uri.tryParse(url);
+      final file = uri == null ? null : compiler._packageResolver?.call(uri);
+      if (file == null || file.scheme != 'file') return null;
+      final path = p.normalize(p.fromUri(file));
+      return _exists(path) ? path : null;
+    }
+    final from = p.join(directory, rebase);
+    final path = p.normalize(p.join(from, url));
+    if (_exists(path)) return path;
+    if (url.startsWith('.') || url.startsWith('~') || url.startsWith('^')) return null;
+    final found = compiler._nodeModules.resolve(url, p.normalize(from), this);
+    return found != null && _exists(found) ? found : null;
+  }
+
+  bool _exists(String path) {
+    compiler._assetReads?.add(path);
+    return compiler._asset(path) != null;
+  }
+
+  /// Whether [url] resolves at runtime: a file of `web/`, or of a Dart
+  /// package by the path development servers serve it at.
+  bool _isPublished(String url) {
+    var path = url.substring(0, urlSuffixStart(url));
+    try {
+      path = Uri.decodeComponent(path);
+    } on ArgumentError {
+      // Not escaped.
+    }
+    if (path.startsWith('packages/')) {
+      final file = compiler._packageResolver?.call(Uri(scheme: 'package', path: path.substring('packages/'.length)));
+      if (file != null && file.scheme == 'file' && _exists(p.normalize(p.fromUri(file)))) return true;
+    }
+    final webDir = output.webDir;
+    return webDir != null && _exists(p.normalize(p.join(webDir, path)));
+  }
+
+  void _unresolved(String url, int start, int end) {
+    final hint = switch (url[0]) {
+      '~' => ' You can remove the tilde and use a relative path to reference it.',
+      '^' => ' You can remove the caret.',
+      _ => '',
+    };
+    messages.add(LogMessage(
+        false,
+        start,
+        end - start,
+        'Could not resolve "$url": it is not a file relative to the stylesheet or in a package, '
+        'and the URL is left as it is.$hint'));
+  }
+
+  // The files read by the resolution in `node_modules`.
+
+  @override
+  String? read(String path) {
+    if (p.basename(path) == 'package.json') return readDependency(path);
+    return _exists(path) ? '' : null;
+  }
+
+  @override
+  String? readDependency(String path) {
+    compiler._assetReads?.add(path);
+    compiler._asset(path);
+    return compiler._read(path);
+  }
 }
 
 /// The files a compilation probed, those found missing, and the
@@ -669,14 +942,16 @@ class _Probes {
 /// compilation that uses it.
 class _Context implements StylesheetFiles {
   _Context(this.compiler, String entryDirectory) {
-    relative = RelativeUrlRebasingImporter(entryDirectory, this);
+    final mark = compiler.resources != null;
+    relative = RelativeUrlRebasingImporter(entryDirectory, this, markUrls: mark);
     // Not the importers `ImportCache(importers:)` adds for `SASS_PATH`
     // (Dart Sass filesystem importers, which would read the file system
     // directly): the same load paths, read through [read].
     importers = <Importer>[
-      ModuleUrlRebasingImporter(entryDirectory, this, (url, containingUrl) => compiler._findModule(url, containingUrl, this)),
+      ModuleUrlRebasingImporter(entryDirectory, this, (url, containingUrl) => compiler._findModule(url, containingUrl, this),
+          markUrls: mark),
       if (compiler._includePaths.isNotEmpty)
-        LoadPathsUrlRebasingImporter(entryDirectory, this, compiler._includePaths),
+        LoadPathsUrlRebasingImporter(entryDirectory, this, compiler._includePaths, markUrls: mark),
       if (compiler._sassPath.isNotEmpty)
         LoadPathsUrlRebasingImporter(entryDirectory, this, compiler._sassPath, rebase: false),
     ];

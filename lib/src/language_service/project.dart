@@ -17,6 +17,7 @@ import '../compiler/ngx/metadata.dart';
 import '../compiler/ngx/program.dart';
 import '../compiler/render3/template.dart' show ParseTemplateOptions, ParsedTemplate, parseTemplate;
 import '../compiler/styles/style_options.dart';
+import '../compiler/styles/style_resources.dart' show StyleResourceOutput;
 import '../compiler/styles/stylesheet_compiler.dart';
 import '../cli/paths.dart' show absolutePath, isWithinPath, joinPath, relativePathWithin;
 import '../cli/project_config.dart' show loadExtendedDiagnostics, loadStyleOptions, projectConfigFile;
@@ -187,7 +188,13 @@ class LsProject {
       ViewGenerator(program,
           extendedDiagnostics: extendedDiagnostics,
           stylesheets: StylesheetCompiler(
-              options: styleOptions, workspaceRoot: root, packageResolver: packages.resolve, readFile: _readFile)));
+              options: styleOptions,
+              workspaceRoot: root,
+              packageResolver: packages.resolve,
+              readFile: _readFile,
+              resources: Directory(joinPath(root, 'web')).existsSync()
+                  ? StyleResourceOutput.media(joinPath(root, 'web'))
+                  : const StyleResourceOutput.inline())));
 
   StyleOptions? _styleOptions;
 

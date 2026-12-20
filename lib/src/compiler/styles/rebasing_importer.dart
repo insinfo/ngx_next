@@ -22,16 +22,15 @@
 //    duration of a build. The resolution is the same, except that on a
 //    case-insensitive file system a candidate matches a file whose name
 //    differs in case (as with Dart Sass's own filesystem importer).
-//  - The rebased URL is the final one. Upstream emits
-//    `"<dir>||file:<url>"`, which the CLI's esbuild CSS resource plugin
-//    resolves and copies into the output (`media/`); ngx has no resource
-//    bundling step, so the rebased URL is `"<dir>/<url>"`, relative to the
-//    entry stylesheet (what upstream did before the resource plugin), and
-//    left unchanged when the stylesheet is in the entry's directory.
+//  - The rebased URL is `"<dir>||file:<url>"`, as upstream, when the files
+//    of the URLs are resolved (see style_resources.dart), else the final
+//    one, `"<dir>/<url>"`, relative to the entry stylesheet. It is left
+//    unchanged when the stylesheet is in the entry's directory.
 //  - No intermediate source maps are generated (ngx does not emit style
 //    source maps).
 import '../../sass/sass.dart' show Importer, ImporterResult, Syntax;
 import '../../third_party/path/path.dart' as p;
+import 'style_resources.dart' show rebasedUrlMarker;
 import 'url_lexer.dart';
 
 /// File access of the importers (and of the module resolution).
@@ -67,7 +66,7 @@ final RegExp _escaped = RegExp('[()\\s\'"]');
 abstract class UrlRebasingImporter extends Importer {
   /// [entryDirectory] is the directory of the entry stylesheet that was
   /// passed to the Sass compiler.
-  UrlRebasingImporter(this.entryDirectory, this.files, {this.rebase = true});
+  UrlRebasingImporter(this.entryDirectory, this.files, {this.rebase = true, this.markUrls = false});
 
   final String entryDirectory;
   final StylesheetFiles files;
@@ -75,6 +74,12 @@ abstract class UrlRebasingImporter extends Importer {
   /// Whether `url()`s are rebased (false: the stylesheets are loaded as is,
   /// as by Dart Sass's own filesystem importer).
   final bool rebase;
+
+  /// Whether the directory a URL is rebased by is separated from the URL by
+  /// [rebasedUrlMarker], so that the URL as written can be resolved (a
+  /// package path, or an absolute URL in a Sass variable), as upstream
+  /// does. The URLs are then completed by [StylesheetCompiler].
+  final bool markUrls;
 
   @override
   ImporterResult? load(Uri canonicalUrl) {
@@ -109,7 +114,7 @@ abstract class UrlRebasingImporter extends Importer {
         updated
           ..write(contents.substring(copied, url.start))
           // Always quote the URL to avoid potential downstream parsing problems
-          ..write('"$rebasedUrl/$valueNormalized"');
+          ..write('"$rebasedUrl${markUrls ? rebasedUrlMarker : '/'}$valueNormalized"');
         copied = url.end;
       }
       if (updated != null) {
@@ -133,7 +138,7 @@ abstract class UrlRebasingImporter extends Importer {
 /// output of the Sass compiler reflect the final filesystem location of the
 /// output CSS file.
 class RelativeUrlRebasingImporter extends UrlRebasingImporter {
-  RelativeUrlRebasingImporter(super.entryDirectory, super.files, {super.rebase});
+  RelativeUrlRebasingImporter(super.entryDirectory, super.files, {super.rebase, super.markUrls});
 
   @override
   Uri? canonicalize(Uri url) => resolveImport(url, fromImport, true);
@@ -254,7 +259,7 @@ typedef ModuleFinder = Uri? Function(Uri url, Uri? containingUrl);
 /// stylesheet imports and also rebase any `url()` function usage within
 /// those stylesheets (upstream's `AsyncModuleUrlRebasingImporter`).
 class ModuleUrlRebasingImporter extends RelativeUrlRebasingImporter {
-  ModuleUrlRebasingImporter(super.entryDirectory, super.files, this.finder);
+  ModuleUrlRebasingImporter(super.entryDirectory, super.files, this.finder, {super.markUrls});
 
   final ModuleFinder finder;
 
@@ -272,7 +277,7 @@ class ModuleUrlRebasingImporter extends RelativeUrlRebasingImporter {
 /// the URLs in the output of the Sass compiler reflect the final filesystem
 /// location of the output CSS file.
 class LoadPathsUrlRebasingImporter extends RelativeUrlRebasingImporter {
-  LoadPathsUrlRebasingImporter(super.entryDirectory, super.files, this.loadPaths, {super.rebase});
+  LoadPathsUrlRebasingImporter(super.entryDirectory, super.files, this.loadPaths, {super.rebase, super.markUrls});
 
   final List<String> loadPaths;
 

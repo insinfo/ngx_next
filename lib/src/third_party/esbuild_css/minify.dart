@@ -27,6 +27,7 @@ final class CssMinifyOptions {
     this.sourcePath = '',
     this.isThirdParty = false,
     this.fileComment,
+    this.rewriteUrl,
   });
 
   final bool minifySyntax;
@@ -60,6 +61,40 @@ final class CssMinifyOptions {
   /// minifying whitespace (its "pretty path", relative to the working
   /// directory); null: no comment.
   final String? fileComment;
+
+  /// Returns the URL to print for each `url()` and `@import` (what the
+  /// resolution of the import records does in esbuild).
+  final CssUrlRewriter? rewriteUrl;
+}
+
+/// Returns the URL that replaces [url], the one of the `url()` token (when
+/// [isUrl]; else of a rule that is not resolved: an `@import`, or a `url()`
+/// in the prelude of an at-rule) at [start]..[end] of the stylesheet.
+typedef CssUrlRewriter = String Function(String url, int start, int end,
+    {required bool isUrl});
+
+/// [source] with its `url()` tokens rewritten by [rewrite], and otherwise as
+/// written.
+String rewriteCssUrls(String source, CssUrlRewriter rewrite) {
+  final ast = parseCss(Log(), source, const ParserOptions());
+  // In order, once (the parser can read a token twice).
+  final records = {
+    for (final r in ast.importRecords)
+      if (r.isUrl) r.start: r
+  }.values.toList()
+    ..sort((a, b) => a.start.compareTo(b.start));
+  StringBuffer? out;
+  var copied = 0;
+  for (final r in records) {
+    final url = rewrite(r.path, r.start, r.end, isUrl: !r.isUnused);
+    if (url == r.path) continue;
+    (out ??= StringBuffer())
+      ..write(source.substring(copied, r.start))
+      ..write(cssUrl(url));
+    copied = r.end;
+  }
+  if (out == null) return source;
+  return (out..write(source.substring(copied))).toString();
 }
 
 final class CssMinifyResult {
@@ -89,6 +124,16 @@ CssMinifyResult minifyCss(String source,
       ParserOptions(
           minifySyntax: options.minifySyntax,
           minifyWhitespace: options.minifyWhitespace));
+  if (options.rewriteUrl case final rewrite?) {
+    for (final r in ast.importRecords) {
+      final url =
+          rewrite(r.path, r.start, r.end, isUrl: r.isUrl && !r.isUnused);
+      if (url == r.path) continue;
+      r
+        ..path = url
+        ..isQuoted = !url.startsWith('data:');
+    }
+  }
 
   // Filter out "@charset", "@import" (external: hoisted) and the pre-import
   // "@layer" rules (printed as their own entry), like the linker.

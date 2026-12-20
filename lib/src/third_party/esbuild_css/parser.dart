@@ -1420,13 +1420,12 @@ final class Parser {
 
         case T.url:
           payloadIndex = importRecords.length;
-          importRecords.add(
-              ImportRecord(text, t.start, t.end, isUnused: !opts.allowImports));
+          importRecords.add(ImportRecord(text, t.start, t.end,
+              isUrl: true, isUnused: !opts.allowImports));
           text = '';
 
         case T.function:
           final originalStart = t.start;
-          final originalEnd = t.end;
           var nestedOpts = opts;
           if (equalFold(text, 'var')) {
             // CSS variables require verbatim whitespace for correctness.
@@ -1462,8 +1461,8 @@ final class Parser {
                 children: null,
                 payloadIndex: importRecords.length);
             importRecords.add(ImportRecord(
-                nested[0].text, originalStart, originalEnd,
-                isUnused: !opts.allowImports));
+                nested[0].text, originalStart, tokens[rest - 1].end,
+                isUrl: true, isUnused: !opts.allowImports));
           }
           result.add(token);
           continue;

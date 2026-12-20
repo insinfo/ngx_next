@@ -238,7 +238,13 @@ class Card {}
   `_index` files; Dart `package:` URLs (`@use 'package:ui/theme'`, through the package configuration); npm packages in
   `node_modules` (package.json `exports` with the `sass`/`style` conditions, `sass`/`style` fields, deep imports;
   `pkg:` URLs); the include paths; then `SASS_PATH`. The `~` prefix is not supported (removed in the CLI).
-  Relative `url()`s of stylesheets in other directories are rebased to the component's stylesheet.
+- `url()` (images, fonts) resolves as in the CLI: against the stylesheet that has it (a Sass partial too), then in
+  `node_modules`; `package:` URLs name files of Dart packages. The file is copied to `web/media/<name>-<hash>` (the
+  names of the CLI) and the URL rewritten; a file in `web/` is not copied, its URL is made relative to the document.
+  In a package without `web/` (a library) the file is embedded as a `data:` URL, as ng-packagr does. Root-relative,
+  absolute and `#id` URLs are left as they are, and so is a URL whose file is not found, with a warning (an error in
+  the CLI) unless `web/` has it: it is then relative to the document, as in AngularDart. Copies that are no longer used
+  are removed by the next build, and all of them by `ngx clean`; other files of `web/media/` are never touched.
 - Errors and warnings (`@warn`, `@debug`, deprecations) are reported at their file, line and column, including
   inline styles (mapped into the Dart file), by `ngx build`/`watch`/`serve` and the language server. Deprecation
   warnings of `node_modules`, include-path and `SASS_PATH` stylesheets are hidden (`quietDeps`).

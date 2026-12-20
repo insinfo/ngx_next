@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/check.dart';
 import 'package:ngx_next/src/cli/global_styles.dart' show isGeneratedCss;
+import 'package:ngx_next/src/cli/media.dart' show cleanMedia;
 import 'package:ngx_next/src/cli/extract_i18n.dart';
 import 'package:ngx_next/src/cli/localize.dart';
 import 'package:ngx_next/src/cli/migrate.dart';
@@ -285,6 +286,7 @@ Future<void> main(List<String> args) async {
           }
         }
       }
+      n += cleanMedia(root.path);
       final maps = Directory('${root.path}/$templateMapsDir');
       if (maps.existsSync()) maps.deleteSync(recursive: true);
       final cache = Builder.deleteCache(root);

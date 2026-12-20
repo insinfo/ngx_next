@@ -14,11 +14,13 @@ import '../compiler/ngx/metadata.dart' show NgxDiagnostic;
 import '../compiler/ngx/program.dart';
 import '../compiler/ngx/source_spans.dart' show GeneratedSourceMap;
 import '../compiler/styles/style_options.dart';
+import '../compiler/styles/style_resources.dart' show StyleResourceOutput;
 import '../compiler/styles/stylesheet_compiler.dart';
 import '../localize/tools/diagnostics.dart';
 import 'build_cache.dart';
 import 'global_styles.dart';
 import 'hot_update.dart';
+import 'media.dart';
 import 'paths.dart';
 import 'template_maps.dart';
 import 'watch_tree.dart';
@@ -112,8 +114,14 @@ class BuildOptions {
         // inlineStyleLanguage, include paths, deprecation options and the
         // SASS_PATH load paths (the environment variable when not given).
         'styles ${styles.cacheKey}',
+        'application $isApplication',
         'extendedDiagnostics ${extendedDiagnostics.cacheKey}',
       ];
+
+  /// Whether the package has a `web/` directory, where the files its
+  /// stylesheets reference are copied (see `media.dart`); they are embedded
+  /// in the stylesheets of a library.
+  bool get isApplication => Directory(joinPath(root.path, 'web')).existsSync();
 
   static String _fileFingerprint(String path) {
     final f = File(path);
@@ -203,12 +211,19 @@ class Builder {
   /// Shared by every build, so unchanged stylesheets are not recompiled.
   /// Every file it reads or probes goes through [Program.readFile] (so the
   /// build records it, found or missing, see [_readFile]).
-  late final StylesheetCompiler _stylesheets = StylesheetCompiler(
+  late StylesheetCompiler _stylesheets = _newStylesheets();
+  late bool _isApplication = options.isApplication;
+
+  StylesheetCompiler _newStylesheets() => StylesheetCompiler(
       options: options.styles,
       workspaceRoot: options.root.path,
       packageResolver: (uri) => _packages.resolve(uri),
       packageUrlFor: (uri) => _packages.canonicalize(uri),
-      readFile: (path) => _program.readFile(path));
+      readFile: (path) => _program.readFile(path),
+      readBytes: _readBytes,
+      resources: _isApplication
+          ? StyleResourceOutput.media(joinPath(options.root.path, 'web'))
+          : const StyleResourceOutput.inline());
   List<CompileTimeTranslator> _translators = const [];
 
   /// Created on first use: a build that compiles nothing does not load the
@@ -284,6 +299,17 @@ class Builder {
 
   /// [Program.readFile]: stats then reads [path], recording what was read.
   String? _readFile(String path) {
+    final bytes = _readBytes(path);
+    if (bytes == null) return null;
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw FileSystemException("Failed to decode data using encoding 'utf-8'", path);
+    }
+  }
+
+  /// Reads the file at [path] (null: not a file), recording it.
+  Uint8List? _readBytes(String path) {
     final f = File(path);
     final st = f.statSync();
     if (st.type != FileSystemEntityType.file) {
@@ -296,11 +322,7 @@ class Builder {
     _files[path] = bytes.length == st.size
         ? FileRecord(_millis(st), st.size, Fingerprint.ofBytes(bytes))
         : FileRecord.unknown;
-    try {
-      return utf8.decode(bytes);
-    } on FormatException {
-      throw FileSystemException("Failed to decode data using encoding 'utf-8'", path);
-    }
+    return bytes;
   }
 
   /// Builds the package.
@@ -344,6 +366,11 @@ class Builder {
     } else {
       // Pick up package configuration changes.
       if (_built) _packages = PackageResolver.load(options.root);
+      if (_isApplication != options.isApplication) {
+        _isApplication = !_isApplication;
+        _stylesheets = _newStylesheets();
+        _resetState();
+      }
       final key = options.useCache ? _cacheKey() : null;
       if (key == null || key != _key) {
         _resetState();
@@ -416,6 +443,15 @@ class Builder {
       }
     }
     if (options.globalStyles && options.dirs.contains('web')) _buildGlobalStyles(changed, stats);
+    if (_isApplication) {
+      writeMedia(
+          options.root.path,
+          {
+            for (final o in _outputs.values) ...o.media,
+            for (final o in _styleOutputs.values) ...o.media,
+          },
+          stats);
+    }
     for (final d in stats.styleDiagnostics) {
       if (d.isError) {
         stats.errors++;
@@ -556,6 +592,7 @@ class Builder {
   (LibraryOutput, String?, String?, GeneratedSourceMap?) _compile(LibraryNode lib) {
     final result = CompileResult();
     final resources = _program.resourceReads = <String>{};
+    final media = _program.resourceMedia = <String, String>{};
     GeneratedFile? file;
     try {
       file = _compiler.compileLibrary(lib, result);
@@ -564,6 +601,7 @@ class Builder {
       result.diagnostics.add(NgxDiagnostic(lib, 0, 0, e.message));
     } finally {
       _program.resourceReads = null;
+      _program.resourceMedia = null;
     }
     final translationDiagnostics = <String>[];
     for (final tr in _translators) {
@@ -574,7 +612,8 @@ class Builder {
       tr.diagnostics.messages.clear();
     }
     return (
-      LibraryOutput(lib.uri, file?.path, null, result.diagnostics, translationDiagnostics, resources),
+      LibraryOutput(lib.uri, file?.path, null, result.diagnostics, translationDiagnostics, resources)
+        ..media = media,
       file?.content,
       file?.companion,
       file?.sourceMap,
@@ -805,7 +844,9 @@ class Builder {
       ],
       {source, ...result.inputs},
       map,
-    )..restored = diagnostics;
+    )
+      ..media = result.media
+      ..restored = diagnostics;
   }
 
   /// Writes the generated CSS [content] to [path] unless the file already
@@ -1051,7 +1092,10 @@ class Builder {
     return merged.listen((event) {
       final paths = [
         for (final path in pathsOf(event))
-          if (!path.endsWith('.ngx.dart') && _watchedExtensions.any(path.endsWith)) path,
+          if (!path.endsWith('.ngx.dart') &&
+              // Or a file a stylesheet references, or looked for.
+              (_watchedExtensions.any(path.endsWith) || _files.containsKey(absolutePath(path))))
+            path,
       ];
       if (paths.isEmpty) return;
       pending.addAll(paths);

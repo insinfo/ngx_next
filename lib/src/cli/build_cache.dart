@@ -124,6 +124,10 @@ final class LibraryOutput {
   /// Templates, stylesheets and other resources read while compiling it.
   final Set<String> resources;
 
+  /// The files its stylesheets need in the media directory
+  /// (`StylesheetResult.media`).
+  Map<String, String> media = const {};
+
   /// The diagnostic libraries and resources the output refers to.
   Iterable<Uri> get diagnosticLibraries sync* {
     final records = diagnosticRecords;
@@ -174,6 +178,9 @@ final class StyleOutput {
   /// The files the compilation depends on (`StylesheetResult.inputs`).
   final Set<String> inputs;
 
+  /// The files it needs in the media directory (`StylesheetResult.media`).
+  Map<String, String> media = const {};
+
   /// The diagnostics, once compiled or restored from [diagnostics] (not
   /// persisted).
   List<StylesheetDiagnostic>? restored;
@@ -187,7 +194,7 @@ final class BuildCacheData {
   static File cacheFile(Directory root) => File('${root.path}/.dart_tool/ngx/build_cache.bin');
 
   /// Bumped on any change of the format or of what it records.
-  static const int formatVersion = 6;
+  static const int formatVersion = 7;
 
   static const List<int> _magic = [0x4E, 0x47, 0x58, 0x42]; // NGXB
 
@@ -208,6 +215,12 @@ final class BuildCacheData {
     final strings = <String, int>{};
     int str(String s) => strings.putIfAbsent(s, () => strings.length);
     int uri(Uri u) => str(u.toString());
+    void media(Map<String, String> files) {
+      body.uint(files.length);
+      files.forEach((name, path) => body
+        ..uint(str(name))
+        ..uint(str(path)));
+    }
 
     body.uint(files.length);
     files.forEach((path, r) {
@@ -273,6 +286,7 @@ final class BuildCacheData {
       for (final r in o.resources) {
         body.uint(str(r));
       }
+      media(o.media);
     });
     body.uint(styles.length);
     styles.forEach((path, o) {
@@ -298,6 +312,7 @@ final class BuildCacheData {
       for (final i in o.inputs) {
         body.uint(str(i));
       }
+      media(o.media);
     });
 
     final out = _Writer()..bytes(_magic);
@@ -326,6 +341,8 @@ final class BuildCacheData {
         final i = r.uint();
         return uris[i] ??= Uri.parse(strings[i]);
       }
+
+      Map<String, String> media() => {for (var k = r.uint(); k > 0; k--) strings[r.uint()]: strings[r.uint()]};
 
       final files = <String, FileRecord>{};
       for (var n = r.uint(); n > 0; n--) {
@@ -368,7 +385,8 @@ final class BuildCacheData {
         final translations = List<String>.generate(r.uint(), (_) => strings[r.uint()], growable: false);
         final resources = {for (var k = r.uint(); k > 0; k--) strings[r.uint()]};
         outputs[path] = LibraryOutput.cached(library, generatedPath, generated, diagnostics, translations, resources)
-          ..companion = companion;
+          ..companion = companion
+          ..media = media();
       }
       final styles = <String, StyleOutput>{};
       for (var n = r.uint(); n > 0; n--) {
@@ -391,7 +409,7 @@ final class BuildCacheData {
           diagnostics.add(StyleDiagnosticRecord(message, dFlags & 1 != 0, file, offset, end, textFingerprint));
         }
         final inputs = {for (var k = r.uint(); k > 0; k--) strings[r.uint()]};
-        styles[path] = StyleOutput(flags & 1 != 0, generated, diagnostics, inputs, map);
+        styles[path] = StyleOutput(flags & 1 != 0, generated, diagnostics, inputs, map)..media = media();
       }
       if (!r.atEnd) return null;
       return BuildCacheData(key, files, libraries, outputs, styles);
