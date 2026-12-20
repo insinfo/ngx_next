@@ -256,26 +256,42 @@ void preventDefaultIfFalse(DomEvent event, dynamic Function() handler) {
   if (identical(result, false)) event.preventDefault();
 }
 
-/// Listens to an output whose declaration does not tell whether it is an
-/// [OutputRef] or a [Stream]: Dart chooses the extension, so that the handler
-/// gets the type of the event (see [View.listenOutput]).
-extension ListenOutputRef<E> on OutputRef<E> {
-  void ngxListen(View view, Object element, String outputName, void Function(E event) handler) =>
-      view.listenOutput<E>(this, element, outputName, handler);
-
-  /// See [View.listenAsOutput].
-  void ngxListenAs(View view, Object element, String eventName, dynamic Function(E event) handler) =>
-      view.listenAsOutput<E>(this, element, eventName, handler);
+/// The output of a declaration that does not tell whether it is an [OutputRef]
+/// or a [Stream]: Dart chooses the extension, so that the handler gets the type
+/// of the event (see [View.listenOutput]).
+///
+/// The receiver is the type parameter itself, which makes this extension more
+/// specific than [StreamOutputSource]: a class that is both is an [OutputRef].
+extension RefOutputSource<T extends OutputRef<Object?>> on T {
+  RefOutput<T> get ngxOutput => RefOutput<T>(this);
 }
 
-/// See [ListenOutputRef].
-extension ListenOutputStream<E> on Stream<E> {
-  void ngxListen(View view, Object element, String outputName, void Function(E event) handler) =>
-      view.addCleanup(listen(view.outputListener<E>(element, outputName, handler)).cancel);
+/// See [RefOutputSource].
+extension StreamOutputSource<E> on Stream<E> {
+  StreamOutput<E> get ngxOutput => StreamOutput<E>(this);
+}
+
+/// See [RefOutputSource].
+extension type RefOutput<T extends OutputRef<Object?>>(T source) {}
+
+/// The listeners of a [RefOutput], with the type of its events.
+extension ListenRefOutput<E> on RefOutput<OutputRef<E>> {
+  void listen(View view, Object element, String outputName, void Function(E event) handler) =>
+      view.listenOutput<E>(source, element, outputName, handler);
+
+  /// See [View.listenAsOutput].
+  void listenAs(View view, Object element, String eventName, dynamic Function(E event) handler) =>
+      view.listenAsOutput<E>(source, element, eventName, handler);
+}
+
+/// See [RefOutputSource].
+extension type StreamOutput<E>(Stream<E> source) {
+  void listen(View view, Object element, String outputName, void Function(E event) handler) =>
+      view.addCleanup(source.listen(view.outputListener<E>(element, outputName, handler)).cancel);
 
   /// See [View.listenAsStream].
-  void ngxListenAs(View view, Object element, String eventName, dynamic Function(E event) handler) =>
-      view.listenAsStream<E>(this, element, eventName, handler);
+  void listenAs(View view, Object element, String eventName, dynamic Function(E event) handler) =>
+      view.listenAsStream<E>(source, element, eventName, handler);
 }
 
 // ---------------------------------------------------------------------------

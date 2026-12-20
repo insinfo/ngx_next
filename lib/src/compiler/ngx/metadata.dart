@@ -2288,9 +2288,12 @@ List<TypeParameter>? parseTypeParameters(String? typeParameters) {
   return params;
 }
 
+final RegExp _typeName = RegExp(r'(?<![\w$.])[A-Za-z_$][\w$]*');
+final RegExp _nullableTypeName = RegExp(r'(?<![\w$.])([A-Za-z_$][\w$]*)(\s*\?)?');
+
 /// Whether the type [text] (source) names one of [typeParameters].
 bool mentionsTypeParameter(String text, Set<String> typeParameters) {
-  for (final m in RegExp(r'(?<![\w$.])[A-Za-z_$][\w$]*').allMatches(text)) {
+  for (final m in _typeName.allMatches(text)) {
     if (typeParameters.contains(m.group(0))) return true;
   }
   return false;
@@ -2300,7 +2303,7 @@ bool mentionsTypeParameter(String text, Set<String> typeParameters) {
 /// parameter (`T?`) given a nullable type stays nullable once.
 String substituteTypeParameters(String type, Map<String, String> names) {
   if (names.isEmpty) return type;
-  return type.replaceAllMapped(RegExp(r'(?<![\w$.])([A-Za-z_$][\w$]*)(\s*\?)?'), (m) {
+  return type.replaceAllMapped(_nullableTypeName, (m) {
     final value = names[m.group(1)!];
     if (value == null) return m.group(0)!;
     final nullable = m.group(2) != null && !value.endsWith('?') && value != 'dynamic';

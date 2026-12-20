@@ -23,18 +23,37 @@ import 'package:ngx_next/core.dart';
 
 class CustomEmitter extends EventEmitter<int> {}
 
+/// An [OutputRef] and a [Stream] at once: it is listened to as the former.
+class Both extends EventEmitter<int> implements OutputRef<int> {
+  @override
+  OutputRefSubscription subscribe(void Function(int value) callback) => _Both(listen((e) => callback(e * 100)));
+}
+
+class _Both implements OutputRefSubscription {
+  _Both(this._sub);
+  final StreamSubscription<int> _sub;
+  @override
+  void unsubscribe() => _sub.cancel();
+}
+
 OutputEmitterRef<int> make() => OutputEmitterRef<int>();
 
 @Component(
   selector: 'emitter-cmp',
   template: '',
-  outputs: ['listed', 'getter: renamed', 'click'],
+  outputs: ['listed', 'getter: renamed', 'click', 'both', 'focus'],
 )
 class Emitter {
   final listed = EventEmitter<int>();
   final _strings = StreamController<String>.broadcast(sync: true);
   Stream<String> get getter => _strings.stream;
   final click = CustomEmitter();
+  final both = Both();
+  final focus = Both();
+  @Output()
+  final Both typedBoth = Both();
+  @Output()
+  final emitter = EventEmitter<int>();
 
   @Output()
   final custom = CustomEmitter();
@@ -54,6 +73,10 @@ class Emitter {
     listed.add(1);
     custom.add(2);
     click.add(3);
+    both.add(5);
+    focus.add(6);
+    typedBoth.add(7);
+    emitter.add(8);
     _strings.add('text');
   }
 }
@@ -65,7 +88,8 @@ import 'emitter.dart';
 @Component(
   selector: 'app-root',
   template: r"""<emitter-cmp (listed)="log($event + 10)" (renamed)="log($event.length)" (click)="log($event)"
-    (custom)="log($event + 20)" (untyped)="log($event.toUpperCase())" (mapped)="log($event.length)" (made)="log($event + 30)"/>""",
+    (custom)="log($event + 20)" (untyped)="log($event.toUpperCase())" (mapped)="log($event.length)" (made)="log($event + 30)"
+    (both)="log($event + 1)" (focus)="log($event + 2)" (typedBoth)="log($event + 3)" (emitter)="log($event + 40)"/>""",
   imports: [Emitter],
 )
 class App {
@@ -103,6 +127,6 @@ Future<void> main() async {
   test('the handlers get typed events until the view is destroyed', () async {
     final result = await Process.run(Platform.resolvedExecutable, ['bin/main.dart'], workingDirectory: dir.path);
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
-    expect((result.stdout as String).trim().split(RegExp('\r?\n')), ['11 2 22 3 34 4 TEXT', '0']);
+    expect((result.stdout as String).trim().split(RegExp('\r?\n')), ['11 2 22 3 34 4 48 501 602 703 TEXT', '0']);
   });
 }
