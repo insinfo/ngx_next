@@ -2,6 +2,7 @@
 // the DevTools UI over a [MessageBus].
 import 'dart:async';
 
+import '../../core/debug/chrome_dev_tools_performance.dart' show getComponentInstanceDeepLinkId;
 import '../../core/debug/debug.dart' as debug;
 import '../../core/di/injector.dart';
 import '../../router/router_library.dart' as r show Router;
@@ -220,6 +221,7 @@ class DevToolsBackend {
                   name: node.component!.name,
                   isElement: node.component!.isElement,
                   id: manager.getDirectiveId(node.component!.instance)!,
+                  instanceId: getComponentInstanceDeepLinkId(node.component!.instance),
                 ),
           directives: node.directives
               ?.map((d) => p.DirectiveType(name: d.name, id: manager.getDirectiveId(d.instance)!))

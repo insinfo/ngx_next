@@ -1,9 +1,5 @@
 // Port of angular/packages/core/src/render3/debug/
 // chrome_dev_tools_performance.ts.
-//
-// TODO(devtools): the `angular-devtools://component/<id>` links of the
-// component entries need the DevTools backend to find a component by its
-// profiler id.
 import '../view/view.dart' show ngDevModeEnabled;
 import 'chrome_dev_tools_performance_vm.dart'
     if (dart.library.js_interop) 'chrome_dev_tools_performance_web.dart' as platform;
@@ -16,6 +12,20 @@ typedef TimeStampSink = void Function(String label,
 
 /// Where the entries go: `console.timeStamp`, replaced by tests.
 TimeStampSink debugTimeStampSink = platform.timeStamp;
+
+/// Whether the extension of the Angular DevTools is there to handle its links:
+/// it sets `__NG_DEVTOOLS_CONNECTED__` before the scripts of the page run.
+/// Replaced by tests.
+bool Function() debugDevToolsConnected = platform.devToolsConnected;
+
+int _nextDeepLinkId = 0;
+
+/// The ids of the components in the links to them.
+final Expando<int> _deepLinkIds = Expando('deep link ids');
+
+/// The id of the component [instance] in the `angular-devtools://component/<id>`
+/// links of a profile, which open it in the DevTools. Null if it has none.
+int? getComponentInstanceDeepLinkId(Object instance) => _deepLinkIds[instance];
 
 const String _trackName = 'ngx_next';
 
@@ -37,7 +47,7 @@ class _Profile {
     debugTimeStampSink(mark);
   }
 
-  void _end(Object startEvent, String name, String color, [String? docPath]) {
+  void _end(Object startEvent, String name, String color, [String? docPath, Object? component]) {
     // The end event of a start event is missing when an error was thrown:
     // unroll the stack until the matching one.
     final i = _stack.lastIndexWhere((entry) => entry.event == startEvent);
@@ -48,8 +58,14 @@ class _Profile {
         start: mark,
         trackName: _trackName,
         color: color,
-        detail:
-            docPath == null ? null : {'description': 'Documentation', 'url': 'https://v22.angular.dev/$docPath'});
+        detail: component != null && debugDevToolsConnected()
+            ? {
+                'url': 'angular-devtools://component/${_deepLinkIds[component] ??= _nextDeepLinkId++}',
+                'description': 'Component',
+              }
+            : docPath != null
+                ? {'description': 'Documentation', 'url': 'https://v22.angular.dev/$docPath'}
+                : null);
   }
 
   void onInjectorEvent(InjectorProfilerEvent event) {
@@ -91,7 +107,7 @@ class _Profile {
         _end(ProfilerEvent.afterRenderHooksStart, 'After render hooks', 'primary',
             'guide/components/lifecycle#aftereveryrender-and-afternextrender');
       case ProfilerEvent.componentEnd:
-        _end(ProfilerEvent.componentStart, '${instance.runtimeType}', 'primary-light');
+        _end(ProfilerEvent.componentStart, '${instance.runtimeType}', 'primary-light', null, instance);
       case ProfilerEvent.deferBlockStateEnd:
         _end(ProfilerEvent.deferBlockStateStart, 'Defer block', 'primary-dark', 'guide/defer');
       case ProfilerEvent.dynamicComponentEnd:

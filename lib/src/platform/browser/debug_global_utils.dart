@@ -13,7 +13,8 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
-import '../../core/debug/chrome_dev_tools_performance.dart' show enableProfiling;
+import '../../core/debug/chrome_dev_tools_performance.dart' 
+    show enableProfiling, getComponentInstanceDeepLinkId;
 import '../../core/debug/debug.dart';
 import '../../core/di/injector.dart';
 import '../../core/signals/api.dart' show Signal, WritableSignal;
@@ -68,6 +69,12 @@ void _publishCore() {
   _set('getHostElement', ((JSAny? x) => toJsDebugValue(getHostElement(_arg(x)))).toJS);
   _set('getListeners', ((JSAny? el) => _listenersToJs(getListeners(_node(el)))).toJS);
   _set('applyChanges', ((JSAny? x) => applyChanges(_arg(x))).toJS);
+  _set(
+      'ɵgetComponentInstanceDeepLinkId',
+      ((JSAny? x) {
+        final instance = fromJsDebugValue(x);
+        return instance == null ? null : getComponentInstanceDeepLinkId(instance)?.toJS;
+      }).toJS);
   _set('isSignal', ((JSAny? x) => isSignal(fromJsDebugValue(x)).toJS).toJS);
   _set('getDirectiveMetadata', ((JSAny? x) => _metadataToJs(getDirectiveMetadata(fromJsDebugValue(x)))).toJS);
   _set(

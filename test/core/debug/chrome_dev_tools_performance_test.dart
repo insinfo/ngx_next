@@ -1,7 +1,8 @@
 // Port of angular/packages/core/test/acceptance/
 // chrome_dev_tools_performance_spec.ts.
 import 'package:ngx_next/core.dart';
-import 'package:ngx_next/src/core/debug/chrome_dev_tools_performance.dart' show debugTimeStampSink;
+import 'package:ngx_next/src/core/debug/chrome_dev_tools_performance.dart' 
+    show debugDevToolsConnected, debugTimeStampSink, getComponentInstanceDeepLinkId;
 import 'package:ngx_next/src/core/debug/profiler.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
@@ -54,6 +55,32 @@ void main() {
     calls.clear();
     fixture.detectChanges();
     expect(calls, isEmpty);
+  });
+
+  group('deep links', () {
+    Set<String?> links(String label) => {
+          for (final call in calls)
+            if (call.label == label && (call.detail?['url']?.startsWith('angular-devtools://') ?? false))
+              call.detail!['url'],
+        };
+
+    test('are not there without the extension of the DevTools', () {
+      TestBed.createComponent(ForwardAppNgDef).detectChanges();
+      expect(entry('ForwardApp').detail, isNull);
+    });
+
+    test('have an id for each component', () {
+      final previous = debugDevToolsConnected;
+      addTearDown(() => debugDevToolsConnected = previous);
+      debugDevToolsConnected = () => true;
+      final fixtures = [for (var i = 0; i < 2; i++) TestBed.createComponent(ForwardAppNgDef)..detectChanges()];
+      final ids = [for (final fixture in fixtures) getComponentInstanceDeepLinkId(fixture.componentInstance)];
+      expect(ids.toSet(), hasLength(2));
+      expect(links('ForwardApp'), {for (final id in ids) 'angular-devtools://component/$id'});
+      final detail = calls.firstWhere((call) => call.label == 'ForwardApp' && call.detail != null).detail!;
+      expect(detail['description'], 'Component');
+      expect(getComponentInstanceDeepLinkId(Object()), isNull);
+    });
   });
 
   test('a missing end event does not break the next ones', () {
