@@ -359,8 +359,6 @@ Each of these gaps is also marked `TODO(compat)` in the sources.
   directives are instantiated to their bounds.
 - **Generic component factories:** `create<Name>Factory<T>()` for generic
   components is not generated.
-- **Typed DOM `$event`:** the `$event` of a DOM event is `dynamic`, not the
-  `package:web` event class of the event.
 - **Formatting pipes:** `number`, `percent`, `currency` and `date` read their
   arguments as AngularDart does (a `date` pattern may be a skeleton such as
   `yMMMd`), but they format in the locale of `LOCALE_ID` with ngx_next's locale

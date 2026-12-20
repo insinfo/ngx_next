@@ -139,7 +139,10 @@ class _TemplateInfo {
 
 /// The `$event` of a DOM event listener in an AngularDart template: the
 /// native event (see `_handlerBody`).
-const String compatDomEvent = r'($event.native as dynamic)';
+const String compatDomEvent = r'ngx.typedValue($event.native)';
+
+/// [compatDomEvent] when a member of it is read, without package:web.
+const String _dynamicDomEvent = r'($event.native as dynamic)';
 
 class ViewGenerator implements TemplateCompiler {
   ViewGenerator(this.program,
@@ -546,10 +549,13 @@ class ViewGenerator implements TemplateCompiler {
   List<String> contentSelectorsOf(ComponentMeta m) => _template(m, <NgxDiagnostic>[])?.contentSelectors ?? const [];
 
   @override
-  String? compileHostBindings(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics) {
+  ({String name, bool usesWebTypes})? compileHostBindings(
+      DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics) {
     final host = meta.host;
     if (host.properties.isEmpty && host.listeners.isEmpty && host.attributes.isEmpty) return null;
-    return _HostBindingsCompiler(this, meta, diagnostics).compile(out);
+    final compiler = _HostBindingsCompiler(this, meta, diagnostics);
+    final name = compiler.compile(out);
+    return (name: name, usesWebTypes: compiler.usesWebTypes);
   }
 
   /// Declared type of a member of [classMeta]'s class (field type, getter or
@@ -696,14 +702,17 @@ class ViewGenerator implements TemplateCompiler {
 // Per-component compilation
 // ---------------------------------------------------------------------------
 
+/// Whether the library declaring the AngularDart class [meta] is on
+/// package:web: it imports package:web, or the package:web fork of AngularDart
+/// (ngx_dart, whose compiler types element references and events as their
+/// package:web classes).
+bool _usesPackageWeb(DirectiveMeta meta) => meta.library.info.directives.any((d) =>
+    d.kind == DartDirectiveKind.import &&
+    (d.uri.startsWith('package:web/') || d.uri.startsWith('package:ngx_next/compat/ngx_')));
+
 class _Component {
-  /// Whether the library declaring the component is an AngularDart library
-  /// on package:web: it imports package:web, or the package:web fork of
-  /// AngularDart (ngx_dart, whose compiler typed element references as their
-  /// package:web classes).
-  late final bool usesPackageWeb = meta.library.info.directives.any((d) =>
-      d.kind == DartDirectiveKind.import &&
-      (d.uri.startsWith('package:web/') || d.uri.startsWith('package:ngx_next/compat/ngx_')));
+  /// See [_usesPackageWeb].
+  late final bool usesPackageWeb = _usesPackageWeb(meta);
 
   /// Whether the generated code names `package:web` types (`ngxw.`).
   bool usesWebTypes = false;
@@ -1822,7 +1831,7 @@ class _View {
 
   // ----- expressions ---------------------------------------------------------
 
-  _Scope scope(String inj, {String? eventVar}) => _Scope(this, inj, eventVar);
+  _Scope scope(String inj, {String? eventVar, String? eventClass}) => _Scope(this, inj, eventVar, eventClass);
 
   String value(e.AST ast, String inj, {bool mapContext = false}) =>
       ExpressionTranslator(scope(inj), mapContext: mapContext).value(ast);
@@ -3345,11 +3354,10 @@ class _View {
       comp.spannedAt(_handlerCode(ev, inj, isDom: isDom), ev.sourceSpan);
 
   String _handlerCode(t.BoundEvent ev, String inj, {required bool isDom}) {
-    // AngularDart: `$event` of a DOM event is the native event, typed
-    // `dynamic` so it is passed to `dart:html` and `package:web` parameters
-    // alike (ngcompiler casts it to the handler's parameter type).
-    // TODO(compat): type it statically (the parameter type of a simple
-    // handler, as ngcompiler does) so members are not read dynamically.
+    // AngularDart: `$event` of a DOM event is the native event, cast to what
+    // the handler expects, of `dart:html` or `package:web` alike (ngcompiler
+    // casts it to the handler's parameter type). With package:web its members are read from its class (see [webEventClass]):
+    // those of JS interop types cannot be read dynamically.
     // The value of an output is cast to what the handler expects (AngularDart
     // templates are not strictly typed; a `Stream<dynamic>` output may feed
     // a `String` parameter).
@@ -3358,7 +3366,8 @@ class _View {
         : isDom
             ? compatDomEvent
             : r'ngx.typedValue($event)';
-    final tr = ExpressionTranslator(scope(inj, eventVar: eventVar));
+    final eventClass = isDom && comp.meta.isCompat && comp.usesPackageWeb ? webEventClass(ev.name) : null;
+    final tr = ExpressionTranslator(scope(inj, eventVar: eventVar, eventClass: eventClass));
     if (ev.type == e.ParsedEventType.TwoWay) {
       final target = _unwrap(ev.handler);
       final code = tr.actionExpression(ev.handler);
@@ -5052,7 +5061,7 @@ final class _QViews extends _QEntry {
 // ---------------------------------------------------------------------------
 
 class _Scope implements ExpressionScope, LocalAccessChecks, TypeChecks {
-  _Scope(this.view, this.injector, this.eventVar);
+  _Scope(this.view, this.injector, this.eventVar, [this.eventClass]);
 
   final _View view;
 
@@ -5061,6 +5070,16 @@ class _Scope implements ExpressionScope, LocalAccessChecks, TypeChecks {
 
   @override
   final String? eventVar;
+
+  /// The `package:web` class of `$event`, if it is read as one.
+  final String? eventClass;
+
+  @override
+  String? get eventReceiver {
+    if (eventClass == null) return eventVar == compatDomEvent ? _dynamicDomEvent : eventVar;
+    view.comp.usesWebTypes = true;
+    return '(\$event.native as ngxw.$eventClass)';
+  }
 
   @override
   String get contextExpr => 'ctx';
@@ -5258,6 +5277,9 @@ class _HostBindingsCompiler {
 
   late final CertainTypes certainTypes = CertainTypes(gen.program);
 
+  /// Whether the generated code names `package:web` types (`ngxw.`).
+  bool usesWebTypes = false;
+
   void _error(String message, {String code = 'NG8000'}) => diagnostics.add(NgxDiagnostic(meta.sourceUnit,
       meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
       code: code));
@@ -5327,7 +5349,9 @@ class _HostBindingsCompiler {
 
     for (final ev in events) {
       final dom = ev.type != e.ParsedEventType.Animation && ev.type != e.ParsedEventType.LegacyAnimation;
-      final tr = ExpressionTranslator(_HostScope(this, eventVar: dom && meta.isCompat ? compatDomEvent : r'$event'));
+      final tr = ExpressionTranslator(_HostScope(this,
+          eventVar: dom && meta.isCompat ? compatDomEvent : r'$event',
+          eventClass: dom && meta.isCompat && _usesPackageWeb(meta) ? webEventClass(ev.name) : null));
       late final body = tr.statements(ev.handler).join(' ');
       if (ev.type == e.ParsedEventType.Animation) {
         final kind = animateKind(ev.name);
@@ -5558,13 +5582,23 @@ class _HostBindingsCompiler {
 }
 
 class _HostScope implements ExpressionScope, TypeChecks {
-  _HostScope(this.compiler, {this.eventVar});
+  _HostScope(this.compiler, {this.eventVar, this.eventClass});
   final _HostBindingsCompiler compiler;
   final List<String> fields = [];
   int _n = 0;
 
   @override
   final String? eventVar;
+
+  /// See [_Scope.eventClass].
+  final String? eventClass;
+
+  @override
+  String? get eventReceiver {
+    if (eventClass == null) return eventVar == compatDomEvent ? _dynamicDomEvent : eventVar;
+    compiler.usesWebTypes = true;
+    return '(\$event.native as ngxw.$eventClass)';
+  }
 
   @override
   String get contextExpr => 'instance';
@@ -5653,6 +5687,64 @@ String webElementClass(String tagName, String? namespace) {
   if (namespace == 'svg') return name == 'svg' ? 'SVGSVGElement' : 'Element';
   return _webElementClasses[name] ?? (_htmlTagNames.contains(name) ? 'HTMLElement' : 'Element');
 }
+
+/// The `package:web` class of the DOM event [name], as ngx_compiler types
+/// `$event` (`nativeHtmlEventType`); `keydown.enter` is a `keydown`.
+String webEventClass(String name) => _webEventClasses[name.split('.').first] ?? 'Event';
+
+/// ngx_compiler's `_nativeEventTypes`.
+const Map<String, String> _webEventClasses = {
+  'animationend': 'AnimationEvent',
+  'animationiteration': 'AnimationEvent',
+  'animationstart': 'AnimationEvent',
+  'blur': 'FocusEvent',
+  'click': 'MouseEvent',
+  'compositionend': 'CompositionEvent',
+  'compositionstart': 'CompositionEvent',
+  'compositionupdate': 'CompositionEvent',
+  'contextmenu': 'MouseEvent',
+  'copy': 'ClipboardEvent',
+  'cut': 'ClipboardEvent',
+  'dblclick': 'MouseEvent',
+  'drag': 'DragEvent',
+  'dragend': 'DragEvent',
+  'dragenter': 'DragEvent',
+  'dragleave': 'DragEvent',
+  'dragover': 'DragEvent',
+  'dragstart': 'DragEvent',
+  'drop': 'DragEvent',
+  'focus': 'FocusEvent',
+  'focusin': 'FocusEvent',
+  'focusout': 'FocusEvent',
+  'gotpointercapture': 'PointerEvent',
+  'input': 'InputEvent',
+  'keydown': 'KeyboardEvent',
+  'keypress': 'KeyboardEvent',
+  'keyup': 'KeyboardEvent',
+  'lostpointercapture': 'PointerEvent',
+  'mousedown': 'MouseEvent',
+  'mouseenter': 'MouseEvent',
+  'mouseleave': 'MouseEvent',
+  'mousemove': 'MouseEvent',
+  'mouseout': 'MouseEvent',
+  'mouseover': 'MouseEvent',
+  'mouseup': 'MouseEvent',
+  'paste': 'ClipboardEvent',
+  'pointercancel': 'PointerEvent',
+  'pointerdown': 'PointerEvent',
+  'pointerenter': 'PointerEvent',
+  'pointerleave': 'PointerEvent',
+  'pointermove': 'PointerEvent',
+  'pointerout': 'PointerEvent',
+  'pointerover': 'PointerEvent',
+  'pointerup': 'PointerEvent',
+  'touchcancel': 'TouchEvent',
+  'touchend': 'TouchEvent',
+  'touchmove': 'TouchEvent',
+  'touchstart': 'TouchEvent',
+  'transitionend': 'TransitionEvent',
+  'wheel': 'WheelEvent',
+};
 
 /// ngx_compiler's `_tagNameToIdentifier`.
 const Map<String, String> _webElementClasses = {

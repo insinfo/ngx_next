@@ -247,7 +247,7 @@ final class _FlagDir$HostBindings extends ngx.HostBindings<FlagDir> {
   @override
   void create(FlagDir instance, Object hostElement, ngx.View view) {
     final r = hostRenderer ?? view.renderer;
-    view.listen(hostElement, 'click', ($event) => instance.onClick(($event.native as dynamic)));
+    view.listen(hostElement, 'click', ($event) => instance.onClick(ngx.typedValue($event.native)));
   }
 }
 

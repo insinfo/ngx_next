@@ -45,7 +45,7 @@ const HelloWorldNgDef = ngx.ComponentDef<HelloWorld>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HelloWorld$debugInfo : null,
 );
-const _HelloWorld$debugInfo = ngx.ClassDebugInfo(className: 'HelloWorld', filePath: 'test/compat/testing/web_test.dart', lineNumber: 164, properties: _HelloWorld$debugProps);
+const _HelloWorld$debugInfo = ngx.ClassDebugInfo(className: 'HelloWorld', filePath: 'test/compat/testing/web_test.dart', lineNumber: 178, properties: _HelloWorld$debugProps);
 List<ngx.DebugProperty> _HelloWorld$debugProps() {
   return [
   ];
@@ -88,7 +88,7 @@ const BeforeChangeDetectionNgDef = ngx.ComponentDef<BeforeChangeDetection>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BeforeChangeDetection$debugInfo : null,
 );
-const _BeforeChangeDetection$debugInfo = ngx.ClassDebugInfo(className: 'BeforeChangeDetection', filePath: 'test/compat/testing/web_test.dart', lineNumber: 167, properties: _BeforeChangeDetection$debugProps);
+const _BeforeChangeDetection$debugInfo = ngx.ClassDebugInfo(className: 'BeforeChangeDetection', filePath: 'test/compat/testing/web_test.dart', lineNumber: 181, properties: _BeforeChangeDetection$debugProps);
 List<ngx.DebugProperty> _BeforeChangeDetection$debugProps() {
   return [
     ngx.DebugProperty('users', (o) => (o as BeforeChangeDetection).users),
@@ -132,7 +132,7 @@ const AngularLifecycleNgDef = ngx.ComponentDef<AngularLifecycle>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AngularLifecycle$debugInfo : null,
 );
-const _AngularLifecycle$debugInfo = ngx.ClassDebugInfo(className: 'AngularLifecycle', filePath: 'test/compat/testing/web_test.dart', lineNumber: 172, properties: _AngularLifecycle$debugProps);
+const _AngularLifecycle$debugInfo = ngx.ClassDebugInfo(className: 'AngularLifecycle', filePath: 'test/compat/testing/web_test.dart', lineNumber: 186, properties: _AngularLifecycle$debugProps);
 List<ngx.DebugProperty> _AngularLifecycle$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as AngularLifecycle).value, write: (o, v) { (o as AngularLifecycle).value = ngx.typedValue(v); }),
@@ -176,7 +176,7 @@ const AngularInjectorNgDef = ngx.ComponentDef<AngularInjector>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AngularInjector$debugInfo : null,
 );
-const _AngularInjector$debugInfo = ngx.ClassDebugInfo(className: 'AngularInjector', filePath: 'test/compat/testing/web_test.dart', lineNumber: 177, properties: _AngularInjector$debugProps);
+const _AngularInjector$debugInfo = ngx.ClassDebugInfo(className: 'AngularInjector', filePath: 'test/compat/testing/web_test.dart', lineNumber: 191, properties: _AngularInjector$debugProps);
 List<ngx.DebugProperty> _AngularInjector$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as AngularInjector).value, isGetter: true),
@@ -196,7 +196,7 @@ final class _CounterView extends ngx.ComponentView<Counter> with ngxc.ViewCrashD
     final nr = nodeRenderer;
     final host = hostElement;
     final e0 = appendElement(nr, host, 'button');
-    listen(e0, 'click', ($event) => _to1(($event.native as dynamic) as MouseEvent));
+    listen(e0, 'click', ($event) => _to1(ngx.typedValue($event.native) as MouseEvent));
     _t2 = appendText(nr, e0, '');
   }
 
@@ -223,12 +223,90 @@ const CounterNgDef = ngx.ComponentDef<Counter>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Counter$debugInfo : null,
 );
-const _Counter$debugInfo = ngx.ClassDebugInfo(className: 'Counter', filePath: 'test/compat/testing/web_test.dart', lineNumber: 191, properties: _Counter$debugProps);
+const _Counter$debugInfo = ngx.ClassDebugInfo(className: 'Counter', filePath: 'test/compat/testing/web_test.dart', lineNumber: 205, properties: _Counter$debugProps);
 List<ngx.DebugProperty> _Counter$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as Counter).count, write: (o, v) { (o as Counter).count = ngx.typedValue(v); }),
     ngx.DebugProperty('throwOnClick', (o) => (o as Counter).throwOnClick, write: (o, v) { (o as Counter).throwOnClick = ngx.typedValue(v); }),
     ngx.DebugProperty('events', (o) => (o as Counter).events),
+  ];
+}
+
+final class _EventMembersView extends ngx.ComponentView<EventMembers> with ngxc.ViewCrashDetection {
+  _EventMembersView(super.ref);
+
+  late final ngx.NodeInjector _i2;
+  late final MarkDirective _d3;
+  late final ngx.DirectiveRef<MarkDirective> _dr4;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'input');
+    listen(e0, 'keydown', ($event) { ctx.add(($event.native as ngxw.KeyboardEvent).key); ctx.ctrl = ($event.native as ngxw.KeyboardEvent).ctrlKey; });
+    listen(e0, 'keyup.enter', ($event) => ctx.add(((($event.native as ngxw.KeyboardEvent).type + ' ') + ($event.native as ngxw.KeyboardEvent).key)));
+    appendText(nr, host, ' ');
+    final e1 = appendElementWithAttributes(nr, host, 'a', const ['href', '#', 'mark', '']);
+    _i2 = ngx.NodeInjector(injector, e1, renderer: r, view: this)..attributes = const {'href': '#', 'mark': ''};
+    _i2.localDirectiveTokens = const <Object>{MarkDirective};
+    _i2.registerDirectiveFactory(MarkDirective, MarkDirectiveNgDef.factory, MarkDirectiveNgDef);
+    _d3 = _i2.directive<MarkDirective>(MarkDirective);
+    _dr4 = addDirectiveRef(_d3, e1, MarkDirectiveNgDef);
+    listen(e1, 'click', ($event) { ($event.native as ngxw.MouseEvent).preventDefault(); ctx.tag(ngx.typedValue($event.native)); });
+    appendText(nr, e1, 'a');
+    _ngxCreated = true;
+  }
+  bool _ngxCreated = false;
+
+  @override
+  void destroyComponentsAndDirectives() {
+    if (_ngxCreated) {
+      destroyContainers();
+      _dr4.destroy();
+    }
+    super.destroyComponentsAndDirectives();
+  }
+}
+
+EventMembers _EventMembers$factory() => (() => EventMembers())();
+const EventMembersNgDef = ngx.ComponentDef<EventMembers>(
+  type: EventMembers,
+  selector: 'event-members',
+  factory: _EventMembers$factory,
+  template: _EventMembersView.new,
+  id: 'c4010156377',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _EventMembers$debugInfo : null,
+);
+const _EventMembers$debugInfo = ngx.ClassDebugInfo(className: 'EventMembers', filePath: 'test/compat/testing/web_test.dart', lineNumber: 225, properties: _EventMembers$debugProps);
+List<ngx.DebugProperty> _EventMembers$debugProps() {
+  return [
+    ngx.DebugProperty('log', (o) => (o as EventMembers).log),
+  ];
+}
+
+final class _MarkDirective$HostBindings extends ngx.HostBindings<MarkDirective> {
+  @override
+  void create(MarkDirective instance, Object hostElement, ngx.View view) {
+    final r = hostRenderer ?? view.renderer;
+    view.listen(hostElement, 'click', ($event) => instance.onClick(($event.native as ngxw.MouseEvent).clientX));
+  }
+}
+
+MarkDirective _MarkDirective$factory() => (() => MarkDirective(ngx.inject(EventMembers)))();
+const MarkDirectiveNgDef = ngx.DirectiveDef<MarkDirective>(
+  type: MarkDirective,
+  selector: '[mark]',
+  factory: _MarkDirective$factory,
+  hostBindings: _MarkDirective$HostBindings.new,
+  debugInfo: ngx.ngDevModeEnabled ? _MarkDirective$debugInfo : null,
+);
+const _MarkDirective$debugInfo = ngx.ClassDebugInfo(className: 'MarkDirective', filePath: 'test/compat/testing/web_test.dart', lineNumber: 233, properties: _MarkDirective$debugProps);
+List<ngx.DebugProperty> _MarkDirective$debugProps() {
+  return [
   ];
 }
 
@@ -285,7 +363,7 @@ const TypedRefsNgDef = ngx.ComponentDef<TypedRefs>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TypedRefs$debugInfo : null,
 );
-const _TypedRefs$debugInfo = ngx.ClassDebugInfo(className: 'TypedRefs', filePath: 'test/compat/testing/web_test.dart', lineNumber: 211, properties: _TypedRefs$debugProps);
+const _TypedRefs$debugInfo = ngx.ClassDebugInfo(className: 'TypedRefs', filePath: 'test/compat/testing/web_test.dart', lineNumber: 249, properties: _TypedRefs$debugProps);
 List<ngx.DebugProperty> _TypedRefs$debugProps() {
   return [
     ngx.DebugProperty('checked', (o) => (o as TypedRefs).checked, write: (o, v) { (o as TypedRefs).checked = ngx.typedValue(v); }),
@@ -315,6 +393,9 @@ const AngularInjectorNgFactory = ngxc.ComponentFactory<AngularInjector>(AngularI
 
 /// The AngularDart factory of [Counter].
 const CounterNgFactory = ngxc.ComponentFactory<Counter>(CounterNgDef);
+
+/// The AngularDart factory of [EventMembers].
+const EventMembersNgFactory = ngxc.ComponentFactory<EventMembers>(EventMembersNgDef);
 
 /// The AngularDart factory of [TypedRefs].
 const TypedRefsNgFactory = ngxc.ComponentFactory<TypedRefs>(TypedRefsNgDef);

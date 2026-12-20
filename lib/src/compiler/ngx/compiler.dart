@@ -26,8 +26,9 @@ abstract class TemplateCompiler {
       ComponentMeta meta, String componentId, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics);
 
   /// Emits the host bindings of a directive or component as a
-  /// `HostBindings` subclass and returns its name, or null when it has none.
-  String? compileHostBindings(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics);
+  /// `HostBindings` subclass and returns its name (and whether the code names
+  /// `package:web` types), or null when it has none.
+  ({String name, bool usesWebTypes})? compileHostBindings(DirectiveMeta meta, CodeWriter out, List<NgxDiagnostic> diagnostics);
 
   /// Emits the content-query functions of a directive or component
   /// (`<name>Create` / `<name>Refresh`) and returns `<name>`, or null when
@@ -999,6 +1000,7 @@ class _LibraryEmitter {
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
     // The host bindings of AngularDart directives use the AngularDart runtime.
     if (hostBindings != null && m.isCompat) _usesCompat = true;
+    if (hostBindings?.usesWebTypes ?? false) _usesWebTypes = true;
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
     _emitTypeCtor(m, w);
@@ -1010,7 +1012,7 @@ class _LibraryEmitter {
       _emitIoMaps(m, w);
       if (m.exportAs.isNotEmpty) w.line('exportAs: [${m.exportAs.map(_str).join(', ')}],');
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
-      if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
+      if (hostBindings != null) w.line('hostBindings: ${hostBindings.name}.new,');
       _emitHostDirectives(m, w);
       if (contentQueries != null) {
         w.line('createContentQuery: ${contentQueries}Create,');
@@ -1151,6 +1153,7 @@ class _LibraryEmitter {
     if (span != null) w.raw(spans!.close(span.id));
     if (compiled.usesWebTypes) _usesWebTypes = true;
     final hostBindings = compiler.templates.compileHostBindings(m, w, diagnostics);
+    if (hostBindings?.usesWebTypes ?? false) _usesWebTypes = true;
     final contentQueries = compiler.templates.compileContentQueries(m, w, diagnostics);
     w.line('${m.typeName} _${m.name}\$factory() => (${_factory(m)})();');
     _emitTypeCtor(m, w, viewClass: compiled.viewClass);
@@ -1171,7 +1174,7 @@ class _LibraryEmitter {
         w.line('externalStyles: [${compiled.externalStyles.map(_str).join(', ')}],');
       }
       w.line('encapsulation: ngx.ViewEncapsulation.${(compiled.encapsulation ?? m.encapsulation).name},');
-      if (hostBindings != null) w.line('hostBindings: $hostBindings.new,');
+      if (hostBindings != null) w.line('hostBindings: ${hostBindings.name}.new,');
       _emitHostDirectives(m, w);
       if (contentQueries != null) {
         w.line('createContentQuery: ${contentQueries}Create,');

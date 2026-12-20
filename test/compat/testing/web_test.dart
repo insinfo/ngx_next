@@ -151,6 +151,20 @@ void main() {
       expect(fixture.text, contains('section'));
     });
 
+    test('reads the members of events', () async {
+      final fixture = await NgTestBed<EventMembers>(ng.EventMembersNgFactory).create();
+      final box = fixture.rootElement.querySelector('input')!;
+      final link = fixture.rootElement.querySelector('a')!;
+      await fixture.update((_) {
+        box.dispatchEvent(KeyboardEvent('keydown', KeyboardEventInit(key: 'a', ctrlKey: true)));
+        box.dispatchEvent(KeyboardEvent('keyup', KeyboardEventInit(key: 'Enter')));
+      });
+      final click = MouseEvent('click', MouseEventInit(bubbles: true, cancelable: true, clientX: 7));
+      await fixture.update((_) => link.dispatchEvent(click));
+      expect(click.defaultPrevented, isTrue);
+      expect(fixture.assertOnlyInstance.log, ['a true', 'keyup Enter', 'host 7', 'A']);
+    });
+
     test('setHost and fork keep the package:web types', () async {
       final bed = NgTestBed<HelloWorld>(ng.HelloWorldNgFactory).setHost(testRoot).fork();
       final fixture = await bed.create();
@@ -198,6 +212,30 @@ class Counter {
     events.add(event);
     count++;
   }
+}
+
+@Component(
+  selector: 'event-members',
+  template: r'''
+    <input (keydown)="add($event.key); ctrl = $event.ctrlKey" (keyup.enter)="add($event.type + ' ' + $event.key)">
+    <a href="#" mark (click)="$event.preventDefault(); tag($event)">a</a>
+  ''',
+  directives: [MarkDirective],
+)
+class EventMembers {
+  final log = <String>[];
+  set ctrl(bool value) => log.last += ' $value';
+  void add(String text) => log.add(text);
+  void tag(MouseEvent event) => log.add((event.target as Element).tagName);
+}
+
+@Directive(selector: '[mark]')
+class MarkDirective {
+  MarkDirective(this._comp);
+  final EventMembers _comp;
+
+  @HostListener('click', [r'$event.clientX'])
+  void onClick(num x) => _comp.add('host $x');
 }
 
 @Component(

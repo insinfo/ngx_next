@@ -48,6 +48,10 @@ abstract class ExpressionScope {
   /// The listener's `$event` parameter name (null outside listeners).
   String? get eventVar;
 
+  /// Dart code of `$event` when a member of it is read: [eventVar], unless
+  /// that has no static type to read members of.
+  String? get eventReceiver => eventVar;
+
   /// Declared Dart type of a component member (field/getter/method return),
   /// or null when unknown.
   String? memberType(String name);
@@ -311,6 +315,15 @@ class ExpressionTranslator extends e.AstVisitor {
   // ----- narrowing -------------------------------------------------------------
 
   /// Translates [ast] without narrowing the read it is (see [_skipNarrow]).
+  /// The receiver [ast] of a member.
+  _Code _receiver(e.AST ast, {bool nullChecked = false}) {
+    final a = _unwrap(ast);
+    if (a is e.PropertyRead && _isImplicit(a.receiver) && a.name == r'$event' && !_isLocal(a.name)) {
+      if (scope.eventReceiver case final event?) return _Code(event);
+    }
+    return nullChecked ? _vNullChecked(ast) : _v(ast);
+  }
+
   _Code _vNullChecked(e.AST ast) {
     final prev = _skipNarrow;
     _skipNarrow = _unwrap(ast);
@@ -557,7 +570,7 @@ class ExpressionTranslator extends e.AstVisitor {
     }
     _checkPublic(ast, ast.name);
     _checkMember(ast, ast.name);
-    final recv = _v(ast.receiver).code;
+    final recv = _receiver(ast.receiver).code;
     return _narrowed(ast, _Code('$recv.${_name(ast.name, ast)}', isBool: _knownBoolProperty(ast.name)));
   }
 
@@ -568,7 +581,7 @@ class ExpressionTranslator extends e.AstVisitor {
   dynamic visitSafePropertyRead(e.SafePropertyRead ast, dynamic context) {
     _checkPublic(ast, ast.name);
     _checkMember(ast, ast.name);
-    return _narrowed(ast, _Code('${_vNullChecked(ast.receiver).code}?.${_name(ast.name, ast)}'));
+    return _narrowed(ast, _Code('${_receiver(ast.receiver, nullChecked: true).code}?.${_name(ast.name, ast)}'));
   }
 
   @override
@@ -762,7 +775,7 @@ class ExpressionTranslator extends e.AstVisitor {
       }
       _checkPublic(t, t.name);
       _checkMember(t, t.name);
-      return '${_v(t.receiver).code}.${t.name}';
+      return '${_receiver(t.receiver).code}.${t.name}';
     }
     if (t is e.KeyedRead) return '${_v(t.receiver).code}[${_v(t.key).code}]';
     scope.error('Cannot assign to this expression', target);

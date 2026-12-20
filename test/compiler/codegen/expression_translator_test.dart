@@ -14,6 +14,9 @@ class _Scope implements ExpressionScope {
   String get contextExpr => 'ctx';
   @override
   String? get eventVar => r'$event';
+
+  @override
+  String? get eventReceiver => eventVar;
   @override
   String? memberType(String name) => types[name];
   @override
