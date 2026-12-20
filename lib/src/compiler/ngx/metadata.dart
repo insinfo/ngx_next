@@ -947,7 +947,7 @@ class MetadataExtractor {
 
     for (final f in c.fields) {
       member(f.annotations, f.name, f.offset, f.end,
-          isStatic: f.isStatic, callee: f.initializerCallee, arguments: f.initializerArguments);
+          isStatic: f.isStatic, callee: _callee(lib, f), arguments: f.initializerArguments);
     }
     for (final m in c.methods) {
       if (m.annotations.isNotEmpty) member(m.annotations, m.name, m.offset, m.end, isStatic: m.isStatic);
@@ -1409,11 +1409,13 @@ class MetadataExtractor {
     isSignal ? m.signalMembers.add(name) : m.signalMembers.remove(name);
   }
 
+  String? _callee(LibraryNode lib, DartField f) => initializerCalleeOf(program, lib, f.initializerCallee);
+
   void _ownMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta) {
     for (final f in c.fields) {
       if (f.isStatic) continue;
-      _signalMember(m, f.name, type: f.type, callee: f.initializerCallee);
-      final callee = f.initializerCallee;
+      final callee = _callee(lib, f);
+      _signalMember(m, f.name, type: f.type, callee: callee);
       final typeArgs = _typeArgs(f.initializerTypeArgs);
       final initArgs = f.initializerArguments;
       switch (callee) {
@@ -1566,8 +1568,8 @@ class MetadataExtractor {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
         final alias = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
         final outputType = type ?? initializerType;
-        final isStream =
-            outputType != null && (outputType.startsWith('Stream') || outputType.startsWith('EventEmitter'));
+        final outputClass = outputType == null ? '' : splitTypeName(outputType).$2;
+        final isStream = outputClass.startsWith('Stream') || outputClass.startsWith('EventEmitter');
         m.outputs.removeWhere((o) => o.classPropertyName == name);
         m.outputs.add(OutputMeta(
             classPropertyName: name,
@@ -1869,6 +1871,24 @@ class MetadataExtractor {
       ));
     }
     return deps;
+  }
+}
+
+/// [callee], the function initializing a member of a class of [lib], without
+/// the import prefix of a function of this package (`ng.input.required` is
+/// `input.required`).
+String? initializerCalleeOf(Program program, LibraryNode lib, String? callee) {
+  final dot = callee?.indexOf('.') ?? -1;
+  if (dot <= 0) return callee;
+  final prefix = callee!.substring(0, dot);
+  final directives = (lib.partOwner ?? lib).info.directives;
+  if (!directives.any((d) => d.kind == DartDirectiveKind.import && d.prefix == prefix)) return callee;
+  final rest = callee.substring(dot + 1);
+  try {
+    final decl = program.resolve(lib, rest.split('.').first, prefix: prefix);
+    return decl != null && MetadataExtractor.isFrameworkLibrary(decl.library.uri) ? rest : callee;
+  } on ProgramError {
+    return callee;
   }
 }
 

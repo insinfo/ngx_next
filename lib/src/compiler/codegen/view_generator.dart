@@ -47,6 +47,7 @@ import '../ngx/extended_diagnostics.dart' hide runExtendedChecks;
 import '../ngx/extended_diagnostics.dart' as extended;
 import '../ngx/compiler.dart';
 import '../ngx/host_directives.dart' show dedupeHostDirectives;
+import '../ngx/member_types.dart';
 import '../ngx/metadata.dart';
 import '../ngx/program.dart';
 import '../ngx/source_spans.dart';
@@ -154,6 +155,7 @@ class ViewGenerator implements TemplateCompiler {
                 packageUrlFor: program.packages.canonicalize);
 
   final Program program;
+  late final MemberTypes memberTypes = MemberTypes(program);
 
   /// Records the template span of the generated code (see
   /// `ngx/source_spans.dart`), or null when spans are not recorded.
@@ -1221,7 +1223,7 @@ bool isAriaAttribute(String name) => name.startsWith('aria-') && name.length > 5
 /// A template-local name (reference, template variable, `@let`, `@if`
 /// alias, `@for` item) declared by a view.
 class _Local {
-  _Local(this.code, {this.relocate, this.site, this.let, this.isReference = false});
+  _Local(this.code, {this.relocate, this.site, this.let, this.isReference = false, this.source});
 
   /// Code reading it from the declaring view.
   final String code;
@@ -1236,6 +1238,10 @@ class _Local {
 
   /// Whether this local is a template reference (`#ref`).
   final bool isReference;
+
+  /// The expression giving its value, with the view evaluating it; for the
+  /// item of a `@for`, the one giving the collection ([isItem]).
+  final ({e.AST ast, _View view, bool isItem})? source;
 
   /// The inferred directive whose type this local's type is (a reference
   /// to it) or depends on (a variable of its template context).
@@ -1716,7 +1722,7 @@ class _View {
               'Cannot declare @let called \'${n.name}\' as there is another symbol in the template with the same name.',
               code: 'NG8017');
         }
-        locals[n.name] = _lets[n] = _Local('v\$${n.name}', let: n);
+        locals[n.name] = _lets[n] = _Local('v\$${n.name}', let: n, source: (ast: n.value, view: this, isItem: false));
       }
     }
   }
@@ -3042,6 +3048,48 @@ class _View {
     return ('ngx.twoWayValue($code)', null);
   }
 
+  /// The member the property read [ast] (not of a local) reads, as far as the
+  /// declarations tell.
+  MemberType? _memberOf(e.AST ast) {
+    final types = comp.gen.memberTypes;
+    switch (_unwrap(ast)) {
+      case e.PropertyRead(:final receiver, :final name) when receiver is e.ImplicitReceiver:
+        return types.memberOf(comp.meta.sourceUnit, comp.meta.classInfo, name);
+      case e.PropertyRead(:final receiver, :final name) || e.SafePropertyRead(:final receiver, :final name):
+        final type = _typeOf(receiver);
+        return type == null ? null : types.memberOfType(type, name);
+      default:
+        return null;
+    }
+  }
+
+  /// The type of [ast], as far as the declarations tell.
+  SourceType? _typeOf(e.AST ast) {
+    final a = _unwrap(ast);
+    switch (a) {
+      case e.NonNullAssert():
+        return _typeOf(a.expression);
+      case e.PropertyRead() when a.receiver is e.ImplicitReceiver && a.receiver is! e.ThisReceiver:
+        final local = lookup(a.name)?.local;
+        if (local == null) break;
+        final source = local.source;
+        final type = source?.view._typeOf(source.ast);
+        return source != null && source.isItem ? type?.element : type;
+      case e.Call(:final receiver) || e.SafeCall(:final receiver):
+        final member = _memberOf(receiver);
+        if (member != null && member.isMethod) return member.type;
+        final type = member?.type ?? _typeOf(receiver);
+        return type != null && type.isSignal ? type.argument(0) : null;
+      case e.KeyedRead(:final receiver) || e.SafeKeyedRead(:final receiver):
+        final type = _typeOf(receiver);
+        return type?.name == 'Map' ? type?.argument(1) : type?.element;
+      default:
+        break;
+    }
+    final member = _memberOf(a);
+    return member == null || member.isMethod ? null : member.type;
+  }
+
   static e.AST _unwrap(e.AST ast) {
     var a = ast;
     while (true) {
@@ -3201,6 +3249,12 @@ class _View {
         // Locals are read-only: only a writable signal can be bound, which
         // the parameter type checks (Angular's NG8005).
         return ' ngx.twoWayLocalSet($code, \$event); ';
+      }
+      if (_memberOf(target) case final member?) {
+        // A property without a setter can only hold a writable signal, which
+        // the parameter type checks.
+        if (member.type?.isWritableSignal ?? false) return ' $code.set(ngx.typedValue(\$event)); ';
+        if (member.isReadOnly) return ' ngx.twoWayLocalSet($code, \$event); ';
       }
       return ' if (!ngx.twoWaySet($code, \$event)) { $code = ngx.typedValue(\$event); } ';
     }
@@ -3727,7 +3781,8 @@ class _View {
           cond = 'ngx.truthy($f = $code)';
           view.fields.add('late var v\$${alias.name} = declaration.$f!;');
           view.updatePrologue.add('v\$${alias.name} = declaration.$f!;');
-          view.locals[alias.name] = _Local('v\$${alias.name}')..uses.addAll(uses);
+          view.locals[alias.name] = _Local('v\$${alias.name}', source: (ast: expr, view: this, isItem: false))
+            ..uses.addAll(uses);
         } else {
           cond = condition(expr, inj);
         }
@@ -4071,7 +4126,8 @@ class _View {
     final item = 'v\$${n.item.name}';
     view.fields.add('late var $item = declaration.$cast(\$implicit);');
     view.implicitChanged.add('$item = declaration.$cast(\$implicit);');
-    view.locals[n.item.name] = _Local(item)..uses.addAll(sourceUses);
+    view.locals[n.item.name] = _Local(item, source: (ast: n.expression, view: this, isItem: true))
+      ..uses.addAll(sourceUses);
     _forContext.forEach((k, v) => view.locals[k] = _Local(v));
     for (final v in n.contextVariables) {
       final mapped = _forContext[v.value];
