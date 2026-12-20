@@ -182,7 +182,11 @@ Each kind can use the other:
 
 - `directives:`, `pipes:`, `providers:`, `viewProviders:`, `exports:`,
   `exportAs`, `changeDetection`, `encapsulation`, `styleUrls` and
-  `templateUrl` work as in AngularDart.
+  `templateUrl` work as in AngularDart. A component without
+  `changeDetection` is checked always, as in ngdart; one moved to the
+  `@Component` of `package:ngx_next/core.dart` is OnPush, as in Angular 22,
+  unless `ngx.json` has `"defaultChangeDetection": "eager"` or it is migrated
+  with `ngx migrate change-detection-eager`.
 - `directives:` and `pipes:` take nested lists such as `coreDirectives`
   and `commonPipes`.
 - Inputs, outputs, host bindings, host listeners and queries declared by

@@ -135,6 +135,7 @@ const WithClicksNgDef = ngx.ComponentDef<WithClicks>(
   template: _WithClicksView.new,
   id: 'c3330838615',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithClicks$debugInfo : null,
 );
@@ -173,6 +174,7 @@ const TwoButtonsNgDef = ngx.ComponentDef<TwoButtons>(
   template: _TwoButtonsView.new,
   id: 'c36917470',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoButtons$debugInfo : null,
 );
@@ -215,6 +217,7 @@ const OneThrowsNgDef = ngx.ComponentDef<OneThrows>(
   template: _OneThrowsView.new,
   id: 'c2074871850',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OneThrows$debugInfo : null,
 );
@@ -307,6 +310,7 @@ const TwoWayAndOutputNgDef = ngx.ComponentDef<TwoWayAndOutput>(
   template: _TwoWayAndOutputView.new,
   id: 'c612802786',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoWayAndOutput$debugInfo : null,
 );
@@ -398,6 +402,7 @@ const OrderedNgDef = ngx.ComponentDef<Ordered>(
   template: _OrderedView.new,
   id: 'c3426068170',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Ordered$debugInfo : null,
 );
@@ -586,6 +591,7 @@ const RemovableNgDef = ngx.ComponentDef<Removable>(
   template: _RemovableView.new,
   id: 'c2892547426',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Removable$debugInfo : null,
 );
@@ -629,6 +635,7 @@ const HostClicksNgDef = ngx.ComponentDef<HostClicks>(
   id: 'c557857083',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _HostClicks$HostBindings.new,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostClicks$debugInfo : null,
 );
@@ -702,6 +709,7 @@ const ShadowedEventsNgDef = ngx.ComponentDef<ShadowedEvents>(
   template: _ShadowedEventsView.new,
   id: 'c2035767002',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShadowedEvents$debugInfo : null,
 );

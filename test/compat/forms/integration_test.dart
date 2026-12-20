@@ -737,7 +737,7 @@ class WrappedAccessor implements ControlValueAccessor<dynamic> {
   void onDisabledChanged(bool isDisabled) {}
 }
 
-@Component(selector: 'my-input', template: '', providers: [
+@Component(selector: 'my-input', template: '', changeDetection: ChangeDetectionStrategy.eager, providers: [
   ExistingProvider(ngValueAccessor, MyInput, multi: true),
 ])
 class MyInput implements ControlValueAccessor<dynamic> {
@@ -782,7 +782,7 @@ Map<String, dynamic>? loginIsEmptyGroupValidator(AbstractControl c) {
 )
 class LoginIsEmptyValidator {}
 
-@Component(selector: 'input-form-test', imports: [formDirectives], template: '''
+@Component(selector: 'input-form-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input type="text" ngControl="login">
 </div>''')
@@ -790,7 +790,7 @@ class InputFormTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'submit-form-test', imports: [formDirectives], template: '''
+@Component(selector: 'submit-form-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div>
   <form [ngFormModel]="form" (ngSubmit)="name = 'updated'"></form>
   <span>{{name}}</span>
@@ -803,13 +803,14 @@ class SubmitFormTest {
 @Component(
   selector: 'single-control-test',
   imports: [formDirectives],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div><input type="text" [ngFormControl]="form"></div>',
 )
 class SingleControlTest {
   late Control form;
 }
 
-@Component(selector: 'input-without-type-test', imports: [formDirectives], template: '''
+@Component(selector: 'input-without-type-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input ngControl="text">
 </div>''')
@@ -817,7 +818,7 @@ class InputWithoutTypeTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'textarea-test', imports: [formDirectives], template: '''
+@Component(selector: 'textarea-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <textarea ngControl="text"></textarea>
 </div>''')
@@ -825,7 +826,7 @@ class TextAreaTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'checkbox-test', imports: [formDirectives], template: '''
+@Component(selector: 'checkbox-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input type="checkbox" ngControl="checkbox">
 </div>''')
@@ -833,7 +834,7 @@ class CheckboxTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'number-test', imports: [formDirectives], template: '''
+@Component(selector: 'number-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input type="number" ngControl="num">
 </div>''')
@@ -841,7 +842,7 @@ class NumberTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'number-required-test', imports: [formDirectives], template: '''
+@Component(selector: 'number-required-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input type="number" ngControl="num" required>
 </div>''')
@@ -849,7 +850,7 @@ class NumberRequiredTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'number-required-test', imports: [formDirectives], template: '''
+@Component(selector: 'number-required-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input type="number" ngControl="num" [(ngModel)]="data">
 </div>''')
@@ -858,7 +859,7 @@ class NumberModelTest {
   late String data;
 }
 
-@Component(selector: 'radio-test', imports: [formDirectives], providers: formProviders, template: '''
+@Component(selector: 'radio-test', imports: [formDirectives], providers: formProviders, changeDetection: ChangeDetectionStrategy.eager, template: '''
 <form [ngFormModel]="form">
   <input type="radio" ngControl="foodChicken" name="food">
   <input type="radio" ngControl="foodFish" name="food">
@@ -867,14 +868,14 @@ class RadioTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'basic-select-test', imports: [formDirectives], template: '''
+@Component(selector: 'basic-select-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <select>
   <option value="SF"></option>
   <option value="NYC"></option>
 </select>''')
 class BasicSelectTest {}
 
-@Component(selector: 'select-for-test', imports: [formDirectives, NgForOf], template: '''
+@Component(selector: 'select-for-test', imports: [formDirectives, NgForOf], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <select>
   <option *ngFor="let city of cities" [value]="city['id']">
     {{city['name']}}
@@ -887,7 +888,7 @@ class SelectForTest {
   ];
 }
 
-@Component(selector: 'select-control-test', imports: [formDirectives], template: '''
+@Component(selector: 'select-control-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <select ngControl="city">
     <option value="SF"></option>
@@ -898,7 +899,7 @@ class SelectControlTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'select-control-dynamic-data-test', imports: [formDirectives, NgForOf], template: '''
+@Component(selector: 'select-control-dynamic-data-test', imports: [formDirectives, NgForOf], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <select ngControl="city">
     <option *ngFor="let c of cities" [value]="c"></option>
@@ -909,7 +910,7 @@ class SelectControlDynamicDataTest {
   List<String> cities = ['SF', 'NYC'];
 }
 
-@Component(selector: 'select-option-value-map-test', imports: [formDirectives, NgForOf], template: '''
+@Component(selector: 'select-option-value-map-test', imports: [formDirectives, NgForOf], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div>
   <select [(ngModel)]="selectedCity">
     <option *ngFor="let c of cities" [ngValue]="c">{{c['name']}}</option>
@@ -925,7 +926,7 @@ class SelectOptionValueMapTest {
   ];
 }
 
-@Component(selector: 'select-trackby-test', imports: [formDirectives, NgForOf], template: '''
+@Component(selector: 'select-trackby-test', imports: [formDirectives, NgForOf], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div>
   <select [(ngModel)]="selectedCity">
     <option *ngFor="let c of cities; trackBy:customTrackBy" [ngValue]="c">{{c}}</option>
@@ -947,7 +948,7 @@ class SelectTrackByTest {
 
 }
 
-@Component(selector: 'custom-accessor-test', imports: [formDirectives, WrappedAccessor], template: '''
+@Component(selector: 'custom-accessor-test', imports: [formDirectives, WrappedAccessor], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input type="text" ngControl="name" wrapped-value>
 </div>''')
@@ -955,7 +956,7 @@ class CustomAccessorTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'my-input-test', imports: [formDirectives, MyInput], template: '''
+@Component(selector: 'my-input-test', imports: [formDirectives, MyInput], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <my-input #input ngControl="name"></my-input>
 </div>''')
@@ -966,7 +967,7 @@ class MyInputTest {
   MyInput? myInput;
 }
 
-@Component(selector: 'sync-validators-html-test', imports: [formDirectives, LoginIsEmptyValidator], template: '''
+@Component(selector: 'sync-validators-html-test', imports: [formDirectives, LoginIsEmptyValidator], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form" login-is-empty-validator>
   <input type="text" ngControl="login" required>
   <input type="text" ngControl="min" [minlength]="3">
@@ -976,7 +977,7 @@ class SyncValidatorsHtmlTest {
   late ControlGroup form;
 }
 
-@Component(selector: 'nested-form-test', imports: [formDirectives], template: '''
+@Component(selector: 'nested-form-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <div ngControlGroup="nested">
     <input type="text" ngControl="login">
@@ -988,7 +989,7 @@ class NestedFormTest {
   });
 }
 
-@Component(selector: 'complex-ngmodel-test', imports: [formDirectives], template: '''
+@Component(selector: 'complex-ngmodel-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [ngFormModel]="form">
   <input type="text" ngControl="name" [(ngModel)]="name">
 </div>''')
@@ -998,7 +999,7 @@ class ComplexNgModelTest {
   String? name;
 }
 
-@Component(selector: 'single-field-ngmodel-test', imports: [formDirectives], template: '''
+@Component(selector: 'single-field-ngmodel-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div>
   <input type="text" [ngFormControl]="form" [(ngModel)]="name">
 </div>''')
@@ -1007,7 +1008,7 @@ class SingleFieldNgModelTest {
   String? name;
 }
 
-@Component(selector: 'template-form-test', imports: [formDirectives], template: '''
+@Component(selector: 'template-form-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <form #myForm="ngForm">
   <div ngControlGroup="user">
     <input type="text" ngControl="login">
@@ -1021,6 +1022,7 @@ class TemplateFormTest {
 @Component(
   selector: 'template-submit-test',
   imports: [formDirectives],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''<div><form (ngSubmit)="name = 'updated'"></form></div>''',
 )
 class TemplateSubmitTest {
@@ -1030,6 +1032,7 @@ class TemplateSubmitTest {
 @Component(
   selector: 'ngnoform-test',
   imports: [formDirectives, NoNgFormChild],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
   <form>
     <ng-form-child #hasForm></ng-form-child>
@@ -1048,6 +1051,7 @@ class NgNoFormTest {
 
 @Component(
   selector: 'ng-form-child',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '',
 )
 class NoNgFormChild {
@@ -1056,7 +1060,7 @@ class NoNgFormChild {
   NoNgFormChild(@Optional() this.ngForm);
 }
 
-@Component(selector: 'remove-controls-test', imports: [formDirectives, NgIf], template: '''
+@Component(selector: 'remove-controls-test', imports: [formDirectives, NgIf], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <form #myForm="ngForm">
   <div *ngIf="name == 'show'">
     <input type="text" ngControl="login">
@@ -1069,7 +1073,7 @@ class RemoveControlsTest {
   NgForm? myForm;
 }
 
-@Component(selector: 'remove-control-group-test', imports: [formDirectives, NgIf], template: '''
+@Component(selector: 'remove-control-group-test', imports: [formDirectives, NgIf], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <form #myForm="ngForm">
   <div *ngIf="name == 'show'" ngControlGroup="user">
     <input type="text" ngControl="login">
@@ -1082,7 +1086,7 @@ class RemoveControlGroupTest {
   NgForm? myForm;
 }
 
-@Component(selector: 'ngmodel-complex-test', imports: [formDirectives], template: '''
+@Component(selector: 'ngmodel-complex-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <form>
   <input type="text" ngControl="name" [(ngModel)]="name">
 </form>''')
@@ -1093,13 +1097,14 @@ class NgModelComplexTest {
 @Component(
   selector: 'ngmodel-single-field-test',
   imports: [formDirectives],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div><input type="text" [(ngModel)]="name"></div>',
 )
 class NgModelSingleFieldTest {
   String? name;
 }
 
-@Component(selector: 'template-radio-test', imports: [formDirectives], providers: formProviders, template: '''
+@Component(selector: 'template-radio-test', imports: [formDirectives], providers: formProviders, changeDetection: ChangeDetectionStrategy.eager, template: '''
 <form>
   <input type="radio" name="food" ngControl="chicken" [(ngModel)]="data['chicken1']">
   <input type="radio" name="food" ngControl="fish" [(ngModel)]="data['fish1']">
@@ -1115,6 +1120,7 @@ class TemplateRadioTest {
 @Component(
   selector: 'ngmodel-initial-view-test',
   imports: [formDirectives],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div>
   <input type="text" [ngFormControl]="form" [(ngModel)]="name">
@@ -1128,13 +1134,14 @@ class NgModelInitialViewTest {
 @Component(
   selector: 'ngmodel-revert-view-test',
   imports: [formDirectives],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<input type="text" [(ngModel)]="name">',
 )
 class NgModelRevertViewTest {
   String? name;
 }
 
-@Component(selector: 'ngmodel-validity-test', imports: [formDirectives], template: '''
+@Component(selector: 'ngmodel-validity-test', imports: [formDirectives], changeDetection: ChangeDetectionStrategy.eager, template: '''
 <form>
   <div ngControlGroup="x" #x="ngForm">
     <input type="text" ngControl="test">

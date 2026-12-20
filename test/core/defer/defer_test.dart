@@ -14,10 +14,10 @@ import 'package:test/test.dart';
 
 import 'defer_test.ngx.dart';
 
-@Component(selector: 'lazy-cmp', template: 'Hi!')
+@Component(selector: 'lazy-cmp', changeDetection: ChangeDetectionStrategy.eager, template: 'Hi!')
 class LazyCmp {}
 
-@Component(selector: 'nested-cmp', template: 'Rendering {{ block }} block.')
+@Component(selector: 'nested-cmp', changeDetection: ChangeDetectionStrategy.eager, template: 'Rendering {{ block }} block.')
 class NestedCmp {
   @Input()
   String block = '';
@@ -37,10 +37,10 @@ abstract class Conditions {
 
 @Component(template: '''
 @defer (when visible) { <lazy-cmp /> } @loading { Loading... } @placeholder { Placeholder! } @error { Failed }
-''', imports: [LazyCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [LazyCmp])
 class AllStates extends Conditions {}
 
-@Component(template: '<p>Outside</p>@defer (when visible) { <lazy-cmp /> }', imports: [LazyCmp])
+@Component(template: '<p>Outside</p>@defer (when visible) { <lazy-cmp /> }', changeDetection: ChangeDetectionStrategy.eager, imports: [LazyCmp])
 class OnlyMain extends Conditions {}
 
 @Pipe('same')
@@ -50,7 +50,7 @@ class SamePipe {
 }
 
 @Component(
-    template: '@defer (when visible | same; prefetch when visible | same) { Hello }', imports: [SamePipe])
+    template: '@defer (when visible | same; prefetch when visible | same) { Hello }', changeDetection: ChangeDetectionStrategy.eager, imports: [SamePipe])
 class WithPipe extends Conditions {}
 
 final List<String> log = [];
@@ -72,7 +72,7 @@ class DirB {
 @Component(template: '''
 @defer (when visible) { <div mode="defer" dirA dirB></div> }
 <div mode="eager" dirA dirB></div>
-''', imports: [DirB, DirA])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [DirB, DirA])
 class DependencyOrder extends Conditions {}
 
 @Component(
@@ -95,7 +95,7 @@ class OnPushBlocks extends Conditions {
 
 @Component(template: '''
 @defer (on immediate) { <nested-cmp block="primary" /> } @placeholder { Placeholder } @loading { Loading }
-''', imports: [NestedCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NestedCmp])
 class Immediate {}
 
 @Component(template: '''
@@ -103,7 +103,7 @@ class Immediate {}
 } @loading { <nested-cmp [block]="'loading'" />
 } @placeholder { <nested-cmp [block]="'placeholder'" />
 } @error { <nested-cmp [block]="'error'" /> }
-''', imports: [NestedCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NestedCmp])
 class ComponentsInBlocks extends Conditions {
   @ViewChildren(NestedCmp)
   late QueryList<NestedCmp> cmps;
@@ -112,16 +112,16 @@ class ComponentsInBlocks extends Conditions {
 @Component(template: '''
 @defer (when visible) { <nested-cmp [block]="'primary'" />
 } @loading { Loading } @placeholder { Placeholder } @error { <nested-cmp [block]="'error'" /> }
-''', imports: [NestedCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NestedCmp])
 class FailingWithError extends Conditions {
   @ViewChildren(NestedCmp)
   late QueryList<NestedCmp> cmps;
 }
 
-@Component(template: '@defer (when visible) { <lazy-cmp /> } @loading { Loading } @placeholder { Placeholder }', imports: [LazyCmp])
+@Component(template: '@defer (when visible) { <lazy-cmp /> } @loading { Loading } @placeholder { Placeholder }', changeDetection: ChangeDetectionStrategy.eager, imports: [LazyCmp])
 class FailingWithoutError extends Conditions {}
 
-@Component(selector: 'cmp-with-error', template: 'CmpWithError')
+@Component(selector: 'cmp-with-error', changeDetection: ChangeDetectionStrategy.eager, template: 'CmpWithError')
 class CmpWithError {
   CmpWithError() {
     throw StateError('CmpWithError produced an error');
@@ -130,46 +130,46 @@ class CmpWithError {
 
 @Component(template: '''
 @defer (when visible) { <cmp-with-error /> } @loading { Loading } @error { Error } @placeholder { Placeholder }
-''', imports: [CmpWithError])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [CmpWithError])
 class WithThrowingComponent extends Conditions {}
 
 // ----- timing: `t` is the trigger, `p` the prefetch one -----
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @defer (when visible; prefetch when prefetch) { Main } @loading (after 100ms; minimum 150ms) { Loading
 } @placeholder (minimum 100ms) { Placeholder } @error { Error }
 ''')
 class MinimumAndAfter extends Conditions {}
 
-@Component(template: '@defer (when visible) { Main } @placeholder (minimum 100ms) { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible) { Main } @placeholder (minimum 100ms) { Placeholder }')
 class PlaceholderMinimum1 extends Conditions {}
 
-@Component(template: '@defer (when visible) { Main } @placeholder (minimum 100ms) { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible) { Main } @placeholder (minimum 100ms) { Placeholder }')
 class PlaceholderMinimum2 extends Conditions {}
 
-@Component(template: '@defer (when visible; prefetch when prefetch) { Main } @placeholder (minimum 100ms) { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; prefetch when prefetch) { Main } @placeholder (minimum 100ms) { Placeholder }')
 class PlaceholderPrefetched extends Conditions {}
 
-@Component(template: '@defer (when visible) { Main } @loading (minimum 100ms) { Loading }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible) { Main } @loading (minimum 100ms) { Loading }')
 class LoadingMinimum extends Conditions {}
 
-@Component(template: '@defer (when visible) { Main } @loading (after 100ms; minimum 150ms) { Loading }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible) { Main } @loading (after 100ms; minimum 150ms) { Loading }')
 class LoadingAfterMinimum extends Conditions {}
 
-@Component(template: '@defer (when visible; prefetch when prefetch) { Main } @loading (minimum 100ms) { Loading }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; prefetch when prefetch) { Main } @loading (minimum 100ms) { Loading }')
 class LoadingPrefetched extends Conditions {}
 
-@Component(template: '@defer (on timer(200ms); prefetch on timer(100ms)) { Main } @placeholder { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (on timer(200ms); prefetch on timer(100ms)) { Main } @placeholder { Placeholder }')
 class TimerAndPrefetch extends Conditions {}
 
 // ----- projection and nesting -----
 
-@Component(selector: 'cmp-a', template: 'CmpA')
+@Component(selector: 'cmp-a', changeDetection: ChangeDetectionStrategy.eager, template: 'CmpA')
 class CmpA {}
 
 @Component(selector: 'projecting-cmp', template: '''
 @defer (when visible) { <nested-cmp block="primary" /><ng-content /> } @placeholder { Placeholder! }
-''', imports: [NestedCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NestedCmp])
 class Projecting {
   @Input()
   bool visible = false;
@@ -178,50 +178,50 @@ class Projecting {
 @Component(template: '''
 <projecting-cmp [visible]="visible">Projected content.<b>Including tags</b><cmp-a />
 @defer (when inViewport) { <lazy-cmp /> } @placeholder { Projected placeholder. }</projecting-cmp>
-''', imports: [Projecting, CmpA, LazyCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Projecting, CmpA, LazyCmp])
 class ProjectedBlocks extends Conditions {}
 
 @Component(template: '''
 @defer (when visible) { <cmp-a />@defer (when inViewport) { <lazy-cmp /> } @placeholder { Nested placeholder. }
 } @placeholder { Placeholder }
-''', imports: [CmpA, LazyCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [CmpA, LazyCmp])
 class NestedBlocks extends Conditions {}
 
-@Component(template: '@defer (on immediate) { <cmp-a />@defer (on immediate) { <cmp-a /> } }', imports: [CmpA])
+@Component(template: '@defer (on immediate) { <cmp-a />@defer (on immediate) { <cmp-a /> } }', changeDetection: ChangeDetectionStrategy.eager, imports: [CmpA])
 class SameDependency {}
 
 // ----- prefetch -----
 
-@Component(template: '@defer (when visible; prefetch when prefetch) { Main } @error { Failed } @placeholder { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; prefetch when prefetch) { Main } @error { Failed } @placeholder { Placeholder }')
 class Prefetched extends Conditions {}
 
-@Component(template: '@defer (when visible; prefetch when prefetch) { Main } @error { Failed } @placeholder { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; prefetch when prefetch) { Main } @error { Failed } @placeholder { Placeholder }')
 class PrefetchFailing extends Conditions {}
 
-@Component(template: '@defer (when visible; prefetch when visible) { Main } @placeholder { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; prefetch when visible) { Main } @placeholder { Placeholder }')
 class PrefetchedTogether extends Conditions {}
 
-@Component(template: '@defer (when visible; prefetch on immediate) { Main } @placeholder { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; prefetch on immediate) { Main } @placeholder { Placeholder }')
 class PrefetchImmediate extends Conditions {}
 
-@Component(template: '@defer (when visible; prefetch on idle) { Main } @placeholder { Placeholder }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; prefetch on idle) { Main } @placeholder { Placeholder }')
 class PrefetchIdle extends Conditions {}
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @for (item of items; track item) { @defer (when visible; prefetch on idle(3000)) { [{{ item }}] } @placeholder { ({{ item }}) } }
 ''')
 class PrefetchIdleTimeout extends Conditions {
   List<String> items = ['a', 'b', 'c'];
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @for (item of items; track item) { @defer (on idle; prefetch on idle) { [{{ item }}] } @placeholder { ({{ item }}) } }
 ''')
 class IdleInLoop {
   List<String> items = ['a', 'b', 'c'];
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @for (item of items; track item) { @defer (on idle) { [{{ item }}] } @placeholder { ({{ item }}) } }
 @for (item of items; track item) { @defer (on idle(200)) { [{{ item }}] } @placeholder { ({{ item }}) } }
 ''')
@@ -229,38 +229,38 @@ class MixedIdle {
   List<String> items = ['a', 'b'];
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @defer (on idle; prefetch on idle) { Primary @defer (on idle) { nested } @placeholder { nested placeholder }
 } @placeholder { Root placeholder }
 ''')
 class NestedIdle {}
 
-@Component(template: '@defer (when visible; on idle; prefetch on idle) { Hello }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; on idle; prefetch on idle) { Hello }')
 class IdleCleared extends Conditions {}
 
-@Component(template: '@defer (on idle) { Main } @error { Failed }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (on idle) { Main } @error { Failed }')
 class IdleCancelled {}
 
-@Component(template: '@defer (on idle) { <cmp-a /> } @if (showB()) { @defer (on idle) { <lazy-cmp /> } }', imports: [CmpA, LazyCmp])
+@Component(template: '@defer (on idle) { <cmp-a /> } @if (showB()) { @defer (on idle) { <lazy-cmp /> } }', changeDetection: ChangeDetectionStrategy.eager, imports: [CmpA, LazyCmp])
 class IdleWhileIdle {
   final WritableSignal<bool> showB = signal(false);
 }
 
 // ----- trigger resolution -----
 
-@Component(selector: 'button-cmp', template: '<button></button>')
+@Component(selector: 'button-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<button></button>')
 class ButtonCmp {}
 
-@Component(template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder } <div><p><button #t></button></p></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder } <div><p><button #t></button></p></div>')
 class TriggerOutside {}
 
-@Component(template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder } <div><button-cmp #t /></div>', imports: [ButtonCmp])
+@Component(template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder } <div><button-cmp #t /></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [ButtonCmp])
 class TriggerComponentOutside {}
 
-@Component(template: '<button #t><div>@defer (on interaction(t)) { Main } @placeholder { Placeholder }</div></button>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<button #t><div>@defer (on interaction(t)) { Main } @placeholder { Placeholder }</div></button>')
 class TriggerOnParent {}
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @if (cond) { <button #t></button> @if (cond) { @if (cond) { @defer (on interaction(t)) { Main } @placeholder { Placeholder } } } }
 ''')
 class TriggerInParentView {
@@ -269,26 +269,26 @@ class TriggerInParentView {
 
 @Component(template: '''
 @if (cond) { <button-cmp #t /> @if (cond) { @if (cond) { @defer (on interaction(t)) { Main } @placeholder { Placeholder } } } }
-''', imports: [ButtonCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [ButtonCmp])
 class TriggerComponentInParentView {
   bool cond = true;
 }
 
-@Component(template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder <div><p><button #t></button></p></div> }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder <div><p><button #t></button></p></div> }')
 class TriggerInPlaceholder {}
 
-@Component(template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder <div><button-cmp #t /></div> }', imports: [ButtonCmp])
+@Component(template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder <div><button-cmp #t /></div> }', changeDetection: ChangeDetectionStrategy.eager, imports: [ButtonCmp])
 class TriggerComponentInPlaceholder {}
 
-@Component(template: '@defer (on interaction) { Main } @placeholder { <button>Placeholder</button> }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (on interaction) { Main } @placeholder { <button>Placeholder</button> }')
 class ImplicitTrigger {}
 
-@Component(template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder } <div #t><p><button></button></p></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (on interaction(t)) { Main } @placeholder { Placeholder } <div #t><p><button></button></p></div>')
 class TriggerChild {}
 
 // ----- listeners of the triggers: every DOM trigger goes the same way -----
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @if (renderBlock()) { @defer (on interaction(t)) { A } @defer (on hover(t)) { B } @defer (on viewport(t)) { C } }
 <button #t></button>
 ''')
@@ -296,7 +296,7 @@ class BlockInView {
   final WritableSignal<bool> renderBlock = signal(true);
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @if (renderBlock()) { @defer (on interaction(t)) { A } @defer (on hover(t)) { B } @defer (on viewport(t)) { C }
 <button #t></button> }
 ''')
@@ -304,14 +304,14 @@ class TriggerInView {
   final WritableSignal<bool> renderBlock = signal(true);
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @defer (on interaction(t)) { A1 } @placeholder { P1 } @defer (on interaction(t)) { A2 } @placeholder { P2 }
 @defer (on hover(t)) { B1 } @placeholder { P3 } @defer (on viewport(t)) { C1 } @placeholder { P4 }
 <button #t></button>
 ''')
 class SameTrigger {}
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @defer (when never; prefetch on interaction(t)) { A } <button #t></button>
 @defer (when never; prefetch on hover(t)) { B } @defer (when never; prefetch on viewport(t)) { C }
 @defer (when never; prefetch on interaction) { D } @placeholder { <i></i> }
@@ -320,30 +320,30 @@ class PrefetchOnDom {
   bool never = false;
 }
 
-@Component(template: '@for (item of items; track item) { @defer (on viewport) {d{{ item }} } @placeholder {<button>p{{ item }} </button>} }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@for (item of items; track item) { @defer (on viewport) {d{{ item }} } @placeholder {<button>p{{ item }} </button>} }')
 class ViewportLoop {
   List<int> items = [1, 2, 3, 4];
 }
 
-@Component(template: '@defer (on interaction(t)) { Main } @placeholder { <div>placeholder</div> } <button #t></button>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (on interaction(t)) { Main } @placeholder { <div>placeholder</div> } <button #t></button>')
 class AttachedInteraction {}
 
 // ----- timers -----
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @for (item of items; track item) { @defer (on timer(500ms)) { [{{ item }}] } @placeholder { ({{ item }}) } }
 ''')
 class TimerLoop {
   List<String> items = ['a', 'b', 'c', 'd'];
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 @defer (on timer(100ms)) { primary[top] @defer (on timer(100ms)) { primary[nested] } @placeholder { placeholder[nested] }
 } @placeholder { placeholder[top] }
 ''')
 class NestedTimers {}
 
-@Component(template: '@defer (when visible; on timer(200ms); prefetch on timer(100ms)) { Hello }')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer (when visible; on timer(200ms); prefetch on timer(100ms)) { Hello }')
 class TimersCleared extends Conditions {}
 
 // ----- DI -----
@@ -351,10 +351,10 @@ class TimersCleared extends Conditions {}
 const InjectionToken<String> tokenA = InjectionToken<String>('A');
 const InjectionToken<String> tokenB = InjectionToken<String>('B');
 
-@Component(selector: 'parent-cmp', template: '<ng-content />', providers: [ValueProvider(tokenA, 'A.Parent')])
+@Component(selector: 'parent-cmp', template: '<ng-content />', changeDetection: ChangeDetectionStrategy.eager, providers: [ValueProvider(tokenA, 'A.Parent')])
 class ParentCmp {}
 
-@Component(selector: 'child-cmp', template: 'A: {{ a }} | B: {{ b }}')
+@Component(selector: 'child-cmp', changeDetection: ChangeDetectionStrategy.eager, template: 'A: {{ a }} | B: {{ b }}')
 class ChildCmp {
   final String? a = inject<String?>(tokenA, optional: true);
   final String? b = inject<String?>(tokenB, optional: true);
@@ -363,13 +363,14 @@ class ChildCmp {
 @Component(
     template: '<parent-cmp>@defer (when true) {<child-cmp />}</parent-cmp>',
     imports: [ParentCmp, ChildCmp],
+    changeDetection: ChangeDetectionStrategy.eager,
     providers: [ValueProvider(tokenB, 'B.Root')])
 class TokensOfParents {}
 
-@Component(template: '@defer (on immediate) {<child-cmp />}', imports: [ChildCmp])
+@Component(template: '@defer (on immediate) {<child-cmp />}', changeDetection: ChangeDetectionStrategy.eager, imports: [ChildCmp])
 class Dialog {}
 
-@Component(template: '<div #container></div>', providers: [ValueProvider(tokenA, 'A.Root')])
+@Component(template: '<div #container></div>', changeDetection: ChangeDetectionStrategy.eager, providers: [ValueProvider(tokenA, 'A.Root')])
 class OpensDialog {
   final Injector injector = inject<Injector>(Injector);
   final EnvironmentInjector environmentInjector = inject<EnvironmentInjector>(EnvironmentInjector);
@@ -385,15 +386,15 @@ class OpensDialog {
   }
 }
 
-@Component(selector: 'route-name', template: 'child:{{ route.snapshot.data["name"] }}')
+@Component(selector: 'route-name', changeDetection: ChangeDetectionStrategy.eager, template: 'child:{{ route.snapshot.data["name"] }}')
 class RouteName {
   final ActivatedRoute route = inject<ActivatedRoute>(ActivatedRoute);
 }
 
-@Component(selector: 'deferred-route', template: '@defer (on immediate) {<route-name />}<router-outlet />', imports: [RouteName, RouterOutlet])
+@Component(selector: 'deferred-route', template: '@defer (on immediate) {<route-name />}<router-outlet />', changeDetection: ChangeDetectionStrategy.eager, imports: [RouteName, RouterOutlet])
 class DeferredRoute {}
 
-@Component(template: '<router-outlet />', imports: [RouterOutlet])
+@Component(template: '<router-outlet />', changeDetection: ChangeDetectionStrategy.eager, imports: [RouterOutlet])
 class RouterApp {}
 
 // ----- helpers -----

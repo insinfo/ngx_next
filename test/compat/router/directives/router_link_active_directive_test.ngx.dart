@@ -86,6 +86,7 @@ const TestRouterLinkActiveNgDef = ngx.ComponentDef<TestRouterLinkActive>(
   template: _TestRouterLinkActiveView.new,
   id: 'c2474038449',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestRouterLinkActive$debugInfo : null,
 );

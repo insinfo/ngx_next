@@ -12,7 +12,7 @@ class Tip {
   int shown = 0;
 }
 
-@Component(selector: 'x-item', template: '<span>{{ label() }}</span>')
+@Component(selector: 'x-item', changeDetection: ChangeDetectionStrategy.eager, template: '<span>{{ label() }}</span>')
 class Item implements OnInit {
   final label = input.required<String>();
   final picked = output<String>();
@@ -28,7 +28,7 @@ class Item implements OnInit {
   void pick() => picked.emit(label());
 }
 
-@Component(selector: 'x-panel', template: '<section><ng-content></ng-content></section>')
+@Component(selector: 'x-panel', changeDetection: ChangeDetectionStrategy.eager, template: '<section><ng-content></ng-content></section>')
 class Panel {
   String heading = 'Panel';
 }
@@ -36,6 +36,7 @@ class Panel {
 @Component(
   selector: 'app-root',
   imports: [Item, Panel, Tip],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <h1 [tip]="'hello'">{{ title }}</h1>
 <x-panel><x-item label="projected" (picked)="onPicked(\$event)"></x-item></x-panel>

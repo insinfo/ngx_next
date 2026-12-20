@@ -114,7 +114,7 @@ const JsBenchmarkAppNgDef = ngx.ComponentDef<JsBenchmarkApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _JsBenchmarkApp$debugInfo : null,
 );
-const _JsBenchmarkApp$debugInfo = ngx.ClassDebugInfo(className: 'JsBenchmarkApp', filePath: 'benchmark/runtime/components.dart', lineNumber: 60, properties: _JsBenchmarkApp$debugProps);
+const _JsBenchmarkApp$debugInfo = ngx.ClassDebugInfo(className: 'JsBenchmarkApp', filePath: 'benchmark/runtime/components.dart', lineNumber: 61, properties: _JsBenchmarkApp$debugProps);
 List<ngx.DebugProperty> _JsBenchmarkApp$debugProps() {
   return [
     ngx.DebugProperty('data', (o) => (o as JsBenchmarkApp).data, write: (o, v) { (o as JsBenchmarkApp).data = ngx.typedValue(v); }),
@@ -278,7 +278,7 @@ void _TreeComponent$setInput(TreeComponent instance, String name, Object? value)
       instance.data = ngx.typedValue(value);
   }
 }
-const _TreeComponent$debugInfo = ngx.ClassDebugInfo(className: 'TreeComponent', filePath: 'benchmark/runtime/components.dart', lineNumber: 143, properties: _TreeComponent$debugProps);
+const _TreeComponent$debugInfo = ngx.ClassDebugInfo(className: 'TreeComponent', filePath: 'benchmark/runtime/components.dart', lineNumber: 145, properties: _TreeComponent$debugProps);
 List<ngx.DebugProperty> _TreeComponent$debugProps() {
   return [
     ngx.DebugProperty('data', (o) => (o as TreeComponent).data, write: (o, v) { (o as TreeComponent).data = ngx.typedValue(v); }),
@@ -364,7 +364,7 @@ const TreeRootNgDef = ngx.ComponentDef<TreeRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TreeRoot$debugInfo : null,
 );
-const _TreeRoot$debugInfo = ngx.ClassDebugInfo(className: 'TreeRoot', filePath: 'benchmark/runtime/components.dart', lineNumber: 155, properties: _TreeRoot$debugProps);
+const _TreeRoot$debugInfo = ngx.ClassDebugInfo(className: 'TreeRoot', filePath: 'benchmark/runtime/components.dart', lineNumber: 158, properties: _TreeRoot$debugProps);
 List<ngx.DebugProperty> _TreeRoot$debugProps() {
   return [
     ngx.DebugProperty('data', (o) => (o as TreeRoot).data, write: (o, v) { (o as TreeRoot).data = ngx.typedValue(v); }),
@@ -482,7 +482,7 @@ const LargeTableComponentNgDef = ngx.ComponentDef<LargeTableComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LargeTableComponent$debugInfo : null,
 );
-const _LargeTableComponent$debugInfo = ngx.ClassDebugInfo(className: 'LargeTableComponent', filePath: 'benchmark/runtime/components.dart', lineNumber: 181, properties: _LargeTableComponent$debugProps);
+const _LargeTableComponent$debugInfo = ngx.ClassDebugInfo(className: 'LargeTableComponent', filePath: 'benchmark/runtime/components.dart', lineNumber: 185, properties: _LargeTableComponent$debugProps);
 List<ngx.DebugProperty> _LargeTableComponent$debugProps() {
   return [
     ngx.DebugProperty('data', (o) => (o as LargeTableComponent).data, write: (o, v) { (o as LargeTableComponent).data = ngx.typedValue(v); }),

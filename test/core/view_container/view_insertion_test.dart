@@ -12,12 +12,12 @@ import 'view_insertion_test.ngx.dart';
 
 int created = 0;
 
-@Component(selector: 'increment-cmp', template: '<span>created{{ counter }}</span>')
+@Component(selector: 'increment-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<span>created{{ counter }}</span>')
 class Increment {
   final int counter = created++;
 }
 
-@Component(selector: 'projecting-cmp', template: '''
+@Component(selector: 'projecting-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '''
 <ng-template #projection><ng-content></ng-content></ng-template>
 <div #container></div>''')
 class Projecting {
@@ -33,7 +33,7 @@ class Projecting {
 <ng-template #nested><div class="dynamic" *ngIf="true">test</div></ng-template>
 <div #container></div>
 <projecting-cmp>test</projecting-cmp>
-''', imports: [Increment, NgIf, Projecting])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Increment, NgIf, Projecting])
 class Inserting {
   @ViewChild('container', read: ViewContainerRef, static: true)
   late ViewContainerRef container;
@@ -70,7 +70,7 @@ class Before {
 <ng-template before><ng-container [ngTemplateOutlet]="after">|before</ng-container><ng-template #after>|after</ng-template></ng-template>
 <ng-template before><div [ngTemplateOutlet]="after">|before</div><ng-template #after>|after</ng-template></ng-template>
 <div id="container"><ng-template #container></ng-template></div>
-''', imports: [Before, NgIf, NgTemplateOutlet])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Before, NgIf, NgTemplateOutlet])
 class BeforeViews {
   int minutes = 10;
   @ViewChild('insert')
@@ -82,10 +82,10 @@ class BeforeViews {
   final ViewContainerRef own = inject<ViewContainerRef>(ViewContainerRef);
 }
 
-@Component(selector: 'dynamic-cmp', template: '|before')
+@Component(selector: 'dynamic-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '|before')
 class Dynamic {}
 
-@Component(selector: 'with-content', template: '''
+@Component(selector: 'with-content', changeDetection: ChangeDetectionStrategy.eager, template: '''
 <ng-template #insert>insert</ng-template>
 <ng-template #before><ng-content></ng-content></ng-template>
 <div><ng-template #container></ng-template></div>''')
@@ -101,6 +101,7 @@ class WithContent {
 @Component(
     template: '<with-content>|before</with-content>'
         '<with-content><ng-template [ngIf]="true">|before</ng-template></with-content>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [NgIf, WithContent])
 class ProjectedBefore {
   @ViewChildren(WithContent)
@@ -114,7 +115,7 @@ class ProjectedBefore {
 <ng-template #item let-parameter="parameter">{{ parameter }},</ng-template>
 <u><ng-container *ngFor="let parameter of items()" [ngTemplateOutlet]="item"
   [ngTemplateOutletContext]="{parameter: parameter}"></ng-container></u>
-''', imports: [NgFor, NgTemplateOutlet])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor, NgTemplateOutlet])
 class Outlets {
   final show = signal(false);
   final items = signal([1]);
@@ -144,13 +145,13 @@ class FailInInput {
 @Directive(selector: '[plain]')
 class Plain {}
 
-@Component(template: '<div failInConstructor>OK</div>', imports: [FailInConstructor])
+@Component(template: '<div failInConstructor>OK</div>', changeDetection: ChangeDetectionStrategy.eager, imports: [FailInConstructor])
 class ConstructorError {}
 
-@Component(template: '<div failInInput="static">OK</div>', imports: [FailInInput])
+@Component(template: '<div failInInput="static">OK</div>', changeDetection: ChangeDetectionStrategy.eager, imports: [FailInInput])
 class InputError {}
 
-@Component(template: '<div plain>OK</div>', imports: [Plain])
+@Component(template: '<div plain>OK</div>', changeDetection: ChangeDetectionStrategy.eager, imports: [Plain])
 class QueryError {
   Plain? found;
   @ViewChild(Plain, static: true)
@@ -162,7 +163,7 @@ class QueryError {
 
 // ----- template_ref_spec.ts -----
 
-@Component(selector: 'menu-content', template: '<ng-template>Header<ng-content></ng-content></ng-template>')
+@Component(selector: 'menu-content', changeDetection: ChangeDetectionStrategy.eager, template: '<ng-template>Header<ng-content></ng-content></ng-template>')
 class MenuContent {
   @ViewChild(TemplateRef, static: true)
   late TemplateRef<Object?> template;
@@ -179,7 +180,7 @@ class MenuContent {
 <ng-template before>@for (x of [1, 2]; track x) {{{ x }}}</ng-template>
 <ng-template before><ng-container i18n>Updated {minutes, select, other {ago}}</ng-container></ng-template>
 <menu-content><button>1</button><button>2</button><ng-template [ngIf]="true"><button>3</button></ng-template></menu-content>
-''', imports: [Before, MenuContent, NgIf, NgTemplateOutlet])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Before, MenuContent, NgIf, NgTemplateOutlet])
 class RootNodes {
   int minutes = 1;
   @ViewChildren(Before)
@@ -188,7 +189,7 @@ class RootNodes {
   late MenuContent menu;
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <ng-template #t let-name="name"><button (click)="log.add(name)">{{ name }}</button></ng-template>
 <ng-container #container></ng-container>''')
 class Contexts {
@@ -201,7 +202,7 @@ class Contexts {
 
 // ----- exports_spec.ts -----
 
-@Component(selector: 'comp-to-ref', template: '')
+@Component(selector: 'comp-to-ref', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class ToReference {
   final String name = 'Nancy';
 }
@@ -237,7 +238,7 @@ class DirOnChange implements OnChanges, OnInit, DoCheck {
 <p>{{ myComp.name }} {{ myDir.name }} {{ byTag.id }}</p><p [dirWithInput]="myComp"></p>
 <b dir-on-change #changing="dirOnChange" [in]="true"></b><p>{{ changing.name }}</p>
 @if (true) {<u id="two" #inner></u>@if (true) {<p>{{ byTag.id }} - {{ inner.id }}</p>}}
-''', imports: [ToReference, Dir, DirWithInput, DirOnChange])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [ToReference, Dir, DirWithInput, DirOnChange])
 class Exports {
   @ViewChildren(DirWithInput)
   late QueryList<DirWithInput> inputs;
@@ -245,11 +246,11 @@ class Exports {
   late ToReference component;
 }
 
-@Component(template: '{{ myDir.name }}<b dir-on-change #myDir="dirOnChange" [in]="true"></b>', imports: [DirOnChange])
+@Component(template: '{{ myDir.name }}<b dir-on-change #myDir="dirOnChange" [in]="true"></b>', changeDetection: ChangeDetectionStrategy.eager, imports: [DirOnChange])
 class BackwardReference {}
 
 @Component(
-    template: '<b dir-on-change #myDir="dirOnChange" [in]="true" [id]="myDir.name"></b>', imports: [DirOnChange])
+    template: '<b dir-on-change #myDir="dirOnChange" [in]="true" [id]="myDir.name"></b>', changeDetection: ChangeDetectionStrategy.eager, imports: [DirOnChange])
 class SameNodeReference {}
 
 void main() {

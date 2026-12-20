@@ -151,7 +151,7 @@ const AppComponentNgDef = ngx.ComponentDef<AppComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AppComponent$debugInfo : null,
 );
-const _AppComponent$debugInfo = ngx.ClassDebugInfo(className: 'AppComponent', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 122, properties: _AppComponent$debugProps);
+const _AppComponent$debugInfo = ngx.ClassDebugInfo(className: 'AppComponent', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 123, properties: _AppComponent$debugProps);
 List<ngx.DebugProperty> _AppComponent$debugProps() {
   return [
     ngx.DebugProperty('router', (o) => (o as AppComponent).router),
@@ -187,7 +187,7 @@ const LoginPageNgDef = ngx.ComponentDef<LoginPage>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LoginPage$debugInfo : null,
 );
-const _LoginPage$debugInfo = ngx.ClassDebugInfo(className: 'LoginPage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 146, properties: _LoginPage$debugProps);
+const _LoginPage$debugInfo = ngx.ClassDebugInfo(className: 'LoginPage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 147, properties: _LoginPage$debugProps);
 List<ngx.DebugProperty> _LoginPage$debugProps() {
   return [
     ngx.DebugProperty('state', (o) => (o as LoginPage).state, write: (o, v) { (o as LoginPage).state = ngx.typedValue(v); }),
@@ -244,7 +244,7 @@ const ShellPageNgDef = ngx.ComponentDef<ShellPage>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShellPage$debugInfo : null,
 );
-const _ShellPage$debugInfo = ngx.ClassDebugInfo(className: 'ShellPage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 158, properties: _ShellPage$debugProps);
+const _ShellPage$debugInfo = ngx.ClassDebugInfo(className: 'ShellPage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 160, properties: _ShellPage$debugProps);
 List<ngx.DebugProperty> _ShellPage$debugProps() {
   return [
     ngx.DebugProperty('routes', (o) => (o as ShellPage).routes),
@@ -275,7 +275,7 @@ const HomePageNgDef = ngx.ComponentDef<HomePage>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HomePage$debugInfo : null,
 );
-const _HomePage$debugInfo = ngx.ClassDebugInfo(className: 'HomePage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 167, properties: _HomePage$debugProps);
+const _HomePage$debugInfo = ngx.ClassDebugInfo(className: 'HomePage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 169, properties: _HomePage$debugProps);
 List<ngx.DebugProperty> _HomePage$debugProps() {
   return [
   ];
@@ -318,7 +318,7 @@ const ProcessoPageNgDef = ngx.ComponentDef<ProcessoPage>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProcessoPage$debugInfo : null,
 );
-const _ProcessoPage$debugInfo = ngx.ClassDebugInfo(className: 'ProcessoPage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 170, properties: _ProcessoPage$debugProps);
+const _ProcessoPage$debugInfo = ngx.ClassDebugInfo(className: 'ProcessoPage', filePath: 'test/compat/router/app_shape/app.dart', lineNumber: 172, properties: _ProcessoPage$debugProps);
 List<ngx.DebugProperty> _ProcessoPage$debugProps() {
   return [
     ngx.DebugProperty('id', (o) => (o as ProcessoPage).id, write: (o, v) { (o as ProcessoPage).id = ngx.typedValue(v); }),

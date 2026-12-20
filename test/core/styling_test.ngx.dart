@@ -892,7 +892,7 @@ const CombinedNgDef = ngx.ComponentDef<Combined>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Combined$debugInfo : null,
 );
-const _Combined$debugInfo = ngx.ClassDebugInfo(className: 'Combined', filePath: 'test/core/styling_test.dart', lineNumber: 123, properties: _Combined$debugProps);
+const _Combined$debugInfo = ngx.ClassDebugInfo(className: 'Combined', filePath: 'test/core/styling_test.dart', lineNumber: 124, properties: _Combined$debugProps);
 List<ngx.DebugProperty> _Combined$debugProps() {
   return [
     ngx.DebugProperty('opacity', (o) => (o as Combined).opacity, write: (o, v) { (o as Combined).opacity = ngx.typedValue(v); }),
@@ -924,7 +924,7 @@ const SuperWidthNgDef = ngx.DirectiveDef<SuperWidth>(
   hostBindings: _SuperWidth$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _SuperWidth$debugInfo : null,
 );
-const _SuperWidth$debugInfo = ngx.ClassDebugInfo(className: 'SuperWidth', filePath: 'test/core/styling_test.dart', lineNumber: 134, properties: _SuperWidth$debugProps);
+const _SuperWidth$debugInfo = ngx.ClassDebugInfo(className: 'SuperWidth', filePath: 'test/core/styling_test.dart', lineNumber: 135, properties: _SuperWidth$debugProps);
 List<ngx.DebugProperty> _SuperWidth$debugProps() {
   return [
     ngx.DebugProperty('w1', (o) => (o as SuperWidth).w1, write: (o, v) { (o as SuperWidth).w1 = ngx.typedValue(v); }),
@@ -952,7 +952,7 @@ const SubWidthNgDef = ngx.DirectiveDef<SubWidth>(
   hostBindings: _SubWidth$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _SubWidth$debugInfo : null,
 );
-const _SubWidth$debugInfo = ngx.ClassDebugInfo(className: 'SubWidth', filePath: 'test/core/styling_test.dart', lineNumber: 140, properties: _SubWidth$debugProps);
+const _SubWidth$debugInfo = ngx.ClassDebugInfo(className: 'SubWidth', filePath: 'test/core/styling_test.dart', lineNumber: 141, properties: _SubWidth$debugProps);
 List<ngx.DebugProperty> _SubWidth$debugProps() {
   return [
     ngx.DebugProperty('w1', (o) => (o as SubWidth).w1, write: (o, v) { (o as SubWidth).w1 = ngx.typedValue(v); }),
@@ -1002,7 +1002,7 @@ const InheritedNgDef = ngx.ComponentDef<Inherited>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Inherited$debugInfo : null,
 );
-const _Inherited$debugInfo = ngx.ClassDebugInfo(className: 'Inherited', filePath: 'test/core/styling_test.dart', lineNumber: 146, properties: _Inherited$debugProps);
+const _Inherited$debugInfo = ngx.ClassDebugInfo(className: 'Inherited', filePath: 'test/core/styling_test.dart', lineNumber: 147, properties: _Inherited$debugProps);
 List<ngx.DebugProperty> _Inherited$debugProps() {
   return [
     ngx.DebugProperty('styles', (o) => (o as Inherited).styles, write: (o, v) { (o as Inherited).styles = ngx.typedValue(v); }),
@@ -1031,7 +1031,7 @@ const MapDirNgDef = ngx.DirectiveDef<MapDir>(
   hostBindings: _MapDir$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _MapDir$debugInfo : null,
 );
-const _MapDir$debugInfo = ngx.ClassDebugInfo(className: 'MapDir', filePath: 'test/core/styling_test.dart', lineNumber: 151, properties: _MapDir$debugProps);
+const _MapDir$debugInfo = ngx.ClassDebugInfo(className: 'MapDir', filePath: 'test/core/styling_test.dart', lineNumber: 152, properties: _MapDir$debugProps);
 List<ngx.DebugProperty> _MapDir$debugProps() {
   return [
     ngx.DebugProperty('map', (o) => (o as MapDir).map, write: (o, v) { (o as MapDir).map = ngx.typedValue(v); }),
@@ -1099,7 +1099,7 @@ const CollisionsNgDef = ngx.ComponentDef<Collisions>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Collisions$debugInfo : null,
 );
-const _Collisions$debugInfo = ngx.ClassDebugInfo(className: 'Collisions', filePath: 'test/core/styling_test.dart', lineNumber: 158, properties: _Collisions$debugProps);
+const _Collisions$debugInfo = ngx.ClassDebugInfo(className: 'Collisions', filePath: 'test/core/styling_test.dart', lineNumber: 160, properties: _Collisions$debugProps);
 List<ngx.DebugProperty> _Collisions$debugProps() {
   return [
     ngx.DebugProperty('width', (o) => (o as Collisions).width, write: (o, v) { (o as Collisions).width = ngx.typedValue(v); }),
@@ -1132,7 +1132,7 @@ const ClassDirNgDef = ngx.DirectiveDef<ClassDir>(
   hostBindings: _ClassDir$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _ClassDir$debugInfo : null,
 );
-const _ClassDir$debugInfo = ngx.ClassDebugInfo(className: 'ClassDir', filePath: 'test/core/styling_test.dart', lineNumber: 166, properties: _ClassDir$debugProps);
+const _ClassDir$debugInfo = ngx.ClassDebugInfo(className: 'ClassDir', filePath: 'test/core/styling_test.dart', lineNumber: 168, properties: _ClassDir$debugProps);
 List<ngx.DebugProperty> _ClassDir$debugProps() {
   return [
     ngx.DebugProperty('map', (o) => (o as ClassDir).map, write: (o, v) { (o as ClassDir).map = ngx.typedValue(v); }),
@@ -1201,7 +1201,7 @@ const ClassesNgDef = ngx.ComponentDef<Classes>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Classes$debugInfo : null,
 );
-const _Classes$debugInfo = ngx.ClassDebugInfo(className: 'Classes', filePath: 'test/core/styling_test.dart', lineNumber: 174, properties: _Classes$debugProps);
+const _Classes$debugInfo = ngx.ClassDebugInfo(className: 'Classes', filePath: 'test/core/styling_test.dart', lineNumber: 177, properties: _Classes$debugProps);
 List<ngx.DebugProperty> _Classes$debugProps() {
   return [
     ngx.DebugProperty('map', (o) => (o as Classes).map, write: (o, v) { (o as Classes).map = ngx.typedValue(v); }),
@@ -1311,7 +1311,7 @@ const ListsNgDef = ngx.ComponentDef<Lists>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Lists$debugInfo : null,
 );
-const _Lists$debugInfo = ngx.ClassDebugInfo(className: 'Lists', filePath: 'test/core/styling_test.dart', lineNumber: 185, properties: _Lists$debugProps);
+const _Lists$debugInfo = ngx.ClassDebugInfo(className: 'Lists', filePath: 'test/core/styling_test.dart', lineNumber: 188, properties: _Lists$debugProps);
 List<ngx.DebugProperty> _Lists$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as Lists).items, write: (o, v) { (o as Lists).items = ngx.typedValue(v); }),
@@ -1345,7 +1345,7 @@ void _Shadow$setInput(Shadow instance, String name, Object? value) {
       instance.style = ngx.typedValue(value);
   }
 }
-const _Shadow$debugInfo = ngx.ClassDebugInfo(className: 'Shadow', filePath: 'test/core/styling_test.dart', lineNumber: 192, properties: _Shadow$debugProps);
+const _Shadow$debugInfo = ngx.ClassDebugInfo(className: 'Shadow', filePath: 'test/core/styling_test.dart', lineNumber: 195, properties: _Shadow$debugProps);
 List<ngx.DebugProperty> _Shadow$debugProps() {
   return [
     ngx.DebugProperty('values', (o) => (o as Shadow).values),
@@ -1472,7 +1472,7 @@ const ShadowsNgDef = ngx.ComponentDef<Shadows>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Shadows$debugInfo : null,
 );
-const _Shadows$debugInfo = ngx.ClassDebugInfo(className: 'Shadows', filePath: 'test/core/styling_test.dart', lineNumber: 206, properties: _Shadows$debugProps);
+const _Shadows$debugInfo = ngx.ClassDebugInfo(className: 'Shadows', filePath: 'test/core/styling_test.dart', lineNumber: 209, properties: _Shadows$debugProps);
 List<ngx.DebugProperty> _Shadows$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as Shadows).value, write: (o, v) { (o as Shadows).value = ngx.typedValue(v); }),
@@ -1490,7 +1490,7 @@ const WithOutputsNgDef = ngx.DirectiveDef<WithOutputs>(
   debugInfo: ngx.ngDevModeEnabled ? _WithOutputs$debugInfo : null,
 );
 Object? _WithOutputs$readOutput(WithOutputs instance, String name) => switch (name) { 'class' => instance.classes, 'style' => instance.styles, _ => null };
-const _WithOutputs$debugInfo = ngx.ClassDebugInfo(className: 'WithOutputs', filePath: 'test/core/styling_test.dart', lineNumber: 213, properties: _WithOutputs$debugProps);
+const _WithOutputs$debugInfo = ngx.ClassDebugInfo(className: 'WithOutputs', filePath: 'test/core/styling_test.dart', lineNumber: 216, properties: _WithOutputs$debugProps);
 List<ngx.DebugProperty> _WithOutputs$debugProps() {
   return [
     ngx.DebugProperty('classes', (o) => (o as WithOutputs).classes),
@@ -1551,7 +1551,7 @@ const OutputsNgDef = ngx.ComponentDef<Outputs>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Outputs$debugInfo : null,
 );
-const _Outputs$debugInfo = ngx.ClassDebugInfo(className: 'Outputs', filePath: 'test/core/styling_test.dart', lineNumber: 223, properties: _Outputs$debugProps);
+const _Outputs$debugInfo = ngx.ClassDebugInfo(className: 'Outputs', filePath: 'test/core/styling_test.dart', lineNumber: 227, properties: _Outputs$debugProps);
 List<ngx.DebugProperty> _Outputs$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as Outputs).value, write: (o, v) { (o as Outputs).value = ngx.typedValue(v); }),
@@ -1585,7 +1585,7 @@ void _Suffix$setInput(Suffix instance, String name, Object? value) {
       instance.klass = ngx.typedValue(value);
   }
 }
-const _Suffix$debugInfo = ngx.ClassDebugInfo(className: 'Suffix', filePath: 'test/core/styling_test.dart', lineNumber: 231, properties: _Suffix$debugProps);
+const _Suffix$debugInfo = ngx.ClassDebugInfo(className: 'Suffix', filePath: 'test/core/styling_test.dart', lineNumber: 235, properties: _Suffix$debugProps);
 List<ngx.DebugProperty> _Suffix$debugProps() {
   return [
     ngx.DebugProperty('klass', (o) => (o as Suffix).klass, write: (o, v) { (o as Suffix).klass = ngx.typedValue(v); }),
@@ -1626,7 +1626,7 @@ const CircularNgDef = ngx.ComponentDef<Circular>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Circular$debugInfo : null,
 );
-const _Circular$debugInfo = ngx.ClassDebugInfo(className: 'Circular', filePath: 'test/core/styling_test.dart', lineNumber: 239, properties: _Circular$debugProps);
+const _Circular$debugInfo = ngx.ClassDebugInfo(className: 'Circular', filePath: 'test/core/styling_test.dart', lineNumber: 243, properties: _Circular$debugProps);
 List<ngx.DebugProperty> _Circular$debugProps() {
   return [
   ];
@@ -1653,7 +1653,7 @@ const ThrowingNgDef = ngx.DirectiveDef<Throwing>(
   hostBindings: _Throwing$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _Throwing$debugInfo : null,
 );
-const _Throwing$debugInfo = ngx.ClassDebugInfo(className: 'Throwing', filePath: 'test/core/styling_test.dart', lineNumber: 244, properties: _Throwing$debugProps);
+const _Throwing$debugInfo = ngx.ClassDebugInfo(className: 'Throwing', filePath: 'test/core/styling_test.dart', lineNumber: 248, properties: _Throwing$debugProps);
 List<ngx.DebugProperty> _Throwing$debugProps() {
   return [
     ngx.DebugProperty('on', (o) => (o as Throwing).on, write: (o, v) { (o as Throwing).on = ngx.typedValue(v); }),
@@ -1719,7 +1719,7 @@ const RecoveringNgDef = ngx.ComponentDef<Recovering>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Recovering$debugInfo : null,
 );
-const _Recovering$debugInfo = ngx.ClassDebugInfo(className: 'Recovering', filePath: 'test/core/styling_test.dart', lineNumber: 252, properties: _Recovering$debugProps);
+const _Recovering$debugInfo = ngx.ClassDebugInfo(className: 'Recovering', filePath: 'test/core/styling_test.dart', lineNumber: 257, properties: _Recovering$debugProps);
 List<ngx.DebugProperty> _Recovering$debugProps() {
   return [
     ngx.DebugProperty('id', (o) => (o as Recovering).id, write: (o, v) { (o as Recovering).id = ngx.typedValue(v); }),
@@ -1736,7 +1736,7 @@ const CaptureNgDef = ngx.DirectiveDef<Capture>(
   factory: _Capture$factory,
   debugInfo: ngx.ngDevModeEnabled ? _Capture$debugInfo : null,
 );
-const _Capture$debugInfo = ngx.ClassDebugInfo(className: 'Capture', filePath: 'test/core/styling_test.dart', lineNumber: 260, properties: _Capture$debugProps);
+const _Capture$debugInfo = ngx.ClassDebugInfo(className: 'Capture', filePath: 'test/core/styling_test.dart', lineNumber: 265, properties: _Capture$debugProps);
 List<ngx.DebugProperty> _Capture$debugProps() {
   return [
     ngx.DebugProperty('html', (o) => (o as Capture).html),
@@ -1782,7 +1782,7 @@ const CapturedNgDef = ngx.ComponentDef<Captured>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Captured$debugInfo : null,
 );
-const _Captured$debugInfo = ngx.ClassDebugInfo(className: 'Captured', filePath: 'test/core/styling_test.dart', lineNumber: 265, properties: _Captured$debugProps);
+const _Captured$debugInfo = ngx.ClassDebugInfo(className: 'Captured', filePath: 'test/core/styling_test.dart', lineNumber: 270, properties: _Captured$debugProps);
 List<ngx.DebugProperty> _Captured$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as Captured).dir, write: (o, v) { (o as Captured).dir = ngx.typedValue(v); }),

@@ -71,6 +71,7 @@ const TestComponentNgDef = ngx.ComponentDef<TestComponent>(
   template: _TestComponentView.new,
   id: 'c976408244',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestComponent$debugInfo : null,
 );
@@ -101,6 +102,7 @@ const RouteComponentNgDef = ngx.ComponentDef<RouteComponent>(
   template: _RouteComponentView.new,
   id: 'c608572039',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RouteComponent$debugInfo : null,
 );

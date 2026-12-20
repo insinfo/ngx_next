@@ -54,7 +54,7 @@ const IcuAppNgDef = ngx.ComponentDef<IcuApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IcuApp$debugInfo : null,
 );
-const _IcuApp$debugInfo = ngx.ClassDebugInfo(className: 'IcuApp', filePath: 'test/core/i18n/icu/components.dart', lineNumber: 11, properties: _IcuApp$debugProps);
+const _IcuApp$debugInfo = ngx.ClassDebugInfo(className: 'IcuApp', filePath: 'test/core/i18n/icu/components.dart', lineNumber: 12, properties: _IcuApp$debugProps);
 List<ngx.DebugProperty> _IcuApp$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as IcuApp).count, write: (o, v) { (o as IcuApp).count = ngx.typedValue(v); }),

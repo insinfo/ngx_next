@@ -8,7 +8,7 @@ import 'lazy_panel.dart';
 /// different content to test mismatches).
 const InjectionToken<bool> serverContent = InjectionToken<bool>('serverContent');
 
-@Component(selector: 'child-cmp', template: '<b class="child">child {{ name }}</b><ng-content></ng-content>')
+@Component(selector: 'child-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<b class="child">child {{ name }}</b><ng-content></ng-content>')
 class Child {
   @Input()
   String name = '';
@@ -16,16 +16,17 @@ class Child {
 
 @Component(
   selector: 'slots-cmp',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<header><ng-content select="[head]"></ng-content></header>'
       '<main><ng-content></ng-content></main>'
       '<footer><ng-content select="[foot]">no foot</ng-content></footer>',
 )
 class Slots {}
 
-@Component(selector: 'only-cmp', template: '<p class="only"><ng-content select="[sel]"></ng-content></p>')
+@Component(selector: 'only-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<p class="only"><ng-content select="[sel]"></ng-content></p>')
 class Only {}
 
-@Component(selector: 'skip-cmp', template: '<span class="skip">skip {{ n }}</span>')
+@Component(selector: 'skip-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<span class="skip">skip {{ n }}</span>')
 class Skip {
   @Input()
   int n = 0;
@@ -33,12 +34,12 @@ class Skip {
 
 /// Uses an i18n block: rendered from scratch in the browser without
 /// `withI18nSupport()` (see `fixture_i18n_hydration`).
-@Component(selector: 'i18n-cmp', template: '<p class="i18n" i18n>Hi {{ name }}!</p>')
+@Component(selector: 'i18n-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<p class="i18n" i18n>Hi {{ name }}!</p>')
 class I18nCmp {
   String name = 'ngx';
 }
 
-@Component(selector: 'dyn-cmp', template: '<em class="dyn">dyn</em>')
+@Component(selector: 'dyn-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<em class="dyn">dyn</em>')
 class Dyn {}
 
 /// Creates a component in the view container of its element.
@@ -72,6 +73,7 @@ class Show {
 @Component(
   selector: 'app-root',
   imports: [Child, Slots, Only, Skip, I18nCmp, VcrHost, Show, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <h1 id="title" [title]="name">Hello {{ name }}!</h1>
 <p id="texts">{{ empty }}<ng-container>{{ a }}</ng-container>x<ng-container>y</ng-container>{{ b }}</p>
@@ -119,6 +121,7 @@ class App {
 @Component(
   selector: 'defer-root',
   imports: [LazyPanel],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div id="incr">@defer (hydrate on interaction) {<p id="incr-main" (click)="hits = hits + 1">main {{ hits }}</p>} @placeholder {<i>ph</i>}</div>
 <div id="incr-when">@defer (hydrate when ready()) {<p id="when-main">when</p>} @placeholder {<i>ph</i>}</div>
@@ -134,6 +137,7 @@ class DeferRoot {
 
 @Component(
   selector: 'boundary-root',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div id="bnd-ok">@boundary {<p id="bnd-main">main {{ check() }}</p>} @error (let e) {<p id="bnd-late">late {{ e }}</p>}</div>
 <div id="bnd-fail">@boundary {<p>{{ fail() }}</p>} @error (let e) {<p id="bnd-fallback">fallback {{ e }}</p>}</div>

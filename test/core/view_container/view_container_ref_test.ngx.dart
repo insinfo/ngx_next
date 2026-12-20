@@ -437,7 +437,7 @@ const InConstructorNgDef = ngx.ComponentDef<InConstructor>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InConstructor$debugInfo : null,
 );
-const _InConstructor$debugInfo = ngx.ClassDebugInfo(className: 'InConstructor', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 65, properties: _InConstructor$debugProps);
+const _InConstructor$debugInfo = ngx.ClassDebugInfo(className: 'InConstructor', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 66, properties: _InConstructor$debugProps);
 List<ngx.DebugProperty> _InConstructor$debugProps() {
   return [
     ngx.DebugProperty('foo', (o) => (o as InConstructor).foo, write: (o, v) { (o as InConstructor).foo = ngx.typedValue(v); }),
@@ -523,7 +523,7 @@ const InConstructorWithQueryNgDef = ngx.ComponentDef<InConstructorWithQuery>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InConstructorWithQuery$debugInfo : null,
 );
-const _InConstructorWithQuery$debugInfo = ngx.ClassDebugInfo(className: 'InConstructorWithQuery', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 71, properties: _InConstructorWithQuery$debugProps);
+const _InConstructorWithQuery$debugInfo = ngx.ClassDebugInfo(className: 'InConstructorWithQuery', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 72, properties: _InConstructorWithQuery$debugProps);
 List<ngx.DebugProperty> _InConstructorWithQuery$debugProps() {
   return [
     ngx.DebugProperty('foo', (o) => (o as InConstructorWithQuery).foo, write: (o, v) { (o as InConstructorWithQuery).foo = ngx.typedValue(v); }),
@@ -570,7 +570,7 @@ const OnContainerNgDef = ngx.ComponentDef<OnContainer>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnContainer$debugInfo : null,
 );
-const _OnContainer$debugInfo = ngx.ClassDebugInfo(className: 'OnContainer', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 77, properties: _OnContainer$debugProps);
+const _OnContainer$debugInfo = ngx.ClassDebugInfo(className: 'OnContainer', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 78, properties: _OnContainer$debugProps);
 List<ngx.DebugProperty> _OnContainer$debugProps() {
   return [
     ngx.DebugProperty('vc', (o) => (o as OnContainer).vc, write: (o, v) { (o as OnContainer).vc = ngx.typedValue(v); }),
@@ -601,7 +601,7 @@ const HelloNgDef = ngx.ComponentDef<Hello>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Hello$debugInfo : null,
 );
-const _Hello$debugInfo = ngx.ClassDebugInfo(className: 'Hello', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 83, properties: _Hello$debugProps);
+const _Hello$debugInfo = ngx.ClassDebugInfo(className: 'Hello', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 84, properties: _Hello$debugProps);
 List<ngx.DebugProperty> _Hello$debugProps() {
   return [
   ];
@@ -630,7 +630,7 @@ const WithSelectorNgDef = ngx.ComponentDef<WithSelector>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithSelector$debugInfo : null,
 );
-const _WithSelector$debugInfo = ngx.ClassDebugInfo(className: 'WithSelector', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 86, properties: _WithSelector$debugProps);
+const _WithSelector$debugInfo = ngx.ClassDebugInfo(className: 'WithSelector', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 87, properties: _WithSelector$debugProps);
 List<ngx.DebugProperty> _WithSelector$debugProps() {
   return [
     ngx.DebugProperty('checks', (o) => (o as WithSelector).checks, write: (o, v) { (o as WithSelector).checks = ngx.typedValue(v); }),
@@ -664,7 +664,7 @@ const TwoSlotsNgDef = ngx.ComponentDef<TwoSlots>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoSlots$debugInfo : null,
 );
-const _TwoSlots$debugInfo = ngx.ClassDebugInfo(className: 'TwoSlots', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 92, properties: _TwoSlots$debugProps);
+const _TwoSlots$debugInfo = ngx.ClassDebugInfo(className: 'TwoSlots', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 93, properties: _TwoSlots$debugProps);
 List<ngx.DebugProperty> _TwoSlots$debugProps() {
   return [
   ];
@@ -701,7 +701,7 @@ const ReprojectorNgDef = ngx.ComponentDef<Reprojector>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Reprojector$debugInfo : null,
 );
-const _Reprojector$debugInfo = ngx.ClassDebugInfo(className: 'Reprojector', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 95, properties: _Reprojector$debugProps);
+const _Reprojector$debugInfo = ngx.ClassDebugInfo(className: 'Reprojector', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 96, properties: _Reprojector$debugProps);
 List<ngx.DebugProperty> _Reprojector$debugProps() {
   return [
   ];
@@ -1211,7 +1211,7 @@ const DestroyCasesNgDef = ngx.ComponentDef<DestroyCases>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyCases$debugInfo : null,
 );
-const _DestroyCases$debugInfo = ngx.ClassDebugInfo(className: 'DestroyCases', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 115, properties: _DestroyCases$debugProps);
+const _DestroyCases$debugInfo = ngx.ClassDebugInfo(className: 'DestroyCases', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 116, properties: _DestroyCases$debugProps);
 List<ngx.DebugProperty> _DestroyCases$debugProps() {
   return [
     ngx.DebugProperty('dirs', (o) => (o as DestroyCases).dirs, write: (o, v) { (o as DestroyCases).dirs = ngx.typedValue(v); }),
@@ -1380,7 +1380,7 @@ const DependantNgDef = ngx.ComponentDef<Dependant>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Dependant$debugInfo : null,
 );
-const _Dependant$debugInfo = ngx.ClassDebugInfo(className: 'Dependant', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 127, properties: _Dependant$debugProps);
+const _Dependant$debugInfo = ngx.ClassDebugInfo(className: 'Dependant', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 128, properties: _Dependant$debugProps);
 List<ngx.DebugProperty> _Dependant$debugProps() {
   return [
     ngx.DebugProperty('container', (o) => (o as Dependant).container),
@@ -1403,7 +1403,7 @@ void _TemplateDir$setInput(TemplateDir instance, String name, Object? value) {
       instance.template = ngx.typedValue(value);
   }
 }
-const _TemplateDir$debugInfo = ngx.ClassDebugInfo(className: 'TemplateDir', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 133, properties: _TemplateDir$debugProps);
+const _TemplateDir$debugInfo = ngx.ClassDebugInfo(className: 'TemplateDir', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 134, properties: _TemplateDir$debugProps);
 List<ngx.DebugProperty> _TemplateDir$debugProps() {
   return [
     ngx.DebugProperty('host', (o) => (o as TemplateDir).host),
@@ -1507,7 +1507,7 @@ void _Loop$setInput(Loop instance, String name, Object? value) {
       instance.rows = ngx.typedValue(value);
   }
 }
-const _Loop$debugInfo = ngx.ClassDebugInfo(className: 'Loop', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 151, properties: _Loop$debugProps);
+const _Loop$debugInfo = ngx.ClassDebugInfo(className: 'Loop', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 152, properties: _Loop$debugProps);
 List<ngx.DebugProperty> _Loop$debugProps() {
   return [
     ngx.DebugProperty('tpl', (o) => (o as Loop).tpl, write: (o, v) { (o as Loop).tpl = ngx.typedValue(v); }),
@@ -1665,7 +1665,7 @@ const NestedLoopsNgDef = ngx.ComponentDef<NestedLoops>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedLoops$debugInfo : null,
 );
-const _NestedLoops$debugInfo = ngx.ClassDebugInfo(className: 'NestedLoops', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 169, properties: _NestedLoops$debugProps);
+const _NestedLoops$debugInfo = ngx.ClassDebugInfo(className: 'NestedLoops', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 170, properties: _NestedLoops$debugProps);
 List<ngx.DebugProperty> _NestedLoops$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as NestedLoops).name, write: (o, v) { (o as NestedLoops).name = ngx.typedValue(v); }),
@@ -2013,7 +2013,7 @@ const ContainerRootsNgDef = ngx.ComponentDef<ContainerRoots>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ContainerRoots$debugInfo : null,
 );
-const _ContainerRoots$debugInfo = ngx.ClassDebugInfo(className: 'ContainerRoots', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 184, properties: _ContainerRoots$debugProps);
+const _ContainerRoots$debugInfo = ngx.ClassDebugInfo(className: 'ContainerRoots', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 185, properties: _ContainerRoots$debugProps);
 List<ngx.DebugProperty> _ContainerRoots$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as ContainerRoots).items, write: (o, v) { (o as ContainerRoots).items = ngx.typedValue(v); }),
@@ -2047,7 +2047,7 @@ const ChildNgDef = ngx.ComponentDef<Child>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Child$debugInfo : null,
 );
-const _Child$debugInfo = ngx.ClassDebugInfo(className: 'Child', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 192, properties: _Child$debugProps);
+const _Child$debugInfo = ngx.ClassDebugInfo(className: 'Child', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 193, properties: _Child$debugProps);
 List<ngx.DebugProperty> _Child$debugProps() {
   return [
   ];
@@ -2126,7 +2126,7 @@ const ChildViewNgDef = ngx.ComponentDef<ChildView>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildView$debugInfo : null,
 );
-const _ChildView$debugInfo = ngx.ClassDebugInfo(className: 'ChildView', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 195, properties: _ChildView$debugProps);
+const _ChildView$debugInfo = ngx.ClassDebugInfo(className: 'ChildView', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 196, properties: _ChildView$debugProps);
 List<ngx.DebugProperty> _ChildView$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as ChildView).show, write: (o, v) { (o as ChildView).show = ngx.typedValue(v); }),
@@ -2161,7 +2161,7 @@ const ChildSelectNgDef = ngx.ComponentDef<ChildSelect>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildSelect$debugInfo : null,
 );
-const _ChildSelect$debugInfo = ngx.ClassDebugInfo(className: 'ChildSelect', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 202, properties: _ChildSelect$debugProps);
+const _ChildSelect$debugInfo = ngx.ClassDebugInfo(className: 'ChildSelect', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 204, properties: _ChildSelect$debugProps);
 List<ngx.DebugProperty> _ChildSelect$debugProps() {
   return [
   ];
@@ -2341,7 +2341,7 @@ const ProjectingNgDef = ngx.ComponentDef<Projecting>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Projecting$debugInfo : null,
 );
-const _Projecting$debugInfo = ngx.ClassDebugInfo(className: 'Projecting', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 211, properties: _Projecting$debugProps);
+const _Projecting$debugInfo = ngx.ClassDebugInfo(className: 'Projecting', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 213, properties: _Projecting$debugProps);
 List<ngx.DebugProperty> _Projecting$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as Projecting).name, write: (o, v) { (o as Projecting).name = ngx.typedValue(v); }),
@@ -2430,7 +2430,7 @@ void _RootProjection$setInput(RootProjection instance, String name, Object? valu
       instance.show = ngx.typedValue(value);
   }
 }
-const _RootProjection$debugInfo = ngx.ClassDebugInfo(className: 'RootProjection', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 218, properties: _RootProjection$debugProps);
+const _RootProjection$debugInfo = ngx.ClassDebugInfo(className: 'RootProjection', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 220, properties: _RootProjection$debugProps);
 List<ngx.DebugProperty> _RootProjection$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as RootProjection).show, write: (o, v) { (o as RootProjection).show = ngx.typedValue(v); }),
@@ -2487,7 +2487,7 @@ const EmptyReprojectionNgDef = ngx.ComponentDef<EmptyReprojection>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmptyReprojection$debugInfo : null,
 );
-const _EmptyReprojection$debugInfo = ngx.ClassDebugInfo(className: 'EmptyReprojection', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 224, properties: _EmptyReprojection$debugProps);
+const _EmptyReprojection$debugInfo = ngx.ClassDebugInfo(className: 'EmptyReprojection', filePath: 'test/core/view_container/view_container_ref_test.dart', lineNumber: 226, properties: _EmptyReprojection$debugProps);
 List<ngx.DebugProperty> _EmptyReprojection$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as EmptyReprojection).show, write: (o, v) { (o as EmptyReprojection).show = ngx.typedValue(v); }),

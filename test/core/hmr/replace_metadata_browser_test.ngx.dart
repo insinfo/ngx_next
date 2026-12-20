@@ -173,6 +173,7 @@ const Unshadowed2NgDef = ngx.ComponentDef<Unshadowed2>(
   template: _Unshadowed2View.new,
   id: 'c1840801901',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Unshadowed2$debugInfo : null,
 );
@@ -203,6 +204,7 @@ const UnshadowedNgDef = ngx.ComponentDef<Unshadowed>(
   template: _UnshadowedView.new,
   id: 'c2773521622',
   encapsulation: ngx.ViewEncapsulation.shadowDom,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Unshadowed$debugInfo : null,
 );
@@ -243,6 +245,7 @@ const UnshadowedHostNgDef = ngx.ComponentDef<UnshadowedHost>(
   template: _UnshadowedHostView.new,
   id: 'c735787638',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnshadowedHost$debugInfo : null,
 );
@@ -273,6 +276,7 @@ const Shadowed2NgDef = ngx.ComponentDef<Shadowed2>(
   template: _Shadowed2View.new,
   id: 'c2773521622',
   encapsulation: ngx.ViewEncapsulation.shadowDom,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Shadowed2$debugInfo : null,
 );
@@ -303,6 +307,7 @@ const ShadowedNgDef = ngx.ComponentDef<Shadowed>(
   template: _ShadowedView.new,
   id: 'c1044279650',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Shadowed$debugInfo : null,
 );
@@ -343,6 +348,7 @@ const ShadowedHostNgDef = ngx.ComponentDef<ShadowedHost>(
   template: _ShadowedHostView.new,
   id: 'c735787638',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShadowedHost$debugInfo : null,
 );

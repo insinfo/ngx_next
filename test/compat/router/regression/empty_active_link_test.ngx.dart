@@ -45,6 +45,7 @@ const IndexComponentNgDef = ngx.ComponentDef<IndexComponent>(
   template: _IndexComponentView.new,
   id: 'c2631355856',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IndexComponent$debugInfo : null,
 );
@@ -144,6 +145,7 @@ const AppComponentNgDef = ngx.ComponentDef<AppComponent>(
   template: _AppComponentView.new,
   id: 'c1720443371',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AppComponent$debugInfo : null,
 );

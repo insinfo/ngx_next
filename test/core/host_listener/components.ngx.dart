@@ -221,6 +221,7 @@ const HostListenerAppNgDef = ngx.ComponentDef<HostListenerApp>(
   template: _HostListenerAppView.new,
   id: 'c1302420464',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostListenerApp$debugInfo : null,
 );

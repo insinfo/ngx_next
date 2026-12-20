@@ -156,7 +156,7 @@ const NgControlNameTestNgDef = ngx.ComponentDef<NgControlNameTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgControlNameTest$debugInfo : null,
 );
-const _NgControlNameTest$debugInfo = ngx.ClassDebugInfo(className: 'NgControlNameTest', filePath: 'test/compat/forms/ng_control_name_test.dart', lineNumber: 92, properties: _NgControlNameTest$debugProps);
+const _NgControlNameTest$debugInfo = ngx.ClassDebugInfo(className: 'NgControlNameTest', filePath: 'test/compat/forms/ng_control_name_test.dart', lineNumber: 93, properties: _NgControlNameTest$debugProps);
 List<ngx.DebugProperty> _NgControlNameTest$debugProps() {
   return [
     ngx.DebugProperty('controlName', (o) => (o as NgControlNameTest).controlName, write: (o, v) { (o as NgControlNameTest).controlName = ngx.typedValue(v); }),
@@ -270,7 +270,7 @@ const NgControlNameInitTestNgDef = ngx.ComponentDef<NgControlNameInitTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgControlNameInitTest$debugInfo : null,
 );
-const _NgControlNameInitTest$debugInfo = ngx.ClassDebugInfo(className: 'NgControlNameInitTest', filePath: 'test/compat/forms/ng_control_name_test.dart', lineNumber: 117, properties: _NgControlNameInitTest$debugProps);
+const _NgControlNameInitTest$debugInfo = ngx.ClassDebugInfo(className: 'NgControlNameInitTest', filePath: 'test/compat/forms/ng_control_name_test.dart', lineNumber: 119, properties: _NgControlNameInitTest$debugProps);
 List<ngx.DebugProperty> _NgControlNameInitTest$debugProps() {
   return [
     ngx.DebugProperty('controlName', (o) => (o as NgControlNameInitTest).controlName, write: (o, v) { (o as NgControlNameInitTest).controlName = ngx.typedValue(v); }),
@@ -286,7 +286,7 @@ const TestAccessorNgDef = ngx.DirectiveDef<TestAccessor>(
   providers: _TestAccessor$providers,
   debugInfo: ngx.ngDevModeEnabled ? _TestAccessor$debugInfo : null,
 );
-const _TestAccessor$debugInfo = ngx.ClassDebugInfo(className: 'TestAccessor', filePath: 'test/compat/forms/ng_control_name_test.dart', lineNumber: 131, properties: _TestAccessor$debugProps);
+const _TestAccessor$debugInfo = ngx.ClassDebugInfo(className: 'TestAccessor', filePath: 'test/compat/forms/ng_control_name_test.dart', lineNumber: 133, properties: _TestAccessor$debugProps);
 List<ngx.DebugProperty> _TestAccessor$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as TestAccessor).value, write: (o, v) { (o as TestAccessor).value = ngx.typedValue(v); }),

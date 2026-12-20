@@ -138,6 +138,7 @@ void main() {
 @Component(
   selector: 'test-control-component',
   imports: [MemorizedForm, formDirectives, NgIf],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r'''
 <div memorizedForm>
   <div *ngIf="showInputOne">One: <input ngControl="one" [ngModel]="one"></div>
@@ -158,6 +159,7 @@ class TestControlComponent {
 @Component(
   selector: 'test-group-component',
   imports: [MemorizedForm, formDirectives, NgIf],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r'''
 <div memorizedForm>
   <div *ngIf="showGroupOne" ngControlGroup="one">One: <input ngControl="one" [ngModel]="one"></div>

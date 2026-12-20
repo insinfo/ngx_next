@@ -351,7 +351,7 @@ const SingleControlTestNgDef = ngx.ComponentDef<SingleControlTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SingleControlTest$debugInfo : null,
 );
-const _SingleControlTest$debugInfo = ngx.ClassDebugInfo(className: 'SingleControlTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 808, properties: _SingleControlTest$debugProps);
+const _SingleControlTest$debugInfo = ngx.ClassDebugInfo(className: 'SingleControlTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 809, properties: _SingleControlTest$debugProps);
 List<ngx.DebugProperty> _SingleControlTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as SingleControlTest).form, write: (o, v) { (o as SingleControlTest).form = ngx.typedValue(v); }),
@@ -429,7 +429,7 @@ const InputWithoutTypeTestNgDef = ngx.ComponentDef<InputWithoutTypeTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InputWithoutTypeTest$debugInfo : null,
 );
-const _InputWithoutTypeTest$debugInfo = ngx.ClassDebugInfo(className: 'InputWithoutTypeTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 816, properties: _InputWithoutTypeTest$debugProps);
+const _InputWithoutTypeTest$debugInfo = ngx.ClassDebugInfo(className: 'InputWithoutTypeTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 817, properties: _InputWithoutTypeTest$debugProps);
 List<ngx.DebugProperty> _InputWithoutTypeTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as InputWithoutTypeTest).form, write: (o, v) { (o as InputWithoutTypeTest).form = ngx.typedValue(v); }),
@@ -507,7 +507,7 @@ const TextAreaTestNgDef = ngx.ComponentDef<TextAreaTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TextAreaTest$debugInfo : null,
 );
-const _TextAreaTest$debugInfo = ngx.ClassDebugInfo(className: 'TextAreaTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 824, properties: _TextAreaTest$debugProps);
+const _TextAreaTest$debugInfo = ngx.ClassDebugInfo(className: 'TextAreaTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 825, properties: _TextAreaTest$debugProps);
 List<ngx.DebugProperty> _TextAreaTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as TextAreaTest).form, write: (o, v) { (o as TextAreaTest).form = ngx.typedValue(v); }),
@@ -585,7 +585,7 @@ const CheckboxTestNgDef = ngx.ComponentDef<CheckboxTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CheckboxTest$debugInfo : null,
 );
-const _CheckboxTest$debugInfo = ngx.ClassDebugInfo(className: 'CheckboxTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 832, properties: _CheckboxTest$debugProps);
+const _CheckboxTest$debugInfo = ngx.ClassDebugInfo(className: 'CheckboxTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 833, properties: _CheckboxTest$debugProps);
 List<ngx.DebugProperty> _CheckboxTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as CheckboxTest).form, write: (o, v) { (o as CheckboxTest).form = ngx.typedValue(v); }),
@@ -669,7 +669,7 @@ const NumberTestNgDef = ngx.ComponentDef<NumberTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NumberTest$debugInfo : null,
 );
-const _NumberTest$debugInfo = ngx.ClassDebugInfo(className: 'NumberTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 840, properties: _NumberTest$debugProps);
+const _NumberTest$debugInfo = ngx.ClassDebugInfo(className: 'NumberTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 841, properties: _NumberTest$debugProps);
 List<ngx.DebugProperty> _NumberTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as NumberTest).form, write: (o, v) { (o as NumberTest).form = ngx.typedValue(v); }),
@@ -757,7 +757,7 @@ const NumberRequiredTestNgDef = ngx.ComponentDef<NumberRequiredTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NumberRequiredTest$debugInfo : null,
 );
-const _NumberRequiredTest$debugInfo = ngx.ClassDebugInfo(className: 'NumberRequiredTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 848, properties: _NumberRequiredTest$debugProps);
+const _NumberRequiredTest$debugInfo = ngx.ClassDebugInfo(className: 'NumberRequiredTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 849, properties: _NumberRequiredTest$debugProps);
 List<ngx.DebugProperty> _NumberRequiredTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as NumberRequiredTest).form, write: (o, v) { (o as NumberRequiredTest).form = ngx.typedValue(v); }),
@@ -855,7 +855,7 @@ const NumberModelTestNgDef = ngx.ComponentDef<NumberModelTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NumberModelTest$debugInfo : null,
 );
-const _NumberModelTest$debugInfo = ngx.ClassDebugInfo(className: 'NumberModelTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 856, properties: _NumberModelTest$debugProps);
+const _NumberModelTest$debugInfo = ngx.ClassDebugInfo(className: 'NumberModelTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 857, properties: _NumberModelTest$debugProps);
 List<ngx.DebugProperty> _NumberModelTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as NumberModelTest).form, write: (o, v) { (o as NumberModelTest).form = ngx.typedValue(v); }),
@@ -970,7 +970,7 @@ const RadioTestNgDef = ngx.ComponentDef<RadioTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RadioTest$debugInfo : null,
 );
-const _RadioTest$debugInfo = ngx.ClassDebugInfo(className: 'RadioTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 866, properties: _RadioTest$debugProps);
+const _RadioTest$debugInfo = ngx.ClassDebugInfo(className: 'RadioTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 867, properties: _RadioTest$debugProps);
 List<ngx.DebugProperty> _RadioTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as RadioTest).form, write: (o, v) { (o as RadioTest).form = ngx.typedValue(v); }),
@@ -1018,7 +1018,7 @@ const BasicSelectTestNgDef = ngx.ComponentDef<BasicSelectTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BasicSelectTest$debugInfo : null,
 );
-const _BasicSelectTest$debugInfo = ngx.ClassDebugInfo(className: 'BasicSelectTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 875, properties: _BasicSelectTest$debugProps);
+const _BasicSelectTest$debugInfo = ngx.ClassDebugInfo(className: 'BasicSelectTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 876, properties: _BasicSelectTest$debugProps);
 List<ngx.DebugProperty> _BasicSelectTest$debugProps() {
   return [
   ];
@@ -1130,7 +1130,7 @@ const SelectForTestNgDef = ngx.ComponentDef<SelectForTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SelectForTest$debugInfo : null,
 );
-const _SelectForTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectForTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 883, properties: _SelectForTest$debugProps);
+const _SelectForTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectForTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 884, properties: _SelectForTest$debugProps);
 List<ngx.DebugProperty> _SelectForTest$debugProps() {
   return [
     ngx.DebugProperty('cities', (o) => (o as SelectForTest).cities, write: (o, v) { (o as SelectForTest).cities = ngx.typedValue(v); }),
@@ -1226,7 +1226,7 @@ const SelectControlTestNgDef = ngx.ComponentDef<SelectControlTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SelectControlTest$debugInfo : null,
 );
-const _SelectControlTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectControlTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 897, properties: _SelectControlTest$debugProps);
+const _SelectControlTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectControlTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 898, properties: _SelectControlTest$debugProps);
 List<ngx.DebugProperty> _SelectControlTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as SelectControlTest).form, write: (o, v) { (o as SelectControlTest).form = ngx.typedValue(v); }),
@@ -1372,7 +1372,7 @@ const SelectControlDynamicDataTestNgDef = ngx.ComponentDef<SelectControlDynamicD
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SelectControlDynamicDataTest$debugInfo : null,
 );
-const _SelectControlDynamicDataTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectControlDynamicDataTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 907, properties: _SelectControlDynamicDataTest$debugProps);
+const _SelectControlDynamicDataTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectControlDynamicDataTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 908, properties: _SelectControlDynamicDataTest$debugProps);
 List<ngx.DebugProperty> _SelectControlDynamicDataTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as SelectControlDynamicDataTest).form, write: (o, v) { (o as SelectControlDynamicDataTest).form = ngx.typedValue(v); }),
@@ -1517,7 +1517,7 @@ const SelectOptionValueMapTestNgDef = ngx.ComponentDef<SelectOptionValueMapTest>
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SelectOptionValueMapTest$debugInfo : null,
 );
-const _SelectOptionValueMapTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectOptionValueMapTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 918, properties: _SelectOptionValueMapTest$debugProps);
+const _SelectOptionValueMapTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectOptionValueMapTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 919, properties: _SelectOptionValueMapTest$debugProps);
 List<ngx.DebugProperty> _SelectOptionValueMapTest$debugProps() {
   return [
     ngx.DebugProperty('selectedCity', (o) => (o as SelectOptionValueMapTest).selectedCity, write: (o, v) { (o as SelectOptionValueMapTest).selectedCity = ngx.typedValue(v); }),
@@ -1674,7 +1674,7 @@ const SelectTrackByTestNgDef = ngx.ComponentDef<SelectTrackByTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SelectTrackByTest$debugInfo : null,
 );
-const _SelectTrackByTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectTrackByTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 934, properties: _SelectTrackByTest$debugProps);
+const _SelectTrackByTest$debugInfo = ngx.ClassDebugInfo(className: 'SelectTrackByTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 935, properties: _SelectTrackByTest$debugProps);
 List<ngx.DebugProperty> _SelectTrackByTest$debugProps() {
   return [
     ngx.DebugProperty('selectedCity', (o) => (o as SelectTrackByTest).selectedCity, write: (o, v) { (o as SelectTrackByTest).selectedCity = ngx.typedValue(v); }),
@@ -1758,7 +1758,7 @@ const CustomAccessorTestNgDef = ngx.ComponentDef<CustomAccessorTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CustomAccessorTest$debugInfo : null,
 );
-const _CustomAccessorTest$debugInfo = ngx.ClassDebugInfo(className: 'CustomAccessorTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 954, properties: _CustomAccessorTest$debugProps);
+const _CustomAccessorTest$debugInfo = ngx.ClassDebugInfo(className: 'CustomAccessorTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 955, properties: _CustomAccessorTest$debugProps);
 List<ngx.DebugProperty> _CustomAccessorTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as CustomAccessorTest).form, write: (o, v) { (o as CustomAccessorTest).form = ngx.typedValue(v); }),
@@ -1843,7 +1843,7 @@ const MyInputTestNgDef = ngx.ComponentDef<MyInputTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MyInputTest$debugInfo : null,
 );
-const _MyInputTest$debugInfo = ngx.ClassDebugInfo(className: 'MyInputTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 962, properties: _MyInputTest$debugProps);
+const _MyInputTest$debugInfo = ngx.ClassDebugInfo(className: 'MyInputTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 963, properties: _MyInputTest$debugProps);
 List<ngx.DebugProperty> _MyInputTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as MyInputTest).form, write: (o, v) { (o as MyInputTest).form = ngx.typedValue(v); }),
@@ -2000,7 +2000,7 @@ const SyncValidatorsHtmlTestNgDef = ngx.ComponentDef<SyncValidatorsHtmlTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SyncValidatorsHtmlTest$debugInfo : null,
 );
-const _SyncValidatorsHtmlTest$debugInfo = ngx.ClassDebugInfo(className: 'SyncValidatorsHtmlTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 975, properties: _SyncValidatorsHtmlTest$debugProps);
+const _SyncValidatorsHtmlTest$debugInfo = ngx.ClassDebugInfo(className: 'SyncValidatorsHtmlTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 976, properties: _SyncValidatorsHtmlTest$debugProps);
 List<ngx.DebugProperty> _SyncValidatorsHtmlTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as SyncValidatorsHtmlTest).form, write: (o, v) { (o as SyncValidatorsHtmlTest).form = ngx.typedValue(v); }),
@@ -2091,7 +2091,7 @@ const NestedFormTestNgDef = ngx.ComponentDef<NestedFormTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedFormTest$debugInfo : null,
 );
-const _NestedFormTest$debugInfo = ngx.ClassDebugInfo(className: 'NestedFormTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 985, properties: _NestedFormTest$debugProps);
+const _NestedFormTest$debugInfo = ngx.ClassDebugInfo(className: 'NestedFormTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 986, properties: _NestedFormTest$debugProps);
 List<ngx.DebugProperty> _NestedFormTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as NestedFormTest).form, write: (o, v) { (o as NestedFormTest).form = ngx.typedValue(v); }),
@@ -2183,7 +2183,7 @@ const ComplexNgModelTestNgDef = ngx.ComponentDef<ComplexNgModelTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComplexNgModelTest$debugInfo : null,
 );
-const _ComplexNgModelTest$debugInfo = ngx.ClassDebugInfo(className: 'ComplexNgModelTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 995, properties: _ComplexNgModelTest$debugProps);
+const _ComplexNgModelTest$debugInfo = ngx.ClassDebugInfo(className: 'ComplexNgModelTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 996, properties: _ComplexNgModelTest$debugProps);
 List<ngx.DebugProperty> _ComplexNgModelTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as ComplexNgModelTest).form, write: (o, v) { (o as ComplexNgModelTest).form = ngx.typedValue(v); }),
@@ -2264,7 +2264,7 @@ const SingleFieldNgModelTestNgDef = ngx.ComponentDef<SingleFieldNgModelTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SingleFieldNgModelTest$debugInfo : null,
 );
-const _SingleFieldNgModelTest$debugInfo = ngx.ClassDebugInfo(className: 'SingleFieldNgModelTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1005, properties: _SingleFieldNgModelTest$debugProps);
+const _SingleFieldNgModelTest$debugInfo = ngx.ClassDebugInfo(className: 'SingleFieldNgModelTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1006, properties: _SingleFieldNgModelTest$debugProps);
 List<ngx.DebugProperty> _SingleFieldNgModelTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as SingleFieldNgModelTest).form, write: (o, v) { (o as SingleFieldNgModelTest).form = ngx.typedValue(v); }),
@@ -2358,7 +2358,7 @@ const TemplateFormTestNgDef = ngx.ComponentDef<TemplateFormTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TemplateFormTest$debugInfo : null,
 );
-const _TemplateFormTest$debugInfo = ngx.ClassDebugInfo(className: 'TemplateFormTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1016, properties: _TemplateFormTest$debugProps);
+const _TemplateFormTest$debugInfo = ngx.ClassDebugInfo(className: 'TemplateFormTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1017, properties: _TemplateFormTest$debugProps);
 List<ngx.DebugProperty> _TemplateFormTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as TemplateFormTest).form, write: (o, v) { (o as TemplateFormTest).form = ngx.typedValue(v); }),
@@ -2407,7 +2407,7 @@ const TemplateSubmitTestNgDef = ngx.ComponentDef<TemplateSubmitTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TemplateSubmitTest$debugInfo : null,
 );
-const _TemplateSubmitTest$debugInfo = ngx.ClassDebugInfo(className: 'TemplateSubmitTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1026, properties: _TemplateSubmitTest$debugProps);
+const _TemplateSubmitTest$debugInfo = ngx.ClassDebugInfo(className: 'TemplateSubmitTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1028, properties: _TemplateSubmitTest$debugProps);
 List<ngx.DebugProperty> _TemplateSubmitTest$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as TemplateSubmitTest).name, write: (o, v) { (o as TemplateSubmitTest).name = ngx.typedValue(v); }),
@@ -2487,7 +2487,7 @@ const NgNoFormTestNgDef = ngx.ComponentDef<NgNoFormTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgNoFormTest$debugInfo : null,
 );
-const _NgNoFormTest$debugInfo = ngx.ClassDebugInfo(className: 'NgNoFormTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1041, properties: _NgNoFormTest$debugProps);
+const _NgNoFormTest$debugInfo = ngx.ClassDebugInfo(className: 'NgNoFormTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1044, properties: _NgNoFormTest$debugProps);
 List<ngx.DebugProperty> _NgNoFormTest$debugProps() {
   return [
     ngx.DebugProperty('hasForm', (o) => (o as NgNoFormTest).hasForm, write: (o, v) { (o as NgNoFormTest).hasForm = ngx.typedValue(v); }),
@@ -2518,7 +2518,7 @@ const NoNgFormChildNgDef = ngx.ComponentDef<NoNgFormChild>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NoNgFormChild$debugInfo : null,
 );
-const _NoNgFormChild$debugInfo = ngx.ClassDebugInfo(className: 'NoNgFormChild', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1053, properties: _NoNgFormChild$debugProps);
+const _NoNgFormChild$debugInfo = ngx.ClassDebugInfo(className: 'NoNgFormChild', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1057, properties: _NoNgFormChild$debugProps);
 List<ngx.DebugProperty> _NoNgFormChild$debugProps() {
   return [
     ngx.DebugProperty('ngForm', (o) => (o as NoNgFormChild).ngForm),
@@ -2645,7 +2645,7 @@ const RemoveControlsTestNgDef = ngx.ComponentDef<RemoveControlsTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RemoveControlsTest$debugInfo : null,
 );
-const _RemoveControlsTest$debugInfo = ngx.ClassDebugInfo(className: 'RemoveControlsTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1065, properties: _RemoveControlsTest$debugProps);
+const _RemoveControlsTest$debugInfo = ngx.ClassDebugInfo(className: 'RemoveControlsTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1069, properties: _RemoveControlsTest$debugProps);
 List<ngx.DebugProperty> _RemoveControlsTest$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as RemoveControlsTest).name, write: (o, v) { (o as RemoveControlsTest).name = ngx.typedValue(v); }),
@@ -2785,7 +2785,7 @@ const RemoveControlGroupTestNgDef = ngx.ComponentDef<RemoveControlGroupTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RemoveControlGroupTest$debugInfo : null,
 );
-const _RemoveControlGroupTest$debugInfo = ngx.ClassDebugInfo(className: 'RemoveControlGroupTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1078, properties: _RemoveControlGroupTest$debugProps);
+const _RemoveControlGroupTest$debugInfo = ngx.ClassDebugInfo(className: 'RemoveControlGroupTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1082, properties: _RemoveControlGroupTest$debugProps);
 List<ngx.DebugProperty> _RemoveControlGroupTest$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as RemoveControlGroupTest).name, write: (o, v) { (o as RemoveControlGroupTest).name = ngx.typedValue(v); }),
@@ -2866,7 +2866,7 @@ const NgModelComplexTestNgDef = ngx.ComponentDef<NgModelComplexTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelComplexTest$debugInfo : null,
 );
-const _NgModelComplexTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelComplexTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1089, properties: _NgModelComplexTest$debugProps);
+const _NgModelComplexTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelComplexTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1093, properties: _NgModelComplexTest$debugProps);
 List<ngx.DebugProperty> _NgModelComplexTest$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as NgModelComplexTest).name, write: (o, v) { (o as NgModelComplexTest).name = ngx.typedValue(v); }),
@@ -2934,7 +2934,7 @@ const NgModelSingleFieldTestNgDef = ngx.ComponentDef<NgModelSingleFieldTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelSingleFieldTest$debugInfo : null,
 );
-const _NgModelSingleFieldTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelSingleFieldTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1098, properties: _NgModelSingleFieldTest$debugProps);
+const _NgModelSingleFieldTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelSingleFieldTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1103, properties: _NgModelSingleFieldTest$debugProps);
 List<ngx.DebugProperty> _NgModelSingleFieldTest$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as NgModelSingleFieldTest).name, write: (o, v) { (o as NgModelSingleFieldTest).name = ngx.typedValue(v); }),
@@ -3157,7 +3157,7 @@ const TemplateRadioTestNgDef = ngx.ComponentDef<TemplateRadioTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TemplateRadioTest$debugInfo : null,
 );
-const _TemplateRadioTest$debugInfo = ngx.ClassDebugInfo(className: 'TemplateRadioTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1111, properties: _TemplateRadioTest$debugProps);
+const _TemplateRadioTest$debugInfo = ngx.ClassDebugInfo(className: 'TemplateRadioTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1116, properties: _TemplateRadioTest$debugProps);
 List<ngx.DebugProperty> _TemplateRadioTest$debugProps() {
   return [
     ngx.DebugProperty('data', (o) => (o as TemplateRadioTest).data, write: (o, v) { (o as TemplateRadioTest).data = ngx.typedValue(v); }),
@@ -3238,7 +3238,7 @@ const NgModelInitialViewTestNgDef = ngx.ComponentDef<NgModelInitialViewTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelInitialViewTest$debugInfo : null,
 );
-const _NgModelInitialViewTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelInitialViewTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1123, properties: _NgModelInitialViewTest$debugProps);
+const _NgModelInitialViewTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelInitialViewTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1129, properties: _NgModelInitialViewTest$debugProps);
 List<ngx.DebugProperty> _NgModelInitialViewTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as NgModelInitialViewTest).form, write: (o, v) { (o as NgModelInitialViewTest).form = ngx.typedValue(v); }),
@@ -3306,7 +3306,7 @@ const NgModelRevertViewTestNgDef = ngx.ComponentDef<NgModelRevertViewTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelRevertViewTest$debugInfo : null,
 );
-const _NgModelRevertViewTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelRevertViewTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1133, properties: _NgModelRevertViewTest$debugProps);
+const _NgModelRevertViewTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelRevertViewTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1140, properties: _NgModelRevertViewTest$debugProps);
 List<ngx.DebugProperty> _NgModelRevertViewTest$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as NgModelRevertViewTest).name, write: (o, v) { (o as NgModelRevertViewTest).name = ngx.typedValue(v); }),
@@ -3396,7 +3396,7 @@ const NgModelValidityTestNgDef = ngx.ComponentDef<NgModelValidityTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelValidityTest$debugInfo : null,
 );
-const _NgModelValidityTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelValidityTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1143, properties: _NgModelValidityTest$debugProps);
+const _NgModelValidityTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelValidityTest', filePath: 'test/compat/forms/integration_test.dart', lineNumber: 1150, properties: _NgModelValidityTest$debugProps);
 List<ngx.DebugProperty> _NgModelValidityTest$debugProps() {
   return [
   ];

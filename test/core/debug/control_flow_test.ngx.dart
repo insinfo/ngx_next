@@ -105,6 +105,7 @@ const BothNgDef = ngx.ComponentDef<Both>(
   template: _BothView.new,
   id: 'c1205166628',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Both$debugInfo : null,
 );
@@ -192,6 +193,7 @@ const StatesNgDef = ngx.ComponentDef<States>(
   template: _StatesView.new,
   id: 'c3599402254',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _States$debugInfo : null,
 );
@@ -351,6 +353,7 @@ const ConnectedNgDef = ngx.ComponentDef<Connected>(
   template: _ConnectedView.new,
   id: 'c2632614322',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Connected$debugInfo : null,
 );
@@ -430,6 +433,7 @@ const TriggersNgDef = ngx.ComponentDef<Triggers>(
   template: _TriggersView.new,
   id: 'c656365943',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Triggers$debugInfo : null,
 );
@@ -544,6 +548,7 @@ const UnderNgDef = ngx.ComponentDef<Under>(
   template: _UnderView.new,
   id: 'c1268207996',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Under$debugInfo : null,
 );
@@ -721,6 +726,7 @@ const EmbeddedNgDef = ngx.ComponentDef<Embedded>(
   template: _EmbeddedView.new,
   id: 'c875227113',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Embedded$debugInfo : null,
 );
@@ -838,6 +844,7 @@ const NestedNgDef = ngx.ComponentDef<Nested>(
   template: _NestedView.new,
   id: 'c1166184615',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Nested$debugInfo : null,
 );
@@ -918,6 +925,7 @@ const RootNodesNgDef = ngx.ComponentDef<RootNodes>(
   template: _RootNodesView.new,
   id: 'c3616218165',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RootNodes$debugInfo : null,
 );
@@ -1087,6 +1095,7 @@ const TracksNgDef = ngx.ComponentDef<Tracks>(
   template: _TracksView.new,
   id: 'c4176455548',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Tracks$debugInfo : null,
 );
@@ -1246,6 +1255,7 @@ const NestedForNgDef = ngx.ComponentDef<NestedFor>(
   template: _NestedForView.new,
   id: 'c3911507514',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedFor$debugInfo : null,
 );
@@ -1311,6 +1321,7 @@ const ChildNgDef = ngx.ComponentDef<Child>(
   template: _ChildView.new,
   id: 'c900351421',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Child$debugInfo : null,
 );
@@ -1404,6 +1415,7 @@ const WithChildNgDef = ngx.ComponentDef<WithChild>(
   template: _WithChildView.new,
   id: 'c1751295400',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithChild$debugInfo : null,
 );

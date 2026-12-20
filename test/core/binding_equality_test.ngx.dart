@@ -51,6 +51,7 @@ const EqChildNgDef = ngx.ComponentDef<EqChild>(
   inputs: {'source': 'source', 'callback': 'callback', 'plain': 'plain'},
   setInput: _EqChild$setInput,
   readInput: _EqChild$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EqChild$debugInfo : null,
 );

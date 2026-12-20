@@ -136,7 +136,7 @@ const CmpWithProvidersNgDef = ngx.ComponentDef<CmpWithProviders>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CmpWithProviders$debugInfo : null,
 );
-const _CmpWithProviders$debugInfo = ngx.ClassDebugInfo(className: 'CmpWithProviders', filePath: 'test/testing/components.dart', lineNumber: 51, properties: _CmpWithProviders$debugProps);
+const _CmpWithProviders$debugInfo = ngx.ClassDebugInfo(className: 'CmpWithProviders', filePath: 'test/testing/components.dart', lineNumber: 52, properties: _CmpWithProviders$debugProps);
 List<ngx.DebugProperty> _CmpWithProviders$debugProps() {
   return [
   ];
@@ -168,7 +168,7 @@ const SimpleCmpNgDef = ngx.ComponentDef<SimpleCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SimpleCmp$debugInfo : null,
 );
-const _SimpleCmp$debugInfo = ngx.ClassDebugInfo(className: 'SimpleCmp', filePath: 'test/testing/components.dart', lineNumber: 54, properties: _SimpleCmp$debugProps);
+const _SimpleCmp$debugInfo = ngx.ClassDebugInfo(className: 'SimpleCmp', filePath: 'test/testing/components.dart', lineNumber: 55, properties: _SimpleCmp$debugProps);
 List<ngx.DebugProperty> _SimpleCmp$debugProps() {
   return [
   ];
@@ -195,7 +195,7 @@ const HostBindingDirNgDef = ngx.DirectiveDef<HostBindingDir>(
   hostBindings: _HostBindingDir$HostBindings.new,
   debugInfo: ngx.ngDevModeEnabled ? _HostBindingDir$debugInfo : null,
 );
-const _HostBindingDir$debugInfo = ngx.ClassDebugInfo(className: 'HostBindingDir', filePath: 'test/testing/components.dart', lineNumber: 57, properties: _HostBindingDir$debugProps);
+const _HostBindingDir$debugInfo = ngx.ClassDebugInfo(className: 'HostBindingDir', filePath: 'test/testing/components.dart', lineNumber: 58, properties: _HostBindingDir$debugProps);
 List<ngx.DebugProperty> _HostBindingDir$debugProps() {
   return [
     ngx.DebugProperty('id', (o) => (o as HostBindingDir).id, write: (o, v) { (o as HostBindingDir).id = ngx.typedValue(v); }),
@@ -273,7 +273,7 @@ const ComponentWithPropBindingsNgDef = ngx.ComponentDef<ComponentWithPropBinding
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComponentWithPropBindings$debugInfo : null,
 );
-const _ComponentWithPropBindings$debugInfo = ngx.ClassDebugInfo(className: 'ComponentWithPropBindings', filePath: 'test/testing/components.dart', lineNumber: 69, properties: _ComponentWithPropBindings$debugProps);
+const _ComponentWithPropBindings$debugInfo = ngx.ClassDebugInfo(className: 'ComponentWithPropBindings', filePath: 'test/testing/components.dart', lineNumber: 71, properties: _ComponentWithPropBindings$debugProps);
 List<ngx.DebugProperty> _ComponentWithPropBindings$debugProps() {
   return [
     ngx.DebugProperty('title', (o) => (o as ComponentWithPropBindings).title, write: (o, v) { (o as ComponentWithPropBindings).title = ngx.typedValue(v); }),
@@ -304,7 +304,7 @@ const TagSelectorCompNgDef = ngx.ComponentDef<TagSelectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TagSelectorComp$debugInfo : null,
 );
-const _TagSelectorComp$debugInfo = ngx.ClassDebugInfo(className: 'TagSelectorComp', filePath: 'test/testing/components.dart', lineNumber: 75, properties: _TagSelectorComp$debugProps);
+const _TagSelectorComp$debugInfo = ngx.ClassDebugInfo(className: 'TagSelectorComp', filePath: 'test/testing/components.dart', lineNumber: 77, properties: _TagSelectorComp$debugProps);
 List<ngx.DebugProperty> _TagSelectorComp$debugProps() {
   return [
   ];
@@ -333,7 +333,7 @@ const AttributeSelectorCompNgDef = ngx.ComponentDef<AttributeSelectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AttributeSelectorComp$debugInfo : null,
 );
-const _AttributeSelectorComp$debugInfo = ngx.ClassDebugInfo(className: 'AttributeSelectorComp', filePath: 'test/testing/components.dart', lineNumber: 78, properties: _AttributeSelectorComp$debugProps);
+const _AttributeSelectorComp$debugInfo = ngx.ClassDebugInfo(className: 'AttributeSelectorComp', filePath: 'test/testing/components.dart', lineNumber: 80, properties: _AttributeSelectorComp$debugProps);
 List<ngx.DebugProperty> _AttributeSelectorComp$debugProps() {
   return [
   ];
@@ -362,7 +362,7 @@ const NoSelectorCompNgDef = ngx.ComponentDef<NoSelectorComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NoSelectorComp$debugInfo : null,
 );
-const _NoSelectorComp$debugInfo = ngx.ClassDebugInfo(className: 'NoSelectorComp', filePath: 'test/testing/components.dart', lineNumber: 81, properties: _NoSelectorComp$debugProps);
+const _NoSelectorComp$debugInfo = ngx.ClassDebugInfo(className: 'NoSelectorComp', filePath: 'test/testing/components.dart', lineNumber: 83, properties: _NoSelectorComp$debugProps);
 List<ngx.DebugProperty> _NoSelectorComp$debugProps() {
   return [
   ];
@@ -391,7 +391,7 @@ const PlainTagCompNgDef = ngx.ComponentDef<PlainTagComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PlainTagComp$debugInfo : null,
 );
-const _PlainTagComp$debugInfo = ngx.ClassDebugInfo(className: 'PlainTagComp', filePath: 'test/testing/components.dart', lineNumber: 84, properties: _PlainTagComp$debugProps);
+const _PlainTagComp$debugInfo = ngx.ClassDebugInfo(className: 'PlainTagComp', filePath: 'test/testing/components.dart', lineNumber: 86, properties: _PlainTagComp$debugProps);
 List<ngx.DebugProperty> _PlainTagComp$debugProps() {
   return [
   ];
@@ -434,7 +434,7 @@ const Thing1NgDef = ngx.ComponentDef<Thing1>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Thing1$debugInfo : null,
 );
-const _Thing1$debugInfo = ngx.ClassDebugInfo(className: 'Thing1', filePath: 'test/testing/components.dart', lineNumber: 87, properties: _Thing1$debugProps);
+const _Thing1$debugInfo = ngx.ClassDebugInfo(className: 'Thing1', filePath: 'test/testing/components.dart', lineNumber: 89, properties: _Thing1$debugProps);
 List<ngx.DebugProperty> _Thing1$debugProps() {
   return [
     ngx.DebugProperty('state', (o) => (o as Thing1).state),
@@ -464,7 +464,7 @@ const MultiTokenCompNgDef = ngx.ComponentDef<MultiTokenComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MultiTokenComp$debugInfo : null,
 );
-const _MultiTokenComp$debugInfo = ngx.ClassDebugInfo(className: 'MultiTokenComp', filePath: 'test/testing/components.dart', lineNumber: 92, properties: _MultiTokenComp$debugProps);
+const _MultiTokenComp$debugInfo = ngx.ClassDebugInfo(className: 'MultiTokenComp', filePath: 'test/testing/components.dart', lineNumber: 94, properties: _MultiTokenComp$debugProps);
 List<ngx.DebugProperty> _MultiTokenComp$debugProps() {
   return [
     ngx.DebugProperty('values', (o) => (o as MultiTokenComp).values),
@@ -494,7 +494,7 @@ const ThrowsOnDestroyCompNgDef = ngx.ComponentDef<ThrowsOnDestroyComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowsOnDestroyComp$debugInfo : null,
 );
-const _ThrowsOnDestroyComp$debugInfo = ngx.ClassDebugInfo(className: 'ThrowsOnDestroyComp', filePath: 'test/testing/components.dart', lineNumber: 97, properties: _ThrowsOnDestroyComp$debugProps);
+const _ThrowsOnDestroyComp$debugInfo = ngx.ClassDebugInfo(className: 'ThrowsOnDestroyComp', filePath: 'test/testing/components.dart', lineNumber: 99, properties: _ThrowsOnDestroyComp$debugProps);
 List<ngx.DebugProperty> _ThrowsOnDestroyComp$debugProps() {
   return [
   ];
@@ -523,7 +523,7 @@ const UsesThrowingServiceNgDef = ngx.ComponentDef<UsesThrowingService>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UsesThrowingService$debugInfo : null,
 );
-const _UsesThrowingService$debugInfo = ngx.ClassDebugInfo(className: 'UsesThrowingService', filePath: 'test/testing/components.dart', lineNumber: 109, properties: _UsesThrowingService$debugProps);
+const _UsesThrowingService$debugInfo = ngx.ClassDebugInfo(className: 'UsesThrowingService', filePath: 'test/testing/components.dart', lineNumber: 111, properties: _UsesThrowingService$debugProps);
 List<ngx.DebugProperty> _UsesThrowingService$debugProps() {
   return [
   ];
@@ -555,7 +555,7 @@ const StyledComp1NgDef = ngx.ComponentDef<StyledComp1>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StyledComp1$debugInfo : null,
 );
-const _StyledComp1$debugInfo = ngx.ClassDebugInfo(className: 'StyledComp1', filePath: 'test/testing/components.dart', lineNumber: 114, properties: _StyledComp1$debugProps);
+const _StyledComp1$debugInfo = ngx.ClassDebugInfo(className: 'StyledComp1', filePath: 'test/testing/components.dart', lineNumber: 116, properties: _StyledComp1$debugProps);
 List<ngx.DebugProperty> _StyledComp1$debugProps() {
   return [
   ];
@@ -587,7 +587,7 @@ const StyledComp2NgDef = ngx.ComponentDef<StyledComp2>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StyledComp2$debugInfo : null,
 );
-const _StyledComp2$debugInfo = ngx.ClassDebugInfo(className: 'StyledComp2', filePath: 'test/testing/components.dart', lineNumber: 117, properties: _StyledComp2$debugProps);
+const _StyledComp2$debugInfo = ngx.ClassDebugInfo(className: 'StyledComp2', filePath: 'test/testing/components.dart', lineNumber: 119, properties: _StyledComp2$debugProps);
 List<ngx.DebugProperty> _StyledComp2$debugProps() {
   return [
   ];
@@ -630,7 +630,7 @@ const CountingCompNgDef = ngx.ComponentDef<CountingComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CountingComp$debugInfo : null,
 );
-const _CountingComp$debugInfo = ngx.ClassDebugInfo(className: 'CountingComp', filePath: 'test/testing/components.dart', lineNumber: 122, properties: _CountingComp$debugProps);
+const _CountingComp$debugInfo = ngx.ClassDebugInfo(className: 'CountingComp', filePath: 'test/testing/components.dart', lineNumber: 124, properties: _CountingComp$debugProps);
 List<ngx.DebugProperty> _CountingComp$debugProps() {
   return [
   ];
@@ -660,7 +660,7 @@ const OtherCompNgDef = ngx.ComponentDef<OtherComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OtherComp$debugInfo : null,
 );
-const _OtherComp$debugInfo = ngx.ClassDebugInfo(className: 'OtherComp', filePath: 'test/testing/components.dart', lineNumber: 131, properties: _OtherComp$debugProps);
+const _OtherComp$debugInfo = ngx.ClassDebugInfo(className: 'OtherComp', filePath: 'test/testing/components.dart', lineNumber: 133, properties: _OtherComp$debugProps);
 List<ngx.DebugProperty> _OtherComp$debugProps() {
   return [
   ];
@@ -704,7 +704,7 @@ const SimpleCompNgDef = ngx.ComponentDef<SimpleComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SimpleComp$debugInfo : null,
 );
-const _SimpleComp$debugInfo = ngx.ClassDebugInfo(className: 'SimpleComp', filePath: 'test/testing/components.dart', lineNumber: 136, properties: _SimpleComp$debugProps);
+const _SimpleComp$debugInfo = ngx.ClassDebugInfo(className: 'SimpleComp', filePath: 'test/testing/components.dart', lineNumber: 138, properties: _SimpleComp$debugProps);
 List<ngx.DebugProperty> _SimpleComp$debugProps() {
   return [
     ngx.DebugProperty('simpleBinding', (o) => (o as SimpleComp).simpleBinding, write: (o, v) { (o as SimpleComp).simpleBinding = ngx.typedValue(v); }),
@@ -763,7 +763,7 @@ const MyIfCompNgDef = ngx.ComponentDef<MyIfComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MyIfComp$debugInfo : null,
 );
-const _MyIfComp$debugInfo = ngx.ClassDebugInfo(className: 'MyIfComp', filePath: 'test/testing/components.dart', lineNumber: 141, properties: _MyIfComp$debugProps);
+const _MyIfComp$debugInfo = ngx.ClassDebugInfo(className: 'MyIfComp', filePath: 'test/testing/components.dart', lineNumber: 143, properties: _MyIfComp$debugProps);
 List<ngx.DebugProperty> _MyIfComp$debugProps() {
   return [
     ngx.DebugProperty('showMore', (o) => (o as MyIfComp).showMore),
@@ -809,7 +809,7 @@ const AutoDetectCompNgDef = ngx.ComponentDef<AutoDetectComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AutoDetectComp$debugInfo : null,
 );
-const _AutoDetectComp$debugInfo = ngx.ClassDebugInfo(className: 'AutoDetectComp', filePath: 'test/testing/components.dart', lineNumber: 146, properties: _AutoDetectComp$debugProps);
+const _AutoDetectComp$debugInfo = ngx.ClassDebugInfo(className: 'AutoDetectComp', filePath: 'test/testing/components.dart', lineNumber: 148, properties: _AutoDetectComp$debugProps);
 List<ngx.DebugProperty> _AutoDetectComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as AutoDetectComp).text, write: (o, v) { (o as AutoDetectComp).text = ngx.typedValue(v); }),
@@ -855,7 +855,7 @@ const AsyncCompNgDef = ngx.ComponentDef<AsyncComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AsyncComp$debugInfo : null,
 );
-const _AsyncComp$debugInfo = ngx.ClassDebugInfo(className: 'AsyncComp', filePath: 'test/testing/components.dart', lineNumber: 152, properties: _AsyncComp$debugProps);
+const _AsyncComp$debugInfo = ngx.ClassDebugInfo(className: 'AsyncComp', filePath: 'test/testing/components.dart', lineNumber: 154, properties: _AsyncComp$debugProps);
 List<ngx.DebugProperty> _AsyncComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as AsyncComp).text, write: (o, v) { (o as AsyncComp).text = ngx.typedValue(v); }),
@@ -901,7 +901,7 @@ const AsyncFutureCompNgDef = ngx.ComponentDef<AsyncFutureComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AsyncFutureComp$debugInfo : null,
 );
-const _AsyncFutureComp$debugInfo = ngx.ClassDebugInfo(className: 'AsyncFutureComp', filePath: 'test/testing/components.dart', lineNumber: 158, properties: _AsyncFutureComp$debugProps);
+const _AsyncFutureComp$debugInfo = ngx.ClassDebugInfo(className: 'AsyncFutureComp', filePath: 'test/testing/components.dart', lineNumber: 160, properties: _AsyncFutureComp$debugProps);
 List<ngx.DebugProperty> _AsyncFutureComp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as AsyncFutureComp).text, write: (o, v) { (o as AsyncFutureComp).text = ngx.typedValue(v); }),
@@ -931,7 +931,7 @@ const InitThrowsNgDef = ngx.ComponentDef<InitThrows>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InitThrows$debugInfo : null,
 );
-const _InitThrows$debugInfo = ngx.ClassDebugInfo(className: 'InitThrows', filePath: 'test/testing/components.dart', lineNumber: 164, properties: _InitThrows$debugProps);
+const _InitThrows$debugInfo = ngx.ClassDebugInfo(className: 'InitThrows', filePath: 'test/testing/components.dart', lineNumber: 166, properties: _InitThrows$debugProps);
 List<ngx.DebugProperty> _InitThrows$debugProps() {
   return [
   ];
@@ -960,7 +960,7 @@ const BlankNgDef = ngx.ComponentDef<Blank>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Blank$debugInfo : null,
 );
-const _Blank$debugInfo = ngx.ClassDebugInfo(className: 'Blank', filePath: 'test/testing/components.dart', lineNumber: 170, properties: _Blank$debugProps);
+const _Blank$debugInfo = ngx.ClassDebugInfo(className: 'Blank', filePath: 'test/testing/components.dart', lineNumber: 172, properties: _Blank$debugProps);
 List<ngx.DebugProperty> _Blank$debugProps() {
   return [
   ];
@@ -992,7 +992,7 @@ const ThrowingNgDef = ngx.ComponentDef<Throwing>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Throwing$debugInfo : null,
 );
-const _Throwing$debugInfo = ngx.ClassDebugInfo(className: 'Throwing', filePath: 'test/testing/components.dart', lineNumber: 173, properties: _Throwing$debugProps);
+const _Throwing$debugInfo = ngx.ClassDebugInfo(className: 'Throwing', filePath: 'test/testing/components.dart', lineNumber: 175, properties: _Throwing$debugProps);
 List<ngx.DebugProperty> _Throwing$debugProps() {
   return [
   ];
@@ -1035,7 +1035,7 @@ const ChangesAfterViewCheckedNgDef = ngx.ComponentDef<ChangesAfterViewChecked>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChangesAfterViewChecked$debugInfo : null,
 );
-const _ChangesAfterViewChecked$debugInfo = ngx.ClassDebugInfo(className: 'ChangesAfterViewChecked', filePath: 'test/testing/components.dart', lineNumber: 178, properties: _ChangesAfterViewChecked$debugProps);
+const _ChangesAfterViewChecked$debugInfo = ngx.ClassDebugInfo(className: 'ChangesAfterViewChecked', filePath: 'test/testing/components.dart', lineNumber: 180, properties: _ChangesAfterViewChecked$debugProps);
 List<ngx.DebugProperty> _ChangesAfterViewChecked$debugProps() {
   return [
     ngx.DebugProperty('thing', (o) => (o as ChangesAfterViewChecked).thing, write: (o, v) { (o as ChangesAfterViewChecked).thing = ngx.typedValue(v); }),
@@ -1079,7 +1079,7 @@ const SignalThingNgDef = ngx.ComponentDef<SignalThing>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SignalThing$debugInfo : null,
 );
-const _SignalThing$debugInfo = ngx.ClassDebugInfo(className: 'SignalThing', filePath: 'test/testing/components.dart', lineNumber: 185, properties: _SignalThing$debugProps);
+const _SignalThing$debugInfo = ngx.ClassDebugInfo(className: 'SignalThing', filePath: 'test/testing/components.dart', lineNumber: 187, properties: _SignalThing$debugProps);
 List<ngx.DebugProperty> _SignalThing$debugProps() {
   return [
     ngx.DebugProperty('thing', (o) => (o as SignalThing).thing),
@@ -1111,7 +1111,7 @@ const DeferredCmpNgDef = ngx.ComponentDef<DeferredCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferredCmp$debugInfo : null,
 );
-const _DeferredCmp$debugInfo = ngx.ClassDebugInfo(className: 'DeferredCmp', filePath: 'test/testing/components.dart', lineNumber: 190, properties: _DeferredCmp$debugProps);
+const _DeferredCmp$debugInfo = ngx.ClassDebugInfo(className: 'DeferredCmp', filePath: 'test/testing/components.dart', lineNumber: 192, properties: _DeferredCmp$debugProps);
 List<ngx.DebugProperty> _DeferredCmp$debugProps() {
   return [
   ];
@@ -1142,7 +1142,7 @@ const SecondDeferredCompNgDef = ngx.ComponentDef<SecondDeferredComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SecondDeferredComp$debugInfo : null,
 );
-const _SecondDeferredComp$debugInfo = ngx.ClassDebugInfo(className: 'SecondDeferredComp', filePath: 'test/testing/components.dart', lineNumber: 193, properties: _SecondDeferredComp$debugProps);
+const _SecondDeferredComp$debugInfo = ngx.ClassDebugInfo(className: 'SecondDeferredComp', filePath: 'test/testing/components.dart', lineNumber: 195, properties: _SecondDeferredComp$debugProps);
 List<ngx.DebugProperty> _SecondDeferredComp$debugProps() {
   return [
   ];
@@ -1228,7 +1228,7 @@ const TwoDeferBlocksNgDef = ngx.ComponentDef<TwoDeferBlocks>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoDeferBlocks$debugInfo : null,
 );
-const _TwoDeferBlocks$debugInfo = ngx.ClassDebugInfo(className: 'TwoDeferBlocks', filePath: 'test/testing/components.dart', lineNumber: 202, properties: _TwoDeferBlocks$debugProps);
+const _TwoDeferBlocks$debugInfo = ngx.ClassDebugInfo(className: 'TwoDeferBlocks', filePath: 'test/testing/components.dart', lineNumber: 205, properties: _TwoDeferBlocks$debugProps);
 List<ngx.DebugProperty> _TwoDeferBlocks$debugProps() {
   return [
   ];
@@ -1286,7 +1286,7 @@ const DeferImmediateNgDef = ngx.ComponentDef<DeferImmediate>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferImmediate$debugInfo : null,
 );
-const _DeferImmediate$debugInfo = ngx.ClassDebugInfo(className: 'DeferImmediate', filePath: 'test/testing/components.dart', lineNumber: 211, properties: _DeferImmediate$debugProps);
+const _DeferImmediate$debugInfo = ngx.ClassDebugInfo(className: 'DeferImmediate', filePath: 'test/testing/components.dart', lineNumber: 215, properties: _DeferImmediate$debugProps);
 List<ngx.DebugProperty> _DeferImmediate$debugProps() {
   return [
   ];
@@ -1350,7 +1350,7 @@ const DeferWhenNgDef = ngx.ComponentDef<DeferWhen>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferWhen$debugInfo : null,
 );
-const _DeferWhen$debugInfo = ngx.ClassDebugInfo(className: 'DeferWhen', filePath: 'test/testing/components.dart', lineNumber: 218, properties: _DeferWhen$debugProps);
+const _DeferWhen$debugInfo = ngx.ClassDebugInfo(className: 'DeferWhen', filePath: 'test/testing/components.dart', lineNumber: 223, properties: _DeferWhen$debugProps);
 List<ngx.DebugProperty> _DeferWhen$debugProps() {
   return [
     ngx.DebugProperty('shouldLoad', (o) => (o as DeferWhen).shouldLoad, write: (o, v) { (o as DeferWhen).shouldLoad = ngx.typedValue(v); }),
@@ -1409,7 +1409,7 @@ const DeferUnstableNgDef = ngx.ComponentDef<DeferUnstable>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferUnstable$debugInfo : null,
 );
-const _DeferUnstable$debugInfo = ngx.ClassDebugInfo(className: 'DeferUnstable', filePath: 'test/testing/components.dart', lineNumber: 227, properties: _DeferUnstable$debugProps);
+const _DeferUnstable$debugInfo = ngx.ClassDebugInfo(className: 'DeferUnstable', filePath: 'test/testing/components.dart', lineNumber: 233, properties: _DeferUnstable$debugProps);
 List<ngx.DebugProperty> _DeferUnstable$debugProps() {
   return [
   ];
@@ -1487,7 +1487,7 @@ const DeferWithLocalRefsNgDef = ngx.ComponentDef<DeferWithLocalRefs>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferWithLocalRefs$debugInfo : null,
 );
-const _DeferWithLocalRefs$debugInfo = ngx.ClassDebugInfo(className: 'DeferWithLocalRefs', filePath: 'test/testing/components.dart', lineNumber: 239, properties: _DeferWithLocalRefs$debugProps);
+const _DeferWithLocalRefs$debugInfo = ngx.ClassDebugInfo(className: 'DeferWithLocalRefs', filePath: 'test/testing/components.dart', lineNumber: 246, properties: _DeferWithLocalRefs$debugProps);
 List<ngx.DebugProperty> _DeferWithLocalRefs$debugProps() {
   return [
   ];
@@ -1560,7 +1560,7 @@ const DeferPlaceholderNgDef = ngx.ComponentDef<DeferPlaceholder>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferPlaceholder$debugInfo : null,
 );
-const _DeferPlaceholder$debugInfo = ngx.ClassDebugInfo(className: 'DeferPlaceholder', filePath: 'test/testing/components.dart', lineNumber: 247, properties: _DeferPlaceholder$debugProps);
+const _DeferPlaceholder$debugInfo = ngx.ClassDebugInfo(className: 'DeferPlaceholder', filePath: 'test/testing/components.dart', lineNumber: 255, properties: _DeferPlaceholder$debugProps);
 List<ngx.DebugProperty> _DeferPlaceholder$debugProps() {
   return [
   ];
@@ -1634,7 +1634,7 @@ const DeferLoadingNgDef = ngx.ComponentDef<DeferLoading>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferLoading$debugInfo : null,
 );
-const _DeferLoading$debugInfo = ngx.ClassDebugInfo(className: 'DeferLoading', filePath: 'test/testing/components.dart', lineNumber: 255, properties: _DeferLoading$debugProps);
+const _DeferLoading$debugInfo = ngx.ClassDebugInfo(className: 'DeferLoading', filePath: 'test/testing/components.dart', lineNumber: 264, properties: _DeferLoading$debugProps);
 List<ngx.DebugProperty> _DeferLoading$debugProps() {
   return [
   ];
@@ -1707,7 +1707,7 @@ const DeferErrorNgDef = ngx.ComponentDef<DeferError>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferError$debugInfo : null,
 );
-const _DeferError$debugInfo = ngx.ClassDebugInfo(className: 'DeferError', filePath: 'test/testing/components.dart', lineNumber: 263, properties: _DeferError$debugProps);
+const _DeferError$debugInfo = ngx.ClassDebugInfo(className: 'DeferError', filePath: 'test/testing/components.dart', lineNumber: 273, properties: _DeferError$debugProps);
 List<ngx.DebugProperty> _DeferError$debugProps() {
   return [
   ];
@@ -1787,7 +1787,7 @@ const DeferTimingNgDef = ngx.ComponentDef<DeferTiming>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferTiming$debugInfo : null,
 );
-const _DeferTiming$debugInfo = ngx.ClassDebugInfo(className: 'DeferTiming', filePath: 'test/testing/components.dart', lineNumber: 270, properties: _DeferTiming$debugProps);
+const _DeferTiming$debugInfo = ngx.ClassDebugInfo(className: 'DeferTiming', filePath: 'test/testing/components.dart', lineNumber: 281, properties: _DeferTiming$debugProps);
 List<ngx.DebugProperty> _DeferTiming$debugProps() {
   return [
   ];
@@ -1845,7 +1845,7 @@ const DeferredWithDeferNgDef = ngx.ComponentDef<DeferredWithDefer>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferredWithDefer$debugInfo : null,
 );
-const _DeferredWithDefer$debugInfo = ngx.ClassDebugInfo(className: 'DeferredWithDefer', filePath: 'test/testing/components.dart', lineNumber: 277, properties: _DeferredWithDefer$debugProps);
+const _DeferredWithDefer$debugInfo = ngx.ClassDebugInfo(className: 'DeferredWithDefer', filePath: 'test/testing/components.dart', lineNumber: 289, properties: _DeferredWithDefer$debugProps);
 List<ngx.DebugProperty> _DeferredWithDefer$debugProps() {
   return [
   ];
@@ -1903,7 +1903,7 @@ const NestedDeferNgDef = ngx.ComponentDef<NestedDefer>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedDefer$debugInfo : null,
 );
-const _NestedDefer$debugInfo = ngx.ClassDebugInfo(className: 'NestedDefer', filePath: 'test/testing/components.dart', lineNumber: 284, properties: _NestedDefer$debugProps);
+const _NestedDefer$debugInfo = ngx.ClassDebugInfo(className: 'NestedDefer', filePath: 'test/testing/components.dart', lineNumber: 297, properties: _NestedDefer$debugProps);
 List<ngx.DebugProperty> _NestedDefer$debugProps() {
   return [
   ];
@@ -1956,7 +1956,7 @@ const DeferWithViewContainerRefNgDef = ngx.ComponentDef<DeferWithViewContainerRe
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferWithViewContainerRef$debugInfo : null,
 );
-const _DeferWithViewContainerRef$debugInfo = ngx.ClassDebugInfo(className: 'DeferWithViewContainerRef', filePath: 'test/testing/components.dart', lineNumber: 287, properties: _DeferWithViewContainerRef$debugProps);
+const _DeferWithViewContainerRef$debugInfo = ngx.ClassDebugInfo(className: 'DeferWithViewContainerRef', filePath: 'test/testing/components.dart', lineNumber: 300, properties: _DeferWithViewContainerRef$debugProps);
 List<ngx.DebugProperty> _DeferWithViewContainerRef$debugProps() {
   return [
     ngx.DebugProperty('viewContainerRef', (o) => (o as DeferWithViewContainerRef).viewContainerRef),
@@ -2037,7 +2037,7 @@ const DeferTimerNgDef = ngx.ComponentDef<DeferTimer>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferTimer$debugInfo : null,
 );
-const _DeferTimer$debugInfo = ngx.ClassDebugInfo(className: 'DeferTimer', filePath: 'test/testing/components.dart', lineNumber: 297, properties: _DeferTimer$debugProps);
+const _DeferTimer$debugInfo = ngx.ClassDebugInfo(className: 'DeferTimer', filePath: 'test/testing/components.dart', lineNumber: 311, properties: _DeferTimer$debugProps);
 List<ngx.DebugProperty> _DeferTimer$debugProps() {
   return [
   ];
@@ -2089,7 +2089,7 @@ const EventCmpNgDef = ngx.ComponentDef<EventCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EventCmp$debugInfo : null,
 );
-const _EventCmp$debugInfo = ngx.ClassDebugInfo(className: 'EventCmp', filePath: 'test/testing/components.dart', lineNumber: 309, properties: _EventCmp$debugProps);
+const _EventCmp$debugInfo = ngx.ClassDebugInfo(className: 'EventCmp', filePath: 'test/testing/components.dart', lineNumber: 324, properties: _EventCmp$debugProps);
 List<ngx.DebugProperty> _EventCmp$debugProps() {
   return [
     ngx.DebugProperty('clicks', (o) => (o as EventCmp).clicks, write: (o, v) { (o as EventCmp).clicks = ngx.typedValue(v); }),
@@ -2191,7 +2191,7 @@ const DebugCmpNgDef = ngx.ComponentDef<DebugCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DebugCmp$debugInfo : null,
 );
-const _DebugCmp$debugInfo = ngx.ClassDebugInfo(className: 'DebugCmp', filePath: 'test/testing/components.dart', lineNumber: 326, properties: _DebugCmp$debugProps);
+const _DebugCmp$debugInfo = ngx.ClassDebugInfo(className: 'DebugCmp', filePath: 'test/testing/components.dart', lineNumber: 342, properties: _DebugCmp$debugProps);
 List<ngx.DebugProperty> _DebugCmp$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as DebugCmp).items),
@@ -2235,7 +2235,7 @@ const TimerCmpNgDef = ngx.ComponentDef<TimerCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TimerCmp$debugInfo : null,
 );
-const _TimerCmp$debugInfo = ngx.ClassDebugInfo(className: 'TimerCmp', filePath: 'test/testing/components.dart', lineNumber: 331, properties: _TimerCmp$debugProps);
+const _TimerCmp$debugInfo = ngx.ClassDebugInfo(className: 'TimerCmp', filePath: 'test/testing/components.dart', lineNumber: 347, properties: _TimerCmp$debugProps);
 List<ngx.DebugProperty> _TimerCmp$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as TimerCmp).text, write: (o, v) { (o as TimerCmp).text = ngx.typedValue(v); }),
@@ -2279,7 +2279,7 @@ const HttpCmpNgDef = ngx.ComponentDef<HttpCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HttpCmp$debugInfo : null,
 );
-const _HttpCmp$debugInfo = ngx.ClassDebugInfo(className: 'HttpCmp', filePath: 'test/testing/components.dart', lineNumber: 345, properties: _HttpCmp$debugProps);
+const _HttpCmp$debugInfo = ngx.ClassDebugInfo(className: 'HttpCmp', filePath: 'test/testing/components.dart', lineNumber: 361, properties: _HttpCmp$debugProps);
 List<ngx.DebugProperty> _HttpCmp$debugProps() {
   return [
     ngx.DebugProperty('user', (o) => (o as HttpCmp).user),
@@ -2302,7 +2302,7 @@ void _NamedDir$setInput(NamedDir instance, String name, Object? value) {
       instance.name.applyValue(ngx.typedValue(value));
   }
 }
-const _NamedDir$debugInfo = ngx.ClassDebugInfo(className: 'NamedDir', filePath: 'test/testing/components.dart', lineNumber: 357, properties: _NamedDir$debugProps);
+const _NamedDir$debugInfo = ngx.ClassDebugInfo(className: 'NamedDir', filePath: 'test/testing/components.dart', lineNumber: 373, properties: _NamedDir$debugProps);
 List<ngx.DebugProperty> _NamedDir$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as NamedDir).name),
@@ -2456,7 +2456,7 @@ const ReferencesCmpNgDef = ngx.ComponentDef<ReferencesCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReferencesCmp$debugInfo : null,
 );
-const _ReferencesCmp$debugInfo = ngx.ClassDebugInfo(className: 'ReferencesCmp', filePath: 'test/testing/components.dart', lineNumber: 373, properties: _ReferencesCmp$debugProps);
+const _ReferencesCmp$debugInfo = ngx.ClassDebugInfo(className: 'ReferencesCmp', filePath: 'test/testing/components.dart', lineNumber: 390, properties: _ReferencesCmp$debugProps);
 List<ngx.DebugProperty> _ReferencesCmp$debugProps() {
   return [
     ngx.DebugProperty('context', (o) => (o as ReferencesCmp).context),
@@ -2487,7 +2487,7 @@ const SimpleChildCmpNgDef = ngx.ComponentDef<SimpleChildCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SimpleChildCmp$debugInfo : null,
 );
-const _SimpleChildCmp$debugInfo = ngx.ClassDebugInfo(className: 'SimpleChildCmp', filePath: 'test/testing/components.dart', lineNumber: 378, properties: _SimpleChildCmp$debugProps);
+const _SimpleChildCmp$debugInfo = ngx.ClassDebugInfo(className: 'SimpleChildCmp', filePath: 'test/testing/components.dart', lineNumber: 395, properties: _SimpleChildCmp$debugProps);
 List<ngx.DebugProperty> _SimpleChildCmp$debugProps() {
   return [
   ];

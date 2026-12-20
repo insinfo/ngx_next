@@ -37,6 +37,7 @@ const DynamicComponentNgDef = ngx.ComponentDef<DynamicComponent>(
   template: _DynamicComponentView.new,
   id: 'c2867672189',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DynamicComponent$debugInfo : null,
 );
@@ -95,6 +96,7 @@ const ViewRefAppNgDef = ngx.ComponentDef<ViewRefApp>(
   template: _ViewRefAppView.new,
   id: 'c3509898556',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ViewRefApp$debugInfo : null,
 );
@@ -146,6 +148,7 @@ const CompNgDef = ngx.ComponentDef<Comp>(
   template: _CompView.new,
   id: 'c3380745543',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Comp$debugInfo : null,
 );
@@ -180,6 +183,7 @@ const CompAppNgDef = ngx.ComponentDef<CompApp>(
   template: _CompAppView.new,
   id: 'c4087822023',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompApp$debugInfo : null,
 );
@@ -245,6 +249,7 @@ const RepeatedAppNgDef = ngx.ComponentDef<RepeatedApp>(
   template: _RepeatedAppView.new,
   id: 'c785343050',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RepeatedApp$debugInfo : null,
 );

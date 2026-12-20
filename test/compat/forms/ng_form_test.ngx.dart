@@ -266,7 +266,7 @@ const NgFormTestNgDef = ngx.ComponentDef<NgFormTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgFormTest$debugInfo : null,
 );
-const _NgFormTest$debugInfo = ngx.ClassDebugInfo(className: 'NgFormTest', filePath: 'test/compat/forms/ng_form_test.dart', lineNumber: 162, properties: _NgFormTest$debugProps);
+const _NgFormTest$debugInfo = ngx.ClassDebugInfo(className: 'NgFormTest', filePath: 'test/compat/forms/ng_form_test.dart', lineNumber: 163, properties: _NgFormTest$debugProps);
 List<ngx.DebugProperty> _NgFormTest$debugProps() {
   return [
     ngx.DebugProperty('changeDetectorRef', (o) => (o as NgFormTest).changeDetectorRef),
@@ -404,7 +404,7 @@ const OnPushControlTestNgDef = ngx.ComponentDef<OnPushControlTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnPushControlTest$debugInfo : null,
 );
-const _OnPushControlTest$debugInfo = ngx.ClassDebugInfo(className: 'OnPushControlTest', filePath: 'test/compat/forms/ng_form_test.dart', lineNumber: 195, properties: _OnPushControlTest$debugProps);
+const _OnPushControlTest$debugInfo = ngx.ClassDebugInfo(className: 'OnPushControlTest', filePath: 'test/compat/forms/ng_form_test.dart', lineNumber: 196, properties: _OnPushControlTest$debugProps);
 List<ngx.DebugProperty> _OnPushControlTest$debugProps() {
   return [
     ngx.DebugProperty('requiresName', (o) => (o as OnPushControlTest).requiresName, write: (o, v) { (o as OnPushControlTest).requiresName = ngx.typedValue(v); }, isGetter: true),
@@ -550,7 +550,7 @@ const OnPushControlGroupTestNgDef = ngx.ComponentDef<OnPushControlGroupTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnPushControlGroupTest$debugInfo : null,
 );
-const _OnPushControlGroupTest$debugInfo = ngx.ClassDebugInfo(className: 'OnPushControlGroupTest', filePath: 'test/compat/forms/ng_form_test.dart', lineNumber: 231, properties: _OnPushControlGroupTest$debugProps);
+const _OnPushControlGroupTest$debugInfo = ngx.ClassDebugInfo(className: 'OnPushControlGroupTest', filePath: 'test/compat/forms/ng_form_test.dart', lineNumber: 232, properties: _OnPushControlGroupTest$debugProps);
 List<ngx.DebugProperty> _OnPushControlGroupTest$debugProps() {
   return [
     ngx.DebugProperty('requiresGroup', (o) => (o as OnPushControlGroupTest).requiresGroup, write: (o, v) { (o as OnPushControlGroupTest).requiresGroup = ngx.typedValue(v); }, isGetter: true),

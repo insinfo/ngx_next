@@ -72,7 +72,7 @@ class SuperDirective extends Hooks {
   late QueryList<ChildDir> customDirs;
 }
 
-@Component(selector: 'super-comp', template: '<p>super</p>')
+@Component(selector: 'super-comp', changeDetection: ChangeDetectionStrategy.eager, template: '<p>super</p>')
 class SuperComponent extends Hooks {
   @Input()
   String foo = '';
@@ -159,7 +159,7 @@ class DirOfBareOfDirective extends BareOfDirective {
   }
 }
 
-@Component(selector: 'of-bare', template: '<ul><ng-content></ng-content></ul>')
+@Component(selector: 'of-bare', changeDetection: ChangeDetectionStrategy.eager, template: '<ul><ng-content></ng-content></ul>')
 class CompOfBare extends BareSuper {
   @override
   @Input()
@@ -173,7 +173,7 @@ class CompOfBare extends BareSuper {
   }
 }
 
-@Component(selector: 'of-directive', template: '<ul><ng-content></ng-content></ul>')
+@Component(selector: 'of-directive', changeDetection: ChangeDetectionStrategy.eager, template: '<ul><ng-content></ng-content></ul>')
 class CompOfDirective extends SuperDirective {
   @override
   @Input()
@@ -187,7 +187,7 @@ class CompOfDirective extends SuperDirective {
   }
 }
 
-@Component(selector: 'of-bare-of-directive', template: '<ul><ng-content></ng-content></ul>')
+@Component(selector: 'of-bare-of-directive', changeDetection: ChangeDetectionStrategy.eager, template: '<ul><ng-content></ng-content></ul>')
 class CompOfBareOfDirective extends BareOfDirective {
   @override
   @Input()
@@ -202,7 +202,7 @@ class CompOfBareOfDirective extends BareOfDirective {
   }
 }
 
-@Component(selector: 'of-component', template: '<ul><ng-content></ng-content></ul>')
+@Component(selector: 'of-component', changeDetection: ChangeDetectionStrategy.eager, template: '<ul><ng-content></ng-content></ul>')
 class CompOfComponent extends SuperComponent {
   @override
   @Input()
@@ -216,7 +216,7 @@ class CompOfComponent extends SuperComponent {
   }
 }
 
-@Component(selector: 'of-bare-of-component', template: '<ul><ng-content></ng-content></ul>')
+@Component(selector: 'of-bare-of-component', changeDetection: ChangeDetectionStrategy.eager, template: '<ul><ng-content></ng-content></ul>')
 class CompOfBareOfComponent extends BareOfComponent {
   @override
   @Input()
@@ -241,7 +241,7 @@ abstract class Shows {
 @Component(template: r'''
 <p ofBare *ngIf="showing()" [foo]="'a'" [baz]="'c'" [qux]="'d'" superTitle="test1" (fooChange)="foo = $event"
   ><i childDir></i><i childDir></i></p>
-''', imports: [NgIf, ChildDir, DirOfBare])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, DirOfBare])
 class ShowsDirOfBare extends Shows {
   @ViewChild(DirOfBare)
   DirOfBare? sub;
@@ -250,7 +250,7 @@ class ShowsDirOfBare extends Shows {
 @Component(template: r'''
 <p ofDirective *ngIf="showing()" [foo]="'a'" [baz]="'c'" [qux]="'d'" superTitle="test1" (fooChange)="foo = $event"
   ><i childDir></i><i childDir></i></p>
-''', imports: [NgIf, ChildDir, DirOfDirective])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, DirOfDirective])
 class ShowsDirOfDirective extends Shows {
   @ViewChild(DirOfDirective)
   DirOfDirective? sub;
@@ -260,7 +260,7 @@ class ShowsDirOfDirective extends Shows {
 <p ofBareOfDirective *ngIf="showing()" [foo]="'a'" [bar]="'b'" [baz]="'c'" [qux]="'d'" superTitle="test1"
     superAccessKey="test2" (fooChange)="foo = $event" (barChange)="bar = $event"
   ><i childDir></i><i childDir></i></p>
-''', imports: [NgIf, ChildDir, DirOfBareOfDirective])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, DirOfBareOfDirective])
 class ShowsDirOfBareOfDirective extends Shows {
   @ViewChild(DirOfBareOfDirective)
   DirOfBareOfDirective? sub;
@@ -269,7 +269,7 @@ class ShowsDirOfBareOfDirective extends Shows {
 @Component(template: r'''
 <of-bare *ngIf="showing()" [foo]="'a'" [baz]="'c'" [qux]="'d'" superTitle="test1" (fooChange)="foo = $event"
   ><i childDir></i><i childDir></i></of-bare>
-''', imports: [NgIf, ChildDir, CompOfBare])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, CompOfBare])
 class ShowsCompOfBare extends Shows {
   @ViewChild(CompOfBare)
   CompOfBare? sub;
@@ -278,7 +278,7 @@ class ShowsCompOfBare extends Shows {
 @Component(template: r'''
 <of-directive *ngIf="showing()" [foo]="'a'" [baz]="'c'" [qux]="'d'" superTitle="test1" (fooChange)="foo = $event"
   ><i childDir></i><i childDir></i></of-directive>
-''', imports: [NgIf, ChildDir, CompOfDirective])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, CompOfDirective])
 class ShowsCompOfDirective extends Shows {
   @ViewChild(CompOfDirective)
   CompOfDirective? sub;
@@ -288,7 +288,7 @@ class ShowsCompOfDirective extends Shows {
 <of-bare-of-directive *ngIf="showing()" [foo]="'a'" [bar]="'b'" [baz]="'c'" [qux]="'d'" superTitle="test1"
     superAccessKey="test2" (fooChange)="foo = $event" (barChange)="bar = $event"
   ><i childDir></i><i childDir></i></of-bare-of-directive>
-''', imports: [NgIf, ChildDir, CompOfBareOfDirective])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, CompOfBareOfDirective])
 class ShowsCompOfBareOfDirective extends Shows {
   @ViewChild(CompOfBareOfDirective)
   CompOfBareOfDirective? sub;
@@ -297,7 +297,7 @@ class ShowsCompOfBareOfDirective extends Shows {
 @Component(template: r'''
 <of-component *ngIf="showing()" [foo]="'a'" [baz]="'c'" [qux]="'d'" superTitle="test1" (fooChange)="foo = $event"
   ><i childDir></i><i childDir></i></of-component>
-''', imports: [NgIf, ChildDir, CompOfComponent])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, CompOfComponent])
 class ShowsCompOfComponent extends Shows {
   @ViewChild(CompOfComponent)
   CompOfComponent? sub;
@@ -307,7 +307,7 @@ class ShowsCompOfComponent extends Shows {
 <of-bare-of-component *ngIf="showing()" [foo]="'a'" [bar]="'b'" [baz]="'c'" [qux]="'d'" superTitle="test1"
     superAccessKey="test2" (fooChange)="foo = $event" (barChange)="bar = $event"
   ><i childDir></i><i childDir></i></of-bare-of-component>
-''', imports: [NgIf, ChildDir, CompOfBareOfComponent])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildDir, CompOfBareOfComponent])
 class ShowsCompOfBareOfComponent extends Shows {
   @ViewChild(CompOfBareOfComponent)
   CompOfBareOfComponent? sub;
@@ -320,7 +320,7 @@ class BareWithViewQuery {
   late QueryList<ChildDir> customDirs;
 }
 
-@Component(selector: 'super-view-query', template: '<p>super</p>')
+@Component(selector: 'super-view-query', changeDetection: ChangeDetectionStrategy.eager, template: '<p>super</p>')
 class CompWithViewQuery {
   @ViewChildren(ChildDir)
   late QueryList<ChildDir> customDirs;
@@ -329,19 +329,19 @@ class CompWithViewQuery {
 class BareOfViewQuery extends CompWithViewQuery {}
 
 @Component(
-    template: '<ul><li childDir *ngFor="let item of items">{{ item }}</li></ul>', imports: [NgFor, ChildDir])
+    template: '<ul><li childDir *ngFor="let item of items">{{ item }}</li></ul>', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor, ChildDir])
 class ViewQueryOfBare extends BareWithViewQuery {
   final List<int> items = [1, 2, 3, 4, 5];
 }
 
 @Component(
-    template: '<ul><li childDir *ngFor="let item of items">{{ item }}</li></ul>', imports: [NgFor, ChildDir])
+    template: '<ul><li childDir *ngFor="let item of items">{{ item }}</li></ul>', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor, ChildDir])
 class ViewQueryOfComponent extends CompWithViewQuery {
   final List<int> items = [1, 2, 3, 4, 5];
 }
 
 @Component(
-    template: '<ul><li childDir *ngFor="let item of items">{{ item }}</li></ul>', imports: [NgFor, ChildDir])
+    template: '<ul><li childDir *ngFor="let item of items">{{ item }}</li></ul>', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor, ChildDir])
 class ViewQueryOfBareOfComponent extends BareOfViewQuery {
   final List<int> items = [1, 2, 3, 4, 5];
 }
@@ -386,7 +386,7 @@ class Sub2 extends SuperStyles {
   }
 }
 
-@Component(template: '<div subDir1 subDir2></div>', imports: [Sub1, Sub2])
+@Component(template: '<div subDir1 subDir2></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [Sub1, Sub2])
 class TwoSubclasses {}
 
 // ----- ngOnChanges ---------------------------------------------------------
@@ -403,7 +403,7 @@ abstract class UndecoratedChanges extends ChangesBase implements OnChanges {
   void ngOnChanges(Map<String, SimpleChange> changes) => this.changes++;
 }
 
-@Component(selector: 'changes-comp', template: '')
+@Component(selector: 'changes-comp', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class ChangesComp extends UndecoratedChanges {
   @override
   @Input()
@@ -424,6 +424,7 @@ class ChangesSubDir extends ChangesSuperDir {}
 
 @Component(
     template: '<changes-comp [input]="value"></changes-comp><p changesSub [someInput]="value"></p>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ChangesComp, ChangesSubDir])
 class ChangesApp {
   @ViewChild(ChangesComp)
@@ -453,6 +454,7 @@ class InheritedInput extends TransformBase {}
 
 @Component(
     template: '<p redeclared someInput="newValue"></p><p inherited publicName="newValue"></p>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [RedeclaredInput, InheritedInput])
 class TransformApp {
   @ViewChild(RedeclaredInput)
@@ -463,13 +465,13 @@ class TransformApp {
 
 // ----- listeners -----------------------------------------------------------
 
-@Component(selector: 'app-base', template: 'base')
+@Component(selector: 'app-base', changeDetection: ChangeDetectionStrategy.eager, template: 'base')
 class BaseListener {
   @HostListener('click')
   void clicked() => log.add('Base.clicked');
 }
 
-@Component(selector: 'app-child', template: 'child')
+@Component(selector: 'app-child', changeDetection: ChangeDetectionStrategy.eager, template: 'child')
 class ChildListener extends BaseListener {
   @HostListener('focus')
   void focused() {}
@@ -477,7 +479,7 @@ class ChildListener extends BaseListener {
   void clicked() => log.add('Child.clicked');
 }
 
-@Component(selector: 'app-grand-child', template: 'grand-child')
+@Component(selector: 'app-grand-child', changeDetection: ChangeDetectionStrategy.eager, template: 'grand-child')
 class GrandChildListener extends ChildListener {
   @HostListener('blur')
   void blurred() {}
@@ -487,6 +489,7 @@ class GrandChildListener extends ChildListener {
 
 @Component(
     template: '<app-base></app-base><app-child></app-child><app-grand-child></app-grand-child>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [BaseListener, ChildListener, GrandChildListener])
 class ListenersApp {}
 
@@ -495,7 +498,7 @@ class ListenersApp {}
 @Component(selector: 'super-animated', template: '...', host: {
   '[@animation1]': 'colorExp',
   '[@animation2]': 'opacityExp'
-}, animations: [
+}, changeDetection: ChangeDetectionStrategy.eager, animations: [
   trigger('animation1', [
     state('color', style({'color': 'red'}))
   ]),
@@ -516,7 +519,7 @@ class IntermediateAnimated extends SuperAnimated {
 @Component(selector: 'composed-animations', template: '<div>my-comp</div>', host: {
   '[@animation1]': 'colorExp',
   '[@animation3]': 'bgExp'
-}, animations: [
+}, changeDetection: ChangeDetectionStrategy.eager, animations: [
   trigger('animation1', [
     state('color', style({'color': 'blue'}))
   ]),
@@ -528,7 +531,7 @@ class ComposedAnimations extends IntermediateAnimated {
   String bgExp = 'bg';
 }
 
-@Component(selector: 'only-triggers', template: '...', animations: [
+@Component(selector: 'only-triggers', template: '...', changeDetection: ChangeDetectionStrategy.eager, animations: [
   trigger('animation1', [
     state('color', style({'color': 'red'}))
   ])
@@ -541,13 +544,14 @@ abstract class AbstractAnimated extends OnlyTriggers {
   String bar = '';
 }
 
-@Component(selector: 'inherited-animations', template: '<div>my-comp</div>', host: {'[@animation1]': 'colorExp'})
+@Component(selector: 'inherited-animations', template: '<div>my-comp</div>', changeDetection: ChangeDetectionStrategy.eager, host: {'[@animation1]': 'colorExp'})
 class InheritedAnimations extends AbstractAnimated {
   String colorExp = 'color';
 }
 
 @Component(
     template: '<composed-animations></composed-animations><inherited-animations></inherited-animations>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ComposedAnimations, InheritedAnimations])
 class AnimationsApp {}
 

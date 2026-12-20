@@ -820,8 +820,12 @@ const Set<String> _lifecycleInterfaces = {
 /// resolving them through the library's imports to `package:ngx_next`
 /// (so a user class named `Component` is not mistaken for ours).
 class MetadataExtractor {
-  MetadataExtractor(this.program);
+  MetadataExtractor(this.program, {this.eagerByDefault = false});
   final Program program;
+
+  /// Whether a component without `changeDetection` is eager instead of OnPush
+  /// (the `defaultChangeDetection` option of ngx.json).
+  final bool eagerByDefault;
 
   static const String _frameworkPackage = 'ngx_next';
 
@@ -1505,8 +1509,12 @@ class MetadataExtractor {
       m.animationsSource = _exported(lib, animations, meta, c.name, 'animations');
       _animationTriggers(lib, animations, m);
     }
+    // As in Angular 22, a component without `changeDetection` is OnPush
+    // (`ChangeDetectionStrategy.eager` keeps the former default), unless
+    // ngx.json says otherwise; those of the AngularDart dialect are checked
+    // always, as in ngdart.
     final cd = args?.named['changeDetection'];
-    if (cd != null) m.onPush = _src(lib, cd).endsWith('onPush');
+    m.onPush = cd == null ? !m.isCompat && !eagerByDefault : _src(lib, cd).endsWith('onPush');
     final enc = args?.named['encapsulation'];
     if (enc != null) {
       final s = _src(lib, enc);

@@ -99,6 +99,7 @@ const ForItemsNgDef = ngx.ComponentDef<ForItems>(
   template: _ForItemsView.new,
   id: 'c461457152',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForItems$debugInfo : null,
 );
@@ -194,6 +195,7 @@ const ForIndexNgDef = ngx.ComponentDef<ForIndex>(
   template: _ForIndexView.new,
   id: 'c458055849',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForIndex$debugInfo : null,
 );
@@ -269,6 +271,7 @@ const ForAnyNgDef = ngx.ComponentDef<ForAny>(
   template: _ForAnyView.new,
   id: 'c2440869058',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForAny$debugInfo : null,
 );
@@ -411,6 +414,7 @@ const ForHookNgDef = ngx.ComponentDef<ForHook>(
   template: _ForHookView.new,
   id: 'c1898907986',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForHook$debugInfo : null,
 );
@@ -631,6 +635,7 @@ const ForTrackNgDef = ngx.ComponentDef<ForTrack>(
   template: _ForTrackView.new,
   id: 'c2930136784',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForTrack$debugInfo : null,
 );
@@ -712,6 +717,7 @@ const ForIdentityNgDef = ngx.ComponentDef<ForIdentity>(
   template: _ForIdentityView.new,
   id: 'c2615850494',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForIdentity$debugInfo : null,
 );
@@ -787,6 +793,7 @@ const ForCheapNgDef = ngx.ComponentDef<ForCheap>(
   template: _ForCheapView.new,
   id: 'c1242991187',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForCheap$debugInfo : null,
 );
@@ -865,6 +872,7 @@ const ForIdNgDef = ngx.ComponentDef<ForId>(
   template: _ForIdView.new,
   id: 'c230089821',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForId$debugInfo : null,
 );
@@ -940,6 +948,7 @@ const ForStringsNgDef = ngx.ComponentDef<ForStrings>(
   template: _ForStringsView.new,
   id: 'c4110269193',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForStrings$debugInfo : null,
 );
@@ -1055,6 +1064,7 @@ const ForReactiveNgDef = ngx.ComponentDef<ForReactive>(
   template: _ForReactiveView.new,
   id: 'c2213016530',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForReactive$debugInfo : null,
 );
@@ -1139,6 +1149,7 @@ const IfElseNgDef = ngx.ComponentDef<IfElse>(
   template: _IfElseView.new,
   id: 'c2042277942',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IfElse$debugInfo : null,
 );
@@ -1321,6 +1332,7 @@ const IfNestedNgDef = ngx.ComponentDef<IfNested>(
   template: _IfNestedView.new,
   id: 'c1849220829',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IfNested$debugInfo : null,
 );
@@ -1511,6 +1523,7 @@ const IfPipesNgDef = ngx.ComponentDef<IfPipes>(
   template: _IfPipesView.new,
   id: 'c611212821',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IfPipes$debugInfo : null,
 );
@@ -1943,6 +1956,7 @@ const SwitchesNgDef = ngx.ComponentDef<Switches>(
   template: _SwitchesView.new,
   id: 'c3923210891',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Switches$debugInfo : null,
 );
@@ -1980,6 +1994,7 @@ const SlotsNgDef = ngx.ComponentDef<Slots>(
   id: 'c969765996',
   ngContentSelectors: ['*', '[foo]', 'svg'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slots$debugInfo : null,
 );
@@ -2944,6 +2959,7 @@ const ForSlotsNgDef = ngx.ComponentDef<ForSlots>(
   template: _ForSlotsView.new,
   id: 'c2436872022',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForSlots$debugInfo : null,
 );
@@ -3408,6 +3424,7 @@ const IfSlotsNgDef = ngx.ComponentDef<IfSlots>(
   template: _IfSlotsView.new,
   id: 'c742389790',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IfSlots$debugInfo : null,
 );
@@ -3591,6 +3608,7 @@ const WhitespaceSlotsNgDef = ngx.ComponentDef<WhitespaceSlots>(
   template: _WhitespaceSlotsView.new,
   id: 'c2092827780',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WhitespaceSlots$debugInfo : null,
 );
@@ -3684,6 +3702,7 @@ const ToggledSlotsNgDef = ngx.ComponentDef<ToggledSlots>(
   id: 'c2062601368',
   ngContentSelectors: ['*', '[foo]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ToggledSlots$debugInfo : null,
 );
@@ -3724,6 +3743,7 @@ const ReSlotsNgDef = ngx.ComponentDef<ReSlots>(
   id: 'c2659636717',
   ngContentSelectors: ['*', '[foo]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReSlots$debugInfo : null,
 );
@@ -3927,6 +3947,7 @@ const ToggledBranchesNgDef = ngx.ComponentDef<ToggledBranches>(
   template: _ToggledBranchesView.new,
   id: 'c733581924',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ToggledBranches$debugInfo : null,
 );
@@ -4063,6 +4084,7 @@ const BoundarySlotsNgDef = ngx.ComponentDef<BoundarySlots>(
   template: _BoundarySlotsView.new,
   id: 'c2807485391',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundarySlots$debugInfo : null,
 );

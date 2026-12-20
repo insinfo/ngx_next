@@ -57,6 +57,7 @@ const InDivNgDef = ngx.ComponentDef<InDiv>(
   id: 'c2364111431',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InDiv$debugInfo : null,
 );
@@ -88,6 +89,7 @@ const AtRootNgDef = ngx.ComponentDef<AtRoot>(
   id: 'c480001233',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AtRoot$debugInfo : null,
 );
@@ -124,6 +126,7 @@ const ReProjectNgDef = ngx.ComponentDef<ReProject>(
   id: 'c2532276747',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReProject$debugInfo : null,
 );
@@ -157,6 +160,7 @@ const BeforeAfterNgDef = ngx.ComponentDef<BeforeAfter>(
   id: 'c2586857152',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BeforeAfter$debugInfo : null,
 );
@@ -217,6 +221,7 @@ const InstancesNgDef = ngx.ComponentDef<Instances>(
   id: 'c444790010',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Instances$debugInfo : null,
 );
@@ -251,6 +256,7 @@ const LastWinsNgDef = ngx.ComponentDef<LastWins>(
   id: 'c1898967372',
   ngContentSelectors: ['*', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LastWins$debugInfo : null,
 );
@@ -348,6 +354,7 @@ const ForSlotsNgDef = ngx.ComponentDef<ForSlots>(
   id: 'c665245198',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForSlots$debugInfo : null,
 );
@@ -430,6 +437,7 @@ const InViewNgDef = ngx.ComponentDef<InView>(
   inputs: {'show': 'show'},
   setInput: _InView$setInput,
   readInput: _InView$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InView$debugInfo : null,
 );
@@ -520,6 +528,7 @@ const InViewContainerNgDef = ngx.ComponentDef<InViewContainer>(
   inputs: {'show': 'show'},
   setInput: _InViewContainer$setInput,
   readInput: _InViewContainer$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InViewContainer$debugInfo : null,
 );
@@ -585,6 +594,7 @@ const ReInViewNgDef = ngx.ComponentDef<ReInView>(
   inputs: {'show': 'show'},
   setInput: _ReInView$setInput,
   readInput: _ReInView$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReInView$debugInfo : null,
 );
@@ -676,6 +686,7 @@ const SelectViewNgDef = ngx.ComponentDef<SelectView>(
   inputs: {'show': 'show'},
   setInput: _SelectView$setInput,
   readInput: _SelectView$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SelectView$debugInfo : null,
 );
@@ -739,6 +750,7 @@ const TemplateOnlyNgDef = ngx.ComponentDef<TemplateOnly>(
   id: 'c3752337428',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TemplateOnly$debugInfo : null,
 );
@@ -864,6 +876,7 @@ const BasicNgDef = ngx.ComponentDef<Basic>(
   template: _BasicView.new,
   id: 'c969035376',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Basic$debugInfo : null,
 );
@@ -1011,6 +1024,7 @@ const ToggledNgDef = ngx.ComponentDef<Toggled>(
   template: _ToggledView.new,
   id: 'c459163473',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Toggled$debugInfo : null,
 );
@@ -1200,6 +1214,7 @@ const ContainersNgDef = ngx.ComponentDef<Containers>(
   template: _ContainersView.new,
   id: 'c2781053974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Containers$debugInfo : null,
 );
@@ -1234,6 +1249,7 @@ const DetachedNgDef = ngx.ComponentDef<Detached>(
   id: 'c4271380546',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Detached$debugInfo : null,
 );
@@ -1271,6 +1287,7 @@ const DetachedAppNgDef = ngx.ComponentDef<DetachedApp>(
   template: _DetachedAppView.new,
   id: 'c2887440854',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DetachedApp$debugInfo : null,
 );
@@ -1305,6 +1322,7 @@ const ByAttributeNgDef = ngx.ComponentDef<ByAttribute>(
   id: 'c3472762899',
   ngContentSelectors: ['span[title=toFirst]', 'span[title=toSecond]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ByAttribute$debugInfo : null,
 );
@@ -1339,6 +1357,7 @@ const ByClassNgDef = ngx.ComponentDef<ByClass>(
   id: 'c2278465651',
   ngContentSelectors: ['span.toFirst', 'span.toSecond'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ByClass$debugInfo : null,
 );
@@ -1373,6 +1392,7 @@ const FirstMatchNgDef = ngx.ComponentDef<FirstMatch>(
   id: 'c3791944436',
   ngContentSelectors: ['span', 'span.toSecond'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FirstMatch$debugInfo : null,
 );
@@ -1407,6 +1427,7 @@ const RestLastNgDef = ngx.ComponentDef<RestLast>(
   id: 'c2320019150',
   ngContentSelectors: ['span.toFirst', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RestLast$debugInfo : null,
 );
@@ -1441,6 +1462,7 @@ const RestFirstNgDef = ngx.ComponentDef<RestFirst>(
   id: 'c1130537006',
   ngContentSelectors: ['*', 'span.toSecond'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RestFirst$debugInfo : null,
 );
@@ -1481,6 +1503,7 @@ const SpanChildNgDef = ngx.ComponentDef<SpanChild>(
   id: 'c2272394777',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SpanChild$debugInfo : null,
 );
@@ -1514,6 +1537,7 @@ const RestSpanNgDef = ngx.ComponentDef<RestSpan>(
   id: 'c2543040998',
   ngContentSelectors: ['span', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RestSpan$debugInfo : null,
 );
@@ -1547,6 +1571,7 @@ const CardNgDef = ngx.ComponentDef<Card>(
   id: 'c540212866',
   ngContentSelectors: ['[card-title]', '[card-content]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Card$debugInfo : null,
 );
@@ -1587,6 +1612,7 @@ const CardWithTitleNgDef = ngx.ComponentDef<CardWithTitle>(
   id: 'c621482258',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CardWithTitle$debugInfo : null,
 );
@@ -1627,6 +1653,7 @@ const CardProjectAsNgDef = ngx.ComponentDef<CardProjectAs>(
   id: 'c405250873',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CardProjectAs$debugInfo : null,
 );
@@ -1658,6 +1685,7 @@ const OnlyDivNgDef = ngx.ComponentDef<OnlyDiv>(
   id: 'c1307138773',
   ngContentSelectors: ['div'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnlyDiv$debugInfo : null,
 );
@@ -1689,6 +1717,7 @@ const OnlyTitleNgDef = ngx.ComponentDef<OnlyTitle>(
   id: 'c4220751083',
   ngContentSelectors: ['[title]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnlyTitle$debugInfo : null,
 );
@@ -1933,6 +1962,7 @@ const SelectorsNgDef = ngx.ComponentDef<Selectors>(
   template: _SelectorsView.new,
   id: 'c118102264',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Selectors$debugInfo : null,
 );
@@ -1977,6 +2007,7 @@ const OnlyXNgDef = ngx.ComponentDef<OnlyX>(
   id: 'c1485194091',
   ngContentSelectors: ['[x]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnlyX$debugInfo : null,
 );
@@ -2008,6 +2039,7 @@ const OnlyClassNgDef = ngx.ComponentDef<OnlyClass>(
   id: 'c748798751',
   ngContentSelectors: ['.x'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnlyClass$debugInfo : null,
 );
@@ -2039,6 +2071,7 @@ const OnlyTrackNgDef = ngx.ComponentDef<OnlyTrack>(
   id: 'c1432134733',
   ngContentSelectors: ['[ngTrackBy]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnlyTrack$debugInfo : null,
 );
@@ -2074,6 +2107,7 @@ const FooSlotsNgDef = ngx.ComponentDef<FooSlots>(
   id: 'c997355426',
   ngContentSelectors: ['foo', '[foo]', '.foo'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FooSlots$debugInfo : null,
 );
@@ -2710,6 +2744,7 @@ const InlineTemplatesNgDef = ngx.ComponentDef<InlineTemplates>(
   template: _InlineTemplatesView.new,
   id: 'c1627167289',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InlineTemplates$debugInfo : null,
 );
@@ -2837,6 +2872,7 @@ const SlotsFallbackNgDef = ngx.ComponentDef<SlotsFallback>(
   id: 'c1970389696',
   ngContentSelectors: ['[one]', '*', '[two]', '[three]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SlotsFallback$debugInfo : null,
 );
@@ -2914,6 +2950,7 @@ const SpanFallbackNgDef = ngx.ComponentDef<SpanFallback>(
   id: 'c911474600',
   ngContentSelectors: ['*', 'span'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SpanFallback$debugInfo : null,
 );
@@ -2983,6 +3020,7 @@ const StateFallbackNgDef = ngx.ComponentDef<StateFallback>(
   id: 'c2764352378',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StateFallback$debugInfo : null,
 );
@@ -3083,6 +3121,7 @@ const DirectiveFallbackNgDef = ngx.ComponentDef<DirectiveFallback>(
   id: 'c168752949',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DirectiveFallback$debugInfo : null,
 );
@@ -3161,6 +3200,7 @@ const InnerSlotsNgDef = ngx.ComponentDef<InnerSlots>(
   id: 'c709214456',
   ngContentSelectors: ['[header]', '[footer]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InnerSlots$debugInfo : null,
 );
@@ -3247,6 +3287,7 @@ const OuterSlotsNgDef = ngx.ComponentDef<OuterSlots>(
   id: 'c436532842',
   ngContentSelectors: ['[outer-header]', '[outer-footer]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OuterSlots$debugInfo : null,
 );
@@ -3307,6 +3348,7 @@ const I18nFallbackNgDef = ngx.ComponentDef<I18nFallback>(
   id: 'c3130046101',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18nFallback$debugInfo : null,
 );
@@ -3507,6 +3549,7 @@ const FallbacksNgDef = ngx.ComponentDef<Fallbacks>(
   template: _FallbacksView.new,
   id: 'c3118116087',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Fallbacks$debugInfo : null,
 );
@@ -3610,6 +3653,7 @@ const ThreeSlotsNgDef = ngx.ComponentDef<ThreeSlots>(
   id: 'c2016748665',
   ngContentSelectors: ['*', '*', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThreeSlots$debugInfo : null,
 );
@@ -3709,6 +3753,7 @@ const LateFallbackNgDef = ngx.ComponentDef<LateFallback>(
   id: 'c1092721645',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LateFallback$debugInfo : null,
 );

@@ -90,6 +90,7 @@ void main() {
   imports: [
     formDirectives,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div ngForm>
   <input [ngFormControl]="loginControl" #login="ngForm" #input required />
@@ -128,6 +129,7 @@ class DummyControlValueAccessor implements ControlValueAccessor<dynamic> {
     formDirectives,
     DummyControlValueAccessor,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div ngForm>
   <input [ngFormControl]="loginControl" ngModel="Test" dummy />

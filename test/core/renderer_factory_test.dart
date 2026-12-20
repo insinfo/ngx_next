@@ -56,7 +56,7 @@ class CustomElement {
   final String name;
 }
 
-@Component(selector: 'some-component', template: 'foo')
+@Component(selector: 'some-component', changeDetection: ChangeDetectionStrategy.eager, template: 'foo')
 class SomeComponent implements OnInit, DoCheck {
   @override
   void ngOnInit() => log.add('init');
@@ -64,24 +64,24 @@ class SomeComponent implements OnInit, DoCheck {
   void ngDoCheck() => log.add('check');
 }
 
-@Component(template: 'With error')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: 'With error')
 class Throwing implements OnInit {
   @override
   void ngOnInit() => throw StateError('threw');
 }
 
-@Component(template: '...', styles: ['.some-css-class { color: red; }'], encapsulation: ViewEncapsulation.shadowDom)
+@Component(template: '...', styles: ['.some-css-class { color: red; }'], changeDetection: ChangeDetectionStrategy.eager, encapsulation: ViewEncapsulation.shadowDom)
 class Styled {}
 
-@Component(template: '<div><span></span></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div><span></span></div>')
 class Plain {}
 
-@Component(selector: 'basic-comp', template: 'comp(<ng-content></ng-content>)')
+@Component(selector: 'basic-comp', changeDetection: ChangeDetectionStrategy.eager, template: 'comp(<ng-content></ng-content>)')
 class Basic {}
 
 @Component(template: '''
 <basic-comp *ngIf="visible">A</basic-comp><basic-comp *ngIf="visible">B</basic-comp><i *ngIf="visible">C</i>
-''', imports: [NgIf, Basic])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, Basic])
 class WithComponents {
   bool visible = true;
 }

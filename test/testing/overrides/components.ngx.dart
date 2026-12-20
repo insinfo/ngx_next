@@ -235,7 +235,7 @@ void _UserCard$setInput(UserCard instance, String name, Object? value) {
       instance.name = ngx.typedValue(value);
   }
 }
-const _UserCard$debugInfo = ngx.ClassDebugInfo(className: 'UserCard', filePath: 'test/testing/overrides/components.dart', lineNumber: 61, properties: _UserCard$debugProps);
+const _UserCard$debugInfo = ngx.ClassDebugInfo(className: 'UserCard', filePath: 'test/testing/overrides/components.dart', lineNumber: 62, properties: _UserCard$debugProps);
 List<ngx.DebugProperty> _UserCard$debugProps() {
   return [
     ngx.DebugProperty('greeter', (o) => (o as UserCard).greeter),
@@ -307,7 +307,7 @@ void _UserCardStub$setInput(UserCardStub instance, String name, Object? value) {
       instance.name = ngx.typedValue(value);
   }
 }
-const _UserCardStub$debugInfo = ngx.ClassDebugInfo(className: 'UserCardStub', filePath: 'test/testing/overrides/components.dart', lineNumber: 79, properties: _UserCardStub$debugProps);
+const _UserCardStub$debugInfo = ngx.ClassDebugInfo(className: 'UserCardStub', filePath: 'test/testing/overrides/components.dart', lineNumber: 81, properties: _UserCardStub$debugProps);
 List<ngx.DebugProperty> _UserCardStub$debugProps() {
   return [
     ngx.DebugProperty('greeter', (o) => (o as UserCardStub).greeter),
@@ -399,7 +399,7 @@ const UsersPageNgDef = ngx.ComponentDef<UsersPage>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UsersPage$debugInfo : null,
 );
-const _UsersPage$debugInfo = ngx.ClassDebugInfo(className: 'UsersPage', filePath: 'test/testing/overrides/components.dart', lineNumber: 90, properties: _UsersPage$debugProps);
+const _UsersPage$debugInfo = ngx.ClassDebugInfo(className: 'UsersPage', filePath: 'test/testing/overrides/components.dart', lineNumber: 93, properties: _UsersPage$debugProps);
 List<ngx.DebugProperty> _UsersPage$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as UsersPage).name, write: (o, v) { (o as UsersPage).name = ngx.typedValue(v); }),
@@ -446,7 +446,7 @@ const ShellNgDef = ngx.ComponentDef<Shell>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Shell$debugInfo : null,
 );
-const _Shell$debugInfo = ngx.ClassDebugInfo(className: 'Shell', filePath: 'test/testing/overrides/components.dart', lineNumber: 98, properties: _Shell$debugProps);
+const _Shell$debugInfo = ngx.ClassDebugInfo(className: 'Shell', filePath: 'test/testing/overrides/components.dart', lineNumber: 101, properties: _Shell$debugProps);
 List<ngx.DebugProperty> _Shell$debugProps() {
   return [
   ];

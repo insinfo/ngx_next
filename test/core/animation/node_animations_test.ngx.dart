@@ -75,6 +75,7 @@ const ToggleNgDef = ngx.ComponentDef<Toggle>(
   template: _ToggleView.new,
   id: 'c4216599056',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Toggle$debugInfo : null,
 );
@@ -107,6 +108,7 @@ const LeakNgDef = ngx.ComponentDef<Leak>(
   template: _LeakView.new,
   id: 'c875940519',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Leak$debugInfo : null,
 );
@@ -172,6 +174,7 @@ const ReorderedNgDef = ngx.ComponentDef<Reordered>(
   template: _ReorderedView.new,
   id: 'c3799138772',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Reordered$debugInfo : null,
 );
@@ -249,6 +252,7 @@ const EmptyLeaveNgDef = ngx.ComponentDef<EmptyLeave>(
   template: _EmptyLeaveView.new,
   id: 'c2710288370',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmptyLeave$debugInfo : null,
 );
@@ -404,6 +408,7 @@ const ComposedEmptyLeaveNgDef = ngx.ComponentDef<ComposedEmptyLeave>(
   template: _ComposedEmptyLeaveView.new,
   id: 'c139469490',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComposedEmptyLeave$debugInfo : null,
 );
@@ -473,6 +478,7 @@ const EmptyHostWithDescendantNgDef = ngx.ComponentDef<EmptyHostWithDescendant>(
   template: _EmptyHostWithDescendantView.new,
   id: 'c528897192',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmptyHostWithDescendant$debugInfo : null,
 );
@@ -560,6 +566,7 @@ const LoopNgDef = ngx.ComponentDef<Loop>(
   template: _LoopView.new,
   id: 'c2528431006',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Loop$debugInfo : null,
 );
@@ -672,6 +679,7 @@ const NestedListenerNgDef = ngx.ComponentDef<NestedListener>(
   template: _NestedListenerView.new,
   id: 'c2849152746',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedListener$debugInfo : null,
 );
@@ -788,6 +796,7 @@ const NestedFunctionsNgDef = ngx.ComponentDef<NestedFunctions>(
   template: _NestedFunctionsView.new,
   id: 'c3069962872',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedFunctions$debugInfo : null,
 );
@@ -823,6 +832,7 @@ const WrapperNgDef = ngx.ComponentDef<Wrapper>(
   id: 'c201993563',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Wrapper$debugInfo : null,
 );
@@ -895,6 +905,7 @@ const WithProjectionNgDef = ngx.ComponentDef<WithProjection>(
   template: _WithProjectionView.new,
   id: 'c2100534024',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithProjection$debugInfo : null,
 );
@@ -960,6 +971,7 @@ const ProjectingNgDef = ngx.ComponentDef<Projecting>(
   id: 'c852852422',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Projecting$debugInfo : null,
 );
@@ -997,6 +1009,7 @@ const ForwardingNgDef = ngx.ComponentDef<Forwarding>(
   id: 'c3250644165',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Forwarding$debugInfo : null,
 );
@@ -1092,6 +1105,7 @@ const ProjectedRootsNgDef = ngx.ComponentDef<ProjectedRoots>(
   template: _ProjectedRootsView.new,
   id: 'c1123146560',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectedRoots$debugInfo : null,
 );
@@ -1159,6 +1173,7 @@ const AnimatedChildNgDef = ngx.ComponentDef<AnimatedChild>(
   template: _AnimatedChildView.new,
   id: 'c3492621346',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AnimatedChild$debugInfo : null,
 );
@@ -1192,6 +1207,7 @@ const LeavingChildNgDef = ngx.ComponentDef<LeavingChild>(
   template: _LeavingChildView.new,
   id: 'c1043553073',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LeavingChild$debugInfo : null,
 );
@@ -1261,6 +1277,7 @@ const ChildInContainerNgDef = ngx.ComponentDef<ChildInContainer>(
   template: _ChildInContainerView.new,
   id: 'c795080291',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildInContainer$debugInfo : null,
 );
@@ -1342,6 +1359,7 @@ const ExpandableNgDef = ngx.ComponentDef<Expandable>(
   template: _ExpandableView.new,
   id: 'c110253333',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Expandable$debugInfo : null,
 );
@@ -1406,6 +1424,7 @@ const SiblingsNgDef = ngx.ComponentDef<Siblings>(
   template: _SiblingsView.new,
   id: 'c3811801714',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Siblings$debugInfo : null,
 );

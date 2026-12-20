@@ -187,7 +187,7 @@ const AppComponentNgDef = ngx.ComponentDef<AppComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AppComponent$debugInfo : null,
 );
-const _AppComponent$debugInfo = ngx.ClassDebugInfo(className: 'AppComponent', filePath: 'test/compat/forms/ng_control_repeated_test.dart', lineNumber: 48, properties: _AppComponent$debugProps);
+const _AppComponent$debugInfo = ngx.ClassDebugInfo(className: 'AppComponent', filePath: 'test/compat/forms/ng_control_repeated_test.dart', lineNumber: 49, properties: _AppComponent$debugProps);
 List<ngx.DebugProperty> _AppComponent$debugProps() {
   return [
     ngx.DebugProperty('values', (o) => (o as AppComponent).values, write: (o, v) { (o as AppComponent).values = ngx.typedValue(v); }),

@@ -128,6 +128,7 @@ void main() {
     MatchingPasswordsValidator,
     NgIf,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div [ngFormModel]="formModel" #form="ngForm">
   <div *ngIf="needsLogin">

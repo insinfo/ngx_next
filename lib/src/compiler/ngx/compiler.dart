@@ -21,6 +21,10 @@ import 'source_spans.dart';
 /// Generates the views of one component. Implemented by
 /// `codegen/view_generator.dart`; injected to keep this layer independent.
 abstract class TemplateCompiler {
+  /// Whether a component without `changeDetection` is eager instead of OnPush
+  /// (the `defaultChangeDetection` option of ngx.json).
+  bool get eagerByDefault;
+
   /// Emits the component's view classes into [out].
   CompiledTemplate compileComponent(
       ComponentMeta meta, String componentId, CompilationScope scope, CodeWriter out, List<NgxDiagnostic> diagnostics);
@@ -196,7 +200,7 @@ class NgxCompiler {
 
   final Program program;
   final TemplateCompiler templates;
-  late final MetadataExtractor _extractor = MetadataExtractor(program);
+  late final MetadataExtractor _extractor = MetadataExtractor(program, eagerByDefault: templates.eagerByDefault);
   final Map<Uri, LibraryMeta> _metaCache = {};
   late final HostDirectivesResolver hostDirectives = HostDirectivesResolver(program, metaOf);
 

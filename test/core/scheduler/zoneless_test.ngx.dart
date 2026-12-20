@@ -69,6 +69,7 @@ const ReadsSignalNgDef = ngx.ComponentDef<ReadsSignal>(
   template: _ReadsSignalView.new,
   id: 'c1988850344',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReadsSignal$debugInfo : null,
 );
@@ -180,6 +181,7 @@ const ReadsAsyncNgDef = ngx.ComponentDef<ReadsAsync>(
   template: _ReadsAsyncView.new,
   id: 'c2055771935',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReadsAsync$debugInfo : null,
 );
@@ -266,6 +268,7 @@ const WithTemplateNgDef = ngx.ComponentDef<WithTemplate>(
   template: _WithTemplateView.new,
   id: 'c2329202429',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithTemplate$debugInfo : null,
 );
@@ -311,6 +314,7 @@ const DynamicNgDef = ngx.ComponentDef<Dynamic>(
   template: _DynamicView.new,
   id: 'c4144384679',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Dynamic$debugInfo : null,
 );
@@ -385,6 +389,7 @@ const MayThrowNgDef = ngx.ComponentDef<MayThrow>(
   template: _MayThrowView.new,
   id: 'c3826206591',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MayThrow$debugInfo : null,
 );
@@ -493,6 +498,7 @@ const ContainerHostNgDef = ngx.ComponentDef<ContainerHost>(
   template: _ContainerHostView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ContainerHost$debugInfo : null,
 );

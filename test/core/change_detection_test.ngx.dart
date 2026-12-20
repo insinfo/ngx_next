@@ -125,7 +125,7 @@ const ManipulatedNgDef = ngx.ComponentDef<Manipulated>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Manipulated$debugInfo : null,
 );
-const _Manipulated$debugInfo = ngx.ClassDebugInfo(className: 'Manipulated', filePath: 'test/core/change_detection_test.dart', lineNumber: 36, properties: _Manipulated$debugProps);
+const _Manipulated$debugInfo = ngx.ClassDebugInfo(className: 'Manipulated', filePath: 'test/core/change_detection_test.dart', lineNumber: 37, properties: _Manipulated$debugProps);
 List<ngx.DebugProperty> _Manipulated$debugProps() {
   return [
     ngx.DebugProperty('vm', (o) => (o as Manipulated).vm, write: (o, v) { (o as Manipulated).vm = ngx.typedValue(v); }),
@@ -156,7 +156,7 @@ const OnPushChecksNgDef = ngx.ComponentDef<OnPushChecks>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnPushChecks$debugInfo : null,
 );
-const _OnPushChecks$debugInfo = ngx.ClassDebugInfo(className: 'OnPushChecks', filePath: 'test/core/change_detection_test.dart', lineNumber: 42, properties: _OnPushChecks$debugProps);
+const _OnPushChecks$debugInfo = ngx.ClassDebugInfo(className: 'OnPushChecks', filePath: 'test/core/change_detection_test.dart', lineNumber: 43, properties: _OnPushChecks$debugProps);
 List<ngx.DebugProperty> _OnPushChecks$debugProps() {
   return [
     ngx.DebugProperty('cdRef', (o) => (o as OnPushChecks).cdRef),
@@ -187,7 +187,7 @@ const EagerChecksNgDef = ngx.ComponentDef<EagerChecks>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EagerChecks$debugInfo : null,
 );
-const _EagerChecks$debugInfo = ngx.ClassDebugInfo(className: 'EagerChecks', filePath: 'test/core/change_detection_test.dart', lineNumber: 50, properties: _EagerChecks$debugProps);
+const _EagerChecks$debugInfo = ngx.ClassDebugInfo(className: 'EagerChecks', filePath: 'test/core/change_detection_test.dart', lineNumber: 51, properties: _EagerChecks$debugProps);
 List<ngx.DebugProperty> _EagerChecks$debugProps() {
   return [
     ngx.DebugProperty('checks', (o) => (o as EagerChecks).checks, write: (o, v) { (o as EagerChecks).checks = ngx.typedValue(v); }),
@@ -247,7 +247,7 @@ const ContainerNgDef = ngx.ComponentDef<Container>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Container$debugInfo : null,
 );
-const _Container$debugInfo = ngx.ClassDebugInfo(className: 'Container', filePath: 'test/core/change_detection_test.dart', lineNumber: 57, properties: _Container$debugProps);
+const _Container$debugInfo = ngx.ClassDebugInfo(className: 'Container', filePath: 'test/core/change_detection_test.dart', lineNumber: 58, properties: _Container$debugProps);
 List<ngx.DebugProperty> _Container$debugProps() {
   return [
     ngx.DebugProperty('vcr', (o) => (o as Container).vcr, write: (o, v) { (o as Container).vcr = ngx.typedValue(v); }),
@@ -342,7 +342,7 @@ const CountingNgDef = ngx.ComponentDef<Counting>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Counting$debugInfo : null,
 );
-const _Counting$debugInfo = ngx.ClassDebugInfo(className: 'Counting', filePath: 'test/core/change_detection_test.dart', lineNumber: 66, properties: _Counting$debugProps);
+const _Counting$debugInfo = ngx.ClassDebugInfo(className: 'Counting', filePath: 'test/core/change_detection_test.dart', lineNumber: 67, properties: _Counting$debugProps);
 List<ngx.DebugProperty> _Counting$debugProps() {
   return [
     ngx.DebugProperty('vm', (o) => (o as Counting).vm, write: (o, v) { (o as Counting).vm = ngx.typedValue(v); }),
@@ -393,7 +393,7 @@ const DynamicCompNgDef = ngx.ComponentDef<DynamicComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DynamicComp$debugInfo : null,
 );
-const _DynamicComp$debugInfo = ngx.ClassDebugInfo(className: 'DynamicComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 85, properties: _DynamicComp$debugProps);
+const _DynamicComp$debugInfo = ngx.ClassDebugInfo(className: 'DynamicComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 86, properties: _DynamicComp$debugProps);
 List<ngx.DebugProperty> _DynamicComp$debugProps() {
   return [
   ];
@@ -475,7 +475,7 @@ const SignalChildNgDef = ngx.ComponentDef<SignalChild>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SignalChild$debugInfo : null,
 );
-const _SignalChild$debugInfo = ngx.ClassDebugInfo(className: 'SignalChild', filePath: 'test/core/change_detection_test.dart', lineNumber: 100, properties: _SignalChild$debugProps);
+const _SignalChild$debugInfo = ngx.ClassDebugInfo(className: 'SignalChild', filePath: 'test/core/change_detection_test.dart', lineNumber: 101, properties: _SignalChild$debugProps);
 List<ngx.DebugProperty> _SignalChild$debugProps() {
   return [
     ngx.DebugProperty('data', (o) => (o as SignalChild).data),
@@ -518,7 +518,7 @@ const SignalParentNgDef = ngx.ComponentDef<SignalParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SignalParent$debugInfo : null,
 );
-const _SignalParent$debugInfo = ngx.ClassDebugInfo(className: 'SignalParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 108, properties: _SignalParent$debugProps);
+const _SignalParent$debugInfo = ngx.ClassDebugInfo(className: 'SignalParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 109, properties: _SignalParent$debugProps);
 List<ngx.DebugProperty> _SignalParent$debugProps() {
   return [
     ngx.DebugProperty('child', (o) => (o as SignalParent).child, write: (o, v) { (o as SignalParent).child = ngx.typedValue(v); }),
@@ -596,7 +596,7 @@ const OnPushCounterNgDef = ngx.ComponentDef<OnPushCounter>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnPushCounter$debugInfo : null,
 );
-const _OnPushCounter$debugInfo = ngx.ClassDebugInfo(className: 'OnPushCounter', filePath: 'test/core/change_detection_test.dart', lineNumber: 114, properties: _OnPushCounter$debugProps);
+const _OnPushCounter$debugInfo = ngx.ClassDebugInfo(className: 'OnPushCounter', filePath: 'test/core/change_detection_test.dart', lineNumber: 115, properties: _OnPushCounter$debugProps);
 List<ngx.DebugProperty> _OnPushCounter$debugProps() {
   return [
     ngx.DebugProperty('counter', (o) => (o as OnPushCounter).counter, write: (o, v) { (o as OnPushCounter).counter = ngx.typedValue(v); }),
@@ -652,7 +652,7 @@ void _DynamicCmpt$setInput(DynamicCmpt instance, String name, Object? value) {
       instance.binding = ngx.typedValue(value);
   }
 }
-const _DynamicCmpt$debugInfo = ngx.ClassDebugInfo(className: 'DynamicCmpt', filePath: 'test/core/change_detection_test.dart', lineNumber: 121, properties: _DynamicCmpt$debugProps);
+const _DynamicCmpt$debugInfo = ngx.ClassDebugInfo(className: 'DynamicCmpt', filePath: 'test/core/change_detection_test.dart', lineNumber: 122, properties: _DynamicCmpt$debugProps);
 List<ngx.DebugProperty> _DynamicCmpt$debugProps() {
   return [
     ngx.DebugProperty('binding', (o) => (o as DynamicCmpt).binding, write: (o, v) { (o as DynamicCmpt).binding = ngx.typedValue(v); }),
@@ -698,7 +698,7 @@ const HasHostBindingNgDef = ngx.ComponentDef<HasHostBinding>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HasHostBinding$debugInfo : null,
 );
-const _HasHostBinding$debugInfo = ngx.ClassDebugInfo(className: 'HasHostBinding', filePath: 'test/core/change_detection_test.dart', lineNumber: 127, properties: _HasHostBinding$debugProps);
+const _HasHostBinding$debugInfo = ngx.ClassDebugInfo(className: 'HasHostBinding', filePath: 'test/core/change_detection_test.dart', lineNumber: 128, properties: _HasHostBinding$debugProps);
 List<ngx.DebugProperty> _HasHostBinding$debugProps() {
   return [
     ngx.DebugProperty('x', (o) => (o as HasHostBinding).x, write: (o, v) { (o as HasHostBinding).x = ngx.typedValue(v); }),
@@ -743,7 +743,7 @@ void _ReEntrant$setInput(ReEntrant instance, String name, Object? value) {
       instance.input = ngx.typedValue(value);
   }
 }
-const _ReEntrant$debugInfo = ngx.ClassDebugInfo(className: 'ReEntrant', filePath: 'test/core/change_detection_test.dart', lineNumber: 136, properties: _ReEntrant$debugProps);
+const _ReEntrant$debugInfo = ngx.ClassDebugInfo(className: 'ReEntrant', filePath: 'test/core/change_detection_test.dart', lineNumber: 137, properties: _ReEntrant$debugProps);
 List<ngx.DebugProperty> _ReEntrant$debugProps() {
   return [
     ngx.DebugProperty('input', (o) => (o as ReEntrant).input, write: (o, v) { (o as ReEntrant).input = ngx.typedValue(v); }, isGetter: true),
@@ -796,7 +796,7 @@ const ReEntrantRootNgDef = ngx.ComponentDef<ReEntrantRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReEntrantRoot$debugInfo : null,
 );
-const _ReEntrantRoot$debugInfo = ngx.ClassDebugInfo(className: 'ReEntrantRoot', filePath: 'test/core/change_detection_test.dart', lineNumber: 148, properties: _ReEntrantRoot$debugProps);
+const _ReEntrantRoot$debugInfo = ngx.ClassDebugInfo(className: 'ReEntrantRoot', filePath: 'test/core/change_detection_test.dart', lineNumber: 149, properties: _ReEntrantRoot$debugProps);
 List<ngx.DebugProperty> _ReEntrantRoot$debugProps() {
   return [
   ];
@@ -852,7 +852,7 @@ void _MyComponent$setInput(MyComponent instance, String name, Object? value) {
       instance.name = ngx.typedValue(value);
   }
 }
-const _MyComponent$debugInfo = ngx.ClassDebugInfo(className: 'MyComponent', filePath: 'test/core/change_detection_test.dart', lineNumber: 154, properties: _MyComponent$debugProps);
+const _MyComponent$debugInfo = ngx.ClassDebugInfo(className: 'MyComponent', filePath: 'test/core/change_detection_test.dart', lineNumber: 155, properties: _MyComponent$debugProps);
 List<ngx.DebugProperty> _MyComponent$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as MyComponent).name, write: (o, v) { (o as MyComponent).name = ngx.typedValue(v); }),
@@ -917,7 +917,7 @@ const MyAppNgDef = ngx.ComponentDef<MyApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MyApp$debugInfo : null,
 );
-const _MyApp$debugInfo = ngx.ClassDebugInfo(className: 'MyApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 164, properties: _MyApp$debugProps);
+const _MyApp$debugInfo = ngx.ClassDebugInfo(className: 'MyApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 165, properties: _MyApp$debugProps);
 List<ngx.DebugProperty> _MyApp$debugProps() {
   return [
     ngx.DebugProperty('comp', (o) => (o as MyApp).comp, write: (o, v) { (o as MyApp).comp = ngx.typedValue(v); }),
@@ -973,7 +973,7 @@ const ButtonSiblingNgDef = ngx.ComponentDef<ButtonSibling>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ButtonSibling$debugInfo : null,
 );
-const _ButtonSibling$debugInfo = ngx.ClassDebugInfo(className: 'ButtonSibling', filePath: 'test/core/change_detection_test.dart', lineNumber: 174, properties: _ButtonSibling$debugProps);
+const _ButtonSibling$debugInfo = ngx.ClassDebugInfo(className: 'ButtonSibling', filePath: 'test/core/change_detection_test.dart', lineNumber: 175, properties: _ButtonSibling$debugProps);
 List<ngx.DebugProperty> _ButtonSibling$debugProps() {
   return [
     ngx.DebugProperty('comp', (o) => (o as ButtonSibling).comp, write: (o, v) { (o as ButtonSibling).comp = ngx.typedValue(v); }),
@@ -1034,7 +1034,7 @@ const ButtonParentNgDef = ngx.ComponentDef<ButtonParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ButtonParent$debugInfo : null,
 );
-const _ButtonParent$debugInfo = ngx.ClassDebugInfo(className: 'ButtonParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 185, properties: _ButtonParent$debugProps);
+const _ButtonParent$debugInfo = ngx.ClassDebugInfo(className: 'ButtonParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 186, properties: _ButtonParent$debugProps);
 List<ngx.DebugProperty> _ButtonParent$debugProps() {
   return [
     ngx.DebugProperty('comp', (o) => (o as ButtonParent).comp, write: (o, v) { (o as ButtonParent).comp = ngx.typedValue(v); }),
@@ -1087,7 +1087,7 @@ const MyButtonAppNgDef = ngx.ComponentDef<MyButtonApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MyButtonApp$debugInfo : null,
 );
-const _MyButtonApp$debugInfo = ngx.ClassDebugInfo(className: 'MyButtonApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 194, properties: _MyButtonApp$debugProps);
+const _MyButtonApp$debugInfo = ngx.ClassDebugInfo(className: 'MyButtonApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 195, properties: _MyButtonApp$debugProps);
 List<ngx.DebugProperty> _MyButtonApp$debugProps() {
   return [
     ngx.DebugProperty('parent', (o) => (o as MyButtonApp).parent, write: (o, v) { (o as MyButtonApp).parent = ngx.typedValue(v); }),
@@ -1104,7 +1104,7 @@ const EmitterNgDef = ngx.DirectiveDef<Emitter>(
   debugInfo: ngx.ngDevModeEnabled ? _Emitter$debugInfo : null,
 );
 Object? _Emitter$readOutput(Emitter instance, String name) => switch (name) { 'event' => instance.event, _ => null };
-const _Emitter$debugInfo = ngx.ClassDebugInfo(className: 'Emitter', filePath: 'test/core/change_detection_test.dart', lineNumber: 200, properties: _Emitter$debugProps);
+const _Emitter$debugInfo = ngx.ClassDebugInfo(className: 'Emitter', filePath: 'test/core/change_detection_test.dart', lineNumber: 201, properties: _Emitter$debugProps);
 List<ngx.DebugProperty> _Emitter$debugProps() {
   return [
     ngx.DebugProperty('event', (o) => (o as Emitter).event),
@@ -1181,7 +1181,7 @@ const EmitterAppNgDef = ngx.ComponentDef<EmitterApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmitterApp$debugInfo : null,
 );
-const _EmitterApp$debugInfo = ngx.ClassDebugInfo(className: 'EmitterApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 211, properties: _EmitterApp$debugProps);
+const _EmitterApp$debugInfo = ngx.ClassDebugInfo(className: 'EmitterApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 212, properties: _EmitterApp$debugProps);
 List<ngx.DebugProperty> _EmitterApp$debugProps() {
   return [
     ngx.DebugProperty('message', (o) => (o as EmitterApp).message, write: (o, v) { (o as EmitterApp).message = ngx.typedValue(v); }),
@@ -1226,7 +1226,7 @@ const CdrCompNgDef = ngx.ComponentDef<CdrComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CdrComp$debugInfo : null,
 );
-const _CdrComp$debugInfo = ngx.ClassDebugInfo(className: 'CdrComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 216, properties: _CdrComp$debugProps);
+const _CdrComp$debugInfo = ngx.ClassDebugInfo(className: 'CdrComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 217, properties: _CdrComp$debugProps);
 List<ngx.DebugProperty> _CdrComp$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as CdrComp).cdr),
@@ -1288,7 +1288,7 @@ const ParentCompNgDef = ngx.ComponentDef<ParentComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParentComp$debugInfo : null,
 );
-const _ParentComp$debugInfo = ngx.ClassDebugInfo(className: 'ParentComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 225, properties: _ParentComp$debugProps);
+const _ParentComp$debugInfo = ngx.ClassDebugInfo(className: 'ParentComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 226, properties: _ParentComp$debugProps);
 List<ngx.DebugProperty> _ParentComp$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as ParentComp).cdr),
@@ -1304,7 +1304,7 @@ const DirNgDef = ngx.DirectiveDef<Dir>(
   factory: _Dir$factory,
   debugInfo: ngx.ngDevModeEnabled ? _Dir$debugInfo : null,
 );
-const _Dir$debugInfo = ngx.ClassDebugInfo(className: 'Dir', filePath: 'test/core/change_detection_test.dart', lineNumber: 235, properties: _Dir$debugProps);
+const _Dir$debugInfo = ngx.ClassDebugInfo(className: 'Dir', filePath: 'test/core/change_detection_test.dart', lineNumber: 236, properties: _Dir$debugProps);
 List<ngx.DebugProperty> _Dir$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as Dir).cdr),
@@ -1367,7 +1367,7 @@ const DirOnComponentNgDef = ngx.ComponentDef<DirOnComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DirOnComponent$debugInfo : null,
 );
-const _DirOnComponent$debugInfo = ngx.ClassDebugInfo(className: 'DirOnComponent', filePath: 'test/core/change_detection_test.dart', lineNumber: 240, properties: _DirOnComponent$debugProps);
+const _DirOnComponent$debugInfo = ngx.ClassDebugInfo(className: 'DirOnComponent', filePath: 'test/core/change_detection_test.dart', lineNumber: 241, properties: _DirOnComponent$debugProps);
 List<ngx.DebugProperty> _DirOnComponent$debugProps() {
   return [
     ngx.DebugProperty('myComp', (o) => (o as DirOnComponent).myComp, write: (o, v) { (o as DirOnComponent).myComp = ngx.typedValue(v); }),
@@ -1428,7 +1428,7 @@ const DirOnElementNgDef = ngx.ComponentDef<DirOnElement>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DirOnElement$debugInfo : null,
 );
-const _DirOnElement$debugInfo = ngx.ClassDebugInfo(className: 'DirOnElement', filePath: 'test/core/change_detection_test.dart', lineNumber: 248, properties: _DirOnElement$debugProps);
+const _DirOnElement$debugInfo = ngx.ClassDebugInfo(className: 'DirOnElement', filePath: 'test/core/change_detection_test.dart', lineNumber: 249, properties: _DirOnElement$debugProps);
 List<ngx.DebugProperty> _DirOnElement$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as DirOnElement).dir, write: (o, v) { (o as DirOnElement).dir = ngx.typedValue(v); }),
@@ -1538,7 +1538,7 @@ const DirInEmbeddedNgDef = ngx.ComponentDef<DirInEmbedded>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DirInEmbedded$debugInfo : null,
 );
-const _DirInEmbedded$debugInfo = ngx.ClassDebugInfo(className: 'DirInEmbedded', filePath: 'test/core/change_detection_test.dart', lineNumber: 255, properties: _DirInEmbedded$debugProps);
+const _DirInEmbedded$debugInfo = ngx.ClassDebugInfo(className: 'DirInEmbedded', filePath: 'test/core/change_detection_test.dart', lineNumber: 256, properties: _DirInEmbedded$debugProps);
 List<ngx.DebugProperty> _DirInEmbedded$debugProps() {
   return [
     ngx.DebugProperty('dir', (o) => (o as DirInEmbedded).dir, write: (o, v) { (o as DirInEmbedded).dir = ngx.typedValue(v); }),
@@ -1585,7 +1585,7 @@ const DetectsInOnInitNgDef = ngx.ComponentDef<DetectsInOnInit>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DetectsInOnInit$debugInfo : null,
 );
-const _DetectsInOnInit$debugInfo = ngx.ClassDebugInfo(className: 'DetectsInOnInit', filePath: 'test/core/change_detection_test.dart', lineNumber: 263, properties: _DetectsInOnInit$debugProps);
+const _DetectsInOnInit$debugInfo = ngx.ClassDebugInfo(className: 'DetectsInOnInit', filePath: 'test/core/change_detection_test.dart', lineNumber: 264, properties: _DetectsInOnInit$debugProps);
 List<ngx.DebugProperty> _DetectsInOnInit$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as DetectsInOnInit).value, write: (o, v) { (o as DetectsInOnInit).value = ngx.typedValue(v); }),
@@ -1630,7 +1630,7 @@ const DetectsInDoCheckNgDef = ngx.ComponentDef<DetectsInDoCheck>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DetectsInDoCheck$debugInfo : null,
 );
-const _DetectsInDoCheck$debugInfo = ngx.ClassDebugInfo(className: 'DetectsInDoCheck', filePath: 'test/core/change_detection_test.dart', lineNumber: 274, properties: _DetectsInDoCheck$debugProps);
+const _DetectsInDoCheck$debugInfo = ngx.ClassDebugInfo(className: 'DetectsInDoCheck', filePath: 'test/core/change_detection_test.dart', lineNumber: 275, properties: _DetectsInDoCheck$debugProps);
 List<ngx.DebugProperty> _DetectsInDoCheck$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as DetectsInDoCheck).value, write: (o, v) { (o as DetectsInDoCheck).value = ngx.typedValue(v); }),
@@ -1685,7 +1685,7 @@ void _RecursiveChild$setInput(RecursiveChild instance, String name, Object? valu
       instance.inp = ngx.typedValue(value);
   }
 }
-const _RecursiveChild$debugInfo = ngx.ClassDebugInfo(className: 'RecursiveChild', filePath: 'test/core/change_detection_test.dart', lineNumber: 288, properties: _RecursiveChild$debugProps);
+const _RecursiveChild$debugInfo = ngx.ClassDebugInfo(className: 'RecursiveChild', filePath: 'test/core/change_detection_test.dart', lineNumber: 289, properties: _RecursiveChild$debugProps);
 List<ngx.DebugProperty> _RecursiveChild$debugProps() {
   return [
     ngx.DebugProperty('inp', (o) => (o as RecursiveChild).inp, write: (o, v) { (o as RecursiveChild).inp = ngx.typedValue(v); }),
@@ -1741,7 +1741,7 @@ const RecursiveParentNgDef = ngx.ComponentDef<RecursiveParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RecursiveParent$debugInfo : null,
 );
-const _RecursiveParent$debugInfo = ngx.ClassDebugInfo(className: 'RecursiveParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 310, properties: _RecursiveParent$debugProps);
+const _RecursiveParent$debugInfo = ngx.ClassDebugInfo(className: 'RecursiveParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 311, properties: _RecursiveParent$debugProps);
 List<ngx.DebugProperty> _RecursiveParent$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as RecursiveParent).cdr),
@@ -1843,7 +1843,7 @@ const DetectsInQueryNgDef = ngx.ComponentDef<DetectsInQuery>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DetectsInQuery$debugInfo : null,
 );
-const _DetectsInQuery$debugInfo = ngx.ClassDebugInfo(className: 'DetectsInQuery', filePath: 'test/core/change_detection_test.dart', lineNumber: 315, properties: _DetectsInQuery$debugProps);
+const _DetectsInQuery$debugInfo = ngx.ClassDebugInfo(className: 'DetectsInQuery', filePath: 'test/core/change_detection_test.dart', lineNumber: 316, properties: _DetectsInQuery$debugProps);
 List<ngx.DebugProperty> _DetectsInQuery$debugProps() {
   return [
     ngx.DebugProperty('ref', (o) => (o as DetectsInQuery).ref, write: (o, v) { (o as DetectsInQuery).ref = ngx.typedValue(v); }),
@@ -1898,7 +1898,7 @@ void _StructuralComp$setInput(StructuralComp instance, String name, Object? valu
       instance.tmp = ngx.typedValue(value);
   }
 }
-const _StructuralComp$debugInfo = ngx.ClassDebugInfo(className: 'StructuralComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 328, properties: _StructuralComp$debugProps);
+const _StructuralComp$debugInfo = ngx.ClassDebugInfo(className: 'StructuralComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 329, properties: _StructuralComp$debugProps);
 List<ngx.DebugProperty> _StructuralComp$debugProps() {
   return [
     ngx.DebugProperty('tmp', (o) => (o as StructuralComp).tmp, write: (o, v) { (o as StructuralComp).tmp = ngx.typedValue(v); }),
@@ -1997,7 +1997,7 @@ const WithContextNgDef = ngx.ComponentDef<WithContext>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithContext$debugInfo : null,
 );
-const _WithContext$debugInfo = ngx.ClassDebugInfo(className: 'WithContext', filePath: 'test/core/change_detection_test.dart', lineNumber: 339, properties: _WithContext$debugProps);
+const _WithContext$debugInfo = ngx.ClassDebugInfo(className: 'WithContext', filePath: 'test/core/change_detection_test.dart', lineNumber: 341, properties: _WithContext$debugProps);
 List<ngx.DebugProperty> _WithContext$debugProps() {
   return [
     ngx.DebugProperty('structuralComp', (o) => (o as WithContext).structuralComp, write: (o, v) { (o as WithContext).structuralComp = ngx.typedValue(v); }),
@@ -2081,7 +2081,7 @@ const WithTextNgDef = ngx.ComponentDef<WithText>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithText$debugInfo : null,
 );
-const _WithText$debugInfo = ngx.ClassDebugInfo(className: 'WithText', filePath: 'test/core/change_detection_test.dart', lineNumber: 348, properties: _WithText$debugProps);
+const _WithText$debugInfo = ngx.ClassDebugInfo(className: 'WithText', filePath: 'test/core/change_detection_test.dart', lineNumber: 350, properties: _WithText$debugProps);
 List<ngx.DebugProperty> _WithText$debugProps() {
   return [
     ngx.DebugProperty('structuralComp', (o) => (o as WithText).structuralComp, write: (o, v) { (o as WithText).structuralComp = ngx.typedValue(v); }),
@@ -2125,7 +2125,7 @@ const DetachedCompNgDef = ngx.ComponentDef<DetachedComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DetachedComp$debugInfo : null,
 );
-const _DetachedComp$debugInfo = ngx.ClassDebugInfo(className: 'DetachedComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 354, properties: _DetachedComp$debugProps);
+const _DetachedComp$debugInfo = ngx.ClassDebugInfo(className: 'DetachedComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 356, properties: _DetachedComp$debugProps);
 List<ngx.DebugProperty> _DetachedComp$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as DetachedComp).cdr),
@@ -2179,7 +2179,7 @@ const DetachedAppNgDef = ngx.ComponentDef<DetachedApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DetachedApp$debugInfo : null,
 );
-const _DetachedApp$debugInfo = ngx.ClassDebugInfo(className: 'DetachedApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 363, properties: _DetachedApp$debugProps);
+const _DetachedApp$debugInfo = ngx.ClassDebugInfo(className: 'DetachedApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 365, properties: _DetachedApp$debugProps);
 List<ngx.DebugProperty> _DetachedApp$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as DetachedApp).cdr),
@@ -2235,7 +2235,7 @@ void _OnPushInput$setInput(OnPushInput instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _OnPushInput$debugInfo = ngx.ClassDebugInfo(className: 'OnPushInput', filePath: 'test/core/change_detection_test.dart', lineNumber: 370, properties: _OnPushInput$debugProps);
+const _OnPushInput$debugInfo = ngx.ClassDebugInfo(className: 'OnPushInput', filePath: 'test/core/change_detection_test.dart', lineNumber: 372, properties: _OnPushInput$debugProps);
 List<ngx.DebugProperty> _OnPushInput$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as OnPushInput).cdr),
@@ -2299,7 +2299,7 @@ const OnPushAppNgDef = ngx.ComponentDef<OnPushApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnPushApp$debugInfo : null,
 );
-const _OnPushApp$debugInfo = ngx.ClassDebugInfo(className: 'OnPushApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 377, properties: _OnPushApp$debugProps);
+const _OnPushApp$debugInfo = ngx.ClassDebugInfo(className: 'OnPushApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 379, properties: _OnPushApp$debugProps);
 List<ngx.DebugProperty> _OnPushApp$debugProps() {
   return [
     ngx.DebugProperty('onPushComp', (o) => (o as OnPushApp).onPushComp, write: (o, v) { (o as OnPushApp).onPushComp = ngx.typedValue(v); }),
@@ -2345,7 +2345,7 @@ const OnPushCompNgDef = ngx.ComponentDef<OnPushComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnPushComp$debugInfo : null,
 );
-const _OnPushComp$debugInfo = ngx.ClassDebugInfo(className: 'OnPushComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 384, properties: _OnPushComp$debugProps);
+const _OnPushComp$debugInfo = ngx.ClassDebugInfo(className: 'OnPushComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 386, properties: _OnPushComp$debugProps);
 List<ngx.DebugProperty> _OnPushComp$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as OnPushComp).cdr),
@@ -2408,7 +2408,7 @@ const OnPushParentNgDef = ngx.ComponentDef<OnPushParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnPushParent$debugInfo : null,
 );
-const _OnPushParent$debugInfo = ngx.ClassDebugInfo(className: 'OnPushParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 393, properties: _OnPushParent$debugProps);
+const _OnPushParent$debugInfo = ngx.ClassDebugInfo(className: 'OnPushParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 395, properties: _OnPushParent$debugProps);
 List<ngx.DebugProperty> _OnPushParent$debugProps() {
   return [
     ngx.DebugProperty('comp', (o) => (o as OnPushParent).comp, write: (o, v) { (o as OnPushParent).comp = ngx.typedValue(v); }),
@@ -2524,7 +2524,7 @@ const EmbeddedViewParentNgDef = ngx.ComponentDef<EmbeddedViewParent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmbeddedViewParent$debugInfo : null,
 );
-const _EmbeddedViewParent$debugInfo = ngx.ClassDebugInfo(className: 'EmbeddedViewParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 403, properties: _EmbeddedViewParent$debugProps);
+const _EmbeddedViewParent$debugInfo = ngx.ClassDebugInfo(className: 'EmbeddedViewParent', filePath: 'test/core/change_detection_test.dart', lineNumber: 405, properties: _EmbeddedViewParent$debugProps);
 List<ngx.DebugProperty> _EmbeddedViewParent$debugProps() {
   return [
     ngx.DebugProperty('comp', (o) => (o as EmbeddedViewParent).comp, write: (o, v) { (o as EmbeddedViewParent).comp = ngx.typedValue(v); }),
@@ -2597,7 +2597,7 @@ void _Insertion$setInput(Insertion instance, String name, Object? value) {
       instance.template = ngx.typedValue(value);
   }
 }
-const _Insertion$debugInfo = ngx.ClassDebugInfo(className: 'Insertion', filePath: 'test/core/change_detection_test.dart', lineNumber: 415, properties: _Insertion$debugProps);
+const _Insertion$debugInfo = ngx.ClassDebugInfo(className: 'Insertion', filePath: 'test/core/change_detection_test.dart', lineNumber: 417, properties: _Insertion$debugProps);
 List<ngx.DebugProperty> _Insertion$debugProps() {
   return [
     ngx.DebugProperty('template', (o) => (o as Insertion).template, write: (o, v) { (o as Insertion).template = ngx.typedValue(v); }),
@@ -2686,7 +2686,7 @@ const DeclarationNgDef = ngx.ComponentDef<Declaration>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Declaration$debugInfo : null,
 );
-const _Declaration$debugInfo = ngx.ClassDebugInfo(className: 'Declaration', filePath: 'test/core/change_detection_test.dart', lineNumber: 424, properties: _Declaration$debugProps);
+const _Declaration$debugInfo = ngx.ClassDebugInfo(className: 'Declaration', filePath: 'test/core/change_detection_test.dart', lineNumber: 426, properties: _Declaration$debugProps);
 List<ngx.DebugProperty> _Declaration$debugProps() {
   return [
     ngx.DebugProperty('controller', (o) => (o as Declaration).controller),
@@ -2731,7 +2731,7 @@ const NoChangesCompNgDef = ngx.ComponentDef<NoChangesComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NoChangesComp$debugInfo : null,
 );
-const _NoChangesComp$debugInfo = ngx.ClassDebugInfo(className: 'NoChangesComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 430, properties: _NoChangesComp$debugProps);
+const _NoChangesComp$debugInfo = ngx.ClassDebugInfo(className: 'NoChangesComp', filePath: 'test/core/change_detection_test.dart', lineNumber: 432, properties: _NoChangesComp$debugProps);
 List<ngx.DebugProperty> _NoChangesComp$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as NoChangesComp).value, write: (o, v) { (o as NoChangesComp).value = ngx.typedValue(v); }),
@@ -2791,7 +2791,7 @@ const NoChangesAppNgDef = ngx.ComponentDef<NoChangesApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NoChangesApp$debugInfo : null,
 );
-const _NoChangesApp$debugInfo = ngx.ClassDebugInfo(className: 'NoChangesApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 444, properties: _NoChangesApp$debugProps);
+const _NoChangesApp$debugInfo = ngx.ClassDebugInfo(className: 'NoChangesApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 446, properties: _NoChangesApp$debugProps);
 List<ngx.DebugProperty> _NoChangesApp$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as NoChangesApp).cdr),
@@ -2886,7 +2886,7 @@ const EmbeddedViewAppNgDef = ngx.ComponentDef<EmbeddedViewApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmbeddedViewApp$debugInfo : null,
 );
-const _EmbeddedViewApp$debugInfo = ngx.ClassDebugInfo(className: 'EmbeddedViewApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 452, properties: _EmbeddedViewApp$debugProps);
+const _EmbeddedViewApp$debugInfo = ngx.ClassDebugInfo(className: 'EmbeddedViewApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 454, properties: _EmbeddedViewApp$debugProps);
 List<ngx.DebugProperty> _EmbeddedViewApp$debugProps() {
   return [
     ngx.DebugProperty('cdr', (o) => (o as EmbeddedViewApp).cdr),
@@ -2933,7 +2933,7 @@ const MarksInHookNgDef = ngx.ComponentDef<MarksInHook>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MarksInHook$debugInfo : null,
 );
-const _MarksInHook$debugInfo = ngx.ClassDebugInfo(className: 'MarksInHook', filePath: 'test/core/change_detection_test.dart', lineNumber: 458, properties: _MarksInHook$debugProps);
+const _MarksInHook$debugInfo = ngx.ClassDebugInfo(className: 'MarksInHook', filePath: 'test/core/change_detection_test.dart', lineNumber: 460, properties: _MarksInHook$debugProps);
 List<ngx.DebugProperty> _MarksInHook$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as MarksInHook).text, write: (o, v) { (o as MarksInHook).text = ngx.typedValue(v); }),
@@ -2985,7 +2985,7 @@ const MarksInHookAppNgDef = ngx.ComponentDef<MarksInHookApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MarksInHookApp$debugInfo : null,
 );
-const _MarksInHookApp$debugInfo = ngx.ClassDebugInfo(className: 'MarksInHookApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 480, properties: _MarksInHookApp$debugProps);
+const _MarksInHookApp$debugInfo = ngx.ClassDebugInfo(className: 'MarksInHookApp', filePath: 'test/core/change_detection_test.dart', lineNumber: 482, properties: _MarksInHookApp$debugProps);
 List<ngx.DebugProperty> _MarksInHookApp$debugProps() {
   return [
     ngx.DebugProperty('onPushComp', (o) => (o as MarksInHookApp).onPushComp, write: (o, v) { (o as MarksInHookApp).onPushComp = ngx.typedValue(v); }),
@@ -3030,7 +3030,7 @@ const UnstablePropertyNgDef = ngx.ComponentDef<UnstableProperty>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableProperty$debugInfo : null,
 );
-const _UnstableProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 508, properties: _UnstableProperty$debugProps);
+const _UnstableProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 510, properties: _UnstableProperty$debugProps);
 List<ngx.DebugProperty> _UnstableProperty$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableProperty).a, write: (o, v) { (o as UnstableProperty).a = ngx.typedValue(v); }),
@@ -3082,7 +3082,7 @@ const UnstableAttributeNgDef = ngx.ComponentDef<UnstableAttribute>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableAttribute$debugInfo : null,
 );
-const _UnstableAttribute$debugInfo = ngx.ClassDebugInfo(className: 'UnstableAttribute', filePath: 'test/core/change_detection_test.dart', lineNumber: 511, properties: _UnstableAttribute$debugProps);
+const _UnstableAttribute$debugInfo = ngx.ClassDebugInfo(className: 'UnstableAttribute', filePath: 'test/core/change_detection_test.dart', lineNumber: 513, properties: _UnstableAttribute$debugProps);
 List<ngx.DebugProperty> _UnstableAttribute$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableAttribute).a, write: (o, v) { (o as UnstableAttribute).a = ngx.typedValue(v); }),
@@ -3134,7 +3134,7 @@ const UnstableAttributeInterpolationNgDef = ngx.ComponentDef<UnstableAttributeIn
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableAttributeInterpolation$debugInfo : null,
 );
-const _UnstableAttributeInterpolation$debugInfo = ngx.ClassDebugInfo(className: 'UnstableAttributeInterpolation', filePath: 'test/core/change_detection_test.dart', lineNumber: 514, properties: _UnstableAttributeInterpolation$debugProps);
+const _UnstableAttributeInterpolation$debugInfo = ngx.ClassDebugInfo(className: 'UnstableAttributeInterpolation', filePath: 'test/core/change_detection_test.dart', lineNumber: 516, properties: _UnstableAttributeInterpolation$debugProps);
 List<ngx.DebugProperty> _UnstableAttributeInterpolation$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableAttributeInterpolation).a, write: (o, v) { (o as UnstableAttributeInterpolation).a = ngx.typedValue(v); }),
@@ -3186,7 +3186,7 @@ const UnstablePropertyInterpolationNgDef = ngx.ComponentDef<UnstablePropertyInte
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstablePropertyInterpolation$debugInfo : null,
 );
-const _UnstablePropertyInterpolation$debugInfo = ngx.ClassDebugInfo(className: 'UnstablePropertyInterpolation', filePath: 'test/core/change_detection_test.dart', lineNumber: 517, properties: _UnstablePropertyInterpolation$debugProps);
+const _UnstablePropertyInterpolation$debugInfo = ngx.ClassDebugInfo(className: 'UnstablePropertyInterpolation', filePath: 'test/core/change_detection_test.dart', lineNumber: 519, properties: _UnstablePropertyInterpolation$debugProps);
 List<ngx.DebugProperty> _UnstablePropertyInterpolation$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstablePropertyInterpolation).a, write: (o, v) { (o as UnstablePropertyInterpolation).a = ngx.typedValue(v); }),
@@ -3237,7 +3237,7 @@ const UnstableTextNgDef = ngx.ComponentDef<UnstableText>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableText$debugInfo : null,
 );
-const _UnstableText$debugInfo = ngx.ClassDebugInfo(className: 'UnstableText', filePath: 'test/core/change_detection_test.dart', lineNumber: 520, properties: _UnstableText$debugProps);
+const _UnstableText$debugInfo = ngx.ClassDebugInfo(className: 'UnstableText', filePath: 'test/core/change_detection_test.dart', lineNumber: 522, properties: _UnstableText$debugProps);
 List<ngx.DebugProperty> _UnstableText$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableText).a, write: (o, v) { (o as UnstableText).a = ngx.typedValue(v); }),
@@ -3297,7 +3297,7 @@ const UnstableTextAfterPropertyNgDef = ngx.ComponentDef<UnstableTextAfterPropert
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableTextAfterProperty$debugInfo : null,
 );
-const _UnstableTextAfterProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableTextAfterProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 523, properties: _UnstableTextAfterProperty$debugProps);
+const _UnstableTextAfterProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableTextAfterProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 525, properties: _UnstableTextAfterProperty$debugProps);
 List<ngx.DebugProperty> _UnstableTextAfterProperty$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableTextAfterProperty).a, write: (o, v) { (o as UnstableTextAfterProperty).a = ngx.typedValue(v); }),
@@ -3349,7 +3349,7 @@ const UnstableStyleNgDef = ngx.ComponentDef<UnstableStyle>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableStyle$debugInfo : null,
 );
-const _UnstableStyle$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyle', filePath: 'test/core/change_detection_test.dart', lineNumber: 526, properties: _UnstableStyle$debugProps);
+const _UnstableStyle$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyle', filePath: 'test/core/change_detection_test.dart', lineNumber: 528, properties: _UnstableStyle$debugProps);
 List<ngx.DebugProperty> _UnstableStyle$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableStyle).a, write: (o, v) { (o as UnstableStyle).a = ngx.typedValue(v); }),
@@ -3401,7 +3401,7 @@ const UnstableClassNgDef = ngx.ComponentDef<UnstableClass>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableClass$debugInfo : null,
 );
-const _UnstableClass$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClass', filePath: 'test/core/change_detection_test.dart', lineNumber: 529, properties: _UnstableClass$debugProps);
+const _UnstableClass$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClass', filePath: 'test/core/change_detection_test.dart', lineNumber: 531, properties: _UnstableClass$debugProps);
 List<ngx.DebugProperty> _UnstableClass$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableClass).a, write: (o, v) { (o as UnstableClass).a = ngx.typedValue(v); }),
@@ -3451,7 +3451,7 @@ const UnstableI18nNgDef = ngx.ComponentDef<UnstableI18n>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableI18n$debugInfo : null,
 );
-const _UnstableI18n$debugInfo = ngx.ClassDebugInfo(className: 'UnstableI18n', filePath: 'test/core/change_detection_test.dart', lineNumber: 532, properties: _UnstableI18n$debugProps);
+const _UnstableI18n$debugInfo = ngx.ClassDebugInfo(className: 'UnstableI18n', filePath: 'test/core/change_detection_test.dart', lineNumber: 534, properties: _UnstableI18n$debugProps);
 List<ngx.DebugProperty> _UnstableI18n$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableI18n).a, write: (o, v) { (o as UnstableI18n).a = ngx.typedValue(v); }),
@@ -3504,7 +3504,7 @@ const UnstableI18nPropertyNgDef = ngx.ComponentDef<UnstableI18nProperty>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableI18nProperty$debugInfo : null,
 );
-const _UnstableI18nProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableI18nProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 535, properties: _UnstableI18nProperty$debugProps);
+const _UnstableI18nProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableI18nProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 537, properties: _UnstableI18nProperty$debugProps);
 List<ngx.DebugProperty> _UnstableI18nProperty$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableI18nProperty).a, write: (o, v) { (o as UnstableI18nProperty).a = ngx.typedValue(v); }),
@@ -3556,7 +3556,7 @@ const UnstableHostPropertyNgDef = ngx.ComponentDef<UnstableHostProperty>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableHostProperty$debugInfo : null,
 );
-const _UnstableHostProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableHostProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 538, properties: _UnstableHostProperty$debugProps);
+const _UnstableHostProperty$debugInfo = ngx.ClassDebugInfo(className: 'UnstableHostProperty', filePath: 'test/core/change_detection_test.dart', lineNumber: 540, properties: _UnstableHostProperty$debugProps);
 List<ngx.DebugProperty> _UnstableHostProperty$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableHostProperty).a, write: (o, v) { (o as UnstableHostProperty).a = ngx.typedValue(v); }),
@@ -3608,7 +3608,7 @@ const UnstableHostStyleNgDef = ngx.ComponentDef<UnstableHostStyle>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableHostStyle$debugInfo : null,
 );
-const _UnstableHostStyle$debugInfo = ngx.ClassDebugInfo(className: 'UnstableHostStyle', filePath: 'test/core/change_detection_test.dart', lineNumber: 541, properties: _UnstableHostStyle$debugProps);
+const _UnstableHostStyle$debugInfo = ngx.ClassDebugInfo(className: 'UnstableHostStyle', filePath: 'test/core/change_detection_test.dart', lineNumber: 543, properties: _UnstableHostStyle$debugProps);
 List<ngx.DebugProperty> _UnstableHostStyle$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableHostStyle).a, write: (o, v) { (o as UnstableHostStyle).a = ngx.typedValue(v); }),
@@ -3660,7 +3660,7 @@ const UnstableHostClassNgDef = ngx.ComponentDef<UnstableHostClass>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableHostClass$debugInfo : null,
 );
-const _UnstableHostClass$debugInfo = ngx.ClassDebugInfo(className: 'UnstableHostClass', filePath: 'test/core/change_detection_test.dart', lineNumber: 544, properties: _UnstableHostClass$debugProps);
+const _UnstableHostClass$debugInfo = ngx.ClassDebugInfo(className: 'UnstableHostClass', filePath: 'test/core/change_detection_test.dart', lineNumber: 546, properties: _UnstableHostClass$debugProps);
 List<ngx.DebugProperty> _UnstableHostClass$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableHostClass).a, write: (o, v) { (o as UnstableHostClass).a = ngx.typedValue(v); }),
@@ -3707,7 +3707,7 @@ const UnstableStyleTextNgDef = ngx.ComponentDef<UnstableStyleText>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableStyleText$debugInfo : null,
 );
-const _UnstableStyleText$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyleText', filePath: 'test/core/change_detection_test.dart', lineNumber: 547, properties: _UnstableStyleText$debugProps);
+const _UnstableStyleText$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyleText', filePath: 'test/core/change_detection_test.dart', lineNumber: 549, properties: _UnstableStyleText$debugProps);
 List<ngx.DebugProperty> _UnstableStyleText$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableStyleText).a, write: (o, v) { (o as UnstableStyleText).a = ngx.typedValue(v); }),
@@ -3754,7 +3754,7 @@ const UnstableClassTextNgDef = ngx.ComponentDef<UnstableClassText>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableClassText$debugInfo : null,
 );
-const _UnstableClassText$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClassText', filePath: 'test/core/change_detection_test.dart', lineNumber: 550, properties: _UnstableClassText$debugProps);
+const _UnstableClassText$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClassText', filePath: 'test/core/change_detection_test.dart', lineNumber: 552, properties: _UnstableClassText$debugProps);
 List<ngx.DebugProperty> _UnstableClassText$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableClassText).a, write: (o, v) { (o as UnstableClassText).a = ngx.typedValue(v); }),
@@ -3801,7 +3801,7 @@ const UnstableClassListNgDef = ngx.ComponentDef<UnstableClassList>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableClassList$debugInfo : null,
 );
-const _UnstableClassList$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClassList', filePath: 'test/core/change_detection_test.dart', lineNumber: 553, properties: _UnstableClassList$debugProps);
+const _UnstableClassList$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClassList', filePath: 'test/core/change_detection_test.dart', lineNumber: 555, properties: _UnstableClassList$debugProps);
 List<ngx.DebugProperty> _UnstableClassList$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableClassList).a, write: (o, v) { (o as UnstableClassList).a = ngx.typedValue(v); }),
@@ -3849,7 +3849,7 @@ const UnstableClassWithMapNgDef = ngx.ComponentDef<UnstableClassWithMap>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableClassWithMap$debugInfo : null,
 );
-const _UnstableClassWithMap$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClassWithMap', filePath: 'test/core/change_detection_test.dart', lineNumber: 556, properties: _UnstableClassWithMap$debugProps);
+const _UnstableClassWithMap$debugInfo = ngx.ClassDebugInfo(className: 'UnstableClassWithMap', filePath: 'test/core/change_detection_test.dart', lineNumber: 558, properties: _UnstableClassWithMap$debugProps);
 List<ngx.DebugProperty> _UnstableClassWithMap$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableClassWithMap).a, write: (o, v) { (o as UnstableClassWithMap).a = ngx.typedValue(v); }),
@@ -3898,7 +3898,7 @@ const UnstableStyleWithMapNgDef = ngx.ComponentDef<UnstableStyleWithMap>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableStyleWithMap$debugInfo : null,
 );
-const _UnstableStyleWithMap$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyleWithMap', filePath: 'test/core/change_detection_test.dart', lineNumber: 559, properties: _UnstableStyleWithMap$debugProps);
+const _UnstableStyleWithMap$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyleWithMap', filePath: 'test/core/change_detection_test.dart', lineNumber: 561, properties: _UnstableStyleWithMap$debugProps);
 List<ngx.DebugProperty> _UnstableStyleWithMap$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableStyleWithMap).a, write: (o, v) { (o as UnstableStyleWithMap).a = ngx.typedValue(v); }),
@@ -3945,7 +3945,7 @@ const UnstableStyleMapNgDef = ngx.ComponentDef<UnstableStyleMap>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UnstableStyleMap$debugInfo : null,
 );
-const _UnstableStyleMap$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyleMap', filePath: 'test/core/change_detection_test.dart', lineNumber: 562, properties: _UnstableStyleMap$debugProps);
+const _UnstableStyleMap$debugInfo = ngx.ClassDebugInfo(className: 'UnstableStyleMap', filePath: 'test/core/change_detection_test.dart', lineNumber: 564, properties: _UnstableStyleMap$debugProps);
 List<ngx.DebugProperty> _UnstableStyleMap$debugProps() {
   return [
     ngx.DebugProperty('a', (o) => (o as UnstableStyleMap).a, write: (o, v) { (o as UnstableStyleMap).a = ngx.typedValue(v); }),

@@ -34,6 +34,7 @@ const HeroesComponentNgDef = ngx.ComponentDef<HeroesComponent>(
   template: _HeroesComponentView.new,
   id: 'c1371529126',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HeroesComponent$debugInfo : null,
 );

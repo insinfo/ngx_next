@@ -33,6 +33,7 @@ const MyCompNgDef = ngx.ComponentDef<MyComp>(
   template: _MyCompView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MyComp$debugInfo : null,
 );
@@ -63,6 +64,7 @@ const ChildNgDef = ngx.ComponentDef<Child>(
   template: _ChildView.new,
   id: 'c3381598073',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Child$debugInfo : null,
 );
@@ -106,6 +108,7 @@ const OverridingNgDef = ngx.ComponentDef<Overriding>(
   template: _OverridingView.new,
   id: 'c3996183937',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _Overriding$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Overriding$debugInfo : null,

@@ -145,10 +145,30 @@ Signals are optional. The classic style also works: `*ngIf` / `*ngFor` from
 handlers mark the view for check, so mutating a field in a handler updates
 the page without zones (as in zoneless Angular). Changes made outside the
 template, such as in a timer or an HTTP callback, need a signal or
-`ChangeDetectorRef.markForCheck()`, unless the application opts into
-zone-based change detection with `provideZoneChangeDetection()`: an `NgZone`
-built on Dart zones then runs change detection whenever a callback that
-started in the application (timer, future, stream, event listener) finishes.
+`ChangeDetectorRef.markForCheck()`. With zone-based change detection
+(`provideZoneChangeDetection()`), an `NgZone` built on Dart zones runs change
+detection whenever a callback that started in the application (timer, future,
+stream, event listener) finishes, and that refreshes the components that are
+`eager` (see below).
+
+### Change detection strategy
+
+As in Angular 22, a component without `changeDetection` is `OnPush`: it is
+checked when an input changes, an event of its template fires, a signal its
+template reads changes or `markForCheck()` is called. The former default, which
+checks the component in every change detection, is
+`changeDetection: ChangeDetectionStrategy.eager` (Angular's `Eager`, formerly
+`Default`). Components of the AngularDart dialect are checked always, as in
+ngdart.
+
+- `ngx migrate change-detection-eager` is Angular 22's migration of the same
+  name: it adds `changeDetection: ChangeDetectionStrategy.eager` to the
+  components of a package that do not set it, so that they keep behaving as
+  before (`--dry-run` shows the changes).
+- `"defaultChangeDetection": "eager"` in `ngx.json` (or in one of its
+  `configurations`) makes every component without `changeDetection` eager.
+  Angular has no such option; it helps a package moved from AngularDart, until
+  its components are made OnPush one by one.
 
 ```dart
 import 'package:ngx_next/common.dart';

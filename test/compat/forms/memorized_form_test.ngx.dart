@@ -246,7 +246,7 @@ const TestControlComponentNgDef = ngx.ComponentDef<TestControlComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestControlComponent$debugInfo : null,
 );
-const _TestControlComponent$debugInfo = ngx.ClassDebugInfo(className: 'TestControlComponent', filePath: 'test/compat/forms/memorized_form_test.dart', lineNumber: 148, properties: _TestControlComponent$debugProps);
+const _TestControlComponent$debugInfo = ngx.ClassDebugInfo(className: 'TestControlComponent', filePath: 'test/compat/forms/memorized_form_test.dart', lineNumber: 149, properties: _TestControlComponent$debugProps);
 List<ngx.DebugProperty> _TestControlComponent$debugProps() {
   return [
     ngx.DebugProperty('one', (o) => (o as TestControlComponent).one, write: (o, v) { (o as TestControlComponent).one = ngx.typedValue(v); }),
@@ -478,7 +478,7 @@ const TestGroupComponentNgDef = ngx.ComponentDef<TestGroupComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestGroupComponent$debugInfo : null,
 );
-const _TestGroupComponent$debugInfo = ngx.ClassDebugInfo(className: 'TestGroupComponent', filePath: 'test/compat/forms/memorized_form_test.dart', lineNumber: 168, properties: _TestGroupComponent$debugProps);
+const _TestGroupComponent$debugInfo = ngx.ClassDebugInfo(className: 'TestGroupComponent', filePath: 'test/compat/forms/memorized_form_test.dart', lineNumber: 170, properties: _TestGroupComponent$debugProps);
 List<ngx.DebugProperty> _TestGroupComponent$debugProps() {
   return [
     ngx.DebugProperty('one', (o) => (o as TestGroupComponent).one, write: (o, v) { (o as TestGroupComponent).one = ngx.typedValue(v); }),

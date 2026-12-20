@@ -111,6 +111,7 @@ const WithOutputNgDef = ngx.ComponentDef<WithOutput>(
   encapsulation: ngx.ViewEncapsulation.none,
   readOutput: _WithOutput$readOutput,
   outputs: {'childEvent': 'childEvent'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithOutput$debugInfo : null,
 );

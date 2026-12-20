@@ -35,7 +35,7 @@ class TokenDir {}
 @Directive(selector: '[nullText]', providers: [ValueProvider(Text, null)])
 class NullText {}
 
-@Component(selector: 'multi-cmp', template: '', providers: [ExistingProvider(SuperType, MultiCmp, multi: true)])
+@Component(selector: 'multi-cmp', template: '', changeDetection: ChangeDetectionStrategy.eager, providers: [ExistingProvider(SuperType, MultiCmp, multi: true)])
 class MultiCmp {}
 
 @Directive(selector: '[content]', exportAs: 'content')
@@ -72,7 +72,7 @@ class Vc {
 <div #exported="child" child></div>
 <multi-cmp #cmp></multi-cmp>
 <p colored></p>
-''', imports: [Child, Other, MultiCmp, Colored])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Child, Other, MultiCmp, Colored])
 class Reads {
   @ViewChildren('foo')
   late QueryList<Object?> foo;
@@ -120,7 +120,7 @@ class Reads {
 
 @Component(template: '''
 <ng-template [ngIf]="true"><ng-template [ngIf]="true"><div sub></div></ng-template></ng-template>
-''', imports: [NgIf, Sub])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, Sub])
 class ProvidedInEmbedded {
   @ViewChildren(SuperType)
   late QueryList<SuperType> results;
@@ -129,7 +129,7 @@ class ProvidedInEmbedded {
 @Component(template: '''
 <ng-template [ngIf]="true"><multi-cmp></multi-cmp></ng-template>
 <multi-cmp></multi-cmp>
-''', imports: [NgIf, MultiCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, MultiCmp])
 class MultiProvided {
   @ViewChildren(SuperType)
   late QueryList<Object?> results;
@@ -138,13 +138,13 @@ class MultiProvided {
 @Component(template: '''
 @if (true) {<div nullText></div>}
 <div text="a"></div>
-''', imports: [Text, NullText])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Text, NullText])
 class NullProvided {
   @ViewChildren(Text)
   late QueryList<Object?> results;
 }
 
-@Component(template: '<div token></div>', imports: [TokenDir])
+@Component(template: '<div token></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [TokenDir])
 class StringToken {
   @ViewChild('Token')
   Object? one;
@@ -152,7 +152,7 @@ class StringToken {
   late QueryList<Object?> all;
 }
 
-@Component(template: '<div token #Token></div>', imports: [TokenDir])
+@Component(template: '<div token #Token></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [TokenDir])
 class StringTokenAndRef {
   @ViewChild('Token')
   Object? one;
@@ -162,7 +162,7 @@ class StringTokenAndRef {
   late QueryList<Object?> all;
 }
 
-@Component(selector: 'token-content', template: '<ng-content />')
+@Component(selector: 'token-content', changeDetection: ChangeDetectionStrategy.eager, template: '<ng-content />')
 class TokenContent {
   @ContentChild('Token')
   Object? one;
@@ -175,7 +175,7 @@ class TokenContent {
 @Component(template: '''
 <token-content><div token></div></token-content>
 <token-content><div token #Token></div></token-content>
-''', imports: [TokenDir, TokenContent])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [TokenDir, TokenContent])
 class StringTokenContent {
   @ViewChildren(TokenContent)
   late QueryList<TokenContent> contents;
@@ -189,7 +189,7 @@ class StringTokenContent {
   <div text="B"><span #foo text="C"><i text="D"></i></span></div>
   <span text="E"></span>
 </div>
-''', imports: [Content, Text])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Content, Text])
 class ContentOrder {
   @ViewChild('self', static: true)
   late Content content;
@@ -200,7 +200,7 @@ class ContentOrder {
   <span #foo></span>
   <div content #inner="content" #foo><span #foo></span></div>
 </div>
-''', imports: [Content])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Content])
 class NestedContent {
   @ViewChild('outer')
   late Content outer;
@@ -216,7 +216,7 @@ class NestedContent {
 <div content><ng-container *ngIf="show()"><b #foo text="5"></b></ng-container></div>
 <div content>@if (show()) {<b #foo text="6"></b>}</div>
 @for (item of [1, 2]; track item) {<div content><span #foo></span></div>}
-''', imports: [Content, Text, NgIf])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Content, Text, NgIf])
 class Containers {
   final show = signal(true);
   @ViewChildren(Content)
@@ -231,7 +231,7 @@ class Containers {
 <ng-template #tpl2 let-id><div #foo id="b{{ id }}"></div></ng-template>
 <ng-template vc #vc1="vc"></ng-template>
 <ng-template vc #vc2="vc"></ng-template>
-''', imports: [Vc])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Vc])
 class Templates {
   @ViewChild('tpl1')
   late TemplateRef<Object?> tpl1;
@@ -248,14 +248,14 @@ class Templates {
 @Component(template: '''
 <ng-template #tpl><span #foo id="tpl"></span></ng-template>
 <ng-template [ngTemplateOutlet]="show() ? tpl : null"></ng-template>
-''', imports: [NgTemplateOutlet])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgTemplateOutlet])
 class Outlet {
   final show = signal(false);
   @ViewChildren('foo')
   late QueryList<ElementRef<Object>> foos;
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <b #foo></b>
 @if (showing()) {<p>@if (inner()) {<b #foo></b>}</p>}
 ''')
@@ -266,13 +266,13 @@ class Changes {
   late QueryList<ElementRef<Object>> foos;
 }
 
-@Component(selector: 'tpl-host', template: '<ng-container [ngTemplateOutlet]="template" />', imports: [NgTemplateOutlet])
+@Component(selector: 'tpl-host', template: '<ng-container [ngTemplateOutlet]="template" />', changeDetection: ChangeDetectionStrategy.eager, imports: [NgTemplateOutlet])
 class TemplateHost {
   @Input()
   TemplateRef<Object?>? template;
 }
 
-@Component(template: '<tpl-host [template]="tpl" /><ng-template #tpl><b #foo></b></ng-template>', imports: [TemplateHost])
+@Component(template: '<tpl-host [template]="tpl" /><ng-template #tpl><b #foo></b></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [TemplateHost])
 class InsertedInChild {
   @ViewChild('foo')
   ElementRef<Object>? foo;
@@ -280,7 +280,7 @@ class InsertedInChild {
 
 // ----- static queries and inheritance -----
 
-@Component(template: '<b #first text="s"></b><i #second text="{{ text }}"></i>', imports: [Text])
+@Component(template: '<b #first text="s"></b><i #second text="{{ text }}"></i>', changeDetection: ChangeDetectionStrategy.eager, imports: [Text])
 class StaticQueries implements OnInit {
   @ViewChild('first', read: Text, static: true)
   late Text first;
@@ -309,10 +309,10 @@ class Undecorated {
 
 class Middle extends Undecorated {}
 
-@Component(selector: 'inherits-queries', template: '<b #foo></b><i #foo></i>')
+@Component(selector: 'inherits-queries', changeDetection: ChangeDetectionStrategy.eager, template: '<b #foo></b><i #foo></i>')
 class InheritsQueries extends Middle {}
 
-@Component(template: '<inherits-queries><b text="a"></b><b text="b"></b></inherits-queries>', imports: [InheritsQueries, Text])
+@Component(template: '<inherits-queries><b text="a"></b><b text="b"></b></inherits-queries>', changeDetection: ChangeDetectionStrategy.eager, imports: [InheritsQueries, Text])
 class UsesInherited {
   @ViewChild(InheritsQueries)
   late InheritsQueries child;

@@ -33,6 +33,7 @@ const OneCmpNgDef = ngx.ComponentDef<OneCmp>(
   template: _OneCmpView.new,
   id: 'c398753025',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OneCmp$debugInfo : null,
 );
@@ -64,6 +65,7 @@ const TwoCmpNgDef = ngx.ComponentDef<TwoCmp>(
   template: _TwoCmpView.new,
   id: 'c485856498',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoCmp$debugInfo : null,
 );

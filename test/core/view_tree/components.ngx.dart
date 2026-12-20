@@ -191,6 +191,7 @@ const NestedBlocksNgDef = ngx.ComponentDef<NestedBlocks>(
   template: _NestedBlocksView.new,
   id: 'c941220343',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedBlocks$debugInfo : null,
 );
@@ -225,6 +226,7 @@ const LeafNgDef = ngx.ComponentDef<Leaf>(
   template: _LeafView.new,
   id: 'c676449216',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Leaf$debugInfo : null,
 );
@@ -317,6 +319,7 @@ const RootVcrNgDef = ngx.ComponentDef<RootVcr>(
   template: _RootVcrView.new,
   id: 'c270493025',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RootVcr$debugInfo : null,
 );
@@ -351,6 +354,7 @@ const DestroyChildNgDef = ngx.ComponentDef<DestroyChild>(
   inputs: {'name': 'name'},
   setInput: _DestroyChild$setInput,
   readInput: _DestroyChild$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyChild$debugInfo : null,
 );
@@ -410,6 +414,7 @@ const DestroyParentNgDef = ngx.ComponentDef<DestroyParent>(
   inputs: {'name': 'name'},
   setInput: _DestroyParent$setInput,
   readInput: _DestroyParent$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyParent$debugInfo : null,
 );
@@ -476,6 +481,7 @@ const DestroyPlainNgDef = ngx.ComponentDef<DestroyPlain>(
   id: 'c1740981528',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyPlain$debugInfo : null,
 );
@@ -527,6 +533,7 @@ const DestroyProviderNgDef = ngx.ComponentDef<DestroyProvider>(
   id: 'c3625423754',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _DestroyProvider$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyProvider$debugInfo : null,
@@ -896,6 +903,7 @@ const DestroyOrderNgDef = ngx.ComponentDef<DestroyOrder>(
   template: _DestroyOrderView.new,
   id: 'c3662271883',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyOrder$debugInfo : null,
 );

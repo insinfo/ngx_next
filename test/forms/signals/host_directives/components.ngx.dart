@@ -78,6 +78,7 @@ const StateControlNgDef = ngx.ComponentDef<StateControl>(
   id: 'c1149206111',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(StateDirNgDef, inputs: {'state': 'value'}, outputs: {'stateChange': 'valueChange'})],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StateControl$debugInfo : null,
 );
@@ -150,6 +151,7 @@ const TransitiveControlNgDef = ngx.ComponentDef<TransitiveControl>(
   id: 'c2923502323',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(IntermediaryDirNgDef)],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TransitiveControl$debugInfo : null,
 );
@@ -199,6 +201,7 @@ const ComposedControlNgDef = ngx.ComponentDef<ComposedControl>(
   readInput: _ComposedControl$readInput,
   readOutput: _ComposedControl$readOutput,
   outputs: {'valueChange': 'value'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComposedControl$debugInfo : null,
 );
@@ -322,6 +325,7 @@ const FormsAppNgDef = ngx.ComponentDef<FormsApp>(
   template: _FormsAppView.new,
   id: 'c3300818934',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FormsApp$debugInfo : null,
 );
@@ -387,6 +391,7 @@ const ComposedAppNgDef = ngx.ComponentDef<ComposedApp>(
   template: _ComposedAppView.new,
   id: 'c2102209453',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComposedApp$debugInfo : null,
 );

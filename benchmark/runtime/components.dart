@@ -9,10 +9,10 @@
 // * [LargeTableComponent]: Angular's `largetable` benchmark
 //   (modules/benchmarks/src/largetable/ng2).
 //
-// Like the Angular benchmarks, they use plain fields and the default change
-// detection strategy: the harness mutates the state and runs
-// `ApplicationRef.tick()` (what zone.js does after the click handlers of the
-// original implementations).
+// Like the Angular benchmarks, they use plain fields and eager change
+// detection (the default before Angular 22): the harness mutates the state and
+// runs `ApplicationRef.tick()` (what zone.js does after the click handlers of
+// the original implementations).
 import 'dart:math' as math;
 
 import 'package:ngx_next/core.dart';
@@ -38,6 +38,7 @@ const _nouns = [
 
 @Component(
   selector: 'js-bench',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div class="container">
   <div class="jumbotron"><div class="row"><div class="col-md-6"><h1>ngx_next keyed</h1></div></div></div>
@@ -136,6 +137,7 @@ int treeSize(int maxDepth) => (1 << (maxDepth + 1)) - 1;
   selector: 'tree',
   // A standalone component is in its own template scope (recursion needs no
   // self-import, as in Angular).
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<span [style.background-color]="data.depth % 2 == 0 ? \'\' : \'grey\'"> {{ data.value }} </span>'
       '@if (data.right != null) {<tree [data]="data.right!"></tree>}'
       '@if (data.left != null) {<tree [data]="data.left!"></tree>}',
@@ -150,6 +152,7 @@ final TreeNode emptyTree = TreeNode('', 0, null, null);
 @Component(
   selector: 'tree-root',
   imports: [TreeComponent],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '@if (data != null) {<tree [data]="data!"></tree>}',
 )
 class TreeRoot {
@@ -172,6 +175,7 @@ List<List<TableCell>> buildTable(int rows, int cols, String prefix) => [
 
 @Component(
   selector: 'largetable',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<table><tbody>'
       '@for (row of data; track \$index) {<tr>'
       '@for (cell of row; track \$index) {<td [style.background-color]="cell.row % 2 == 0 ? \'\' : \'grey\'">{{ cell.value }}</td>}'

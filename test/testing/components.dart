@@ -32,25 +32,26 @@ class FakeSimpleService implements SimpleService {
 
 // --- test_bed_spec.ts -------------------------------------------------------
 
-@Component(selector: 'greeting-cmp', template: 'Hello {{ name }}')
+@Component(selector: 'greeting-cmp', changeDetection: ChangeDetectionStrategy.eager, template: 'Hello {{ name }}')
 class GreetingCmp {
   GreetingCmp(@Inject(nameToken) @Optional() String? name, @Optional() SimpleService? service)
       : name = name ?? 'nobody!';
   String name;
 }
 
-@Component(selector: 'hello-world', imports: [GreetingCmp], template: '<greeting-cmp></greeting-cmp>')
+@Component(selector: 'hello-world', imports: [GreetingCmp], changeDetection: ChangeDetectionStrategy.eager, template: '<greeting-cmp></greeting-cmp>')
 class HelloWorld {}
 
 @Component(
   selector: 'cmp-with-providers',
   imports: [HelloWorld],
   template: '<hello-world></hello-world>',
+  changeDetection: ChangeDetectionStrategy.eager,
   providers: [SimpleService, ValueProvider(nameToken, 'from Component')],
 )
 class CmpWithProviders {}
 
-@Component(selector: 'simple-cmp', template: '<b>simple</b>')
+@Component(selector: 'simple-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<b>simple</b>')
 class SimpleCmp {}
 
 @Directive(selector: '[hostBindingDir]', host: {'[id]': 'id'})
@@ -61,6 +62,7 @@ class HostBindingDir {
 @Component(
   selector: 'component-with-prop-bindings',
   imports: [HostBindingDir],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <div hostBindingDir [title]="title" [attr.aria-label]="label"></div>
     <p title="( {{ label }} - {{ title }} )" [attr.aria-label]="label" id="[ {{ label }} ] [ {{ title }} ]"></p>
@@ -71,29 +73,29 @@ class ComponentWithPropBindings {
   String label = 'some label';
 }
 
-@Component(selector: 'my-test-comp[foo]', template: '')
+@Component(selector: 'my-test-comp[foo]', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class TagSelectorComp {}
 
-@Component(selector: '[foo]', template: '')
+@Component(selector: '[foo]', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class AttributeSelectorComp {}
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class NoSelectorComp {}
 
-@Component(selector: 'my-test-comp', template: '')
+@Component(selector: 'my-test-comp', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class PlainTagComp {}
 
-@Component(template: '{{ state() }}')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '{{ state() }}')
 class Thing1 {
   final state = signal(1);
 }
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class MultiTokenComp {
   final List<Object?> values = inject<List<Object?>>(multiToken);
 }
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class ThrowsOnDestroyComp implements OnDestroy {
   @override
   void ngOnDestroy() => throw StateError('oh no');
@@ -105,20 +107,20 @@ class ThrowsOnDestroyService implements OnDestroy {
   void ngOnDestroy() => throw StateError('oh no');
 }
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class UsesThrowingService {
   UsesThrowingService(ThrowsOnDestroyService service);
 }
 
-@Component(template: '<span>Hello</span>', styles: ['span { color: hotpink; }'])
+@Component(template: '<span>Hello</span>', changeDetection: ChangeDetectionStrategy.eager, styles: ['span { color: hotpink; }'])
 class StyledComp1 {}
 
-@Component(template: '<div>Hello</div>', styles: ['div { color: red; }'])
+@Component(template: '<div>Hello</div>', changeDetection: ChangeDetectionStrategy.eager, styles: ['div { color: red; }'])
 class StyledComp2 {}
 
 /// `should not trigger change detection for ComponentA while calling
 /// TestBed.createComponent for ComponentB`.
-@Component(selector: 'comp-a', template: '{{ log() }}')
+@Component(selector: 'comp-a', changeDetection: ChangeDetectionStrategy.eager, template: '{{ log() }}')
 class CountingComp {
   static int checks = 0;
   String log() {
@@ -127,73 +129,74 @@ class CountingComp {
   }
 }
 
-@Component(selector: 'comp-b', template: 'B')
+@Component(selector: 'comp-b', changeDetection: ChangeDetectionStrategy.eager, template: 'B')
 class OtherComp {}
 
 // --- component_fixture_spec.ts ----------------------------------------------
 
-@Component(template: '<span>Original {{ simpleBinding }}</span>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<span>Original {{ simpleBinding }}</span>')
 class SimpleComp {
   String simpleBinding = 'Simple';
 }
 
-@Component(template: 'MyIf(@if (showMore()) {<span>More</span>})')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: 'MyIf(@if (showMore()) {<span>More</span>})')
 class MyIfComp {
   final showMore = signal(false);
 }
 
-@Component(template: '<span (click)="click()">{{ text }}</span>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<span (click)="click()">{{ text }}</span>')
 class AutoDetectComp {
   String text = '1';
   void click() => text += '1';
 }
 
-@Component(template: '<span (click)="click()">{{ text }}</span>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<span (click)="click()">{{ text }}</span>')
 class AsyncComp {
   String text = '1';
   void click() => Timer(Duration.zero, () => text += '1');
 }
 
-@Component(template: '<span (click)="click()">{{ text }}</span>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<span (click)="click()">{{ text }}</span>')
 class AsyncFutureComp {
   String text = '1';
   void click() => Future<void>.value().then((_) => text += '1');
 }
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class InitThrows implements OnInit {
   @override
   void ngOnInit() => throw StateError('init failed');
 }
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class Blank {}
 
-@Component(template: '<button (click)="doThrow()">a</button>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<button (click)="doThrow()">a</button>')
 class Throwing {
   void doThrow() => throw StateError('thrown');
 }
 
-@Component(template: '{{ thing }}')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '{{ thing }}')
 class ChangesAfterViewChecked implements AfterViewChecked {
   int thing = 1;
   @override
   void ngAfterViewChecked() => ++thing;
 }
 
-@Component(template: '{{ thing() }}')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '{{ thing() }}')
 class SignalThing {
   final thing = signal(1);
 }
 
-@Component(selector: 'deferred-cmp', template: '<div>Deferred Component</div>')
+@Component(selector: 'deferred-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<div>Deferred Component</div>')
 class DeferredCmp {}
 
-@Component(selector: 'second-deferred-cmp', template: '<div class="more">More Deferred Component</div>')
+@Component(selector: 'second-deferred-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<div class="more">More Deferred Component</div>')
 class SecondDeferredComp {}
 
 @Component(
   imports: [DeferredCmp, SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''<div>
     @defer (on immediate) { <deferred-cmp /> }
     @defer (on idle) { <second-deferred-cmp /> }
@@ -206,6 +209,7 @@ class TwoDeferBlocks {}
 @Component(
   selector: 'defer-comp',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { <second-deferred-cmp /> }</div>',
 )
 class DeferImmediate {}
@@ -213,6 +217,7 @@ class DeferImmediate {}
 @Component(
   selector: 'defer-when',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (when shouldLoad) { <second-deferred-cmp /> }</div>',
 )
 class DeferWhen {
@@ -222,6 +227,7 @@ class DeferWhen {
 @Component(
   selector: 'defer-unstable',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { <second-deferred-cmp /> }</div>',
 )
 class DeferUnstable {
@@ -234,6 +240,7 @@ class DeferUnstable {
 @Component(
   selector: 'defer-local-refs',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<ng-template #template>Hello</ng-template><div>@defer (on immediate) { <second-deferred-cmp /> }</div>',
 )
 class DeferWithLocalRefs {}
@@ -241,6 +248,7 @@ class DeferWithLocalRefs {}
 @Component(
   selector: 'defer-placeholder',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { <second-deferred-cmp /> } '
       '@placeholder { <span class="ph">This is placeholder content</span> }</div>',
 )
@@ -249,6 +257,7 @@ class DeferPlaceholder {}
 @Component(
   selector: 'defer-loading',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { <second-deferred-cmp /> } '
       '@loading { <span class="loading">Loading...</span> } w</div>',
 )
@@ -257,6 +266,7 @@ class DeferLoading {}
 @Component(
   selector: 'defer-error',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { <second-deferred-cmp /> } '
       '@error { <span class="error">Flagrant Error!</span> }</div>',
 )
@@ -264,6 +274,7 @@ class DeferError {}
 
 @Component(
   selector: 'defer-timing',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { Main content } @loading (after 1s) { Loading } '
       '@placeholder (minimum 2s) { Placeholder }</div>',
 )
@@ -272,6 +283,7 @@ class DeferTiming {}
 @Component(
   selector: 'deferred-with-defer',
   imports: [SecondDeferredComp],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { <second-deferred-cmp /> }</div>',
 )
 class DeferredWithDefer {}
@@ -279,11 +291,12 @@ class DeferredWithDefer {}
 @Component(
   selector: 'nested-defer',
   imports: [DeferredWithDefer],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<div>@defer (on immediate) { <deferred-with-defer /> }</div>',
 )
 class NestedDefer {}
 
-@Component(template: '@defer {Hello}')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '@defer {Hello}')
 class DeferWithViewContainerRef {
   final ViewContainerRef viewContainerRef = inject<ViewContainerRef>(ViewContainerRef);
 }
@@ -291,6 +304,7 @@ class DeferWithViewContainerRef {
 /// fakeAsync + `minimum` / `after` timing in playthrough mode.
 @Component(
   selector: 'defer-timer',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<p>@defer (on timer(100ms)) { done } @placeholder (minimum 50ms) { waiting } '
       '@loading (minimum 30ms) { loading }</p>',
 )
@@ -300,6 +314,7 @@ class DeferTimer {}
 
 @Component(
   selector: 'event-cmp',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <button id="b" (click)="clicks = clicks + 1">{{ clicks }}</button>
 <input id="i" (keyup.enter)="entered = entered + 1" (input)="value = \$event.target!.value">
@@ -316,6 +331,7 @@ class EventCmp {
 @Component(
   selector: 'debug-cmp',
   imports: [GreetingCmp, HostBindingDir],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <ul class="list main" style="color: red; width: 10px">
   @for (item of items; track item) { <li [class.odd]="\$odd" title="{{ item }}">{{ item }}</li> }
@@ -327,7 +343,7 @@ class DebugCmp {
   final items = <String>['a', 'b', 'c'];
 }
 
-@Component(selector: 'timer-cmp', template: '{{ text }}')
+@Component(selector: 'timer-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '{{ text }}')
 class TimerCmp {
   String text = 'start';
   final ChangeDetectorRef _cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
@@ -341,7 +357,7 @@ class TimerCmp {
 }
 
 /// Loads its text through [HttpClient] (interplay with `http_testing`).
-@Component(selector: 'http-cmp', template: '{{ user() }}')
+@Component(selector: 'http-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '{{ user() }}')
 class HttpCmp {
   final user = signal('loading');
 
@@ -361,6 +377,7 @@ class NamedDir {
 @Component(
   selector: 'references-cmp',
   imports: [NamedDir, SimpleChildCmp, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <p #plain #alice="named" named [name]="plain.hashCode != 0 ? 'Alice' : ''">x</p>
     <references-child #child />
@@ -374,5 +391,5 @@ class ReferencesCmp {
   final context = {r'$implicit': 1};
 }
 
-@Component(selector: 'references-child', template: 'child')
+@Component(selector: 'references-child', changeDetection: ChangeDetectionStrategy.eager, template: 'child')
 class SimpleChildCmp {}

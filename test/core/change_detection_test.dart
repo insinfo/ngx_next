@@ -32,6 +32,7 @@ class ViewManipulation {
 
 @Component(
     template: "<ng-template #vm=\"vm\" viewManipulation>{{ 'change-detected' }}</ng-template>",
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ViewManipulation])
 class Manipulated {
   @ViewChild(ViewManipulation, static: true)
@@ -53,7 +54,7 @@ class EagerChecks implements DoCheck {
   void ngDoCheck() => checks++;
 }
 
-@Component(template: '<ng-template #template></ng-template>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<ng-template #template></ng-template>')
 class Container {
   @ViewChild('template', read: ViewContainerRef, static: true)
   late ViewContainerRef vcr;
@@ -62,7 +63,7 @@ class Container {
 @Component(template: '''
 <div>{{ component() }}</div>
 <ng-template viewManipulation>{{ embedded() }}</ng-template>
-''', imports: [ViewManipulation])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [ViewManipulation])
 class Counting {
   @ViewChild(ViewManipulation, static: true)
   late ViewManipulation vm;
@@ -104,7 +105,7 @@ class SignalChild {
   late ViewManipulation vm;
 }
 
-@Component(template: '<child/>', imports: [SignalChild])
+@Component(template: '<child/>', changeDetection: ChangeDetectionStrategy.eager, imports: [SignalChild])
 class SignalParent {
   @ViewChild(SignalChild, static: true)
   late SignalChild child;
@@ -160,7 +161,7 @@ class MyComponent implements DoCheck {
   void onClick() {}
 }
 
-@Component(template: '<my-comp [name]="name"></my-comp>', imports: [MyComponent])
+@Component(template: '<my-comp [name]="name"></my-comp>', changeDetection: ChangeDetectionStrategy.eager, imports: [MyComponent])
 class MyApp {
   @ViewChild(MyComponent)
   late MyComponent comp;
@@ -190,7 +191,7 @@ class ButtonParent implements DoCheck {
   void ngDoCheck() => doCheckCount++;
 }
 
-@Component(template: '<button-parent></button-parent>', imports: [ButtonParent])
+@Component(template: '<button-parent></button-parent>', changeDetection: ChangeDetectionStrategy.eager, imports: [ButtonParent])
 class MyButtonApp {
   @ViewChild(ButtonParent)
   late ButtonParent parent;
@@ -221,7 +222,7 @@ class CdrComp implements DoCheck {
   void ngDoCheck() => doCheckCount++;
 }
 
-@Component(selector: 'parent-comp', template: '{{ doCheckCount }} - <cdr-comp></cdr-comp>', imports: [CdrComp])
+@Component(selector: 'parent-comp', template: '{{ doCheckCount }} - <cdr-comp></cdr-comp>', changeDetection: ChangeDetectionStrategy.eager, imports: [CdrComp])
 class ParentComp implements DoCheck {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
   @ViewChild(CdrComp)
@@ -244,7 +245,7 @@ class DirOnComponent {
   late Dir dir;
 }
 
-@Component(template: '{{ value }}<div dir></div>', imports: [Dir])
+@Component(template: '{{ value }}<div dir></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [Dir])
 class DirOnElement {
   @ViewChild(Dir)
   late Dir dir;
@@ -311,7 +312,7 @@ class RecursiveParent {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
 }
 
-@Component(template: '<div *ngIf="visible" #ref>Visible text</div>', imports: [NgIf])
+@Component(template: '<div *ngIf="visible" #ref>Visible text</div>', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf])
 class DetectsInQuery implements AfterViewInit {
   final ChangeDetectorRef _cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
   @ViewChildren('ref')
@@ -324,7 +325,7 @@ class DetectsInQuery implements AfterViewInit {
       });
 }
 
-@Component(selector: 'structural-comp', template: '{{ value }}')
+@Component(selector: 'structural-comp', changeDetection: ChangeDetectionStrategy.eager, template: '{{ value }}')
 class StructuralComp {
   final ViewContainerRef _vcr = inject<ViewContainerRef>(ViewContainerRef);
   @Input()
@@ -335,6 +336,7 @@ class StructuralComp {
 
 @Component(
     template: '<ng-template #foo let-ctx="ctx">{{ ctx.value }}</ng-template><structural-comp [tmp]="foo"></structural-comp>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [StructuralComp])
 class WithContext {
   @ViewChild(StructuralComp)
@@ -350,7 +352,7 @@ class WithText {
   late StructuralComp structuralComp;
 }
 
-@Component(selector: 'detached-comp', template: '{{ value }}')
+@Component(selector: 'detached-comp', changeDetection: ChangeDetectionStrategy.eager, template: '{{ value }}')
 class DetachedComp implements DoCheck {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
   String value = 'one';
@@ -359,7 +361,7 @@ class DetachedComp implements DoCheck {
   void ngDoCheck() => doCheckCount++;
 }
 
-@Component(template: '<detached-comp></detached-comp>', imports: [DetachedComp])
+@Component(template: '<detached-comp></detached-comp>', changeDetection: ChangeDetectionStrategy.eager, imports: [DetachedComp])
 class DetachedApp {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
   @ViewChild(DetachedComp)
@@ -373,7 +375,7 @@ class OnPushInput {
   String value = '';
 }
 
-@Component(template: '<on-push-input [value]="value"></on-push-input>', imports: [OnPushInput])
+@Component(template: '<on-push-input [value]="value"></on-push-input>', changeDetection: ChangeDetectionStrategy.eager, imports: [OnPushInput])
 class OnPushApp {
   @ViewChild(OnPushInput)
   late OnPushInput onPushComp;
@@ -426,7 +428,7 @@ class Declaration {
   late final Stream<String> value = controller.stream;
 }
 
-@Component(selector: 'no-changes-comp', template: '{{ value }}')
+@Component(selector: 'no-changes-comp', changeDetection: ChangeDetectionStrategy.eager, template: '{{ value }}')
 class NoChangesComp implements DoCheck, AfterContentChecked, AfterViewChecked {
   int value = 1;
   int doCheckCount = 0;
@@ -440,7 +442,7 @@ class NoChangesComp implements DoCheck, AfterContentChecked, AfterViewChecked {
   void ngAfterViewChecked() => viewCheckCount++;
 }
 
-@Component(template: '{{ value }} - <no-changes-comp></no-changes-comp>', imports: [NoChangesComp])
+@Component(template: '{{ value }} - <no-changes-comp></no-changes-comp>', changeDetection: ChangeDetectionStrategy.eager, imports: [NoChangesComp])
 class NoChangesApp {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
   @ViewChild(NoChangesComp, static: true)
@@ -476,7 +478,7 @@ class MarksInHook implements OnInit, DoCheck, AfterContentInit, AfterContentChec
   void ngAfterViewChecked() => _mark('ngAfterViewChecked');
 }
 
-@Component(template: '<marks-in-hook></marks-in-hook>', imports: [MarksInHook])
+@Component(template: '<marks-in-hook></marks-in-hook>', changeDetection: ChangeDetectionStrategy.eager, imports: [MarksInHook])
 class MarksInHookApp {
   @ViewChild(MarksInHook)
   late MarksInHook onPushComp;
@@ -504,61 +506,61 @@ abstract class Unstable implements AfterViewChecked {
   }
 }
 
-@Component(template: '<div [id]="text"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [id]="text"></div>')
 class UnstableProperty extends Unstable {}
 
-@Component(template: '<div [attr.id]="text"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [attr.id]="text"></div>')
 class UnstableAttribute extends Unstable {}
 
-@Component(template: '<div attr.id="Expressions: {{ a }} and {{ text }}!"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div attr.id="Expressions: {{ a }} and {{ text }}!"></div>')
 class UnstableAttributeInterpolation extends Unstable {}
 
-@Component(template: '<div id="Expressions: {{ a }} and {{ text }}!"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div id="Expressions: {{ a }} and {{ text }}!"></div>')
 class UnstablePropertyInterpolation extends Unstable {}
 
-@Component(template: 'Expressions: {{ a }} and {{ text }}!')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: 'Expressions: {{ a }} and {{ text }}!')
 class UnstableText extends Unstable {}
 
-@Component(template: '<div id="Prop interpolation: {{ a }}"></div>Text interpolation: {{ text }}.')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div id="Prop interpolation: {{ a }}"></div>Text interpolation: {{ text }}.')
 class UnstableTextAfterProperty extends Unstable {}
 
-@Component(template: '<div [style.color]="color"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [style.color]="color"></div>')
 class UnstableStyle extends Unstable {}
 
-@Component(template: '<div [class.someClass]="flag"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [class.someClass]="flag"></div>')
 class UnstableClass extends Unstable {}
 
-@Component(template: '<div i18n>Expression: {{ text }}</div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div i18n>Expression: {{ text }}</div>')
 class UnstableI18n extends Unstable {}
 
-@Component(template: '<div i18n-title title="Expression: {{ text }}"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div i18n-title title="Expression: {{ text }}"></div>')
 class UnstableI18nProperty extends Unstable {}
 
-@Component(template: '...', host: {'[id]': 'text'})
+@Component(template: '...', changeDetection: ChangeDetectionStrategy.eager, host: {'[id]': 'text'})
 class UnstableHostProperty extends Unstable {}
 
-@Component(template: '...', host: {'[style.color]': 'color'})
+@Component(template: '...', changeDetection: ChangeDetectionStrategy.eager, host: {'[style.color]': 'color'})
 class UnstableHostStyle extends Unstable {}
 
-@Component(template: '...', host: {'[class.someClass]': 'flag'})
+@Component(template: '...', changeDetection: ChangeDetectionStrategy.eager, host: {'[class.someClass]': 'flag'})
 class UnstableHostClass extends Unstable {}
 
-@Component(template: '<div [style]="styleText"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [style]="styleText"></div>')
 class UnstableStyleText extends Unstable {}
 
-@Component(template: '<div [class]="classText"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [class]="classText"></div>')
 class UnstableClassText extends Unstable {}
 
-@Component(template: '<div [class]="classList"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [class]="classList"></div>')
 class UnstableClassList extends Unstable {}
 
-@Component(template: '<div [class]="a" [class.someClass]="flag"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [class]="a" [class.someClass]="flag"></div>')
 class UnstableClassWithMap extends Unstable {}
 
-@Component(template: '<div [style]="{margin: 0}" [style.color]="color"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [style]="{margin: 0}" [style.color]="color"></div>')
 class UnstableStyleWithMap extends Unstable {}
 
-@Component(template: '<div [style]="styles"></div>')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '<div [style]="styles"></div>')
 class UnstableStyleMap extends Unstable {}
 
 void main() {

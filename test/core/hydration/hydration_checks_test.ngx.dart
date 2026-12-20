@@ -62,6 +62,7 @@ const AppNgDef = ngx.ComponentDef<App>(
   template: _AppView.new,
   id: 'c2147836508',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _App$debugInfo : null,
 );
@@ -133,6 +134,7 @@ const AnimatedNgDef = ngx.ComponentDef<Animated>(
   template: _AnimatedView.new,
   id: 'c2444151668',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Animated$debugInfo : null,
 );
@@ -167,6 +169,7 @@ const SlotNgDef = ngx.ComponentDef<Slot>(
   id: 'c1968889557',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slot$debugInfo : null,
 );
@@ -232,6 +235,7 @@ const SlotIfNgDef = ngx.ComponentDef<SlotIf>(
   id: 'c2997122819',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SlotIf$debugInfo : null,
 );
@@ -268,6 +272,7 @@ const TwoSlotsNgDef = ngx.ComponentDef<TwoSlots>(
   id: 'c471140735',
   ngContentSelectors: ['*', '[foo]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoSlots$debugInfo : null,
 );
@@ -480,6 +485,7 @@ const BranchesNgDef = ngx.ComponentDef<Branches>(
   template: _BranchesView.new,
   id: 'c2690178684',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Branches$debugInfo : null,
 );
@@ -770,6 +776,7 @@ const OutletsNgDef = ngx.ComponentDef<Outlets>(
   template: _OutletsView.new,
   id: 'c919181605',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Outlets$debugInfo : null,
 );

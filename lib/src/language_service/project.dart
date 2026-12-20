@@ -249,7 +249,7 @@ class LsProject {
   LibraryMeta metaOf(LibraryNode lib) {
     final cached = _metas[lib];
     if (cached != null) return cached;
-    final meta = mightContainAngularAnnotations(lib.source) ? MetadataExtractor(program).extract(lib) : LibraryMeta(lib);
+    final meta = mightContainAngularAnnotations(lib.source) ? MetadataExtractor(program, eagerByDefault: extendedDiagnostics.eagerByDefault).extract(lib) : LibraryMeta(lib);
     _metas[lib] = meta;
     return meta;
   }

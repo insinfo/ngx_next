@@ -96,6 +96,7 @@ const AccessorTestComponentNgDef = ngx.ComponentDef<AccessorTestComponent>(
   template: _AccessorTestComponentView.new,
   id: 'c3706020834',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AccessorTestComponent$debugInfo : null,
 );

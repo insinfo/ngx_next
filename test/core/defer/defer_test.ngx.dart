@@ -5819,7 +5819,7 @@ const TokensOfParentsNgDef = ngx.ComponentDef<TokensOfParents>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TokensOfParents$debugInfo : null,
 );
-const _TokensOfParents$debugInfo = ngx.ClassDebugInfo(className: 'TokensOfParents', filePath: 'test/core/defer/defer_test.dart', lineNumber: 367, properties: _TokensOfParents$debugProps);
+const _TokensOfParents$debugInfo = ngx.ClassDebugInfo(className: 'TokensOfParents', filePath: 'test/core/defer/defer_test.dart', lineNumber: 368, properties: _TokensOfParents$debugProps);
 List<ngx.DebugProperty> _TokensOfParents$debugProps() {
   return [
   ];
@@ -5877,7 +5877,7 @@ const DialogNgDef = ngx.ComponentDef<Dialog>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Dialog$debugInfo : null,
 );
-const _Dialog$debugInfo = ngx.ClassDebugInfo(className: 'Dialog', filePath: 'test/core/defer/defer_test.dart', lineNumber: 370, properties: _Dialog$debugProps);
+const _Dialog$debugInfo = ngx.ClassDebugInfo(className: 'Dialog', filePath: 'test/core/defer/defer_test.dart', lineNumber: 371, properties: _Dialog$debugProps);
 List<ngx.DebugProperty> _Dialog$debugProps() {
   return [
   ];
@@ -5924,7 +5924,7 @@ const OpensDialogNgDef = ngx.ComponentDef<OpensDialog>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OpensDialog$debugInfo : null,
 );
-const _OpensDialog$debugInfo = ngx.ClassDebugInfo(className: 'OpensDialog', filePath: 'test/core/defer/defer_test.dart', lineNumber: 373, properties: _OpensDialog$debugProps);
+const _OpensDialog$debugInfo = ngx.ClassDebugInfo(className: 'OpensDialog', filePath: 'test/core/defer/defer_test.dart', lineNumber: 374, properties: _OpensDialog$debugProps);
 List<ngx.DebugProperty> _OpensDialog$debugProps() {
   return [
     ngx.DebugProperty('injector', (o) => (o as OpensDialog).injector),
@@ -5972,7 +5972,7 @@ const RouteNameNgDef = ngx.ComponentDef<RouteName>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RouteName$debugInfo : null,
 );
-const _RouteName$debugInfo = ngx.ClassDebugInfo(className: 'RouteName', filePath: 'test/core/defer/defer_test.dart', lineNumber: 389, properties: _RouteName$debugProps);
+const _RouteName$debugInfo = ngx.ClassDebugInfo(className: 'RouteName', filePath: 'test/core/defer/defer_test.dart', lineNumber: 390, properties: _RouteName$debugProps);
 List<ngx.DebugProperty> _RouteName$debugProps() {
   return [
     ngx.DebugProperty('route', (o) => (o as RouteName).route),
@@ -6044,7 +6044,7 @@ const DeferredRouteNgDef = ngx.ComponentDef<DeferredRoute>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferredRoute$debugInfo : null,
 );
-const _DeferredRoute$debugInfo = ngx.ClassDebugInfo(className: 'DeferredRoute', filePath: 'test/core/defer/defer_test.dart', lineNumber: 394, properties: _DeferredRoute$debugProps);
+const _DeferredRoute$debugInfo = ngx.ClassDebugInfo(className: 'DeferredRoute', filePath: 'test/core/defer/defer_test.dart', lineNumber: 395, properties: _DeferredRoute$debugProps);
 List<ngx.DebugProperty> _DeferredRoute$debugProps() {
   return [
   ];
@@ -6087,7 +6087,7 @@ const RouterAppNgDef = ngx.ComponentDef<RouterApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RouterApp$debugInfo : null,
 );
-const _RouterApp$debugInfo = ngx.ClassDebugInfo(className: 'RouterApp', filePath: 'test/core/defer/defer_test.dart', lineNumber: 397, properties: _RouterApp$debugProps);
+const _RouterApp$debugInfo = ngx.ClassDebugInfo(className: 'RouterApp', filePath: 'test/core/defer/defer_test.dart', lineNumber: 398, properties: _RouterApp$debugProps);
 List<ngx.DebugProperty> _RouterApp$debugProps() {
   return [
   ];

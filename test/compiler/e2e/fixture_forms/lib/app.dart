@@ -9,6 +9,7 @@ import 'controls.dart';
 @Component(
   selector: 'td-form',
   imports: [FormsModule, CounterInput, NestedInput, NoFoo, NoBar],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <form #f="ngForm" (ngSubmit)="onSubmit(f.value)">
   <div ngModelGroup="person" #person="ngModelGroup">
@@ -54,6 +55,7 @@ class TdForm {
 @Component(
   selector: 'reactive-form',
   imports: [ReactiveFormsModule, CounterInput],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <form [formGroup]="form" (ngSubmit)="submits = submits + 1">
   <input id="r-name" formControlName="name">
@@ -89,6 +91,7 @@ class ReactiveForm {
 @Component(
   selector: 'signal-form',
   imports: [FormField, RatingControl, NamedCva, StateProbe, PassThrough],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <input id="s-name" [formField]="f['name']">
 <input id="s-age" type="number" [formField]="f['age']">
@@ -127,6 +130,7 @@ class SignalForm {
 @Component(
   selector: 'app-root',
   imports: [TdForm, ReactiveForm, SignalForm],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<td-form></td-form><reactive-form></reactive-form><signal-form></signal-form>',
 )
 class App {

@@ -44,6 +44,7 @@ const ThrowingComponentNgDef = ngx.ComponentDef<ThrowingComponent>(
   template: _ThrowingComponentView.new,
   id: 'c3866089705',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingComponent$debugInfo : null,
 );
@@ -87,6 +88,7 @@ const ThrowingStringComponentNgDef = ngx.ComponentDef<ThrowingStringComponent>(
   template: _ThrowingStringComponentView.new,
   id: 'c1674533607',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingStringComponent$debugInfo : null,
 );
@@ -117,6 +119,7 @@ const ThrowingInitComponentNgDef = ngx.ComponentDef<ThrowingInitComponent>(
   template: _ThrowingInitComponentView.new,
   id: 'c1586373161',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingInitComponent$debugInfo : null,
 );
@@ -147,6 +150,7 @@ const ThrowingConstructorComponentNgDef = ngx.ComponentDef<ThrowingConstructorCo
   template: _ThrowingConstructorComponentView.new,
   id: 'c2809143295',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingConstructorComponent$debugInfo : null,
 );
@@ -192,6 +196,7 @@ const VcHostNgDef = ngx.ComponentDef<VcHost>(
   template: _VcHostView.new,
   id: 'c2294538324',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _VcHost$debugInfo : null,
 );
@@ -280,6 +285,7 @@ const TemplateVcHostNgDef = ngx.ComponentDef<TemplateVcHost>(
   template: _TemplateVcHostView.new,
   id: 'c1629533063',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TemplateVcHost$debugInfo : null,
 );
@@ -312,6 +318,7 @@ const ThrowChildNgDef = ngx.ComponentDef<ThrowChild>(
   template: _ThrowChildView.new,
   id: 'c1665122717',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowChild$debugInfo : null,
 );
@@ -355,6 +362,7 @@ const HealthyChildNgDef = ngx.ComponentDef<HealthyChild>(
   template: _HealthyChildView.new,
   id: 'c706627672',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HealthyChild$debugInfo : null,
 );
@@ -389,6 +397,7 @@ const ParentWithEffectNgDef = ngx.ComponentDef<ParentWithEffect>(
   template: _ParentWithEffectView.new,
   id: 'c1400356599',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParentWithEffect$debugInfo : null,
 );
@@ -420,6 +429,7 @@ const ThrowsErrorNgDef = ngx.ComponentDef<ThrowsError>(
   template: _ThrowsErrorView.new,
   id: 'c2700286456',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowsError$debugInfo : null,
 );
@@ -497,6 +507,7 @@ const BoundaryWrapperNgDef = ngx.ComponentDef<BoundaryWrapper>(
   id: 'c3584605233',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundaryWrapper$debugInfo : null,
 );
@@ -543,6 +554,7 @@ const ProjectedAppNgDef = ngx.ComponentDef<ProjectedApp>(
   template: _ProjectedAppView.new,
   id: 'c1065737930',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectedApp$debugInfo : null,
 );
@@ -574,6 +586,7 @@ const PlainWrapperNgDef = ngx.ComponentDef<PlainWrapper>(
   id: 'c753864448',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PlainWrapper$debugInfo : null,
 );
@@ -680,6 +693,7 @@ const WrapsReceivingAppNgDef = ngx.ComponentDef<WrapsReceivingApp>(
   template: _WrapsReceivingAppView.new,
   id: 'c2263719207',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WrapsReceivingApp$debugInfo : null,
 );
@@ -723,6 +737,7 @@ const NestedThrowingComponentNgDef = ngx.ComponentDef<NestedThrowingComponent>(
   template: _NestedThrowingComponentView.new,
   id: 'c3244708414',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedThrowingComponent$debugInfo : null,
 );
@@ -894,6 +909,7 @@ const NestedHostNgDef = ngx.ComponentDef<NestedHost>(
   template: _NestedHostView.new,
   id: 'c3969305690',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedHost$debugInfo : null,
 );
@@ -939,6 +955,7 @@ const DynamicThrowComponentNgDef = ngx.ComponentDef<DynamicThrowComponent>(
   template: _DynamicThrowComponentView.new,
   id: 'c614065681',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DynamicThrowComponent$debugInfo : null,
 );
@@ -1038,6 +1055,7 @@ const VcrBoundaryHostNgDef = ngx.ComponentDef<VcrBoundaryHost>(
   template: _VcrBoundaryHostView.new,
   id: 'c895332512',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _VcrBoundaryHost$debugInfo : null,
 );
@@ -1160,6 +1178,7 @@ const ForHostNgDef = ngx.ComponentDef<ForHost>(
   template: _ForHostView.new,
   id: 'c3374663976',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForHost$debugInfo : null,
 );
@@ -1190,6 +1209,7 @@ const ThrowingCtorNgDef = ngx.ComponentDef<ThrowingCtor>(
   template: _ThrowingCtorView.new,
   id: 'c2955558723',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingCtor$debugInfo : null,
 );
@@ -1222,6 +1242,7 @@ const ThrowingHookNgDef = ngx.ComponentDef<ThrowingHook>(
   inputs: {'shouldThrow': 'shouldThrow'},
   setInput: _ThrowingHook$setInput,
   readInput: _ThrowingHook$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingHook$debugInfo : null,
 );
@@ -1323,6 +1344,7 @@ const CtorHostNgDef = ngx.ComponentDef<CtorHost>(
   template: _CtorHostView.new,
   id: 'c2454702591',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CtorHost$debugInfo : null,
 );
@@ -1436,6 +1458,7 @@ const HookHostNgDef = ngx.ComponentDef<HookHost>(
   template: _HookHostView.new,
   id: 'c429852744',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookHost$debugInfo : null,
 );
@@ -1539,6 +1562,7 @@ const BindingHostNgDef = ngx.ComponentDef<BindingHost>(
   template: _BindingHostView.new,
   id: 'c2145586961',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BindingHost$debugInfo : null,
 );
@@ -1667,6 +1691,7 @@ const ChildViewHostNgDef = ngx.ComponentDef<ChildViewHost>(
   template: _ChildViewHostView.new,
   id: 'c3984843139',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildViewHost$debugInfo : null,
 );
@@ -1770,6 +1795,7 @@ const ErrorBlockThrowsHostNgDef = ngx.ComponentDef<ErrorBlockThrowsHost>(
   template: _ErrorBlockThrowsHostView.new,
   id: 'c2776737523',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ErrorBlockThrowsHost$debugInfo : null,
 );
@@ -1926,6 +1952,7 @@ const ResetHostNgDef = ngx.ComponentDef<ResetHost>(
   template: _ResetHostView.new,
   id: 'c3689281989',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ResetHost$debugInfo : null,
 );
@@ -2086,6 +2113,7 @@ const AliasResetHostNgDef = ngx.ComponentDef<AliasResetHost>(
   template: _AliasResetHostView.new,
   id: 'c3955469555',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AliasResetHost$debugInfo : null,
 );
@@ -2193,6 +2221,7 @@ const ImplicitResetHostNgDef = ngx.ComponentDef<ImplicitResetHost>(
   template: _ImplicitResetHostView.new,
   id: 'c46730607',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ImplicitResetHost$debugInfo : null,
 );
@@ -2349,6 +2378,7 @@ const DirectErrorHostNgDef = ngx.ComponentDef<DirectErrorHost>(
   template: _DirectErrorHostView.new,
   id: 'c677226884',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DirectErrorHost$debugInfo : null,
 );
@@ -2542,6 +2572,7 @@ const MultipleErrorHostNgDef = ngx.ComponentDef<MultipleErrorHost>(
   template: _MultipleErrorHostView.new,
   id: 'c194732325',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MultipleErrorHost$debugInfo : null,
 );
@@ -2680,6 +2711,7 @@ const FallThroughHostNgDef = ngx.ComponentDef<FallThroughHost>(
   template: _FallThroughHostView.new,
   id: 'c2207572626',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FallThroughHost$debugInfo : null,
 );
@@ -2711,6 +2743,7 @@ const ThrowingEffectNgDef = ngx.ComponentDef<ThrowingEffect>(
   template: _ThrowingEffectView.new,
   id: 'c2623054400',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingEffect$debugInfo : null,
 );
@@ -2804,6 +2837,7 @@ const EffectHostNgDef = ngx.ComponentDef<EffectHost>(
   template: _EffectHostView.new,
   id: 'c596638503',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EffectHost$debugInfo : null,
 );
@@ -2833,6 +2867,7 @@ const TargetedThrowingEffectNgDef = ngx.ComponentDef<TargetedThrowingEffect>(
   template: _TargetedThrowingEffectView.new,
   id: 'c461358243',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TargetedThrowingEffect$debugInfo : null,
 );
@@ -2926,6 +2961,7 @@ const TargetedEffectHostNgDef = ngx.ComponentDef<TargetedEffectHost>(
   template: _TargetedEffectHostView.new,
   id: 'c1673164474',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TargetedEffectHost$debugInfo : null,
 );
@@ -2969,6 +3005,7 @@ const ThrowingNgDef = ngx.ComponentDef<Throwing>(
   template: _ThrowingView.new,
   id: 'c2329588756',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Throwing$debugInfo : null,
 );
@@ -3049,6 +3086,7 @@ const OnViewErrorHostNgDef = ngx.ComponentDef<OnViewErrorHost>(
   template: _OnViewErrorHostView.new,
   id: 'c439538207',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnViewErrorHost$debugInfo : null,
 );
@@ -3092,6 +3130,7 @@ const ThrowsNgDef = ngx.ComponentDef<Throws>(
   template: _ThrowsView.new,
   id: 'c2062152048',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Throws$debugInfo : null,
 );
@@ -3233,6 +3272,7 @@ const SignalWritingAppNgDef = ngx.ComponentDef<SignalWritingApp>(
   template: _SignalWritingAppView.new,
   id: 'c3855323707',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SignalWritingApp$debugInfo : null,
 );
@@ -3266,6 +3306,7 @@ const WidgetNgDef = ngx.ComponentDef<Widget>(
   template: _WidgetView.new,
   id: 'c2064468432',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Widget$debugInfo : null,
 );
@@ -3403,6 +3444,7 @@ const OuterImmediateNgDef = ngx.ComponentDef<OuterImmediate>(
   template: _OuterImmediateView.new,
   id: 'c155050713',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OuterImmediate$debugInfo : null,
 );
@@ -3434,6 +3476,7 @@ const DeferredWidgetNgDef = ngx.ComponentDef<DeferredWidget>(
   template: _DeferredWidgetView.new,
   id: 'c2413515710',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferredWidget$debugInfo : null,
 );
@@ -3572,6 +3615,7 @@ const DeferWhenHostNgDef = ngx.ComponentDef<DeferWhenHost>(
   template: _DeferWhenHostView.new,
   id: 'c750303702',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferWhenHost$debugInfo : null,
 );
@@ -3604,6 +3648,7 @@ const ThrowingPlaceholderNgDef = ngx.ComponentDef<ThrowingPlaceholder>(
   template: _ThrowingPlaceholderView.new,
   id: 'c2385041730',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingPlaceholder$debugInfo : null,
 );
@@ -3635,6 +3680,7 @@ const SiblingNgDef = ngx.ComponentDef<Sibling>(
   template: _SiblingView.new,
   id: 'c3016002779',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Sibling$debugInfo : null,
 );
@@ -3772,6 +3818,7 @@ const PlaceholderThrowsHostNgDef = ngx.ComponentDef<PlaceholderThrowsHost>(
   template: _PlaceholderThrowsHostView.new,
   id: 'c701912438',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PlaceholderThrowsHost$debugInfo : null,
 );
@@ -3803,6 +3850,7 @@ const ThrowingWhenPlaceholderNgDef = ngx.ComponentDef<ThrowingWhenPlaceholder>(
   template: _ThrowingWhenPlaceholderView.new,
   id: 'c1975274841',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingWhenPlaceholder$debugInfo : null,
 );
@@ -3834,6 +3882,7 @@ const UpdateSiblingNgDef = ngx.ComponentDef<UpdateSibling>(
   template: _UpdateSiblingView.new,
   id: 'c3506415457',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UpdateSibling$debugInfo : null,
 );
@@ -3978,6 +4027,7 @@ const WhenPlaceholderThrowsHostNgDef = ngx.ComponentDef<WhenPlaceholderThrowsHos
   template: _WhenPlaceholderThrowsHostView.new,
   id: 'c3677520270',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WhenPlaceholderThrowsHost$debugInfo : null,
 );
@@ -4010,6 +4060,7 @@ const FailingDeferredNgDef = ngx.ComponentDef<FailingDeferred>(
   template: _FailingDeferredView.new,
   id: 'c2321063096',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FailingDeferred$debugInfo : null,
 );
@@ -4127,6 +4178,7 @@ const DeferOnViewErrorHostNgDef = ngx.ComponentDef<DeferOnViewErrorHost>(
   template: _DeferOnViewErrorHostView.new,
   id: 'c1765362773',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferOnViewErrorHost$debugInfo : null,
 );
@@ -4158,6 +4210,7 @@ const NestedFailingWidgetNgDef = ngx.ComponentDef<NestedFailingWidget>(
   template: _NestedFailingWidgetView.new,
   id: 'c857568219',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedFailingWidget$debugInfo : null,
 );
@@ -4335,6 +4388,7 @@ const NestedDeferHostNgDef = ngx.ComponentDef<NestedDeferHost>(
   template: _NestedDeferHostView.new,
   id: 'c3800916924',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedDeferHost$debugInfo : null,
 );
@@ -4366,6 +4420,7 @@ const ManualFailingWidgetNgDef = ngx.ComponentDef<ManualFailingWidget>(
   template: _ManualFailingWidgetView.new,
   id: 'c1863241324',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ManualFailingWidget$debugInfo : null,
 );
@@ -4498,6 +4553,7 @@ const ManualDeferHostNgDef = ngx.ComponentDef<ManualDeferHost>(
   template: _ManualDeferHostView.new,
   id: 'c951703450',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ManualDeferHost$debugInfo : null,
 );
@@ -4529,6 +4585,7 @@ const ChildCmpDeferNgDef = ngx.ComponentDef<ChildCmpDefer>(
   template: _ChildCmpDeferView.new,
   id: 'c4180852683',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildCmpDefer$debugInfo : null,
 );
@@ -4674,6 +4731,7 @@ const AppDeferTestNgDef = ngx.ComponentDef<AppDeferTest>(
   template: _AppDeferTestView.new,
   id: 'c3936892001',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AppDeferTest$debugInfo : null,
 );
@@ -4706,6 +4764,7 @@ const ProgrammaticFailingWidgetNgDef = ngx.ComponentDef<ProgrammaticFailingWidge
   template: _ProgrammaticFailingWidgetView.new,
   id: 'c3499665084',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProgrammaticFailingWidget$debugInfo : null,
 );
@@ -4763,6 +4822,7 @@ const DeferHostNgDef = ngx.ComponentDef<DeferHost>(
   template: _DeferHostView.new,
   id: 'c2035155468',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DeferHost$debugInfo : null,
 );
@@ -4841,6 +4901,7 @@ const ListenerHostNgDef = ngx.ComponentDef<ListenerHost>(
   template: _ListenerHostView.new,
   id: 'c3705552502',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ListenerHost$debugInfo : null,
 );
@@ -4975,6 +5036,7 @@ const BoundaryInForHostNgDef = ngx.ComponentDef<BoundaryInForHost>(
   template: _BoundaryInForHostView.new,
   id: 'c1292556549',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundaryInForHost$debugInfo : null,
 );
@@ -5121,6 +5183,7 @@ const ScopedHostNgDef = ngx.ComponentDef<ScopedHost>(
   template: _ScopedHostView.new,
   id: 'c1875336717',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ScopedHost$debugInfo : null,
 );

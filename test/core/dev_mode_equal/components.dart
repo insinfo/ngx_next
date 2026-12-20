@@ -1,6 +1,6 @@
 import 'package:ngx_next/core.dart';
 
-@Component(selector: 'dme-child', template: '{{ items.length }}')
+@Component(selector: 'dme-child', changeDetection: ChangeDetectionStrategy.eager, template: '{{ items.length }}')
 class DmeChild {
   @Input()
   List<int> items = const [];
@@ -19,6 +19,7 @@ class Options {
 @Component(
   selector: 'dme-app',
   imports: [DmeChild],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<dme-child id="list" [items]="items"></dme-child><dme-child id="object" [options]="options"></dme-child>',
 )
 class DmeApp {
@@ -30,6 +31,7 @@ class DmeApp {
 @Component(
   selector: 'dme-changing',
   imports: [DmeChild],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<dme-child [items]="items"></dme-child>',
 )
 class DmeChanging {

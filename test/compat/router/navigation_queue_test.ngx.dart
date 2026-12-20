@@ -71,6 +71,7 @@ const TestComponentNgDef = ngx.ComponentDef<TestComponent>(
   template: _TestComponentView.new,
   id: 'c1741469558',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _TestComponent$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestComponent$debugInfo : null,
@@ -107,6 +108,7 @@ const DefaultComponentNgDef = ngx.ComponentDef<DefaultComponent>(
   template: _DefaultComponentView.new,
   id: 'c630418388',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DefaultComponent$debugInfo : null,
 );
@@ -137,6 +139,7 @@ const FirstComponentNgDef = ngx.ComponentDef<FirstComponent>(
   template: _FirstComponentView.new,
   id: 'c544771766',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FirstComponent$debugInfo : null,
 );
@@ -167,6 +170,7 @@ const SecondComponentNgDef = ngx.ComponentDef<SecondComponent>(
   template: _SecondComponentView.new,
   id: 'c2031586014',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SecondComponent$debugInfo : null,
 );
@@ -197,6 +201,7 @@ const ThirdComponentNgDef = ngx.ComponentDef<ThirdComponent>(
   template: _ThirdComponentView.new,
   id: 'c2543835720',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThirdComponent$debugInfo : null,
 );

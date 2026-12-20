@@ -252,6 +252,7 @@ const HiddenSelectNgDef = ngx.ComponentDef<HiddenSelect>(
   template: _HiddenSelectView.new,
   id: 'c2209886989',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HiddenSelect$debugInfo : null,
 );
@@ -348,6 +349,7 @@ const OptionsSelectNgDef = ngx.ComponentDef<OptionsSelect>(
   template: _OptionsSelectView.new,
   id: 'c3889908072',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OptionsSelect$debugInfo : null,
 );
@@ -412,6 +414,7 @@ const LabelSelectNgDef = ngx.ComponentDef<LabelSelect>(
   template: _LabelSelectView.new,
   id: 'c2455978439',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LabelSelect$debugInfo : null,
 );
@@ -483,6 +486,7 @@ const ValueSelectNgDef = ngx.ComponentDef<ValueSelect>(
   template: _ValueSelectView.new,
   id: 'c4120095139',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ValueSelect$debugInfo : null,
 );
@@ -538,6 +542,7 @@ const DateInputNgDef = ngx.ComponentDef<DateInput>(
   template: _DateInputView.new,
   id: 'c400861367',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DateInput$debugInfo : null,
 );
@@ -591,6 +596,7 @@ const ShadowInputNgDef = ngx.ComponentDef<ShadowInput>(
   template: _ShadowInputView.new,
   id: 'c535292872',
   encapsulation: ngx.ViewEncapsulation.shadowDom,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShadowInput$debugInfo : null,
 );
@@ -695,6 +701,7 @@ const FocusOrderNgDef = ngx.ComponentDef<FocusOrder>(
   template: _FocusOrderView.new,
   id: 'c1749890653',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FocusOrder$debugInfo : null,
 );
@@ -817,6 +824,7 @@ const ErrorOrderNgDef = ngx.ComponentDef<ErrorOrder>(
   template: _ErrorOrderView.new,
   id: 'c1108779423',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ErrorOrder$debugInfo : null,
 );
@@ -871,6 +879,7 @@ const RenderedHiddenNgDef = ngx.ComponentDef<RenderedHidden>(
   template: _RenderedHiddenView.new,
   id: 'c1263370881',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RenderedHidden$debugInfo : null,
 );
@@ -924,6 +933,7 @@ const NullTextNgDef = ngx.ComponentDef<NullText>(
   template: _NullTextView.new,
   id: 'c3995511088',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NullText$debugInfo : null,
 );

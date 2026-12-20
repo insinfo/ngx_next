@@ -133,6 +133,7 @@ const TreeCmpNgDef = ngx.ComponentDef<TreeCmp>(
   inputs: {'level': 'level'},
   setInput: _TreeCmp$setInput,
   readInput: _TreeCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TreeCmp$debugInfo : null,
 );
@@ -192,6 +193,7 @@ const TreeAppNgDef = ngx.ComponentDef<TreeApp>(
   template: _TreeAppView.new,
   id: 'c1607118821',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TreeApp$debugInfo : null,
 );
@@ -273,6 +275,7 @@ const CmpANgDef = ngx.ComponentDef<CmpA>(
   template: _CmpAView.new,
   id: 'c4214172781',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CmpA$debugInfo : null,
 );
@@ -308,6 +311,7 @@ const CmpBNgDef = ngx.ComponentDef<CmpB>(
   template: _CmpBView.new,
   id: 'c818850321',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CmpB$debugInfo : null,
 );
@@ -343,6 +347,7 @@ const CmpCNgDef = ngx.ComponentDef<CmpC>(
   template: _CmpCView.new,
   id: 'c444920755',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CmpC$debugInfo : null,
 );
@@ -386,6 +391,7 @@ const InnerCmpNgDef = ngx.ComponentDef<InnerCmp>(
   template: _InnerCmpView.new,
   id: 'c3527820634',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InnerCmp$debugInfo : null,
 );
@@ -449,6 +455,7 @@ const InsertAppNgDef = ngx.ComponentDef<InsertApp>(
   template: _InsertAppView.new,
   id: 'c28577902',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InsertApp$debugInfo : null,
 );
@@ -530,6 +537,7 @@ const NestedImportsNgDef = ngx.ComponentDef<NestedImports>(
   template: _NestedImportsView.new,
   id: 'c2702090164',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedImports$debugInfo : null,
 );
@@ -581,6 +589,7 @@ const ConstantImportsNgDef = ngx.ComponentDef<ConstantImports>(
   template: _ConstantImportsView.new,
   id: 'c2702090164',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ConstantImports$debugInfo : null,
 );
@@ -614,6 +623,7 @@ const RedComponentNgDef = ngx.ComponentDef<RedComponent>(
   id: 'c2022232189',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RedComponent$debugInfo : null,
 );
@@ -647,6 +657,7 @@ const BlueComponentNgDef = ngx.ComponentDef<BlueComponent>(
   id: 'c1374934099',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BlueComponent$debugInfo : null,
 );
@@ -688,6 +699,7 @@ const DuplicateImportsNgDef = ngx.ComponentDef<DuplicateImports>(
   template: _DuplicateImportsView.new,
   id: 'c3436658636',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DuplicateImports$debugInfo : null,
 );

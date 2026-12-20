@@ -85,6 +85,7 @@ const HostInfoAppNgDef = ngx.ComponentDef<HostInfoApp>(
   template: _HostInfoAppView.new,
   id: 'c2318586232',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostInfoApp$debugInfo : null,
 );
@@ -134,6 +135,7 @@ const RequiresTypeAppNgDef = ngx.ComponentDef<RequiresTypeApp>(
   template: _RequiresTypeAppView.new,
   id: 'c801661993',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RequiresTypeApp$debugInfo : null,
 );
@@ -186,6 +188,7 @@ const RequiresTagAppNgDef = ngx.ComponentDef<RequiresTagApp>(
   template: _RequiresTagAppView.new,
   id: 'c855687067',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RequiresTagApp$debugInfo : null,
 );
@@ -223,6 +226,7 @@ const ReflectedCompNgDef = ngx.ComponentDef<ReflectedComp>(
   readInput: _ReflectedComp$readInput,
   readOutput: _ReflectedComp$readOutput,
   outputs: {'outputName': 'outputPropName'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReflectedComp$debugInfo : null,
 );
@@ -311,6 +315,7 @@ const SilentAppNgDef = ngx.ComponentDef<SilentApp>(
   template: _SilentAppView.new,
   id: 'c2329089392',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SilentApp$debugInfo : null,
 );
@@ -340,6 +345,7 @@ const UsesPlatformServiceNgDef = ngx.ComponentDef<UsesPlatformService>(
   template: _UsesPlatformServiceView.new,
   id: 'c3064601530',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UsesPlatformService$debugInfo : null,
 );

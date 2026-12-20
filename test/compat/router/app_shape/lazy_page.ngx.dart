@@ -33,6 +33,7 @@ const LazyPageNgDef = ngx.ComponentDef<LazyPage>(
   template: _LazyPageView.new,
   id: 'c2034822771',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LazyPage$debugInfo : null,
 );

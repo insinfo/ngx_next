@@ -56,6 +56,7 @@ const ForCmpNgDef = ngx.ComponentDef<ForCmp>(
   inputs: {'for': 'forId', 'ariaLabel': 'ariaLabel', 'aria-hidden': 'hiddenLabel'},
   setInput: _ForCmp$setInput,
   readInput: _ForCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ForCmp$debugInfo : null,
 );
@@ -366,6 +367,7 @@ const PropertiesNgDef = ngx.ComponentDef<Properties>(
   template: _PropertiesView.new,
   id: 'c2956886556',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Properties$debugInfo : null,
 );
@@ -711,6 +713,7 @@ const InputsNgDef = ngx.ComponentDef<Inputs>(
   template: _InputsView.new,
   id: 'c803912996',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Inputs$debugInfo : null,
 );
@@ -990,6 +993,7 @@ const AttributesNgDef = ngx.ComponentDef<Attributes>(
   template: _AttributesView.new,
   id: 'c3040902995',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Attributes$debugInfo : null,
 );
@@ -1131,6 +1135,7 @@ const InterpolationsNgDef = ngx.ComponentDef<Interpolations>(
   template: _InterpolationsView.new,
   id: 'c3205166532',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Interpolations$debugInfo : null,
 );
@@ -1522,6 +1527,7 @@ const ListenersNgDef = ngx.ComponentDef<Listeners>(
   template: _ListenersView.new,
   id: 'c1254825113',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Listeners$debugInfo : null,
 );
@@ -1700,6 +1706,7 @@ const GlobalListenersNgDef = ngx.ComponentDef<GlobalListeners>(
   id: 'c2479233207',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _GlobalListeners$HostBindings.new,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _GlobalListeners$debugInfo : null,
 );

@@ -54,7 +54,13 @@ class ExtendedDiagnosticsOptions {
       this.checks = const {},
       this.strictUnclaimedEventNames = false,
       this.enableTemplateSourceLocations = false,
-      this.i18nNormalizeLineEndingsInICUs = false});
+      this.i18nNormalizeLineEndingsInICUs = false,
+      this.eagerByDefault = false});
+
+  /// Whether a component without `changeDetection` is checked eagerly, as
+  /// before Angular 22, instead of being OnPush (the `defaultChangeDetection`
+  /// option of ngx.json, which Angular does not have).
+  final bool eagerByDefault;
 
   /// Whether the events that look like misspelled outputs are errors
   /// (NG8030).
@@ -82,6 +88,7 @@ class ExtendedDiagnosticsOptions {
         if (strictUnclaimedEventNames) 'strictUnclaimedEventNames',
         if (enableTemplateSourceLocations) 'enableTemplateSourceLocations',
         if (i18nNormalizeLineEndingsInICUs) 'i18nNormalizeLineEndingsInICUs',
+        if (eagerByDefault) 'defaultChangeDetection=eager',
       ].join(' ');
 }
 

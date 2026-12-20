@@ -40,6 +40,7 @@ const FirstChildComponentNgDef = ngx.ComponentDef<FirstChildComponent>(
   template: _FirstChildComponentView.new,
   id: 'c2634433661',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FirstChildComponent$debugInfo : null,
 );
@@ -70,6 +71,7 @@ const SecondChildComponentNgDef = ngx.ComponentDef<SecondChildComponent>(
   template: _SecondChildComponentView.new,
   id: 'c998678081',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SecondChildComponent$debugInfo : null,
 );
@@ -100,6 +102,7 @@ const FirstReusableChildComponentNgDef = ngx.ComponentDef<FirstReusableChildComp
   template: _FirstReusableChildComponentView.new,
   id: 'c3071587119',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FirstReusableChildComponent$debugInfo : null,
 );
@@ -130,6 +133,7 @@ const CantNavigateChildComponentNgDef = ngx.ComponentDef<CantNavigateChildCompon
   template: _CantNavigateChildComponentView.new,
   id: 'c2096450812',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CantNavigateChildComponent$debugInfo : null,
 );
@@ -185,6 +189,7 @@ const ParentComponentNgDef = ngx.ComponentDef<ParentComponent>(
   template: _ParentComponentView.new,
   id: 'c2352669790',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParentComponent$debugInfo : null,
 );
@@ -241,6 +246,7 @@ const ReusableParentComponentNgDef = ngx.ComponentDef<ReusableParentComponent>(
   template: _ReusableParentComponentView.new,
   id: 'c125698704',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReusableParentComponent$debugInfo : null,
 );
@@ -297,6 +303,7 @@ const FirstParentComponentNgDef = ngx.ComponentDef<FirstParentComponent>(
   template: _FirstParentComponentView.new,
   id: 'c328985729',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FirstParentComponent$debugInfo : null,
 );
@@ -353,6 +360,7 @@ const SecondParentComponentNgDef = ngx.ComponentDef<SecondParentComponent>(
   template: _SecondParentComponentView.new,
   id: 'c636931397',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SecondParentComponent$debugInfo : null,
 );
@@ -409,6 +417,7 @@ const FirstReusableParentComponentNgDef = ngx.ComponentDef<FirstReusableParentCo
   template: _FirstReusableParentComponentView.new,
   id: 'c1241016307',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FirstReusableParentComponent$debugInfo : null,
 );
@@ -465,6 +474,7 @@ const TestNavigateToSiblingNgDef = ngx.ComponentDef<TestNavigateToSibling>(
   template: _TestNavigateToSiblingView.new,
   id: 'c1228022551',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestNavigateToSibling$debugInfo : null,
 );
@@ -522,6 +532,7 @@ const TestNavigateToSiblingFromReusableChildNgDef = ngx.ComponentDef<TestNavigat
   template: _TestNavigateToSiblingFromReusableChildView.new,
   id: 'c3884902055',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestNavigateToSiblingFromReusableChild$debugInfo : null,
 );
@@ -579,6 +590,7 @@ const TestNavigateToNestedSiblingNgDef = ngx.ComponentDef<TestNavigateToNestedSi
   template: _TestNavigateToNestedSiblingView.new,
   id: 'c1276057323',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestNavigateToNestedSibling$debugInfo : null,
 );
@@ -636,6 +648,7 @@ const TestNavigateToNestedSiblingWithSharedParentNgDef = ngx.ComponentDef<TestNa
   template: _TestNavigateToNestedSiblingWithSharedParentView.new,
   id: 'c2612640397',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestNavigateToNestedSiblingWithSharedParent$debugInfo : null,
 );
@@ -693,6 +706,7 @@ const TestNavigateBetweenNestedRoutesNgDef = ngx.ComponentDef<TestNavigateBetwee
   template: _TestNavigateBetweenNestedRoutesView.new,
   id: 'c1729328622',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestNavigateBetweenNestedRoutes$debugInfo : null,
 );
@@ -750,6 +764,7 @@ const TestNavigateBetweenNestedRoutesWithReusableParentNgDef = ngx.ComponentDef<
   template: _TestNavigateBetweenNestedRoutesWithReusableParentView.new,
   id: 'c1543496880',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestNavigateBetweenNestedRoutesWithReusableParent$debugInfo : null,
 );
@@ -807,6 +822,7 @@ const TestNavigateBetweenNestedRoutesWithSameReusableParentNgDef = ngx.Component
   template: _TestNavigateBetweenNestedRoutesWithSameReusableParentView.new,
   id: 'c291721103',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestNavigateBetweenNestedRoutesWithSameReusableParent$debugInfo : null,
 );
@@ -864,6 +880,7 @@ const TestPreventNavigationNgDef = ngx.ComponentDef<TestPreventNavigation>(
   template: _TestPreventNavigationView.new,
   id: 'c2610189956',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestPreventNavigation$debugInfo : null,
 );
@@ -921,6 +938,7 @@ const TestRedirectToSiblingNgDef = ngx.ComponentDef<TestRedirectToSibling>(
   template: _TestRedirectToSiblingView.new,
   id: 'c2189571673',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestRedirectToSibling$debugInfo : null,
 );

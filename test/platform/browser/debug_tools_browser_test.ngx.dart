@@ -52,6 +52,7 @@ const DebugAppNgDef = ngx.ComponentDef<DebugApp>(
   template: _DebugAppView.new,
   id: 'c241852756',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DebugApp$debugInfo : null,
 );

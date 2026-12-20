@@ -549,7 +549,7 @@ const ConditionalNgDef = ngx.ComponentDef<Conditional>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Conditional$debugInfo : null,
 );
-const _Conditional$debugInfo = ngx.ClassDebugInfo(className: 'Conditional', filePath: 'test/core/providers_test.dart', lineNumber: 134, properties: _Conditional$debugProps);
+const _Conditional$debugInfo = ngx.ClassDebugInfo(className: 'Conditional', filePath: 'test/core/providers_test.dart', lineNumber: 135, properties: _Conditional$debugProps);
 List<ngx.DebugProperty> _Conditional$debugProps() {
   return [
     ngx.DebugProperty('condition', (o) => (o as Conditional).condition),
@@ -579,7 +579,7 @@ const MyCompNgDef = ngx.ComponentDef<MyComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MyComp$debugInfo : null,
 );
-const _MyComp$debugInfo = ngx.ClassDebugInfo(className: 'MyComp', filePath: 'test/core/providers_test.dart', lineNumber: 145, properties: _MyComp$debugProps);
+const _MyComp$debugInfo = ngx.ClassDebugInfo(className: 'MyComp', filePath: 'test/core/providers_test.dart', lineNumber: 146, properties: _MyComp$debugProps);
 List<ngx.DebugProperty> _MyComp$debugProps() {
   return [
     ngx.DebugProperty('service', (o) => (o as MyComp).service),
@@ -624,7 +624,7 @@ const UsesMyCompNgDef = ngx.ComponentDef<UsesMyComp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UsesMyComp$debugInfo : null,
 );
-const _UsesMyComp$debugInfo = ngx.ClassDebugInfo(className: 'UsesMyComp', filePath: 'test/core/providers_test.dart', lineNumber: 150, properties: _UsesMyComp$debugProps);
+const _UsesMyComp$debugInfo = ngx.ClassDebugInfo(className: 'UsesMyComp', filePath: 'test/core/providers_test.dart', lineNumber: 151, properties: _UsesMyComp$debugProps);
 List<ngx.DebugProperty> _UsesMyComp$debugProps() {
   return [
     ngx.DebugProperty('cmp', (o) => (o as UsesMyComp).cmp, write: (o, v) { (o as UsesMyComp).cmp = ngx.typedValue(v); }),
@@ -668,7 +668,7 @@ const RepeatedNgDef = ngx.ComponentDef<Repeated>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Repeated$debugInfo : null,
 );
-const _Repeated$debugInfo = ngx.ClassDebugInfo(className: 'Repeated', filePath: 'test/core/providers_test.dart', lineNumber: 156, properties: _Repeated$debugProps);
+const _Repeated$debugInfo = ngx.ClassDebugInfo(className: 'Repeated', filePath: 'test/core/providers_test.dart', lineNumber: 157, properties: _Repeated$debugProps);
 List<ngx.DebugProperty> _Repeated$debugProps() {
   return [
     ngx.DebugProperty('s', (o) => (o as Repeated).s),
@@ -766,7 +766,7 @@ const ViewProvidersNgDef = ngx.ComponentDef<ViewProviders>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ViewProviders$debugInfo : null,
 );
-const _ViewProviders$debugInfo = ngx.ClassDebugInfo(className: 'ViewProviders', filePath: 'test/core/providers_test.dart', lineNumber: 166, properties: _ViewProviders$debugProps);
+const _ViewProviders$debugInfo = ngx.ClassDebugInfo(className: 'ViewProviders', filePath: 'test/core/providers_test.dart', lineNumber: 168, properties: _ViewProviders$debugProps);
 List<ngx.DebugProperty> _ViewProviders$debugProps() {
   return [
     ngx.DebugProperty('s', (o) => (o as ViewProviders).s),
@@ -799,7 +799,7 @@ const DestroyRefCmpNgDef = ngx.ComponentDef<DestroyRefCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyRefCmp$debugInfo : null,
 );
-const _DestroyRefCmp$debugInfo = ngx.ClassDebugInfo(className: 'DestroyRefCmp', filePath: 'test/core/providers_test.dart', lineNumber: 174, properties: _DestroyRefCmp$debugProps);
+const _DestroyRefCmp$debugInfo = ngx.ClassDebugInfo(className: 'DestroyRefCmp', filePath: 'test/core/providers_test.dart', lineNumber: 176, properties: _DestroyRefCmp$debugProps);
 List<ngx.DebugProperty> _DestroyRefCmp$debugProps() {
   return [
     ngx.DebugProperty('ref', (o) => (o as DestroyRefCmp).ref),
@@ -821,7 +821,7 @@ void _Dir$setInput(Dir instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Dir$debugInfo = ngx.ClassDebugInfo(className: 'Dir', filePath: 'test/core/providers_test.dart', lineNumber: 181, properties: _Dir$debugProps);
+const _Dir$debugInfo = ngx.ClassDebugInfo(className: 'Dir', filePath: 'test/core/providers_test.dart', lineNumber: 183, properties: _Dir$debugProps);
 List<ngx.DebugProperty> _Dir$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as Dir).value, write: (o, v) { (o as Dir).value = ngx.typedValue(v); }),
@@ -885,7 +885,7 @@ const ParentCmpNgDef = ngx.ComponentDef<ParentCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParentCmp$debugInfo : null,
 );
-const _ParentCmp$debugInfo = ngx.ClassDebugInfo(className: 'ParentCmp', filePath: 'test/core/providers_test.dart', lineNumber: 187, properties: _ParentCmp$debugProps);
+const _ParentCmp$debugInfo = ngx.ClassDebugInfo(className: 'ParentCmp', filePath: 'test/core/providers_test.dart', lineNumber: 189, properties: _ParentCmp$debugProps);
 List<ngx.DebugProperty> _ParentCmp$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as ParentCmp).name),
@@ -1196,7 +1196,7 @@ const LiteralsNgDef = ngx.ComponentDef<Literals>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Literals$debugInfo : null,
 );
-const _Literals$debugInfo = ngx.ClassDebugInfo(className: 'Literals', filePath: 'test/core/providers_test.dart', lineNumber: 205, properties: _Literals$debugProps);
+const _Literals$debugInfo = ngx.ClassDebugInfo(className: 'Literals', filePath: 'test/core/providers_test.dart', lineNumber: 207, properties: _Literals$debugProps);
 List<ngx.DebugProperty> _Literals$debugProps() {
   return [
     ngx.DebugProperty('v', (o) => (o as Literals).v, write: (o, v) { (o as Literals).v = ngx.typedValue(v); }),

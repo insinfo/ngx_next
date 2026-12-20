@@ -18,6 +18,7 @@ class CdTrackerDir implements DoCheck {
     <ng-content select="content-1"></ng-content>
     <ng-content select="content-2"></ng-content>
   ''',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [CdTrackerDir],
 )
 class StrategyCmp implements OnChanges {
@@ -47,13 +48,13 @@ class StrategyCmp implements OnChanges {
 
 void Function() onDriverChecked = () {};
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class DriverCmp implements AfterViewChecked {
   @override
   void ngAfterViewChecked() => onDriverChecked();
 }
 
-@Component(template: 'TestComponent|foo({{ fooFoo }})|bar({{ barBar }})')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: 'TestComponent|foo({{ fooFoo }})|bar({{ barBar }})')
 class TestCmp {
   @Input()
   String? fooFoo = 'foo';
@@ -66,7 +67,7 @@ class TestCmp {
   final quxQux = output<Object>(alias: 'quxqux');
 }
 
-@Component(template: 'signal({{ fooSignal() }})')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: 'signal({{ fooSignal() }})')
 class SignalCmp {
   @Input()
   WritableSignal<String?> fooFoo = signal<String?>(null);
@@ -74,12 +75,13 @@ class SignalCmp {
   final count = model(0);
 }
 
-@Component(template: 'Hello, standalone element!')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: 'Hello, standalone element!')
 class HelloCmp {}
 
 @Component(
   selector: 'default-slot-el',
   template: '<div class="slotparent"><slot></slot></div>',
+  changeDetection: ChangeDetectionStrategy.eager,
   encapsulation: ViewEncapsulation.shadowDom,
 )
 class DefaultSlotCmp {}
@@ -87,6 +89,7 @@ class DefaultSlotCmp {}
 @Component(
   selector: 'named-slots-el',
   template: '<div class="slotparent"><slot name="header"></slot><slot name="body"></slot></div>',
+  changeDetection: ChangeDetectionStrategy.eager,
   encapsulation: ViewEncapsulation.shadowDom,
 )
 class NamedSlotsCmp {}
@@ -94,6 +97,7 @@ class NamedSlotsCmp {}
 @Component(
   selector: 'slot-events-el',
   template: r'<slot (slotchange)="onSlotChange($event)"></slot>',
+  changeDetection: ChangeDetectionStrategy.eager,
   encapsulation: ViewEncapsulation.shadowDom,
 )
 class SlotEventsCmp {
@@ -108,6 +112,7 @@ class SlotEventsCmp {
 }
 
 @Component(
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<b><ng-content select="[first]" /></b><i><ng-content /></i>',
 )
 class ProjectingCmp {

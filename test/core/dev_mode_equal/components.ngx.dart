@@ -128,7 +128,7 @@ const DmeAppNgDef = ngx.ComponentDef<DmeApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DmeApp$debugInfo : null,
 );
-const _DmeApp$debugInfo = ngx.ClassDebugInfo(className: 'DmeApp', filePath: 'test/core/dev_mode_equal/components.dart', lineNumber: 24, properties: _DmeApp$debugProps);
+const _DmeApp$debugInfo = ngx.ClassDebugInfo(className: 'DmeApp', filePath: 'test/core/dev_mode_equal/components.dart', lineNumber: 25, properties: _DmeApp$debugProps);
 List<ngx.DebugProperty> _DmeApp$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as DmeApp).items, isGetter: true),
@@ -181,7 +181,7 @@ const DmeChangingNgDef = ngx.ComponentDef<DmeChanging>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DmeChanging$debugInfo : null,
 );
-const _DmeChanging$debugInfo = ngx.ClassDebugInfo(className: 'DmeChanging', filePath: 'test/core/dev_mode_equal/components.dart', lineNumber: 35, properties: _DmeChanging$debugProps);
+const _DmeChanging$debugInfo = ngx.ClassDebugInfo(className: 'DmeChanging', filePath: 'test/core/dev_mode_equal/components.dart', lineNumber: 37, properties: _DmeChanging$debugProps);
 List<ngx.DebugProperty> _DmeChanging$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as DmeChanging).items, isGetter: true),

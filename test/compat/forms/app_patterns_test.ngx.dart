@@ -601,7 +601,7 @@ const PersonFormComponentNgDef = ngx.ComponentDef<PersonFormComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PersonFormComponent$debugInfo : null,
 );
-const _PersonFormComponent$debugInfo = ngx.ClassDebugInfo(className: 'PersonFormComponent', filePath: 'test/compat/forms/app_patterns_test.dart', lineNumber: 326, properties: _PersonFormComponent$debugProps);
+const _PersonFormComponent$debugInfo = ngx.ClassDebugInfo(className: 'PersonFormComponent', filePath: 'test/compat/forms/app_patterns_test.dart', lineNumber: 327, properties: _PersonFormComponent$debugProps);
 List<ngx.DebugProperty> _PersonFormComponent$debugProps() {
   return [
     ngx.DebugProperty('kinds', (o) => (o as PersonFormComponent).kinds),
@@ -700,7 +700,7 @@ const StandaloneNgModelComponentNgDef = ngx.ComponentDef<StandaloneNgModelCompon
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StandaloneNgModelComponent$debugInfo : null,
 );
-const _StandaloneNgModelComponent$debugInfo = ngx.ClassDebugInfo(className: 'StandaloneNgModelComponent', filePath: 'test/compat/forms/app_patterns_test.dart', lineNumber: 360, properties: _StandaloneNgModelComponent$debugProps);
+const _StandaloneNgModelComponent$debugInfo = ngx.ClassDebugInfo(className: 'StandaloneNgModelComponent', filePath: 'test/compat/forms/app_patterns_test.dart', lineNumber: 362, properties: _StandaloneNgModelComponent$debugProps);
 List<ngx.DebugProperty> _StandaloneNgModelComponent$debugProps() {
   return [
     ngx.DebugProperty('filter', (o) => (o as StandaloneNgModelComponent).filter, write: (o, v) { (o as StandaloneNgModelComponent).filter = ngx.typedValue(v); }),
@@ -814,7 +814,7 @@ const FormModelComponentNgDef = ngx.ComponentDef<FormModelComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FormModelComponent$debugInfo : null,
 );
-const _FormModelComponent$debugInfo = ngx.ClassDebugInfo(className: 'FormModelComponent', filePath: 'test/compat/forms/app_patterns_test.dart', lineNumber: 385, properties: _FormModelComponent$debugProps);
+const _FormModelComponent$debugInfo = ngx.ClassDebugInfo(className: 'FormModelComponent', filePath: 'test/compat/forms/app_patterns_test.dart', lineNumber: 388, properties: _FormModelComponent$debugProps);
 List<ngx.DebugProperty> _FormModelComponent$debugProps() {
   return [
     ngx.DebugProperty('submitted', (o) => (o as FormModelComponent).submitted, write: (o, v) { (o as FormModelComponent).submitted = ngx.typedValue(v); }),

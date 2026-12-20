@@ -50,6 +50,7 @@ const ChangesInMicrotaskNgDef = ngx.ComponentDef<ChangesInMicrotask>(
   template: _ChangesInMicrotaskView.new,
   id: 'c2907296898',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChangesInMicrotask$debugInfo : null,
 );
@@ -81,6 +82,7 @@ const NeverStableNgDef = ngx.ComponentDef<NeverStable>(
   template: _NeverStableView.new,
   id: 'c2647635492',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NeverStable$debugInfo : null,
 );

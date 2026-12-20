@@ -57,6 +57,7 @@ void main() {
   imports: [
     formDirectives,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div [ngFormModel]="formModel">
   <div [ngControlGroup]="'group'" #controlGroup="ngForm" [ngDisabled]="disabled">

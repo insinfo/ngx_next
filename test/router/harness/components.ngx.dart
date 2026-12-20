@@ -65,6 +65,7 @@ const HelloCmpNgDef = ngx.ComponentDef<HelloCmp>(
   template: _HelloCmpView.new,
   id: 'c302661189',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HelloCmp$debugInfo : null,
 );
@@ -96,6 +97,7 @@ const OtherCmpNgDef = ngx.ComponentDef<OtherCmp>(
   template: _OtherCmpView.new,
   id: 'c3009530598',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OtherCmp$debugInfo : null,
 );
@@ -140,6 +142,7 @@ const ParamsCmpNgDef = ngx.ComponentDef<ParamsCmp>(
   template: _ParamsCmpView.new,
   id: 'c2812826676',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParamsCmp$debugInfo : null,
 );

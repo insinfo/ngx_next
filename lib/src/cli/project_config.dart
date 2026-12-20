@@ -57,6 +57,11 @@
 // them (`<path>@o:<offset>,l:<line>,c:<column>`, 0-based), for tools.
 // `i18nNormalizeLineEndingsInICUs` (false by default), also of Angular,
 // normalizes the line endings of the ICU expressions of template files.
+// `defaultChangeDetection` is not Angular's: `onPush` (the default, as in
+// Angular 22) or `eager`, the change detection of the components without a
+// `changeDetection`, e.g. for a package moved from AngularDart. Angular only
+// has the per-component `ChangeDetectionStrategy.Eager` (see
+// `ngx migrate change-detection-eager`).
 //
 // `i18n` is the one of an Angular project: `sourceLocale` (a locale, or
 // `{"code", "subPath"}`; `en-US` by default) and `locales`, with the
@@ -130,12 +135,18 @@ ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> co
   final strictEvents = flag('strictUnclaimedEventNames');
   final sourceLocations = flag('enableTemplateSourceLocations');
   final normalizeIcus = flag('i18nNormalizeLineEndingsInICUs');
+  final eager = switch (options['defaultChangeDetection']) {
+    null || 'onPush' => false,
+    'eager' => true,
+    _ => throw const FormatException('$projectConfigFile: "defaultChangeDetection" must be onPush or eager.'),
+  };
   final json = options['extendedDiagnostics'];
   if (json == null) {
     return ExtendedDiagnosticsOptions(
         strictUnclaimedEventNames: strictEvents,
         enableTemplateSourceLocations: sourceLocations,
-        i18nNormalizeLineEndingsInICUs: normalizeIcus);
+        i18nNormalizeLineEndingsInICUs: normalizeIcus,
+        eagerByDefault: eager);
   }
   if (json is! Map<String, Object?>) {
     throw const FormatException('$projectConfigFile: "extendedDiagnostics" must be an object.');
@@ -153,6 +164,7 @@ ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> co
     strictUnclaimedEventNames: strictEvents,
     enableTemplateSourceLocations: sourceLocations,
     i18nNormalizeLineEndingsInICUs: normalizeIcus,
+    eagerByDefault: eager,
     defaultCategory: json['defaultCategory'] == null
         ? DiagnosticCategory.warning
         : category(json['defaultCategory'], 'extendedDiagnostics.defaultCategory'),

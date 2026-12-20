@@ -1485,7 +1485,7 @@ const ProjectedBeforeNgDef = ngx.ComponentDef<ProjectedBefore>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectedBefore$debugInfo : null,
 );
-const _ProjectedBefore$debugInfo = ngx.ClassDebugInfo(className: 'ProjectedBefore', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 105, properties: _ProjectedBefore$debugProps);
+const _ProjectedBefore$debugInfo = ngx.ClassDebugInfo(className: 'ProjectedBefore', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 106, properties: _ProjectedBefore$debugProps);
 List<ngx.DebugProperty> _ProjectedBefore$debugProps() {
   return [
     ngx.DebugProperty('components', (o) => (o as ProjectedBefore).components, write: (o, v) { (o as ProjectedBefore).components = ngx.typedValue(v); }),
@@ -1745,7 +1745,7 @@ const OutletsNgDef = ngx.ComponentDef<Outlets>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Outlets$debugInfo : null,
 );
-const _Outlets$debugInfo = ngx.ClassDebugInfo(className: 'Outlets', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 118, properties: _Outlets$debugProps);
+const _Outlets$debugInfo = ngx.ClassDebugInfo(className: 'Outlets', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 119, properties: _Outlets$debugProps);
 List<ngx.DebugProperty> _Outlets$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as Outlets).show),
@@ -1762,7 +1762,7 @@ const FailInConstructorNgDef = ngx.DirectiveDef<FailInConstructor>(
   factory: _FailInConstructor$factory,
   debugInfo: ngx.ngDevModeEnabled ? _FailInConstructor$debugInfo : null,
 );
-const _FailInConstructor$debugInfo = ngx.ClassDebugInfo(className: 'FailInConstructor', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 132, properties: _FailInConstructor$debugProps);
+const _FailInConstructor$debugInfo = ngx.ClassDebugInfo(className: 'FailInConstructor', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 133, properties: _FailInConstructor$debugProps);
 List<ngx.DebugProperty> _FailInConstructor$debugProps() {
   return [
   ];
@@ -1783,7 +1783,7 @@ void _FailInInput$setInput(FailInInput instance, String name, Object? value) {
       instance.failInInput = ngx.typedValue(value);
   }
 }
-const _FailInInput$debugInfo = ngx.ClassDebugInfo(className: 'FailInInput', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 139, properties: _FailInInput$debugProps);
+const _FailInInput$debugInfo = ngx.ClassDebugInfo(className: 'FailInInput', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 140, properties: _FailInInput$debugProps);
 List<ngx.DebugProperty> _FailInInput$debugProps() {
   return [
   ];
@@ -1796,7 +1796,7 @@ const PlainNgDef = ngx.DirectiveDef<Plain>(
   factory: _Plain$factory,
   debugInfo: ngx.ngDevModeEnabled ? _Plain$debugInfo : null,
 );
-const _Plain$debugInfo = ngx.ClassDebugInfo(className: 'Plain', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 145, properties: _Plain$debugProps);
+const _Plain$debugInfo = ngx.ClassDebugInfo(className: 'Plain', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 146, properties: _Plain$debugProps);
 List<ngx.DebugProperty> _Plain$debugProps() {
   return [
   ];
@@ -1831,7 +1831,7 @@ const ConstructorErrorNgDef = ngx.ComponentDef<ConstructorError>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ConstructorError$debugInfo : null,
 );
-const _ConstructorError$debugInfo = ngx.ClassDebugInfo(className: 'ConstructorError', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 148, properties: _ConstructorError$debugProps);
+const _ConstructorError$debugInfo = ngx.ClassDebugInfo(className: 'ConstructorError', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 149, properties: _ConstructorError$debugProps);
 List<ngx.DebugProperty> _ConstructorError$debugProps() {
   return [
   ];
@@ -1867,7 +1867,7 @@ const InputErrorNgDef = ngx.ComponentDef<InputError>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InputError$debugInfo : null,
 );
-const _InputError$debugInfo = ngx.ClassDebugInfo(className: 'InputError', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 151, properties: _InputError$debugProps);
+const _InputError$debugInfo = ngx.ClassDebugInfo(className: 'InputError', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 152, properties: _InputError$debugProps);
 List<ngx.DebugProperty> _InputError$debugProps() {
   return [
   ];
@@ -1910,7 +1910,7 @@ const QueryErrorNgDef = ngx.ComponentDef<QueryError>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _QueryError$debugInfo : null,
 );
-const _QueryError$debugInfo = ngx.ClassDebugInfo(className: 'QueryError', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 154, properties: _QueryError$debugProps);
+const _QueryError$debugInfo = ngx.ClassDebugInfo(className: 'QueryError', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 155, properties: _QueryError$debugProps);
 List<ngx.DebugProperty> _QueryError$debugProps() {
   return [
     ngx.DebugProperty('found', (o) => (o as QueryError).found, write: (o, v) { (o as QueryError).found = ngx.typedValue(v); }),
@@ -1967,7 +1967,7 @@ const MenuContentNgDef = ngx.ComponentDef<MenuContent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MenuContent$debugInfo : null,
 );
-const _MenuContent$debugInfo = ngx.ClassDebugInfo(className: 'MenuContent', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 166, properties: _MenuContent$debugProps);
+const _MenuContent$debugInfo = ngx.ClassDebugInfo(className: 'MenuContent', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 167, properties: _MenuContent$debugProps);
 List<ngx.DebugProperty> _MenuContent$debugProps() {
   return [
     ngx.DebugProperty('template', (o) => (o as MenuContent).template, write: (o, v) { (o as MenuContent).template = ngx.typedValue(v); }),
@@ -2496,7 +2496,7 @@ const RootNodesNgDef = ngx.ComponentDef<RootNodes>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RootNodes$debugInfo : null,
 );
-const _RootNodes$debugInfo = ngx.ClassDebugInfo(className: 'RootNodes', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 183, properties: _RootNodes$debugProps);
+const _RootNodes$debugInfo = ngx.ClassDebugInfo(className: 'RootNodes', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 184, properties: _RootNodes$debugProps);
 List<ngx.DebugProperty> _RootNodes$debugProps() {
   return [
     ngx.DebugProperty('minutes', (o) => (o as RootNodes).minutes, write: (o, v) { (o as RootNodes).minutes = ngx.typedValue(v); }),
@@ -2589,7 +2589,7 @@ const ContextsNgDef = ngx.ComponentDef<Contexts>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Contexts$debugInfo : null,
 );
-const _Contexts$debugInfo = ngx.ClassDebugInfo(className: 'Contexts', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 194, properties: _Contexts$debugProps);
+const _Contexts$debugInfo = ngx.ClassDebugInfo(className: 'Contexts', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 195, properties: _Contexts$debugProps);
 List<ngx.DebugProperty> _Contexts$debugProps() {
   return [
     ngx.DebugProperty('log', (o) => (o as Contexts).log),
@@ -2621,7 +2621,7 @@ const ToReferenceNgDef = ngx.ComponentDef<ToReference>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ToReference$debugInfo : null,
 );
-const _ToReference$debugInfo = ngx.ClassDebugInfo(className: 'ToReference', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 205, properties: _ToReference$debugProps);
+const _ToReference$debugInfo = ngx.ClassDebugInfo(className: 'ToReference', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 206, properties: _ToReference$debugProps);
 List<ngx.DebugProperty> _ToReference$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as ToReference).name),
@@ -2636,7 +2636,7 @@ const DirNgDef = ngx.DirectiveDef<Dir>(
   exportAs: ['dir'],
   debugInfo: ngx.ngDevModeEnabled ? _Dir$debugInfo : null,
 );
-const _Dir$debugInfo = ngx.ClassDebugInfo(className: 'Dir', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 210, properties: _Dir$debugProps);
+const _Dir$debugInfo = ngx.ClassDebugInfo(className: 'Dir', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 211, properties: _Dir$debugProps);
 List<ngx.DebugProperty> _Dir$debugProps() {
   return [
     ngx.DebugProperty('name', (o) => (o as Dir).name),
@@ -2658,7 +2658,7 @@ void _DirWithInput$setInput(DirWithInput instance, String name, Object? value) {
       instance.comp = ngx.typedValue(value);
   }
 }
-const _DirWithInput$debugInfo = ngx.ClassDebugInfo(className: 'DirWithInput', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 215, properties: _DirWithInput$debugProps);
+const _DirWithInput$debugInfo = ngx.ClassDebugInfo(className: 'DirWithInput', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 216, properties: _DirWithInput$debugProps);
 List<ngx.DebugProperty> _DirWithInput$debugProps() {
   return [
     ngx.DebugProperty('comp', (o) => (o as DirWithInput).comp, write: (o, v) { (o as DirWithInput).comp = ngx.typedValue(v); }),
@@ -2695,7 +2695,7 @@ void _DirOnChange$setInput(DirOnChange instance, String name, Object? value) {
       instance.input = ngx.typedValue(value);
   }
 }
-const _DirOnChange$debugInfo = ngx.ClassDebugInfo(className: 'DirOnChange', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 221, properties: _DirOnChange$debugProps);
+const _DirOnChange$debugInfo = ngx.ClassDebugInfo(className: 'DirOnChange', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 222, properties: _DirOnChange$debugProps);
 List<ngx.DebugProperty> _DirOnChange$debugProps() {
   return [
     ngx.DebugProperty('input', (o) => (o as DirOnChange).input, write: (o, v) { (o as DirOnChange).input = ngx.typedValue(v); }),
@@ -2955,7 +2955,7 @@ const ExportsNgDef = ngx.ComponentDef<Exports>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Exports$debugInfo : null,
 );
-const _Exports$debugInfo = ngx.ClassDebugInfo(className: 'Exports', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 241, properties: _Exports$debugProps);
+const _Exports$debugInfo = ngx.ClassDebugInfo(className: 'Exports', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 242, properties: _Exports$debugProps);
 List<ngx.DebugProperty> _Exports$debugProps() {
   return [
     ngx.DebugProperty('inputs', (o) => (o as Exports).inputs, write: (o, v) { (o as Exports).inputs = ngx.typedValue(v); }),
@@ -3023,7 +3023,7 @@ const BackwardReferenceNgDef = ngx.ComponentDef<BackwardReference>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BackwardReference$debugInfo : null,
 );
-const _BackwardReference$debugInfo = ngx.ClassDebugInfo(className: 'BackwardReference', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 249, properties: _BackwardReference$debugProps);
+const _BackwardReference$debugInfo = ngx.ClassDebugInfo(className: 'BackwardReference', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 250, properties: _BackwardReference$debugProps);
 List<ngx.DebugProperty> _BackwardReference$debugProps() {
   return [
   ];
@@ -3089,7 +3089,7 @@ const SameNodeReferenceNgDef = ngx.ComponentDef<SameNodeReference>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SameNodeReference$debugInfo : null,
 );
-const _SameNodeReference$debugInfo = ngx.ClassDebugInfo(className: 'SameNodeReference', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 253, properties: _SameNodeReference$debugProps);
+const _SameNodeReference$debugInfo = ngx.ClassDebugInfo(className: 'SameNodeReference', filePath: 'test/core/view_container/view_insertion_test.dart', lineNumber: 254, properties: _SameNodeReference$debugProps);
 List<ngx.DebugProperty> _SameNodeReference$debugProps() {
   return [
   ];

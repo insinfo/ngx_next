@@ -30,19 +30,19 @@ typedef Styles = Map<String, Object?>;
 <div [style.opacity]="0"></div>
 <div [style.backgroundImage]="safe" [style]="{'clip-path': safe}"></div>
 <div [class.px-3.5]="true"></div>
-''', imports: [NgClass, NgStyle])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgClass, NgStyle])
 class Basics {
   final Object safe = inject<DomSanitizer>(DomSanitizer).bypassSecurityTrustStyle('url("#test")');
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <div [class]="['a', null, 'c']" [class.extra]="true"></div>
 <div [class]="['a', 0, false, '', 'hello there', {foo: true}, 'c']" [class.extra]="true"></div>
 <div [class]="{a: true, 'hello there': true, c: true}" [class.extra]="true"></div>
 ''')
 class ClassKeys {}
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <p [style.width]="value"></p><p [style.margin-right]="value"></p>
 <p [style]="'height: 25px !important; width: ' + value"></p><p [style]="'height: 25px; width: ' + value"></p>
 <p [style.width.px]="number" [style.height.em]="number"></p>
@@ -52,7 +52,7 @@ class Values {
   Object? number = '200';
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <p class="a{{ one }}b{{ two }}c"></p><p class="{{ one }}"></p><p class="zero i-{{ one }} {{ two }} three"></p>
 <p style="content: &quot;a{{ one }}b{{ two }}&quot;"></p><p style="{{ self }}"></p>
 <p style.font-family="f{{ one }}{{ two }}"></p><p style.width.px="{{ one }}{{ two }}7"></p>
@@ -76,7 +76,7 @@ class SubHost extends Host1 {}
 @Component(template: '''
 <div host2 host1 class="STATIC" style="color: blue"></div>
 <div subHost class="STATIC" style="color: blue"></div>
-''', imports: [Host1, Host2, SubHost])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Host1, Host2, SubHost])
 class HostStatics {}
 
 @Directive(selector: '[widthA]')
@@ -92,7 +92,7 @@ class WidthB {
   Styles? styles;
 }
 
-@Component(template: '<div [style]="w0" [widthA]="w1" [widthB]="w2"></div>', imports: [WidthB, WidthA])
+@Component(template: '<div [style]="w0" [widthA]="w1" [widthB]="w2"></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [WidthB, WidthA])
 class Order {
   Styles? w0, w1, w2;
 }
@@ -107,7 +107,7 @@ class WithStyling {
   bool dirClass = true;
 }
 
-@Component(selector: 'styled-cmp', template: '')
+@Component(selector: 'styled-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class StyledCmp {
   @HostBinding('style.width')
   String? width = '900px';
@@ -119,6 +119,7 @@ class StyledCmp {
 
 @Component(
     template: '<styled-cmp [style.opacity]="opacity" [style]="styles" [class.tpl]="tpl" withStyling></styled-cmp>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [WithStyling, StyledCmp])
 class Combined {
   String? opacity = '0.5';
@@ -142,7 +143,7 @@ class SubWidth extends SuperWidth {
   String w2 = '200px';
 }
 
-@Component(template: '<div subWidth [style]="styles"></div>', imports: [SubWidth])
+@Component(template: '<div subWidth [style]="styles"></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [SubWidth])
 class Inherited {
   Styles styles = {'width': '300px'};
 }
@@ -154,6 +155,7 @@ class MapDir {
 
 @Component(
     template: '<div [style.width]="width" [style]="map" style="font-size: 99px" mapDir [class.xyz]="false"></div>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [MapDir])
 class Collisions {
   String? width = '111px';
@@ -170,6 +172,7 @@ class ClassDir {
 
 @Component(
     template: '<div class="tpl both" [class]="map" [class.prop]="prop" classDir></div><p classDir></p>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ClassDir])
 class Classes {
   Object? map;
@@ -181,7 +184,7 @@ class Classes {
 @Component(template: '''
 <div *ngFor="let item of items; let i = index" class="item item-{{ item }}" [style.height.px]="10 * i" mapDir></div>
 <header class="header">header</header>
-''', imports: [NgFor, MapDir])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor, MapDir])
 class Lists {
   List<int> items = [1, 2, 3];
 }
@@ -202,7 +205,7 @@ class Shadow {
 <div class="s2 {{ value }}" shadow></div>
 <div class="s3" shadow></div>
 <div [class]="value" shadow></div>
-''', imports: [Shadow])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Shadow])
 class Shadows {
   Object? value = 'd1';
   @ViewChildren(Shadow)
@@ -219,6 +222,7 @@ class WithOutputs {
 
 @Component(
     template: '<div outputs class="s1" [class]="value" [style]="\'width: 10px\'" (class)="received.add(\$event)"></div>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [WithOutputs])
 class Outputs {
   String value = 'd1';
@@ -235,7 +239,7 @@ class Suffix {
   String get hostClasses => '$klass SUFFIX';
 }
 
-@Component(template: '<div class="s1" suffix></div>', imports: [Suffix])
+@Component(template: '<div class="s1" suffix></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [Suffix])
 class Circular {}
 
 // ----- others -----
@@ -248,6 +252,7 @@ class Throwing {
 
 @Component(
     template: '<div [id]="check(id)"><span throwing [class]="check(klass)" [class.foo]="check(foo)"></span></div>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [Throwing])
 class Recovering {
   Object id = 'throw_id', klass = 'throw_klass', foo = 'throw_foo';
@@ -261,7 +266,7 @@ class Capture {
   final String html = outerHtmlOf(inject<ElementRef>(ElementRef).nativeElement);
 }
 
-@Component(template: '<div capture style="width: 200px" class="abc xyz"></div>', imports: [Capture])
+@Component(template: '<div capture style="width: 200px" class="abc xyz"></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [Capture])
 class Captured {
   @ViewChild(Capture)
   late Capture dir;

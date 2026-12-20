@@ -44,6 +44,7 @@ const EventsCmpNgDef = ngx.ComponentDef<EventsCmp>(
   id: 'c3023635360',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _EventsCmp$HostBindings.new,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EventsCmp$debugInfo : null,
 );

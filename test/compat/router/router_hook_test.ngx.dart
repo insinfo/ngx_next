@@ -70,6 +70,7 @@ const TestAppComponentNgDef = ngx.ComponentDef<TestAppComponent>(
   template: _TestAppComponentView.new,
   id: 'c4225301794',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestAppComponent$debugInfo : null,
 );
@@ -101,6 +102,7 @@ const FooComponentNgDef = ngx.ComponentDef<FooComponent>(
   template: _FooComponentView.new,
   id: 'c2140111044',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FooComponent$debugInfo : null,
 );
@@ -130,6 +132,7 @@ const IndexComponentNgDef = ngx.ComponentDef<IndexComponent>(
   template: _IndexComponentView.new,
   id: 'c3947292438',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IndexComponent$debugInfo : null,
 );

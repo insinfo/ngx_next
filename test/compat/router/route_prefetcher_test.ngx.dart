@@ -71,6 +71,7 @@ const AppComponentNgDef = ngx.ComponentDef<AppComponent>(
   template: _AppComponentView.new,
   id: 'c1629271365',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AppComponent$debugInfo : null,
 );
@@ -102,6 +103,7 @@ const EmptyComponentNgDef = ngx.ComponentDef<EmptyComponent>(
   template: _EmptyComponentView.new,
   id: 'c2652627083',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmptyComponent$debugInfo : null,
 );
@@ -156,6 +158,7 @@ const BarComponentNgDef = ngx.ComponentDef<BarComponent>(
   template: _BarComponentView.new,
   id: 'c3752759223',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BarComponent$debugInfo : null,
 );
@@ -211,6 +214,7 @@ const FooComponentNgDef = ngx.ComponentDef<FooComponent>(
   template: _FooComponentView.new,
   id: 'c92686122',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FooComponent$debugInfo : null,
 );

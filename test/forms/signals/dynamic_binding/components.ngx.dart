@@ -57,6 +57,7 @@ const CustomInputNgDef = ngx.ComponentDef<CustomInput>(
   readInput: _CustomInput$readInput,
   readOutput: _CustomInput$readOutput,
   outputs: {'valueChange': 'value'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CustomInput$debugInfo : null,
 );
@@ -121,6 +122,7 @@ const CustomCheckboxNgDef = ngx.ComponentDef<CustomCheckbox>(
   readInput: _CustomCheckbox$readInput,
   readOutput: _CustomCheckbox$readOutput,
   outputs: {'checkedChange': 'checked'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CustomCheckbox$debugInfo : null,
 );
@@ -185,6 +187,7 @@ const ComplexControlNgDef = ngx.ComponentDef<ComplexControl>(
   readInput: _ComplexControl$readInput,
   readOutput: _ComplexControl$readOutput,
   outputs: {'valueChange': 'value'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComplexControl$debugInfo : null,
 );
@@ -226,6 +229,7 @@ const InvalidFieldHostNgDef = ngx.ComponentDef<InvalidFieldHost>(
   template: _InvalidFieldHostView.new,
   id: 'c2052450927',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InvalidFieldHost$debugInfo : null,
 );
@@ -281,6 +285,7 @@ const StateControlNgDef = ngx.ComponentDef<StateControl>(
   id: 'c1149206111',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(StateDirNgDef, inputs: {'state': 'value'}, outputs: {'stateChange': 'valueChange'})],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StateControl$debugInfo : null,
 );
@@ -317,6 +322,7 @@ const StringControlNgDef = ngx.ComponentDef<StringControl>(
   readInput: _StringControl$readInput,
   readOutput: _StringControl$readOutput,
   outputs: {'valueChange': 'value'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StringControl$debugInfo : null,
 );
@@ -392,6 +398,7 @@ const PlainInputNgDef = ngx.ComponentDef<PlainInput>(
   inputs: {'formField': 'formField'},
   setInput: _PlainInput$setInput,
   readInput: _PlainInput$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PlainInput$debugInfo : null,
 );

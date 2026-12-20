@@ -49,7 +49,8 @@ Commands:
   extract-i18n  Extract i18n messages (ngx extract-i18n --help).
   serve    Serve the app with live reload, rebuilding on changes.
   new      Create a new app.
-  migrate  Move an AngularDart package to ngx_next (ngx migrate --help).
+  migrate  Move an AngularDart package to ngx_next, or keep components eager
+           (ngx migrate --help, ngx migrate change-detection-eager --help).
   ngsw-config   Generate ngsw.json for the service worker (ngx ngsw-config --help).
   language-server  Run the language server for editors (LSP over stdio).
 

@@ -92,7 +92,7 @@ void _StrategyCmp$setInput(StrategyCmp instance, String name, Object? value) {
       instance.falsyZero = ngx.typedValue(value);
   }
 }
-const _StrategyCmp$debugInfo = ngx.ClassDebugInfo(className: 'StrategyCmp', filePath: 'test/elements/components.dart', lineNumber: 23, properties: _StrategyCmp$debugProps);
+const _StrategyCmp$debugInfo = ngx.ClassDebugInfo(className: 'StrategyCmp', filePath: 'test/elements/components.dart', lineNumber: 24, properties: _StrategyCmp$debugProps);
 List<ngx.DebugProperty> _StrategyCmp$debugProps() {
   return [
     ngx.DebugProperty('output1', (o) => (o as StrategyCmp).output1),
@@ -131,7 +131,7 @@ const DriverCmpNgDef = ngx.ComponentDef<DriverCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DriverCmp$debugInfo : null,
 );
-const _DriverCmp$debugInfo = ngx.ClassDebugInfo(className: 'DriverCmp', filePath: 'test/elements/components.dart', lineNumber: 51, properties: _DriverCmp$debugProps);
+const _DriverCmp$debugInfo = ngx.ClassDebugInfo(className: 'DriverCmp', filePath: 'test/elements/components.dart', lineNumber: 52, properties: _DriverCmp$debugProps);
 List<ngx.DebugProperty> _DriverCmp$debugProps() {
   return [
   ];
@@ -196,7 +196,7 @@ void _TestCmp$setInput(TestCmp instance, String name, Object? value) {
       instance.fooSignal.applyValue(ngx.typedValue(value));
   }
 }
-const _TestCmp$debugInfo = ngx.ClassDebugInfo(className: 'TestCmp', filePath: 'test/elements/components.dart', lineNumber: 57, properties: _TestCmp$debugProps);
+const _TestCmp$debugInfo = ngx.ClassDebugInfo(className: 'TestCmp', filePath: 'test/elements/components.dart', lineNumber: 58, properties: _TestCmp$debugProps);
 List<ngx.DebugProperty> _TestCmp$debugProps() {
   return [
     ngx.DebugProperty('fooFoo', (o) => (o as TestCmp).fooFoo, write: (o, v) { (o as TestCmp).fooFoo = ngx.typedValue(v); }),
@@ -262,7 +262,7 @@ void _SignalCmp$setInput(SignalCmp instance, String name, Object? value) {
       instance.count.applyValue(ngx.typedValue(value));
   }
 }
-const _SignalCmp$debugInfo = ngx.ClassDebugInfo(className: 'SignalCmp', filePath: 'test/elements/components.dart', lineNumber: 70, properties: _SignalCmp$debugProps);
+const _SignalCmp$debugInfo = ngx.ClassDebugInfo(className: 'SignalCmp', filePath: 'test/elements/components.dart', lineNumber: 71, properties: _SignalCmp$debugProps);
 List<ngx.DebugProperty> _SignalCmp$debugProps() {
   return [
     ngx.DebugProperty('fooFoo', (o) => (o as SignalCmp).fooFoo, write: (o, v) { (o as SignalCmp).fooFoo = ngx.typedValue(v); }),
@@ -295,7 +295,7 @@ const HelloCmpNgDef = ngx.ComponentDef<HelloCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HelloCmp$debugInfo : null,
 );
-const _HelloCmp$debugInfo = ngx.ClassDebugInfo(className: 'HelloCmp', filePath: 'test/elements/components.dart', lineNumber: 78, properties: _HelloCmp$debugProps);
+const _HelloCmp$debugInfo = ngx.ClassDebugInfo(className: 'HelloCmp', filePath: 'test/elements/components.dart', lineNumber: 79, properties: _HelloCmp$debugProps);
 List<ngx.DebugProperty> _HelloCmp$debugProps() {
   return [
   ];
@@ -326,7 +326,7 @@ const DefaultSlotCmpNgDef = ngx.ComponentDef<DefaultSlotCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DefaultSlotCmp$debugInfo : null,
 );
-const _DefaultSlotCmp$debugInfo = ngx.ClassDebugInfo(className: 'DefaultSlotCmp', filePath: 'test/elements/components.dart', lineNumber: 85, properties: _DefaultSlotCmp$debugProps);
+const _DefaultSlotCmp$debugInfo = ngx.ClassDebugInfo(className: 'DefaultSlotCmp', filePath: 'test/elements/components.dart', lineNumber: 87, properties: _DefaultSlotCmp$debugProps);
 List<ngx.DebugProperty> _DefaultSlotCmp$debugProps() {
   return [
   ];
@@ -358,7 +358,7 @@ const NamedSlotsCmpNgDef = ngx.ComponentDef<NamedSlotsCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NamedSlotsCmp$debugInfo : null,
 );
-const _NamedSlotsCmp$debugInfo = ngx.ClassDebugInfo(className: 'NamedSlotsCmp', filePath: 'test/elements/components.dart', lineNumber: 92, properties: _NamedSlotsCmp$debugProps);
+const _NamedSlotsCmp$debugInfo = ngx.ClassDebugInfo(className: 'NamedSlotsCmp', filePath: 'test/elements/components.dart', lineNumber: 95, properties: _NamedSlotsCmp$debugProps);
 List<ngx.DebugProperty> _NamedSlotsCmp$debugProps() {
   return [
   ];
@@ -402,7 +402,7 @@ void _SlotEventsCmp$setInput(SlotEventsCmp instance, String name, Object? value)
       instance.slotEvents = ngx.typedValue(value);
   }
 }
-const _SlotEventsCmp$debugInfo = ngx.ClassDebugInfo(className: 'SlotEventsCmp', filePath: 'test/elements/components.dart', lineNumber: 99, properties: _SlotEventsCmp$debugProps);
+const _SlotEventsCmp$debugInfo = ngx.ClassDebugInfo(className: 'SlotEventsCmp', filePath: 'test/elements/components.dart', lineNumber: 103, properties: _SlotEventsCmp$debugProps);
 List<ngx.DebugProperty> _SlotEventsCmp$debugProps() {
   return [
     ngx.DebugProperty('slotEvents', (o) => (o as SlotEventsCmp).slotEvents, write: (o, v) { (o as SlotEventsCmp).slotEvents = ngx.typedValue(v); }),
@@ -438,7 +438,7 @@ const ProjectingCmpNgDef = ngx.ComponentDef<ProjectingCmp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectingCmp$debugInfo : null,
 );
-const _ProjectingCmp$debugInfo = ngx.ClassDebugInfo(className: 'ProjectingCmp', filePath: 'test/elements/components.dart', lineNumber: 113, properties: _ProjectingCmp$debugProps);
+const _ProjectingCmp$debugInfo = ngx.ClassDebugInfo(className: 'ProjectingCmp', filePath: 'test/elements/components.dart', lineNumber: 118, properties: _ProjectingCmp$debugProps);
 List<ngx.DebugProperty> _ProjectingCmp$debugProps() {
   return [
     ngx.DebugProperty('host', (o) => (o as ProjectingCmp).host),

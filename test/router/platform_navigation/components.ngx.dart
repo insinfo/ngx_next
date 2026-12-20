@@ -46,6 +46,7 @@ const RootCmpNgDef = ngx.ComponentDef<RootCmp>(
   template: _RootCmpView.new,
   id: 'c1286191516',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RootCmp$debugInfo : null,
 );
@@ -75,6 +76,7 @@ const ThrowingCmpNgDef = ngx.ComponentDef<ThrowingCmp>(
   template: _ThrowingCmpView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ThrowingCmp$debugInfo : null,
 );

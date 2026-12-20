@@ -24,6 +24,9 @@ import 'package:ngx_next/core.dart';
 @Component(
   selector: 'app-clock',
   imports: [CommonModule],
+  // Mutated by Timer / Future / stream callbacks: checked by the zone, as
+  // before OnPush was the default.
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <p>{{ status }}</p>
     <ul><li *ngFor="let item of items">{{ item }}</li></ul>

@@ -72,7 +72,7 @@ const HarnessRootNgDef = ngx.ComponentDef<HarnessRoot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HarnessRoot$debugInfo : null,
 );
-const _HarnessRoot$debugInfo = ngx.ClassDebugInfo(className: 'HarnessRoot', filePath: 'package:ngx_next/src/router/testing/router_testing_harness.dart', lineNumber: 14, properties: _HarnessRoot$debugProps);
+const _HarnessRoot$debugInfo = ngx.ClassDebugInfo(className: 'HarnessRoot', filePath: 'package:ngx_next/src/router/testing/router_testing_harness.dart', lineNumber: 15, properties: _HarnessRoot$debugProps);
 List<ngx.DebugProperty> _HarnessRoot$debugProps() {
   return [
     ngx.DebugProperty('outlet', (o) => (o as HarnessRoot).outlet),

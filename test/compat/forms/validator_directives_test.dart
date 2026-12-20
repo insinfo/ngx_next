@@ -123,6 +123,7 @@ void main() {
       required />
 </div>
   ''',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [formDirectives],
 )
 class DynamicRequiredComponent {
@@ -149,7 +150,7 @@ class DynamicRequiredComponent {
       #staticControl="ngForm"
       pattern="[A-Za-z]" />
 </form>
-''', imports: [formDirectives])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [formDirectives])
 class DynamicPatternComponent {
   String value = '';
   String pattern = '';

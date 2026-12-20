@@ -56,6 +56,7 @@ const ChildNgDef = ngx.ComponentDef<Child>(
   template: _ChildView.new,
   id: 'c324249174',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _Child$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Child$debugInfo : null,

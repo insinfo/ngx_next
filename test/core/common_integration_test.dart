@@ -10,14 +10,14 @@ import 'common_integration_test.ngx.dart';
 @Directive(selector: '[dir]')
 class Dir {}
 
-@Component(selector: 'app-child', template: '<div dir>comp text</div>', imports: [Dir])
+@Component(selector: 'app-child', template: '<div dir>comp text</div>', changeDetection: ChangeDetectionStrategy.eager, imports: [Dir])
 class Child {}
 
 @Component(template: '''
 <button (click)="toggle()"></button>
 <ul><li *ngFor="let item of items(); index as i; count as n">{{ i }} of {{ n }}: {{ item }}</li></ul>
 <app-child *ngFor="let item of items()"></app-child>
-''', imports: [NgFor, Child])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor, Child])
 class Loop {
   final WritableSignal<List<String>> items = signal(['first', 'second']);
   void toggle() => items.set(items().isEmpty ? ['first', 'second'] : []);
@@ -32,7 +32,7 @@ class Row {
 @Component(template: '''
 <ul><li *ngFor="let row of items()"><span *ngFor="let cell of row.data" (click)="onClick(row.value, name())">{{
   cell }} - {{ row.value }} - {{ items().length }} - {{ name() }}</span></li></ul>
-''', imports: [NgFor])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor])
 class MultiLevel {
   final WritableSignal<String> name = signal('app');
   final WritableSignal<List<Row>> items = signal([
@@ -54,7 +54,7 @@ class Level {
 ><b *ngFor="let i4 of i3.data"><b *ngFor="let i5 of i4.data"><b *ngFor="let i6 of i5.data"><b *ngFor="let i7 of i6.data"
 ><i *ngFor="let i8 of i7.data">{{ i8.value }}.{{ i7.value }}.{{ i6.value }}.{{ i5.value }}.{{ i4.value }}.{{ i3.value
 }}.{{ i2.value }}.{{ i1.value }}.{{ i0.value }}.{{ value }}</i></b></b></b></b></b></b></b></div>
-''', imports: [NgFor])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor])
 class NineLevels {
   final String value = 'App';
   final List<Level> items = [_nest('abcdefgh', ['1', '2']), _nest('ABCDEFGH', ['3', '4'])];
@@ -67,7 +67,7 @@ Level _nest(String names, List<String> last) => Level(
 <div *ngIf="showing()">{{ one() }}</div>
 <div *ngIf="showing()">{{ two() }}</div>
 <p *ngIf="showing()"><b *ngIf="outer()"><i *ngIf="inner()">{{ one() }}</i></b></p>
-''', imports: [NgIf])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf])
 class Conditions {
   final WritableSignal<bool> showing = signal(true), outer = signal(true), inner = signal(true);
   final WritableSignal<String> one = signal('one'), two = signal('two');
@@ -77,7 +77,7 @@ class Conditions {
 <ng-template #tpl>from tpl</ng-template>
 <p><ng-template [ngTemplateOutlet]="showing() ? tpl : null"></ng-template></p>
 <p><ng-container [ngTemplateOutlet]="showing() ? tpl : null"></ng-container></p>
-''', imports: [NgTemplateOutlet])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgTemplateOutlet])
 class Outlets {
   final WritableSignal<bool> showing = signal(false);
 }

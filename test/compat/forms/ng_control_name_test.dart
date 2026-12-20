@@ -78,6 +78,7 @@ void main() {
   imports: [
     formDirectives,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div [ngFormModel]="formModel">
   <input [ngControl]="'login'"
@@ -108,6 +109,7 @@ class NgControlNameTest {
     formDirectives,
     TestAccessor,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <form>
   <input [ngControl]="'login'" [ngModel]="'Test'" test-accessor />

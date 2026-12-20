@@ -7,6 +7,7 @@ import 'package:ngx_next/forms.dart';
 @Component(
   selector: 'counter-input',
   template: '<button class="inc" (click)="increment()">{{ value }}</button>',
+  changeDetection: ChangeDetectionStrategy.eager,
   providers: [ExistingProvider(NG_VALUE_ACCESSOR, CounterInput, multi: true)],
 )
 class CounterInput with ControlValueAccessor {
@@ -46,6 +47,7 @@ class CounterInput with ControlValueAccessor {
 @Component(
   selector: 'named-cva',
   template: '{{ value }}',
+  changeDetection: ChangeDetectionStrategy.eager,
   providers: [ExistingProvider(NG_VALUE_ACCESSOR, NamedCva, multi: true)],
 )
 class NamedCva with ControlValueAccessor {
@@ -66,6 +68,7 @@ class NamedCva with ControlValueAccessor {
 /// some of the optional `FormUiControl` inputs.
 @Component(
   selector: 'rating-control',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '<span class="stars">{{ value() }}</span>',
 )
 class RatingControl with FormUiControl<int> implements FormValueControl<int> {
@@ -131,6 +134,7 @@ class NoBar with Validator {
   selector: 'nested-input',
   imports: [FormsModule],
   template: '<input id="nested" name="nested" [(ngModel)]="nested">',
+  changeDetection: ChangeDetectionStrategy.eager,
   viewProviders: [ExistingProvider(ControlContainer, NgForm)],
 )
 class NestedInput {

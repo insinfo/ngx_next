@@ -39,6 +39,7 @@ const StaticAttributesNgDef = ngx.ComponentDef<StaticAttributes>(
   template: _StaticAttributesView.new,
   id: 'c2302350511',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StaticAttributes$debugInfo : null,
 );
@@ -137,6 +138,7 @@ const BoundAttributesNgDef = ngx.ComponentDef<BoundAttributes>(
   template: _BoundAttributesView.new,
   id: 'c295029086',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundAttributes$debugInfo : null,
 );
@@ -193,6 +195,7 @@ const SanitizedAttributesNgDef = ngx.ComponentDef<SanitizedAttributes>(
   template: _SanitizedAttributesView.new,
   id: 'c3313926142',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SanitizedAttributes$debugInfo : null,
 );
@@ -249,6 +252,7 @@ const SourceAttributesNgDef = ngx.ComponentDef<SourceAttributes>(
   template: _SourceAttributesView.new,
   id: 'c1238531744',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SourceAttributes$debugInfo : null,
 );
@@ -375,6 +379,7 @@ const InterpolatedAttributesNgDef = ngx.ComponentDef<InterpolatedAttributes>(
   template: _InterpolatedAttributesView.new,
   id: 'c693263749',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InterpolatedAttributes$debugInfo : null,
 );

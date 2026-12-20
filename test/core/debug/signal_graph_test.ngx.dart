@@ -51,6 +51,7 @@ const WithSignalNgDef = ngx.ComponentDef<WithSignal>(
   template: _WithSignalView.new,
   id: 'c921918887',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithSignal$debugInfo : null,
 );
@@ -81,6 +82,7 @@ const WithEffectNgDef = ngx.ComponentDef<WithEffect>(
   template: _WithEffectView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithEffect$debugInfo : null,
 );
@@ -127,6 +129,7 @@ const WithComputedNgDef = ngx.ComponentDef<WithComputed>(
   template: _WithComputedView.new,
   id: 'c906592934',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithComputed$debugInfo : null,
 );
@@ -159,6 +162,7 @@ const WithUnusedNgDef = ngx.ComponentDef<WithUnused>(
   template: _WithUnusedView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithUnused$debugInfo : null,
 );
@@ -190,6 +194,7 @@ const WithIndependentEffectNgDef = ngx.ComponentDef<WithIndependentEffect>(
   template: _WithIndependentEffectView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithIndependentEffect$debugInfo : null,
 );
@@ -221,6 +226,7 @@ const EmptyNgDef = ngx.ComponentDef<Empty>(
   template: _EmptyView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Empty$debugInfo : null,
 );
@@ -264,6 +270,7 @@ const WithServiceNgDef = ngx.ComponentDef<WithService>(
   template: _WithServiceView.new,
   id: 'c43443438',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _WithService$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithService$debugInfo : null,
@@ -342,6 +349,7 @@ const WithDirectiveNgDef = ngx.ComponentDef<WithDirective>(
   template: _WithDirectiveView.new,
   id: 'c305439103',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirective$debugInfo : null,
 );
@@ -392,6 +400,7 @@ const WithDirectivesNgDef = ngx.ComponentDef<WithDirectives>(
   template: _WithDirectivesView.new,
   id: 'c393507150',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirectives$debugInfo : null,
 );
@@ -435,6 +444,7 @@ const WithUserFunctionsNgDef = ngx.ComponentDef<WithUserFunctions>(
   template: _WithUserFunctionsView.new,
   id: 'c1748974039',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithUserFunctions$debugInfo : null,
 );
@@ -481,6 +491,7 @@ const WithErroredComputedNgDef = ngx.ComponentDef<WithErroredComputed>(
   template: _WithErroredComputedView.new,
   id: 'c952309049',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithErroredComputed$debugInfo : null,
 );

@@ -307,6 +307,7 @@ class CpfValidator implements Validator {
   selector: 'person-form',
   imports: [formDirectives, NgForOf, NgIf, AppNumberValueAccessor, CpfValidator],
   providers: [formProviders],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r'''
 <form #f="ngForm" (ngSubmit)="save(f)" novalidate>
   <input [(ngModel)]="person.name" ngControl="name" id="name" name="name" [minlength]="4" [maxlength]="20" required>
@@ -352,6 +353,7 @@ class PersonFormComponent {
 @Component(
   selector: 'standalone-ng-model',
   imports: [formDirectives],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r'''
 <input [(ngModel)]="filter" (ngModelChange)="filterChanged($event)" #model="ngForm">
 <span>{{filter}}</span>
@@ -373,6 +375,7 @@ class StandaloneNgModelComponent {
 @Component(
   selector: 'form-model',
   imports: [formDirectives],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r'''
 <form [ngFormModel]="form" (ngSubmit)="submitted = submitted + 1">
   <input ngControl="email" id="email">

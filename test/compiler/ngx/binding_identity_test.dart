@@ -36,7 +36,7 @@ abstract class Generic<T> {
   List<T>? generic;
 }
 
-@Component(selector: 'typed-cmp', template: '')
+@Component(selector: 'typed-cmp', template: '', changeDetection: ChangeDetectionStrategy.eager)
 class Typed extends Generic<int> {
   @Input()
   List<int> list = [3];
@@ -60,7 +60,7 @@ import 'package:ngx_next/core.dart';
 import 'base.dart';
 import 'typed.dart';
 
-@Component(selector: 'count-cmp', template: '')
+@Component(selector: 'count-cmp', template: '', changeDetection: ChangeDetectionStrategy.eager)
 class Count {
   int writes = 0;
   Object? last;
@@ -80,6 +80,7 @@ class Count {
 
 @Component(
   selector: 'app-root',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r"""
 <count-cmp [value]="[...items, 1]"/>
 <count-cmp [value]="{...entries, k: title}"/>

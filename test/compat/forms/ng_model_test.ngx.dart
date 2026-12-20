@@ -118,7 +118,7 @@ const NgModelTestNgDef = ngx.ComponentDef<NgModelTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelTest$debugInfo : null,
 );
-const _NgModelTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 128, properties: _NgModelTest$debugProps);
+const _NgModelTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 129, properties: _NgModelTest$debugProps);
 List<ngx.DebugProperty> _NgModelTest$debugProps() {
   return [
     ngx.DebugProperty('ngModel', (o) => (o as NgModelTest).ngModel, write: (o, v) { (o as NgModelTest).ngModel = ngx.typedValue(v); }),
@@ -180,7 +180,7 @@ const NgModelWithCheckBindingTestNgDef = ngx.ComponentDef<NgModelWithCheckBindin
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelWithCheckBindingTest$debugInfo : null,
 );
-const _NgModelWithCheckBindingTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithCheckBindingTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 146, properties: _NgModelWithCheckBindingTest$debugProps);
+const _NgModelWithCheckBindingTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithCheckBindingTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 148, properties: _NgModelWithCheckBindingTest$debugProps);
 List<ngx.DebugProperty> _NgModelWithCheckBindingTest$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as NgModelWithCheckBindingTest).value, write: (o, v) { (o as NgModelWithCheckBindingTest).value = ngx.typedValue(v); }),
@@ -267,7 +267,7 @@ const NgModelWithNgDisabledTestComponentNgDef = ngx.ComponentDef<NgModelWithNgDi
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelWithNgDisabledTestComponent$debugInfo : null,
 );
-const _NgModelWithNgDisabledTestComponent$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithNgDisabledTestComponent', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 163, properties: _NgModelWithNgDisabledTestComponent$debugProps);
+const _NgModelWithNgDisabledTestComponent$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithNgDisabledTestComponent', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 166, properties: _NgModelWithNgDisabledTestComponent$debugProps);
 List<ngx.DebugProperty> _NgModelWithNgDisabledTestComponent$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as NgModelWithNgDisabledTestComponent).value, write: (o, v) { (o as NgModelWithNgDisabledTestComponent).value = ngx.typedValue(v); }),
@@ -299,7 +299,7 @@ const CustomEditorWithNgModelSupportNgDef = ngx.ComponentDef<CustomEditorWithNgM
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CustomEditorWithNgModelSupport$debugInfo : null,
 );
-const _CustomEditorWithNgModelSupport$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorWithNgModelSupport', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 215, properties: _CustomEditorWithNgModelSupport$debugProps);
+const _CustomEditorWithNgModelSupport$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorWithNgModelSupport', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 219, properties: _CustomEditorWithNgModelSupport$debugProps);
 List<ngx.DebugProperty> _CustomEditorWithNgModelSupport$debugProps() {
   return [
     ngx.DebugProperty('isDisabled', (o) => (o as CustomEditorWithNgModelSupport).isDisabled, write: (o, v) { (o as CustomEditorWithNgModelSupport).isDisabled = ngx.typedValue(v); }),
@@ -366,7 +366,7 @@ const NgModelWithCheckBindingDirectiveTestNgDef = ngx.ComponentDef<NgModelWithCh
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelWithCheckBindingDirectiveTest$debugInfo : null,
 );
-const _NgModelWithCheckBindingDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithCheckBindingDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 226, properties: _NgModelWithCheckBindingDirectiveTest$debugProps);
+const _NgModelWithCheckBindingDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithCheckBindingDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 231, properties: _NgModelWithCheckBindingDirectiveTest$debugProps);
 List<ngx.DebugProperty> _NgModelWithCheckBindingDirectiveTest$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as NgModelWithCheckBindingDirectiveTest).value, write: (o, v) { (o as NgModelWithCheckBindingDirectiveTest).value = ngx.typedValue(v); }),
@@ -456,7 +456,7 @@ const NgModelWithNgDisabledDirectiveTestNgDef = ngx.ComponentDef<NgModelWithNgDi
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelWithNgDisabledDirectiveTest$debugInfo : null,
 );
-const _NgModelWithNgDisabledDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithNgDisabledDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 237, properties: _NgModelWithNgDisabledDirectiveTest$debugProps);
+const _NgModelWithNgDisabledDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithNgDisabledDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 243, properties: _NgModelWithNgDisabledDirectiveTest$debugProps);
 List<ngx.DebugProperty> _NgModelWithNgDisabledDirectiveTest$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as NgModelWithNgDisabledDirectiveTest).value, write: (o, v) { (o as NgModelWithNgDisabledDirectiveTest).value = ngx.typedValue(v); }),
@@ -472,7 +472,7 @@ const CustomEditorDirectiveNgDef = ngx.DirectiveDef<CustomEditorDirective>(
   factory: _CustomEditorDirective$factory,
   debugInfo: ngx.ngDevModeEnabled ? _CustomEditorDirective$debugInfo : null,
 );
-const _CustomEditorDirective$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorDirective', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 247, properties: _CustomEditorDirective$debugProps);
+const _CustomEditorDirective$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorDirective', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 253, properties: _CustomEditorDirective$debugProps);
 List<ngx.DebugProperty> _CustomEditorDirective$debugProps() {
   return [
     ngx.DebugProperty('isDisabled', (o) => (o as CustomEditorDirective).isDisabled, write: (o, v) { (o as CustomEditorDirective).isDisabled = ngx.typedValue(v); }),

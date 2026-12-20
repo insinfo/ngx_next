@@ -119,6 +119,7 @@ const ChainCompNgDef = ngx.ComponentDef<ChainComp>(
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _ChainComp$HostBindings.new,
   hostDirectives: [ngx.HostDirectiveDef(Chain1NgDef), ngx.HostDirectiveDef(Chain2NgDef)],
+  onPush: true,
   providers: _ChainComp$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChainComp$debugInfo : null,
@@ -193,6 +194,7 @@ const ChainAppNgDef = ngx.ComponentDef<ChainApp>(
   template: _ChainAppView.new,
   id: 'c1960137110',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChainApp$debugInfo : null,
 );
@@ -387,6 +389,7 @@ const InheritingAppNgDef = ngx.ComponentDef<InheritingApp>(
   template: _InheritingAppView.new,
   id: 'c4264931405',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InheritingApp$debugInfo : null,
 );
@@ -443,6 +446,7 @@ const HookCompNgDef = ngx.ComponentDef<HookComp>(
   inputs: {'some': 'some'},
   setInput: _HookComp$setInput,
   readInput: _HookComp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookComp$debugInfo : null,
 );
@@ -541,6 +545,7 @@ const HookAppNgDef = ngx.ComponentDef<HookApp>(
   template: _HookAppView.new,
   id: 'c1616395494',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookApp$debugInfo : null,
 );
@@ -636,6 +641,7 @@ const BindingCompNgDef = ngx.ComponentDef<BindingComp>(
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _BindingComp$HostBindings.new,
   hostDirectives: [ngx.HostDirectiveDef(BindingHostDirNgDef)],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BindingComp$debugInfo : null,
 );
@@ -672,6 +678,7 @@ const BindingAppNgDef = ngx.ComponentDef<BindingApp>(
   template: _BindingAppView.new,
   id: 'c323372628',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BindingApp$debugInfo : null,
 );
@@ -745,6 +752,7 @@ const InjectsCompNgDef = ngx.ComponentDef<InjectsComp>(
   id: 'c3915451384',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(InjectsCompDirNgDef)],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectsComp$debugInfo : null,
 );
@@ -822,6 +830,7 @@ const InjectsAppNgDef = ngx.ComponentDef<InjectsApp>(
   template: _InjectsAppView.new,
   id: 'c2632791066',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjectsApp$debugInfo : null,
 );
@@ -870,6 +879,7 @@ const CyclicCompNgDef = ngx.ComponentDef<CyclicComp>(
   id: 'c848455521',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(CyclicHostDirNgDef)],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CyclicComp$debugInfo : null,
 );
@@ -906,6 +916,7 @@ const CyclicAppNgDef = ngx.ComponentDef<CyclicApp>(
   template: _CyclicAppView.new,
   id: 'c589654724',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CyclicApp$debugInfo : null,
 );
@@ -953,6 +964,7 @@ const ProvidingCompNgDef = ngx.ComponentDef<ProvidingComp>(
   id: 'c1695203932',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(ProvidingHostDirNgDef)],
+  onPush: true,
   providers: _ProvidingComp$providers,
   viewProviders: _ProvidingComp$viewProviders,
   ngxInit: ngxInit,
@@ -1005,6 +1017,7 @@ const ProvidingAppNgDef = ngx.ComponentDef<ProvidingApp>(
   template: _ProvidingAppView.new,
   id: 'c2984406582',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProvidingApp$debugInfo : null,
 );
@@ -1156,6 +1169,7 @@ const IoAppNgDef = ngx.ComponentDef<IoApp>(
   template: _IoAppView.new,
   id: 'c711187638',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IoApp$debugInfo : null,
 );
@@ -1336,6 +1350,7 @@ const DupAppNgDef = ngx.ComponentDef<DupApp>(
   template: _DupAppView.new,
   id: 'c574442377',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DupApp$debugInfo : null,
 );
@@ -1548,6 +1563,7 @@ const ProjectingCompNgDef = ngx.ComponentDef<ProjectingComp>(
   id: 'c3910756556',
   ngContentSelectors: ['*', 'x'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectingComp$debugInfo : null,
 );
@@ -1578,6 +1594,7 @@ const VcrHostNgDef = ngx.ComponentDef<VcrHost>(
   template: _VcrHostView.new,
   id: 'c1725865614',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _VcrHost$debugInfo : null,
 );
@@ -1689,6 +1706,7 @@ const NestedAppNgDef = ngx.ComponentDef<NestedApp>(
   template: _NestedAppView.new,
   id: 'c2158841951',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedApp$debugInfo : null,
 );

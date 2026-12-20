@@ -171,7 +171,7 @@ const LazyTemplateNgDef = ngx.ComponentDef<LazyTemplate>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LazyTemplate$debugInfo : null,
 );
-const _LazyTemplate$debugInfo = ngx.ClassDebugInfo(className: 'LazyTemplate', filePath: 'test/core/projection_test.dart', lineNumber: 25, properties: _LazyTemplate$debugProps);
+const _LazyTemplate$debugInfo = ngx.ClassDebugInfo(className: 'LazyTemplate', filePath: 'test/core/projection_test.dart', lineNumber: 26, properties: _LazyTemplate$debugProps);
 List<ngx.DebugProperty> _LazyTemplate$debugProps() {
   return [
     ngx.DebugProperty('open', (o) => (o as LazyTemplate).open, write: (o, v) { (o as LazyTemplate).open = ngx.typedValue(v); }),
@@ -378,7 +378,7 @@ const LazyUserNgDef = ngx.ComponentDef<LazyUser>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LazyUser$debugInfo : null,
 );
-const _LazyUser$debugInfo = ngx.ClassDebugInfo(className: 'LazyUser', filePath: 'test/core/projection_test.dart', lineNumber: 37, properties: _LazyUser$debugProps);
+const _LazyUser$debugInfo = ngx.ClassDebugInfo(className: 'LazyUser', filePath: 'test/core/projection_test.dart', lineNumber: 39, properties: _LazyUser$debugProps);
 List<ngx.DebugProperty> _LazyUser$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as LazyUser).show, write: (o, v) { (o as LazyUser).show = ngx.typedValue(v); }),
@@ -416,7 +416,7 @@ const NotSpanNgDef = ngx.ComponentDef<NotSpan>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NotSpan$debugInfo : null,
 );
-const _NotSpan$debugInfo = ngx.ClassDebugInfo(className: 'NotSpan', filePath: 'test/core/projection_test.dart', lineNumber: 49, properties: _NotSpan$debugProps);
+const _NotSpan$debugInfo = ngx.ClassDebugInfo(className: 'NotSpan', filePath: 'test/core/projection_test.dart', lineNumber: 52, properties: _NotSpan$debugProps);
 List<ngx.DebugProperty> _NotSpan$debugProps() {
   return [
   ];
@@ -525,7 +525,7 @@ const NotSpanUserNgDef = ngx.ComponentDef<NotSpanUser>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NotSpanUser$debugInfo : null,
 );
-const _NotSpanUser$debugInfo = ngx.ClassDebugInfo(className: 'NotSpanUser', filePath: 'test/core/projection_test.dart', lineNumber: 57, properties: _NotSpanUser$debugProps);
+const _NotSpanUser$debugInfo = ngx.ClassDebugInfo(className: 'NotSpanUser', filePath: 'test/core/projection_test.dart', lineNumber: 61, properties: _NotSpanUser$debugProps);
 List<ngx.DebugProperty> _NotSpanUser$debugProps() {
   return [
     ngx.DebugProperty('bound', (o) => (o as NotSpanUser).bound, write: (o, v) { (o as NotSpanUser).bound = ngx.typedValue(v); }),

@@ -68,6 +68,7 @@ const TestRouterLinkNgDef = ngx.ComponentDef<TestRouterLink>(
   template: _TestRouterLinkView.new,
   id: 'c1761184933',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestRouterLink$debugInfo : null,
 );
@@ -122,6 +123,7 @@ const TestRouterLinkKeyPressNgDef = ngx.ComponentDef<TestRouterLinkKeyPress>(
   template: _TestRouterLinkKeyPressView.new,
   id: 'c671705370',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestRouterLinkKeyPress$debugInfo : null,
 );
@@ -177,6 +179,7 @@ const TestRouterLinkWithTargetNgDef = ngx.ComponentDef<TestRouterLinkWithTarget>
   template: _TestRouterLinkWithTargetView.new,
   id: 'c729404673',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestRouterLinkWithTarget$debugInfo : null,
 );

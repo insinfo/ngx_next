@@ -97,6 +97,7 @@ const LetListenerNgDef = ngx.ComponentDef<LetListener>(
   template: _LetListenerView.new,
   id: 'c99861374',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LetListener$debugInfo : null,
 );
@@ -245,6 +246,7 @@ const LetChildViewNgDef = ngx.ComponentDef<LetChildView>(
   template: _LetChildViewView.new,
   id: 'c1738555851',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LetChildView$debugInfo : null,
 );
@@ -437,6 +439,7 @@ const TwoWayLocalsNgDef = ngx.ComponentDef<TwoWayLocals>(
   template: _TwoWayLocalsView.new,
   id: 'c318649744',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoWayLocals$debugInfo : null,
 );

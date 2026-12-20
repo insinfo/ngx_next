@@ -115,6 +115,7 @@ const StaticImagesNgDef = ngx.ComponentDef<StaticImages>(
   template: _StaticImagesView.new,
   id: 'c585635477',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StaticImages$debugInfo : null,
 );

@@ -117,6 +117,7 @@ const appProviders = <Provider>[
     </nav>
     <main><router-outlet [routes]="routes"></router-outlet></main>
   ''',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
 )
 class AppComponent implements OnDestroy {
@@ -142,7 +143,7 @@ class AppComponent implements OnDestroy {
   }
 }
 
-@Component(selector: 'login-page', template: 'Login page')
+@Component(selector: 'login-page', changeDetection: ChangeDetectionStrategy.eager, template: 'Login page')
 class LoginPage implements OnActivate {
   RouterState? state;
 
@@ -153,6 +154,7 @@ class LoginPage implements OnActivate {
 @Component(
   selector: 'shell-page',
   template: '<div class="shell">Shell <router-outlet [routes]="routes"></router-outlet></div>',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [RouterOutlet],
 )
 class ShellPage implements CanReuse {
@@ -163,10 +165,10 @@ class ShellPage implements CanReuse {
   Future<bool> canReuse(RouterState current, RouterState next) async => true;
 }
 
-@Component(selector: 'home-page', template: 'Home page')
+@Component(selector: 'home-page', changeDetection: ChangeDetectionStrategy.eager, template: 'Home page')
 class HomePage {}
 
-@Component(selector: 'processo-page', template: 'Processo {{id}}')
+@Component(selector: 'processo-page', changeDetection: ChangeDetectionStrategy.eager, template: 'Processo {{id}}')
 class ProcessoPage implements OnActivate, CanReuse, OnDeactivate {
   static final instances = <ProcessoPage>[];
 

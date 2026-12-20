@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'host_bindings_test.ngx.dart';
 
-@Component(template: '...', host: {'class': 'root', 'style': 'color: red'}, providers: [Service])
+@Component(template: '...', host: {'class': 'root', 'style': 'color: red'}, changeDetection: ChangeDetectionStrategy.eager, providers: [Service])
 class RootCmp {
   final Service service = inject<Service>(Service);
   @HostBinding('style')
@@ -20,7 +20,7 @@ class RootCmp {
 @Injectable()
 class Service {}
 
-@Component(template: '...', host: {'class': 'foo bar'})
+@Component(template: '...', changeDetection: ChangeDetectionStrategy.eager, host: {'class': 'foo bar'})
 class ParentCmp {
   @HostBinding('style.width')
   String width1 = '100px';
@@ -30,7 +30,7 @@ class ParentCmp {
   String opacity1 = '0.5';
 }
 
-@Component(selector: 'child-cmp', template: '...', host: {'class': 'foo baz'})
+@Component(selector: 'child-cmp', template: '...', changeDetection: ChangeDetectionStrategy.eager, host: {'class': 'foo baz'})
 class ChildCmp extends ParentCmp {
   @HostBinding('style.width')
   String width2 = '200px';
@@ -72,7 +72,7 @@ class SiblingDir {
 <child-cmp></child-cmp>
 <div childDir siblingDir></div>
 <ng-container [class.foo]="true" [style.color]="'red'" [class]="'x'" classDir>...</ng-container>
-''', imports: [ChildCmp, SiblingDir, ChildDir, ClassDir])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [ChildCmp, SiblingDir, ChildDir, ClassDir])
 class Styles {}
 
 @Directive(selector: '[classDir]')
@@ -96,7 +96,7 @@ class NameDir {
 @Directive(selector: '[plain]')
 class Plain {}
 
-@Component(selector: 'init-hook', template: '')
+@Component(selector: 'init-hook', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class InitHook implements OnInit, OnChanges, DoCheck, AfterContentInit {
   @Input()
   String inputValue = '';
@@ -121,7 +121,7 @@ class DisabledDir {
   bool hostDisabled = false;
 }
 
-@Component(selector: 'names-cmp', template: '', host: {
+@Component(selector: 'names-cmp', template: '', changeDetection: ChangeDetectionStrategy.eager, host: {
   '[id]': "['red', id]",
   '[title]': "[title, 'other']",
   '[dir]': 'dir',
@@ -147,13 +147,13 @@ class Dir1 {}
 @Directive(selector: '[dir2]', host: {'id': 'dir2', 'lang': 'dir2'})
 class Dir2 {}
 
-@Component(selector: 'count-cmp', template: '<ng-content/>', host: {'[id]': 'foos.length'})
+@Component(selector: 'count-cmp', template: '<ng-content/>', changeDetection: ChangeDetectionStrategy.eager, host: {'[id]': 'foos.length'})
 class CountCmp {
   @ContentChildren('foo')
   late QueryList<Object?> foos;
 }
 
-@Component(selector: 'width-cmp', template: '', host: {'[style.width.px]': 'width'})
+@Component(selector: 'width-cmp', template: '', changeDetection: ChangeDetectionStrategy.eager, host: {'[style.width.px]': 'width'})
 class WidthCmp {
   final ViewContainerRef container = inject<ViewContainerRef>(ViewContainerRef);
   int width = 2;
@@ -174,7 +174,7 @@ class Edge {
 <u dir1 dir2 id="tmpl" style="color: blue"></u>
 <count-cmp><div #foo></div><div #foo></div></count-cmp>
 <width-cmp></width-cmp><em edge></em>
-''', imports: [
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [
   NameDir, Plain, IdDir, InitHook, DisabledDir, NamesCmp, LiteralDir, Dir1, Dir2, CountCmp, WidthCmp, Edge, //
 ])
 class App {
@@ -207,7 +207,7 @@ class UnsafeHtml {
   Object? value;
 }
 
-@Component(template: '<a unsafeHref></a><b unsafeHtml></b>', imports: [UnsafeHref, UnsafeHtml])
+@Component(template: '<a unsafeHref></a><b unsafeHtml></b>', changeDetection: ChangeDetectionStrategy.eager, imports: [UnsafeHref, UnsafeHtml])
 class Unsafe {
   @ViewChild(UnsafeHref)
   late UnsafeHref href;
@@ -221,20 +221,20 @@ class StaticAttr {}
 @Directive(selector: '[dynamicAttr]', host: {'[attr.dynamic]': '"dynamic"'})
 class DynamicAttr {}
 
-@Component(template: '<ng-container staticAttr dynamicAttr></ng-container>', imports: [StaticAttr, DynamicAttr])
+@Component(template: '<ng-container staticAttr dynamicAttr></ng-container>', changeDetection: ChangeDetectionStrategy.eager, imports: [StaticAttr, DynamicAttr])
 class OnContainer {}
 
-@Component(template: '<ng-template staticAttr dynamicAttr></ng-template>', imports: [StaticAttr, DynamicAttr])
+@Component(template: '<ng-template staticAttr dynamicAttr></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [StaticAttr, DynamicAttr])
 class OnTemplate {}
 
-@Component(template: '<ng-container staticAttr/><ng-template staticAttr/>', imports: [StaticAttr])
+@Component(template: '<ng-container staticAttr/><ng-template staticAttr/>', changeDetection: ChangeDetectionStrategy.eager, imports: [StaticAttr])
 class StaticOnContainer {}
 
-@Component(template: 'leaf')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: 'leaf')
 class Leaf {}
 
 // Detecting the changes of another view between two bindings of a view.
-@Component(selector: 'inner-parent', template: '<div #slot></div><p>{{ prop }}</p><p>{{ prop2 }}</p>', host: {
+@Component(selector: 'inner-parent', template: '<div #slot></div><p>{{ prop }}</p><p>{{ prop2 }}</p>', changeDetection: ChangeDetectionStrategy.eager, host: {
   '[style.color]': 'color',
 })
 class InnerParent implements AfterViewInit {
@@ -256,7 +256,7 @@ class InnerParent implements AfterViewInit {
   void ngAfterViewInit() => child = container.createComponent(LeafNgDef);
 }
 
-@Component(template: '<inner-parent [prop]="prop" [prop2]="prop2"></inner-parent>', imports: [InnerParent])
+@Component(template: '<inner-parent [prop]="prop" [prop2]="prop2"></inner-parent>', changeDetection: ChangeDetectionStrategy.eager, imports: [InnerParent])
 class OuterParent {
   String prop = 'a';
   int prop2 = 1;

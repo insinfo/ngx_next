@@ -3220,7 +3220,7 @@ const ChangesAppNgDef = ngx.ComponentDef<ChangesApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChangesApp$debugInfo : null,
 );
-const _ChangesApp$debugInfo = ngx.ClassDebugInfo(className: 'ChangesApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 428, properties: _ChangesApp$debugProps);
+const _ChangesApp$debugInfo = ngx.ClassDebugInfo(className: 'ChangesApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 429, properties: _ChangesApp$debugProps);
 List<ngx.DebugProperty> _ChangesApp$debugProps() {
   return [
     ngx.DebugProperty('comp', (o) => (o as ChangesApp).comp, write: (o, v) { (o as ChangesApp).comp = ngx.typedValue(v); }),
@@ -3251,7 +3251,7 @@ void _TransformBase$setInput(TransformBase instance, String name, Object? value)
       instance.fieldName = ngx.typedValue(value);
   }
 }
-const _TransformBase$debugInfo = ngx.ClassDebugInfo(className: 'TransformBase', filePath: 'test/core/inheritance_test.dart', lineNumber: 441, properties: _TransformBase$debugProps);
+const _TransformBase$debugInfo = ngx.ClassDebugInfo(className: 'TransformBase', filePath: 'test/core/inheritance_test.dart', lineNumber: 442, properties: _TransformBase$debugProps);
 List<ngx.DebugProperty> _TransformBase$debugProps() {
   return [
     ngx.DebugProperty('someInput', (o) => (o as TransformBase).someInput, write: (o, v) { (o as TransformBase).someInput = ngx.typedValue(v); }),
@@ -3279,7 +3279,7 @@ void _RedeclaredInput$setInput(RedeclaredInput instance, String name, Object? va
       instance.someInput = ngx.typedValue(value);
   }
 }
-const _RedeclaredInput$debugInfo = ngx.ClassDebugInfo(className: 'RedeclaredInput', filePath: 'test/core/inheritance_test.dart', lineNumber: 449, properties: _RedeclaredInput$debugProps);
+const _RedeclaredInput$debugInfo = ngx.ClassDebugInfo(className: 'RedeclaredInput', filePath: 'test/core/inheritance_test.dart', lineNumber: 450, properties: _RedeclaredInput$debugProps);
 List<ngx.DebugProperty> _RedeclaredInput$debugProps() {
   return [
     ngx.DebugProperty('someInput', (o) => (o as RedeclaredInput).someInput, write: (o, v) { (o as RedeclaredInput).someInput = ngx.typedValue(v); }),
@@ -3309,7 +3309,7 @@ void _InheritedInput$setInput(InheritedInput instance, String name, Object? valu
       instance.fieldName = ngx.typedValue(value);
   }
 }
-const _InheritedInput$debugInfo = ngx.ClassDebugInfo(className: 'InheritedInput', filePath: 'test/core/inheritance_test.dart', lineNumber: 452, properties: _InheritedInput$debugProps);
+const _InheritedInput$debugInfo = ngx.ClassDebugInfo(className: 'InheritedInput', filePath: 'test/core/inheritance_test.dart', lineNumber: 453, properties: _InheritedInput$debugProps);
 List<ngx.DebugProperty> _InheritedInput$debugProps() {
   return [
     ngx.DebugProperty('someInput', (o) => (o as InheritedInput).someInput, write: (o, v) { (o as InheritedInput).someInput = ngx.typedValue(v); }),
@@ -3385,7 +3385,7 @@ const TransformAppNgDef = ngx.ComponentDef<TransformApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TransformApp$debugInfo : null,
 );
-const _TransformApp$debugInfo = ngx.ClassDebugInfo(className: 'TransformApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 457, properties: _TransformApp$debugProps);
+const _TransformApp$debugInfo = ngx.ClassDebugInfo(className: 'TransformApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 459, properties: _TransformApp$debugProps);
 List<ngx.DebugProperty> _TransformApp$debugProps() {
   return [
     ngx.DebugProperty('redeclared', (o) => (o as TransformApp).redeclared, write: (o, v) { (o as TransformApp).redeclared = ngx.typedValue(v); }),
@@ -3426,7 +3426,7 @@ const BaseListenerNgDef = ngx.ComponentDef<BaseListener>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BaseListener$debugInfo : null,
 );
-const _BaseListener$debugInfo = ngx.ClassDebugInfo(className: 'BaseListener', filePath: 'test/core/inheritance_test.dart', lineNumber: 467, properties: _BaseListener$debugProps);
+const _BaseListener$debugInfo = ngx.ClassDebugInfo(className: 'BaseListener', filePath: 'test/core/inheritance_test.dart', lineNumber: 469, properties: _BaseListener$debugProps);
 List<ngx.DebugProperty> _BaseListener$debugProps() {
   return [
   ];
@@ -3466,7 +3466,7 @@ const ChildListenerNgDef = ngx.ComponentDef<ChildListener>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildListener$debugInfo : null,
 );
-const _ChildListener$debugInfo = ngx.ClassDebugInfo(className: 'ChildListener', filePath: 'test/core/inheritance_test.dart', lineNumber: 473, properties: _ChildListener$debugProps);
+const _ChildListener$debugInfo = ngx.ClassDebugInfo(className: 'ChildListener', filePath: 'test/core/inheritance_test.dart', lineNumber: 475, properties: _ChildListener$debugProps);
 List<ngx.DebugProperty> _ChildListener$debugProps() {
   return [
   ];
@@ -3507,7 +3507,7 @@ const GrandChildListenerNgDef = ngx.ComponentDef<GrandChildListener>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _GrandChildListener$debugInfo : null,
 );
-const _GrandChildListener$debugInfo = ngx.ClassDebugInfo(className: 'GrandChildListener', filePath: 'test/core/inheritance_test.dart', lineNumber: 481, properties: _GrandChildListener$debugProps);
+const _GrandChildListener$debugInfo = ngx.ClassDebugInfo(className: 'GrandChildListener', filePath: 'test/core/inheritance_test.dart', lineNumber: 483, properties: _GrandChildListener$debugProps);
 List<ngx.DebugProperty> _GrandChildListener$debugProps() {
   return [
   ];
@@ -3556,7 +3556,7 @@ const ListenersAppNgDef = ngx.ComponentDef<ListenersApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ListenersApp$debugInfo : null,
 );
-const _ListenersApp$debugInfo = ngx.ClassDebugInfo(className: 'ListenersApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 491, properties: _ListenersApp$debugProps);
+const _ListenersApp$debugInfo = ngx.ClassDebugInfo(className: 'ListenersApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 494, properties: _ListenersApp$debugProps);
 List<ngx.DebugProperty> _ListenersApp$debugProps() {
   return [
   ];
@@ -3614,7 +3614,7 @@ const SuperAnimatedNgDef = ngx.ComponentDef<SuperAnimated>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SuperAnimated$debugInfo : null,
 );
-const _SuperAnimated$debugInfo = ngx.ClassDebugInfo(className: 'SuperAnimated', filePath: 'test/core/inheritance_test.dart', lineNumber: 506, properties: _SuperAnimated$debugProps);
+const _SuperAnimated$debugInfo = ngx.ClassDebugInfo(className: 'SuperAnimated', filePath: 'test/core/inheritance_test.dart', lineNumber: 509, properties: _SuperAnimated$debugProps);
 List<ngx.DebugProperty> _SuperAnimated$debugProps() {
   return [
     ngx.DebugProperty('colorExp', (o) => (o as SuperAnimated).colorExp, write: (o, v) { (o as SuperAnimated).colorExp = ngx.typedValue(v); }),
@@ -3692,7 +3692,7 @@ void _ComposedAnimations$setInput(ComposedAnimations instance, String name, Obje
       instance.bar = ngx.typedValue(value);
   }
 }
-const _ComposedAnimations$debugInfo = ngx.ClassDebugInfo(className: 'ComposedAnimations', filePath: 'test/core/inheritance_test.dart', lineNumber: 527, properties: _ComposedAnimations$debugProps);
+const _ComposedAnimations$debugInfo = ngx.ClassDebugInfo(className: 'ComposedAnimations', filePath: 'test/core/inheritance_test.dart', lineNumber: 530, properties: _ComposedAnimations$debugProps);
 List<ngx.DebugProperty> _ComposedAnimations$debugProps() {
   return [
     ngx.DebugProperty('colorExp', (o) => (o as ComposedAnimations).colorExp, write: (o, v) { (o as ComposedAnimations).colorExp = ngx.typedValue(v); }),
@@ -3731,7 +3731,7 @@ const OnlyTriggersNgDef = ngx.ComponentDef<OnlyTriggers>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnlyTriggers$debugInfo : null,
 );
-const _OnlyTriggers$debugInfo = ngx.ClassDebugInfo(className: 'OnlyTriggers', filePath: 'test/core/inheritance_test.dart', lineNumber: 536, properties: _OnlyTriggers$debugProps);
+const _OnlyTriggers$debugInfo = ngx.ClassDebugInfo(className: 'OnlyTriggers', filePath: 'test/core/inheritance_test.dart', lineNumber: 539, properties: _OnlyTriggers$debugProps);
 List<ngx.DebugProperty> _OnlyTriggers$debugProps() {
   return [
   ];
@@ -3752,7 +3752,7 @@ void _AbstractAnimated$setInput(AbstractAnimated instance, String name, Object? 
       instance.bar = ngx.typedValue(value);
   }
 }
-const _AbstractAnimated$debugInfo = ngx.ClassDebugInfo(className: 'AbstractAnimated', filePath: 'test/core/inheritance_test.dart', lineNumber: 539, properties: _AbstractAnimated$debugProps);
+const _AbstractAnimated$debugInfo = ngx.ClassDebugInfo(className: 'AbstractAnimated', filePath: 'test/core/inheritance_test.dart', lineNumber: 542, properties: _AbstractAnimated$debugProps);
 List<ngx.DebugProperty> _AbstractAnimated$debugProps() {
   return [
     ngx.DebugProperty('bar', (o) => (o as AbstractAnimated).bar, write: (o, v) { (o as AbstractAnimated).bar = ngx.typedValue(v); }),
@@ -3809,7 +3809,7 @@ void _InheritedAnimations$setInput(InheritedAnimations instance, String name, Ob
       instance.bar = ngx.typedValue(value);
   }
 }
-const _InheritedAnimations$debugInfo = ngx.ClassDebugInfo(className: 'InheritedAnimations', filePath: 'test/core/inheritance_test.dart', lineNumber: 545, properties: _InheritedAnimations$debugProps);
+const _InheritedAnimations$debugInfo = ngx.ClassDebugInfo(className: 'InheritedAnimations', filePath: 'test/core/inheritance_test.dart', lineNumber: 548, properties: _InheritedAnimations$debugProps);
 List<ngx.DebugProperty> _InheritedAnimations$debugProps() {
   return [
     ngx.DebugProperty('bar', (o) => (o as InheritedAnimations).bar, write: (o, v) { (o as InheritedAnimations).bar = ngx.typedValue(v); }),
@@ -3856,7 +3856,7 @@ const AnimationsAppNgDef = ngx.ComponentDef<AnimationsApp>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AnimationsApp$debugInfo : null,
 );
-const _AnimationsApp$debugInfo = ngx.ClassDebugInfo(className: 'AnimationsApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 552, properties: _AnimationsApp$debugProps);
+const _AnimationsApp$debugInfo = ngx.ClassDebugInfo(className: 'AnimationsApp', filePath: 'test/core/inheritance_test.dart', lineNumber: 556, properties: _AnimationsApp$debugProps);
 List<ngx.DebugProperty> _AnimationsApp$debugProps() {
   return [
   ];

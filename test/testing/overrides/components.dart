@@ -47,7 +47,7 @@ class MarkDirStub extends MarkDir {
 class MarkDirWithProviders extends MarkDir {}
 
 /// Injects its parent component by its type.
-@Component(selector: 'card-item', template: '{{ card.name }}/{{ card.kind }}')
+@Component(selector: 'card-item', changeDetection: ChangeDetectionStrategy.eager, template: '{{ card.name }}/{{ card.kind }}')
 class CardItem {
   final UserCard card = inject<UserCard>(UserCard);
 }
@@ -56,6 +56,7 @@ class CardItem {
   selector: 'user-card',
   template: '{{ greeter.greet(name) }}[<ng-content select="b"/>|<ng-content/>]<card-item/>',
   imports: [CardItem],
+  changeDetection: ChangeDetectionStrategy.eager,
   providers: [Greeter],
 )
 class UserCard {
@@ -74,6 +75,7 @@ class UserCard {
   selector: 'user-card',
   template: 'stub {{ greeter.greet(name) }}(<ng-content/>)<card-item/>',
   imports: [CardItem],
+  changeDetection: ChangeDetectionStrategy.eager,
   providers: [ClassProvider(Greeter, FakeGreeter.new)],
 )
 class UserCardStub extends UserCard {
@@ -85,6 +87,7 @@ class UserCardStub extends UserCard {
   selector: 'users-page',
   template: '<user-card mark [name]="name" (picked)="last = \$event"><b>B</b>text</user-card>'
       '{{ name | shout }}',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [UserCard, MarkDir, ShoutPipe],
 )
 class UsersPage {
@@ -94,5 +97,5 @@ class UsersPage {
   final Signal<MarkDir> mark = viewChild.required<MarkDir>(MarkDir);
 }
 
-@Component(template: '<router-outlet/>', imports: [RouterOutlet])
+@Component(template: '<router-outlet/>', changeDetection: ChangeDetectionStrategy.eager, imports: [RouterOutlet])
 class Shell {}

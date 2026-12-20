@@ -103,6 +103,7 @@ const XssInCommentNgDef = ngx.ComponentDef<XssInComment>(
   template: _XssInCommentView.new,
   id: 'c2092581091',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _XssInComment$debugInfo : null,
 );
@@ -185,6 +186,7 @@ const StaticAttributesNgDef = ngx.ComponentDef<StaticAttributes>(
   template: _StaticAttributesView.new,
   id: 'c3028171427',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StaticAttributes$debugInfo : null,
 );
@@ -230,6 +232,7 @@ const BoundSandboxNgDef = ngx.ComponentDef<BoundSandbox>(
   template: _BoundSandboxView.new,
   id: 'c1378981881',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundSandbox$debugInfo : null,
 );
@@ -274,6 +277,7 @@ const BoundAllowNgDef = ngx.ComponentDef<BoundAllow>(
   template: _BoundAllowView.new,
   id: 'c2352170799',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundAllow$debugInfo : null,
 );
@@ -318,6 +322,7 @@ const BoundAllowFullscreenNgDef = ngx.ComponentDef<BoundAllowFullscreen>(
   template: _BoundAllowFullscreenView.new,
   id: 'c2974188156',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundAllowFullscreen$debugInfo : null,
 );
@@ -363,6 +368,7 @@ const BoundReferrerPolicyNgDef = ngx.ComponentDef<BoundReferrerPolicy>(
   template: _BoundReferrerPolicyView.new,
   id: 'c1559733505',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundReferrerPolicy$debugInfo : null,
 );
@@ -407,6 +413,7 @@ const BoundCspNgDef = ngx.ComponentDef<BoundCsp>(
   template: _BoundCspView.new,
   id: 'c3502315199',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundCsp$debugInfo : null,
 );
@@ -451,6 +458,7 @@ const BoundNullNgDef = ngx.ComponentDef<BoundNull>(
   template: _BoundNullView.new,
   id: 'c609545512',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundNull$debugInfo : null,
 );
@@ -495,6 +503,7 @@ const BoundUpperCaseNgDef = ngx.ComponentDef<BoundUpperCase>(
   template: _BoundUpperCaseView.new,
   id: 'c3699529387',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundUpperCase$debugInfo : null,
 );
@@ -540,6 +549,7 @@ const BoundTranslationNgDef = ngx.ComponentDef<BoundTranslation>(
   template: _BoundTranslationView.new,
   id: 'c1955148922',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundTranslation$debugInfo : null,
 );
@@ -591,6 +601,7 @@ const BoundInTranslationNgDef = ngx.ComponentDef<BoundInTranslation>(
   template: _BoundInTranslationView.new,
   id: 'c2786156534',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundInTranslation$debugInfo : null,
 );
@@ -635,6 +646,7 @@ const BoundOnTranslatedNgDef = ngx.ComponentDef<BoundOnTranslated>(
   template: _BoundOnTranslatedView.new,
   id: 'c3515623747',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundOnTranslated$debugInfo : null,
 );
@@ -698,6 +710,7 @@ const BoundByDirectiveNgDef = ngx.ComponentDef<BoundByDirective>(
   template: _BoundByDirectiveView.new,
   id: 'c4117035274',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundByDirective$debugInfo : null,
 );
@@ -786,6 +799,7 @@ const BoundInTemplateNgDef = ngx.ComponentDef<BoundInTemplate>(
   template: _BoundInTemplateView.new,
   id: 'c3534808599',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundInTemplate$debugInfo : null,
 );
@@ -841,6 +855,7 @@ const ChangingSourceNgDef = ngx.ComponentDef<ChangingSource>(
   template: _ChangingSourceView.new,
   id: 'c2954243249',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChangingSource$debugInfo : null,
 );
@@ -1067,6 +1082,7 @@ const StaticByDirectivesNgDef = ngx.ComponentDef<StaticByDirectives>(
   template: _StaticByDirectivesView.new,
   id: 'c2948246564',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StaticByDirectives$debugInfo : null,
 );
@@ -1114,6 +1130,7 @@ const BoundAttributeNameNgDef = ngx.ComponentDef<BoundAttributeName>(
   template: _BoundAttributeNameView.new,
   id: 'c2676917842',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundAttributeName$debugInfo : null,
 );
@@ -1182,6 +1199,7 @@ const AttributeNameByDirectiveNgDef = ngx.ComponentDef<AttributeNameByDirective>
   template: _AttributeNameByDirectiveView.new,
   id: 'c1358690571',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AttributeNameByDirective$debugInfo : null,
 );
@@ -1226,6 +1244,7 @@ const InnerHtmlNgDef = ngx.ComponentDef<InnerHtml>(
   template: _InnerHtmlView.new,
   id: 'c1232010598',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InnerHtml$debugInfo : null,
 );
@@ -1294,6 +1313,7 @@ const SvgLinksNgDef = ngx.ComponentDef<SvgLinks>(
   template: _SvgLinksView.new,
   id: 'c2953317730',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SvgLinks$debugInfo : null,
 );
@@ -1326,6 +1346,7 @@ const SvgScriptNgDef = ngx.ComponentDef<SvgScript>(
   template: _SvgScriptView.new,
   id: 'c570198873',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SvgScript$debugInfo : null,
 );
@@ -1367,6 +1388,7 @@ const NamespacedScriptsNgDef = ngx.ComponentDef<NamespacedScripts>(
   template: _NamespacedScriptsView.new,
   id: 'c625934217',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NamespacedScripts$debugInfo : null,
 );
@@ -1397,6 +1419,7 @@ const DynamicHostNgDef = ngx.ComponentDef<DynamicHost>(
   template: _DynamicHostView.new,
   id: 'c3229998708',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DynamicHost$debugInfo : null,
 );
@@ -1426,6 +1449,7 @@ const NotIframeHostNgDef = ngx.ComponentDef<NotIframeHost>(
   template: _NotIframeHostView.new,
   id: 'c2847423205',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NotIframeHost$debugInfo : null,
 );
@@ -1455,6 +1479,7 @@ const IframeHostNgDef = ngx.ComponentDef<IframeHost>(
   template: _IframeHostView.new,
   id: 'c436814114',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _IframeHost$debugInfo : null,
 );
@@ -1819,6 +1844,7 @@ const SrcdocAppNgDef = ngx.ComponentDef<SrcdocApp>(
   template: _SrcdocAppView.new,
   id: 'c2798134889',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SrcdocApp$debugInfo : null,
 );
@@ -1848,6 +1874,7 @@ const VcrHostNgDef = ngx.ComponentDef<VcrHost>(
   template: _VcrHostView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _VcrHost$debugInfo : null,
 );
@@ -1878,6 +1905,7 @@ const ScriptHostNgDef = ngx.ComponentDef<ScriptHost>(
   template: _ScriptHostView.new,
   id: 'c2284187273',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ScriptHost$debugInfo : null,
 );

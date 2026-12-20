@@ -30,6 +30,7 @@ const DynamicCmpNgDef = ngx.ComponentDef<DynamicCmp>(
   template: _DynamicCmpView.new,
   id: 'c107381814',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DynamicCmp$debugInfo : null,
 );
@@ -61,6 +62,7 @@ const ContainerCmpNgDef = ngx.ComponentDef<ContainerCmp>(
   template: _ContainerCmpView.new,
   id: 'c214125816',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ContainerCmp$debugInfo : null,
 );
@@ -94,6 +96,7 @@ const HookCmpNgDef = ngx.ComponentDef<HookCmp>(
   template: _HookCmpView.new,
   id: 'c3415812634',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookCmp$debugInfo : null,
 );
@@ -123,6 +126,7 @@ const ChildCmpNgDef = ngx.ComponentDef<ChildCmp>(
   template: _ChildCmpView.new,
   id: 'c158670419',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildCmp$debugInfo : null,
 );
@@ -156,6 +160,7 @@ const ParentCmpNgDef = ngx.ComponentDef<ParentCmp>(
   template: _ParentCmpView.new,
   id: 'c563793822',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParentCmp$debugInfo : null,
 );
@@ -186,6 +191,7 @@ const CompANgDef = ngx.ComponentDef<CompA>(
   template: _CompAView.new,
   id: 'c9067745',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompA$debugInfo : null,
 );
@@ -215,6 +221,7 @@ const CompBNgDef = ngx.ComponentDef<CompB>(
   template: _CompBView.new,
   id: 'c3855338402',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CompB$debugInfo : null,
 );
@@ -252,6 +259,7 @@ const PhasesRootNgDef = ngx.ComponentDef<PhasesRoot>(
   template: _PhasesRootView.new,
   id: 'c874908981',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PhasesRoot$debugInfo : null,
 );
@@ -281,6 +289,7 @@ const ManualCmpNgDef = ngx.ComponentDef<ManualCmp>(
   template: _ManualCmpView.new,
   id: 'c3693213565',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ManualCmp$debugInfo : null,
 );
@@ -348,6 +357,7 @@ const ManualAppNgDef = ngx.ComponentDef<ManualApp>(
   template: _ManualAppView.new,
   id: 'c849399610',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ManualApp$debugInfo : null,
 );
@@ -392,6 +402,7 @@ const ReaderCmpNgDef = ngx.ComponentDef<ReaderCmp>(
   template: _ReaderCmpView.new,
   id: 'c1499728364',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReaderCmp$debugInfo : null,
 );
@@ -422,6 +433,7 @@ const WriterCmpNgDef = ngx.ComponentDef<WriterCmp>(
   template: _WriterCmpView.new,
   id: 'c4098110422',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WriterCmp$debugInfo : null,
 );
@@ -498,6 +510,7 @@ const InnerCmpNgDef = ngx.ComponentDef<InnerCmp>(
   template: _InnerCmpView.new,
   id: 'c512057869',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InnerCmp$debugInfo : null,
 );
@@ -531,6 +544,7 @@ const OuterCmpNgDef = ngx.ComponentDef<OuterCmp>(
   template: _OuterCmpView.new,
   id: 'c1053507349',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OuterCmp$debugInfo : null,
 );
@@ -575,6 +589,7 @@ const InitCmpNgDef = ngx.ComponentDef<InitCmp>(
   template: _InitCmpView.new,
   id: 'c1805936045',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InitCmp$debugInfo : null,
 );
@@ -622,6 +637,7 @@ const TemplateHookCmpNgDef = ngx.ComponentDef<TemplateHookCmp>(
   template: _TemplateHookCmpView.new,
   id: 'c3946846522',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TemplateHookCmp$debugInfo : null,
 );
@@ -652,6 +668,7 @@ const InnerEffectCmpNgDef = ngx.ComponentDef<InnerEffectCmp>(
   template: _InnerEffectCmpView.new,
   id: 'c2459667743',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InnerEffectCmp$debugInfo : null,
 );
@@ -685,6 +702,7 @@ const TracedListenersCmpNgDef = ngx.ComponentDef<TracedListenersCmp>(
   template: _TracedListenersCmpView.new,
   id: 'c792177315',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TracedListenersCmp$debugInfo : null,
 );
@@ -715,6 +733,7 @@ const TracedGrandChildNgDef = ngx.ComponentDef<TracedGrandChild>(
   template: _TracedGrandChildView.new,
   id: 'c3635777862',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TracedGrandChild$debugInfo : null,
 );
@@ -745,6 +764,7 @@ const TracedExtraNgDef = ngx.ComponentDef<TracedExtra>(
   template: _TracedExtraView.new,
   id: 'c2011378980',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TracedExtra$debugInfo : null,
 );
@@ -778,6 +798,7 @@ const TracedChildNgDef = ngx.ComponentDef<TracedChild>(
   template: _TracedChildView.new,
   id: 'c2576974491',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TracedChild$debugInfo : null,
 );
@@ -853,6 +874,7 @@ const TracedAppNgDef = ngx.ComponentDef<TracedApp>(
   template: _TracedAppView.new,
   id: 'c2242877861',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TracedApp$debugInfo : null,
 );

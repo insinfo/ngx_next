@@ -35,13 +35,13 @@ class StructDir {
   void destroy() => _container.clear();
 }
 
-@Component(template: '<ng-template #t let-v>{{ v }}</ng-template><p vcref [tpl]="t"></p>', imports: [Vc])
+@Component(template: '<ng-template #t let-v>{{ v }}</ng-template><p vcref [tpl]="t"></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [Vc])
 class Inserting {
   @ViewChild(Vc, static: true)
   late Vc vc;
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <b><ng-template #a>A</ng-template><ng-template #b>B</ng-template></b>
 <i>1<ng-template #c1></ng-template>2<ng-template #c2></ng-template>3</i>
 ''')
@@ -61,37 +61,38 @@ class Containers {
 }
 
 @Component(template: '<div>before<ng-template constructorDir><span #foo>|middle|</span></ng-template>after</div>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ConstructorDir])
 class InConstructor {
   @ViewChild('foo')
   ElementRef<Object>? foo;
 }
 
-@Component(template: '<ng-template constructorDir #foo><span #foo></span></ng-template>', imports: [ConstructorDir])
+@Component(template: '<ng-template constructorDir #foo><span #foo></span></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [ConstructorDir])
 class InConstructorWithQuery {
   @ViewChild('foo')
   Object? foo;
 }
 
-@Component(template: '<ng-container vcref></ng-container>', imports: [Vc])
+@Component(template: '<ng-container vcref></ng-container>', changeDetection: ChangeDetectionStrategy.eager, imports: [Vc])
 class OnContainer {
   @ViewChild(Vc, static: true)
   late Vc vc;
 }
 
-@Component(selector: 'hello-cmp', template: 'hello')
+@Component(selector: 'hello-cmp', changeDetection: ChangeDetectionStrategy.eager, template: 'hello')
 class Hello {}
 
-@Component(selector: 'div.a[title="x"][plain]:not(b)', template: '')
+@Component(selector: 'div.a[title="x"][plain]:not(b)', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class WithSelector {
   int checks = 0;
   void ngDoCheck() => checks++;
 }
 
-@Component(selector: 'two-slots', template: '<ng-content></ng-content><hr><ng-content></ng-content>')
+@Component(selector: 'two-slots', changeDetection: ChangeDetectionStrategy.eager, template: '<ng-content></ng-content><hr><ng-content></ng-content>')
 class TwoSlots {}
 
-@Component(selector: 're-projector', template: '<two-slots><ng-content></ng-content></two-slots>', imports: [TwoSlots])
+@Component(selector: 're-projector', template: '<two-slots><ng-content></ng-content></two-slots>', changeDetection: ChangeDetectionStrategy.eager, imports: [TwoSlots])
 class Reprojector {}
 
 // ----- destroying cleans the DOM -----
@@ -111,7 +112,7 @@ class Reprojector {}
   <ng-container i18n><u></u><div [ngTemplateOutlet]="foo"><i></i></div><u></u></ng-container>
 </ng-template></section>
 <section><ng-template structDir i18n><u></u><div [ngTemplateOutlet]="foo"><i></i></div><u></u></ng-template></section>
-''', imports: [StructDir, NgTemplateOutlet])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [StructDir, NgTemplateOutlet])
 class DestroyCases {
   @ViewChildren(StructDir)
   late QueryList<StructDir> dirs;
@@ -123,7 +124,7 @@ class DestroyCases {
 <div *ngIf="visible" [template]="parent">host</div>
 <ng-template #parent><div [template]="child">parent</div></ng-template>
 <ng-template #child>child</ng-template>
-''', imports: [NgIf, TemplateDir])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, TemplateDir])
 class Dependant {
   final ViewContainerRef container = inject<ViewContainerRef>(ViewContainerRef);
   bool visible = true;
@@ -147,7 +148,7 @@ class TemplateDir implements OnInit, OnDestroy {
 
 // ----- declaration and insertion points -----
 
-@Component(selector: 'loop-cmp', template: '<ng-template ngFor [ngForOf]="items" [ngForTemplate]="tpl"></ng-template>', imports: [NgFor])
+@Component(selector: 'loop-cmp', template: '<ng-template ngFor [ngForOf]="items" [ngForTemplate]="tpl"></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor])
 class Loop {
   @Input()
   TemplateRef<Object?>? tpl;
@@ -165,7 +166,7 @@ typedef Row = ({String value, List<String> data});
   <loop-cmp [tpl]="cellTemplate" [rows]="row.data"></loop-cmp>
 </ng-template>
 <loop-cmp [tpl]="rowTemplate" [rows]="rows"></loop-cmp>
-''', imports: [Loop])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Loop])
 class NestedLoops {
   String name = 'Parent';
   List<Row> rows = [
@@ -180,7 +181,7 @@ class NestedLoops {
 <p><ng-container *ngFor="let item of items"><ng-container>|{{ item }}|</ng-container></ng-container></p>
 <p><ng-container><ng-container *ngFor="let item of items"><ng-container>|{{ item }}|</ng-container></ng-container></ng-container></p>
 <p><ng-container *ngFor="let item of items">{count, select, other {|{{ item }}|}}</ng-container></p>
-''', imports: [NgFor])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgFor])
 class ContainerRoots {
   List<String> items = ['one', 'two', 'three'];
   int count = 0;
@@ -188,16 +189,17 @@ class ContainerRoots {
 
 // ----- projection -----
 
-@Component(selector: 'child-cmp', template: '<div><ng-content></ng-content></div>')
+@Component(selector: 'child-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '<div><ng-content></ng-content></div>')
 class Child {}
 
-@Component(selector: 'child-view', template: '(<ng-content *ngIf="show"></ng-content>)', imports: [NgIf])
+@Component(selector: 'child-view', template: '(<ng-content *ngIf="show"></ng-content>)', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf])
 class ChildView {
   bool show = true;
 }
 
 @Component(
     selector: 'child-select',
+    changeDetection: ChangeDetectionStrategy.eager,
     template: '<p class="a"><ng-content select="header"></ng-content></p><p class="b"><ng-content></ng-content></p>')
 class ChildSelect {}
 
@@ -207,20 +209,20 @@ class ChildSelect {}
 <child-view>1<header vcref [tpl]="foo">x</header>2</child-view>
 <child-select><header vcref [tpl]="foo">x</header></child-select>
 <child-select><footer vcref [tpl]="foo">x</footer></child-select>
-''', imports: [Child, ChildView, ChildSelect, Vc])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Child, ChildView, ChildSelect, Vc])
 class Projecting {
   String name = 'bar';
   @ViewChildren(Vc)
   late QueryList<Vc> containers;
 }
 
-@Component(selector: 'root-cmp', template: '<ng-template [ngIf]="show"><ng-content></ng-content></ng-template>', imports: [NgIf])
+@Component(selector: 'root-cmp', template: '<ng-template [ngIf]="show"><ng-content></ng-content></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf])
 class RootProjection {
   @Input()
   bool show = true;
 }
 
-@Component(template: '<root-cmp [show]="show"><ng-content></ng-content><div></div></root-cmp>', imports: [RootProjection])
+@Component(template: '<root-cmp [show]="show"><ng-content></ng-content><div></div></root-cmp>', changeDetection: ChangeDetectionStrategy.eager, imports: [RootProjection])
 class EmptyReprojection {
   bool show = true;
 }

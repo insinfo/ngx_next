@@ -45,6 +45,7 @@ const ToComponentNgDef = ngx.ComponentDef<ToComponent>(
   template: _ToComponentView.new,
   id: 'c2988445753',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ToComponent$debugInfo : null,
 );
@@ -99,6 +100,7 @@ const TestRedirectComponentNgDef = ngx.ComponentDef<TestRedirectComponent>(
   template: _TestRedirectComponentView.new,
   id: 'c1741469558',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestRedirectComponent$debugInfo : null,
 );
@@ -156,6 +158,7 @@ const TestInitialRedirectComponentNgDef = ngx.ComponentDef<TestInitialRedirectCo
   template: _TestInitialRedirectComponentView.new,
   id: 'c1903450920',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestInitialRedirectComponent$debugInfo : null,
 );

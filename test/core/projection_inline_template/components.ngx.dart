@@ -58,6 +58,7 @@ const PitSlotsNgDef = ngx.ComponentDef<PitSlots>(
   id: 'c123366973',
   ngContentSelectors: ['[item]', 'em', '[ngIf]', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PitSlots$debugInfo : null,
 );
@@ -97,6 +98,7 @@ const PitRelayNgDef = ngx.ComponentDef<PitRelay>(
   id: 'c2237778264',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PitRelay$debugInfo : null,
 );
@@ -323,6 +325,7 @@ const PitAppNgDef = ngx.ComponentDef<PitApp>(
   template: _PitAppView.new,
   id: 'c3316032927',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PitApp$debugInfo : null,
 );

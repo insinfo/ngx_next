@@ -50,6 +50,7 @@ const V22ChildNgDef = ngx.ComponentDef<V22Child>(
   inputs: {'value': 'value'},
   setInput: _V22Child$setInput,
   readInput: _V22Child$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _V22Child$debugInfo : null,
 );
@@ -109,6 +110,7 @@ const V22ParentNgDef = ngx.ComponentDef<V22Parent>(
   template: _V22ParentView.new,
   id: 'c922115015',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _V22Parent$debugInfo : null,
 );

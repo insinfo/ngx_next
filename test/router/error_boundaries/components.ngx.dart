@@ -33,6 +33,7 @@ const FlakyCmpNgDef = ngx.ComponentDef<FlakyCmp>(
   template: _FlakyCmpView.new,
   id: 'c39546453',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FlakyCmp$debugInfo : null,
 );
@@ -79,6 +80,7 @@ const ErrorCmpNgDef = ngx.ComponentDef<ErrorCmp>(
   inputs: {'error': 'error'},
   setInput: _ErrorCmp$setInput,
   readInput: _ErrorCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ErrorCmp$debugInfo : null,
 );
@@ -133,6 +135,7 @@ const TypedErrorCmpNgDef = ngx.ComponentDef<TypedErrorCmp>(
   inputs: {'error': 'error'},
   setInput: _TypedErrorCmp$setInput,
   readInput: _TypedErrorCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TypedErrorCmp$debugInfo : null,
 );
@@ -171,6 +174,7 @@ const StaticErrorCmpNgDef = ngx.ComponentDef<StaticErrorCmp>(
   template: _StaticErrorCmpView.new,
   id: 'c437791522',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StaticErrorCmp$debugInfo : null,
 );
@@ -200,6 +204,7 @@ const BuggyErrorCmpNgDef = ngx.ComponentDef<BuggyErrorCmp>(
   template: _BuggyErrorCmpView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BuggyErrorCmp$debugInfo : null,
 );
@@ -246,6 +251,7 @@ const OutletErrorCmpNgDef = ngx.ComponentDef<OutletErrorCmp>(
   inputs: {'error': 'error'},
   setInput: _OutletErrorCmp$setInput,
   readInput: _OutletErrorCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OutletErrorCmp$debugInfo : null,
 );
@@ -300,6 +306,7 @@ const CollidingErrorCmpNgDef = ngx.ComponentDef<CollidingErrorCmp>(
   inputs: {'error': 'error', 'id': 'id', 'title': 'title'},
   setInput: _CollidingErrorCmp$setInput,
   readInput: _CollidingErrorCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CollidingErrorCmp$debugInfo : null,
 );
@@ -344,6 +351,7 @@ const DestinationCmpNgDef = ngx.ComponentDef<DestinationCmp>(
   template: _DestinationCmpView.new,
   id: 'c2997192694',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestinationCmp$debugInfo : null,
 );
@@ -389,6 +397,7 @@ const ParentCmpNgDef = ngx.ComponentDef<ParentCmp>(
   template: _ParentCmpView.new,
   id: 'c1233799255',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ParentCmp$debugInfo : null,
 );
@@ -434,6 +443,7 @@ const EventsCmpNgDef = ngx.ComponentDef<EventsCmp>(
   template: _EventsCmpView.new,
   id: 'c870752380',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EventsCmp$debugInfo : null,
 );
@@ -575,6 +585,7 @@ const BoundaryCmpNgDef = ngx.ComponentDef<BoundaryCmp>(
   template: _BoundaryCmpView.new,
   id: 'c3099629411',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BoundaryCmp$debugInfo : null,
 );
@@ -604,6 +615,7 @@ const CrashingWidgetNgDef = ngx.ComponentDef<CrashingWidget>(
   template: _CrashingWidgetView.new,
   id: 'c3246266428',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CrashingWidget$debugInfo : null,
 );
@@ -706,6 +718,7 @@ const ChildWithBoundaryCmpNgDef = ngx.ComponentDef<ChildWithBoundaryCmp>(
   template: _ChildWithBoundaryCmpView.new,
   id: 'c2670062276',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildWithBoundaryCmp$debugInfo : null,
 );

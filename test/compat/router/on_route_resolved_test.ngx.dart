@@ -45,6 +45,7 @@ const HomeComponentNgDef = ngx.ComponentDef<HomeComponent>(
   template: _HomeComponentView.new,
   id: 'c3270597322',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HomeComponent$debugInfo : null,
 );
@@ -74,6 +75,7 @@ const DestinationComponentNgDef = ngx.ComponentDef<DestinationComponent>(
   template: _DestinationComponentView.new,
   id: 'c3051789836',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestinationComponent$debugInfo : null,
 );
@@ -128,6 +130,7 @@ const TestComponentNgDef = ngx.ComponentDef<TestComponent>(
   template: _TestComponentView.new,
   id: 'c1741469558',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _TestComponent$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestComponent$debugInfo : null,

@@ -23,7 +23,7 @@ class ProbeDir {
   final Object? value = probe();
 }
 
-@Component(selector: 'probe-comp', template: '...', providers: [ValueProvider('token', 'CHILD')])
+@Component(selector: 'probe-comp', template: '...', changeDetection: ChangeDetectionStrategy.eager, providers: [ValueProvider('token', 'CHILD')])
 class ProbeComp {
   final Injector injector = inject<Injector>(Injector);
   final Object? value = probe();
@@ -63,7 +63,7 @@ class DirC {
   String get value => dirA.value + dirB.value;
 }
 
-@Component(selector: 'needs-c', template: '')
+@Component(selector: 'needs-c', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class NeedsC {
   NeedsC(DirC dirC) {
     log.add('Comp (dep: ${dirC.value})');
@@ -72,16 +72,17 @@ class NeedsC {
 
 @Component(
     template: '<div dirB value="outer"><p dirA><span dirB dirC #dir="dirC">{{ dir.value }}</span></p></div>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [DirA, DirB, DirC])
 class IntraView {}
 
-@Component(template: '<needs-c dirC dirA dirB></needs-c>', imports: [NeedsC, DirA, DirB, DirC])
+@Component(template: '<needs-c dirC dirA dirB></needs-c>', changeDetection: ChangeDetectionStrategy.eager, imports: [NeedsC, DirA, DirB, DirC])
 class DependencyOrder {}
 
-@Component(template: '<p dirB></p><p dirA></p>', imports: [DirA, DirB])
+@Component(template: '<p dirB></p><p dirA></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [DirA, DirB])
 class SiblingDeps {}
 
-@Component(template: '<p dirA dirB *ngFor="let i of array"></p>', imports: [DirA, DirB, NgFor])
+@Component(template: '<p dirA dirB *ngFor="let i of array"></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [DirA, DirB, NgFor])
 class InLoop {
   final List<int> array = [1, 2, 3];
 }
@@ -93,22 +94,22 @@ class MixedDeps {
   }
 }
 
-@Component(template: '<p mixedDeps dirB></p>', imports: [MixedDeps, DirB])
+@Component(template: '<p mixedDeps dirB></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [MixedDeps, DirB])
 class MixedApp {
   String value = 'App';
 }
 
-@Component(selector: 'peer-comp', template: '<p dirA #dir="dirA" dirB>{{ dir.dirB.number }}</p>', imports: [DirA, DirB])
+@Component(selector: 'peer-comp', template: '<p dirA #dir="dirA" dirB>{{ dir.dirB.number }}</p>', changeDetection: ChangeDetectionStrategy.eager, imports: [DirA, DirB])
 class PeerComp {}
 
-@Component(template: '<peer-comp dirB></peer-comp>', imports: [PeerComp, DirB])
+@Component(template: '<peer-comp dirB></peer-comp>', changeDetection: ChangeDetectionStrategy.eager, imports: [PeerComp, DirB])
 class PeerApp {}
 
-@Component(selector: 'uses-host', template: '<p dirA #dir="dirA">{{ dir.dirB.value }}</p>', imports: [DirA])
+@Component(selector: 'uses-host', template: '<p dirA #dir="dirA">{{ dir.dirB.value }}</p>', changeDetection: ChangeDetectionStrategy.eager, imports: [DirA])
 class UsesHost {}
 
 @Component(
-    template: '<uses-host dirB></uses-host><uses-host dirB></uses-host>', imports: [UsesHost, DirB])
+    template: '<uses-host dirB></uses-host><uses-host dirB></uses-host>', changeDetection: ChangeDetectionStrategy.eager, imports: [UsesHost, DirB])
 class OnHosts {}
 
 @Component(template: '''
@@ -116,7 +117,7 @@ class OnHosts {}
   <ng-container *ngIf="showing()"><ng-container *ngIf="showing()"><p dirA #dir="dirA">{{ dir.dirB.value }}</p>
   </ng-container></ng-container>
 </div>
-''', imports: [DirA, DirB, NgIf])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [DirA, DirB, NgIf])
 class InEmbeddedViews {
   final WritableSignal<bool> showing = signal(false);
 }
@@ -132,18 +133,18 @@ class Inserts {
 @Component(template: '''
 <div dirB value="declaration"><ng-template #foo><p dirA #dir="dirA">{{ dir.dirB.value }}</p></ng-template></div>
 <div dirB value="insertion"><i [inserts]="foo"></i></div>
-''', imports: [DirA, DirB, Inserts])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [DirA, DirB, Inserts])
 class Transplanted {
   @ViewChild(Inserts)
   late Inserts inserts;
 }
 
-@Component(selector: 'projector', template: '<ng-content></ng-content>')
+@Component(selector: 'projector', changeDetection: ChangeDetectionStrategy.eager, template: '<ng-content></ng-content>')
 class Projector {}
 
 @Component(template: '''
 <projector><div dirB><ng-container #origin></ng-container><ng-container #withDir dirA></ng-container></div></projector>
-''', imports: [Projector, DirA, DirB])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Projector, DirA, DirB])
 class ProjectedParent {
   @ViewChild('origin', read: ViewContainerRef, static: true)
   late ViewContainerRef origin;
@@ -156,12 +157,12 @@ class InjectsItself {
   InjectsItself(InjectsItself _);
 }
 
-@Component(template: '<p injectsItself></p>', imports: [InjectsItself])
+@Component(template: '<p injectsItself></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [InjectsItself])
 class SelfInjection {}
 
 // ----- lookups of a component and of directives ----------------------------
 
-@Component(template: '<probe-comp></probe-comp>', imports: [ProbeComp], providers: [ValueProvider('token', 'PARENT')])
+@Component(template: '<probe-comp></probe-comp>', imports: [ProbeComp], changeDetection: ChangeDetectionStrategy.eager, providers: [ValueProvider('token', 'PARENT')])
 class ParentOfProbe {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
   final ElementRef<Object> element = inject<ElementRef<Object>>(ElementRef);
@@ -172,6 +173,7 @@ class ParentOfProbe {
 @Component(
     template: '<div parent><probe-comp *ngIf="true"></probe-comp></div>',
     imports: [ProbeComp, NgIf, ParentDir],
+    changeDetection: ChangeDetectionStrategy.eager,
     providers: [ValueProvider('token', 'PARENT')])
 class ParentOfEmbeddedProbe {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
@@ -185,7 +187,7 @@ class ParentDir {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
 }
 
-@Component(template: '<div parent>parent <span probe>child</span></div>', imports: [ParentDir, ProbeDir])
+@Component(template: '<div parent>parent <span probe>child</span></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [ParentDir, ProbeDir])
 class NestedDirs {
   @ViewChild(ParentDir)
   late ParentDir parent;
@@ -193,34 +195,34 @@ class NestedDirs {
   late ProbeDir child;
 }
 
-@Component(template: '<ng-template probe></ng-template>', imports: [ProbeDir])
+@Component(template: '<ng-template probe></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [ProbeDir])
 class OnTemplate {
   @ViewChild(ProbeDir)
   late ProbeDir child;
 }
 
-@Component(selector: '[inTemplate]', template: '<ng-template probe></ng-template>', imports: [ProbeDir])
+@Component(selector: '[inTemplate]', template: '<ng-template probe></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [ProbeDir])
 class InTemplateComp {}
 
-@Component(template: '<p probe></p>', imports: [ProbeDir])
+@Component(template: '<p probe></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [ProbeDir])
 class OnElement {
   @ViewChild(ProbeDir)
   late ProbeDir child;
 }
 
-@Component(template: '<p dirB></p><p probe></p>', imports: [ProbeDir, DirB])
+@Component(template: '<p dirB></p><p probe></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [ProbeDir, DirB])
 class NextToDirB {
   @ViewChild(ProbeDir)
   late ProbeDir child;
 }
 
-@Component(template: '<div dirB><p probe></p></div>', imports: [ProbeDir, DirB])
+@Component(template: '<div dirB><p probe></p></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [ProbeDir, DirB])
 class BelowDirB {
   @ViewChild(ProbeDir)
   late ProbeDir child;
 }
 
-@Component(template: '<div dirB><p *ngIf="showing()" probe></p></div>', imports: [ProbeDir, DirB, NgIf])
+@Component(template: '<div dirB><p *ngIf="showing()" probe></p></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [ProbeDir, DirB, NgIf])
 class EmbeddedBelowDirB {
   final WritableSignal<bool> showing = signal(false);
   @ViewChild(DirB)
@@ -235,6 +237,7 @@ class EmbeddedBelowDirB {
     selector: 'view-providing',
     template: '{{ blah }}|{{ foo }}|{{ bar }}',
     providers: [ValueProvider('Blah', 'Blah as Provider')],
+    changeDetection: ChangeDetectionStrategy.eager,
     viewProviders: [ValueProvider('Foo', 'Foo as ViewProvider'), ValueProvider('Bar', 'Bar as ViewProvider')])
 class ViewProviding {
   final String blah = inject<String>('Blah');
@@ -246,22 +249,26 @@ class ViewProviding {
     selector: 'providing-parent',
     template: '<ng-content></ng-content>',
     providers: [ValueProvider('Bar', 'Bar as Provider')],
+    changeDetection: ChangeDetectionStrategy.eager,
     viewProviders: [ValueProvider('Bar', 'Bar as ViewProvider')])
 class ProvidingParent {}
 
 @Component(
     selector: 'view-providing-parent',
     template: '<ng-content></ng-content>',
+    changeDetection: ChangeDetectionStrategy.eager,
     viewProviders: [ValueProvider('Bar', 'Bar as ViewProvider')])
 class ViewProvidingParent {}
 
 @Component(
     template: '<providing-parent><view-providing></view-providing></providing-parent>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ProvidingParent, ViewProviding])
 class ProvidedParentApp {}
 
 @Component(
     template: '<view-providing-parent><view-providing></view-providing></view-providing-parent>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ViewProvidingParent, ViewProviding])
 class ViewProvidedParentApp {}
 
@@ -271,6 +278,7 @@ class ViewProvidedParentApp {}
     selector: 'host-views',
     template: '<p probe></p>',
     imports: [ProbeDir],
+    changeDetection: ChangeDetectionStrategy.eager,
     viewProviders: [ValueProvider(String, 'Foo')])
 class HostWithViewProviders {
   @ViewChild(ProbeDir)
@@ -278,11 +286,11 @@ class HostWithViewProviders {
 }
 
 @Component(
-    selector: 'host-providers', template: '<p probe></p>', imports: [ProbeDir], providers: [ValueProvider(String, 'Foo')])
+    selector: 'host-providers', template: '<p probe></p>', imports: [ProbeDir], changeDetection: ChangeDetectionStrategy.eager, providers: [ValueProvider(String, 'Foo')])
 class HostWithProviders {}
 
 @Component(
-    selector: 'host-embedded', template: '<ng-container *ngIf="showing()"><p probe></p></ng-container>', imports: [
+    selector: 'host-embedded', template: '<ng-container *ngIf="showing()"><p probe></p></ng-container>', changeDetection: ChangeDetectionStrategy.eager, imports: [
   ProbeDir,
   NgIf
 ])
@@ -290,16 +298,16 @@ class HostWithEmbedded {
   final WritableSignal<bool> showing = signal(false);
 }
 
-@Component(template: '<host-views></host-views>', imports: [HostWithViewProviders])
+@Component(template: '<host-views></host-views>', changeDetection: ChangeDetectionStrategy.eager, imports: [HostWithViewProviders])
 class HostViewsApp {
   @ViewChild(HostWithViewProviders)
   late HostWithViewProviders comp;
 }
 
-@Component(template: '<host-providers dirB></host-providers>', imports: [HostWithProviders, DirB])
+@Component(template: '<host-providers dirB></host-providers>', changeDetection: ChangeDetectionStrategy.eager, imports: [HostWithProviders, DirB])
 class HostProvidersApp {}
 
-@Component(template: '<host-embedded dirB></host-embedded>', imports: [HostWithEmbedded, DirB])
+@Component(template: '<host-embedded dirB></host-embedded>', changeDetection: ChangeDetectionStrategy.eager, imports: [HostWithEmbedded, DirB])
 class HostEmbeddedApp {
   @ViewChild(HostWithEmbedded)
   late HostWithEmbedded comp;
@@ -314,13 +322,14 @@ class GroupDir extends ControlContainer {}
     selector: 'control-comp',
     template: '<input probe>',
     imports: [ProbeDir],
+    changeDetection: ChangeDetectionStrategy.eager,
     viewProviders: [ExistingProvider(ControlContainer, GroupDir)])
 class ControlComp {
   @ViewChild(ProbeDir)
   late ProbeDir control;
 }
 
-@Component(template: '<div group><control-comp></control-comp></div>', imports: [GroupDir, ControlComp])
+@Component(template: '<div group><control-comp></control-comp></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [GroupDir, ControlComp])
 class GroupApp {
   @ViewChild(GroupDir)
   late GroupDir group;
@@ -353,13 +362,13 @@ TestB createOptionalTestB() => Injector.create(
     name: 'TestB').get(TestB);
 
 @Component(
-    template: '', providers: [FactoryProvider(TestA, componentA), FactoryProvider(TestB, createTestB)])
+    template: '', changeDetection: ChangeDetectionStrategy.eager, providers: [FactoryProvider(TestA, componentA), FactoryProvider(TestB, createTestB)])
 class StandaloneInjector {
   final TestB testB = inject<TestB>(TestB);
 }
 
 @Component(
-    template: '', providers: [FactoryProvider(TestA, componentA), FactoryProvider(TestB, createOptionalTestB)])
+    template: '', changeDetection: ChangeDetectionStrategy.eager, providers: [FactoryProvider(TestA, componentA), FactoryProvider(TestB, createOptionalTestB)])
 class StandaloneOptionalInjector {
   final TestB testB = inject<TestB>(TestB);
 }
@@ -375,7 +384,7 @@ class Special {
   final TemplateRef<Object?>? template = inject<TemplateRef<Object?>?>(TemplateRef, optional: true);
 }
 
-@Component(selector: 'special-comp', template: '<ng-content></ng-content>')
+@Component(selector: 'special-comp', changeDetection: ChangeDetectionStrategy.eager, template: '<ng-content></ng-content>')
 class SpecialComp {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
 }
@@ -397,7 +406,7 @@ class CdrPipe implements PipeTransform {
 <ng-container *ngIf="showing"><b special *ngIf="showing"></b></ng-container>
 <ng-template><u special></u></ng-template>
 <s *ngIf="showing | cdrPipe"></s>
-''', imports: [Special, SpecialComp, NgIf, CdrPipe])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Special, SpecialComp, NgIf, CdrPipe])
 class SpecialApp {
   final ChangeDetectorRef cdr = inject<ChangeDetectorRef>(ChangeDetectorRef);
   final bool showing = true;
@@ -407,7 +416,7 @@ class SpecialApp {
   late SpecialComp comp;
 }
 
-@Component(template: '<ng-template><p probe></p></ng-template>', imports: [ProbeDir])
+@Component(template: '<ng-template><p probe></p></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [ProbeDir])
 class ProbeInTemplate {
   @ViewChild(TemplateRef, static: true)
   late TemplateRef<Object?> template;
@@ -423,7 +432,7 @@ const InjectionToken<Object> aliasToken = InjectionToken<Object>('token');
 const InjectionToken<Object> missingToken = InjectionToken<Object>('existing');
 
 @Component(
-    template: '<p probe></p>', imports: [ProbeDir], providers: [ExistingProvider(aliasToken, missingToken)])
+    template: '<p probe></p>', imports: [ProbeDir], changeDetection: ChangeDetectionStrategy.eager, providers: [ExistingProvider(aliasToken, missingToken)])
 class AliasesMissing {
   @ViewChild(ProbeDir)
   late ProbeDir child;
@@ -451,7 +460,7 @@ class Menu {
 }
 
 @Component(
-    template: '<i [triggerFor]="menu"></i><ng-template #menu><p menu></p></ng-template>', imports: [MenuTrigger, Menu])
+    template: '<i [triggerFor]="menu"></i><ng-template #menu><p menu></p></ng-template>', changeDetection: ChangeDetectionStrategy.eager, imports: [MenuTrigger, Menu])
 class MenuApp {
   @ViewChild(MenuTrigger)
   late MenuTrigger trigger;
@@ -463,6 +472,7 @@ class MenuApp {
     selector: 'providing-menu',
     template: '<i [triggerFor]="menu"></i><ng-template #menu><p menu></p></ng-template>',
     imports: [MenuTrigger, Menu],
+    changeDetection: ChangeDetectionStrategy.eager,
     providers: [ValueProvider(greeting, 'parent')])
 class ProvidingMenuApp {
   @ViewChild(MenuTrigger)
@@ -472,6 +482,7 @@ class ProvidingMenuApp {
 }
 
 @Component(selector: 'menu-parent', template: '<i [triggerFor]="menu"></i><ng-template #menu><p menu></p></ng-template>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [MenuTrigger, Menu])
 class MenuParent {
   @ViewChild(MenuTrigger)
@@ -480,7 +491,7 @@ class MenuParent {
   Menu? menu;
 }
 
-@Component(template: '<menu-parent></menu-parent>', imports: [MenuParent], providers: [ValueProvider(greeting, 'grandparent')])
+@Component(template: '<menu-parent></menu-parent>', imports: [MenuParent], changeDetection: ChangeDetectionStrategy.eager, providers: [ValueProvider(greeting, 'grandparent')])
 class MenuGrandParent {
   @ViewChild(MenuParent)
   late MenuParent parent;
@@ -495,7 +506,7 @@ class MenuGrandParent {
     <ng-template #inner><p menu></p></ng-template>
   </ng-template>
 </ng-template>
-''', imports: [MenuTrigger, Menu])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [MenuTrigger, Menu])
 class NestedMenus {
   @ViewChild('outerTrigger', read: MenuTrigger)
   late MenuTrigger outer;
@@ -509,6 +520,7 @@ class NestedMenus {
 
 @Component(
     template: '<i [triggerFor]="t"></i><ng-template #t><providing-menu></providing-menu></ng-template>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [MenuTrigger, ProvidingMenuApp])
 class WrapperApp {
   @ViewChild(MenuTrigger)
@@ -517,7 +529,7 @@ class WrapperApp {
   late ProvidingMenuApp wrapper;
 }
 
-@Component(selector: 'menu-child', template: '<p menu></p>', imports: [Menu])
+@Component(selector: 'menu-child', template: '<p menu></p>', changeDetection: ChangeDetectionStrategy.eager, imports: [Menu])
 class MenuChild {
   @ViewChild(Menu)
   late Menu menu;
@@ -527,6 +539,7 @@ class MenuChild {
     selector: 'view-menu-child',
     template: '<p menu></p>',
     imports: [Menu],
+    changeDetection: ChangeDetectionStrategy.eager,
     viewProviders: [ValueProvider(greeting, 'child-view')])
 class ViewMenuChild {
   @ViewChild(Menu)
@@ -535,7 +548,7 @@ class ViewMenuChild {
 
 @Component(template: '''
 <i [triggerFor]="t"></i><ng-template #t><menu-child></menu-child><view-menu-child></view-menu-child></ng-template>
-''', imports: [MenuTrigger, MenuChild, ViewMenuChild], providers: [ValueProvider(greeting, 'outer')])
+''', imports: [MenuTrigger, MenuChild, ViewMenuChild], changeDetection: ChangeDetectionStrategy.eager, providers: [ValueProvider(greeting, 'outer')])
 class MenuChildrenApp {
   @ViewChild(MenuTrigger)
   late MenuTrigger trigger;
@@ -553,7 +566,7 @@ class ProvideToken {}
 <ng-template #inside><section provideToken><b><p menu></p></b></section></ng-template>
 <section provideToken><i [triggerFor]="outside" #outsideTrigger></i>
 <ng-template #outside><p menu></p></ng-template></section>
-''', imports: [MenuTrigger, Menu, ProvideToken])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [MenuTrigger, Menu, ProvideToken])
 class Precedence {
   @ViewChild('insideTrigger', read: MenuTrigger)
   late MenuTrigger inside;
@@ -565,7 +578,7 @@ class Precedence {
 
 @Component(template: '''
 <ng-template #declared><p menu></p></ng-template><section provideToken><i [triggerFor]="declared"></i></section>
-''', imports: [MenuTrigger, Menu, ProvideToken])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [MenuTrigger, Menu, ProvideToken])
 class InsertedElsewhere {
   @ViewChild(MenuTrigger)
   late MenuTrigger trigger;

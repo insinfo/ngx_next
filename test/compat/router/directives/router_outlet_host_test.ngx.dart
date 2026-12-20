@@ -69,6 +69,7 @@ const RoutedPageNgDef = ngx.ComponentDef<RoutedPage>(
   id: 'c3500360563',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(MarkerNgDef)],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RoutedPage$debugInfo : null,
 );
@@ -123,6 +124,7 @@ const AppComponentNgDef = ngx.ComponentDef<AppComponent>(
   template: _AppComponentView.new,
   id: 'c995784839',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AppComponent$debugInfo : null,
 );

@@ -186,6 +186,9 @@ class ViewGenerator implements TemplateCompiler {
   /// The categories of the extended diagnostics (see `extended_diagnostics.dart`).
   final ExtendedDiagnosticsOptions extendedDiagnostics;
 
+  @override
+  bool get eagerByDefault => extendedDiagnostics.eagerByDefault;
+
   /// Translations inlined at build time, one translator per locale (see `i18n_codegen.dart`).
   final List<CompileTimeTranslator> translators;
   final DomElementSchemaRegistry _registry = DomElementSchemaRegistry();

@@ -50,6 +50,7 @@ const NextHotAppNgDef = ngx.ComponentDef<NextHotApp>(
   template: _NextHotAppView.new,
   id: 'c3617596694',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NextHotApp$debugInfo : null,
 );
@@ -95,6 +96,7 @@ const HotAppNgDef = ngx.ComponentDef<HotApp>(
   template: _HotAppView.new,
   id: 'c2453832824',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HotApp$debugInfo : null,
 );

@@ -369,6 +369,7 @@ const SvgHostNgDef = ngx.ComponentDef<SvgHost>(
   template: _SvgHostView.new,
   id: 'c3077458676',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SvgHost$debugInfo : null,
 );
@@ -402,6 +403,7 @@ const MathHostNgDef = ngx.ComponentDef<MathHost>(
   template: _MathHostView.new,
   id: 'c4157511056',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MathHost$debugInfo : null,
 );
@@ -434,6 +436,7 @@ const SvgGroupNgDef = ngx.ComponentDef<SvgGroup>(
   template: _SvgGroupView.new,
   id: 'c2110310420',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SvgGroup$debugInfo : null,
 );
@@ -464,6 +467,7 @@ const HtmlNgDef = ngx.ComponentDef<Html>(
   template: _HtmlView.new,
   id: 'c200952818',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Html$debugInfo : null,
 );
@@ -547,6 +551,7 @@ const NamespacesNgDef = ngx.ComponentDef<Namespaces>(
   template: _NamespacesView.new,
   id: 'c2246695275',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Namespaces$debugInfo : null,
 );
@@ -583,6 +588,7 @@ const EndsWithSvgNgDef = ngx.ComponentDef<EndsWithSvg>(
   template: _EndsWithSvgView.new,
   id: 'c1817484721',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EndsWithSvg$debugInfo : null,
 );

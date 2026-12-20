@@ -162,7 +162,7 @@ const NgControlGroupTestNgDef = ngx.ComponentDef<NgControlGroupTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgControlGroupTest$debugInfo : null,
 );
-const _NgControlGroupTest$debugInfo = ngx.ClassDebugInfo(className: 'NgControlGroupTest', filePath: 'test/compat/forms/ng_control_group_test.dart', lineNumber: 68, properties: _NgControlGroupTest$debugProps);
+const _NgControlGroupTest$debugInfo = ngx.ClassDebugInfo(className: 'NgControlGroupTest', filePath: 'test/compat/forms/ng_control_group_test.dart', lineNumber: 69, properties: _NgControlGroupTest$debugProps);
 List<ngx.DebugProperty> _NgControlGroupTest$debugProps() {
   return [
     ngx.DebugProperty('controlGroup', (o) => (o as NgControlGroupTest).controlGroup, write: (o, v) { (o as NgControlGroupTest).controlGroup = ngx.typedValue(v); }),

@@ -324,7 +324,7 @@ const SpanThenDivNgDef = ngx.ComponentDef<SpanThenDiv>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SpanThenDiv$debugInfo : null,
 );
-const _SpanThenDiv$debugInfo = ngx.ClassDebugInfo(className: 'SpanThenDiv', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 26, properties: _SpanThenDiv$debugProps);
+const _SpanThenDiv$debugInfo = ngx.ClassDebugInfo(className: 'SpanThenDiv', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 27, properties: _SpanThenDiv$debugProps);
 List<ngx.DebugProperty> _SpanThenDiv$debugProps() {
   return [
   ];
@@ -369,7 +369,7 @@ const ProjectedContentNgDef = ngx.ComponentDef<ProjectedContent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectedContent$debugInfo : null,
 );
-const _ProjectedContent$debugInfo = ngx.ClassDebugInfo(className: 'ProjectedContent', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 32, properties: _ProjectedContent$debugProps);
+const _ProjectedContent$debugInfo = ngx.ClassDebugInfo(className: 'ProjectedContent', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 34, properties: _ProjectedContent$debugProps);
 List<ngx.DebugProperty> _ProjectedContent$debugProps() {
   return [
   ];
@@ -434,7 +434,7 @@ const NeverProjectsNgDef = ngx.ComponentDef<NeverProjects>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NeverProjects$debugInfo : null,
 );
-const _NeverProjects$debugInfo = ngx.ClassDebugInfo(className: 'NeverProjects', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 35, properties: _NeverProjects$debugProps);
+const _NeverProjects$debugInfo = ngx.ClassDebugInfo(className: 'NeverProjects', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 37, properties: _NeverProjects$debugProps);
 List<ngx.DebugProperty> _NeverProjects$debugProps() {
   return [
     ngx.DebugProperty('shown', (o) => (o as NeverProjects).shown),
@@ -496,7 +496,7 @@ const NotProjectedNgDef = ngx.ComponentDef<NotProjected>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NotProjected$debugInfo : null,
 );
-const _NotProjected$debugInfo = ngx.ClassDebugInfo(className: 'NotProjected', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 44, properties: _NotProjected$debugProps);
+const _NotProjected$debugInfo = ngx.ClassDebugInfo(className: 'NotProjected', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 47, properties: _NotProjected$debugProps);
 List<ngx.DebugProperty> _NotProjected$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as NotProjected).count, write: (o, v) { (o as NotProjected).count = ngx.typedValue(v); }),
@@ -532,7 +532,7 @@ const InterleavesNgDef = ngx.ComponentDef<Interleaves>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Interleaves$debugInfo : null,
 );
-const _Interleaves$debugInfo = ngx.ClassDebugInfo(className: 'Interleaves', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 51, properties: _Interleaves$debugProps);
+const _Interleaves$debugInfo = ngx.ClassDebugInfo(className: 'Interleaves', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 55, properties: _Interleaves$debugProps);
 List<ngx.DebugProperty> _Interleaves$debugProps() {
   return [
   ];
@@ -575,7 +575,7 @@ const InterleavedNgDef = ngx.ComponentDef<Interleaved>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Interleaved$debugInfo : null,
 );
-const _Interleaved$debugInfo = ngx.ClassDebugInfo(className: 'Interleaved', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 57, properties: _Interleaved$debugProps);
+const _Interleaved$debugInfo = ngx.ClassDebugInfo(className: 'Interleaved', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 62, properties: _Interleaved$debugProps);
 List<ngx.DebugProperty> _Interleaved$debugProps() {
   return [
   ];
@@ -610,7 +610,7 @@ const AllButSpanNgDef = ngx.ComponentDef<AllButSpan>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AllButSpan$debugInfo : null,
 );
-const _AllButSpan$debugInfo = ngx.ClassDebugInfo(className: 'AllButSpan', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 62, properties: _AllButSpan$debugProps);
+const _AllButSpan$debugInfo = ngx.ClassDebugInfo(className: 'AllButSpan', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 68, properties: _AllButSpan$debugProps);
 List<ngx.DebugProperty> _AllButSpan$debugProps() {
   return [
   ];
@@ -660,7 +660,7 @@ const DisjointNgDef = ngx.ComponentDef<Disjoint>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Disjoint$debugInfo : null,
 );
-const _Disjoint$debugInfo = ngx.ClassDebugInfo(className: 'Disjoint', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 69, properties: _Disjoint$debugProps);
+const _Disjoint$debugInfo = ngx.ClassDebugInfo(className: 'Disjoint', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 76, properties: _Disjoint$debugProps);
 List<ngx.DebugProperty> _Disjoint$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as Disjoint).count, write: (o, v) { (o as Disjoint).count = ngx.typedValue(v); }),
@@ -698,7 +698,7 @@ const OuterNgDef = ngx.ComponentDef<Outer>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Outer$debugInfo : null,
 );
-const _Outer$debugInfo = ngx.ClassDebugInfo(className: 'Outer', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 74, properties: _Outer$debugProps);
+const _Outer$debugInfo = ngx.ClassDebugInfo(className: 'Outer', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 81, properties: _Outer$debugProps);
 List<ngx.DebugProperty> _Outer$debugProps() {
   return [
   ];
@@ -747,7 +747,7 @@ const NestedProjectionNgDef = ngx.ComponentDef<NestedProjection>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedProjection$debugInfo : null,
 );
-const _NestedProjection$debugInfo = ngx.ClassDebugInfo(className: 'NestedProjection', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 81, properties: _NestedProjection$debugProps);
+const _NestedProjection$debugInfo = ngx.ClassDebugInfo(className: 'NestedProjection', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 89, properties: _NestedProjection$debugProps);
 List<ngx.DebugProperty> _NestedProjection$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as NestedProjection).count, write: (o, v) { (o as NestedProjection).count = ngx.typedValue(v); }),
@@ -784,7 +784,7 @@ const HostsProjectedNgDef = ngx.ComponentDef<HostsProjected>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostsProjected$debugInfo : null,
 );
-const _HostsProjected$debugInfo = ngx.ClassDebugInfo(className: 'HostsProjected', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 86, properties: _HostsProjected$debugProps);
+const _HostsProjected$debugInfo = ngx.ClassDebugInfo(className: 'HostsProjected', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 94, properties: _HostsProjected$debugProps);
 List<ngx.DebugProperty> _HostsProjected$debugProps() {
   return [
   ];
@@ -820,7 +820,7 @@ const HostingProjectedNgDef = ngx.ComponentDef<HostingProjected>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostingProjected$debugInfo : null,
 );
-const _HostingProjected$debugInfo = ngx.ClassDebugInfo(className: 'HostingProjected', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 90, properties: _HostingProjected$debugProps);
+const _HostingProjected$debugInfo = ngx.ClassDebugInfo(className: 'HostingProjected', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 98, properties: _HostingProjected$debugProps);
 List<ngx.DebugProperty> _HostingProjected$debugProps() {
   return [
   ];
@@ -851,7 +851,7 @@ const ProjectsAllNgDef = ngx.ComponentDef<ProjectsAll>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProjectsAll$debugInfo : null,
 );
-const _ProjectsAll$debugInfo = ngx.ClassDebugInfo(className: 'ProjectsAll', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 93, properties: _ProjectsAll$debugProps);
+const _ProjectsAll$debugInfo = ngx.ClassDebugInfo(className: 'ProjectsAll', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 101, properties: _ProjectsAll$debugProps);
 List<ngx.DebugProperty> _ProjectsAll$debugProps() {
   return [
   ];
@@ -891,7 +891,7 @@ const MultipleElementsNgDef = ngx.ComponentDef<MultipleElements>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MultipleElements$debugInfo : null,
 );
-const _MultipleElements$debugInfo = ngx.ClassDebugInfo(className: 'MultipleElements', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 99, properties: _MultipleElements$debugProps);
+const _MultipleElements$debugInfo = ngx.ClassDebugInfo(className: 'MultipleElements', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 108, properties: _MultipleElements$debugProps);
 List<ngx.DebugProperty> _MultipleElements$debugProps() {
   return [
   ];
@@ -924,7 +924,7 @@ const OnlySpanNgDef = ngx.ComponentDef<OnlySpan>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OnlySpan$debugInfo : null,
 );
-const _OnlySpan$debugInfo = ngx.ClassDebugInfo(className: 'OnlySpan', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 102, properties: _OnlySpan$debugProps);
+const _OnlySpan$debugInfo = ngx.ClassDebugInfo(className: 'OnlySpan', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 111, properties: _OnlySpan$debugProps);
 List<ngx.DebugProperty> _OnlySpan$debugProps() {
   return [
   ];
@@ -974,7 +974,7 @@ const DisconnectedByProjectionNgDef = ngx.ComponentDef<DisconnectedByProjection>
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DisconnectedByProjection$debugInfo : null,
 );
-const _DisconnectedByProjection$debugInfo = ngx.ClassDebugInfo(className: 'DisconnectedByProjection', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 109, properties: _DisconnectedByProjection$debugProps);
+const _DisconnectedByProjection$debugInfo = ngx.ClassDebugInfo(className: 'DisconnectedByProjection', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 119, properties: _DisconnectedByProjection$debugProps);
 List<ngx.DebugProperty> _DisconnectedByProjection$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as DisconnectedByProjection).count, write: (o, v) { (o as DisconnectedByProjection).count = ngx.typedValue(v); }),
@@ -1005,7 +1005,7 @@ const DynamicNgDef = ngx.ComponentDef<Dynamic>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Dynamic$debugInfo : null,
 );
-const _Dynamic$debugInfo = ngx.ClassDebugInfo(className: 'Dynamic', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 114, properties: _Dynamic$debugProps);
+const _Dynamic$debugInfo = ngx.ClassDebugInfo(className: 'Dynamic', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 124, properties: _Dynamic$debugProps);
 List<ngx.DebugProperty> _Dynamic$debugProps() {
   return [
   ];
@@ -1060,7 +1060,7 @@ const ContainerAnchorNgDef = ngx.ComponentDef<ContainerAnchor>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ContainerAnchor$debugInfo : null,
 );
-const _ContainerAnchor$debugInfo = ngx.ClassDebugInfo(className: 'ContainerAnchor', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 117, properties: _ContainerAnchor$debugProps);
+const _ContainerAnchor$debugInfo = ngx.ClassDebugInfo(className: 'ContainerAnchor', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 127, properties: _ContainerAnchor$debugProps);
 List<ngx.DebugProperty> _ContainerAnchor$debugProps() {
   return [
     ngx.DebugProperty('vcr', (o) => (o as ContainerAnchor).vcr, write: (o, v) { (o as ContainerAnchor).vcr = ngx.typedValue(v); }),
@@ -1099,7 +1099,7 @@ const ReorderedNgDef = ngx.ComponentDef<Reordered>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Reordered$debugInfo : null,
 );
-const _Reordered$debugInfo = ngx.ClassDebugInfo(className: 'Reordered', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 126, properties: _Reordered$debugProps);
+const _Reordered$debugInfo = ngx.ClassDebugInfo(className: 'Reordered', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 136, properties: _Reordered$debugProps);
 List<ngx.DebugProperty> _Reordered$debugProps() {
   return [
   ];
@@ -1142,7 +1142,7 @@ const AdditionalElementsNgDef = ngx.ComponentDef<AdditionalElements>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AdditionalElements$debugInfo : null,
 );
-const _AdditionalElements$debugInfo = ngx.ClassDebugInfo(className: 'AdditionalElements', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 129, properties: _AdditionalElements$debugProps);
+const _AdditionalElements$debugInfo = ngx.ClassDebugInfo(className: 'AdditionalElements', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 139, properties: _AdditionalElements$debugProps);
 List<ngx.DebugProperty> _AdditionalElements$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as AdditionalElements).count, write: (o, v) { (o as AdditionalElements).count = ngx.typedValue(v); }),
@@ -1179,7 +1179,7 @@ const RemovedElementsNgDef = ngx.ComponentDef<RemovedElements>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _RemovedElements$debugInfo : null,
 );
-const _RemovedElements$debugInfo = ngx.ClassDebugInfo(className: 'RemovedElements', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 134, properties: _RemovedElements$debugProps);
+const _RemovedElements$debugInfo = ngx.ClassDebugInfo(className: 'RemovedElements', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 144, properties: _RemovedElements$debugProps);
 List<ngx.DebugProperty> _RemovedElements$debugProps() {
   return [
   ];
@@ -1221,7 +1221,7 @@ const DifferentCaseNgDef = ngx.ComponentDef<DifferentCase>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DifferentCase$debugInfo : null,
 );
-const _DifferentCase$debugInfo = ngx.ClassDebugInfo(className: 'DifferentCase', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 140, properties: _DifferentCase$debugProps);
+const _DifferentCase$debugInfo = ngx.ClassDebugInfo(className: 'DifferentCase', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 151, properties: _DifferentCase$debugProps);
 List<ngx.DebugProperty> _DifferentCase$debugProps() {
   return [
     ngx.DebugProperty('isServer', (o) => (o as DifferentCase).isServer),
@@ -1269,7 +1269,7 @@ const SimpleIcusNgDef = ngx.ComponentDef<SimpleIcus>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SimpleIcus$debugInfo : null,
 );
-const _SimpleIcus$debugInfo = ngx.ClassDebugInfo(className: 'SimpleIcus', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 148, properties: _SimpleIcus$debugProps);
+const _SimpleIcus$debugInfo = ngx.ClassDebugInfo(className: 'SimpleIcus', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 160, properties: _SimpleIcus$debugProps);
 List<ngx.DebugProperty> _SimpleIcus$debugProps() {
   return [
     ngx.DebugProperty('first', (o) => (o as SimpleIcus).first, write: (o, v) { (o as SimpleIcus).first = ngx.typedValue(v); }),
@@ -1327,7 +1327,7 @@ void _NestedIcuCmp$setInput(NestedIcuCmp instance, String name, Object? value) {
       instance.second = ngx.typedValue(value);
   }
 }
-const _NestedIcuCmp$debugInfo = ngx.ClassDebugInfo(className: 'NestedIcuCmp', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 157, properties: _NestedIcuCmp$debugProps);
+const _NestedIcuCmp$debugInfo = ngx.ClassDebugInfo(className: 'NestedIcuCmp', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 170, properties: _NestedIcuCmp$debugProps);
 List<ngx.DebugProperty> _NestedIcuCmp$debugProps() {
   return [
     ngx.DebugProperty('first', (o) => (o as NestedIcuCmp).first, write: (o, v) { (o as NestedIcuCmp).first = ngx.typedValue(v); }),
@@ -1388,7 +1388,7 @@ const NestedIcusNgDef = ngx.ComponentDef<NestedIcus>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NestedIcus$debugInfo : null,
 );
-const _NestedIcus$debugInfo = ngx.ClassDebugInfo(className: 'NestedIcus', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 169, properties: _NestedIcus$debugProps);
+const _NestedIcus$debugInfo = ngx.ClassDebugInfo(className: 'NestedIcus', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 183, properties: _NestedIcus$debugProps);
 List<ngx.DebugProperty> _NestedIcus$debugProps() {
   return [
   ];
@@ -1441,7 +1441,7 @@ void _CountCmp$setInput(CountCmp instance, String name, Object? value) {
       instance.count = ngx.typedValue(value);
   }
 }
-const _CountCmp$debugInfo = ngx.ClassDebugInfo(className: 'CountCmp', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 174, properties: _CountCmp$debugProps);
+const _CountCmp$debugInfo = ngx.ClassDebugInfo(className: 'CountCmp', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 189, properties: _CountCmp$debugProps);
 List<ngx.DebugProperty> _CountCmp$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as CountCmp).count, write: (o, v) { (o as CountCmp).count = ngx.typedValue(v); }),
@@ -1525,7 +1525,7 @@ const SharedDataNgDef = ngx.ComponentDef<SharedData>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SharedData$debugInfo : null,
 );
-const _SharedData$debugInfo = ngx.ClassDebugInfo(className: 'SharedData', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 183, properties: _SharedData$debugProps);
+const _SharedData$debugInfo = ngx.ClassDebugInfo(className: 'SharedData', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 199, properties: _SharedData$debugProps);
 List<ngx.DebugProperty> _SharedData$debugProps() {
   return [
   ];
@@ -1566,7 +1566,7 @@ const ContainersNgDef = ngx.ComponentDef<Containers>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Containers$debugInfo : null,
 );
-const _Containers$debugInfo = ngx.ClassDebugInfo(className: 'Containers', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 188, properties: _Containers$debugProps);
+const _Containers$debugInfo = ngx.ClassDebugInfo(className: 'Containers', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 205, properties: _Containers$debugProps);
 List<ngx.DebugProperty> _Containers$debugProps() {
   return [
   ];
@@ -1662,7 +1662,7 @@ const WithNgForNgDef = ngx.ComponentDef<WithNgFor>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithNgFor$debugInfo : null,
 );
-const _WithNgFor$debugInfo = ngx.ClassDebugInfo(className: 'WithNgFor', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 194, properties: _WithNgFor$debugProps);
+const _WithNgFor$debugInfo = ngx.ClassDebugInfo(className: 'WithNgFor', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 212, properties: _WithNgFor$debugProps);
 List<ngx.DebugProperty> _WithNgFor$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as WithNgFor).items),
@@ -1741,7 +1741,7 @@ const WithForNgDef = ngx.ComponentDef<WithFor>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithFor$debugInfo : null,
 );
-const _WithFor$debugInfo = ngx.ClassDebugInfo(className: 'WithFor', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 200, properties: _WithFor$debugProps);
+const _WithFor$debugInfo = ngx.ClassDebugInfo(className: 'WithFor', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 218, properties: _WithFor$debugProps);
 List<ngx.DebugProperty> _WithFor$debugProps() {
   return [
     ngx.DebugProperty('items', (o) => (o as WithFor).items),
@@ -1796,7 +1796,7 @@ const SkippedWithI18nNgDef = ngx.ComponentDef<SkippedWithI18n>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SkippedWithI18n$debugInfo : null,
 );
-const _SkippedWithI18n$debugInfo = ngx.ClassDebugInfo(className: 'SkippedWithI18n', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 206, properties: _SkippedWithI18n$debugProps);
+const _SkippedWithI18n$debugInfo = ngx.ClassDebugInfo(className: 'SkippedWithI18n', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 224, properties: _SkippedWithI18n$debugProps);
 List<ngx.DebugProperty> _SkippedWithI18n$debugProps() {
   return [
     ngx.DebugProperty('count', (o) => (o as SkippedWithI18n).count, write: (o, v) { (o as SkippedWithI18n).count = ngx.typedValue(v); }),
@@ -1897,7 +1897,7 @@ const LiveNgDef = ngx.ComponentDef<Live>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Live$debugInfo : null,
 );
-const _Live$debugInfo = ngx.ClassDebugInfo(className: 'Live', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 220, properties: _Live$debugProps);
+const _Live$debugInfo = ngx.ClassDebugInfo(className: 'Live', filePath: 'test/compiler/e2e/fixture_i18n_hydration/lib/app.dart', lineNumber: 239, properties: _Live$debugProps);
 List<ngx.DebugProperty> _Live$debugProps() {
   return [
     ngx.DebugProperty('n', (o) => (o as Live).n, write: (o, v) { (o as Live).n = ngx.typedValue(v); }),

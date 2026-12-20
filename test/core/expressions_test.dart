@@ -11,7 +11,7 @@ class Holder {
   String field = 'value';
 }
 
-@Component(template: r'{{ method(prop?.field) == null }}-{{ method($safeNavigationMigration(prop?.field)) }}')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: r'{{ method(prop?.field) == null }}-{{ method($safeNavigationMigration(prop?.field)) }}')
 class SafeCalls {
   Holder? prop;
   String? method(String? param) => param;
@@ -21,7 +21,7 @@ class Counted {
   int count = 5;
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <button id="b0" (click)="a++"></button>
 <button id="b1" (click)="++b"></button>
 <button id="b2" (click)="c--"></button>
@@ -44,7 +44,7 @@ class Updates {
   void execute(void Function() fn) => fn();
 }
 
-@Component(template: '''
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '''
 <button id="b0" (click)="result = a+++b"></button>
 <button id="b1" (click)="result = a- --b"></button>
 <button id="b2" (click)="result = a+++ +b"></button>
@@ -59,13 +59,13 @@ class Precedence {
   num result = 0;
 }
 
-@Component(selector: 'child-cmp', template: 'Child')
+@Component(selector: 'child-cmp', changeDetection: ChangeDetectionStrategy.eager, template: 'Child')
 class ChildCmp {
   @Input()
   void Function()? addItemFn;
 }
 
-@Component(template: '<child-cmp *ngIf="true" [addItemFn]="addItem"></child-cmp>', imports: [NgIf, ChildCmp])
+@Component(template: '<child-cmp *ngIf="true" [addItemFn]="addItem"></child-cmp>', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf, ChildCmp])
 class ImplicitReceiver {
   final List<String> added = [];
   final String item = 'CmpItem';
@@ -77,7 +77,7 @@ class ImplicitReceiver {
 @Component(template: '''
 <ng-template let-a [ngIf]="true">{{ a }}</ng-template><ng-template [ngIf]="true">
 <ng-template [ngIf]="true">{{ this.myProp }}{{ myProp }}</ng-template></ng-template>
-''', imports: [NgIf])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [NgIf])
 class ImplicitReads {
   final String myProp = 'Hello';
 }

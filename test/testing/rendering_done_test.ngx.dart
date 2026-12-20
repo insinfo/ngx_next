@@ -51,6 +51,7 @@ const FadingNgDef = ngx.ComponentDef<Fading>(
   template: _FadingView.new,
   id: 'c689649340',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   animations: [
   trigger('fade', [
     transition('a => b', [

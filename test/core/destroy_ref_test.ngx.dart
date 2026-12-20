@@ -52,6 +52,7 @@ const SimpleNgDef = ngx.ComponentDef<Simple>(
   template: _SimpleView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Simple$debugInfo : null,
 );
@@ -102,6 +103,7 @@ const WithListenerNgDef = ngx.ComponentDef<WithListener>(
   template: _WithListenerView.new,
   id: 'c1293495965',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithListener$debugInfo : null,
 );
@@ -183,6 +185,7 @@ const InTemplateNgDef = ngx.ComponentDef<InTemplate>(
   template: _InTemplateView.new,
   id: 'c4056933641',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InTemplate$debugInfo : null,
 );
@@ -213,6 +216,7 @@ const ChildNgDef = ngx.ComponentDef<Child>(
   template: _ChildView.new,
   id: 'c4088077722',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Child$debugInfo : null,
 );
@@ -293,6 +297,7 @@ const ParentNgDef = ngx.ComponentDef<Parent>(
   template: _ParentView.new,
   id: 'c2475244394',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Parent$debugInfo : null,
 );
@@ -338,6 +343,7 @@ const OrderChildNgDef = ngx.ComponentDef<OrderChild>(
   template: _OrderChildView.new,
   id: 'c2295454652',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _OrderChild$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OrderChild$debugInfo : null,
@@ -373,6 +379,7 @@ const OrderParentNgDef = ngx.ComponentDef<OrderParent>(
   template: _OrderParentView.new,
   id: 'c961842020',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OrderParent$debugInfo : null,
 );

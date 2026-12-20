@@ -44,7 +44,7 @@ class OtherDir {
   final List<Object?> all = inject<List<Object?>>(dirs);
 }
 
-@Component(template: '<div otherDir subDir></div>', imports: [SubDir, OtherDir])
+@Component(template: '<div otherDir subDir></div>', changeDetection: ChangeDetectionStrategy.eager, imports: [SubDir, OtherDir])
 class Inheritance {
   @ViewChild(OtherDir)
   late OtherDir dir;
@@ -52,7 +52,7 @@ class Inheritance {
 
 // ----- destruction -----
 
-@Component(template: '', providers: [
+@Component(template: '', changeDetection: ChangeDetectionStrategy.eager, providers: [
   SubDestroyable,
   Other,
   ClassProvider(Destroyable, Destroyable.new),
@@ -64,12 +64,12 @@ class Requested {
   final existing = inject<Destroyable>(shared);
 }
 
-@Component(selector: 'user-cmp', template: '')
+@Component(selector: 'user-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class UserCmp {
   final service = inject<Destroyable>(Destroyable);
 }
 
-@Component(template: '<user-cmp></user-cmp><user-cmp></user-cmp>', providers: [Destroyable], imports: [UserCmp])
+@Component(template: '<user-cmp></user-cmp><user-cmp></user-cmp>', providers: [Destroyable], changeDetection: ChangeDetectionStrategy.eager, imports: [UserCmp])
 class Twice {}
 
 @Directive(selector: '[dirOne]', providers: [Destroyable, ClassProvider(shared, Other.new)])
@@ -87,7 +87,7 @@ class DirTwo {
 @Component(template: '<div dirOne dirTwo></div>', providers: [
   Destroyable,
   ClassProvider(shared, Other.new),
-], imports: [
+], changeDetection: ChangeDetectionStrategy.eager, imports: [
   DirOne,
   DirTwo,
 ])
@@ -102,7 +102,7 @@ class SameNode {
 
 Object makeDestroyable() => Destroyable();
 
-@Component(template: '', providers: [
+@Component(template: '', changeDetection: ChangeDetectionStrategy.eager, providers: [
   ClassProvider(services, Plain.new, multi: true),
   ClassProvider(services, Destroyable.new, multi: true),
   FactoryProvider(services, makeDestroyable, multi: true),
@@ -112,7 +112,7 @@ class Multi {
   final all = inject<List<Object?>>(services);
 }
 
-@Component(selector: 'provider-cmp', template: '', providers: [Destroyable])
+@Component(selector: 'provider-cmp', template: '', changeDetection: ChangeDetectionStrategy.eager, providers: [Destroyable])
 class ProviderCmp {
   ProviderCmp() {
     inject<DestroyRef>(DestroyRef).onDestroy(() => log.add('component'));
@@ -130,6 +130,7 @@ class WithCleanup {
 @Component(
     template: '<provider-cmp *ngIf="condition()"></provider-cmp>'
         '<ng-template [ngIf]="condition()"><div withCleanup></div></ng-template>',
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [ProviderCmp, WithCleanup, NgIf])
 class Conditional {
   final condition = signal(true);
@@ -141,18 +142,18 @@ class MyService {
   final value = 'some value';
 }
 
-@Component(selector: 'my-comp', template: '')
+@Component(selector: 'my-comp', changeDetection: ChangeDetectionStrategy.eager, template: '')
 class MyComp {
   final service = inject<MyService>(MyService);
 }
 
-@Component(template: '<my-comp></my-comp>', imports: [MyComp])
+@Component(template: '<my-comp></my-comp>', changeDetection: ChangeDetectionStrategy.eager, imports: [MyComp])
 class UsesMyComp {
   @ViewChild(MyComp)
   late MyComp cmp;
 }
 
-@Component(selector: 'repeated-cmp', template: '[{{ s }}-{{ n }}]')
+@Component(selector: 'repeated-cmp', changeDetection: ChangeDetectionStrategy.eager, template: '[{{ s }}-{{ n }}]')
 class Repeated {
   final s = inject<String>(name);
   final n = inject<List<Object?>>(numbers);
@@ -162,6 +163,7 @@ class Repeated {
     template: '{{ s }}-{{ n }}<ng-container *ngFor="let i of [1, 2]"><repeated-cmp/></ng-container>',
     providers: [ValueProvider(numbers, 1, multi: true)],
     viewProviders: [ValueProvider(name, 'foo'), ValueProvider(numbers, 2, multi: true)],
+    changeDetection: ChangeDetectionStrategy.eager,
     imports: [Repeated, NgFor])
 class ViewProviders {
   final s = inject<String>(name);
@@ -170,7 +172,7 @@ class ViewProviders {
 
 // ----- DestroyRef -----
 
-@Component(template: '')
+@Component(changeDetection: ChangeDetectionStrategy.eager, template: '')
 class DestroyRefCmp {
   final ref = inject<DestroyRef>(DestroyRef);
 }
@@ -183,7 +185,7 @@ class Dir {
   Object? value;
 }
 
-@Component(selector: 'parent-cmp', template: '''<i [dir]="fn(['a', name])"></i>''', imports: [Dir])
+@Component(selector: 'parent-cmp', template: '''<i [dir]="fn(['a', name])"></i>''', changeDetection: ChangeDetectionStrategy.eager, imports: [Dir])
 class ParentCmp {
   final name = 'b';
   @ViewChild(Dir)
@@ -201,7 +203,7 @@ class ParentCmp {
 <b [dir]="{'a': 1, 'b': 2}"></b><b [dir]="{'a&quot;:1,&quot;b': 2}"></b>
 <p>{{ ['a', 'b'].length }}|{{ ['a","b'].length }}</p>
 <parent-cmp></parent-cmp><parent-cmp></parent-cmp>
-''', imports: [Dir, ParentCmp])
+''', changeDetection: ChangeDetectionStrategy.eager, imports: [Dir, ParentCmp])
 class Literals {
   List<String> v = [for (var i = 0; i < 9; i++) 'v$i'];
   @ViewChildren(Dir)

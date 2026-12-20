@@ -150,6 +150,7 @@ void main() {
     formDirectives,
     NgIf,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
 <div ngForm #form="ngForm" [ngDisabled]="disabled">
   <div [ngControlGroup]="'person'" *ngIf="needsLogin">

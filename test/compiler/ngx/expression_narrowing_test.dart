@@ -42,6 +42,7 @@ class Hosted {
 
 @Component(
   selector: 'app-root',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r"""@if (user && user.active) {[if]}@if (!user || !user.active) {[unless]}
 [{{ user ? user.name : 'none' }}]
 [{{ user == null ? 'none' : upper(user.name) }}]

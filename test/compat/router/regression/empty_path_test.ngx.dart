@@ -44,6 +44,7 @@ const TestComponentNgDef = ngx.ComponentDef<TestComponent>(
   template: _TestComponentView.new,
   id: 'c1964226960',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _TestComponent$providers,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TestComponent$debugInfo : null,

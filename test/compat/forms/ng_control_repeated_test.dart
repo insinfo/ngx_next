@@ -36,6 +36,7 @@ void main() {
     formDirectives,
     NgForOf,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: r'''
     <form>
       <input *ngFor="let val of values; let idx = index"

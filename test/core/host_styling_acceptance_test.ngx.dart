@@ -72,6 +72,7 @@ const PropOnElementNgDef = ngx.ComponentDef<PropOnElement>(
   template: _PropOnElementView.new,
   id: 'c2952491044',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('color', style({'color': 'red'}))
@@ -107,6 +108,7 @@ const RedCompNgDef = ngx.ComponentDef<RedComp>(
   template: _RedCompView.new,
   id: 'c482484545',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('color', style({'color': 'red'}))
@@ -149,6 +151,7 @@ const PropOnComponentNgDef = ngx.ComponentDef<PropOnComponent>(
   template: _PropOnComponentView.new,
   id: 'c1232421457',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('color', style({'color': 'green'}))
@@ -199,6 +202,7 @@ const PropCompNgDef = ngx.ComponentDef<PropComp>(
   id: 'c3894843087',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _PropComp$HostBindings.new,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('color', style({'color': 'red'}))
@@ -238,6 +242,7 @@ const PropCompParentNgDef = ngx.ComponentDef<PropCompParent>(
   template: _PropCompParentView.new,
   id: 'c2830382027',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _PropCompParent$debugInfo : null,
 );
@@ -283,6 +288,7 @@ const ExtendsPropDirNgDef = ngx.ComponentDef<ExtendsPropDir>(
   id: 'c3805721439',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _ExtendsPropDir$HostBindings.new,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('color', style({'color': 'red'}))
@@ -360,6 +366,7 @@ const ListenerOnElementNgDef = ngx.ComponentDef<ListenerOnElement>(
   template: _ListenerOnElementView.new,
   id: 'c3640937267',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('a', style({'color': 'yellow'})),
@@ -417,6 +424,7 @@ const ListenerCompNgDef = ngx.ComponentDef<ListenerComp>(
   id: 'c1510434417',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _ListenerComp$HostBindings.new,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('a', style({'color': 'yellow'})),
@@ -457,6 +465,7 @@ const ListenerCompParentNgDef = ngx.ComponentDef<ListenerCompParent>(
   template: _ListenerCompParentView.new,
   id: 'c2830382027',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ListenerCompParent$debugInfo : null,
 );
@@ -508,6 +517,7 @@ const ExtendsListenerDirNgDef = ngx.ComponentDef<ExtendsListenerDir>(
   id: 'c3805721439',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _ExtendsListenerDir$HostBindings.new,
+  onPush: true,
   animations: [
   trigger('myAnimation', [
     state('a', style({'color': 'yellow'})),
@@ -561,6 +571,7 @@ const ClassNameInputNgDef = ngx.ComponentDef<ClassNameInput>(
   inputs: {'className': 'className'},
   setInput: _ClassNameInput$setInput,
   readInput: _ClassNameInput$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ClassNameInput$debugInfo : null,
 );
@@ -620,6 +631,7 @@ const ClassNameAppNgDef = ngx.ComponentDef<ClassNameApp>(
   template: _ClassNameAppView.new,
   id: 'c3917932833',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ClassNameApp$debugInfo : null,
 );
@@ -666,6 +678,7 @@ const ClassInputNgDef = ngx.ComponentDef<ClassInput>(
   inputs: {'class': 'className'},
   setInput: _ClassInput$setInput,
   readInput: _ClassInput$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ClassInput$debugInfo : null,
 );
@@ -726,6 +739,7 @@ const ClassInputAppNgDef = ngx.ComponentDef<ClassInputApp>(
   template: _ClassInputAppView.new,
   id: 'c1109596901',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ClassInputApp$debugInfo : null,
 );
@@ -784,6 +798,7 @@ const ReadyChildNgDef = ngx.ComponentDef<ReadyChild>(
   id: 'c3275690073',
   encapsulation: ngx.ViewEncapsulation.none,
   hostBindings: _ReadyChild$HostBindings.new,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ReadyChild$debugInfo : null,
 );
@@ -852,6 +867,7 @@ const SetterParentNgDef = ngx.ComponentDef<SetterParent>(
   inputs: {'prop': 'prop'},
   setInput: _SetterParent$setInput,
   readInput: _SetterParent$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SetterParent$debugInfo : null,
 );
@@ -913,6 +929,7 @@ const SetterAppNgDef = ngx.ComponentDef<SetterApp>(
   template: _SetterAppView.new,
   id: 'c517168947',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SetterApp$debugInfo : null,
 );
@@ -965,6 +982,7 @@ const HookParentNgDef = ngx.ComponentDef<HookParent>(
   inputs: {'updateChild': 'updateChild'},
   setInput: _HookParent$setInput,
   readInput: _HookParent$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookParent$debugInfo : null,
 );
@@ -1027,6 +1045,7 @@ const HookAppNgDef = ngx.ComponentDef<HookApp>(
   template: _HookAppView.new,
   id: 'c3543113909',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookApp$debugInfo : null,
 );

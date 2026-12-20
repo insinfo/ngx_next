@@ -32,6 +32,7 @@ const TargetCmpNgDef = ngx.ComponentDef<TargetCmp>(
   template: _TargetCmpView.new,
   id: 'c4154542974',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TargetCmp$debugInfo : null,
 );
@@ -62,6 +63,7 @@ const LazyCmpNgDef = ngx.ComponentDef<LazyCmp>(
   template: _LazyCmpView.new,
   id: 'c4065524709',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _LazyCmp$debugInfo : null,
 );
@@ -94,6 +96,7 @@ const InputBindingCmpNgDef = ngx.ComponentDef<InputBindingCmp>(
   inputs: {'user': 'user', 'extra': 'extra'},
   setInput: _InputBindingCmp$setInput,
   readInput: _InputBindingCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InputBindingCmp$debugInfo : null,
 );
@@ -148,6 +151,7 @@ const ProfileCmpNgDef = ngx.ComponentDef<ProfileCmp>(
   template: _ProfileCmpView.new,
   id: 'c1618449567',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProfileCmp$debugInfo : null,
 );
@@ -181,6 +185,7 @@ const CrashingCmpNgDef = ngx.ComponentDef<CrashingCmp>(
   template: _CrashingCmpView.new,
   id: 'c3794188658',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CrashingCmp$debugInfo : null,
 );
@@ -227,6 +232,7 @@ const ProductErrorCmpNgDef = ngx.ComponentDef<ProductErrorCmp>(
   inputs: {'id': 'id', 'category': 'category', 'error': 'error'},
   setInput: _ProductErrorCmp$setInput,
   readInput: _ProductErrorCmp$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ProductErrorCmp$debugInfo : null,
 );

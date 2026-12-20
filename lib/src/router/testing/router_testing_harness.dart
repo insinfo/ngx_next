@@ -10,6 +10,7 @@ import 'router_testing_harness.ngx.dart';
   selector: 'ng-component',
   template: '<router-outlet [routerOutletData]="routerOutletData()"></router-outlet>',
   imports: [RouterOutlet],
+  changeDetection: ChangeDetectionStrategy.eager,
 )
 class HarnessRoot {
   final outlet = viewChild<RouterOutlet>(RouterOutlet);

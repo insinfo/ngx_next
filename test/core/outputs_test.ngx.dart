@@ -54,6 +54,7 @@ const ButtonToggleNgDef = ngx.ComponentDef<ButtonToggle>(
   encapsulation: ngx.ViewEncapsulation.none,
   readOutput: _ButtonToggle$readOutput,
   outputs: {'change': 'change', 'reset': 'resetStream'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ButtonToggle$debugInfo : null,
 );
@@ -125,6 +126,7 @@ const DestroyCompNgDef = ngx.ComponentDef<DestroyComp>(
   template: _DestroyCompView.new,
   id: 'c3639790006',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DestroyComp$debugInfo : null,
 );
@@ -193,6 +195,7 @@ const TwoOutputsNgDef = ngx.ComponentDef<TwoOutputs>(
   template: _TwoOutputsView.new,
   id: 'c3349843186',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TwoOutputs$debugInfo : null,
 );
@@ -375,6 +378,7 @@ const InNestedViewNgDef = ngx.ComponentDef<InNestedView>(
   template: _InNestedViewView.new,
   id: 'c876167298',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InNestedView$debugInfo : null,
 );
@@ -431,6 +435,7 @@ const OutputAndEventNgDef = ngx.ComponentDef<OutputAndEvent>(
   template: _OutputAndEventView.new,
   id: 'c859561364',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _OutputAndEvent$debugInfo : null,
 );
@@ -521,6 +526,7 @@ const SameNameNgDef = ngx.ComponentDef<SameName>(
   template: _SameNameView.new,
   id: 'c3518158913',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SameName$debugInfo : null,
 );

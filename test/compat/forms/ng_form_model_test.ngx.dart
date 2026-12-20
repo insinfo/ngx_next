@@ -253,7 +253,7 @@ const NgFormModelTestNgDef = ngx.ComponentDef<NgFormModelTest>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgFormModelTest$debugInfo : null,
 );
-const _NgFormModelTest$debugInfo = ngx.ClassDebugInfo(className: 'NgFormModelTest', filePath: 'test/compat/forms/ng_form_model_test.dart', lineNumber: 141, properties: _NgFormModelTest$debugProps);
+const _NgFormModelTest$debugInfo = ngx.ClassDebugInfo(className: 'NgFormModelTest', filePath: 'test/compat/forms/ng_form_model_test.dart', lineNumber: 142, properties: _NgFormModelTest$debugProps);
 List<ngx.DebugProperty> _NgFormModelTest$debugProps() {
   return [
     ngx.DebugProperty('form', (o) => (o as NgFormModelTest).form, write: (o, v) { (o as NgFormModelTest).form = ngx.typedValue(v); }),
@@ -272,7 +272,7 @@ const DummyControlValueAccessorNgDef = ngx.DirectiveDef<DummyControlValueAccesso
   providers: _DummyControlValueAccessor$providers,
   debugInfo: ngx.ngDevModeEnabled ? _DummyControlValueAccessor$debugInfo : null,
 );
-const _DummyControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'DummyControlValueAccessor', filePath: 'test/compat/forms/ng_form_model_test.dart', lineNumber: 162, properties: _DummyControlValueAccessor$debugProps);
+const _DummyControlValueAccessor$debugInfo = ngx.ClassDebugInfo(className: 'DummyControlValueAccessor', filePath: 'test/compat/forms/ng_form_model_test.dart', lineNumber: 163, properties: _DummyControlValueAccessor$debugProps);
 List<ngx.DebugProperty> _DummyControlValueAccessor$debugProps() {
   return [
     ngx.DebugProperty('writtenValue', (o) => (o as DummyControlValueAccessor).writtenValue, write: (o, v) { (o as DummyControlValueAccessor).writtenValue = ngx.typedValue(v); }),
@@ -290,7 +290,7 @@ const MatchingPasswordsValidatorNgDef = ngx.DirectiveDef<MatchingPasswordsValida
   providers: _MatchingPasswordsValidator$providers,
   debugInfo: ngx.ngDevModeEnabled ? _MatchingPasswordsValidator$debugInfo : null,
 );
-const _MatchingPasswordsValidator$debugInfo = ngx.ClassDebugInfo(className: 'MatchingPasswordsValidator', filePath: 'test/compat/forms/ng_form_model_test.dart', lineNumber: 181, properties: _MatchingPasswordsValidator$debugProps);
+const _MatchingPasswordsValidator$debugInfo = ngx.ClassDebugInfo(className: 'MatchingPasswordsValidator', filePath: 'test/compat/forms/ng_form_model_test.dart', lineNumber: 182, properties: _MatchingPasswordsValidator$debugProps);
 List<ngx.DebugProperty> _MatchingPasswordsValidator$debugProps() {
   return [
   ];

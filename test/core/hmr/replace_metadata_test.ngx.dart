@@ -190,6 +190,7 @@ const BasicSubNgDef = ngx.ComponentDef<BasicSub>(
   template: _BasicSubView.new,
   id: 'c2875302053',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BasicSub$debugInfo : null,
 );
@@ -237,6 +238,7 @@ const SubRootNgDef = ngx.ComponentDef<SubRoot>(
   template: _SubRootView.new,
   id: 'c1716741462',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SubRoot$debugInfo : null,
 );
@@ -408,6 +410,7 @@ const Complex2NgDef = ngx.ComponentDef<Complex2>(
   inputs: {'text': 'text'},
   setInput: _Complex2$setInput,
   readInput: _Complex2$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Complex2$debugInfo : null,
 );
@@ -465,6 +468,7 @@ const ComplexNgDef = ngx.ComponentDef<Complex>(
   inputs: {'text': 'text'},
   setInput: _Complex$setInput,
   readInput: _Complex$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Complex$debugInfo : null,
 );
@@ -536,6 +540,7 @@ const ComplexRootNgDef = ngx.ComponentDef<ComplexRoot>(
   template: _ComplexRootView.new,
   id: 'c2992702251',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ComplexRoot$debugInfo : null,
 );
@@ -593,6 +598,7 @@ const Inputs2NgDef = ngx.ComponentDef<Inputs2>(
   inputs: {'fixed': 'fixed', 'value': 'value'},
   setInput: _Inputs2$setInput,
   readInput: _Inputs2$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Inputs2$debugInfo : null,
 );
@@ -660,6 +666,7 @@ const InputsNgDef = ngx.ComponentDef<Inputs>(
   inputs: {'fixed': 'fixed', 'value': 'value'},
   setInput: _Inputs$setInput,
   readInput: _Inputs$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Inputs$debugInfo : null,
 );
@@ -776,6 +783,7 @@ const Item2NgDef = ngx.ComponentDef<Item2>(
   inputs: {'value': 'value'},
   setInput: _Item2$setInput,
   readInput: _Item2$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Item2$debugInfo : null,
 );
@@ -832,6 +840,7 @@ const ItemNgDef = ngx.ComponentDef<Item>(
   inputs: {'value': 'value'},
   setInput: _Item$setInput,
   readInput: _Item$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Item$debugInfo : null,
 );
@@ -960,6 +969,7 @@ const WithVcr2NgDef = ngx.ComponentDef<WithVcr2>(
   template: _WithVcr2View.new,
   id: 'c2941539290',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithVcr2$debugInfo : null,
 );
@@ -993,6 +1003,7 @@ const WithVcrNgDef = ngx.ComponentDef<WithVcr>(
   template: _WithVcrView.new,
   id: 'c3129403928',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithVcr$debugInfo : null,
 );
@@ -1065,6 +1076,7 @@ const Styled2NgDef = ngx.ComponentDef<Styled2>(
   id: 'c1806832543',
   styles: ['[_nghost-%COMP%] {color: blue;}'],
   encapsulation: ngx.ViewEncapsulation.emulated,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Styled2$debugInfo : null,
 );
@@ -1096,6 +1108,7 @@ const StyledNgDef = ngx.ComponentDef<Styled>(
   id: 'c1682759296',
   styles: ['[_nghost-%COMP%] {color: red;}'],
   encapsulation: ngx.ViewEncapsulation.emulated,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Styled$debugInfo : null,
 );
@@ -1141,6 +1154,7 @@ const StyledRootNgDef = ngx.ComponentDef<StyledRoot>(
   template: _StyledRootView.new,
   id: 'c2978903406',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _StyledRoot$debugInfo : null,
 );
@@ -1226,6 +1240,7 @@ const Swap3NgDef = ngx.ComponentDef<Swap3>(
   template: _Swap3View.new,
   id: 'c3509249078',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Swap3$debugInfo : null,
 );
@@ -1277,6 +1292,7 @@ const Swap2NgDef = ngx.ComponentDef<Swap2>(
   template: _Swap2View.new,
   id: 'c1070675899',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Swap2$debugInfo : null,
 );
@@ -1314,6 +1330,7 @@ const SwapNgDef = ngx.ComponentDef<Swap>(
   template: _SwapView.new,
   id: 'c1570087032',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Swap$debugInfo : null,
 );
@@ -1529,6 +1546,7 @@ const QueryChildNgDef = ngx.ComponentDef<QueryChild>(
   inputs: {'text': 'text'},
   setInput: _QueryChild$setInput,
   readInput: _QueryChild$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _QueryChild$debugInfo : null,
 );
@@ -1611,6 +1629,7 @@ const Children2NgDef = ngx.ComponentDef<Children2>(
   template: _Children2View.new,
   id: 'c326239566',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Children2$debugInfo : null,
 );
@@ -1673,6 +1692,7 @@ const ChildrenNgDef = ngx.ComponentDef<Children>(
   template: _ChildrenView.new,
   id: 'c3091298159',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Children$debugInfo : null,
 );
@@ -1725,6 +1745,7 @@ const Ref2NgDef = ngx.ComponentDef<Ref2>(
   template: _Ref2View.new,
   id: 'c3131591315',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Ref2$debugInfo : null,
 );
@@ -1774,6 +1795,7 @@ const RefNgDef = ngx.ComponentDef<Ref>(
   template: _RefView.new,
   id: 'c2726165053',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Ref$debugInfo : null,
 );
@@ -1847,6 +1869,7 @@ const Token3NgDef = ngx.ComponentDef<Token3>(
   template: _Token3View.new,
   id: 'c116166067',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Token3$debugInfo : null,
 );
@@ -1899,6 +1922,7 @@ const Token2NgDef = ngx.ComponentDef<Token2>(
   template: _Token2View.new,
   id: 'c2314923164',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Token2$debugInfo : null,
 );
@@ -1950,6 +1974,7 @@ const TokenNgDef = ngx.ComponentDef<Token>(
   template: _TokenView.new,
   id: 'c366699054',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Token$debugInfo : null,
 );
@@ -1983,6 +2008,7 @@ const Projects2NgDef = ngx.ComponentDef<Projects2>(
   id: 'c336226650',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Projects2$debugInfo : null,
 );
@@ -2014,6 +2040,7 @@ const ProjectsNgDef = ngx.ComponentDef<Projects>(
   id: 'c1393786275',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Projects$debugInfo : null,
 );
@@ -2115,6 +2142,7 @@ const Slots3NgDef = ngx.ComponentDef<Slots3>(
   id: 'c2286927897',
   ngContentSelectors: ['does-not-match'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slots3$debugInfo : null,
 );
@@ -2149,6 +2177,7 @@ const Slots2NgDef = ngx.ComponentDef<Slots2>(
   id: 'c2475485317',
   ngContentSelectors: ['[two]', '[one]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slots2$debugInfo : null,
 );
@@ -2183,6 +2212,7 @@ const SlotsNgDef = ngx.ComponentDef<Slots>(
   id: 'c3847953597',
   ngContentSelectors: ['[one]', '[two]'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Slots$debugInfo : null,
 );
@@ -2231,6 +2261,7 @@ const SlotsRootNgDef = ngx.ComponentDef<SlotsRoot>(
   template: _SlotsRootView.new,
   id: 'c2658584874',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SlotsRoot$debugInfo : null,
 );
@@ -2278,6 +2309,7 @@ const Default2NgDef = ngx.ComponentDef<Default2>(
   id: 'c363034547',
   ngContentSelectors: ['b', '*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Default2$debugInfo : null,
 );
@@ -2324,6 +2356,7 @@ const DefaultNgDef = ngx.ComponentDef<Default>(
   id: 'c4196137425',
   ngContentSelectors: ['b'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Default$debugInfo : null,
 );
@@ -2367,6 +2400,7 @@ const DefaultRootNgDef = ngx.ComponentDef<DefaultRoot>(
   template: _DefaultRootView.new,
   id: 'c579960787',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DefaultRoot$debugInfo : null,
 );
@@ -2399,6 +2433,7 @@ const HookChildNgDef = ngx.ComponentDef<HookChild>(
   inputs: {'text': 'text'},
   setInput: _HookChild$setInput,
   readInput: _HookChild$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookChild$debugInfo : null,
 );
@@ -2439,6 +2474,7 @@ const HookParent3NgDef = ngx.ComponentDef<HookParent3>(
   inputs: {'text': 'text'},
   setInput: _HookParent3$setInput,
   readInput: _HookParent3$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookParent3$debugInfo : null,
 );
@@ -2503,6 +2539,7 @@ const HookParent2NgDef = ngx.ComponentDef<HookParent2>(
   inputs: {'text': 'text'},
   setInput: _HookParent2$setInput,
   readInput: _HookParent2$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookParent2$debugInfo : null,
 );
@@ -2561,6 +2598,7 @@ const HookParentNgDef = ngx.ComponentDef<HookParent>(
   inputs: {'text': 'text'},
   setInput: _HookParent$setInput,
   readInput: _HookParent$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookParent$debugInfo : null,
 );
@@ -2618,6 +2656,7 @@ const HookRootNgDef = ngx.ComponentDef<HookRoot>(
   template: _HookRootView.new,
   id: 'c3288686717',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HookRoot$debugInfo : null,
 );
@@ -2848,6 +2887,7 @@ const Changes2NgDef = ngx.ComponentDef<Changes2>(
   inputs: {'value': 'value'},
   setInput: _Changes2$setInput,
   readInput: _Changes2$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Changes2$debugInfo : null,
 );
@@ -2888,6 +2928,7 @@ const ChangesNgDef = ngx.ComponentDef<Changes>(
   inputs: {'value': 'value'},
   setInput: _Changes$setInput,
   readInput: _Changes$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Changes$debugInfo : null,
 );
@@ -2982,6 +3023,7 @@ const Emits3NgDef = ngx.ComponentDef<Emits3>(
   encapsulation: ngx.ViewEncapsulation.none,
   readOutput: _Emits3$readOutput,
   outputs: {'changed': 'changed'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Emits3$debugInfo : null,
 );
@@ -3017,6 +3059,7 @@ const Emits2NgDef = ngx.ComponentDef<Emits2>(
   encapsulation: ngx.ViewEncapsulation.none,
   readOutput: _Emits2$readOutput,
   outputs: {'changed': 'changed'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Emits2$debugInfo : null,
 );
@@ -3052,6 +3095,7 @@ const EmitsNgDef = ngx.ComponentDef<Emits>(
   encapsulation: ngx.ViewEncapsulation.none,
   readOutput: _Emits$readOutput,
   outputs: {'changed': 'changed'},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Emits$debugInfo : null,
 );
@@ -3096,6 +3140,7 @@ const EmitsRootNgDef = ngx.ComponentDef<EmitsRoot>(
   template: _EmitsRootView.new,
   id: 'c888670449',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _EmitsRoot$debugInfo : null,
 );
@@ -3132,6 +3177,7 @@ const Zone2NgDef = ngx.ComponentDef<Zone2>(
   template: _Zone2View.new,
   id: 'c188886927',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Zone2$debugInfo : null,
 );
@@ -3167,6 +3213,7 @@ const ZoneCmpNgDef = ngx.ComponentDef<ZoneCmp>(
   template: _ZoneCmpView.new,
   id: 'c2399044717',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ZoneCmp$debugInfo : null,
 );
@@ -3236,6 +3283,7 @@ const WithDirs2NgDef = ngx.ComponentDef<WithDirs2>(
   template: _WithDirs2View.new,
   id: 'c74995834',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirs2$debugInfo : null,
 );
@@ -3265,6 +3313,7 @@ const WithDirsNgDef = ngx.ComponentDef<WithDirs>(
   template: _WithDirsView.new,
   id: 'c158670419',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirs$debugInfo : null,
 );
@@ -3313,6 +3362,7 @@ const WithDirsRootNgDef = ngx.ComponentDef<WithDirsRoot>(
   template: _WithDirsRootView.new,
   id: 'c4274668259',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithDirsRoot$debugInfo : null,
 );
@@ -3343,6 +3393,7 @@ const WithHostDirsNgDef = ngx.ComponentDef<WithHostDirs>(
   id: 'c158670419',
   encapsulation: ngx.ViewEncapsulation.none,
   hostDirectives: [ngx.HostDirectiveDef(DirANgDef), ngx.HostDirectiveDef(DirBNgDef)],
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithHostDirs$debugInfo : null,
 );
@@ -3388,6 +3439,7 @@ const WithHostDirsRootNgDef = ngx.ComponentDef<WithHostDirsRoot>(
   template: _WithHostDirsRootView.new,
   id: 'c735787638',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _WithHostDirsRoot$debugInfo : null,
 );
@@ -3448,6 +3500,7 @@ const InjCmp2NgDef = ngx.ComponentDef<InjCmp2>(
   template: _InjCmp2View.new,
   id: 'c4050076018',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjCmp2$debugInfo : null,
 );
@@ -3482,6 +3535,7 @@ const InjCmpNgDef = ngx.ComponentDef<InjCmp>(
   template: _InjCmpView.new,
   id: 'c4057835377',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   providers: _InjCmp$providers,
   viewProviders: _InjCmp$viewProviders,
   ngxInit: ngxInit,
@@ -3526,6 +3580,7 @@ const InjRootNgDef = ngx.ComponentDef<InjRoot>(
   template: _InjRootView.new,
   id: 'c735787638',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _InjRoot$debugInfo : null,
 );
@@ -3559,6 +3614,7 @@ const HostBound2NgDef = ngx.ComponentDef<HostBound2>(
   inputs: {'state': 'state'},
   setInput: _HostBound2$setInput,
   readInput: _HostBound2$readInput,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _HostBound2$debugInfo : null,
 );
@@ -4185,6 +4241,7 @@ const I18nSlot2NgDef = ngx.ComponentDef<I18nSlot2>(
   id: 'c1794857441',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18nSlot2$debugInfo : null,
 );
@@ -4216,6 +4273,7 @@ const I18nSlotNgDef = ngx.ComponentDef<I18nSlot>(
   id: 'c1145545201',
   ngContentSelectors: ['*'],
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _I18nSlot$debugInfo : null,
 );
@@ -4368,6 +4426,7 @@ const Block2NgDef = ngx.ComponentDef<Block2>(
   template: _Block2View.new,
   id: 'c2398982398',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Block2$debugInfo : null,
 );
@@ -4424,6 +4483,7 @@ const BlockNgDef = ngx.ComponentDef<Block>(
   template: _BlockView.new,
   id: 'c2748565776',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Block$debugInfo : null,
 );
@@ -4464,6 +4524,7 @@ const BlockRootNgDef = ngx.ComponentDef<BlockRoot>(
   template: _BlockRootView.new,
   id: 'c735787638',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _BlockRoot$debugInfo : null,
 );
@@ -4511,6 +4572,7 @@ const Failing2NgDef = ngx.ComponentDef<Failing2>(
   template: _Failing2View.new,
   id: 'c450174029',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Failing2$debugInfo : null,
 );
@@ -4541,6 +4603,7 @@ const FailingNgDef = ngx.ComponentDef<Failing>(
   template: _FailingView.new,
   id: 'c938821047',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Failing$debugInfo : null,
 );
@@ -4581,6 +4644,7 @@ const FailingRootNgDef = ngx.ComponentDef<FailingRoot>(
   template: _FailingRootView.new,
   id: 'c735787638',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _FailingRoot$debugInfo : null,
 );

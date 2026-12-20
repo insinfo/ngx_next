@@ -178,7 +178,7 @@ const DynamicRequiredComponentNgDef = ngx.ComponentDef<DynamicRequiredComponent>
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DynamicRequiredComponent$debugInfo : null,
 );
-const _DynamicRequiredComponent$debugInfo = ngx.ClassDebugInfo(className: 'DynamicRequiredComponent', filePath: 'test/compat/forms/validator_directives_test.dart', lineNumber: 128, properties: _DynamicRequiredComponent$debugProps);
+const _DynamicRequiredComponent$debugInfo = ngx.ClassDebugInfo(className: 'DynamicRequiredComponent', filePath: 'test/compat/forms/validator_directives_test.dart', lineNumber: 129, properties: _DynamicRequiredComponent$debugProps);
 List<ngx.DebugProperty> _DynamicRequiredComponent$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as DynamicRequiredComponent).value, write: (o, v) { (o as DynamicRequiredComponent).value = ngx.typedValue(v); }),
@@ -341,7 +341,7 @@ const DynamicPatternComponentNgDef = ngx.ComponentDef<DynamicPatternComponent>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _DynamicPatternComponent$debugInfo : null,
 );
-const _DynamicPatternComponent$debugInfo = ngx.ClassDebugInfo(className: 'DynamicPatternComponent', filePath: 'test/compat/forms/validator_directives_test.dart', lineNumber: 153, properties: _DynamicPatternComponent$debugProps);
+const _DynamicPatternComponent$debugInfo = ngx.ClassDebugInfo(className: 'DynamicPatternComponent', filePath: 'test/compat/forms/validator_directives_test.dart', lineNumber: 154, properties: _DynamicPatternComponent$debugProps);
 List<ngx.DebugProperty> _DynamicPatternComponent$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as DynamicPatternComponent).value, write: (o, v) { (o as DynamicPatternComponent).value = ngx.typedValue(v); }),

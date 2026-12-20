@@ -119,6 +119,7 @@ void main() {
   imports: [
     formDirectives,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <div ngForm>
       <input [(ngModel)]="loginValue" #login="ngForm" required />
@@ -138,6 +139,7 @@ class NgModelTest {
     CustomEditorWithNgModelSupport,
     NgModel,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <custom-editor-with-ng-model [(ngModel)]="value">
     </custom-editor-with-ng-model>
@@ -153,6 +155,7 @@ class NgModelWithCheckBindingTest {
     CustomEditorWithNgModelSupport,
     NgModel,
   ],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <custom-editor-with-ng-model
         #editor
@@ -210,6 +213,7 @@ abstract class CustomEditor implements ControlValueAccessor<String> {
 
 @Component(
   selector: 'custom-editor-with-ng-model',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '',
 )
 class CustomEditorWithNgModelSupport extends CustomEditor {
@@ -219,6 +223,7 @@ class CustomEditorWithNgModelSupport extends CustomEditor {
 @Component(
   selector: 'test',
   imports: [CustomEditorDirective, NgModel],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <div customEditor [(ngModel)]="value"></div>
   ''',
@@ -230,6 +235,7 @@ class NgModelWithCheckBindingDirectiveTest {
 @Component(
   selector: 'test',
   imports: [CustomEditorDirective, NgModel],
+  changeDetection: ChangeDetectionStrategy.eager,
   template: '''
     <div customEditor [(ngModel)]="value" [ngDisabled]="isDisabled"></div>
   ''',

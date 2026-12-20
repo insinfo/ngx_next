@@ -36,7 +36,7 @@ const SlotShadowNgDef = ngx.ComponentDef<SlotShadow>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _SlotShadow$debugInfo : null,
 );
-const _SlotShadow$debugInfo = ngx.ClassDebugInfo(className: 'SlotShadow', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 9, properties: _SlotShadow$debugProps);
+const _SlotShadow$debugInfo = ngx.ClassDebugInfo(className: 'SlotShadow', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 10, properties: _SlotShadow$debugProps);
 List<ngx.DebugProperty> _SlotShadow$debugProps() {
   return [
   ];
@@ -69,7 +69,7 @@ const MixedShadowNgDef = ngx.ComponentDef<MixedShadow>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _MixedShadow$debugInfo : null,
 );
-const _MixedShadow$debugInfo = ngx.ClassDebugInfo(className: 'MixedShadow', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 17, properties: _MixedShadow$debugProps);
+const _MixedShadow$debugInfo = ngx.ClassDebugInfo(className: 'MixedShadow', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 19, properties: _MixedShadow$debugProps);
 List<ngx.DebugProperty> _MixedShadow$debugProps() {
   return [
   ];
@@ -100,7 +100,7 @@ const NoSlotNgDef = ngx.ComponentDef<NoSlot>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NoSlot$debugInfo : null,
 );
-const _NoSlot$debugInfo = ngx.ClassDebugInfo(className: 'NoSlot', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 21, properties: _NoSlot$debugProps);
+const _NoSlot$debugInfo = ngx.ClassDebugInfo(className: 'NoSlot', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 23, properties: _NoSlot$debugProps);
 List<ngx.DebugProperty> _NoSlot$debugProps() {
   return [
   ];
@@ -137,7 +137,7 @@ const ShadowRelayNgDef = ngx.ComponentDef<ShadowRelay>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShadowRelay$debugInfo : null,
 );
-const _ShadowRelay$debugInfo = ngx.ClassDebugInfo(className: 'ShadowRelay', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 32, properties: _ShadowRelay$debugProps);
+const _ShadowRelay$debugInfo = ngx.ClassDebugInfo(className: 'ShadowRelay', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 35, properties: _ShadowRelay$debugProps);
 List<ngx.DebugProperty> _ShadowRelay$debugProps() {
   return [
   ];
@@ -233,7 +233,7 @@ const ShadowDynamicHostNgDef = ngx.ComponentDef<ShadowDynamicHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShadowDynamicHost$debugInfo : null,
 );
-const _ShadowDynamicHost$debugInfo = ngx.ClassDebugInfo(className: 'ShadowDynamicHost', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 43, properties: _ShadowDynamicHost$debugProps);
+const _ShadowDynamicHost$debugInfo = ngx.ClassDebugInfo(className: 'ShadowDynamicHost', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 47, properties: _ShadowDynamicHost$debugProps);
 List<ngx.DebugProperty> _ShadowDynamicHost$debugProps() {
   return [
     ngx.DebugProperty('show', (o) => (o as ShadowDynamicHost).show, write: (o, v) { (o as ShadowDynamicHost).show = ngx.typedValue(v); }),
@@ -287,7 +287,7 @@ const ShadowHostNgDef = ngx.ComponentDef<ShadowHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ShadowHost$debugInfo : null,
 );
-const _ShadowHost$debugInfo = ngx.ClassDebugInfo(className: 'ShadowHost', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 54, properties: _ShadowHost$debugProps);
+const _ShadowHost$debugInfo = ngx.ClassDebugInfo(className: 'ShadowHost', filePath: 'test/core/shadow_dom/components.dart', lineNumber: 59, properties: _ShadowHost$debugProps);
 List<ngx.DebugProperty> _ShadowHost$debugProps() {
   return [
   ];

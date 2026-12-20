@@ -18,6 +18,7 @@ import 'paths.dart';
 
 const String migrateUsage = '''
 Usage: ngx migrate --from=ngdart [options]
+       ngx migrate change-detection-eager [options]   (ngx migrate change-detection-eager --help)
 
 Moves a package from AngularDart (ngdart, ngrouter, ngforms, ngtest, or the
 ngx_dart, ngx_router, ngx_forms, ngx_test forks) to ngx_next's AngularDart
@@ -590,6 +591,7 @@ List<String> _dependencyNames(String content, String section) {
 
 /// The `ngx migrate` command.
 Future<int> runMigrate(List<String> args) async {
+  if (args.isNotEmpty && args.first == 'change-detection-eager') return _runChangeDetectionEager(args.sublist(1));
   String? from;
   var root = '.';
   var dryRun = false;
@@ -699,4 +701,210 @@ Future<String?> _runningPackageRoot() async {
   final lib = await Isolate.resolvePackageUri(Uri.parse('package:ngx_next/core.dart'));
   if (lib == null || lib.scheme != 'file') return null;
   return File.fromUri(lib).parent.parent.path;
+}
+
+// ---------------------------------------------------------------------------
+// ngx migrate change-detection-eager
+// ---------------------------------------------------------------------------
+
+/// The usage of `ngx migrate change-detection-eager`.
+const String changeDetectionEagerUsage = '''
+Usage: ngx migrate change-detection-eager [options]
+
+Keeps the change detection of the components of a package as it was before
+OnPush became the default (Angular 22's change-detection-eager migration):
+adds `changeDetection: ChangeDetectionStrategy.eager` to every ngx_next
+@Component without a `changeDetection`, and imports ChangeDetectionStrategy
+where the import of package:ngx_next/core.dart has a `show` list. Components
+of the AngularDart dialect are left alone: they are checked always, as in
+ngdart. Running it again changes nothing.
+
+Options:
+  --root <dir>   Package root (default: current directory).
+  --dry-run      Print the changes without writing them.
+''';
+
+/// The libraries of ngx_next that export both `Component` and
+/// `ChangeDetectionStrategy`.
+const Set<String> _componentLibraries = {'package:ngx_next/core.dart'};
+
+/// Plans Angular 22's change-detection-eager migration
+/// (packages/core/schematics/migrations/change-detection-eager) for the Dart
+/// files of the package at [root].
+MigrationPlan planChangeDetectionEager(Directory root) {
+  final plan = MigrationPlan();
+  root = _normalized(root);
+  final rootPath = root.path;
+  String relative(String path) => toPosixPath(path.substring(rootPath.length + 1));
+  final packageName = _packageName(File('$rootPath/pubspec.yaml'));
+
+  final sources = <String, String>{};
+  final infos = <String, DartLibraryInfo>{};
+  for (final file in _dartFiles(root, isRoot: true)) {
+    final path = relative(file.path);
+    if (path.endsWith('.ngx.dart') || path.endsWith('.template.dart')) continue;
+    final source = file.readAsStringSync();
+    try {
+      infos[path] = scanDartLibrary(source, uri: path);
+      sources[path] = source;
+    } on Object catch (e) {
+      plan.issues.add(MigrationIssue(path, null, 'not scanned: $e'));
+    }
+  }
+
+  // The library a part belongs to: its imports are those of the library.
+  String? ownerOf(String path) {
+    final partOf = infos[path]!.partOf;
+    if (partOf == null) return path;
+    if (partOf.isNameReference) {
+      for (final e in infos.entries) {
+        if (e.value.partOf == null && e.value.libraryName == partOf.uri) return e.key;
+      }
+      return null;
+    }
+    final uri = Uri.parse(partOf.uri);
+    if (uri.scheme == 'package') {
+      final segments = uri.pathSegments;
+      if (segments.isEmpty || segments.first != packageName) return null;
+      return ['lib', ...segments.skip(1)].join('/');
+    }
+    return Uri.parse(path).resolveUri(uri).path;
+  }
+
+  final edits = <String, Map<int, (int, String)>>{};
+  final changes = <String, List<String>>{};
+  void edit(String path, int start, int end, String text) => (edits[path] ??= {})[start] = (end, text);
+
+  for (final path in infos.keys.toList()..sort()) {
+    var info = infos[path]!;
+    if (!info.classes.any((c) => c.annotations.any((a) => a.name == 'Component'))) continue;
+    final owner = ownerOf(path);
+    final ownerInfo = owner == null ? null : infos[owner];
+    if (owner == null || ownerInfo == null) {
+      plan.issues.add(MigrationIssue(path, null, 'the library of this part was not found: migrate it by hand'));
+      continue;
+    }
+    if (owner != path) {
+      // The prefixes of a part are those of its library.
+      info = scanDartLibrary(sources[path]!, uri: path, importPrefixes: {
+        for (final d in ownerInfo.imports)
+          if (d.prefix != null) d.prefix!,
+      });
+    }
+    final source = sources[path]!;
+    final declaresStrategy = [owner, path].any((p) => infos[p]!.classes.any((c) => c.name == 'ChangeDetectionStrategy'));
+    for (final c in info.classes) {
+      for (final a in c.annotations) {
+        if (a.name != 'Component' || a.constructorName != null) continue;
+        final import = _componentImport(ownerInfo, a.prefix);
+        final args = a.arguments;
+        if (import == null || args == null || args.named.containsKey('changeDetection')) continue;
+        final line = _lineOf(source, a.offset);
+        if (import.hide.contains('ChangeDetectionStrategy') || (import.prefix == null && declaresStrategy)) {
+          plan.issues.add(MigrationIssue(path, line,
+              'ChangeDetectionStrategy of package:ngx_next/core.dart is not visible here: add '
+              '`changeDetection: ChangeDetectionStrategy.eager` to ${c.name} by hand'));
+          continue;
+        }
+        final strategy = '${import.prefix == null ? '' : '${import.prefix}.'}ChangeDetectionStrategy.eager';
+        if (import.show.isNotEmpty && !import.show.contains('ChangeDetectionStrategy')) {
+          final (at, added) = _showInsertion(sources[owner]!, import);
+          edit(owner, at, at, added);
+          (changes[owner] ??= []).add('import ChangeDetectionStrategy from package:ngx_next/core.dart');
+        }
+        final (start, end, text) = _changeDetectionInsertion(source, args, strategy);
+        edit(path, start, end, text);
+        (changes[path] ??= []).add('${c.name}: changeDetection: $strategy (line $line)');
+      }
+    }
+  }
+
+  for (final path in edits.keys.toList()..sort()) {
+    final source = sources[path]!;
+    final b = StringBuffer();
+    var last = 0;
+    for (final start in edits[path]!.keys.toList()..sort()) {
+      final (end, text) = edits[path]![start]!;
+      b
+        ..write(source.substring(last, start))
+        ..write(text);
+      last = end;
+    }
+    b.write(source.substring(last));
+    plan.files.add(FileChange(path, b.toString(), [...{...?changes[path]}]));
+  }
+  if (plan.hasChanges) {
+    plan.notes.add('dart run ngx_next:ngx build   # regenerates the .ngx.dart files');
+  }
+  return plan;
+}
+
+/// The import of [library] that gives it `Component` of ngx_next, as
+/// `@prefix.Component` (or `@Component` for a null [prefix]) names it.
+DartDirective? _componentImport(DartLibraryInfo library, String? prefix) {
+  for (final d in library.imports) {
+    if (d.prefix != prefix || !_componentLibraries.contains(d.uri)) continue;
+    if (d.hide.contains('Component') || (d.show.isNotEmpty && !d.show.contains('Component'))) continue;
+    return d;
+  }
+  return null;
+}
+
+/// Where `, ChangeDetectionStrategy` goes in the `show` list of [import].
+(int, String) _showInsertion(String source, DartDirective import) {
+  final text = source.substring(import.offset, import.end);
+  final show = RegExp(r'\bshow\b').firstMatch(text)!;
+  final hide = RegExp(r'\bhide\b').firstMatch(text.substring(show.end));
+  final listEnd = show.end + (hide?.start ?? text.length - show.end);
+  final last = import.show.last;
+  final name = RegExp('\\b${RegExp.escape(last)}\\b').allMatches(text.substring(0, listEnd)).last;
+  return (import.offset + name.end, ', ChangeDetectionStrategy');
+}
+
+/// The insertion of `changeDetection: [strategy]` in the arguments [args] of
+/// a component: before its last named argument, as Angular inserts it before
+/// the last property, on a line of its own when that argument starts one.
+(int, int, String) _changeDetectionInsertion(String source, DartArguments args, String strategy) {
+  final property = 'changeDetection: $strategy';
+  if (args.named.isEmpty) {
+    if (args.positional.isEmpty) return (args.offset + 1, args.offset + 1, property);
+    final last = args.positional.map((e) => e.end).reduce((a, b) => a > b ? a : b);
+    return (last, last, ', $property');
+  }
+  final last = args.named.entries.reduce((a, b) => a.value.offset > b.value.offset ? a : b);
+  final at = source.lastIndexOf(RegExp('\\b${RegExp.escape(last.key)}\\s*:'), last.value.offset);
+  final lineStart = source.lastIndexOf('\n', at - 1) + 1;
+  final before = source.substring(lineStart, at);
+  if (before.trim().isEmpty) return (at, at, '$property,\n$before');
+  return (at, at, '$property, ');
+}
+
+Future<int> _runChangeDetectionEager(List<String> args) async {
+  var root = '.';
+  var dryRun = false;
+  for (var i = 0; i < args.length; i++) {
+    final a = args[i];
+    if (a == '-h' || a == '--help') {
+      stdout.write(changeDetectionEagerUsage);
+      return 0;
+    } else if (a == '--dry-run') {
+      dryRun = true;
+    } else if (a == '--root' && i + 1 < args.length) {
+      root = args[++i];
+    } else if (a.startsWith('--root=')) {
+      root = a.substring('--root='.length);
+    } else {
+      stderr.write('Unexpected argument "$a".\n\n$changeDetectionEagerUsage');
+      return 64;
+    }
+  }
+  final dir = Directory(root);
+  if (!dir.existsSync()) {
+    stderr.writeln('ngx migrate: ${dir.path} does not exist.');
+    return 64;
+  }
+  final plan = planChangeDetectionEager(dir);
+  if (!dryRun) applyMigration(dir, plan);
+  stdout.write(plan.summary(dryRun: dryRun));
+  return 0;
 }

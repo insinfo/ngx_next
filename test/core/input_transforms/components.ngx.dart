@@ -51,6 +51,7 @@ const ChildCmpNgDef = ngx.ComponentDef<ChildCmp>(
   setInput: _ChildCmp$setInput,
   readInput: _ChildCmp$readInput,
   inputTransforms: {'count': _ChildCmp$transform$count},
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _ChildCmp$debugInfo : null,
 );
@@ -184,6 +185,7 @@ const AppCmpNgDef = ngx.ComponentDef<AppCmp>(
   template: _AppCmpView.new,
   id: 'c1332100768',
   encapsulation: ngx.ViewEncapsulation.none,
+  onPush: true,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _AppCmp$debugInfo : null,
 );

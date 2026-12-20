@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 
 import 'projection_test.ngx.dart';
 
-@Component(selector: 'lazy-block', template: '<div class="body">@if (open) {<ng-content></ng-content>}</div>')
+@Component(selector: 'lazy-block', changeDetection: ChangeDetectionStrategy.eager, template: '<div class="body">@if (open) {<ng-content></ng-content>}</div>')
 class LazyBlock {
   bool open = false;
 }
@@ -20,6 +20,7 @@ class LazyBlock {
 @Component(
   selector: 'lazy-template',
   template: '<div class="body"><span><ng-template [ngIf]="open"><ng-content></ng-content></ng-template></span></div>',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [NgIf],
 )
 class LazyTemplate {
@@ -32,6 +33,7 @@ class LazyTemplate {
     <lazy-block #block><b *ngIf="show">a</b>@if (show) {<u>b</u>}<i>c</i></lazy-block>
     <lazy-template #tpl><b *ngIf="show">a</b>@if (show) {<u>b</u>}<i>c</i></lazy-template>
   ''',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [NgIf, LazyBlock, LazyTemplate],
 )
 class LazyUser {
@@ -44,6 +46,7 @@ class LazyUser {
 
 @Component(
   selector: 'not-span',
+  changeDetection: ChangeDetectionStrategy.eager,
   template: 'a[<ng-content select=":not(span)"></ng-content>]b[<ng-content select="span"></ng-content>]',
 )
 class NotSpan {}
@@ -52,6 +55,7 @@ class NotSpan {}
   selector: 'not-span-user',
   template: '<not-span>text <span>span</span>{{ bound }}@if (show) {<i>1</i>2}<b>b</b></not-span>'
       '<not-span i18n>text <span>span</span>{{ bound }}{n, plural, other {icu}}<b>b</b></not-span>',
+  changeDetection: ChangeDetectionStrategy.eager,
   imports: [NotSpan],
 )
 class NotSpanUser {
