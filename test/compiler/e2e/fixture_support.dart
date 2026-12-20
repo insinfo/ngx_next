@@ -36,3 +36,17 @@ Directory setUpPackage(Map<String, String> files) {
     ..writeAsStringSync(jsonEncode({'configVersion': 2, 'packages': packages}));
   return tmp;
 }
+
+/// Deletes [directory], which processes that were told to stop may still use:
+/// Windows refuses until the last one is gone.
+Future<void> deleteUsedDirectory(Directory directory) async {
+  final elapsed = Stopwatch()..start();
+  while (true) {
+    try {
+      return directory.deleteSync(recursive: true);
+    } on FileSystemException {
+      if (!Platform.isWindows || elapsed.elapsed > const Duration(seconds: 20)) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+}

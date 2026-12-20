@@ -23,7 +23,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('ngx_localize_');
     root = normalizePath(dir.path);
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteUsedDirectory(dir));
 
   void write(String path, String text) => File(joinPath(root, path))
     ..parent.createSync(recursive: true)
@@ -258,7 +258,7 @@ Future<void> main() async {
         'run', 'bin/ngx.dart', 'serve', '--root', root, '--port', '0', '--host', '127.0.0.1', //
         '--ssr', 'bin/server.dart', '-Dname=defined',
       ]);
-      addTearDown(() => killProcessTree(process));
+      addTearDown(() => stopProcess(process));
       final output = StringBuffer();
       process.stderr.transform(utf8.decoder).listen(output.write);
       process.stdout.transform(utf8.decoder).listen(output.write);

@@ -10,6 +10,7 @@ import 'package:ngx_next/src/language_server/json_rpc.dart';
 import 'package:ngx_next/src/language_server/uri.dart';
 import 'package:test/test.dart';
 
+import '../compiler/e2e/fixture_support.dart';
 import 'support/lsp_test_client.dart';
 
 /// `dart test` runs from the package root.
@@ -31,13 +32,13 @@ void main() {
         await Process.run(Platform.resolvedExecutable, ['compile', 'kernel', fakeServerSource, '-o', fakeServer]);
     if (compile.exitCode != 0) fail('dart compile kernel failed:\n${compile.stdout}\n${compile.stderr}');
   });
-  tearDownAll(() => snapshotDir.deleteSync(recursive: true));
+  tearDownAll(() => deleteUsedDirectory(snapshotDir));
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('ngx_ls_process_'));
 
   tearDown(() async {
     await client.close();
-    tmp.deleteSync(recursive: true);
+    await deleteUsedDirectory(tmp);
   });
 
   test('serves over stdio; print() output goes to stderr; clean shutdown exits 0', () async {

@@ -60,7 +60,7 @@ void main() {
   setUp(() => dir = setUpPackage(_files));
   tearDown(() async {
     await client.close();
-    dir.deleteSync(recursive: true);
+    await deleteUsedDirectory(dir);
   });
 
   String text(String name) => _files[name]!;
