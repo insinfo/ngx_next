@@ -3,6 +3,7 @@
 // ɵɵstyleMap, ɵɵclassProp, ɵɵstyleProp with Angular's precedence),
 // two-way bindings (ɵɵtwoWayProperty / ɵɵtwoWayBindingSet) and template
 // context reads.
+import '../authoring.dart' show OutputRef;
 import '../di/injector.dart';
 import '../render/renderer.dart';
 import '../sanitization/bypass.dart' show unwrapSafeValue;
@@ -253,6 +254,28 @@ T twoWayLocal<T>(WritableSignal<T> target) => target();
 void preventDefaultIfFalse(DomEvent event, dynamic Function() handler) {
   final Object? result = handler();
   if (identical(result, false)) event.preventDefault();
+}
+
+/// Listens to an output whose declaration does not tell whether it is an
+/// [OutputRef] or a [Stream]: Dart chooses the extension, so that the handler
+/// gets the type of the event (see [View.listenOutput]).
+extension ListenOutputRef<E> on OutputRef<E> {
+  void ngxListen(View view, Object element, String outputName, void Function(E event) handler) =>
+      view.listenOutput<E>(this, element, outputName, handler);
+
+  /// See [View.listenAsOutput].
+  void ngxListenAs(View view, Object element, String eventName, dynamic Function(E event) handler) =>
+      view.listenAsOutput<E>(this, element, eventName, handler);
+}
+
+/// See [ListenOutputRef].
+extension ListenOutputStream<E> on Stream<E> {
+  void ngxListen(View view, Object element, String outputName, void Function(E event) handler) =>
+      view.addCleanup(listen(view.outputListener<E>(element, outputName, handler)).cancel);
+
+  /// See [View.listenAsStream].
+  void ngxListenAs(View view, Object element, String eventName, dynamic Function(E event) handler) =>
+      view.listenAsStream<E>(this, element, eventName, handler);
 }
 
 // ---------------------------------------------------------------------------

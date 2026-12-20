@@ -2645,6 +2645,9 @@ class _View {
       final sub = next('sub');
       return 'final $sub = $source.listen($listener); addCleanup(() { $sub.cancel(); });';
     }
+    if (o.kind == OutputKind.unknown) {
+      return '$source.ngxListen(this, $native, ${dartString(o.bindingPropertyName)}, $handler);';
+    }
     return 'addCleanup($source.subscribe($listener).unsubscribe);';
   }
 
@@ -3163,6 +3166,8 @@ class _View {
             create.line(
                 'final $sub = $source.listen(outputListener($native, ${dartString(ev.name)}, (\$event) {$body}));');
             create.line('addCleanup(() { $sub.cancel(); });');
+          } else if (output.kind == OutputKind.unknown) {
+            create.line('$source.ngxListen(this, $native, ${dartString(ev.name)}, (\$event) {$body});');
           } else {
             create.line('listenOutput($source, $native, ${dartString(ev.name)}, (\$event) {$body});');
           }
@@ -3197,6 +3202,10 @@ class _View {
     }
     final output = consumer.meta.outputByBinding(ev.name)!;
     final source = '${host.instanceOf(consumer)}.${output.classPropertyName}';
+    if (output.kind == OutputKind.unknown) {
+      create.line('$source.ngxListenAs(this, $native, ${dartString(ev.name)}, $handler);');
+      return;
+    }
     final method = output.kind == OutputKind.stream ? 'listenAsStream' : 'listenAsOutput';
     create.line('$method($source, $native, ${dartString(ev.name)}, $handler);');
   }

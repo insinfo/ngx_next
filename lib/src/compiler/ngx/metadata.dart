@@ -7,6 +7,7 @@ import '../dart_scanner/dart_scanner.dart';
 import '../directive_matching.dart';
 import 'compat_dialect.dart';
 import 'initializer_checks.dart';
+import 'member_types.dart';
 import 'program.dart';
 
 /// A diagnostic attached to a source location.
@@ -178,7 +179,14 @@ class InputMeta {
   String get transformConstant => 'NgTransform\$$classPropertyName';
 }
 
-enum OutputKind { emitterRef, model, stream }
+enum OutputKind {
+  emitterRef,
+  model,
+  stream,
+
+  /// An `OutputRef` or a `Stream`: the declaration does not tell.
+  unknown,
+}
 
 class OutputMeta {
   OutputMeta({required this.classPropertyName, required this.bindingPropertyName, required this.kind, this.eventType});
@@ -1440,7 +1448,10 @@ class MetadataExtractor {
       final (prop, alias) = _splitBinding(s);
       m.outputs
         ..removeWhere((o) => o.classPropertyName == prop)
-        ..add(OutputMeta(classPropertyName: prop, bindingPropertyName: alias, kind: OutputKind.emitterRef));
+        ..add(OutputMeta(
+            classPropertyName: prop,
+            bindingPropertyName: alias,
+            kind: _outputKind(MemberTypes(program).memberOf(m.sourceUnit, m.classInfo, prop)?.type?.text)));
     }
     final host = args?.named['host'];
     if (host is MapLiteral) {
@@ -1832,13 +1843,11 @@ class MetadataExtractor {
             ? name
             : _string(lib, pos.first, meta, "@Output's alias must be a string") ?? name;
         final outputType = type ?? initializerType;
-        final outputClass = outputType == null ? '' : splitTypeName(outputType).$2;
-        final isStream = outputClass.startsWith('Stream') || outputClass.startsWith('EventEmitter');
         m.outputs.removeWhere((o) => o.classPropertyName == name);
         m.outputs.add(OutputMeta(
             classPropertyName: name,
             bindingPropertyName: alias,
-            kind: isStream ? OutputKind.stream : OutputKind.emitterRef,
+            kind: _outputKind(outputType),
             eventType: _typeArgs(outputType?.contains('<') == true
                     ? outputType!.substring(outputType.indexOf('<'))
                     : null)
@@ -1900,6 +1909,12 @@ class MetadataExtractor {
       }
     }
   }
+
+  static OutputKind _outputKind(String? type) => switch (type == null ? null : splitTypeName(type).$2) {
+        'Stream' || 'EventEmitter' => OutputKind.stream,
+        'OutputRef' || 'OutputEmitterRef' || 'ModelSignal' => OutputKind.emitterRef,
+        _ => OutputKind.unknown,
+      };
 
   PipeMeta _pipe(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta) {
     final pos = a.arguments?.positional ?? const <ConstExpr>[];
