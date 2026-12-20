@@ -351,7 +351,12 @@ abstract class DomRendererFactory {
 
   Renderer _createShadowRenderer(Object element, RendererType type, {required bool isolated}) {
     final dom = this.dom;
-    final shadowRoot = dom.attachShadow(element);
+    var shadowRoot = _replacedShadowRoot;
+    if (shadowRoot == null) {
+      shadowRoot = dom.attachShadow(element);
+    } else {
+      _replacedShadowRoot = null;
+    }
     // The shadow root also gets the styles of the other components of the
     // application, unless isolated.
     final stylesHost = isolated ? null : sharedStylesHost;
@@ -378,6 +383,17 @@ abstract class DomRendererFactory {
       }
     }
     return createShadowRenderer(element, shadowRoot, stylesHost);
+  }
+
+  /// The emptied shadow root of the component being replaced.
+  Object? _replacedShadowRoot;
+
+  /// See `Renderer.componentReplaced`.
+  void componentReplaced(Object hostElement, String componentId) {
+    _rendererByCompId.remove(componentId);
+    final shadowRoot = dom.shadowRootOf(hostElement);
+    if (shadowRoot != null) dom.setTextContent(shadowRoot, '');
+    _replacedShadowRoot = shadowRoot;
   }
 
   /// Makes the style host of [hostElement] receive the application's

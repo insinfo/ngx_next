@@ -187,6 +187,10 @@ class AsyncAnimationRendererFactory extends Renderer implements OnDestroy {
   void clearChildren(Object el) => _platformRenderer.clearChildren(el);
   @override
   void addStyleHost(Object hostElement) => _platformRenderer.addStyleHost(hostElement);
+
+  @override
+  void componentReplaced(Object hostElement, String componentId) =>
+      _platformRenderer.componentReplaced(hostElement, componentId);
   @override
   HydrationDom? get hydrationDom => _platformRenderer.hydrationDom;
   @override
@@ -321,6 +325,10 @@ class DynamicDelegationRenderer extends Renderer implements TypedAnimationRender
   StyleDom? get styleDom => _delegate.styleDom;
   @override
   void addStyleHost(Object hostElement) => _delegate.addStyleHost(hostElement);
+
+  @override
+  void componentReplaced(Object hostElement, String componentId) =>
+      _delegate.componentReplaced(hostElement, componentId);
   @override
   HydrationDom? get hydrationDom => _delegate.hydrationDom;
   @override

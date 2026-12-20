@@ -165,6 +165,10 @@ class BaseAnimationRenderer extends Renderer implements TypedAnimationRenderer {
   void addStyleHost(Object hostElement) => delegate.addStyleHost(hostElement);
 
   @override
+  void componentReplaced(Object hostElement, String componentId) =>
+      delegate.componentReplaced(hostElement, componentId);
+
+  @override
   HydrationDom? get hydrationDom => delegate.hydrationDom;
 
   // The hydration runtime is installed on the platform renderer factory,

@@ -34,6 +34,7 @@ presets:
       - test/core/event_dispatch/event_dispatcher_test.dart
       - test/core/event_dispatch/eventcontract_test.dart
       - test/core/event_manager/event_manager_test.dart
+      - test/core/hmr/replace_metadata_browser_test.dart
       - test/core/i18n/icu/icu_test.dart
       - test/core/sanitization/browser_sanitization_test.dart
       - test/core/testability

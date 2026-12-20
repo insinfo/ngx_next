@@ -62,6 +62,10 @@ class DomRenderer extends Renderer {
   void addStyleHost(Object hostElement) => _factory.addStyleHost(hostElement);
 
   @override
+  void componentReplaced(Object hostElement, String componentId) =>
+      _factory.componentReplaced(hostElement, componentId);
+
+  @override
   void attachApplication(Injector injector) => _factory.attach(injector);
 
   @override
@@ -473,6 +477,9 @@ class _BrowserStyleDom implements StyleDom {
 
   @override
   Object attachShadow(Object element) => (element as web.Element).attachShadow(web.ShadowRootInit(mode: 'open'));
+
+  @override
+  Object? shadowRootOf(Object element) => (element as web.Element).shadowRoot;
 
   @override
   String? get baseHref {

@@ -45,7 +45,7 @@ The repository's browser unit tests run separately with
 
 ### Requirements
 
-- **Dart 3.6.2+.**
+- **Dart 3.6.0+.**
 - **Chrome.** The driver is `package:playwright`, a native Dart port of
   Playwright. It drives the installed Chrome over CDP: no Node.js and no
   browser download.

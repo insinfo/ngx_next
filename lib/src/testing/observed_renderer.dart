@@ -147,6 +147,10 @@ class ObservedComponentRenderer extends Renderer {
   void addStyleHost(Object hostElement) => inner.addStyleHost(hostElement);
 
   @override
+  void componentReplaced(Object hostElement, String componentId) =>
+      inner.componentReplaced(hostElement, componentId);
+
+  @override
   void attachApplication(Injector injector) => inner.attachApplication(injector);
 
   @override

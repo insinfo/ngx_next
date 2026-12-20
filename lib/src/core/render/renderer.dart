@@ -151,6 +151,13 @@ abstract class Renderer {
   /// releases the component's styles usage, or the shadow root's styles.
   void destroy() {}
 
+  /// Called before [createRenderer] when the definition of the component
+  /// [componentId] hosted by [hostElement] was replaced, after its renderer
+  /// was destroyed (Angular's `componentReplaced`, hot module replacement):
+  /// forgets what is cached for the component, and empties the shadow root
+  /// of [hostElement], used again by the next renderer.
+  void componentReplaced(Object hostElement, String componentId) {}
+
   /// Makes the style host of [hostElement] receive the component styles of
   /// the application: the document head, or the shadow root [hostElement] is
   /// in. Called for components created outside a template (bootstrapped, or

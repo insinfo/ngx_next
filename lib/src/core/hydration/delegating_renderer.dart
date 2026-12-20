@@ -77,6 +77,10 @@ abstract class DelegatingRenderer extends Renderer {
   void destroy() => delegate.destroy();
   @override
   void addStyleHost(Object hostElement) => delegate.addStyleHost(hostElement);
+
+  @override
+  void componentReplaced(Object hostElement, String componentId) =>
+      delegate.componentReplaced(hostElement, componentId);
   @override
   void attachApplication(Injector injector) => delegate.attachApplication(injector);
   @override

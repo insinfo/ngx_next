@@ -32,6 +32,7 @@ import '../debug/debug_registry.dart' as debug;
 import '../debug/injector_profiler.dart' as di_profiler;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../tracing.dart' show TRACING_SERVICE, TracingService;
+import '../zone/ng_zone.dart' show NgZone;
 import 'change_detection_scheduler.dart';
 import 'control_flow.dart' show TemplateRef, ViewContainerRef, TemplateView;
 import 'host_renderers.dart' show ContainerHostRenderer, ElementStyling, HostRenderer;
@@ -1008,10 +1009,20 @@ abstract class View implements ViewRef, DestroyRef {
   void markForCheck() => markViewDirty(this, NotificationSource.markForCheck);
 
   @override
-  void detach() => _flags &= ~ViewFlags.attached;
+  void detach() {
+    if (ngDevModeEnabled && _replacedViews != null) return _currentView(this)._detach();
+    _detach();
+  }
+
+  void _detach() => _flags &= ~ViewFlags.attached;
 
   @override
   void reattach() {
+    if (ngDevModeEnabled && _replacedViews != null) return _currentView(this)._reattach();
+    _reattach();
+  }
+
+  void _reattach() {
     _flags |= ViewFlags.attached;
     // Port of `updateAncestorTraversalFlagsOnAttach`: a reattached view may
     // have pending work.
@@ -1046,6 +1057,11 @@ abstract class View implements ViewRef, DestroyRef {
   /// `ChangeDetectorRef.detectChanges`), even if it is detached or not dirty.
   @override
   void detectChanges() {
+    if (ngDevModeEnabled && _replacedViews != null) return _currentView(this)._detectChanges();
+    _detectChanges();
+  }
+
+  void _detectChanges() {
     // `refreshView` rather than `dirty`: it is cleared before the refresh.
     _flags |= ViewFlags.refreshView;
     detectChangesInternal(this, ChangeDetectionMode.global);
@@ -1466,6 +1482,7 @@ bool get isRefreshingViews => _isRefreshingViews;
 /// notifies the scheduler. Outside of change detection `RefreshView` is set
 /// too, so a synchronous targeted rerun picks the views up.
 void markViewDirty(View view, NotificationSource source) {
+  if (ngDevModeEnabled && _replacedViews != null) view = _currentView(view);
   final dirtyBitsToUse = _isRefreshingViews ? ViewFlags.dirty : ViewFlags.refreshView | ViewFlags.dirty;
   view.scheduler?.notify(source);
   View? v = view;
@@ -1927,6 +1944,44 @@ class ComponentDef<C> implements RendererType {
   /// inherits after its own (Angular's `ɵɵInheritDefinitionFeature`).
   final ComponentDef<Object?>? animatedSuperclass;
 
+  /// Port of `mergeWithExistingDefinition` (hot module replacement): the
+  /// live instances keep their class, so a [replacement] for another class
+  /// only brings what its view needs.
+  ComponentDef<C> _mergedWith(ComponentDef<Object?> replacement) => replacement is ComponentDef<C>
+      ? replacement
+      : ComponentDef<C>(
+          type: type,
+          selector: selector,
+          factory: factory,
+          template: template,
+          id: replacement.id,
+          inputs: inputs,
+          outputs: outputs,
+          setInput: setInput,
+          hostBindings: hostBindings,
+          inputTransforms: inputTransforms,
+          readInput: readInput,
+          readOutput: readOutput,
+          hostDirectives: hostDirectives,
+          createContentQuery: createContentQuery,
+          refreshContentQuery: refreshContentQuery,
+          ngContentSelectors: replacement.ngContentSelectors,
+          styles: replacement.styles,
+          externalStyles: replacement.externalStyles,
+          encapsulation: replacement.encapsulation,
+          onPush: replacement.onPush,
+          exportAs: exportAs,
+          providers: providers,
+          viewProviders: viewProviders,
+          hostAttrs: hostAttrs,
+          ngxInit: replacement.ngxInit,
+          debugInfo: debugInfo,
+          animations: replacement.animations,
+        );
+
+  /// Creates the view of [ref], whose class may be a subtype of [C].
+  ComponentView<C> _createView(ComponentRef<Object?> ref) => template(ref as ComponentRef<C>);
+
   /// Dev-mode debug metadata (class name, source location, member
   /// accessors for DevTools). Only read by dev-mode code.
   final ClassDebugInfo? debugInfo;
@@ -2099,8 +2154,13 @@ Object? _debugOriginalDef(Object def) {
 List<List<Object>> _debugOverriddenSlots(ComponentDef<Object?> def, List<List<Object>> projectableNodes) {
   final original = _debugOriginalDef(def);
   if (original is! ComponentDef<Object?>) return projectableNodes;
-  final selectors = original.ngContentSelectors;
-  final slots = def.ngContentSelectors;
+  return _redistributedSlots(original.ngContentSelectors, def.ngContentSelectors, projectableNodes);
+}
+
+/// The content distributed into [projectableNodes] with [selectors], for a
+/// template whose slots have the selectors [slots].
+List<List<Object>> _redistributedSlots(
+    List<String> selectors, List<String> slots, List<List<Object>> projectableNodes) {
   List<Object> nodesOf(int slot) {
     final selector = slots[slot];
     if (selector == '*' && slot != slots.lastIndexOf('*')) return const [];
@@ -2560,6 +2620,12 @@ class ComponentRef<C> with PostOrderHooks {
     required void Function(NodeInjector injector)? registerDirectives,
     required ElementStyling? styling,
   }) {
+    final original = def;
+    ComponentDef<Object?>? replacement;
+    if (ngDevModeEnabled && _replacedDefinitions != null) {
+      replacement = _replacedDefinitions![def];
+      if (replacement != null) def = def._mergedWith(replacement);
+    }
     def.ngxInit?.call();
     if (ngDevModeEnabled) checkComponentIdCollision(def);
     for (var i = 0; i + 1 < def.hostAttrs.length; i += 2) {
@@ -2588,7 +2654,12 @@ class ComponentRef<C> with PostOrderHooks {
     injector.componentRef = ref;
     // The view exists before the instance (Ivy creates the component's LView
     // first), so constructors can inject ChangeDetectorRef / DestroyRef.
-    ref.componentView = (template ?? def.template)(ref);
+    if (replacement == null) {
+      ref.componentView = (template ?? def.template)(ref);
+    } else {
+      _declaredSlots[ref] = (original.ngContentSelectors, null);
+      ref.componentView = replacement._createView(ref);
+    }
     createRootView?.call(ref);
     renderer.hydration?.componentCreated(ref);
     // The other directives of the host element can be injected by the
@@ -2605,6 +2676,10 @@ class ComponentRef<C> with PostOrderHooks {
     if (hb != null) {
       ref._hostBindings = View._hostBindings(hb, styling, ref.componentView.renderer)!
         .._create(ref.instance, hostElement, ref.componentView);
+      if (ngDevModeEnabled) {
+        final cleanups = ref.componentView._cleanup?.length ?? 0;
+        if (cleanups > 0) _hostCleanups[ref] = cleanups;
+      }
     }
     if (!deferView) ref.renderView(projectableNodes);
     return ref;
@@ -2650,6 +2725,14 @@ class ComponentRef<C> with PostOrderHooks {
       final nodes = this.projectableNodes;
       if (nodes != null) this.projectableNodes = _debugOverriddenSlots(def, nodes);
     }
+    if (ngDevModeEnabled && _replacedDefinitions != null) {
+      final declared = _declaredSlots[this];
+      final nodes = declared?.$2 ?? this.projectableNodes;
+      if (declared != null && nodes != null) {
+        _declaredSlots[this] = (declared.$1, nodes);
+        this.projectableNodes = _redistributedSlots(declared.$1, def.ngContentSelectors, nodes);
+      }
+    }
     // `runInInjectionContext(injector, componentView.create)`, without the
     // tear-off.
     final previous = setCurrentInjector(injector);
@@ -2660,13 +2743,15 @@ class ComponentRef<C> with PostOrderHooks {
     }
   }
 
-  final ComponentDef<C> def;
+  /// The definition of the component. Like [componentRenderer] and
+  /// [componentView], only hot module replacement changes it.
+  ComponentDef<C> def;
 
   /// The renderer of the view hosting the component's element.
   final Renderer renderer;
 
   /// The renderer of the component's view (`renderer.createRenderer`).
-  final Renderer componentRenderer;
+  Renderer componentRenderer;
   final Object hostElement;
   final View? parentView;
   final NodeInjector injector;
@@ -2686,7 +2771,7 @@ class ComponentRef<C> with PostOrderHooks {
   @pragma('dart2js:late:trust')
   late final C instance;
   @pragma('dart2js:late:trust')
-  late final ComponentView<C> componentView;
+  late ComponentView<Object?> componentView;
 
   /// The view to attach to an `ApplicationRef` or to insert in a container
   /// (Angular's `ComponentRef.hostView`): the [rootView] of a component
@@ -2871,18 +2956,59 @@ class ComponentRef<C> with PostOrderHooks {
     }
   }
 
-  void onDestroy(void Function() callback) => componentView.onDestroy(callback);
+  /// Port of `ComponentRef.onDestroy`.
+  void onDestroy(void Function() callback) => hostView.onDestroy(callback);
+
+  /// Port of `recreateLView`: replaces the component's view by one created
+  /// from [replacement].
+  void _recreateView(ComponentDef<Object?> declared, ComponentDef<Object?> replacement) {
+    final previousConsumer = setActiveConsumer(null);
+    try {
+      final old = componentView;
+      _declaredSlots[this] ??= (declared.ngContentSelectors, projectableNodes);
+      // The listeners of the host bindings are kept.
+      final hostCleanups = _hostCleanups[this] ?? 0;
+      final kept = hostCleanups == 0 ? null : old._cleanup!.sublist(0, hostCleanups);
+      if (kept != null) old._cleanup!.removeRange(0, hostCleanups);
+      old.destroyInternal();
+      componentRenderer.destroy();
+      // The nodes of the view; those projected into it belong to the
+      // declaring view, and are inserted again by the new one.
+      renderer.clearChildren(hostElement);
+      renderer.componentReplaced(hostElement, def.id);
+
+      def = def._mergedWith(replacement);
+      def.ngxInit?.call();
+      componentRenderer = renderer.createRenderer(hostElement, def);
+      injector.renderer = componentRenderer;
+      final view = componentView = replacement._createView(this);
+      _replacedViews![old] = view;
+      view
+        ..parentView = old.parentView
+        .._cleanup = kept
+        ..onError = old.onError
+        ..animationData = old.animationData;
+      renderView();
+      view.detectChanges();
+    } finally {
+      setActiveConsumer(previousConsumer);
+    }
+  }
 
   bool _destroyed = false;
 
   @override
   void destroy() {
     if (_destroyed) return;
-    _destroyed = true;
     // Like Angular's RootViewRef.destroy: the root view leaves its
-    // container (or the application) with the component.
+    // container (or the application) with the component. It destroys the
+    // component before running the destroy callbacks.
     final root = rootView;
-    if (root != null && !root.destroyed) root.destroy();
+    if (root != null && !root.destroyed) {
+      root.destroy();
+      if (_destroyed) return;
+    }
+    _destroyed = true;
     componentView.destroyInternal();
     final i = instance;
     if (i is OnDestroy) {
@@ -2898,6 +3024,87 @@ class ComponentRef<C> with PostOrderHooks {
     injector.destroy();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Hot module replacement
+// ---------------------------------------------------------------------------
+
+/// The definitions replaced by [replaceMetadata], in dev mode: the
+/// components created from now on use the replacement.
+Map<ComponentDef<Object?>, ComponentDef<Object?>>? _replacedDefinitions;
+
+/// The views that took the place of those destroyed by [replaceMetadata]:
+/// the `ChangeDetectorRef` a component injected and its host listeners hold
+/// on to the first one.
+Expando<View>? _replacedViews;
+
+View _currentView(View view) {
+  final replaced = _replacedViews!;
+  while (true) {
+    final next = replaced[view];
+    if (next == null) return view;
+    view = next;
+  }
+}
+
+/// The selectors with which the content of a component with a replaced
+/// definition was distributed, and the result.
+final Expando<(List<String>, List<List<Object>>?)> _declaredSlots = Expando('ngx-declared-slots');
+
+/// How many of the first cleanups of a component's view belong to its host
+/// bindings, which outlive the view.
+final Expando<int> _hostCleanups = Expando('ngx-host-cleanups');
+
+/// Forgets the replaced definitions (TestBed).
+void resetReplacedMetadata() {
+  _replacedDefinitions = null;
+  _replacedViews = null;
+}
+
+/// Port of `ɵɵreplaceMetadata` (hot module replacement, dev mode only):
+/// replaces the definition [current] of a component by [replacement] and
+/// recreates the views of its live instances in place. The instances, their
+/// host elements, host bindings and directives, and everything outside of
+/// their views are kept.
+///
+/// [replacement] is usually the definition of the same class after its code
+/// was reloaded.
+///
+/// The content projected into the component is distributed by the templates
+/// using it, compiled with the `<ng-content>` selectors of [current]: those
+/// templates have to be replaced too when the selectors change.
+///
+/// Returns false, having changed nothing, when an instance cannot be
+/// updated in place, because its shadow root cannot be removed from its
+/// host element: the page has to be reloaded. (Angular replaces the host
+/// element, which the view declaring it refers to here.)
+bool replaceMetadata(ComponentDef<Object?> current, ComponentDef<Object?> replacement) {
+  if (!ngDevModeEnabled) return false;
+  final refs = [
+    for (final ref in debug.debugLiveComponents)
+      if (ref.def.type == current.type) ref,
+  ];
+  for (final ref in refs) {
+    if (_usesShadowDom(ref.def) && !_usesShadowDom(replacement)) return false;
+  }
+  (_replacedDefinitions ??= Map.identity())[current] = replacement;
+  _replacedViews ??= Expando('ngx-replaced-views');
+  for (final ref in refs) {
+    // The instances in the view of another one are gone with it.
+    if (ref._destroyed || ref.componentView.destroyed) continue;
+    final zone = ref.injector.get<NgZone?>(NgZone, optional: true);
+    if (zone == null) {
+      ref._recreateView(current, replacement);
+    } else {
+      zone.run(() => ref._recreateView(current, replacement));
+    }
+  }
+  return true;
+}
+
+bool _usesShadowDom(ComponentDef<Object?> def) =>
+    def.encapsulation == ViewEncapsulation.shadowDom ||
+    def.encapsulation == ViewEncapsulation.experimentalIsolatedShadowDom;
 
 // ---------------------------------------------------------------------------
 // Node injector
@@ -2933,10 +3140,13 @@ class NodeInjector extends Injector {
 
   final Injector parent;
   final Object element;
-  final Renderer renderer;
 
-  /// The view declaring the element (provides ChangeDetectorRef/DestroyRef
-  /// for directives; components get their own view).
+  /// The renderer of the component of the element, or else of its view.
+  Renderer renderer;
+
+  /// The view declaring the element (provides the DestroyRef of its
+  /// component and directives, and the ChangeDetectorRef of the latter:
+  /// components get their own view).
   final View? view;
   ComponentRef<Object?>? componentRef;
 
@@ -3241,7 +3451,9 @@ class NodeInjector extends Injector {
         if (v != null) return v is EmbeddedView<View> ? _HostViewRef(_componentViewOf(v), v) : v;
       }
       if (token == DestroyRef) {
-        final v = cmp != null ? cmp.componentView : view;
+        // The view declaring the element, also for a component: its
+        // callbacks run after its `ngOnDestroy`.
+        final v = identical(this, _pipeInjector) ? _pipeView : cmp?.rootView ?? view ?? cmp?.componentView;
         if (v != null) return v;
       }
     }

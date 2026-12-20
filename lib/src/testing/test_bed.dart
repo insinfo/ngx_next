@@ -297,6 +297,7 @@ class TestBedImpl {
         // nodes of destroyed fixtures.
         debugProviderOverrides = null;
         debugDefinitionOverrides = null;
+        resetReplacedMetadata();
         _providers.clear();
         _imports.clear();
         _providerOverrides.clear();

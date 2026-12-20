@@ -176,7 +176,8 @@ void debugRegisterComponent(ComponentRef<Object?> ref) {
     _injectorOfInstance[instance] = ref.injector;
     _tokenOfInstance[instance] = ref.def.type;
   }
-  ref.componentView.onDestroy(() => _liveComponents.remove(ref));
+  // Not its view, which hot module replacement replaces.
+  (ref.rootView ?? ref.parentView ?? ref.componentView).onDestroy(() => _liveComponents.remove(ref));
 }
 
 /// Registers a directive instance created by (or registered in) [injector].

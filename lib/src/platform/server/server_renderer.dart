@@ -84,6 +84,10 @@ class ServerRenderer extends Renderer {
   void addStyleHost(Object hostElement) => _factory.addStyleHost(hostElement);
 
   @override
+  void componentReplaced(Object hostElement, String componentId) =>
+      _factory.componentReplaced(hostElement, componentId);
+
+  @override
   void attachApplication(Injector injector) => _factory.attach(injector);
 
   /// See [DomRendererFactory.listenWithPlugin] (used by the test renderer).
@@ -388,6 +392,9 @@ class _ServerStyleDom implements StyleDom {
 
   @override
   Object attachShadow(Object element) => (element as SElement).attachShadow();
+
+  @override
+  Object? shadowRootOf(Object element) => (element as SElement).shadowRoot;
 
   @override
   String? get baseHref => document.querySelector('base')?.getAttribute('href') ?? '';

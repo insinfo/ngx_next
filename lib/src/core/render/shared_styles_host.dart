@@ -51,6 +51,9 @@ abstract interface class StyleDom {
   /// (`element.attachShadow({mode: 'open'})`) and returns it.
   Object attachShadow(Object element);
 
+  /// The open shadow root of [element], if any.
+  Object? shadowRootOf(Object element);
+
   /// The path of the document's `<base href>` (Angular's
   /// `DomAdapter.getBaseHref`), or null.
   String? get baseHref;
