@@ -59,6 +59,9 @@ import 'dart:async';
 
 import '../event_emitter.dart';
 import '../util/callback_scheduler.dart';
+import 'long_stack_trace.dart';
+
+const bool _production = bool.fromEnvironment('ngx.prod');
 
 /// Zone value marking the Angular zone (Angular's `isAngularZone` property).
 const Object _isAngularZoneKey = _ZoneKey('isAngularZone');
@@ -89,11 +92,12 @@ abstract class NgZone {
   /// zone (and supersedes the event option). [scheduleInRootZone] schedules
   /// that delayed check in the root zone instead of the parent zone.
   ///
-  /// [enableLongStackTrace] is accepted for parity.
-  // TODO(zone): long stack traces (Zone.js `longStackTraceZoneSpec` and the
-  // dev-mode `AsyncStackTaggingZoneSpec`) need a stack-chaining zone; Dart
-  // has none in the SDK (package:stack_trace's `Chain` would be a new
-  // dependency).
+  /// With [enableLongStackTrace], the stack trace an error is reported with
+  /// goes on with those of the tasks that led to it: where the callback that
+  /// threw it was scheduled, where the one that scheduled it was, etc. It
+  /// has a cost for every callback, and has no effect in production.
+  // TODO(zone): the dev-mode `AsyncStackTaggingZoneSpec` (`console.createTask`:
+  // the same for the browser's debugger).
   factory NgZone({
     bool enableLongStackTrace = false,
     bool shouldCoalesceEventChangeDetection = false,
@@ -101,6 +105,7 @@ abstract class NgZone {
     bool scheduleInRootZone = false,
   }) =>
       _AngularZone(
+        longStackTraces: !_production && enableLongStackTrace ? LongStackTraces() : null,
         shouldCoalesceEventChangeDetection: shouldCoalesceEventChangeDetection,
         shouldCoalesceRunChangeDetection: shouldCoalesceRunChangeDetection,
         scheduleInRootZone: scheduleInRootZone,
@@ -299,15 +304,17 @@ const Object _ngZoneKey = _ZoneKey('instance');
 
 final class _AngularZone implements NgZone {
   _AngularZone({
+    required LongStackTraces? longStackTraces,
     required bool shouldCoalesceEventChangeDetection,
     required bool shouldCoalesceRunChangeDetection,
     required this.scheduleInRootZone,
   })  : _outer = Zone.current,
+        _longStackTraces = longStackTraces,
         // With run coalescing all tasks (event tasks included) are
         // coalesced, so the event option is not needed.
         shouldCoalesceEventChangeDetection = !shouldCoalesceRunChangeDetection && shouldCoalesceEventChangeDetection,
         shouldCoalesceRunChangeDetection = shouldCoalesceRunChangeDetection {
-    _inner = _outer.fork(
+    _inner = (_longStackTraces?.fork(_outer) ?? _outer).fork(
       specification: ZoneSpecification(
         run: _onRun,
         runUnary: _onRunUnary,
@@ -323,6 +330,9 @@ final class _AngularZone implements NgZone {
 
   final Zone _outer;
   late final Zone _inner;
+
+  /// Null unless long stack traces are enabled.
+  final LongStackTraces? _longStackTraces;
 
   @override
   final bool shouldCoalesceEventChangeDetection;
@@ -487,14 +497,15 @@ final class _AngularZone implements NgZone {
   }
 
   void _onHandleUncaughtError(Zone self, ZoneDelegate parent, Zone zone, Object error, StackTrace stackTrace) {
+    final trace = _longStackTraces?.longStackTrace(stackTrace) ?? stackTrace;
     final observed = onError.hasListeners || _errorListeners.isNotEmpty;
     runOutsideAngular(() {
       onError.emit(error);
       for (final listener in List<void Function(Object, StackTrace)>.of(_errorListeners)) {
-        listener(error, stackTrace);
+        listener(error, trace);
       }
     });
-    if (!observed) parent.handleUncaughtError(zone, error, stackTrace);
+    if (!observed) parent.handleUncaughtError(zone, error, trace);
   }
 
   // -- Angular's zone logic ----------------------------------------------------

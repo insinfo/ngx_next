@@ -4,8 +4,8 @@
 // `queueMicrotask` is `scheduleMicrotask`, a Zone.js event task is a
 // listener bound with `bindEventListenerToZone` (what the renderer does) and
 // a Zone.js macrotask invoked by hand is a zero-delay `Timer`. Cases that
-// depend on Zone.js internals (long stack traces, fakeAsync, apply args)
-// are not ported; see ng_zone.dart for the semantic differences.
+// depend on Zone.js internals (fakeAsync, apply args) are not ported; the
+// long stack traces are in long_stack_trace_test.dart; see ng_zone.dart for the semantic differences.
 import 'dart:async';
 
 import 'package:ngx_next/src/core/event_emitter.dart';
@@ -53,19 +53,21 @@ R runNgZoneNoLog<R>(R Function() fn) {
 }
 
 void main() {
-  group('NgZone', () {
-    setUp(() {
-      _log = _Log();
-      _errors = [];
-      _zone = NgZone();
-      logOnUnstable();
-      logOnMicrotaskEmpty();
-      logOnStable();
-      logOnError();
-    });
+  for (final longStackTrace in [true, false]) {
+    group('NgZone (${longStackTrace ? 'long' : 'short'} stack trace)', () {
+      setUp(() {
+        _log = _Log();
+        _errors = [];
+        _zone = NgZone(enableLongStackTrace: longStackTrace);
+        logOnUnstable();
+        logOnMicrotaskEmpty();
+        logOnStable();
+        logOnError();
+      });
 
-    commonTests();
-  });
+      commonTests();
+    });
+  }
 
   group('NoopNgZone', () {
     final ngZone = NoopNgZone();
