@@ -14,6 +14,7 @@
 //     },
 //     "optimization": false,
 //     "sourceMap": false,
+//     "serve": {"port": 4200, "proxyConfig": "proxy.conf.json"},
 //     "configurations": {
 //       "production": {"optimization": true, "sourceMap": false},
 //       "development": {"optimization": false, "sourceMap": true}
@@ -29,6 +30,9 @@
 // when the CLI leaves it undefined). Both default to false here (the CLI
 // defaults `optimization` to true), so a build without a configuration
 // produces the stylesheets as compiled.
+//
+// `serve` has options of the CLI's `serve` target: `port`, `host`, `open`,
+// `ssl`, `sslCert`, `sslKey` and `proxyConfig`.
 //
 // Configurations (`ngx build|watch|serve -c <name>[,<name>...]`) override
 // the top-level options they set, in order, like angular.json's target
@@ -62,6 +66,60 @@ StyleOptions loadStyleOptions(String root,
     List<String> configurations = const [],
     bool? optimization,
     bool? sourceMap}) {
+  final options = _loadOptions(root, configurations);
+  if (optimization != null) options['optimization'] = optimization;
+  if (sourceMap != null) options['sourceMap'] = sourceMap;
+  var styles = _styleOptions(options);
+  if (inlineStyleLanguage != null) styles = styles.copyWith(inlineStyleLanguage: _language(inlineStyleLanguage, '--inline-style-language'));
+  if (includePaths != null && includePaths.isNotEmpty) styles = styles.copyWith(includePaths: includePaths);
+  return styles;
+}
+
+/// The `serve` options of `ngx.json`.
+class ServeSettings {
+  const ServeSettings({this.port, this.host, this.open, this.ssl, this.sslCert, this.sslKey, this.proxyConfig});
+
+  final int? port;
+  final String? host;
+  final bool? open;
+  final bool? ssl;
+
+  /// Paths, relative to the package root.
+  final String? sslCert;
+  final String? sslKey;
+  final String? proxyConfig;
+}
+
+/// The `serve` options of the package at [root], with the [configurations]
+/// applied in order: each one overrides the options it sets. Throws a
+/// [FormatException] as [loadStyleOptions] does.
+ServeSettings loadServeSettings(String root, {List<String> configurations = const []}) {
+  final serve = _loadOptions(root, configurations)['serve'] as Map<String, Object?>? ?? const {};
+  _keys(serve, const {'port', 'host', 'open', 'ssl', 'sslCert', 'sslKey', 'proxyConfig'}, 'serve');
+  T? read<T>(String name, String expected) {
+    final value = serve[name];
+    if (value == null || value is T) return value as T?;
+    throw FormatException('$projectConfigFile: "serve.$name" must be $expected.');
+  }
+
+  final port = read<int>('port', 'a port number');
+  if (port != null && (port < 0 || port > 65535)) {
+    throw FormatException('$projectConfigFile: "serve.port" must be a port number.');
+  }
+  return ServeSettings(
+    port: port,
+    host: read<String>('host', 'a string'),
+    open: read<bool>('open', 'a boolean'),
+    ssl: read<bool>('ssl', 'a boolean'),
+    sslCert: read<String>('sslCert', 'a path'),
+    sslKey: read<String>('sslKey', 'a path'),
+    proxyConfig: read<String>('proxyConfig', 'a path'),
+  );
+}
+
+/// The options of the `ngx.json` at [root], if there is one, with the
+/// [configurations] applied.
+Map<String, Object?> _loadOptions(String root, List<String> configurations) {
   final file = File('$root${Platform.pathSeparator}$projectConfigFile');
   var json = <String, Object?>{};
   if (file.existsSync()) {
@@ -88,14 +146,20 @@ StyleOptions loadStyleOptions(String root,
     if (configuration is! Map<String, Object?>) {
       throw FormatException('$projectConfigFile: configuration "$name" must be an object.');
     }
+    final serve = _serve(options);
     options.addAll(configuration);
+    if (_serve(configuration) case final override?) options['serve'] = {...?serve, ...override};
   }
-  if (optimization != null) options['optimization'] = optimization;
-  if (sourceMap != null) options['sourceMap'] = sourceMap;
-  var styles = _styleOptions(options);
-  if (inlineStyleLanguage != null) styles = styles.copyWith(inlineStyleLanguage: _language(inlineStyleLanguage, '--inline-style-language'));
-  if (includePaths != null && includePaths.isNotEmpty) styles = styles.copyWith(includePaths: includePaths);
-  return styles;
+  _serve(options);
+  return options;
+}
+
+Map<String, Object?>? _serve(Map<String, Object?> options) {
+  final serve = options['serve'];
+  if (serve != null && serve is! Map<String, Object?>) {
+    throw const FormatException('$projectConfigFile: "serve" must be an object.');
+  }
+  return serve as Map<String, Object?>?;
 }
 
 /// Splits `--configuration` values (`-c production,local`, repeatable).

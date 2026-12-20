@@ -23,6 +23,7 @@ import 'build_step.dart';
 import 'client_script.dart';
 import 'diagnostics.dart';
 import 'mime.dart';
+import 'proxy.dart';
 import 'sse.dart';
 import 'ssr_process.dart';
 import 'stylesheets.dart';
@@ -32,8 +33,6 @@ import 'web_compiler.dart';
 // TODO(serve): watch path dependencies outside the package root (e.g.
 // ngx_next itself when developing it next to an app); only lib/, web/ and
 // bin/ of the root package are watched.
-// TODO(serve): `--proxy-config` (API proxying) and HTTPS (`--ssl`) as in
-// `ng serve`.
 
 /// Paths are normalized ([normalizePath]): platform separators, no `.`
 /// segments, so they compare equal to the paths the file watcher reports.
@@ -44,6 +43,7 @@ class ServeConfig {
     required String entry,
     this.host = 'localhost',
     this.port = 4200,
+    this.securityContext,
     List<String>? watchDirs,
     this.debounce = const Duration(milliseconds: 40),
   })  : root = normalizePath(root),
@@ -65,6 +65,10 @@ class ServeConfig {
 
   /// 0 picks a free port.
   final int port;
+
+  /// Serves HTTPS with the certificate of this context.
+  final SecurityContext? securityContext;
+  String get scheme => securityContext == null ? 'http' : 'https';
   final List<String> watchDirs;
   final Duration debounce;
 }
@@ -88,6 +92,7 @@ class DevServer {
     required this.buildStep,
     required this.compiler,
     this.ssr,
+    this.proxy,
     this.logger = const ServeLogger(),
     this.watch = true,
     DevStylesheets? stylesheets,
@@ -99,6 +104,9 @@ class DevServer {
   final NgxBuildStep buildStep;
   final WebCompiler compiler;
   final SsrProcess? ssr;
+
+  /// Forwards requests to back ends (`--proxy-config`).
+  final DevProxy? proxy;
   final ServeLogger logger;
 
   /// Sass stylesheets served as compiled CSS.
@@ -151,7 +159,7 @@ class DevServer {
   Uri get url {
     final http = _http;
     if (http == null) throw StateError('DevServer not started');
-    return Uri(scheme: 'http', host: config.host, port: http.port);
+    return Uri(scheme: config.scheme, host: config.host, port: http.port);
   }
 
   int get connectedClients => _hub.clientCount;
@@ -160,7 +168,10 @@ class DevServer {
   /// it), then starts watching.
   Future<Uri> start() async {
     final gate = _busy = Completer<void>();
-    _http = await HttpServer.bind(config.host, config.port);
+    final tls = config.securityContext;
+    _http = tls == null
+        ? await HttpServer.bind(config.host, config.port)
+        : await HttpServer.bindSecure(config.host, config.port, tls);
     _http!.autoCompress = false;
     _http!.listen((req) {
       _handle(req).catchError((Object e, StackTrace st) {
@@ -362,19 +373,35 @@ class DevServer {
       await res.close();
       return;
     }
-    // Each segment must name an entry inside web/ (no `..`, no backslash,
-    // and on Windows no drive, stream or device name).
-    if (req.uri.pathSegments.any((s) => s.isNotEmpty && (s.contains(r'\') || !isSafeRelativePath(s)))) {
-      return _status(req, HttpStatus.badRequest);
-    }
+    // Compiled output always wins over back ends and files in web/.
     final isRead = req.method == 'GET' || req.method == 'HEAD';
-
-    // Compiled output always wins over files in web/.
     if (path.startsWith('/__ngx/') || path.startsWith(compiler.entryUrlPath)) {
       await _idle;
       final asset = await compiler.asset(path);
       if (asset == null || !isRead) return _status(req, isRead ? HttpStatus.notFound : HttpStatus.methodNotAllowed);
       return _send(req, asset);
+    }
+
+    final proxy = this.proxy;
+    if (proxy != null) {
+      try {
+        if (await proxy.handle(req, scheme: config.scheme)) return;
+      } on IOException catch (e) {
+        logger.error('ngx serve: proxy error for ${req.uri}: $e');
+        try {
+          return await _status(req, HttpStatus.badGateway);
+        } on StateError {
+          // The answer had started: cut it, so that it does not look complete.
+          (await res.detachSocket(writeHeaders: false)).destroy();
+          return;
+        }
+      }
+    }
+
+    // Each segment must name an entry inside web/ (no `..`, no backslash,
+    // and on Windows no drive, stream or device name).
+    if (req.uri.pathSegments.any((s) => s.isNotEmpty && (s.contains(r'\') || !isSafeRelativePath(s)))) {
+      return _status(req, HttpStatus.badRequest);
     }
 
     // Sass stylesheets, compiled (they win over generated CSS in web/).
@@ -444,7 +471,7 @@ class DevServer {
       return false;
     }
     try {
-      await proxyRequest(_proxy ??= HttpClient(), req, target, transformHtml: (html) => injectDevClient(html, buildId));
+      await proxyRequest(_proxy ??= HttpClient(), req, target, scheme: config.scheme, transformHtml: (html) => injectDevClient(html, buildId));
       return true;
     } on SocketException catch (e) {
       _ssrDiagnostics = [Diagnostic(source: 'ssr', severity: Severity.error, message: 'The SSR server is not reachable: ${e.message}')];
@@ -514,6 +541,7 @@ class DevServer {
     // Forcibly drop open connections (event streams, keep-alive sockets).
     await _http?.close(force: true);
     _proxy?.close(force: true);
+    proxy?.close();
     await Future.wait<void>([
       if (ssr != null) ssr!.stop(),
       compiler.dispose(),

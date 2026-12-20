@@ -16,6 +16,13 @@ Options:
   --compiler <name>    ddc (default; incremental), dart2js or dart2wasm.
   -O <level>           Optimization level for dart2js (default 1) and
                        dart2wasm (default 0).
+  --proxy-config <file>
+                       Proxy configuration (JSON, as for `ng serve`) that
+                       forwards requests to back ends.
+  --ssl                Serve over HTTPS.
+  --ssl-cert <file>    Certificate (PEM) for --ssl (default: a self-signed
+                       one, generated in .dart_tool/ngx/ssl).
+  --ssl-key <file>     Private key (PEM) of --ssl-cert.
   --open               Open the browser.
   --dart-sdk <dir>     Dart SDK to compile with (default: the running one).
   --inline-style-language <css|scss|sass>
@@ -43,14 +50,18 @@ enum WebCompilerKind { ddc, dart2js, dart2wasm }
 
 class ServeOptions {
   String root = '.';
-  int port = 4200;
-  String host = 'localhost';
+  int? port;
+  String? host;
   String webDir = 'web';
   String? entry;
   String? ssr;
   WebCompilerKind compiler = WebCompilerKind.ddc;
   int? optimizationLevel;
-  bool open = false;
+  bool? open;
+  String? proxyConfig;
+  bool? ssl;
+  String? sslCert;
+  String? sslKey;
   String? dartSdk;
   bool verbose = false;
   bool help = false;
@@ -112,6 +123,16 @@ class ServeOptions {
         case '--open':
         case '-o':
           o.open = true;
+        case '--proxy-config':
+          o.proxyConfig = value();
+        case '--ssl':
+          o.ssl = inline == null || inline == 'true';
+        case '--no-ssl':
+          o.ssl = false;
+        case '--ssl-cert':
+          o.sslCert = value();
+        case '--ssl-key':
+          o.sslKey = value();
         case '--dart-sdk':
           o.dartSdk = value();
         case '--inline-style-language':

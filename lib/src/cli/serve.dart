@@ -15,6 +15,8 @@ import 'serve/ddc_compiler.dart';
 import 'serve/dev_server.dart';
 import 'serve/ngx_build_step.dart';
 import 'serve/options.dart';
+import 'serve/proxy.dart';
+import 'serve/self_signed.dart';
 import 'serve/ssr_process.dart';
 import 'serve/stylesheets.dart';
 import 'serve/web_compiler.dart';
@@ -48,14 +50,29 @@ Future<int> runServe(List<String> args) async {
   if (ssrEntry != null && !File(ssrEntry).existsSync()) return _fail('SSR entrypoint $ssrEntry does not exist.');
 
   final StyleOptions styles;
+  final String host;
+  final int port;
+  final bool open;
+  final SecurityContext? securityContext;
+  final DevProxy? proxy;
   try {
-    final configurations = parseConfigurations(o.configurations);
+    var configurations = parseConfigurations(o.configurations);
+    // Like `ng serve`, which builds with the `development` configuration by
+    // default.
+    if (configurations.isEmpty) configurations = const ['development'];
+    final settings = loadServeSettings(root, configurations: configurations);
+    host = o.host ?? settings.host ?? 'localhost';
+    port = o.port ?? settings.port ?? 4200;
+    open = o.open ?? settings.open ?? false;
+    securityContext = o.ssl ?? settings.ssl ?? false
+        ? _securityContext(root, host, o.sslCert ?? settings.sslCert, o.sslKey ?? settings.sslKey)
+        : null;
+    final proxyConfig = o.proxyConfig ?? settings.proxyConfig;
+    proxy = proxyConfig == null ? null : DevProxy(loadProxyConfig(_abs(root, proxyConfig)));
     styles = loadStyleOptions(root,
         inlineStyleLanguage: o.inlineStyleLanguage,
         includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths,
-        // Like `ng serve`, which builds with the `development` configuration
-        // by default.
-        configurations: configurations.isEmpty ? const ['development'] : configurations,
+        configurations: configurations,
         optimization: o.optimization,
         sourceMap: o.sourceMap);
   } on FormatException catch (e) {
@@ -87,8 +104,9 @@ Future<int> runServe(List<String> args) async {
       root: root,
       webDir: webDir,
       entry: entry,
-      host: o.host,
-      port: o.port,
+      host: host,
+      port: port,
+      securityContext: securityContext,
       watchDirs: {
         joinPath(root, 'lib'),
         webDir,
@@ -99,6 +117,7 @@ Future<int> runServe(List<String> args) async {
     buildStep: buildStep,
     compiler: compiler,
     ssr: ssr,
+    proxy: proxy,
     stylesheets: DevStylesheets(root: root, webDir: webDir, options: styles),
     templateDiagnostics: TemplateDiagnosticMapper(root, resolvePackageUri: (uri) {
       final packages = PackageConfig.load(File(packagesFile));
@@ -112,7 +131,7 @@ Future<int> runServe(List<String> args) async {
     url = await server.start();
   } on SocketException catch (e) {
     await server.close();
-    return _fail('Cannot listen on ${o.host}:${o.port}: ${e.osError?.message ?? e.message}. '
+    return _fail('Cannot listen on $host:$port: ${e.osError?.message ?? e.message}. '
         'Is another server running? Use --port to pick another port.');
   }
   stdout
@@ -120,7 +139,7 @@ Future<int> runServe(List<String> args) async {
     ..writeln('  ngx serve is running at $url')
     ..writeln('  Watching for changes. Press Ctrl+C to stop.')
     ..writeln('');
-  if (o.open) unawaited(_openBrowser(url));
+  if (open) unawaited(_openBrowser(url));
 
   final done = Completer<int>();
   var stopping = false;
@@ -149,6 +168,28 @@ Future<int> runServe(List<String> args) async {
     await s.cancel();
   }
   return code;
+}
+
+/// The TLS certificate of `--ssl`: the one given, or a self-signed one.
+SecurityContext _securityContext(String root, String host, String? certificate, String? key) {
+  if ((certificate == null) != (key == null)) {
+    throw const FormatException('--ssl-cert and --ssl-key must be used together.');
+  }
+  final files = certificate == null
+      // `0.0.0.0` and `::` are not addresses to connect to.
+      ? selfSignedCertificate(
+          joinPath(root, '.dart_tool/ngx/ssl'), [if (host != '0.0.0.0' && host != '::') host])
+      : CertificateFiles(_abs(root, certificate), _abs(root, key!));
+  for (final path in [files.certificate, files.key]) {
+    if (!File(path).existsSync()) throw FormatException('$path does not exist.');
+  }
+  try {
+    return SecurityContext()
+      ..useCertificateChain(files.certificate)
+      ..usePrivateKey(files.key);
+  } on TlsException catch (e) {
+    throw FormatException('Cannot use the TLS certificate ${files.certificate}: ${e.osError?.message ?? e.message}');
+  }
 }
 
 int _fail(String message) {

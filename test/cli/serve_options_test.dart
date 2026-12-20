@@ -10,12 +10,13 @@ void main() {
   group('ServeOptions', () {
     test('defaults', () {
       final o = ServeOptions.parse([]);
-      expect(o.port, 4200);
-      expect(o.host, 'localhost');
+      expect(o.port, isNull);
+      expect(o.host, isNull);
       expect(o.webDir, 'web');
       expect(o.entry, isNull);
       expect(o.compiler, WebCompilerKind.ddc);
-      expect(o.open, isFalse);
+      expect(o.open, isNull);
+      expect(o.ssl, isNull);
     });
 
     test('style configurations and flags', () {
@@ -48,6 +49,16 @@ void main() {
       expect(o.verbose, isTrue);
       expect(ServeOptions.parse(['-O', '0']).optimizationLevel, 0);
       expect(ServeOptions.parse(['--compiler=wasm']).compiler, WebCompilerKind.dart2wasm);
+    });
+
+    test('proxy and TLS options', () {
+      final o = ServeOptions.parse(['--proxy-config', 'proxy.conf.json', '--ssl', '--ssl-cert=c.pem', '--ssl-key', 'k.pem']);
+      expect(o.proxyConfig, 'proxy.conf.json');
+      expect(o.ssl, isTrue);
+      expect(o.sslCert, 'c.pem');
+      expect(o.sslKey, 'k.pem');
+      expect(ServeOptions.parse(['--no-ssl']).ssl, isFalse);
+      expect(ServeOptions.parse(['--ssl=false']).ssl, isFalse);
     });
 
     test('errors', () {

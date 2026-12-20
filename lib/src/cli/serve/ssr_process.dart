@@ -215,7 +215,8 @@ const Set<String> _hopByHop = {
 
 /// Forwards [request] to [target] (scheme/host/port) and writes the answer.
 /// HTML answers go through [transformHtml] (dev client injection).
-Future<void> proxyRequest(HttpClient client, HttpRequest request, Uri target, {String Function(String html)? transformHtml}) async {
+Future<void> proxyRequest(HttpClient client, HttpRequest request, Uri target,
+    {String scheme = 'http', String Function(String html)? transformHtml}) async {
   final uri = target.replace(path: request.uri.path, query: request.uri.hasQuery ? request.uri.query : null);
   final out = await client.openUrl(request.method, uri);
   out.followRedirects = false;
@@ -227,7 +228,7 @@ Future<void> proxyRequest(HttpClient client, HttpRequest request, Uri target, {S
   });
   final host = request.headers.host;
   if (host != null) out.headers.set('x-forwarded-host', request.headers.value(HttpHeaders.hostHeader) ?? host);
-  out.headers.set('x-forwarded-proto', 'http');
+  out.headers.set('x-forwarded-proto', scheme);
   await out.addStream(request);
   final res = await out.close();
 
