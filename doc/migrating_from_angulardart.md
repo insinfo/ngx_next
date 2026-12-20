@@ -381,6 +381,10 @@ These are deliberate, or cost more than they are worth:
     it did not know (`blob:`, `sms:`, `data:` other than images and videos);
   - `[style.x]` values are written as they are, as browsers no longer run
     code from CSS. ngdart replaced the ones it did not know with `unsafe`.
+  - `[innerHtml]` keeps the elements and attributes that Angular allows. Form
+    elements, `<iframe>` and the `id` attribute are removed (ngdart kept
+    them), and links to refused URLs keep an `unsafe:` URL (ngdart removed
+    the attribute).
   - A trusted value used in another context throws an `Error` that is not an
     `UnsupportedError`.
 - **`NgFor`:**
@@ -401,6 +405,10 @@ These are deliberate, or cost more than they are worth:
   the one of the directive.
   Content projected into a component doesn't see its `viewProviders` either:
   ngdart gave them to it when a directive of that content asked for them.
+- **Order of evaluation:** the text and property bindings of a template are
+  evaluated in the order of its nodes. ngdart evaluated those that are not
+  inputs after the embedded views (`*ngIf`...). Impure pipes are created when
+  they are first used, not with their view.
 - **Extension types:** `NgZone`, `ElementRef`, `TemplateRef`,
   `ViewContainerRef`, `ComponentRef` and `DomSanitizationService` are extension
   types over the ngx_next classes. Their AngularDart members (`isRunning`,

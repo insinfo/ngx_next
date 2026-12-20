@@ -1611,7 +1611,10 @@ class _View {
 
   Iterable<String> _queryRefresh(List<_QueryRefresh> refresh, {required bool static}) => [
         for (final r in refresh)
-          if (_isStaticQuery(r) == static) r.statement,
+          // A single query of AngularDart that no node can match leaves its
+          // member alone (ngcompiler `_createUpdates`).
+          if (_isStaticQuery(r) == static && !(r.compat && r.query.meta.first && !participates(r.query)))
+            r.statement,
       ];
 
   int get depth => parent == null ? 0 : parent!.depth + 1;

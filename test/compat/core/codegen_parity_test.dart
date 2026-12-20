@@ -324,6 +324,30 @@ class BothProvidersHost {
   ReadsProviders? content;
 }
 
+@Directive(selector: '[unmatched]')
+class UnmatchedQuery {
+  @ContentChild(Item)
+  Item? item = Item();
+
+  @ContentChildren(Item)
+  List<Item>? items;
+}
+
+@Component(
+  selector: 'unmatched-queries',
+  template: '<div unmatched></div><div unmatched><i *ngIf="show" item="1"></i></div>',
+  directives: [NgIf, Item, UnmatchedQuery],
+)
+class UnmatchedQueries {
+  bool show = false;
+
+  @ViewChildren(UnmatchedQuery)
+  List<UnmatchedQuery>? queries;
+
+  @ViewChild('none')
+  Object? none = 'initial';
+}
+
 void main() {
   registerTestBedHooks(setUp, tearDown);
 
@@ -373,6 +397,14 @@ void main() {
     // Its first result is never in a template: it is set once, before the
     // inputs.
     expect(queries.firsts, [null]);
+  });
+
+  test('a single query that no node can match keeps the initial value', () {
+    final f = TestBed.createComponent(UnmatchedQueriesNgDef)..detectChanges();
+    final c = f.componentInstance;
+    expect(c.none, 'initial');
+    expect([for (final q in c.queries!) q.item != null], [true, false]);
+    expect([for (final q in c.queries!) q.items], [isEmpty, isEmpty]);
   });
 
   test('a view provider replaces the provider of the same token, and is public', () {

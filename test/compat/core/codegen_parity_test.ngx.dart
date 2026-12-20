@@ -878,9 +878,7 @@ final class _OwnQueriesView extends ngx.ComponentView<OwnQueries> with ngxc.View
     QueriesNgDef.refreshContentQuery!(4, _d7, _cq15);
     QueriesNgDef.refreshContentQuery!(0, _d46, _cq49);
     QueriesNgDef.refreshContentQuery!(1, _d46, _cq50);
-    QueriesNgDef.refreshContentQuery!(2, _d46, _cq51);
     QueriesNgDef.refreshContentQuery!(3, _d46, _cq52);
-    QueriesNgDef.refreshContentQuery!(4, _d46, _cq53);
     if (_vq0.refresh()) ctx.queries = _vq0.list.firstOrNull;
     if (_vq1.refresh()) ctx.ofTemplate = _vq1.list.firstOrNull;
   }
@@ -1581,6 +1579,220 @@ List<ngx.DebugProperty> _BothProvidersHost$debugProps() {
   ];
 }
 
+ngx.Query<Object?> _UnmatchedQuery$contentQueryCreate(int index, UnmatchedQuery instance, void Function(List<Object?> out) collect, ngx.View view) {
+  switch (index) {
+    case 0:
+      final q = ngx.Query<Item>(collect);
+      return q;
+    case 1:
+      final q = ngx.Query<Item>(collect);
+      return q;
+  }
+  throw RangeError.index(index, const <Object?>[], 'index');
+}
+void _UnmatchedQuery$contentQueryRefresh(int index, UnmatchedQuery instance, ngx.Query<Object?> query) {
+  switch (index) {
+    case 0:
+      final q = query as ngx.Query<Item>;
+      if (q.refresh()) instance.item = q.list.firstOrNull;
+    case 1:
+      final q = query as ngx.Query<Item>;
+      if (q.refresh()) instance.items = q.list.toList();
+  }
+}
+
+UnmatchedQuery _UnmatchedQuery$factory() => (() => UnmatchedQuery())();
+const UnmatchedQueryNgDef = ngx.DirectiveDef<UnmatchedQuery>(
+  type: UnmatchedQuery,
+  selector: '[unmatched]',
+  factory: _UnmatchedQuery$factory,
+  createContentQuery: _UnmatchedQuery$contentQueryCreate,
+  refreshContentQuery: _UnmatchedQuery$contentQueryRefresh,
+  debugInfo: ngx.ngDevModeEnabled ? _UnmatchedQuery$debugInfo : null,
+);
+const _UnmatchedQuery$debugInfo = ngx.ClassDebugInfo(className: 'UnmatchedQuery', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 328, properties: _UnmatchedQuery$debugProps);
+List<ngx.DebugProperty> _UnmatchedQuery$debugProps() {
+  return [
+    ngx.DebugProperty('item', (o) => (o as UnmatchedQuery).item, write: (o, v) { (o as UnmatchedQuery).item = ngx.typedValue(v); }),
+    ngx.DebugProperty('items', (o) => (o as UnmatchedQuery).items, write: (o, v) { (o as UnmatchedQuery).items = ngx.typedValue(v); }),
+  ];
+}
+
+final class _UnmatchedQueriesView extends ngx.ComponentView<UnmatchedQueries> with ngxc.ViewCrashDetection {
+  _UnmatchedQueriesView(super.ref);
+
+  late final ngx.Query<UnmatchedQuery> _vq0;
+  late final ngx.Query<Object> _vq1;
+  late final ngx.NodeInjector _i3;
+  late final UnmatchedQuery _d4;
+  late final ngx.Query<Object?> _cq5;
+  late final ngx.Query<Object?> _cq6;
+  late final ngx.NodeInjector _i8;
+  late final UnmatchedQuery _d9;
+  late final ngx.Query<Object?> _cq10;
+  late final ngx.Query<Object?> _cq11;
+  late final ngx.TemplateRef<Object?> _tpl13;
+  late final ngx.NodeInjector _i15;
+  late final ngx.ViewContainer _vc16;
+  late final _d17 = _i15.typedDirective(_ngx0.NgIf, _tc14);
+  Object? _b18;
+  late final _tc14 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show).ngxWitness : null);
+  void _qc0(List<Object?> out) {
+    out.add(_d4);
+    out.add(_d9);
+  }
+  void _qc1(List<Object?> out) {
+  }
+  void _qc2(List<Object?> out) {
+  }
+  void _qc3(List<Object?> out) {
+  }
+  void _qc4(List<Object?> out) {
+    for (final v in _tpl13.attachedViews) {
+      if (v is _UnmatchedQueriesTemplate0) v._qc4(out);
+    }
+  }
+  void _qc5(List<Object?> out) {
+    for (final v in _tpl13.attachedViews) {
+      if (v is _UnmatchedQueriesTemplate0) v._qc5(out);
+    }
+  }
+  @override
+  void refreshContentQueries() {
+    UnmatchedQueryNgDef.refreshContentQuery!(0, _d9, _cq10);
+    UnmatchedQueryNgDef.refreshContentQuery!(1, _d9, _cq11);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<UnmatchedQuery>(_qc0);
+    addCleanup(_vq0.destroy);
+    _vq1 = ngx.Query<Object>(_qc1);
+    addCleanup(_vq1.destroy);
+    final e2 = appendElementWithAttributes(nr, host, 'div', const ['unmatched', '']);
+    _i3 = ngx.NodeInjector(injector, e2, renderer: r, view: this)..attributes = const {'unmatched': ''};
+    _i3.localDirectiveTokens = const <Object>{UnmatchedQuery};
+    _i3.registerDirectiveFactory(UnmatchedQuery, UnmatchedQueryNgDef.factory, UnmatchedQueryNgDef);
+    _d4 = _i3.directive<UnmatchedQuery>(UnmatchedQuery);
+    _cq5 = UnmatchedQueryNgDef.createContentQuery!(0, _d4, _qc2, this);
+    addCleanup(_cq5.destroy);
+    _cq6 = UnmatchedQueryNgDef.createContentQuery!(1, _d4, _qc3, this);
+    addCleanup(_cq6.destroy);
+    final e7 = appendElementWithAttributes(nr, host, 'div', const ['unmatched', '']);
+    _i8 = ngx.NodeInjector(injector, e7, renderer: r, view: this)..attributes = const {'unmatched': ''};
+    _i8.localDirectiveTokens = const <Object>{UnmatchedQuery};
+    _i8.registerDirectiveFactory(UnmatchedQuery, UnmatchedQueryNgDef.factory, UnmatchedQueryNgDef);
+    _d9 = _i8.directive<UnmatchedQuery>(UnmatchedQuery);
+    _cq10 = UnmatchedQueryNgDef.createContentQuery!(0, _d9, _qc4, this);
+    addCleanup(_cq10.destroy);
+    _cq11 = UnmatchedQueryNgDef.createContentQuery!(1, _d9, _qc5, this);
+    addCleanup(_cq11.destroy);
+    final a12 = nr.createComment('');
+    nr.appendChild(e7, a12);
+    _i15 = ngx.NodeInjector(_i8, a12, renderer: r, view: this);
+    addContainer(_vc16 = ngx.ViewContainer(this, a12));
+    _i15.viewContainer = _vc16;
+    _tpl13 = ngx.TemplateRef<Object?>(this, (c) => _UnmatchedQueriesTemplate0(this, c), elementRef: ngx.ElementRef(a12), injector: _i15);
+    _i15.templateRef = _tpl13;
+    _tpl13.declarationContainer = _i15.viewContainer;
+    _i15.registerDirectiveFactory(_ngx0.NgIf, _tc14, _ngx0.NgIfNgDef);
+    _d17;
+    _tpl13.queries = [_cq10, _cq11];
+    _vq0.setDirty();
+    _cq10.setDirty();
+    _cq11.setDirty();
+    UnmatchedQueryNgDef.refreshContentQuery!(1, _d4, _cq6);
+    if (_vq0.refresh()) ctx.queries = _vq0.list.toList();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v19 = ctx.show;
+    if (ngxc.bindingUpdated(_b18, v19)) {
+      final cv19 = ngx.setActiveConsumer(null);
+      try {
+        _d17.ngIf = v19;
+      } finally {
+        ngx.setActiveConsumer(cv19);
+      }
+      _b18 = v19;
+    }
+  }
+}
+
+final class _UnmatchedQueriesTemplate0 extends ngx.TemplateView<_UnmatchedQueriesView, Object?> with ngxc.ViewCrashDetection {
+  _UnmatchedQueriesTemplate0(super.declaration, super.context);
+
+  UnmatchedQueries get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._i15;
+  late final ngx.NodeInjector _i1;
+  late final Item _d2;
+  Object? _b3;
+  void _qc4(List<Object?> out) {
+    out.add(_d2);
+  }
+  void _qc5(List<Object?> out) {
+    out.add(_d2);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElementWithAttributes(nr, null, 'i', const ['item', '1']);
+    root(e0);
+    _i1 = ngx.NodeInjector(injector, e0, renderer: r, view: this)..attributes = const {'item': '1'};
+    _i1.localDirectiveTokens = const <Object>{Item};
+    _i1.registerDirectiveFactory(Item, ItemNgDef.factory, ItemNgDef);
+    _d2 = _i1.directive<Item>(Item);
+    declaration._cq10.setDirty();
+    declaration._cq11.setDirty();
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v4 = '1';
+    if (ngxc.bindingUpdated(_b3, v4)) {
+      final cv4 = ngx.setActiveConsumer(null);
+      try {
+        _d2.item = v4;
+      } finally {
+        ngx.setActiveConsumer(cv4);
+      }
+      _b3 = v4;
+    }
+  }
+}
+
+UnmatchedQueries _UnmatchedQueries$factory() => (() => UnmatchedQueries())();
+const UnmatchedQueriesNgDef = ngx.ComponentDef<UnmatchedQueries>(
+  type: UnmatchedQueries,
+  selector: 'unmatched-queries',
+  factory: _UnmatchedQueries$factory,
+  template: _UnmatchedQueriesView.new,
+  id: 'c2449736070',
+  encapsulation: ngx.ViewEncapsulation.none,
+  localVisibility: true,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _UnmatchedQueries$debugInfo : null,
+);
+const _UnmatchedQueries$debugInfo = ngx.ClassDebugInfo(className: 'UnmatchedQueries', filePath: 'test/compat/core/codegen_parity_test.dart', lineNumber: 341, properties: _UnmatchedQueries$debugProps);
+List<ngx.DebugProperty> _UnmatchedQueries$debugProps() {
+  return [
+    ngx.DebugProperty('show', (o) => (o as UnmatchedQueries).show, write: (o, v) { (o as UnmatchedQueries).show = ngx.typedValue(v); }),
+    ngx.DebugProperty('queries', (o) => (o as UnmatchedQueries).queries, write: (o, v) { (o as UnmatchedQueries).queries = ngx.typedValue(v); }),
+    ngx.DebugProperty('none', (o) => (o as UnmatchedQueries).none, write: (o, v) { (o as UnmatchedQueries).none = ngx.typedValue(v); }),
+  ];
+}
+
 SharedPipe _SharedPipe$factory() => (() => SharedPipe())();
 const SharedPipeNgPipe = ngx.PipeDef<SharedPipe>(type: SharedPipe, name: 'shared', factory: _SharedPipe$factory, pure: true);
 
@@ -1622,6 +1834,9 @@ const BothProvidersNgFactory = ngxc.ComponentFactory<BothProviders>(BothProvider
 
 /// The AngularDart factory of [BothProvidersHost].
 const BothProvidersHostNgFactory = ngxc.ComponentFactory<BothProvidersHost>(BothProvidersHostNgDef);
+
+/// The AngularDart factory of [UnmatchedQueries].
+const UnmatchedQueriesNgFactory = ngxc.ComponentFactory<UnmatchedQueries>(UnmatchedQueriesNgDef);
 
 bool _ngxInitialized = false;
 

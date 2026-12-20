@@ -161,7 +161,6 @@ final class _PlainView extends ngx.ComponentView<Plain> with ngxc.ViewCrashDetec
     _vq0 = ngx.Query<NgContentRef>(_qc0);
     addCleanup(_vq0.destroy);
     this.project(host, 0);
-    if (_vq0.refresh()) ctx.ref = _vq0.list.firstOrNull;
   }
 }
 
