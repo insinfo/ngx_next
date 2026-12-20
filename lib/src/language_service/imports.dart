@@ -17,32 +17,30 @@ import 'template_analysis.dart';
 
 /// How a class can be referred to from a library.
 class ImportPlan {
-  ImportPlan(this.reference, this.dartImportUri);
+  ImportPlan(this.reference, this.dartImportUri, {this.dartImportPrefix});
 
   /// The expression to put into `imports:` (`Foo` or `p.Foo`).
   final String reference;
 
   /// The URI of a Dart import to add, or null when already visible.
   final String? dartImportUri;
+
+  /// The prefix of that import, when the name means something else in the
+  /// library.
+  final String? dartImportPrefix;
 }
 
-/// How [target] can be referred to from [from] (null when the name is
-/// shadowed by another declaration and cannot be imported cleanly).
-ImportPlan? planImport(LsProject project, LibraryNode from, ClassMeta target) {
+/// How [target] can be referred to from [from].
+ImportPlan planImport(LsProject project, LibraryNode from, ClassMeta target) {
   final program = project.program;
   bool same(Declaration? d) => d != null && d.library.uri == target.library.uri && d.name == target.name;
-  Declaration? visible;
+  var taken = false;
   try {
-    visible = program.resolve(from, target.name);
+    final visible = program.resolve(from, target.name);
+    if (same(visible)) return ImportPlan(target.name, null);
+    taken = visible != null;
   } on ProgramError {
-    // Ambiguous: imported from two libraries.
-    return null;
-  }
-  if (same(visible)) return ImportPlan(target.name, null);
-  if (visible != null) {
-    // TODO(ngx): import the class with a prefix when its name is already
-    // taken in the component's library.
-    return null;
+    taken = true; // Ambiguous: imported from two libraries.
   }
   // A prefixed import may already provide it.
   for (final d in from.info.directives) {
@@ -53,8 +51,45 @@ ImportPlan? planImport(LsProject project, LibraryNode from, ClassMeta target) {
       continue;
     }
   }
-  return ImportPlan(target.name, importUriFor(project, from, target.library));
+  final uri = importUriFor(project, from, target.library);
+  if (!taken) return ImportPlan(target.name, uri);
+  final prefix = _newPrefix(program, from, uri);
+  return ImportPlan('$prefix.${target.name}', uri, dartImportPrefix: prefix);
 }
+
+/// A prefix for an import of [uri] that is no name of [from] yet: the name of
+/// the file, with a number if needed.
+String _newPrefix(Program program, LibraryNode from, String uri) {
+  var name = uri.split('/').last.split(':').last;
+  if (name.endsWith('.dart')) name = name.substring(0, name.length - 5);
+  name = name.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_').replaceFirst(RegExp(r'^_+'), '');
+  if (name.isEmpty || RegExp(r'^[0-9]').hasMatch(name)) name = 'lib$name';
+  final prefixes = {for (final d in from.info.directives) d.prefix};
+  bool isTaken(String name) {
+    if (_keywords.contains(name) || prefixes.contains(name)) return true;
+    try {
+      return program.resolve(from, name) != null;
+    } on ProgramError {
+      return true;
+    }
+  }
+
+  if (!isTaken(name)) return name;
+  var i = 2;
+  while (isTaken('$name$i')) {
+    i++;
+  }
+  return '$name$i';
+}
+
+/// The words that cannot name a prefix.
+const Set<String> _keywords = {
+  'abstract', 'as', 'assert', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'covariant', //
+  'default', 'deferred', 'do', 'dynamic', 'else', 'enum', 'export', 'extends', 'extension', 'external', 'factory',
+  'false', 'final', 'finally', 'for', 'Function', 'get', 'if', 'implements', 'import', 'in', 'interface', 'is', 'late',
+  'library', 'mixin', 'new', 'null', 'operator', 'part', 'required', 'rethrow', 'return', 'set', 'static', 'super',
+  'switch', 'this', 'throw', 'true', 'try', 'typedef', 'var', 'void', 'while', 'with', 'yield',
+};
 
 /// The URI to import [target] from [from]. Like Angular's reference
 /// emitter (relative module specifiers within the program, module names for
@@ -90,7 +125,6 @@ List<LsTextEdit>? importEdits(ComponentAnalysis a, ClassMeta target) {
   final project = a.project;
   final lib = a.library;
   final plan = planImport(project, lib, target);
-  if (plan == null) return null;
   final path = normalizePath(lib.path);
   final lines = project.lineIndex(path);
   final src = lib.source;
@@ -102,7 +136,7 @@ List<LsTextEdit>? importEdits(ComponentAnalysis a, ClassMeta target) {
   if (args == null) return null;
   final importsArg = args.named['imports'];
   if (importsArg is ListLiteral) {
-    if (importsArg.elements.any((e) => identifierOfExpr(e)?.$2 == target.name)) return null;
+    if (importsArg.elements.any((e) => src.substring(e.offset, e.end) == plan.reference)) return null;
     if (importsArg.elements.isEmpty) {
       final open = src.indexOf('[', importsArg.offset);
       if (open < 0) return null;
@@ -112,8 +146,7 @@ List<LsTextEdit>? importEdits(ComponentAnalysis a, ClassMeta target) {
       edits.add(LsTextEdit(path, lines.rangeOf(last, last), ', ${plan.reference}'));
     }
   } else if (importsArg != null) {
-    // TODO(ngx): add to a shared const list referenced from `imports:`.
-    return null;
+    return null; // Not a list literal, which the compiler reports.
   } else {
     final all = [...args.positional, ...args.named.values];
     if (all.isEmpty) {
@@ -141,18 +174,19 @@ List<LsTextEdit>? importEdits(ComponentAnalysis a, ClassMeta target) {
   // 2. Dart import.
   final uri = plan.dartImportUri;
   if (uri != null) {
+    final directive = "import '$uri'${plan.dartImportPrefix == null ? '' : ' as ${plan.dartImportPrefix}'};";
     final directives = lib.info.directives
         .where((d) => d.kind == DartDirectiveKind.import || d.kind == DartDirectiveKind.export || d.kind == DartDirectiveKind.library)
         .toList();
     if (directives.isEmpty) {
-      edits.add(LsTextEdit(path, lines.rangeOf(0, 0), "import '$uri';\n\n"));
+      edits.add(LsTextEdit(path, lines.rangeOf(0, 0), '$directive\n\n'));
     } else {
       var end = directives.first.end;
       for (final d in directives) {
         if (d.end > end) end = d.end;
       }
       final onlyLibrary = directives.every((d) => d.kind == DartDirectiveKind.library);
-      edits.add(LsTextEdit(path, lines.rangeOf(end, end), onlyLibrary ? "\n\nimport '$uri';" : "\nimport '$uri';"));
+      edits.add(LsTextEdit(path, lines.rangeOf(end, end), onlyLibrary ? '\n\n$directive' : '\n$directive'));
     }
   }
   return edits;

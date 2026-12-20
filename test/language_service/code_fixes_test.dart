@@ -82,6 +82,37 @@ $members}
     expect(RegExp("import 'widgets.dart';").allMatches(out), hasLength(1));
   });
 
+  group('missing import of a component whose name is taken', () {
+    const taken = "\nclass Badge {}\n";
+
+    test('by the library', () {
+      final out = apply(actionsFor(
+              '${appWith('<x-badge></x-badge>{{ title | shout }}', imports: 'ShoutPipe')}$taken', 'NG8001')
+          .single);
+      expect(out, contains("import 'other.dart' as other;"));
+      expect(out, contains('imports: [ShoutPipe, other.Badge],'));
+      f.edit(rel, out);
+      expect(f.service.getDiagnostics(f.path(rel)), isEmpty);
+    });
+
+    test('the prefix of an import of it is used', () {
+      final source = '${appWith('<x-badge></x-badge>{{ title | shout }}', imports: 'ShoutPipe')}$taken'
+          .replaceFirst("import 'widgets.dart';", "import 'widgets.dart';\nimport 'other.dart' as o;");
+      final out = apply(actionsFor(source, 'NG8001').single);
+      expect(out, contains('imports: [ShoutPipe, o.Badge],'));
+      expect(out, isNot(contains('as other;')));
+    });
+
+    test('the new prefix is not a name of the library', () {
+      final out = apply(actionsFor(
+              '${appWith('<x-badge></x-badge>{{ title | shout }}', imports: 'ShoutPipe')}${taken}const other = 1;\n',
+              'NG8001')
+          .single);
+      expect(out, contains("import 'other.dart' as other2;"));
+      expect(out, contains('imports: [ShoutPipe, other2.Badge],'));
+    });
+  });
+
   test('unused imports', () {
     final one = actionsFor(appWith('{{ title | shout }}'), 'NG8113');
     expect(one.map((a) => a.title), ['Remove unused import Counter']);

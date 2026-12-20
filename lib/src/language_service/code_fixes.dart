@@ -187,7 +187,7 @@ List<LsCodeAction> _importAction(ComponentAnalysis a, ClassMeta target) {
   if (edits == null || edits.isEmpty) return const [];
   final plan = planImport(a.project, a.library, target);
   var title = 'Import ${target.name}';
-  final uri = plan?.dartImportUri;
+  final uri = plan.dartImportUri;
   if (uri != null) title += " from '$uri' on ${a.meta.name}";
   return [LsCodeAction(title, quickFixKind, edits)];
 }
