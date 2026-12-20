@@ -84,6 +84,12 @@ void main() {
     expect(boot, contains('getModuleLibraries'));
     expect(await c.asset('/__ngx/ddc/require.js'), isNotNull);
     expect((await c.asset('/__ngx/ddc/dart_sdk.js'))!.file!.lengthSync(), greaterThan(1000000));
+    expect(await c.asset('/__ngx/ddc/stack_trace_mapper.js'), isNotNull);
+    final sdkMap = jsonDecode(await text(await c.asset('/__ngx/ddc/dart_sdk.js.map'))) as Map<String, Object?>;
+    final sdkSource = (sdkMap['sources'] as List).cast<String>().firstWhere((s) => s.endsWith('/lib/core/errors.dart'));
+    expect(sdkSource, '/__ngx/ddc/dart-sdk/lib/core/errors.dart');
+    expect(await text(await c.asset(sdkSource)), contains('class StateError'));
+    expect(await c.asset('/__ngx/ddc/dart-sdk/../../x.dart'), isNull);
     expect(await text(await c.asset('/__ngx/ddc/web/main.dart.js')), contains('define('));
     expect(await text(await c.asset('/__ngx/ddc/packages/app/greet.dart.lib.js')), contains('Hello, '));
     expect(await text(await c.asset('/__ngx/ddc/packages/app/greet.dart.lib.js.map')), contains('"sources"'));
