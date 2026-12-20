@@ -53,7 +53,7 @@ Set<T> directiveMatchesForSelector<T>(List<T> directives, String selector, Strin
       final s = selectorOf(dir);
       if (s == null) continue;
       final matcher = SelectorMatcher<Object?>();
-      matcher.addSelectables(CssSelector.parse(s));
+      matcher.addSelectables(CssSelector.parse(s, angularDart: true));
       if (selectors.any((sel) => matcher.match(sel, null))) out.add(dir);
     }
     return out;

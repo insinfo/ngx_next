@@ -20,6 +20,7 @@ import '../compiler/styles/style_options.dart';
 import '../compiler/styles/style_resources.dart' show StyleResourceOutput;
 import '../compiler/styles/stylesheet_compiler.dart';
 import '../cli/paths.dart' show absolutePath, isWithinPath, joinPath, relativePathWithin;
+import '../compiler/text_file.dart';
 import '../cli/project_config.dart' show loadExtendedDiagnostics, loadStyleOptions, projectConfigFile;
 import '../cli/template_maps.dart' show RecordedTypeDiagnostic, readTypeDiagnostics, typeDiagnosticsFile;
 import 'source_map.dart';
@@ -90,12 +91,7 @@ class LsProject {
   String? _readFile(String path) {
     final overlay = _overlays[normalizePath(path)];
     if (overlay != null) return overlay;
-    final f = File(path);
-    try {
-      return f.existsSync() ? f.readAsStringSync() : null;
-    } on FileSystemException {
-      return null;
-    }
+    return readTextFile(path);
   }
 
   /// Current text of [path] (overlay or disk).

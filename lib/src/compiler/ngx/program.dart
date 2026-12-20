@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../dart_scanner/dart_scanner.dart';
+import '../text_file.dart';
 import 'fingerprint.dart';
 
 /// A top-level declaration resolved to the library that declares it.
@@ -131,17 +132,12 @@ class PackageResolver {
 
 /// The set of libraries known to the compiler.
 class Program {
-  Program(this.packages, {this.readFile = _readFile});
+  Program(this.packages, {this.readFile = readTextFile});
 
   final PackageResolver packages;
   final String? Function(String path) readFile;
 
   final Map<Uri, LibraryNode?> _libraries = {};
-
-  static String? _readFile(String path) {
-    final f = File(path);
-    return f.existsSync() ? f.readAsStringSync() : null;
-  }
 
   Iterable<LibraryNode> get libraries => _libraries.values.whereType<LibraryNode>();
 

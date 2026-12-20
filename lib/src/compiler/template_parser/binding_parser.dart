@@ -948,7 +948,8 @@ List<SecurityContext> _calcPossibleSecurityContexts(
     ctxs = allKnownElements.map(nameToContext).toList();
   } else {
     ctxs = <SecurityContext>[];
-    for (final selector in CssSelector.parse(baseSelector)) {
+    // Only the elements matter: the operators of AngularDart are accepted.
+    for (final selector in CssSelector.parse(baseSelector, angularDart: true)) {
       final element = selector.element;
       var elementNames = (element != null && element.isNotEmpty)
           ? <String>[element]

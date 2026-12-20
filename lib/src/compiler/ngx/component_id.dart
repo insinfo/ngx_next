@@ -42,11 +42,12 @@ List<Object> _negativeSelector(CssSelector selector) {
       : const <Object>[];
 }
 
-/// Port of `parseSelectorToR3Selector`.
-List<List<Object>> parseSelectorToR3Selector(String? selector) {
+/// Port of `parseSelectorToR3Selector` (see [CssSelector.parse] for
+/// [angularDart]).
+List<List<Object>> parseSelectorToR3Selector(String? selector, {bool angularDart = false}) {
   if (selector == null || selector.isEmpty) return const [];
   return [
-    for (final s in CssSelector.parse(selector))
+    for (final s in CssSelector.parse(selector, angularDart: angularDart))
       [
         ..._simpleSelector(s),
         for (final not in s.notSelectors) ..._negativeSelector(not),
@@ -120,7 +121,7 @@ String computeComponentId(ComponentMeta m, {String? classIdentity}) {
       if (!method.isStatic) method.name,
   ];
   final hashSelectors = <Object?>[
-    parseSelectorToR3Selector(m.selector),
+    parseSelectorToR3Selector(m.selector, angularDart: m.isCompat),
     m.template ?? m.templateUrl,
     m.host.properties.length,
     [

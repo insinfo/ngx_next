@@ -21,6 +21,7 @@ import '../../compiler/ngx/program.dart' show PackageResolver, ProgramError;
 import '../../compiler/styles/style_options.dart';
 import '../../compiler/styles/style_resources.dart';
 import '../../compiler/styles/stylesheet_compiler.dart';
+import '../../compiler/text_file.dart';
 import '../global_styles.dart';
 import '../paths.dart';
 import 'diagnostics.dart';
@@ -157,7 +158,7 @@ class DevStylesheets {
       relativePathWithin(source, webDir) != null;
 
   StylesheetResult _compile(String source, {required bool global}) {
-    final text = File(source).readAsStringSync();
+    final text = decodeText(File(source).readAsBytesSync());
     return compiler.compileFile(source, text, global: global, linked: !global);
   }
 

@@ -609,7 +609,7 @@ class TestBedImpl {
 /// the element of its first selector, `div` when it has none (Angular's
 /// `inferTagNameFromDefinition`).
 String inferTagNameFromDefinition(ComponentDef<Object?> def) {
-  final selectors = CssSelector.parse(def.selector);
+  final selectors = CssSelector.parse(def.selector, angularDart: true);
   final element = selectors.isEmpty ? null : selectors.first.element;
   return (element == null || element.isEmpty || element == '*' ? 'div' : element).toLowerCase();
 }

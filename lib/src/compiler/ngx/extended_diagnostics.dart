@@ -648,7 +648,7 @@ class _Checker {
     if (component == null) return;
     final matcher = SelectorMatcher<String>();
     for (final selector in context.contentSelectorsOf(component)) {
-      if (selector != '*') matcher.addSelectables(CssSelector.parse(selector), selector);
+      if (selector != '*') matcher.addSelectables(CssSelector.parse(selector, angularDart: component.isCompat), selector);
     }
     for (final (block, children) in roots) {
       final name = block.nameSpan.toString().trim();

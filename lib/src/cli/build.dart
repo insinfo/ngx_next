@@ -16,6 +16,7 @@ import '../compiler/ngx/source_spans.dart' show GeneratedSourceMap;
 import '../compiler/styles/style_options.dart';
 import '../compiler/styles/style_resources.dart' show StyleResourceOutput;
 import '../compiler/styles/stylesheet_compiler.dart';
+import '../compiler/text_file.dart';
 import '../localize/tools/diagnostics.dart';
 import 'build_cache.dart';
 import 'global_styles.dart';
@@ -300,12 +301,7 @@ class Builder {
   /// [Program.readFile]: stats then reads [path], recording what was read.
   String? _readFile(String path) {
     final bytes = _readBytes(path);
-    if (bytes == null) return null;
-    try {
-      return utf8.decode(bytes);
-    } on FormatException {
-      throw FileSystemException("Failed to decode data using encoding 'utf-8'", path);
-    }
+    return bytes == null ? null : decodeText(bytes);
   }
 
   /// Reads the file at [path] (null: not a file), recording it.

@@ -274,7 +274,7 @@ class _CompletionBuilder {
       if (sel == null) continue;
       List<CssSelector> parsed;
       try {
-        parsed = CssSelector.parse(sel);
+        parsed = CssSelector.parse(sel, angularDart: d.meta.isCompat);
       } on Object {
         continue;
       }
@@ -600,7 +600,7 @@ Map<String, AttributeCompletion> buildAttributeCompletionTable(ComponentAnalysis
     if (sel == null) continue;
     List<CssSelector> selectors;
     try {
-      selectors = CssSelector.parse(sel);
+      selectors = CssSelector.parse(sel, angularDart: meta.isCompat);
     } on Object {
       continue;
     }

@@ -78,6 +78,7 @@ import '../../third_party/path/path.dart' as p;
 import '../../third_party/sass/src/compile.dart' as c;
 import '../../third_party/sass/src/import_cache.dart' show ImportCache, SharedStylesheets;
 import '../../third_party/sass/src/logger.dart' show LoggerWithDeprecationType;
+import '../text_file.dart';
 import 'browser_targets.dart' show LoweringFilter;
 import 'less_files.dart';
 import 'node_module_resolver.dart';
@@ -206,7 +207,7 @@ class StylesheetCompiler {
         workspaceRoot = p.normalize(p.absolute(workspaceRoot ?? Directory.current.path)),
         _packageResolver = packageResolver,
         _packageUrlFor = packageUrlFor,
-        _readFile = readFile ?? _readFromDisk,
+        _readFile = readFile ?? readTextFile,
         _readBytes = readBytes ?? _readBytesFromDisk,
         _nodeModules = NodeModuleResolver(production: options?.minify ?? false, realPath: realPath) {
     _includePaths = [for (final path in this.options.includePaths) p.normalize(p.join(this.workspaceRoot, path))];
@@ -234,15 +235,6 @@ class StylesheetCompiler {
   late final Set<Deprecation> _silence;
   late final Set<Deprecation> _fatal;
   late final Set<Deprecation> _future;
-
-  static String? _readFromDisk(String path) {
-    final f = File(path);
-    try {
-      return f.readAsStringSync();
-    } on FileSystemException {
-      return null;
-    }
-  }
 
   static Uint8List? _readBytesFromDisk(String path) {
     try {

@@ -330,7 +330,7 @@ class ComponentAnalysis {
       final sel = d.selector;
       if (sel == null || sel.isEmpty) continue;
       try {
-        m.addSelectables(CssSelector.parse(sel), [
+        m.addSelectables(CssSelector.parse(sel, angularDart: d.meta.isCompat), [
           for (final h in project.compiler.hostDirectives.resolve(d.meta))
             ScopeDirective.host(h.meta, h.meta.exposing(h.inputs, h.outputs)),
           d,

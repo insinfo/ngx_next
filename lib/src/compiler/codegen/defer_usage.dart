@@ -20,7 +20,7 @@ DeferUsage? analyzeDeferUsage(List<t.Node> nodes, CompilationScope scope) {
     if (selector == null || selector.isEmpty) continue;
     final List<CssSelector> selectors;
     try {
-      selectors = CssSelector.parse(selector);
+      selectors = CssSelector.parse(selector, angularDart: entry.meta.isCompat);
     } on Object {
       // Reported by the view generator.
       continue;
