@@ -7,26 +7,31 @@ library;
 
 import 'package:ngx_next/runtime.dart' as ngx;
 import 'pipes.dart';
-import '../../common/i18n/format_number.dart' show formatCurrency;
-import '../../common/i18n/locale_data_api.dart' show getCurrencySymbol;
+import '../../common/i18n/locale_data.dart' show LOCALE_ID;
 import '../../common/pipes/async_pipe.dart' show AsyncPipe;
 import '../../common/pipes/case_conversion_pipes.dart' show LowerCasePipe, UpperCasePipe;
-import '../../common/pipes/date_pipe.dart' show DatePipe;
 import '../../common/pipes/invalid_pipe_argument_error.dart' show invalidPipeArgumentError;
-import '../../common/pipes/number_pipe.dart' show DecimalPipe, PercentPipe;
 import '../../common/pipes/slice_pipe.dart' show SlicePipe;
 import '../../core/di/injector.dart' show inject;
-import '../../common/i18n/locale_data.dart' show LOCALE_ID;
 import '../../core/metadata.dart';
+import 'date_format.dart';
+import 'number_format.dart';
 import 'package:ngx_next/src/common/pipes/async_pipe.ngx.dart' as _ngx0;
 import 'package:ngx_next/src/common/pipes/case_conversion_pipes.ngx.dart' as _ngx1;
-import 'package:ngx_next/src/common/pipes/date_pipe.ngx.dart' as _ngx2;
-import 'package:ngx_next/src/common/pipes/number_pipe.ngx.dart' as _ngx3;
-import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx4;
+import 'package:ngx_next/src/common/pipes/slice_pipe.ngx.dart' as _ngx2;
 export 'pipes.dart';
+
+DecimalPipe _DecimalPipe$factory() => (() => DecimalPipe())();
+const DecimalPipeNgPipe = ngx.PipeDef<DecimalPipe>(type: DecimalPipe, name: 'number', factory: _DecimalPipe$factory, pure: true);
+
+PercentPipe _PercentPipe$factory() => (() => PercentPipe())();
+const PercentPipeNgPipe = ngx.PipeDef<PercentPipe>(type: PercentPipe, name: 'percent', factory: _PercentPipe$factory, pure: true);
 
 CurrencyPipe _CurrencyPipe$factory() => (() => CurrencyPipe())();
 const CurrencyPipeNgPipe = ngx.PipeDef<CurrencyPipe>(type: CurrencyPipe, name: 'currency', factory: _CurrencyPipe$factory, pure: true);
+
+DatePipe _DatePipe$factory() => (() => DatePipe())();
+const DatePipeNgPipe = ngx.PipeDef<DatePipe>(type: DatePipe, name: 'date', factory: _DatePipe$factory, pure: true);
 
 ReplacePipe _ReplacePipe$factory() => (() => ReplacePipe())();
 const ReplacePipeNgPipe = ngx.PipeDef<ReplacePipe>(type: ReplacePipe, name: 'replace', factory: _ReplacePipe$factory, pure: true);
@@ -40,6 +45,4 @@ void ngxInit() {
   _ngx0.ngxInit();
   _ngx1.ngxInit();
   _ngx2.ngxInit();
-  _ngx3.ngxInit();
-  _ngx4.ngxInit();
 }

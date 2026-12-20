@@ -365,5 +365,9 @@ Each of these gaps is also marked `TODO(compat)` in the sources.
   components is not generated.
 - **Typed DOM `$event`:** the `$event` of a DOM event is `dynamic`, not the
   `package:web` event class of the event.
-- **Formatting pipes:** pipes format with ngx_next's locale data, not with
-  `package:intl`'s `Intl.defaultLocale`.
+- **Formatting pipes:** `number`, `percent`, `currency` and `date` read their
+  arguments as AngularDart does (a `date` pattern may be a skeleton such as
+  `yMMMd`), but they format in the locale of `LOCALE_ID` with ngx_next's locale
+  data, not in `package:intl`'s `Intl.defaultLocale`. A few names may differ
+  from those of your version of `package:intl`. Skeletons are known for the
+  languages that ngx_next has locale data for.
