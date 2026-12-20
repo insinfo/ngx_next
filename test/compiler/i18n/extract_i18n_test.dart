@@ -3,7 +3,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/extract_i18n.dart';
+import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/localize/tools/diagnostics.dart';
 import 'package:test/test.dart';
 
@@ -186,6 +188,42 @@ class A {}
         throwsA(isA<ExtractI18nException>().having((e) => e.message, 'message', contains('a.dart@2:54'))),
       );
     });
+  });
+
+  test('i18nNormalizeLineEndingsInICUs of ngx.json', () {
+    const component = '''
+import 'package:ngx_next/core.dart';
+
+@Component(selector: 'app-a', templateUrl: 'a.html')
+class A {
+  int n = 0;
+}
+''';
+    const template = '<p i18n>{\n  n, plural, =0 {none} other {some}}</p>';
+    final dir = _setUpPackage({'lib/a.dart': component, 'lib/a.html': template});
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final html = File('${dir.path}/lib/a.html');
+    final config = File('${dir.path}/ngx.json');
+    (Set<String>, String) run() {
+      // The ids of `$localize` do not have the expression, unlike the legacy ones.
+      final ids = RegExp('trans-unit id="([^"]+)"').allMatches(runExtractI18n(dir.path, write: false).content);
+      final options = loadExtendedDiagnostics(dir.path);
+      Builder(BuildOptions(root: dir, printDiagnostics: false, extendedDiagnostics: options)).build();
+      return ({for (final id in ids) id[1]!}, File('${dir.path}/lib/a.ngx.dart').readAsStringSync());
+    }
+
+    final (ids, code) = run();
+    expect(ids, hasLength(1));
+    html.writeAsStringSync(template.replaceAll('\n', '\r\n'));
+    final (windowsIds, windowsCode) = run();
+    expect(windowsIds, isNot(ids));
+    config.writeAsStringSync('{"i18nNormalizeLineEndingsInICUs": true}');
+    final (normalizedIds, normalizedCode) = run();
+    expect(normalizedIds, ids);
+    expect(normalizedCode, code);
+    expect(normalizedCode, isNot(windowsCode));
+    config.writeAsStringSync('{"i18nNormalizeLineEndingsInICUs": "yes"}');
+    expect(run, throwsA(isA<ExtractI18nException>()));
   });
 
   test('rejects unknown formats', () {

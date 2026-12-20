@@ -45,14 +45,16 @@ enum ExtendedDiagnostic {
 /// Angular's `DiagnosticCategoryLabel`.
 enum DiagnosticCategory { warning, error, suppress }
 
-/// Angular's `extendedDiagnostics`, `strictUnclaimedEventNames` and
-/// `enableTemplateSourceLocations` compiler options.
+/// Angular's `extendedDiagnostics`, `strictUnclaimedEventNames`,
+/// `enableTemplateSourceLocations` and `i18nNormalizeLineEndingsInICUs`
+/// compiler options.
 class ExtendedDiagnosticsOptions {
   const ExtendedDiagnosticsOptions(
       {this.defaultCategory = DiagnosticCategory.warning,
       this.checks = const {},
       this.strictUnclaimedEventNames = false,
-      this.enableTemplateSourceLocations = false});
+      this.enableTemplateSourceLocations = false,
+      this.i18nNormalizeLineEndingsInICUs = false});
 
   /// Whether the events that look like misspelled outputs are errors
   /// (NG8030).
@@ -61,6 +63,11 @@ class ExtendedDiagnosticsOptions {
   /// Whether the elements get a `data-ng-source-location` attribute with the
   /// location of their template tag.
   final bool enableTemplateSourceLocations;
+
+  /// Whether the line endings (CRLF) of the ICU expressions of external
+  /// templates are normalized, which changes the legacy ids of their messages. Those
+  /// of inline templates always are.
+  final bool i18nNormalizeLineEndingsInICUs;
 
   final DiagnosticCategory defaultCategory;
   final Map<ExtendedDiagnostic, DiagnosticCategory> checks;
@@ -74,6 +81,7 @@ class ExtendedDiagnosticsOptions {
           if (checks[check] case final category?) '${check.name}=${category.name}',
         if (strictUnclaimedEventNames) 'strictUnclaimedEventNames',
         if (enableTemplateSourceLocations) 'enableTemplateSourceLocations',
+        if (i18nNormalizeLineEndingsInICUs) 'i18nNormalizeLineEndingsInICUs',
       ].join(' ');
 }
 

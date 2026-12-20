@@ -28,6 +28,7 @@ import '../localize/tools/extract/translation_files/translation_serializer.dart'
 import '../localize/tools/extract/translation_files/xliff1_translation_serializer.dart';
 import '../localize/tools/extract/translation_files/xliff2_translation_serializer.dart';
 import '../localize/tools/extract/translation_files/xmb_translation_serializer.dart';
+import 'project_config.dart' show loadExtendedDiagnostics;
 
 /// The translation file formats accepted by `--format` (same names as `ng extract-i18n`).
 const List<String> extractI18nFormats = <String>[
@@ -102,6 +103,12 @@ ExtractI18nResult runExtractI18n(
   }
   final rootDir = Directory(root).absolute;
   final basePath = _normalizeDir(rootDir.path);
+  final bool normalizeIcus;
+  try {
+    normalizeIcus = loadExtendedDiagnostics(rootDir.path).i18nNormalizeLineEndingsInICUs;
+  } on FormatException catch (e) {
+    throw ExtractI18nException(e.message);
+  }
   final program = Program(PackageResolver.load(rootDir));
   final extractor = MetadataExtractor(program);
 
@@ -129,6 +136,8 @@ ExtractI18nResult runExtractI18n(
           preserveWhitespaces: directive.preserveWhitespaces,
           enableI18nLegacyMessageIdFormat: enableI18nLegacyMessageIdFormat,
           inline: source.inline,
+          // The line endings of inline templates are always normalized.
+          i18nNormalizeLineEndingsInICUs: directive.template != null || normalizeIcus,
         ),
       );
       for (final e in result.errors) {

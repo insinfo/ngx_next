@@ -260,7 +260,11 @@ class ViewGenerator implements TemplateCompiler {
       // Legacy ids are part of the `$localize` metadata, like `ngx extract-i18n` (and Angular's
       // default `enableI18nLegacyMessageIdFormat`), so XLIFF 1.2 / XMB translations resolve.
       ParseTemplateOptions(
-          preserveWhitespaces: m.preserveWhitespaces, enableI18nLegacyMessageIdFormat: true, angularDart: m.isCompat),
+          preserveWhitespaces: m.preserveWhitespaces,
+          enableI18nLegacyMessageIdFormat: true,
+          // The line endings of inline templates are always normalized.
+          i18nNormalizeLineEndingsInICUs: filePath == null || extendedDiagnostics.i18nNormalizeLineEndingsInICUs,
+          angularDart: m.isCompat),
     );
     final selectors = <String>[];
     final slots = <t.Content, int>{};

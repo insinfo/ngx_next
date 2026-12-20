@@ -55,6 +55,8 @@
 // `enableTemplateSourceLocations` (false by default): whether the elements get
 // a `data-ng-source-location` attribute telling where their template declares
 // them (`<path>@o:<offset>,l:<line>,c:<column>`, 0-based), for tools.
+// `i18nNormalizeLineEndingsInICUs` (false by default), also of Angular,
+// normalizes the line endings of the ICU expressions of template files.
 //
 // `i18n` is the one of an Angular project: `sourceLocale` (a locale, or
 // `{"code", "subPath"}`; `en-US` by default) and `locales`, with the
@@ -127,10 +129,13 @@ ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> co
 
   final strictEvents = flag('strictUnclaimedEventNames');
   final sourceLocations = flag('enableTemplateSourceLocations');
+  final normalizeIcus = flag('i18nNormalizeLineEndingsInICUs');
   final json = options['extendedDiagnostics'];
   if (json == null) {
     return ExtendedDiagnosticsOptions(
-        strictUnclaimedEventNames: strictEvents, enableTemplateSourceLocations: sourceLocations);
+        strictUnclaimedEventNames: strictEvents,
+        enableTemplateSourceLocations: sourceLocations,
+        i18nNormalizeLineEndingsInICUs: normalizeIcus);
   }
   if (json is! Map<String, Object?>) {
     throw const FormatException('$projectConfigFile: "extendedDiagnostics" must be an object.');
@@ -147,6 +152,7 @@ ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> co
   return ExtendedDiagnosticsOptions(
     strictUnclaimedEventNames: strictEvents,
     enableTemplateSourceLocations: sourceLocations,
+    i18nNormalizeLineEndingsInICUs: normalizeIcus,
     defaultCategory: json['defaultCategory'] == null
         ? DiagnosticCategory.warning
         : category(json['defaultCategory'], 'extendedDiagnostics.defaultCategory'),
