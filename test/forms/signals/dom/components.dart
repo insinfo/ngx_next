@@ -131,7 +131,7 @@ class RenderedHidden {
 @Component(
   selector: 'dom-null-text',
   imports: [FormField],
-  template: '<input [formField]="f" name="nick" />',
+  template: '<input [formField]="f" />',
 )
 class NullText {
   final f = form(signal<String?>(null));

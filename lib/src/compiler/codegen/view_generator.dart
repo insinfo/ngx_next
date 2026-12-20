@@ -20,7 +20,7 @@
 //   `ɵɵpureFunctionN`),
 // * static attributes initialize matching directive inputs at creation.
 import '../../core/i18n/i18n_postprocess.dart' show i18nPostprocess;
-import '../core.dart' show SecurityContext;
+import '../core.dart' show CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA, SchemaMetadata, SecurityContext;
 import '../dart_scanner/dart_scanner.dart'
     show
         DartClassInfo,
@@ -923,9 +923,123 @@ class _Component {
     }
   }
 
+  /// Port of `checkTemplateElementEvent`: the events that look like a
+  /// misspelled output (NG8030, when `strictUnclaimedEventNames` is set).
+  void checkUnclaimedEvent(t.Node node, t.BoundEvent ev, _Host host) {
+    if (!gen.extendedDiagnostics.strictUnclaimedEventNames ||
+        meta.isCompat ||
+        node is! t.Element ||
+        meta.schemas.contains(NO_ERRORS_SCHEMA) ||
+        (meta.schemas.contains(CUSTOM_ELEMENTS_SCHEMA) && host.component == null) ||
+        ev.type != e.ParsedEventType.Regular ||
+        host.all.isEmpty) {
+      return;
+    }
+    final name = ev.name;
+    if (!_unclaimedEventCandidate.hasMatch(name) ||
+        !name.contains(RegExp('[A-Z]')) ||
+        gen._registry.isKnownEventOfAnyElement(name)) {
+      return;
+    }
+    errorAt(
+        ev.keySpan,
+        "Event '$name' is not emitted by any directive applied to '${node.name}' and it isn't a known native DOM event."
+        "\n1. If '$name' is an output of a directive, make sure the directive is applied to the element and check the "
+        "output's name for typos."
+        "\n2. If you're listening to a custom event dispatched by a descendant element, dash-separated event names "
+        "(e.g. 'my-event') are exempt from this check."
+        "\n3. To disable this check entirely, set 'strictUnclaimedEventNames' to false or remove it from ngx.json.",
+        code: 'NG8030');
+  }
+
+  /// The message of `checkTemplateElementProperty`.
+  String unknownPropertyMessage(String name, String tagName) {
+    final tag = tagName.startsWith(':') ? tagName.substring(tagName.indexOf(':', 1) + 1) : tagName;
+    final message = "Can't bind to '$name' since it isn't a known property of '$tag'.";
+    const any = "To allow any property add 'noErrorsSchema' to the '@Component.schemas' of this component.";
+    if (tag.startsWith('ng-')) {
+      return "$message\n1. If '$name' is an Angular directive, then add 'CommonModule' to the '@Component.imports' of "
+          'this component.\n2. $any';
+    }
+    if (!tag.contains('-')) return message;
+    return "$message\n1. If '$tag' is an Angular component and it has '$name' input, then verify that it is included in "
+        "the '@Component.imports' of this component."
+        "\n2. If '$tag' is a Web Component then add 'customElementsSchema' to the '@Component.schemas' of this component "
+        'to suppress this message.\n3. $any';
+  }
+
+  static final RegExp _unclaimedEventCandidate = RegExp(r'^[a-zA-Z][a-zA-Z0-9$_]*$');
+
+  /// Reports the problems of the bindings of [node] with the directives of
+  /// [host].
+  void checkHost(t.Node node, _Host host) {
+    _checkRequiredInputs(node, host);
+    _checkFormField(node, host);
+  }
+
+  /// Port of the `checkUnsupportedFieldBindings` calls of ngtsc's
+  /// `TcbNativeFieldOp` and `TcbDirectiveInputsOp`: the `[formField]`
+  /// directive sets the state of the control, which cannot also be bound.
+  void _checkFormField(t.Node node, _Host host) {
+    if (!host.all.any((d) => d.meta.name == 'FormField' && MetadataExtractor.isFrameworkLibrary(d.meta.library.uri))) return;
+    final (inputs, attributes) = switch (node) {
+      t.Element() => (node.inputs, node.attributes),
+      t.Template() => (node.inputs, node.attributes),
+      _ => (const <t.BoundAttribute>[], const <t.TextAttribute>[]),
+    };
+    if (!inputs.any((i) => i.type == e.BindingType.Property && i.name == 'formField')) return;
+    final Set<String> unsupported;
+    if (host.all.any((d) => d.meta.inputs.any((i) =>
+        i.kind == InputKind.model && (i.bindingPropertyName == 'value' || i.bindingPropertyName == 'checked')))) {
+      unsupported = {..._formControlInputs, 'value', 'checked'};
+    } else if (node is t.Element &&
+        const {'input', 'select', 'textarea'}.contains(node.name) &&
+        !host.all.any((d) => const ['writeValue', 'registerOnChange', 'registerOnTouched']
+            .every(d.meta.instanceMethods.containsKey))) {
+      unsupported = {..._formControlInputs, 'value', 'checked', 'maxlength', 'minlength'};
+      if (node.name == 'input') {
+        String? type;
+        for (final a in attributes) {
+          if (a.name == 'type') type = a.value;
+        }
+        if (type == 'radio') unsupported.remove('value');
+        final dynamicType = type == null &&
+            inputs.any((i) =>
+                (i.type == e.BindingType.Property || i.type == e.BindingType.Attribute) && i.name == 'type');
+        if (dynamicType || const {'date', 'time', 'month', 'week', 'datetime-local'}.contains(type)) {
+          unsupported.removeAll(const ['min', 'max']);
+        }
+      }
+    } else {
+      return;
+    }
+    for (final input in inputs) {
+      final name = switch (input.type) {
+        e.BindingType.Property when unsupported.contains(input.name) => '[${input.name}]',
+        e.BindingType.Attribute when unsupported.contains(input.name.toLowerCase()) => '[attr.${input.name}]',
+        e.BindingType.TwoWay when unsupported.contains(input.name) => '[(${input.name})]',
+        _ => null,
+      };
+      if (name == null) continue;
+      errorAt(input.sourceSpan, "Binding to '$name' is not allowed on nodes using the '[formField]' directive",
+          code: 'NG8022');
+    }
+    for (final a in attributes) {
+      if (!unsupported.contains(a.name.toLowerCase())) continue;
+      errorAt(a.sourceSpan, "Setting the '${a.name}' attribute is not allowed on nodes using the '[formField]' directive",
+          code: 'NG8022');
+    }
+  }
+
+  /// Names of the state inputs of custom controls (`FormUiControl`).
+  static const _formControlInputs = {
+    'errors', 'dirty', 'disabled', 'disabledReasons', 'hidden', 'invalid', 'name', 'pending', //
+    'readonly', 'touched', 'max', 'maxLength', 'min', 'minLength', 'pattern', 'required',
+  };
+
   /// Reports the required inputs of the directives of [host] that are not
   /// bound (Angular's `missingRequiredInputs`).
-  void checkRequiredInputs(t.Node node, _Host host) {
+  void _checkRequiredInputs(t.Node node, _Host host) {
     Set<String>? bound;
     for (final d in host.all) {
       List<String>? missing;
@@ -1101,7 +1215,7 @@ enum _ViewKind { component, embedded, forItem, template, boundaryError }
 /// A template-local name (reference, template variable, `@let`, `@if`
 /// alias, `@for` item) declared by a view.
 class _Local {
-  _Local(this.code, {this.relocate, this.site});
+  _Local(this.code, {this.relocate, this.site, this.let, this.isReference = false});
 
   /// Code reading it from the declaring view.
   final String code;
@@ -1110,6 +1224,12 @@ class _Local {
   /// declaring view (`declaration.` repeated), for code that is not a
   /// member of the declaring view; null: the path followed by [code].
   final String Function(String path)? relocate;
+
+  /// The `@let` declaration this local is.
+  final t.LetDeclaration? let;
+
+  /// Whether this local is a template reference (`#ref`).
+  final bool isReference;
 
   /// The inferred directive whose type this local's type is (a reference
   /// to it) or depends on (a variable of its template context).
@@ -1545,6 +1665,7 @@ class _View {
   /// Generates the nodes of this view.
   void build(List<t.Node> nodes, _Parent parent) {
     _hoistReferences(nodes);
+    _hoistLets(nodes);
     _nodes(nodes, parent, 'injector');
   }
 
@@ -1564,6 +1685,40 @@ class _View {
     if (field == null) return;
     fields.add('late final Object $field;');
     create.line('$field = $native;');
+  }
+
+  /// `@let` declarations are visible in the whole view: the child views and
+  /// the listeners preceding them may read them. Their fields are `late`.
+  void _hoistLets(List<t.Node> nodes) {
+    for (final n in nodes) {
+      if (n is t.Element) {
+        _hoistLets(n.children);
+      } else if (n is t.LetDeclaration) {
+        if (locals.containsKey(n.name)) {
+          comp.errorAt(n.sourceSpan,
+              'Cannot declare @let called \'${n.name}\' as there is another symbol in the template with the same name.',
+              code: 'NG8017');
+        }
+        locals[n.name] = _lets[n] = _Local('v\$${n.name}', let: n);
+      }
+    }
+  }
+
+  final Map<t.LetDeclaration, _Local> _lets = Map.identity();
+
+  /// The names of the references and `@let`s declared in a view of [nodes].
+  static Iterable<String> _declaredNames(List<t.Node> nodes) sync* {
+    for (final n in nodes) {
+      switch (n) {
+        case t.Element():
+          yield* n.references.map((r) => r.name);
+          yield* _declaredNames(n.children);
+        case t.Template():
+          yield* n.references.map((r) => r.name);
+        case t.LetDeclaration():
+          yield n.name;
+      }
+    }
   }
 
   void _hoistReferences(List<t.Node> nodes) {
@@ -1600,7 +1755,7 @@ class _View {
                   code: 'NG8017');
             }
           }
-          locals[r.name] = _Local(field);
+          locals[r.name] = _Local(field, isReference: true);
         }
       }
       _hoistReferences(children);
@@ -1734,9 +1889,10 @@ class _View {
         if (m.meta.isComponent) m
     ];
     if (components.length > 1) {
-      comp.errorAt(n.startSourceSpan,
-          'Multiple components match node with tagname ${n.name}: ${components.map((c) => c.meta.name).join(', ')}',
-          code: 'NG0300');
+      final (:start, :end) = tagNameSpan(n);
+      comp.diagnostic(start, end,
+          "Multiple components match node with tagname ${n.name}: ${components.map((c) => "'${c.meta.name}'").join(', ')}.",
+          code: 'NG8023');
     }
     final component = components.isEmpty ? null : components.first;
     final selected = [
@@ -1747,14 +1903,15 @@ class _View {
     final directives = [...hostDirectives, ...selected];
     // Like Angular's TcbDomSchemaCheckerOp, the element itself is checked
     // only when no directive matches it (`<router-outlet>` is a directive).
-    if (matched.isEmpty && !comp.gen._registry.hasElement(n.name, const [])) {
+    if (matched.isEmpty && !comp.gen._registry.hasElement(n.name, comp.meta.schemas)) {
       comp.errorAt(
           n.startSourceSpan,
           "'${n.name}' is not a known element:\n"
           "1. If '${n.name}' is an Angular component, then verify that it is included in the "
           "'@Component.imports' of this component.\n"
-          "2. If '${n.name}' is a Web Component, add 'CUSTOM_ELEMENTS_SCHEMA' to the "
-          "'@Component.schemas' of this component.",
+          "${n.name.contains('-') ? "2. If '${n.name}' is a Web Component then add 'customElementsSchema' to the "
+              "'@Component.schemas' of this component to suppress this message." : "2. To allow any element add "
+              "'noErrorsSchema' to the '@Component.schemas' of this component."}",
           code: 'NG8001');
     }
 
@@ -1793,13 +1950,13 @@ class _View {
       bindingNames: _bindingNames(n.inputs, n.attributes),
     );
     _references(n.references, host, elementNative: el, tagName: local, namespace: ns);
-    comp.checkRequiredInputs(n, host);
+    comp.checkHost(n, host);
     _staticInputs(n.attributes, host);
     _animations(n, el, host, inj);
     final controlUpdate = _controlCreate(n, host, el);
     _inputs(n, n.inputs, host, el, tagName: n.name);
     if (controlUpdate != null) update.line(controlUpdate);
-    _outputs(n.outputs, host, el, inj);
+    _outputs(n, n.outputs, host, el, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: el, inj: inj, transparent: false);
 
@@ -1848,11 +2005,11 @@ class _View {
       bindingNames: _bindingNames(n.inputs, n.attributes),
     );
     _references(n.references, host, elementNative: null, containerAnchor: anchor);
-    comp.checkRequiredInputs(n, host);
+    comp.checkHost(n, host);
     _staticInputs(n.attributes, host);
     _animations(n, anchor, host, inj);
     _inputs(n, n.inputs, host, anchor, tagName: 'ng-container');
-    _outputs(n.outputs, host, anchor, inj);
+    _outputs(n, n.outputs, host, anchor, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, transparent: true);
     final i18nTag = _i18nOpenTag(parent, n, n.i18n);
@@ -2504,20 +2661,22 @@ class _View {
         final site = host.typeCtorSites[d];
         if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
       }
-      binding(code, (v, prev) {
+      binding(code, (variable, prev) {
+        // A value of unknown type is cast to the type of the input.
+        final v = witness == null ? 'ngx.typedValue($variable)' : variable;
         // Inputs are written untracked (Angular's writeToDirectiveInput):
         // setters and input signals may read or write signals.
         if (consumers.length == 1) {
           final d = consumers.single;
           final input = d.meta.inputByBinding(b.name)!;
-          if (input.isSignal && _recordChange(host, d, input, prev, v) == null) {
+          if (input.isSignal && _recordChange(host, d, input, prev, variable) == null) {
             update.line(comp.spannedAt(
                 '${host.instanceOf(d)}.${input.classPropertyName}.applyValueUntracked($v);', b.sourceSpan));
             if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
             return;
           }
         }
-        update.line('final c$v = ngx.setActiveConsumer(null);');
+        update.line('final c$variable = ngx.setActiveConsumer(null);');
         update.block('try', () {
           for (final d in consumers) {
             final input = d.meta.inputByBinding(b.name)!;
@@ -2528,13 +2687,13 @@ class _View {
               update.line(comp.spannedAt('final $value = ${_transformed(d, input, v)};', b.sourceSpan));
               previous = 'identical($prev, ngx.unset) ? null : ${_transformed(d, input, 'ngx.typedValue($prev)')}';
             }
-            final rec = _recordChange(host, d, input, previous, value);
+            final rec = _recordChange(host, d, input, previous, identical(value, v) ? variable : value);
             if (rec != null) update.line(rec);
             update.line(comp.spannedAt(_assignInput(host.instanceOf(d), input, value), b.sourceSpan));
             if (identical(d, host.component)) update.line('${host.componentField}.markInputChanged();');
           }
         }, close: '} finally {');
-        update.indent(() => update.line('ngx.setActiveConsumer(c$v);'));
+        update.indent(() => update.line('ngx.setActiveConsumer(c$variable);'));
         update.line('}');
       });
     }
@@ -2591,11 +2750,6 @@ class _View {
             if (!comp.meta.isCompat) directiveInput(b, consumers);
             continue;
           }
-          if (b.type == e.BindingType.TwoWay) {
-            comp.errorAt(b.sourceSpan, "Can't bind to '${b.name}' since it isn't a known property of '$tagName'.",
-                code: 'NG8002');
-            continue;
-          }
           if (b.name == 'class' && classStyling != null) {
             final code = value(b.value, host.injector ?? 'injector');
             update.line('$classStyling.setMap($code);');
@@ -2615,23 +2769,25 @@ class _View {
             continue;
           }
           if (tagName == 'ng-container' || tagName == 'ng-template' || node is t.Template) {
-            comp.errorAt(b.sourceSpan,
-                "Property binding ${b.name} not used by any directive on an embedded template or ng-container.",
-                code: 'NG8002');
+            if (!comp.meta.schemas.contains(NO_ERRORS_SCHEMA)) {
+              comp.errorAt(b.sourceSpan, comp.unknownPropertyMessage(b.name, tagName), code: 'NG8002');
+            }
             continue;
           }
           // Angular's DomSchemaChecker checks the mapped name (`innerHtml` →
           // `innerHTML`).
-          if (!comp.gen._registry.hasProperty(tagName, comp.gen._registry.getMappedPropName(b.name), const [])) {
-            comp.errorAt(b.sourceSpan,
-                "Can't bind to '${b.name}' since it isn't a known property of '$tagName'.${host.component != null ? "\n1. If '$tagName' is an Angular component and it has '${b.name}' input, then verify that it is a part of this module." : ''}",
-                code: 'NG8002');
+          if (!comp.gen._registry
+              .hasProperty(tagName, comp.gen._registry.getMappedPropName(b.name), comp.meta.schemas)) {
+            comp.errorAt(b.sourceSpan, comp.unknownPropertyMessage(b.name, tagName), code: 'NG8002');
             continue;
           }
           final prop = comp.gen._registry.getMappedPropName(b.name);
           final elc = element();
-          final code =
-              _sanitize(b.securityContext, _i18nBindingValue(b, host.injector ?? 'injector'), tagName, b.name, elc);
+          // The event half of a two-way binding is a DOM event.
+          final bound = b.type == e.BindingType.TwoWay
+              ? _twoWayValue(b.value, host.injector).$1
+              : _i18nBindingValue(b, host.injector ?? 'injector');
+          final code = _sanitize(b.securityContext, bound, tagName, b.name, elc);
           binding(code, (v, _) => update.line('r.setProperty($elc, ${dartString(prop)}, $v);'));
         case e.BindingType.Attribute:
           final (ns, local) = splitNsName(b.name, false);
@@ -2743,11 +2899,13 @@ class _View {
     if (target is e.PropertyRead && target.receiver is e.ImplicitReceiver && resolve(target.name) == null) {
       if (ViewGenerator.isWritableSignalMember(comp.meta, target.name)) return ('$code()', '$code()');
       if (ViewGenerator.isPlainMember(comp.meta, target.name)) return (code, code);
+    } else if (target is e.PropertyRead && target.receiver is e.ImplicitReceiver && !comp.meta.isCompat) {
+      // A local can only be a writable signal (see [_handlerCode]).
+      return ('ngx.twoWayLocal($code)', 'ngx.twoWayLocal($code)');
     }
-    // TODO(typed-templates): the value type of a two-way binding to a
-    // template local or a member of unknown type (Angular unwraps
-    // `WritableSignal<T>` statically).
-    return ('ngx.typedValue(ngx.twoWayValue($code))', null);
+    // TODO(typed-templates): the value type of a two-way binding to a member
+    // of unknown type (Angular unwraps `WritableSignal<T>` statically).
+    return ('ngx.twoWayValue($code)', null);
   }
 
   static e.AST _unwrap(e.AST ast) {
@@ -2765,7 +2923,31 @@ class _View {
 
   // ----- outputs -------------------------------------------------------------
 
-  void _outputs(List<t.BoundEvent> outputs, _Host host, String native, String inj) {
+  /// Port of `checkSplitTwoWayBinding`: the input and the output of a
+  /// two-way binding must belong to the same directive.
+  void _checkSplitTwoWay(
+      t.Node node, t.BoundEvent ev, _Host host, List<ScopeEntry<DirectiveMeta>> outputConsumers) {
+    if (outputConsumers.isEmpty && node is! t.Element) return;
+    final name = ev.name.endsWith('Change') ? ev.name.substring(0, ev.name.length - 6) : ev.name;
+    final inputConsumers = [
+      for (final d in host.all)
+        if (d.meta.inputByBinding(name) != null) d,
+    ];
+    if (inputConsumers.isEmpty || inputConsumers.any(outputConsumers.contains)) return;
+    String kind(ScopeEntry<DirectiveMeta> d) => d.meta.isComponent ? 'component' : 'directive';
+    final input = inputConsumers.first;
+    final output = outputConsumers.isEmpty
+        ? "the '${(node as t.Element).name}' element"
+        : "the '${outputConsumers.first.meta.name}' ${kind(outputConsumers.first)}";
+    comp.errorAt(
+        ev.sourceSpan,
+        "The property and event halves of the two-way binding '$name' are not bound to the same target: the property "
+        "half is bound to the '${input.meta.name}' ${kind(input)}, the event half to $output. "
+        'Find more at https://angular.dev/guide/templates/two-way-binding',
+        code: 'NG8007');
+  }
+
+  void _outputs(t.Node node, List<t.BoundEvent> outputs, _Host host, String native, String inj) {
     final listenerInj = host.injector ?? inj;
     for (final ev in outputs) {
       switch (ev.type) {
@@ -2786,6 +2968,7 @@ class _View {
         for (final d in host.all)
           if (ev.target == null && d.meta.outputByBinding(ev.name) != null) d,
       ];
+      if (ev.type == e.ParsedEventType.TwoWay && !comp.meta.isCompat) _checkSplitTwoWay(node, ev, host, consumers);
       if (consumers.isNotEmpty) {
         for (final d in consumers) {
           final output = d.meta.outputByBinding(ev.name)!;
@@ -2802,6 +2985,7 @@ class _View {
         }
         continue;
       }
+      if (ev.target == null) comp.checkUnclaimedEvent(node, ev, host);
       final target = ev.target == null ? native : dartString(ev.target!);
       create.line('listen($target, ${dartString(ev.name)}, ${_domHandler(ev, listenerInj)});');
     }
@@ -2851,6 +3035,10 @@ class _View {
         if (ViewGenerator.isWritableSignalMember(comp.meta, target.name))
           return ' $code.set(ngx.typedValue(\$event)); ';
         if (ViewGenerator.isPlainMember(comp.meta, target.name)) return ' $code = ngx.typedValue(\$event); ';
+      } else if (target is e.PropertyRead && target.receiver is e.ImplicitReceiver && !comp.meta.isCompat) {
+        // Locals are read-only: only a writable signal can be bound, which
+        // the parameter type checks (Angular's NG8005).
+        return ' ngx.twoWayLocalSet($code, \$event); ';
       }
       return ' if (!ngx.twoWaySet($code, \$event)) { $code = ngx.typedValue(\$event); } ';
     }
@@ -3173,13 +3361,13 @@ class _View {
     _templateVariables(n, view, host, directives);
     _templateGuards(view, host, directives, boundInputs, inj);
     _references(n.references, host, elementNative: null, templateRef: tplRef, containerAnchor: anchor);
-    comp.checkRequiredInputs(n, host);
+    comp.checkHost(n, host);
     _staticInputs(staticAttrs, host);
     _inputs(n, boundInputs, host, anchor, tagName: 'ng-template');
     // The outputs of a structural template are those of its element, hoisted
     // for directive matching only: the element listens to them (Angular's
     // `ingestTemplateBindings` creates listeners for `<ng-template>` only).
-    if (!isInline) _outputs(n.outputs, host, anchor, inj);
+    if (!isInline) _outputs(n, n.outputs, host, anchor, inj);
     _preOrderHooks(host);
     final hostQueries = _enterQueryNode(n, host, native: anchor, inj: inj, tplRef: tplRef, transparent: true);
     final isPlain = splitNsName(n.tagName ?? '').$2 == 'ng-template';
@@ -3218,7 +3406,14 @@ class _View {
         break;
       }
     }
+    final declared = <String>{};
     for (final v in n.variables) {
+      if (!declared.add(v.name) && !comp.meta.isCompat) {
+        comp.errorAt(v.sourceSpan,
+            "Cannot redeclare variable '${v.name}' as it was previously declared elsewhere for the same template.",
+            code: 'NG8006');
+        continue;
+      }
       final name = v.value.isEmpty ? r'$implicit' : v.value;
       final field = 'v\$${v.name}';
       if (guarded != null && _isIdentifier(name)) {
@@ -3728,21 +3923,27 @@ class _View {
     for (final v in n.contextVariables) {
       if (v.value == r'$index') names[v.name] = r'$$i';
     }
-    final trackScope = _TrackScope(this, inj, names);
+    final allowed = [
+      n.item.name,
+      for (final v in n.contextVariables)
+        if (v.value == r'$index') v.name,
+    ];
+    final trackScope = _TrackScope(this, inj, names,
+        forbidden: {
+          for (final v in n.contextVariables)
+            if (!allowed.contains(v.name)) v.name,
+          ..._declaredNames(n.children),
+        },
+        allowed: allowed);
     final code = ExpressionTranslator(trackScope).value(track);
     return '(\$\$i, \$\$item) => $code';
   }
 
   void _let(t.LetDeclaration n, String inj) {
     final field = 'v\$${n.name}';
-    if (locals.containsKey(n.name)) {
-      comp.errorAt(n.sourceSpan,
-          'Cannot declare @let called \'${n.name}\' as there is another symbol in the template with the same name.',
-          code: 'NG8017');
-    }
     late final String code;
     final uses = comp.recordLocals(() => code = value(n.value, inj));
-    locals[n.name] = _Local(field)..uses.addAll(uses);
+    _lets[n]!.uses.addAll(uses);
     fields.add('late var $field = $code;');
     update.line('$field = $code;');
   }
@@ -4320,7 +4521,7 @@ final class _QViews extends _QEntry {
 // Expression scopes
 // ---------------------------------------------------------------------------
 
-class _Scope implements ExpressionScope {
+class _Scope implements ExpressionScope, LocalAccessChecks {
   _Scope(this.view, this.injector, this.eventVar);
 
   final _View view;
@@ -4336,6 +4537,38 @@ class _Scope implements ExpressionScope {
 
   @override
   String? resolveLocal(String name) => view.resolve(name);
+
+  /// Port of `isValidLetDeclarationAccess`: the bindings of a view run in
+  /// order, while its listeners and child views run after them.
+  @override
+  void checkLocalRead(e.PropertyRead read) {
+    if (eventVar != null) return;
+    final let = view.locals[read.name]?.let;
+    if (let == null || read.sourceSpan.start > let.sourceSpan.end.offset) return;
+    view.comp.diagnostic(read.sourceSpan.start, read.sourceSpan.end,
+        "Cannot read @let declaration '${read.name}' before it has been defined.",
+        code: 'NG8016');
+  }
+
+  @override
+  void illegalLocalWrite(e.PropertyRead target) {
+    final name = target.name;
+    final local = view.lookup(name)?.local;
+    if (local == null || local.isReference || angularDart) {
+      error('Cannot assign a value to template variable "$name". Template variables are read-only.', target);
+    } else if (local.let != null) {
+      view.comp.diagnostic(
+          target.sourceSpan.start, target.sourceSpan.end, "Cannot assign to @let declaration '$name'.",
+          code: 'NG8015');
+    } else {
+      view.comp.diagnostic(
+          target.sourceSpan.start,
+          target.sourceSpan.end,
+          "Cannot use variable '$name' as the left-hand side of an assignment expression. Template variables are "
+          'read-only.',
+          code: 'NG8005');
+    }
+  }
 
   @override
   bool get angularDart => view.comp.meta.isCompat;
@@ -4429,22 +4662,31 @@ class _Scope implements ExpressionScope {
 /// Scope of a `@for` track expression: only the item, `$index` (and its
 /// aliases) and component members are visible (Angular's restriction).
 class _TrackScope extends _Scope {
-  _TrackScope(_View view, String injector, this.names) : super(view, injector, null);
+  _TrackScope(_View view, String injector, this.names, {required this.forbidden, required this.allowed})
+      : super(view, injector, null);
+
+  /// Code of the variables the expression can read.
   final Map<String, String> names;
 
+  /// The other names the loop's view declares.
+  final Set<String> forbidden;
+
+  /// The variables the error message names.
+  final List<String> allowed;
+
   @override
-  String? resolveLocal(String name) {
-    final n = names[name];
-    if (n != null) return n;
-    if (view.resolve(name) != null) {
-      view.comp.diagnostic(
-          0,
-          0,
-          "Cannot access '$name' inside of a track expression. Only the loop item, \$index and component "
-          'properties are allowed.',
-          code: 'NG8000');
-    }
-    return null;
+  String? resolveLocal(String name) => names[name];
+
+  @override
+  void checkLocalRead(e.PropertyRead read) {
+    final name = read.name;
+    if (names.containsKey(name) || (!forbidden.contains(name) && view.resolve(name) == null)) return;
+    view.comp.diagnostic(
+        read.sourceSpan.start,
+        read.sourceSpan.end,
+        "Cannot access '$name' inside of a track expression. Only ${allowed.map((n) => "'$n'").join(', ')} and "
+        'properties on the containing component are available to this expression.',
+        code: 'NG8009');
   }
 
   @override
@@ -4462,9 +4704,30 @@ class _HostBindingsCompiler {
   final DirectiveMeta meta;
   final List<NgxDiagnostic> diagnostics;
 
-  void _error(String message) => diagnostics.add(NgxDiagnostic(meta.sourceUnit, meta.classInfo.offset,
-      meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
-      code: 'NG8000'));
+  void _error(String message, {String code = 'NG8000'}) => diagnostics.add(NgxDiagnostic(meta.sourceUnit,
+      meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
+      code: code));
+
+  /// The elements the directive can match, from its selector (port of
+  /// `createHostElement`).
+  late final List<String> _hostTagNames = () {
+    final names = [
+      for (final s in CssSelector.parse(meta.selector ?? ''))
+        if (s.element case final element? when element != '*') element,
+    ];
+    return names.isEmpty ? [meta.isComponent ? 'ng-component' : 'ng-directive'] : names;
+  }();
+
+  /// Port of `checkHostElementProperty`.
+  void _checkProperty(String name) {
+    if (meta.isCompat) return;
+    final schemas = switch (meta) { final ComponentMeta m => m.schemas, _ => const <SchemaMetadata>[] };
+    for (final tagName in _hostTagNames) {
+      if (gen._registry.hasProperty(tagName, name, schemas)) continue;
+      _error("Can't bind to '$name' since it isn't a known property of '$tagName'.", code: 'NG8002');
+      return;
+    }
+  }
 
   String compile(CodeWriter out) {
     final name = '_${meta.name}\$HostBindings';
@@ -4577,6 +4840,7 @@ class _HostBindingsCompiler {
             continue;
           }
           final prop = gen._registry.getMappedPropName(bound.name);
+          _checkProperty(prop);
           final code = _sanitize(
               parser.calcPossibleSecurityContexts(_hostSelector, bound.name, false), bound.name, tr.value(bound.value));
           bind(code, (v) => 'r.setProperty(hostElement, ${dartString(prop)}, $v);');

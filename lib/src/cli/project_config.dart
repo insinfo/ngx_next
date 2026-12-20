@@ -38,6 +38,8 @@
 // `extendedDiagnostics` is Angular's compiler option of the same name: the
 // category (`warning`, `error` or `suppress`) of the extended template
 // diagnostics, by name (see `compiler/ngx/extended_diagnostics.dart`).
+// `strictUnclaimedEventNames` (false by default) is Angular's too: whether an
+// event that looks like a misspelled output is an error.
 //
 // `serve` has options of the CLI's `serve` target: `port`, `host`, `open`,
 // `ssl`, `sslCert`, `sslKey` and `proxyConfig`.
@@ -88,8 +90,13 @@ StyleOptions loadStyleOptions(String root,
 /// [configurations] applied in order. Throws a [FormatException] as
 /// [loadStyleOptions] does.
 ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> configurations = const []}) {
-  final json = _loadOptions(root, configurations)['extendedDiagnostics'];
-  if (json == null) return const ExtendedDiagnosticsOptions();
+  final options = _loadOptions(root, configurations);
+  final strictEvents = options['strictUnclaimedEventNames'] ?? false;
+  if (strictEvents is! bool) {
+    throw const FormatException('$projectConfigFile: "strictUnclaimedEventNames" must be true or false.');
+  }
+  final json = options['extendedDiagnostics'];
+  if (json == null) return ExtendedDiagnosticsOptions(strictUnclaimedEventNames: strictEvents);
   if (json is! Map<String, Object?>) {
     throw const FormatException('$projectConfigFile: "extendedDiagnostics" must be an object.');
   }
@@ -103,6 +110,7 @@ ExtendedDiagnosticsOptions loadExtendedDiagnostics(String root, {List<String> co
   }
   final names = ExtendedDiagnostic.values.asNameMap();
   return ExtendedDiagnosticsOptions(
+    strictUnclaimedEventNames: strictEvents,
     defaultCategory: json['defaultCategory'] == null
         ? DiagnosticCategory.warning
         : category(json['defaultCategory'], 'extendedDiagnostics.defaultCategory'),

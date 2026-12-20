@@ -895,8 +895,8 @@ final class _NullTextView extends ngx.ComponentView<NullText> {
     final r = renderer;
     final nr = nodeRenderer;
     final host = hostElement;
-    final e0 = appendElementWithAttributes(nr, host, 'input', const ['name', 'nick']);
-    _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1)..attributes = const {'name': 'nick'};
+    final e0 = appendElement(nr, host, 'input');
+    _i2 = ngx.NodeInjector(injector, e0, renderer: r, view: this, providers: _np1);
     addCleanup(_i2.destroy);
     _d3 = _i2.createDirective(_ngx0.FormField, _ngx0.FormFieldNgDef);
     _ch4 = ngx.ElementControlHost(this, e0, descriptor: '<input>');
@@ -922,7 +922,7 @@ const NullTextNgDef = ngx.ComponentDef<NullText>(
   selector: 'dom-null-text',
   factory: _NullText$factory,
   template: _NullTextView.new,
-  id: 'c854324959',
+  id: 'c3995511088',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NullText$debugInfo : null,

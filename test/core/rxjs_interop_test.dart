@@ -6,6 +6,12 @@ import 'package:ngx_next/core.dart';
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
+@Directive(selector: '[events]')
+class Events {
+  final out = output<int>();
+  final value = model<int>(0);
+}
+
 void main() {
   registerTestBedHooks(setUp, tearDown);
 
@@ -49,7 +55,7 @@ void main() {
   group('outputToStream', () {
     test('emits the events until the owner is destroyed', () {
       final injector = createEnvironmentInjector([], TestBed.inject<EnvironmentInjector>(EnvironmentInjector));
-      final out = injector.runInContext(() => output<int>());
+      final out = injector.runInContext(Events.new).out;
       final events = <Object>[];
       final stream = outputToStream(out);
       stream.listen(events.add, onDone: () => events.add('done'));
@@ -64,7 +70,7 @@ void main() {
     });
 
     test('works with model()', () {
-      final value = TestBed.runInInjectionContext(() => model<int>(0));
+      final value = TestBed.runInInjectionContext(Events.new).value;
       final events = <int>[];
       outputToStream(value).listen(events.add);
       value.set(1);

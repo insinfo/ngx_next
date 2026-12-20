@@ -220,17 +220,26 @@ class Task {
   final int id;
 }
 
+@Directive(selector: '[two]')
+class Two {
+  final two = model(0);
+}
+
 @Component(
   selector: 'bad-list',
-  imports: [CommonModule],
+  imports: [CommonModule, Two],
   template: '''
     <li *ngFor="let t of tasks; trackBy: byName">{{ t.id }}</li>
     <ng-template ngFor [ngForOf]="tasks" let-m="missing">{{ m }}</ng-template>
     <p>{{ current.id }}</p>
     <p *ngIf="current">{{ current.id }}</p>
+    @for (n of numbers; track n) {<b [(two)]="n"></b>}
+    @for (s of signals; track s) {<b [(two)]="s"></b>}
   ''',
 )
 class BadList {
+  final numbers = [1];
+  final signals = [signal(1)];
   List<Task> tasks = [];
   Task? current;
 
@@ -351,6 +360,13 @@ void main() {
 
     test('a template variable missing from the guarded context', () {
       expect(analysis, contains("The getter 'missing' isn't defined for the type 'NgForOfContext<Task, List<Task>>'"));
+    });
+
+    test('a two-way binding to a template variable that is not a signal', () {
+      // Angular's NG8005.
+      final writes = RegExp("The argument type 'int' can't be assigned to the parameter type 'WritableSignal<")
+          .allMatches(analysis);
+      expect(writes, hasLength(2), reason: analysis); // the value and the write
     });
 
     test('a nullable read outside of a guard, but not inside', () {

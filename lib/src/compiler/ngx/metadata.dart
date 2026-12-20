@@ -2,9 +2,11 @@
 // Dart classes. Mirrors ngtsc's annotations/directive, component, pipe and
 // injectable handlers (and ng-analyze's analyzer/directive.rs, component.rs,
 // input_output.rs, host_binding.rs, queries.rs) for Dart sources.
+import '../core.dart';
 import '../dart_scanner/dart_scanner.dart';
 import '../directive_matching.dart';
 import 'compat_dialect.dart';
+import 'initializer_checks.dart';
 import 'program.dart';
 
 /// A diagnostic attached to a source location.
@@ -573,6 +575,9 @@ class ComponentMeta extends DirectiveMeta {
   bool onPush = false;
   Encapsulation encapsulation = Encapsulation.emulated;
   bool preserveWhitespaces = false;
+
+  /// The `schemas: [...]` allowing unknown elements and properties.
+  List<SchemaMetadata> schemas = const [];
 }
 
 class PipeMeta extends ClassMeta {
@@ -695,6 +700,10 @@ class MetadataExtractor {
     return isCompatLibrary(decl.library.uri);
   }
 
+  /// Whether [uri] is a library of this package.
+  static bool isFrameworkLibrary(Uri uri) =>
+      uri.scheme == 'package' && uri.pathSegments.isNotEmpty && uri.pathSegments.first == _frameworkPackage;
+
   /// Whether [uri] is a library of the AngularDart compatibility layer.
   static bool isCompatLibrary(Uri uri) =>
       uri.scheme == 'package' &&
@@ -709,6 +718,9 @@ class MetadataExtractor {
     }
     return null;
   }
+
+  /// The annotations of which a class can have only one.
+  static const _primaryAnnotations = ['Component', 'Directive', 'Pipe'];
 
   LibraryMeta extract(LibraryNode library) {
     final meta = LibraryMeta(library);
@@ -728,6 +740,11 @@ class MetadataExtractor {
       final dir = cmp == null ? _find(lib, c.annotations, 'Directive') : null;
       final pipe = _find(lib, c.annotations, 'Pipe');
       final inj = _find(lib, c.annotations, 'Injectable');
+      if ([for (final a in c.annotations) if (_primaryAnnotations.any((n) => _isFrameworkAnnotation(lib, a, n))) a]
+          case [_, final second, ...]) {
+        meta.diagnostics.add(NgxDiagnostic(lib, second.offset, second.end, 'Two incompatible decorators on class ${c.name}',
+            code: 'NG1006'));
+      }
       if (cmp != null) {
         meta.directives.add(_component(lib, c, cmp, meta));
       } else if (dir != null) {
@@ -758,6 +775,7 @@ class MetadataExtractor {
         meta.injectables.add(m);
       }
     }
+    _checkInitializers(lib, meta.diagnostics);
     for (final v in lib.info.variables) {
       final a = _find(lib, v.annotations, 'GenerateInjector');
       if (a == null) continue;
@@ -770,6 +788,157 @@ class MetadataExtractor {
       meta.injectors.add(InjectorMeta(lib, v, list, _exported(lib, list, meta, v.name, 'providers')));
     }
   }
+
+  /// Adds to [diagnostics] the misuses of the initializer functions in
+  /// [library] and its parts (see `initializer_checks.dart`).
+  void checkInitializers(LibraryNode library, List<NgxDiagnostic> diagnostics) {
+    _checkInitializers(library, diagnostics);
+    for (final part in program.partsOf(library)) {
+      _checkInitializers(part, diagnostics);
+    }
+  }
+
+  void _checkInitializers(LibraryNode lib, List<NgxDiagnostic> diagnostics) {
+    if (isFrameworkLibrary(lib.uri)) return;
+    bool isApi(String name) {
+      try {
+        final decl = program.resolve(lib, name);
+        return decl != null && isFrameworkLibrary(decl.library.uri);
+      } on ProgramError {
+        return false;
+      }
+    }
+
+    void report(InitializerProblem p, String code) =>
+        diagnostics.add(NgxDiagnostic(lib, p.start, p.end, p.message, code: code));
+    bool isDirective(DartClassInfo c) =>
+        _find(lib, c.annotations, 'Component') != null || _find(lib, c.annotations, 'Directive') != null;
+    for (final p in checkInitializerUsage(lib.source, lib.info.classes, isApi: isApi, isDirective: isDirective)) {
+      report(p, 'NG8110');
+    }
+    for (final c in lib.info.classes) {
+      for (final p in checkRequiredInitializerReads(lib.source, c, isApi: isApi)) {
+        report(p, 'NG8118');
+      }
+    }
+  }
+
+  /// Ports of the member checks of ngtsc's `directive/src/shared.ts` and
+  /// `initializer_function_access.ts`, on the members declared by [c]
+  /// itself. (The annotations of both accessors of a property are legal:
+  /// Dart has no equivalent of NG1012.)
+  void _checkMembers(LibraryNode lib, DartClassInfo c, DartArguments? args, String annotation, LibraryMeta meta) {
+    void error(int start, int end, String code, String message) =>
+        meta.diagnostics.add(NgxDiagnostic(lib, start, end, message, code: code));
+
+    Set<String> declared(String list) => {
+          if (args?.named[list] case final ListLiteral names)
+            for (final s in names.elements)
+              if (s is StringLiteral) _splitBinding(s.value).$1,
+        };
+    final metaInputs = declared('inputs');
+    final metaOutputs = declared('outputs');
+    final inputs = <String, String>{};
+    final outputs = <String, String>{};
+
+    void bind(Map<String, String> bindings, String what, String name, String member, int start, int end) {
+      final first = bindings[name];
+      if (first != null && first != member) {
+        error(start, end, 'NG1054', "$what '$name' is bound to both '$first' and '$member'.");
+      }
+      bindings[name] = member;
+    }
+
+    String alias(DartAnnotation a, String name) =>
+        a.arguments?.positional.firstOrNull is StringLiteral ? (a.arguments!.positional.first as StringLiteral).value : name;
+
+    void member(List<DartAnnotation> annotations, String name, int start, int end,
+        {required bool isStatic, String? callee, DartArguments? arguments}) {
+      final base = callee?.split('.').first;
+      final isInput = base == 'input' || base == 'model';
+      final isOutput = base == 'output' || base == 'outputFromStream' || base == 'model';
+      final isQuery = base != null && _queryFunctions.contains(base);
+      DartAnnotation? query;
+      for (final a in annotations) {
+        final isFieldInput = _isFrameworkAnnotation(lib, a, 'Input');
+        final isFieldOutput = !isFieldInput && _isFrameworkAnnotation(lib, a, 'Output');
+        if (isFieldInput) {
+          if (isInput) {
+            error(a.offset, a.end, 'NG1050',
+                'Using @Input with a ${base == 'input' ? 'signal' : 'model'} input is not allowed.');
+          } else {
+            bind(inputs, 'Input', alias(a, name), name, start, end);
+          }
+        } else if (isFieldOutput) {
+          if (isOutput) {
+            error(a.offset, a.end, 'NG1050',
+                'Using @Output with ${base == 'model' ? 'a model input' : '"output()"'} is not allowed.');
+          } else {
+            bind(outputs, 'Output', alias(a, name), name, start, end);
+          }
+        } else if (_queryAnnotations.any((q) => _isFrameworkAnnotation(lib, a, q))) {
+          if (isQuery) {
+            error(a.offset, a.end, 'NG1050', 'Using @${a.name} with a signal-based query is not allowed.');
+          } else if (query != null) {
+            error(a.offset, a.end, 'NG1006', 'Cannot combine multiple query decorators.');
+          } else if (annotations.any((i) => _isFrameworkAnnotation(lib, i, 'Input'))) {
+            error(a.offset, a.end, 'NG1006', 'Cannot combine @Input decorators with query decorators');
+          }
+          query = a;
+        } else {
+          continue;
+        }
+        if (isStatic) {
+          error(
+              start,
+              end,
+              'NG1100',
+              isFieldInput
+                  ? 'Input "$name" is incorrectly declared as static member of "${c.name}".'
+                  : '${isFieldOutput ? 'Output' : 'Query'} is incorrectly declared on a static class member.');
+        }
+      }
+      if (!isInput && !isOutput && !isQuery) return;
+      if (isStatic) {
+        error(
+            start,
+            end,
+            'NG1100',
+            isInput
+                ? 'Input "$name" is incorrectly declared as static member of "${c.name}".'
+                : '${isOutput ? 'Output' : 'Query'} is incorrectly declared on a static class member.');
+        return;
+      }
+      if (name.startsWith('_')) {
+        error(start, end, 'NG1053',
+            'Cannot use "$base" on a class member that is declared as private. Update the class field to be public.');
+      }
+      final binding = _namedString(arguments, 'alias') ?? name;
+      if (isInput) {
+        bind(inputs, 'Input', binding, name, start, end);
+        if (metaInputs.contains(name)) {
+          error(start, end, 'NG1051', 'Input "$name" is also declared as non-signal in @$annotation.');
+        }
+      }
+      if (isOutput) {
+        bind(outputs, 'Output', base == 'model' ? '${binding}Change' : binding, name, start, end);
+        if (metaOutputs.contains(name)) {
+          error(start, end, 'NG1051', 'Output "$name" is unexpectedly declared in @$annotation as well.');
+        }
+      }
+    }
+
+    for (final f in c.fields) {
+      member(f.annotations, f.name, f.offset, f.end,
+          isStatic: f.isStatic, callee: f.initializerCallee, arguments: f.initializerArguments);
+    }
+    for (final m in c.methods) {
+      if (m.annotations.isNotEmpty) member(m.annotations, m.name, m.offset, m.end, isStatic: m.isStatic);
+    }
+  }
+
+  static const _queryAnnotations = ['ViewChild', 'ViewChildren', 'ContentChild', 'ContentChildren'];
+  static const _queryFunctions = {'viewChild', 'viewChildren', 'contentChild', 'contentChildren'};
 
   // ---------------------------------------------------------------------------
 
@@ -829,6 +998,32 @@ class MetadataExtractor {
     return const [];
   }
 
+  /// Port of `extractSchemas`.
+  List<SchemaMetadata> _schemas(LibraryNode lib, ConstExpr list, LibraryMeta meta) {
+    void error(ConstExpr at, String message) =>
+        meta.diagnostics.add(NgxDiagnostic(lib, at.offset, at.end, message, code: 'NG1010'));
+    if (list is! ListLiteral) {
+      error(list, 'Component.schemas must be a list literal');
+      return const [];
+    }
+    final schemas = <SchemaMetadata>[];
+    for (final el in list.elements) {
+      final name = el is Identifier ? el.name : null;
+      final schema = switch (name) {
+        'customElementsSchema' => CUSTOM_ELEMENTS_SCHEMA,
+        'noErrorsSchema' => NO_ERRORS_SCHEMA,
+        _ => null,
+      };
+      final declaration = schema == null ? null : program.resolve(lib, name!, prefix: (el as Identifier).prefix);
+      if (declaration != null && isFrameworkLibrary(declaration.library.uri)) {
+        schemas.add(schema!);
+      } else {
+        error(el, "'${_src(lib, el)}' is not a valid Component schema");
+      }
+    }
+    return schemas;
+  }
+
   ComponentMeta _component(LibraryNode lib, DartClassInfo c, DartAnnotation a, LibraryMeta meta) {
     final m = ComponentMeta(lib, c)..isCompat = _isCompatAnnotation(lib, a);
     _directive(lib, c, a, meta, m);
@@ -870,6 +1065,7 @@ class MetadataExtractor {
     } else if (imports != null) {
       meta.diagnostics.add(NgxDiagnostic(lib, imports.offset, imports.end, "'imports' must be a list literal"));
     }
+    if (args?.named['schemas'] case final schemas?) m.schemas = _schemas(lib, schemas, meta);
     final vp = args?.named['viewProviders'];
     if (vp != null) {
       m.viewProvidersSource = _exported(lib, vp, meta, c.name, 'viewProviders');
@@ -955,7 +1151,7 @@ class MetadataExtractor {
     // is a base class.
     if (m.selector == '' && !m.isComponent) {
       meta.diagnostics.add(NgxDiagnostic(lib, a.offset, a.end, 'Directive ${c.name} has no selector, please add it!',
-          code: 'NG2001'));
+          code: 'NG2004'));
     }
     final exportAs = _namedString(args, 'exportAs');
     if (exportAs != null) m.exportAs = exportAs.split(',').map((s) => s.trim()).toList();
@@ -1134,6 +1330,7 @@ class MetadataExtractor {
     _inheritedMembers(lib, c, m, meta, {c});
     _annotationMembers(lib, args, m, meta);
     _ownMembers(lib, c, m, meta);
+    if (!m.isCompat) _checkMembers(lib, c, args, m.isComponent ? 'Component' : 'Directive', meta);
   }
 
   void _inheritedMembers(LibraryNode lib, DartClassInfo c, DirectiveMeta m, LibraryMeta meta, Set<DartClassInfo> seen) {

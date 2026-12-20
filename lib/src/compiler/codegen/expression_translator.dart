@@ -14,6 +14,17 @@
 import '../expression_parser/expression_parser.dart' as e;
 
 /// Name resolution and pipe allocation provided by the view generator.
+/// What an [ExpressionScope] of a template checks about the accesses to its
+/// locals (variables, references and `@let` declarations).
+abstract interface class LocalAccessChecks {
+  /// Reports [read], an implicit read, when the local it names cannot be
+  /// read from the expression.
+  void checkLocalRead(e.PropertyRead read);
+
+  /// Reports the write to the local [target] names: locals are read-only.
+  void illegalLocalWrite(e.PropertyRead target);
+}
+
 abstract class ExpressionScope {
   /// Dart code reading a template-local name (variable, reference, @let,
   /// arrow-function parameter), or null if [name] is not local.
@@ -433,6 +444,7 @@ class ExpressionTranslator extends e.AstVisitor {
       // ngcompiler: exports are resolved before members and locals.
       final exported = scope.resolveExport(ast.name);
       if (exported != null) return _Code(exported);
+      if (scope case final LocalAccessChecks checks when !_isLocal(ast.name)) checks.checkLocalRead(ast);
       final local = _localCode(ast.name);
       if (local != null) return _narrowed(ast, _Code(local));
       final static = scope.staticMember(ast.name);
@@ -622,7 +634,11 @@ class ExpressionTranslator extends e.AstVisitor {
     if (t is e.PropertyRead) {
       if (_isImplicit(t.receiver)) {
         if (_localCode(t.name) != null) {
-          scope.error('Cannot assign a value to template variable "${t.name}". Template variables are read-only.', t);
+          if (scope case final LocalAccessChecks checks when !_isLocal(t.name)) {
+            checks.illegalLocalWrite(t);
+          } else {
+            scope.error('Cannot assign a value to template variable "${t.name}". Template variables are read-only.', t);
+          }
           return null;
         }
         return '${scope.contextExpr}.${t.name}';

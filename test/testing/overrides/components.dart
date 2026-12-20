@@ -64,7 +64,6 @@ class UserCard {
   @Input()
   String name = '';
 
-  @Output()
   final OutputEmitterRef<String> picked = output<String>();
 
   String get kind => 'card';

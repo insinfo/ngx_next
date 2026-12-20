@@ -225,6 +225,15 @@ bool twoWaySet(Object? target, Object? value) {
   return false;
 }
 
+/// The write of a two-way binding to a template local, which is read-only:
+/// the local must be a writable signal.
+void twoWayLocalSet(WritableSignal<Object?> target, Object? value) =>
+    (target as WritableSignal<dynamic>).set(value);
+
+/// The value of a two-way binding to a template local (see
+/// [twoWayLocalSet]).
+T twoWayLocal<T>(WritableSignal<T> target) => target();
+
 // ---------------------------------------------------------------------------
 // Listeners
 // ---------------------------------------------------------------------------

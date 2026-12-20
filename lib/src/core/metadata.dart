@@ -127,6 +127,7 @@ class Component extends Directive {
     this.encapsulation = ViewEncapsulation.emulated,
     this.preserveWhitespaces = false,
     this.animations = const [],
+    this.schemas = const [],
   });
 
   final String? template;
@@ -147,7 +148,29 @@ class Component extends Directive {
   /// template and host bindings. Needs `provideAnimations()` (or
   /// `provideNoopAnimations()`) in the application providers.
   final List<Object> animations;
+
+  /// The schemas allowing elements and properties of the template that are
+  /// not known: [customElementsSchema] and [noErrorsSchema].
+  final List<SchemaMetadata> schemas;
 }
+
+/// A schema of a component (see [Component.schemas]).
+final class SchemaMetadata {
+  const SchemaMetadata._(this.name);
+
+  /// The name of the schema.
+  final String name;
+}
+
+/// Allows the elements named with dash case (`-`), the naming convention of
+/// custom elements, and any property on them (Angular's
+/// `CUSTOM_ELEMENTS_SCHEMA`).
+const SchemaMetadata customElementsSchema = SchemaMetadata._('custom-elements');
+
+/// Allows any element and any property (Angular's `NO_ERRORS_SCHEMA`).
+///
+/// It hides real errors of the template: prefer [customElementsSchema].
+const SchemaMetadata noErrorsSchema = SchemaMetadata._('no-errors-schema');
 
 /// Marks a class as a pipe.
 class Pipe {

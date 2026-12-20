@@ -232,6 +232,8 @@ class NgxCompiler {
     if (lib.isPart) return null;
     final meta = metaOf(lib);
     result.diagnostics.addAll(meta.diagnostics);
+    // The other libraries are checked while extracting their metadata.
+    if (!_mightContainAnnotations(lib)) _extractor.checkInitializers(lib, result.diagnostics);
     if (meta.isEmpty) return null;
     final spans = templates.sourceSpans?..reset();
     final emitter = _LibraryEmitter(this, lib, meta, result.diagnostics);

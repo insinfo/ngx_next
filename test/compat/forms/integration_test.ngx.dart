@@ -1579,12 +1579,12 @@ final class _SelectTrackByTestView extends ngx.ComponentView<SelectTrackByTest> 
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    final v9 = ngx.typedValue(ngx.twoWayValue(ctx.selectedCity));
+    final v9 = ngx.twoWayValue(ctx.selectedCity);
     if (ngx.bindingUpdated(_b8, v9)) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('model', _b8, v9);
-        _d4.model = v9;
+        _d4.model = ngx.typedValue(v9);
       } finally {
         ngx.setActiveConsumer(cv9);
       }
@@ -3085,12 +3085,12 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     final r = renderer;
     final ctx = this.ctx;
     _dr4.ngDoCheckHooks();
-    final v15 = ngx.typedValue(ngx.twoWayValue(ctx.data['chicken1']));
+    final v15 = ngx.twoWayValue(ctx.data['chicken1']);
     if (ngx.bindingUpdated(_b14, v15)) {
       final cv15 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('model', _b14, v15);
-        _d8.model = v15;
+        _d8.model = ngx.typedValue(v15);
       } finally {
         ngx.setActiveConsumer(cv15);
       }
@@ -3099,12 +3099,12 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr9.ngDoCheckHooks();
     _dr11.ngDoCheckHooks();
     _dr13.ngDoCheckHooks();
-    final v27 = ngx.typedValue(ngx.twoWayValue(ctx.data['fish1']));
+    final v27 = ngx.twoWayValue(ctx.data['fish1']);
     if (ngx.bindingUpdated(_b26, v27)) {
       final cv27 = ngx.setActiveConsumer(null);
       try {
         _dr21.recordChange('model', _b26, v27);
-        _d20.model = v27;
+        _d20.model = ngx.typedValue(v27);
       } finally {
         ngx.setActiveConsumer(cv27);
       }
@@ -3114,12 +3114,12 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr23.ngDoCheckHooks();
     _dr25.ngDoCheckHooks();
     _dr33.ngDoCheckHooks();
-    final v44 = ngx.typedValue(ngx.twoWayValue(ctx.data['chicken2']));
+    final v44 = ngx.twoWayValue(ctx.data['chicken2']);
     if (ngx.bindingUpdated(_b43, v44)) {
       final cv44 = ngx.setActiveConsumer(null);
       try {
         _dr38.recordChange('model', _b43, v44);
-        _d37.model = v44;
+        _d37.model = ngx.typedValue(v44);
       } finally {
         ngx.setActiveConsumer(cv44);
       }
@@ -3128,12 +3128,12 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr38.ngDoCheckHooks();
     _dr40.ngDoCheckHooks();
     _dr42.ngDoCheckHooks();
-    final v56 = ngx.typedValue(ngx.twoWayValue(ctx.data['fish2']));
+    final v56 = ngx.twoWayValue(ctx.data['fish2']);
     if (ngx.bindingUpdated(_b55, v56)) {
       final cv56 = ngx.setActiveConsumer(null);
       try {
         _dr50.recordChange('model', _b55, v56);
-        _d49.model = v56;
+        _d49.model = ngx.typedValue(v56);
       } finally {
         ngx.setActiveConsumer(cv56);
       }

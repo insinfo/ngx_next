@@ -45,9 +45,17 @@ enum ExtendedDiagnostic {
 /// Angular's `DiagnosticCategoryLabel`.
 enum DiagnosticCategory { warning, error, suppress }
 
-/// Angular's `extendedDiagnostics` compiler option.
+/// Angular's `extendedDiagnostics` and `strictUnclaimedEventNames` compiler
+/// options.
 class ExtendedDiagnosticsOptions {
-  const ExtendedDiagnosticsOptions({this.defaultCategory = DiagnosticCategory.warning, this.checks = const {}});
+  const ExtendedDiagnosticsOptions(
+      {this.defaultCategory = DiagnosticCategory.warning,
+      this.checks = const {},
+      this.strictUnclaimedEventNames = false});
+
+  /// Whether the events that look like misspelled outputs are errors
+  /// (NG8030).
+  final bool strictUnclaimedEventNames;
 
   final DiagnosticCategory defaultCategory;
   final Map<ExtendedDiagnostic, DiagnosticCategory> checks;
@@ -59,6 +67,7 @@ class ExtendedDiagnosticsOptions {
         defaultCategory.name,
         for (final check in ExtendedDiagnostic.values)
           if (checks[check] case final category?) '${check.name}=${category.name}',
+        if (strictUnclaimedEventNames) 'strictUnclaimedEventNames',
       ].join(' ');
 }
 
@@ -129,7 +138,7 @@ class _Symbol {
   final t.LetDeclaration? let;
 
   /// Whether reading it gives a signal (`@let x = mySignal`).
-  final bool isSignal;
+  bool isSignal;
   bool used = false;
 }
 
@@ -217,24 +226,27 @@ class _Checker {
 
   // ----- scopes --------------------------------------------------------------
 
-  /// Visits the [nodes] of a view. References are visible in the whole view.
+  /// Visits the [nodes] of a view. References and `@let`s are visible in the
+  /// whole view.
   void _nodes(List<t.Node> nodes, _Scope scope) {
-    _declareReferences(nodes, scope);
+    _hoist(nodes, scope);
     _visitAll(nodes, scope);
   }
 
-  void _declareReferences(List<t.Node> nodes, _Scope scope) {
+  void _hoist(List<t.Node> nodes, _Scope scope) {
     for (final n in nodes) {
       switch (n) {
         case t.Element(:final references, :final children):
           for (final r in references) {
             scope.declare(r.name);
           }
-          _declareReferences(children, scope);
+          _hoist(children, scope);
         case t.Template(:final references):
           for (final r in references) {
             scope.declare(r.name);
           }
+        case t.LetDeclaration():
+          _lets.add(scope.symbols[n.name] = _Symbol(let: n));
         default:
           break;
       }
@@ -253,9 +265,7 @@ class _Checker {
       case t.LetDeclaration():
         _expressions(expressionsOf(n), scope);
         final value = _unwrap(n.value);
-        final symbol = _Symbol(let: n, isSignal: value is e.PropertyRead && _isSignal(value, scope));
-        scope.symbols[n.name] = symbol;
-        _lets.add(symbol);
+        if (value is e.PropertyRead && _isSignal(value, scope)) scope.symbols[n.name]?.isSignal = true;
       case t.Element():
         _expressions(expressionsOf(n), scope);
         _visitAll(n.children, scope);
