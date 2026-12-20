@@ -109,7 +109,7 @@ components, directives, pipes or `@GenerateInjector`s:
 - for AngularDart libraries, `foo.template.dart`, which exports
   `<Name>NgFactory` and `<name>$Injector` like ngcompiler's output did.
 
-Stylesheets (`styleUrls`, including `.scss` and `.sass`) are compiled by
+Stylesheets (`styleUrls`, including `.scss`, `.sass` and `.less`) are compiled by
 ngx; you don't need `sass_builder`.
 
 ## How the dialect is chosen

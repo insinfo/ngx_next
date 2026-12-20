@@ -49,11 +49,11 @@ Not ported (each place is marked `TODO(less)`):
 * **Plugins** (`@plugin`, and those of the JavaScript API: visitors, pre- and
   post-processors, file managers). They are JavaScript modules, which Dart cannot
   run. `@plugin` is an error that says so. Functions written in Dart can be
-  registered (`functions/function_registry.dart`). 28 cases of the suite use them,
+  registered (`functions/function_registry.dart`). 27 cases of the suite use them,
   `bootstrap-less-port` (Bootstrap 4) among them.
 * **Inline JavaScript** (`` `...` ``), for the same reason. As upstream it is an
   error unless `javascriptEnabled` is set (the Angular CLI does not set it), and
-  then it is an error that says it is not supported. 2 cases.
+  then it is an error that says it is not supported. 3 cases.
 * **Imports of `http:` URLs** (`less-node/url-file-manager.js`), which need an
   asynchronous compiler and the network in a build: the import is reported as not
   found. 1 case.
