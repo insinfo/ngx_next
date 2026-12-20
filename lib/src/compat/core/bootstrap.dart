@@ -29,6 +29,8 @@ import 'testability.dart' show registerTestability;
 /// Starts the application: creates the root component of [componentFactory]
 /// in the element matching its selector (appended to `document.body` when
 /// there is none), with the injector returned by [createInjector].
+// TODO(compat): ngdart replaced the element of the page with a new one, and
+// also threw the errors of the first change detection.
 ComponentRef<T> runApp<T extends Object>(ComponentFactory<T> componentFactory,
     {InjectorFactory createInjector = _identityInjector}) {
   final app = _createApplication();
