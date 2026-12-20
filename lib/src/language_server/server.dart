@@ -6,7 +6,8 @@ import 'dart:async';
 import 'dart:io';
 
 import '../cli/watch_tree.dart';
-import '../language_service/api.dart';
+import '../language_service/language_service.dart';
+import '../language_service/types.dart' show SdkLibraries;
 import 'diagnostic_publisher.dart';
 import 'handlers/code_actions.dart';
 import 'handlers/completion.dart';
@@ -86,7 +87,7 @@ class NgxLanguageServer {
     _logger.sendToClient = (type, message) =>
         connection.sendNotification('window/logMessage', {'type': type, 'message': message});
     _projects = ProjectManager(
-      factory: serviceFactory ?? NgxLanguageService.new,
+      factory: serviceFactory ?? (root) => NgxLanguageServiceImpl(root, dartSdk: _options.dartSdk),
       logger: _logger,
       onLoadingStart: (_) => connection.sendNotification(NgxNotifications.projectLoadingStart),
       onLoadingFinish: (_) => connection.sendNotification(NgxNotifications.projectLoadingFinish),
@@ -244,6 +245,9 @@ class NgxLanguageServer {
     _publisher
       ..delay = _options.diagnosticsDelay
       ..suppressedCodes = _options.suppressDiagnosticCodes;
+    if (_options.dartSdk case final sdk? when !SdkLibraries.isSdk(sdk)) {
+      _logger.warn('"$sdk" is not a Dart SDK (no lib/libraries.json): looking for another one.');
+    }
     final trace = p['trace'];
     if (trace is String) _trace = trace;
 

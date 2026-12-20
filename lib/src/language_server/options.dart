@@ -36,6 +36,10 @@ Options:
   --noSnippetCompletions            Never send snippet completions.
   --useServerSideFileWatcher        Watch files from the server instead of
                                     registering watchers with the client.
+  --dartSdk <dir>                   The Dart SDK to read the types of the dart:
+                                    libraries from (default: the one running
+                                    the server, DART_SDK, or that of the dart
+                                    on PATH).
   --stdio                           Communicate over stdio (the default and
                                     only transport; accepted for client
                                     compatibility).
@@ -53,6 +57,7 @@ class LanguageServerOptions {
     this.diagnosticsDelay = const Duration(milliseconds: 300),
     this.snippetCompletions = true,
     this.useServerSideFileWatcher = false,
+    this.dartSdk,
     this.warnings = const [],
   });
 
@@ -64,6 +69,9 @@ class LanguageServerOptions {
   final Duration diagnosticsDelay;
   final bool snippetCompletions;
   final bool useServerSideFileWatcher;
+
+  /// The directory of the Dart SDK to use; null to look for one.
+  final String? dartSdk;
 
   /// Problems found while parsing (unknown flags), logged once the server runs.
   final List<String> warnings;
@@ -79,6 +87,7 @@ class LanguageServerOptions {
     var delay = const Duration(milliseconds: 300);
     var snippets = true;
     var serverWatcher = false;
+    String? dartSdk;
     final warnings = <String>[];
 
     for (var i = 0; i < args.length; i++) {
@@ -122,6 +131,8 @@ class LanguageServerOptions {
           serverWatcher = true;
         case '--useClientSideFileWatcher':
           serverWatcher = false;
+        case '--dartSdk':
+          dartSdk = value();
         case '--stdio':
           break;
         case '--clientProcessId':
@@ -141,6 +152,7 @@ class LanguageServerOptions {
       diagnosticsDelay: delay,
       snippetCompletions: snippets,
       useServerSideFileWatcher: serverWatcher,
+      dartSdk: dartSdk,
       warnings: warnings,
     );
   }
@@ -152,6 +164,7 @@ class LanguageServerOptions {
     final codes = init['suppressDiagnosticCodes'];
     final delay = init['diagnosticsDelay'];
     final snippets = init['snippetCompletions'];
+    final sdk = init['dartSdk'];
     return LanguageServerOptions(
       help: help,
       logFile: logFile,
@@ -169,6 +182,7 @@ class LanguageServerOptions {
       diagnosticsDelay: delay is int && delay >= 0 ? Duration(milliseconds: delay) : diagnosticsDelay,
       snippetCompletions: snippets is bool ? snippets : snippetCompletions,
       useServerSideFileWatcher: useServerSideFileWatcher,
+      dartSdk: sdk is String && sdk.isNotEmpty ? sdk : dartSdk,
       warnings: warnings,
     );
   }

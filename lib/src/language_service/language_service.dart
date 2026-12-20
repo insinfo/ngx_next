@@ -27,7 +27,8 @@ import 'smart_selection.dart' as smart_selection;
 import 'template_analysis.dart';
 
 class NgxLanguageServiceImpl implements NgxLanguageService {
-  NgxLanguageServiceImpl(String packageRoot) : project = LsProject.locate(packageRoot);
+  NgxLanguageServiceImpl(String packageRoot, {String? dartSdk})
+      : project = LsProject.locate(packageRoot, dartSdk: dartSdk);
 
   /// The project state (exposed for tooling and tests).
   final LsProject project;

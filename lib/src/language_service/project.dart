@@ -30,13 +30,14 @@ import 'types.dart';
 String normalizePath(String path) => absolutePath(path);
 
 class LsProject {
-  LsProject._(this.root, this.packages, this._rootAlias) {
+  LsProject._(this.root, this.packages, this._rootAlias, String? dartSdk) : sdk = SdkLibraries(sdkRoot: dartSdk) {
     program = Program(packages, readFile: _readFile);
   }
 
   /// Locates the package containing [packageRoot] (walking up to the
-  /// directory with `.dart_tool/package_config.json`).
-  factory LsProject.locate(String packageRoot) {
+  /// directory with `.dart_tool/package_config.json`). [dartSdk] is the Dart
+  /// SDK to read the `dart:` libraries of, if not the one found.
+  factory LsProject.locate(String packageRoot, {String? dartSdk}) {
     var dir = Directory(normalizePath(packageRoot));
     if (!dir.existsSync() && File(dir.path).existsSync()) dir = File(dir.path).parent;
     var probe = dir;
@@ -58,7 +59,7 @@ class LsProject {
       // Keep the given path.
     }
     final alias = normalizePath(probe.path);
-    return LsProject._(real, PackageResolver.load(Directory(real)), alias == real ? null : alias);
+    return LsProject._(real, PackageResolver.load(Directory(real)), alias == real ? null : alias, dartSdk);
   }
 
   /// The package root as given when it differs from its real path.
@@ -77,7 +78,7 @@ class LsProject {
   final String root;
   final PackageResolver packages;
   late final Program program;
-  final SdkLibraries sdk = SdkLibraries();
+  final SdkLibraries sdk;
 
   /// Unsaved editor buffers.
   final Map<String, String> _overlays = {};

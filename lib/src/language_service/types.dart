@@ -13,6 +13,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import '../cli/paths.dart' show joinPath;
 import '../compiler/dart_scanner/dart_scanner.dart';
 import '../compiler/ngx/metadata.dart' show parseTypeParameters;
 import '../compiler/ngx/program.dart';
@@ -285,9 +286,9 @@ List<String> parseTypeParameterNames(String? text) {
 // SDK libraries
 // ---------------------------------------------------------------------------
 
-/// Lazily scanned `dart:` libraries of the SDK the service runs on.
+/// Lazily scanned `dart:` libraries of the Dart SDK (see [locate]).
 class SdkLibraries {
-  SdkLibraries({String? sdkRoot}) : _root = sdkRoot ?? _detectSdkRoot();
+  SdkLibraries({String? sdkRoot}) : _root = locate(explicit: sdkRoot);
 
   final String? _root;
   final Map<String, LibraryNode?> _libraries = {};
@@ -295,18 +296,39 @@ class SdkLibraries {
   final Map<String, Map<String, TopLevelElement>> _namespaces = {};
   final Map<String, Map<String, TopLevelElement>> _declarations = {};
 
-  static String? _detectSdkRoot() {
-    try {
-      final exe = File(Platform.resolvedExecutable);
-      final root = exe.parent.parent.path;
-      if (File('$root/lib/libraries.json').existsSync()) return root;
-    } on Object {
-      // Not running on a Dart SDK (e.g. AOT-compiled server).
+  /// The Dart SDK of the types: [explicit], else the one running this program,
+  /// `DART_SDK`, or the one of the `dart` on PATH (which may be Flutter's), for
+  /// a server compiled to an executable. Null when there is none.
+  static String? locate({String? explicit, String? executable, Map<String, String>? environment}) {
+    final env = environment ?? Platform.environment;
+    String? sdkOf(String path) {
+      try {
+        final file = File(path);
+        if (!file.existsSync()) return null;
+        final bin = File(file.resolveSymbolicLinksSync()).parent;
+        for (final root in [bin.parent.path, joinPath(bin.path, 'cache/dart-sdk')]) {
+          if (isSdk(root)) return root;
+        }
+      } on FileSystemException {
+        // Not readable.
+      }
+      return null;
     }
-    // TODO(ngx): accept an explicit SDK path from the LSP client when the
-    // server is AOT-compiled (no SDK next to the executable).
+
+    if (explicit != null && isSdk(explicit)) return explicit;
+    if (sdkOf(executable ?? Platform.resolvedExecutable) case final root?) return root;
+    if (env['DART_SDK'] case final root? when isSdk(root)) return root;
+    for (final dir in (env['PATH'] ?? env['Path'] ?? '').split(Platform.isWindows ? ';' : ':')) {
+      if (dir.isEmpty) continue;
+      for (final name in Platform.isWindows ? const ['dart.exe', 'dart.bat'] : const ['dart']) {
+        if (sdkOf(joinPath(dir, name)) case final root?) return root;
+      }
+    }
     return null;
   }
+
+  /// Whether [root] is the directory of a Dart SDK.
+  static bool isSdk(String root) => File(joinPath(root, 'lib/libraries.json')).existsSync();
 
   Map<String, String> get _uris {
     final cached = _uriMap;
