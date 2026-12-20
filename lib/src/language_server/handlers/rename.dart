@@ -1,4 +1,5 @@
 // textDocument/prepareRename and textDocument/rename.
+import '../../cli/paths.dart' show relativePathWithin;
 import '../json_rpc.dart';
 import '../protocol.dart';
 import 'utils.dart';
@@ -20,5 +21,13 @@ Object? onRename(HandlerContext ctx, Object? params) {
   if (newName.isEmpty) throw ResponseError(ErrorCodes.invalidParams, 'The new name must not be empty');
   final edits = doc.service.rename(doc.path, position, newName);
   if (edits.isEmpty) return null;
+  final others = doc.service.possibleUsages(doc.path, position);
+  if (others.isNotEmpty) {
+    const shown = 5;
+    final places = [for (final l in others.take(shown)) '${relativePathWithin(l.path, doc.project.root) ?? l.path}:${l.range.start.line + 1}'];
+    ctx.showWarning('The rename to "$newName" does not cover Dart code that may name the member: '
+        '${places.join(', ')}${others.length > shown ? ' and ${others.length - shown} more' : ''}. '
+        'Check these places.');
+  }
   return ctx.workspaceEditToJson(edits);
 }

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:ngx_next/src/language_server/json_rpc.dart';
 import 'package:ngx_next/src/language_server/options.dart';
 import 'package:ngx_next/src/language_server/uri.dart';
+import 'package:ngx_next/src/language_service/api.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_language_service.dart';
@@ -360,6 +361,19 @@ void main() {
         client.request('textDocument/rename', {...at(0, 4), 'newName': ''}),
         throwsA(isA<ResponseError>().having((e) => e.code, 'code', ErrorCodes.invalidParams)),
       );
+    });
+
+    test('rename tells the user which Dart code it does not cover', () async {
+      await open('{{ name }}');
+      await client.request('textDocument/prepareRename', at(0, 4));
+      final service = FakeNgxLanguageService.instances.single;
+      service.otherUsages = [
+        for (var i = 0; i < 7; i++) LsLocation('${service.packageRoot}/test/a.dart', LsRange(LsPosition(i, 0), LsPosition(i, 4))),
+      ];
+      await client.request('textDocument/rename', {...at(0, 4), 'newName': 'label'});
+      final message = client.notifications('window/showMessage').single['params']! as Map;
+      expect(message['type'], 2);
+      expect(message['message'], allOf(contains('"label"'), contains('test/a.dart:1, '), contains('a.dart:5 and 2 more')));
     });
 
     test('code actions carry diagnostics and honor context.only', () async {

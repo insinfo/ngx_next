@@ -16,7 +16,12 @@ class HandlerContext {
     required this.logger,
     required this.options,
     Map<String, Object?>? clientCapabilities,
-  }) : clientCapabilities = clientCapabilities ?? const {};
+    void Function(String message)? showWarning,
+  })  : clientCapabilities = clientCapabilities ?? const {},
+        showWarning = showWarning ?? logger.warn;
+
+  /// Shows a message to the user (`window/showMessage`).
+  final void Function(String message) showWarning;
 
   final DocumentStore documents;
   final ProjectManager projects;

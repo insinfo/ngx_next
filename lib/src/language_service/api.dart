@@ -203,6 +203,11 @@ abstract class NgxLanguageService {
   List<LsLocation> getReferences(String path, LsPosition pos);
   ({LsRange range, String placeholder})? prepareRename(String path, LsPosition pos);
   List<LsTextEdit> rename(String path, LsPosition pos, String newName);
+
+  /// The Dart code outside of the classes having the member at [pos] that may
+  /// name it (`x.member`), which [getReferences] does not list and [rename]
+  /// does not edit.
+  List<LsLocation> possibleUsages(String path, LsPosition pos);
   List<LsCodeAction> getCodeActions(String path, LsRange range, List<String> diagnosticCodes);
 
   /// Outlining spans (blocks and multi-line elements).

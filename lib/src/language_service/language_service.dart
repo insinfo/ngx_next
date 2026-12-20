@@ -21,6 +21,7 @@ import 'outlining.dart';
 import 'project.dart';
 import 'quick_info.dart' as quick_info;
 import 'references.dart';
+import 'references.dart' as references show possibleUsages;
 import 'semantic_tokens.dart';
 import 'signature_help.dart';
 import 'smart_selection.dart' as smart_selection;
@@ -150,7 +151,10 @@ class NgxLanguageServiceImpl implements NgxLanguageService {
     final (target, range, text) = t;
     // Members declared outside the project (SDK, other packages) cannot be
     // renamed.
-    if (target is MemberTarget && !_isProjectFile(target.member.owner.library.path)) return null;
+    // Nor can those overriding one (`ngOnInit`, `toString`).
+    if (target is MemberTarget && !target.familyIn(project).declaring.every((c) => _isProjectFile(c.library.path))) {
+      return null;
+    }
     if (target is PipeTarget && !_isProjectFile(target.pipe.library.path)) return null;
     return (range: range, placeholder: text);
   }
@@ -163,6 +167,12 @@ class NgxLanguageServiceImpl implements NgxLanguageService {
     if (prepareRename(path, pos) == null) return const [];
     final t = _refTarget(path, pos)!;
     return renameEdits(project, t.$1, t.$3, newName) ?? const [];
+  }
+
+  @override
+  List<LsLocation> possibleUsages(String filePath, LsPosition pos) {
+    final t = _refTarget(project.canon(filePath), pos);
+    return t == null ? const [] : references.possibleUsages(project, t.$1);
   }
 
   @override

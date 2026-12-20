@@ -5,9 +5,10 @@
 // type-check blocks and maps TCB locations back to templates. ngx resolves
 // them directly:
 //  * class members (component fields/methods, directive inputs/outputs):
-//    the Dart declaration, usages inside the declaring class body, and every
-//    template expression/binding resolving to the member, across all
-//    component templates of the project;
+//    the Dart declarations (with those overriding or overridden by it),
+//    usages inside the bodies of the classes having the member, static
+//    accesses, and every template expression/binding resolving to the member,
+//    across all component templates of the project;
 //  * template locals (`#ref`, `let-x`, `@for`/`@if` variables, `@let`): the
 //    declaration and the reads resolving to it in the same template;
 //  * pipes: the `name:` of `@Pipe` and every application of the pipe.
@@ -20,6 +21,7 @@ import '../compiler/ngx/program.dart';
 import '../compiler/render3/r3_ast.dart' as t;
 import 'api.dart';
 import 'definitions.dart';
+import 'member_family.dart';
 import 'member_usages.dart';
 import 'project.dart';
 import 'symbols.dart';
@@ -32,13 +34,16 @@ sealed class RefTarget {
   const RefTarget();
 }
 
-/// A member of a class, identified by its declaring class and name.
+/// A member of a class, with the declarations of the class hierarchy that
+/// override it or that it overrides.
 class MemberTarget extends RefTarget {
   MemberTarget(this.member);
   final MemberElement member;
   String get name => member.name;
+  MemberFamily? _family;
+  MemberFamily familyIn(LsProject project) => _family ??= memberFamily(project, member);
   bool matches(MemberElement? m) =>
-      m != null && m.name == member.name && m.owner.library.uri == member.owner.library.uri && m.owner.name == member.owner.name;
+      m != null && m.name == member.name && m.isStatic == member.isStatic && _family!.declares(m.owner);
 }
 
 /// A template-local entity of one template.
@@ -217,7 +222,9 @@ StringLiteral? pipeNameLiteral(PipeMeta pipe) {
       final word = _wordBefore(src, _previousNonSpaceIndex(src, ident.$1) - 1);
       if (word != 'this' && word != 'super') return null;
     }
-    final member = ts.lookupMember(type, ident.$3) ?? ts.lookupMember(type, ident.$3, setter: true);
+    final member = ts.lookupMember(type, ident.$3) ??
+        ts.lookupMember(type, ident.$3, setter: true) ??
+        ts.lookupStatic(element, ident.$3);
     if (member == null) return null;
     return (MemberTarget(member), lib, ident.$1, ident.$2);
   }
@@ -310,7 +317,7 @@ List<RefLocation> findLocations(LsProject project, RefTarget target) {
         if (identical(use.reference, entity)) out.add(_templateLoc(analysis, use.start, use.end));
       }
     case MemberTarget(:final member):
-      out.addAll(_dartMemberLocations(project, member));
+      out.addAll(_dartMemberLocations(project, member, target.familyIn(project)));
       for (final a in allTemplates(project)) {
         if (!a.templateText.contains(member.name)) continue;
         out.addAll(_templateMemberLocations(a, target));
@@ -372,26 +379,63 @@ List<RefLocation> _templateMemberLocations(ComponentAnalysis a, MemberTarget tar
   return out;
 }
 
-/// The declaration of [member] and its usages inside the declaring class.
-List<RefLocation> _dartMemberLocations(LsProject project, MemberElement member) {
+/// The declarations of [member], its usages inside the classes having it, and
+/// the static accesses to it.
+List<RefLocation> _dartMemberLocations(LsProject project, MemberElement member, MemberFamily family) {
   final ts = project.types;
-  final owner = member.owner;
-  final lib = ts.declarationSource(owner.library, owner.info);
-  final src = lib.source;
+  final name = member.name;
   final out = <RefLocation>[];
-  final c = owner.info;
-  for (final f in c.fields) {
-    if (f.name == member.name) out.add(_dartLoc(project, lib, f.nameOffset, f.nameOffset + f.name.length));
+  for (final owner in family.declaring) {
+    final lib = ts.declarationSource(owner.library, owner.info);
+    final c = owner.info;
+    for (final f in c.fields) {
+      if (f.name == name) out.add(_dartLoc(project, lib, f.nameOffset, f.nameOffset + name.length));
+    }
+    for (final m in c.methods) {
+      if (m.name == name) out.add(_dartLoc(project, lib, m.nameOffset, m.nameOffset + name.length));
+    }
+    for (final offset in memberUsages(lib.source, c, name)) {
+      out.add(_dartLoc(project, lib, offset, offset + name.length));
+    }
   }
-  for (final m in c.methods) {
-    if (m.name == member.name) out.add(_dartLoc(project, lib, m.nameOffset, m.nameOffset + m.name.length));
+  for (final heir in family.inheriting) {
+    final lib = ts.declarationSource(heir.library, heir.info);
+    final usages = memberUsages(lib.source, heir.info, name);
+    if (usages.isEmpty) continue;
+    final hidden = isTopLevelName(project, lib, name);
+    for (final offset in usages) {
+      if (hidden && !_followsThis(lib.source, offset)) continue;
+      out.add(_dartLoc(project, lib, offset, offset + name.length));
+    }
   }
-  for (final offset in memberUsages(src, c, member.name)) {
-    out.add(_dartLoc(project, lib, offset, offset + member.name.length));
+  if (member.isStatic) {
+    for (final (lib, offset, isStatic: _) in memberAccesses(project, member)) {
+      out.add(_dartLoc(project, lib, offset, offset + name.length));
+    }
   }
-  // TODO(ngx): usages of the member in other Dart libraries (`obj.member`)
-  // need receiver type resolution of arbitrary Dart code, which the
-  // scanner-based model does not provide.
+  return out;
+}
+
+/// Whether the name at [offset] of [src] is `this.name` or `super.name`.
+bool _followsThis(String src, int offset) {
+  if (_previousNonSpace(src, offset) != 0x2E) return false;
+  final word = _wordBefore(src, _previousNonSpaceIndex(src, _previousNonSpaceIndex(src, offset)));
+  return word == 'this' || word == 'super';
+}
+
+/// The Dart code that may name the member [target] and that [findLocations]
+/// does not list: `x.member`, whose `x` the scanner-based model has no type
+/// for.
+// TODO(ngx): resolve the receivers of arbitrary Dart code, to rename and list
+// them.
+List<LsLocation> possibleUsages(LsProject project, RefTarget target) {
+  if (target is! MemberTarget || target.member.isStatic) return const [];
+  final known = {for (final l in findLocations(project, target)) l.location};
+  final out = <LsLocation>[];
+  for (final (lib, offset, isStatic: _) in memberAccesses(project, target.member)) {
+    final location = dartLocation(project, lib, offset, offset + target.name.length);
+    if (known.add(location)) out.add(location);
+  }
   return out;
 }
 

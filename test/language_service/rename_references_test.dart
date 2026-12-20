@@ -198,4 +198,126 @@ class Ext {
     expect(f.service.rename(f.path(rel), f.at(rel, 'title | shout', delta: 1), 'not valid'), isEmpty);
     expect(f.service.prepareRename(f.path(rel), f.at(rel, 'length', delta: 1)), isNull);
   });
+
+  group('in the class hierarchy and the rest of the program', () {
+    late Fixture h;
+    setUp(() {
+      h = Fixture({
+        'lib/base.dart': r"""
+import 'package:ngx_next/core.dart';
+
+abstract class Titled {
+  String get title;
+}
+
+mixin Loud implements Titled {
+  String get loud => title.toUpperCase();
+}
+
+class Base implements Titled, OnInit {
+  String title = 'base';
+  static int count = 0;
+  int _secret = 0;
+  int get secret => _secret;
+  @override
+  void ngOnInit() => count++;
+}
+""",
+        'lib/cmp.dart': r"""
+import 'package:ngx_next/core.dart';
+
+import 'base.dart';
+
+@Component(selector: 'a-cmp', template: '{{ title }}{{ loud }}{{ _secret }}')
+class ACmp extends Base with Loud {
+  String get both => '$title ${this.title}';
+  int _secret = 1;
+}
+
+@Component(selector: 'b-cmp', template: '<a-cmp #a></a-cmp>{{ a.title }}{{ title }}', imports: [ACmp])
+class BCmp {
+  String title = 'b';
+  String of(ACmp a) => a.title;
+}
+""",
+        'lib/scope.dart': r"""
+import 'base.dart';
+
+const title = 'top level';
+
+class Scoped extends Base {
+  String get x => title + this.title;
+}
+""",
+        'test/cmp_test.dart': r"""
+import 'package:fixture/cmp.dart';
+import 'package:fixture/base.dart' as base;
+
+void main() {
+  final a = ACmp();
+  // a.title is not code.
+  print(a.title);
+  print('${a?.title}');
+  print(base.Base);
+}
+""",
+        'lib/count.dart': r"""
+import 'base.dart';
+
+int get count => Base.count + Other.count;
+
+class Other {
+  static int count = 0;
+}
+""",
+        'lib/unrelated.dart': 'String f(dynamic x) => x.title;\n',
+      });
+    });
+    tearDown(() => h.dispose());
+
+    Map<String, String> renamed(String rel, String needle, {int delta = 1}) {
+      final edits = h.service.rename(h.path(rel), h.at(rel, needle, delta: delta), 'zz');
+      return {
+        for (final r in h.texts.keys)
+          if (edits.where((e) => e.path == h.path(r)).toList() case final own when own.isNotEmpty)
+            r: applyEdits(h.texts[r]!, own),
+      };
+    }
+
+    test('overrides and inherited usages follow the member', () {
+      final out = renamed('lib/cmp.dart', 'title }}{{ loud');
+      expect(out.keys, unorderedEquals(['lib/base.dart', 'lib/cmp.dart', 'lib/scope.dart']));
+      expect(out['lib/base.dart'], stringContainsInOrder(['String get zz;', 'loud => zz.', "String zz = 'base'"]));
+      expect(out['lib/cmp.dart'], contains('{{ zz }}{{ loud }}'));
+      expect(out['lib/cmp.dart'], contains(r"'$zz ${this.zz}'"));
+      // Another class's member of that name.
+      expect(out['lib/cmp.dart'], contains('{{ a.zz }}{{ title }}'));
+      expect(out['lib/cmp.dart'], contains("String title = 'b';"));
+      // The top-level variable comes before the inherited member.
+      expect(out['lib/scope.dart'], contains('=> title + this.zz;'));
+    });
+
+    test('the usages it cannot resolve are told apart', () {
+      final pos = h.at('lib/cmp.dart', 'title }}{{ loud', delta: 1);
+      final others = h.service.possibleUsages(h.path('lib/cmp.dart'), pos);
+      expect([for (final l in others) '${h.relative(l.path)}:${l.range.start.line + 1}'],
+          unorderedEquals(['lib/cmp.dart:14', 'test/cmp_test.dart:7', 'test/cmp_test.dart:8']));
+      expect([for (final l in others) h.textAt(h.relative(l.path), l.range)], everyElement('title'));
+    });
+
+    test('private members of other libraries are others', () {
+      final out = renamed('lib/cmp.dart', '_secret }}');
+      expect(out.keys, ['lib/cmp.dart']);
+    });
+
+    test('static members follow their class', () {
+      final out = renamed('lib/base.dart', 'count = 0');
+      expect(out.keys, unorderedEquals(['lib/base.dart', 'lib/count.dart']));
+      expect(out['lib/count.dart'], contains('int get count => Base.zz + Other.count;'));
+    });
+
+    test('the members of framework interfaces cannot be renamed', () {
+      expect(h.service.prepareRename(h.path('lib/base.dart'), h.at('lib/base.dart', 'ngOnInit', delta: 1)), isNull);
+    });
+  });
 }

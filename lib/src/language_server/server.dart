@@ -94,7 +94,13 @@ class NgxLanguageServer {
     )
       ..onProjectCreated = _onProjectCreated
       ..onProjectDisposed = _onProjectDisposed;
-    _ctx = HandlerContext(documents: _documents, projects: _projects, logger: _logger, options: _options);
+    _ctx = HandlerContext(
+      documents: _documents,
+      projects: _projects,
+      logger: _logger,
+      options: _options,
+      showWarning: (message) => connection.sendNotification('window/showMessage', {'type': 2, 'message': message}),
+    );
     _publisher = DiagnosticPublisher(
       publish: (uri, version, diagnostics) => connection.sendNotification('textDocument/publishDiagnostics', {
         'uri': uri,
