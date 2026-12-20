@@ -59,6 +59,7 @@ import 'dart:async';
 
 import '../event_emitter.dart';
 import '../util/callback_scheduler.dart';
+import 'async_stack_tagging.dart';
 import 'long_stack_trace.dart';
 
 const bool _production = bool.fromEnvironment('ngx.prod');
@@ -96,8 +97,9 @@ abstract class NgZone {
   /// goes on with those of the tasks that led to it: where the callback that
   /// threw it was scheduled, where the one that scheduled it was, etc. It
   /// has a cost for every callback, and has no effect in production.
-  // TODO(zone): the dev-mode `AsyncStackTaggingZoneSpec` (`console.createTask`:
-  // the same for the browser's debugger).
+  ///
+  /// In development, the debugger of the browsers with `console.createTask`
+  /// shows those traces too, with or without [enableLongStackTrace].
   factory NgZone({
     bool enableLongStackTrace = false,
     bool shouldCoalesceEventChangeDetection = false,
@@ -314,7 +316,10 @@ final class _AngularZone implements NgZone {
         // coalesced, so the event option is not needed.
         shouldCoalesceEventChangeDetection = !shouldCoalesceRunChangeDetection && shouldCoalesceEventChangeDetection,
         shouldCoalesceRunChangeDetection = shouldCoalesceRunChangeDetection {
-    _inner = (_longStackTraces?.fork(_outer) ?? _outer).fork(
+    // Not created in production, so that its code is removed.
+    final tagging = _production ? null : AsyncStackTagging.ofConsole();
+    final tagged = tagging?.fork(_outer) ?? _outer;
+    _inner = (_longStackTraces?.fork(tagged) ?? tagged).fork(
       specification: ZoneSpecification(
         run: _onRun,
         runUnary: _onRunUnary,

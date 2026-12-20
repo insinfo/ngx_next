@@ -39,6 +39,7 @@ presets:
       - test/core/sanitization/browser_sanitization_test.dart
       - test/core/testability
       - test/core/webmcp
+      - test/core/zone/async_stack_tagging_browser_test.dart
       - test/elements/elements_browser_test.dart
       - test/forms/signals/dom/signal_forms_dom_test.dart
       - test/forms/signals/webmcp_browser_test.dart
