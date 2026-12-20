@@ -32,15 +32,21 @@ function expandVariables(value: string): string {
     .replace(/^~(?=$|[\\/])/, process.env['HOME'] ?? process.env['USERPROFILE'] ?? '~');
 }
 
+/** The Dart SDK of the settings, if any. */
+function configuredDartSdk(config: vscode.WorkspaceConfiguration): string | undefined {
+  const candidates = [config.get<string>('ngx.dartSdkPath', ''), config.get<string>('dart.sdkPath', '')];
+  for (const candidate of candidates) {
+    if (!candidate || !candidate.trim()) continue;
+    const sdk = expandVariables(candidate.trim());
+    if (fs.existsSync(path.join(sdk, 'bin', `dart${exe}`))) return sdk;
+  }
+  return undefined;
+}
+
 /** The `dart` executable to use. */
 export function resolveDartExecutable(config: vscode.WorkspaceConfiguration): string {
-  const candidates = [config.get<string>('ngx.dartSdkPath', ''), config.get<string>('dart.sdkPath', '')];
-  for (const sdk of candidates) {
-    if (!sdk || !sdk.trim()) continue;
-    const dart = path.join(expandVariables(sdk.trim()), 'bin', `dart${exe}`);
-    if (fs.existsSync(dart)) return dart;
-  }
-  return `dart${exe}`;
+  const sdk = configuredDartSdk(config);
+  return sdk === undefined ? `dart${exe}` : path.join(sdk, 'bin', `dart${exe}`);
 }
 
 /** Whether the pubspec at [pubspecPath] is ngx_next itself or depends on it. */
@@ -92,9 +98,11 @@ export async function resolveServerCommand(
         description: `${dart} ${serverPath}`,
       };
     }
+    // No SDK runs an executable: it is told which one to read the types of.
+    const sdk = configuredDartSdk(config);
     return {
       command: serverPath,
-      args: ['language-server', ...serverArgs],
+      args: ['language-server', ...(sdk === undefined ? [] : ['--dartSdk', sdk]), ...serverArgs],
       cwd,
       description: serverPath,
     };

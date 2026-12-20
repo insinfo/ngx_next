@@ -212,6 +212,7 @@ void main() {
         '--diagnosticsDelay', '300',
         '--noSnippetCompletions',
         '--useServerSideFileWatcher',
+        '--dartSdk', '/sdk',
         '--stdio',
         '--clientProcessId=1234',
       ];
@@ -224,6 +225,7 @@ void main() {
       expect(options.diagnosticsDelay, const Duration(milliseconds: 300));
       expect(options.snippetCompletions, isFalse);
       expect(options.useServerSideFileWatcher, isTrue);
+      expect(options.dartSdk, '/sdk');
     });
 
     test('settings read by the client are contributed', () {

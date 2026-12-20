@@ -53,7 +53,7 @@ in the pub cache and `.dart_tool`.
 | `ngx.server.path` | `""` | Server executable or `.dart` script. |
 | `ngx.server.extraArgs` | `[]` | Extra `ngx language-server` arguments. |
 | `ngx.server.useClientSideFileWatcher` | `true` | Let VS Code watch files for the server. |
-| `ngx.dartSdkPath` | `""` | Dart SDK used to run the server. |
+| `ngx.dartSdkPath` | `""` | Dart SDK used to run the server, or, when the server is an executable, to read the types of the `dart:` libraries. |
 | `ngx.log` | `off` | Server log verbosity (`terse`, `normal`, `verbose`); see *ngx: Open Language Server Log*. |
 | `ngx.trace.server` | `off` | Trace the LSP messages in the output channel. |
 | `ngx.suppressDiagnosticCodes` | `""` | Comma-separated codes, e.g. `NG8103`. |
