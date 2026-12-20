@@ -5,7 +5,8 @@
 // lib/src/compat/LICENSE.
 //
 // TODO(compat): the URLs and the styles are sanitized as in Angular, which
-// accepts more than ngdart did (see doc/migrating_from_angulardart.md).
+// accepts more than ngdart did, and HTML too, without the form elements and the
+// ids that ngdart kept (see doc/migrating_from_angulardart.md).
 library;
 
 import '../../core/sanitization/bypass.dart' as core;

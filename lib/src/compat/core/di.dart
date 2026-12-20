@@ -382,6 +382,8 @@ List<Object> componentProviders(Object? providers, Object? viewProviders) {
 
 /// The `viewProviders` of a component whose tokens are not in its [providers]
 /// (see [componentProviders]).
+// TODO(compat): in ngdart, the directives of the element of the component
+// replaced these providers for its view, and the projected content saw them.
 List<Object> componentViewProviders(Object? providers, Object? viewProviders) {
   final tokens = {for (final p in compatProviders(providers)) _tokenOf(p)};
   return compatProviders(viewProviders)..removeWhere((p) => tokens.contains(_tokenOf(p)));
