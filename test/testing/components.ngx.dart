@@ -178,9 +178,9 @@ final class _HostBindingDir$HostBindings extends ngx.HostBindings<HostBindingDir
   Object? _b0 = ngx.unset;
   @override
   void update(HostBindingDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.id;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'id')) {
       r.setProperty(hostElement, 'id', v1);
       _b0 = v1;
     }
@@ -235,27 +235,27 @@ final class _ComponentWithPropBindingsView extends ngx.ComponentView<ComponentWi
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.title;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'title')) {
       r.setProperty(_e4, 'title', v6);
       _b5 = v6;
     }
     final v8 = ctx.label;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'attr.aria-label')) {
       ngx.setAttributeValue(r, _e4, 'aria-label', v8);
       _b7 = v8;
     }
     final v12 = '( ${ngx.str(ctx.label)} - ${ngx.str(ctx.title)} )';
-    if (ngx.bindingUpdated(_b11, v12)) {
+    if (ngx.bindingUpdated(_b11, v12, 'title')) {
       r.setProperty(_e10, 'title', v12);
       _b11 = v12;
     }
     final v14 = ctx.label;
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'attr.aria-label')) {
       ngx.setAttributeValue(r, _e10, 'aria-label', v14);
       _b13 = v14;
     }
     final v16 = '[ ${ngx.str(ctx.label)} ] [ ${ngx.str(ctx.title)} ]';
-    if (ngx.bindingUpdated(_b15, v16)) {
+    if (ngx.bindingUpdated(_b15, v16, 'id')) {
       r.setProperty(_e10, 'id', v16);
       _b15 = v16;
     }
@@ -2163,12 +2163,12 @@ final class _DebugCmpFor0 extends ngx.ForView<_DebugCmpView, Object?> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ngx.truthy(odd);
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'odd')) {
       if (v3) { r.addClass(_e1, 'odd'); } else { r.removeClass(_e1, 'odd'); }
       _b2 = v3;
     }
     final v5 = ngx.str(v$item);
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'title')) {
       r.setProperty(_e1, 'title', v5);
       _b4 = v5;
     }
@@ -2383,12 +2383,12 @@ final class _ReferencesCmpView extends ngx.ComponentView<ReferencesCmp> {
     final r = renderer;
     final ctx = this.ctx;
     final v10 = ((_r0.hashCode != 0) ? 'Alice' : '');
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'name')) {
       _d8.name.applyValueUntracked(v10);
       _b9 = v10;
     }
     final v26 = _r5;
-    if (ngx.bindingUpdated(_b25, v26)) {
+    if (ngx.bindingUpdated(_b25, v26, 'ngTemplateOutlet')) {
       final cv26 = ngx.setActiveConsumer(null);
       try {
         _dr24.recordChange('ngTemplateOutlet', _b25, v26);
@@ -2399,7 +2399,7 @@ final class _ReferencesCmpView extends ngx.ComponentView<ReferencesCmp> {
       _b25 = v26;
     }
     final v28 = ctx.context;
-    if (ngx.bindingUpdated(_b27, v28)) {
+    if (ngx.bindingUpdated(_b27, v28, 'ngTemplateOutletContext')) {
       final cv28 = ngx.setActiveConsumer(null);
       try {
         _dr24.recordChange('ngTemplateOutletContext', _b27, v28);

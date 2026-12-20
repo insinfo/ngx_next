@@ -266,7 +266,7 @@ void _markEmbeddedRoots(DebugNodeAdapter adapter, View view, int epoch) {
   for (final container in view.debugContainers) {
     for (final child in container.views) {
       if (child is EmbeddedView) {
-        for (final root in child.rootNodes) {
+        for (final root in child.rootItems) {
           if (root is ViewContainer) continue;
           final ctx = _contextFor(adapter, root);
           ctx

@@ -72,7 +72,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.fooRoute.toUrl();
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'routerLink')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d4.routerLink = v7;
@@ -82,7 +82,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
       _b6 = v7;
     }
     final v14 = ctx.routes;
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'routes')) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
         _d11.routes = v14;

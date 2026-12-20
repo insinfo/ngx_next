@@ -9,6 +9,7 @@
 // * `InjectFlags` are expressed as named parameters (optional/self/skipSelf/host),
 //   matching Angular's modern `InjectOptions`.
 
+import '../../common/errors.dart' show formatRuntimeError;
 import '../debug/injector_profiler.dart' as di_profiler;
 import '../view/view.dart' show ngDevModeEnabled;
 
@@ -51,8 +52,18 @@ Object? Function() providerFactory(Provider p) => switch (p) {
       ValueProvider(:final useValue) => () => useValue,
       FactoryProvider(:final useFactory) => useFactory,
       ClassProvider(:final useClass) => useClass,
-      ExistingProvider(:final useExisting) => () => inject<Object?>(useExisting),
+      ExistingProvider(:final useExisting, :final multi) => existingFactory(useExisting, multi: multi),
     };
+
+/// Whether the last [Injector.get] is optional.
+bool _optionalLookup = false;
+
+/// The factory of an alias of [token]. It is called by the lookup of the
+/// alias: when that one is optional, so is the lookup of [token] (Angular
+/// passes the flags to the factories of `providerToFactory`), except among
+/// multi providers.
+Object? Function() existingFactory(Object token, {required bool multi}) =>
+    multi ? () => inject<Object?>(token) : () => inject<Object?>(token, optional: _optionalLookup);
 
 /// Registry of `providedIn: 'root'` injectables, filled by generated code via
 /// [registerInjectable].
@@ -130,19 +141,65 @@ EnvironmentInjector createEnvironmentInjector(List<Object> providers, Environmen
 // Injector
 // ---------------------------------------------------------------------------
 
+/// The end of the message of an error of the injection of [token]: the name
+/// of the injector and the tokens whose creation needed it (Angular's
+/// `augmentRuntimeError`).
+String _injectionDetails(String? source, List<Object> path, Object token) =>
+    '${source == null ? '' : ' Source: $source.'}'
+    '${path.isEmpty ? '' : ' Path: ${[...path, token].map(_tokenName).join(' -> ')}.'}';
+
+final RegExp _defaultTypeArguments = RegExp(r'<(dynamic|Object\??)(, (dynamic|Object\??))*>$');
+
+/// The name of [token]: a generic class without the arguments its name
+/// stands for (`TemplateRef`, not `TemplateRef<dynamic>`).
+String _tokenName(Object token) =>
+    token is Type ? token.toString().replaceFirst(_defaultTypeArguments, '') : token.toString();
+
+/// No injector provides [token].
 class NullInjectorError extends Error {
-  NullInjectorError(this.token, [this.path = const []]);
+  NullInjectorError(this.token, {this.path = const [], this.source}) : _place = null;
+
+  /// The lookup of [token] was limited to element injectors (Angular's
+  /// `throwProviderNotFoundError`), all of them named [place] when it is not
+  /// empty.
+  NullInjectorError.inElements(this.token, [String place = ''])
+      : path = const [],
+        source = null,
+        _place = place;
+
   final Object token;
+
+  /// The tokens being created when [token] was requested, outermost first.
   final List<Object> path;
+
+  /// The name of the injector that started the lookup.
+  final String? source;
+  final String? _place;
+
   @override
-  String toString() => 'NG0201: No provider for ${[...path, token].join(' -> ')}!';
+  String toString() => formatRuntimeError(
+      -201,
+      switch (_place) {
+        null => 'No provider found for `${_tokenName(token)}`.${_injectionDetails(source, path, token)}',
+        '' => 'No provider for ${_tokenName(token)} found',
+        final place => 'No provider for ${_tokenName(token)} found in $place',
+      });
 }
 
+/// The creation of [token] needs [token] itself.
 class CyclicDependencyError extends Error {
-  CyclicDependencyError(this.token);
+  CyclicDependencyError(this.token, {this.path = const [], this.source});
   final Object token;
+
+  /// The tokens being created when [token] was requested, outermost first.
+  final List<Object> path;
+
+  /// The name of the injector that started the lookup.
+  final String? source;
+
   @override
-  String toString() => 'NG0200: Circular dependency in DI detected for $token';
+  String toString() => formatRuntimeError(
+      -200, 'Circular dependency detected for `${_tokenName(token)}`.${_injectionDetails(source, path, token)}');
 }
 
 const Object _throwIfNotFound = _ThrowIfNotFound();
@@ -157,13 +214,21 @@ abstract class Injector {
   /// Retrieves an instance for [token]. When [optional] is true returns null
   /// instead of throwing when not found.
   T get<T>(Object token, {bool optional = false, bool self = false, bool skipSelf = false, bool host = false}) {
+    _optionalLookup = optional;
     final v = getOrNotFound(token, _throwIfNotFound, self: self, skipSelf: skipSelf, host: host);
     if (identical(v, _throwIfNotFound)) {
       if (optional) return null as T;
-      throw NullInjectorError(token);
+      throw notFoundError(token, self: self, host: host);
     }
     return v as T;
   }
+
+  /// The error of a lookup of [token] that found nothing.
+  Error notFoundError(Object token, {bool self = false, bool host = false}) =>
+      NullInjectorError(token, source: debugSource);
+
+  /// The name of the environment injector that lookups in this one reach.
+  String? get debugSource => null;
 
   /// Lookup primitive implemented by every injector. Returns [notFound] when
   /// the token cannot be resolved.
@@ -189,7 +254,8 @@ class _NullInjector extends Injector {
 /// Provided by every node injector (the component/directive's view) and by
 /// environment injectors.
 abstract class DestroyRef {
-  /// Registers [callback]; returns a function that unregisters it.
+  /// Registers [callback]; returns a function that unregisters it. Throws
+  /// when the injector or view was already [destroyed].
   void Function() onDestroy(void Function() callback);
   bool get destroyed;
 }
@@ -256,6 +322,9 @@ class EnvironmentInjector extends Injector implements DestroyRef {
 
   final Injector parent;
   final String? name;
+
+  @override
+  String? get debugSource => name;
 
   /// Scopes this injector represents, e.g. {'root'} or {'platform'}.
   final Set<String> scopes;
@@ -333,10 +402,7 @@ class EnvironmentInjector extends Injector implements DestroyRef {
 
   @override
   void Function() onDestroy(void Function() callback) {
-    if (_destroyed) {
-      callback();
-      return () {};
-    }
+    if (_destroyed) throw StateError('NG0205: Injector has already been destroyed.');
     _onDestroy.add(callback);
     return () => _onDestroy.remove(callback);
   }
@@ -398,7 +464,12 @@ class EnvironmentInjector extends Injector implements DestroyRef {
       return created;
     } catch (e) {
       record.value = _notYet;
-      if (e is NullInjectorError) throw NullInjectorError(e.token, [token, ...e.path]);
+      if (e is NullInjectorError && e._place == null) {
+        throw NullInjectorError(e.token, path: [token, ...e.path], source: name ?? e.source);
+      }
+      if (e is CyclicDependencyError) {
+        throw CyclicDependencyError(e.token, path: [token, ...e.path], source: name ?? e.source);
+      }
       rethrow;
     }
   }
@@ -484,6 +555,9 @@ T inject<T>(Object token, {bool optional = false, bool self = false, bool skipSe
 }
 
 R runInInjectionContext<R>(Injector injector, R Function() fn) {
+  if (injector is EnvironmentInjector && injector._destroyed) {
+    throw StateError('NG0205: Injector has already been destroyed.');
+  }
   final prev = setCurrentInjector(injector);
   try {
     return fn();

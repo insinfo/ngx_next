@@ -16,9 +16,9 @@ final class _MarkDir$HostBindings extends ngx.HostBindings<MarkDir> {
   Object? _b0 = ngx.unset;
   @override
   void update(MarkDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.on;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'marked')) {
       if (v1) { r.addClass(hostElement, 'marked'); } else { r.removeClass(hostElement, 'marked'); }
       _b0 = v1;
     }
@@ -54,14 +54,14 @@ final class _MarkDirStub$HostBindings extends ngx.HostBindings<MarkDirStub> {
   Object? _b2 = ngx.unset;
   @override
   void update(MarkDirStub instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ngx.truthy(instance.on);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'marked')) {
       if (v1) { r.addClass(hostElement, 'marked'); } else { r.removeClass(hostElement, 'marked'); }
       _b0 = v1;
     }
     final v3 = ngx.truthy(instance.on);
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'stub')) {
       if (v3) { r.addClass(hostElement, 'stub'); } else { r.removeClass(hostElement, 'stub'); }
       _b2 = v3;
     }
@@ -96,9 +96,9 @@ final class _MarkDirWithProviders$HostBindings extends ngx.HostBindings<MarkDirW
   Object? _b0 = ngx.unset;
   @override
   void update(MarkDirWithProviders instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ngx.truthy(instance.on);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'marked')) {
       if (v1) { r.addClass(hostElement, 'marked'); } else { r.removeClass(hostElement, 'marked'); }
       _b0 = v1;
     }
@@ -370,7 +370,7 @@ final class _UsersPageView extends ngx.ComponentView<UsersPage> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.name;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'name')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _cmp3.instance.name = v7;

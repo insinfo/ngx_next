@@ -40,6 +40,18 @@ class SlotIf {
   final show = shown;
 }
 
+@Component(selector: 'two-slots', template: '(<ng-content/>)(<ng-content select="[foo]"/>)')
+class TwoSlots {}
+
+@Component(selector: 'app-root', imports: [TwoSlots], template: '''
+<two-slots>@if (value()) {<b foo>if</b>} @else {<i>else</i>}</two-slots>
+<two-slots i18n>x @if (value()) {<b foo>if</b>} @else {<i>else</i>} y</two-slots>
+<p i18n>x @if (value()) {<b>if</b>} @else {<i>else</i>} y</p>''')
+class Branches {
+  static bool initial = true;
+  final value = signal(initial);
+}
+
 /// Templates rendered after elements: nested ones, root nodes of embedded
 /// views, projected, and in i18n blocks.
 @Component(selector: 'app-root', imports: [NgTemplateOutlet, Slot, SlotIf], template: '''
@@ -133,6 +145,30 @@ void main() {
     await app.whenStable();
     expect(shown(), '1U2U3Ua4Uc|x 5U yx 6U y');
     app.destroy();
+  });
+
+  test('the branches of blocks rendered at different places are reused', () async {
+    final hydration = provideClientHydration([withI18nSupport()]);
+    for (final initial in [true, false]) {
+      Branches.initial = initial;
+      final html = await renderApplication(BranchesNgDef, document: shell, providers: [hydration]);
+      final app = await browserApp(html, [hydration]);
+      final host = (app.injector.get<DomAdapter>(DomAdapter) as ServerDomAdapter).document.querySelector('app-root')!;
+      List<SElement> elements() => [...host.querySelectorAll('i'), ...host.querySelectorAll('b')];
+      String text(bool value) => value ? '()(if)(x  y)(if)x if y' : '(else)()(x else y)()x else y';
+      final server = elements();
+      expect(server, hasLength(3));
+      expect(host.textContent, text(initial));
+      final ref = app.bootstrap(BranchesNgDef);
+      await app.whenStable();
+      expect(logs.where((l) => l.startsWith('error') || l.startsWith('warn')), isEmpty);
+      expect(elements(), server);
+      expect(host.textContent, text(initial));
+      ref.instance.value.set(!initial);
+      await app.whenStable();
+      expect(host.textContent, text(!initial));
+      app.destroy();
+    }
   });
 
   test('the debug utilities tell what hydration did with the elements', () async {

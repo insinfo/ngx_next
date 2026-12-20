@@ -69,6 +69,9 @@ abstract class ExpressionScope {
   /// non-constant literals in bindings so their identity is stable.
   String pureFunction(List<String> argCodes, String Function(List<String> params) build);
 
+  /// Code of the constant literal [code] in a binding.
+  String constantLiteral(String code);
+
   /// Reports a diagnostic for an unsupported construct.
   void error(String message, e.AST ast);
 
@@ -507,21 +510,23 @@ class ExpressionTranslator extends e.AstVisitor {
     return false;
   }
 
-  /// Literals in bindings: constants are hoisted (`const`), others are
-  /// wrapped in a pure function of their non-constant parts (Angular's
-  /// `pureLiteralArray`/`pureLiteralMap` optimizations).
+  /// Literals in bindings are wrapped in a pure function of their
+  /// non-constant parts (Angular's `pureLiteralArray`/`pureLiteralMap`
+  /// optimizations): each binding has its own instance.
   _Code _literal(e.AST ast, String Function(List<String> parts) build, List<e.AST> parts) {
     if (_isConstant(ast)) {
       final prev = _inConst;
       _inConst = true;
       try {
         final code = build([for (final p in parts) _v(p).code]);
-        return _Code(prev ? code : 'const $code');
+        if (prev || _inAction || _arrowScopes.isNotEmpty) return _Code(code);
+        return _Code(scope.constantLiteral(code));
       } finally {
         _inConst = prev;
       }
     }
-    final codes = [for (final p in parts) _v(p).code];
+    // Constant parts are created with the literal.
+    final codes = [for (final p in parts) _isConstant(p) ? _constantPart(p) : _v(p).code];
     if (_inAction || _arrowScopes.isNotEmpty) return _Code(build(codes));
     final dynamicIdx = <int>[for (var i = 0; i < parts.length; i++) if (!_isConstant(parts[i])) i];
     final call = scope.pureFunction([for (final i in dynamicIdx) codes[i]], (params) {
@@ -532,6 +537,16 @@ class ExpressionTranslator extends e.AstVisitor {
       return build(substituted);
     });
     return _Code(call);
+  }
+
+  String _constantPart(e.AST part) {
+    final prev = _inConst;
+    _inConst = true;
+    try {
+      return _v(part).code;
+    } finally {
+      _inConst = prev;
+    }
   }
 
   @override

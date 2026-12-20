@@ -163,7 +163,7 @@ final class NodeProviders {
         token = provide;
         // Resolved from the element (`ɵɵdirectiveInject`): the alias can be
         // a directive or a provider of the same element.
-        factory = () => inject<Object?>(useExisting);
+        factory = existingFactory(useExisting, multi: m);
         multi = m;
         destroyHook = false;
       case InjectableDef(token: final t, factory: final f):

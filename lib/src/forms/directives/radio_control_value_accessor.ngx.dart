@@ -20,7 +20,7 @@ export 'radio_control_value_accessor.dart';
 final class _RadioControlValueAccessor$HostBindings extends ngx.HostBindings<RadioControlValueAccessor> {
   @override
   void create(RadioControlValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'change', ($event) => instance.handleChange());
     view.listen(hostElement, 'blur', ($event) => instance.onTouched());
   }

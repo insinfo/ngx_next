@@ -292,8 +292,9 @@ class _HydrationContext {
         for (final n in collectNativeNodes(item)) {
           position[n] = at;
         }
-        if (item is ViewContainer) {
-          for (final v in item.views) {
+        final current = item is ProjectedBranch ? item.current : item;
+        if (current is ViewContainer) {
+          for (final v in current.views) {
             for (final n in _domSpan(v)) {
               position[n] = at;
             }

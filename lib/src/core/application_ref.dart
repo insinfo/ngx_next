@@ -483,6 +483,7 @@ ApplicationRef createApplicationRefSync({
   void Function(void Function())? frameScheduler,
   Injector? platformInjector,
   List<Object> platformProviders = const [],
+  String injectorName = 'Environment Injector',
 }) {
   _installEffectResolvers();
   ensureRendererInjectables();
@@ -523,7 +524,7 @@ ApplicationRef createApplicationRefSync({
       ...providers,
     ],
     platformInjector,
-    name: 'Environment Injector',
+    name: injectorName,
     scopes: const {'environment', 'root'},
     // They run inside the NgZone, which the injector provides.
     runEnvironmentInitializers: false,

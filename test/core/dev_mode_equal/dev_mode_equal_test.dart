@@ -26,7 +26,7 @@ void main() {
     expect(
         fixture.checkNoChanges,
         throwsA(isA<ngx.ExpressionChangedAfterItHasBeenCheckedError>()
-            .having((e) => e.toString(), 'message', contains("Previous value: '[1]'. Current value: '[2]'"))));
+            .having((e) => e.toString(), 'message', contains("Previous value for 'items': '[1]'. Current value: '[2]'"))));
   });
 
   group('devModeEqual', () {

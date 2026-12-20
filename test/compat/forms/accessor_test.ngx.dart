@@ -74,7 +74,7 @@ final class _AccessorTestComponentView extends ngx.ComponentView<AccessorTestCom
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.value;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr7.recordChange('model', _b8, v9);
@@ -110,7 +110,7 @@ List<ngx.DebugProperty> _AccessorTestComponent$debugProps() {
 final class _IntValueAccessor$HostBindings extends ngx.HostBindings<IntValueAccessor> {
   @override
   void create(IntValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'input', ($event) => instance.onChangeBinding());
     view.listen(hostElement, 'blur', ($event) => instance.touchHandler());
   }

@@ -13,7 +13,7 @@ export 'components.dart';
 final class _Chain13$HostBindings extends ngx.HostBindings<Chain13> {
   @override
   void create(Chain13 instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.addClass(hostElement, 'leaf');
     r.setAttribute(hostElement, 'id', 'leaf-id');
   }
@@ -66,7 +66,7 @@ List<ngx.DebugProperty> _Chain1$debugProps() {
 final class _Chain2$HostBindings extends ngx.HostBindings<Chain2> {
   @override
   void create(Chain2 instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.addClass(hostElement, 'middle');
     r.setAttribute(hostElement, 'id', 'middle-id');
   }
@@ -103,7 +103,7 @@ final class _ChainCompView extends ngx.ComponentView<ChainComp> {
 final class _ChainComp$HostBindings extends ngx.HostBindings<ChainComp> {
   @override
   void create(ChainComp instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.addClass(hostElement, 'host');
     r.setAttribute(hostElement, 'id', 'host-id');
   }
@@ -219,14 +219,14 @@ final class _Grandparent$HostBindings extends ngx.HostBindings<Grandparent> {
   Object? _b0 = ngx.unset;
   @override
   void create(Grandparent instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.setAttribute(hostElement, 'data-base', 'grandparent');
   }
   @override
   void update(Grandparent instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.title;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'title')) {
       r.setProperty(hostElement, 'title', v1);
       _b0 = v1;
     }
@@ -266,14 +266,14 @@ final class _Parent$HostBindings extends ngx.HostBindings<Parent> {
   Object? _b0 = ngx.unset;
   @override
   void create(Parent instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.setAttribute(hostElement, 'data-base', 'grandparent');
   }
   @override
   void update(Parent instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.title;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'title')) {
       r.setProperty(hostElement, 'title', v1);
       _b0 = v1;
     }
@@ -313,14 +313,14 @@ final class _Inheriting$HostBindings extends ngx.HostBindings<Inheriting> {
   Object? _b0 = ngx.unset;
   @override
   void create(Inheriting instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.setAttribute(hostElement, 'data-base', 'grandparent');
   }
   @override
   void update(Inheriting instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.title;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'title')) {
       r.setProperty(hostElement, 'title', v1);
       _b0 = v1;
     }
@@ -512,7 +512,7 @@ final class _HookAppView extends ngx.ComponentView<HookApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.value();
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'some')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('value', _b7, v8);
@@ -556,20 +556,20 @@ final class _BindingHostDir$HostBindings extends ngx.HostBindings<BindingHostDir
   Object? _b2 = ngx.unset;
   @override
   void create(BindingHostDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.setAttribute(hostElement, 'host-dir-attr', 'true');
     view.listen(hostElement, 'click', ($event) => instance.onClick());
   }
   @override
   void update(BindingHostDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = true;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'a')) {
       if (v1) { r.addClass(hostElement, 'a'); } else { r.removeClass(hostElement, 'a'); }
       _b0 = v1;
     }
     final v3 = 'host-dir';
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'title')) {
       r.setProperty(hostElement, 'title', v3);
       _b2 = v3;
     }
@@ -607,19 +607,19 @@ final class _BindingComp$HostBindings extends ngx.HostBindings<BindingComp> {
   Object? _b2 = ngx.unset;
   @override
   void create(BindingComp instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'click', ($event) => instance.onClick());
   }
   @override
   void update(BindingComp instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = true;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'b')) {
       if (v1) { r.addClass(hostElement, 'b'); } else { r.removeClass(hostElement, 'b'); }
       _b0 = v1;
     }
     final v3 = 'comp';
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'title')) {
       r.setProperty(hostElement, 'title', v3);
       _b2 = v3;
     }
@@ -1125,7 +1125,7 @@ final class _IoAppView extends ngx.ComponentView<IoApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.color;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'color')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _d5.color = v8;
@@ -1136,7 +1136,7 @@ final class _IoAppView extends ngx.ComponentView<IoApp> {
       _b7 = v8;
     }
     final v10 = ctx.label();
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'dirLabel')) {
       _d5.label.applyValueUntracked(v10);
       _b9 = v10;
     }
@@ -1286,7 +1286,7 @@ final class _DupAppView extends ngx.ComponentView<DupApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = 'v';
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'value')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d3.value = v7;
@@ -1296,7 +1296,7 @@ final class _DupAppView extends ngx.ComponentView<DupApp> {
       _b6 = v7;
     }
     final v9 = 'o';
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'other')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _d3.other = v9;
@@ -1306,7 +1306,7 @@ final class _DupAppView extends ngx.ComponentView<DupApp> {
       _b8 = v9;
     }
     final v15 = 'v';
-    if (ngx.bindingUpdated(_b14, v15)) {
+    if (ngx.bindingUpdated(_b14, v15, 'value')) {
       final cv15 = ngx.setActiveConsumer(null);
       try {
         _d12.value = v15;
@@ -1316,7 +1316,7 @@ final class _DupAppView extends ngx.ComponentView<DupApp> {
       _b14 = v15;
     }
     final v17 = 'o';
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngx.bindingUpdated(_b16, v17, 'other')) {
       final cv17 = ngx.setActiveConsumer(null);
       try {
         _d12.other = v17;
@@ -1404,14 +1404,14 @@ final class _RootInputDir$HostBindings extends ngx.HostBindings<RootInputDir> {
   Object? _b0 = ngx.unset;
   @override
   void create(RootInputDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.setAttribute(hostElement, 'data-root', 'host-dir');
   }
   @override
   void update(RootInputDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = 'host-dir';
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'title')) {
       r.setProperty(hostElement, 'title', v1);
       _b0 = v1;
     }
@@ -1471,9 +1471,9 @@ final class _RootComp$HostBindings extends ngx.HostBindings<RootComp> {
   Object? _b0 = ngx.unset;
   @override
   void update(RootComp instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = 'comp';
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'title')) {
       r.setProperty(hostElement, 'title', v1);
       _b0 = v1;
     }
@@ -1647,7 +1647,7 @@ final class _NestedAppView extends ngx.ComponentView<NestedApp> {
     addContainer(_vc6 = ngx.ViewContainer(this, a4));
     _i5.viewContainer = _vc6;
     _d7 = _i5.createDirective(NestedDir, NestedDirNgDef);
-    _dr8 = addDirectiveRef(_d7, a4, NestedDirNgDef);
+    _dr8 = addContainerDirectiveRef(_d7, a4, NestedDirNgDef, 'ng-container');
     _d7.nested = 'b';
     _dr8.recordChange('nested', null, 'b');
     final e9 = appendElementWithAttributes(nr, e0, 'hook-comp', const ['nested', 'c']);

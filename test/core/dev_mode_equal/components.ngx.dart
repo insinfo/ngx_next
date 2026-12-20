@@ -93,7 +93,7 @@ final class _DmeAppView extends ngx.ComponentView<DmeApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.items;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'items')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.items = v3;
@@ -104,7 +104,7 @@ final class _DmeAppView extends ngx.ComponentView<DmeApp> {
       _b2 = v3;
     }
     final v7 = ctx.options;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'options')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _cmp5.instance.options = v7;
@@ -157,7 +157,7 @@ final class _DmeChangingView extends ngx.ComponentView<DmeChanging> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.items;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'items')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.items = v3;

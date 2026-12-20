@@ -48,7 +48,7 @@ final class _TestRouterLinkView extends ngx.ComponentView<TestRouterLink> {
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routerLink;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routerLink')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routerLink = v5;
@@ -102,7 +102,7 @@ final class _TestRouterLinkKeyPressView extends ngx.ComponentView<TestRouterLink
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routerLink;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routerLink')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routerLink = v5;
@@ -157,7 +157,7 @@ final class _TestRouterLinkWithTargetView extends ngx.ComponentView<TestRouterLi
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routerLink;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routerLink')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routerLink = v5;

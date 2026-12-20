@@ -117,7 +117,7 @@ final class _TestControlComponentView extends ngx.ComponentView<TestControlCompo
     final ctx = this.ctx;
     _dr5.ngDoCheckHooks();
     final v13 = ctx.showInputOne;
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'ngIf')) {
       final cv13 = ngx.setActiveConsumer(null);
       try {
         _d11.ngIf = v13;
@@ -127,7 +127,7 @@ final class _TestControlComponentView extends ngx.ComponentView<TestControlCompo
       _b12 = v13;
     }
     final v21 = ctx.showInputTwo;
-    if (ngx.bindingUpdated(_b20, v21)) {
+    if (ngx.bindingUpdated(_b20, v21, 'ngIf')) {
       final cv21 = ngx.setActiveConsumer(null);
       try {
         _d19.ngIf = v21;
@@ -178,7 +178,7 @@ final class _TestControlComponentTemplate0 extends ngx.TemplateView<_TestControl
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.one;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('model', _b8, v9);
@@ -325,7 +325,7 @@ final class _TestGroupComponentView extends ngx.ComponentView<TestGroupComponent
     final ctx = this.ctx;
     _dr5.ngDoCheckHooks();
     final v13 = ctx.showGroupOne;
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'ngIf')) {
       final cv13 = ngx.setActiveConsumer(null);
       try {
         _d11.ngIf = v13;
@@ -335,7 +335,7 @@ final class _TestGroupComponentView extends ngx.ComponentView<TestGroupComponent
       _b12 = v13;
     }
     final v21 = ctx.showGroupTwo;
-    if (ngx.bindingUpdated(_b20, v21)) {
+    if (ngx.bindingUpdated(_b20, v21, 'ngIf')) {
       final cv21 = ngx.setActiveConsumer(null);
       try {
         _d19.ngIf = v21;
@@ -398,7 +398,7 @@ final class _TestGroupComponentTemplate0 extends ngx.TemplateView<_TestGroupComp
     final ctx = this.ctx;
     _dr4.ngDoCheckHooks();
     final v13 = ctx.one;
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'ngModel')) {
       final cv13 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('model', _b12, v13);

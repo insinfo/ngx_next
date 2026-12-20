@@ -53,14 +53,14 @@ final class _WrappedAccessor$HostBindings extends ngx.HostBindings<WrappedAccess
   Object? _b0 = ngx.unset;
   @override
   void create(WrappedAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'input', ($event) => instance.handleOnInput($event.target!.value));
   }
   @override
   void update(WrappedAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.value;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.value')) {
       ngx.setAttributeValue(r, hostElement, 'value', v1);
       _b0 = v1;
     }
@@ -187,7 +187,7 @@ final class _InputFormTestView extends ngx.ComponentView<InputFormTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -254,7 +254,7 @@ final class _SubmitFormTestView extends ngx.ComponentView<SubmitFormTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.form;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngFormModel')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('form', _b6, v7);
@@ -325,7 +325,7 @@ final class _SingleControlTestView extends ngx.ComponentView<SingleControlTest> 
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.form;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngFormControl')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('form', _b8, v9);
@@ -402,7 +402,7 @@ final class _InputWithoutTypeTestView extends ngx.ComponentView<InputWithoutType
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -480,7 +480,7 @@ final class _TextAreaTestView extends ngx.ComponentView<TextAreaTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -558,7 +558,7 @@ final class _CheckboxTestView extends ngx.ComponentView<CheckboxTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -641,7 +641,7 @@ final class _NumberTestView extends ngx.ComponentView<NumberTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -729,7 +729,7 @@ final class _NumberRequiredTestView extends ngx.ComponentView<NumberRequiredTest
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -816,7 +816,7 @@ final class _NumberModelTestView extends ngx.ComponentView<NumberModelTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -828,7 +828,7 @@ final class _NumberModelTestView extends ngx.ComponentView<NumberModelTest> {
     }
     _dr4.ngDoCheckHooks();
     final v17 = ctx.data;
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngx.bindingUpdated(_b16, v17, 'ngModel')) {
       final cv17 = ngx.setActiveConsumer(null);
       try {
         _dr11.recordChange('model', _b16, v17);
@@ -938,7 +938,7 @@ final class _RadioTestView extends ngx.ComponentView<RadioTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -1059,7 +1059,7 @@ final class _SelectForTestView extends ngx.ComponentView<SelectForTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.cities;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngForOf')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _d6.ngForOf = v9;
@@ -1102,7 +1102,7 @@ final class _SelectForTestTemplate0 extends ngx.TemplateView<_SelectForTestView,
     final r = renderer;
     final ctx = this.ctx;
     final v5 = _ngx13.NgForOf.ngTemplateContextGuard(declaration._d6, context).$implicit['id'];
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'value')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.value = v5;
@@ -1199,7 +1199,7 @@ final class _SelectControlTestView extends ngx.ComponentView<SelectControlTest> 
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -1295,7 +1295,7 @@ final class _SelectControlDynamicDataTestView extends ngx.ComponentView<SelectCo
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -1309,7 +1309,7 @@ final class _SelectControlDynamicDataTestView extends ngx.ComponentView<SelectCo
     _dr11.ngDoCheckHooks();
     _dr13.ngDoCheckHooks();
     final v22 = ctx.cities;
-    if (ngx.bindingUpdated(_b21, v22)) {
+    if (ngx.bindingUpdated(_b21, v22, 'ngForOf')) {
       final cv22 = ngx.setActiveConsumer(null);
       try {
         _d19.ngForOf = v22;
@@ -1349,7 +1349,7 @@ final class _SelectControlDynamicDataTestTemplate0 extends ngx.TemplateView<_Sel
     final r = renderer;
     final ctx = this.ctx;
     final v5 = _ngx13.NgForOf.ngTemplateContextGuard(declaration._d19, context).$implicit;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'value')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.value = v5;
@@ -1433,7 +1433,7 @@ final class _SelectOptionValueMapTestView extends ngx.ComponentView<SelectOption
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.selectedCity;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('model', _b8, v9);
@@ -1446,7 +1446,7 @@ final class _SelectOptionValueMapTestView extends ngx.ComponentView<SelectOption
     _dr5.ngDoCheckHooks();
     _dr7.ngDoCheckHooks();
     final v19 = ctx.cities;
-    if (ngx.bindingUpdated(_b18, v19)) {
+    if (ngx.bindingUpdated(_b18, v19, 'ngForOf')) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
         _d16.ngForOf = v19;
@@ -1489,7 +1489,7 @@ final class _SelectOptionValueMapTestTemplate0 extends ngx.TemplateView<_SelectO
     final r = renderer;
     final ctx = this.ctx;
     final v5 = _ngx13.NgForOf.ngTemplateContextGuard(declaration._d16, context).$implicit;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'ngValue')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.ngValue = v5;
@@ -1580,7 +1580,7 @@ final class _SelectTrackByTestView extends ngx.ComponentView<SelectTrackByTest> 
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ngx.twoWayValue(ctx.selectedCity);
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('model', _b8, v9);
@@ -1593,7 +1593,7 @@ final class _SelectTrackByTestView extends ngx.ComponentView<SelectTrackByTest> 
     _dr5.ngDoCheckHooks();
     _dr7.ngDoCheckHooks();
     final v19 = ctx.cities;
-    if (ngx.bindingUpdated(_b18, v19)) {
+    if (ngx.bindingUpdated(_b18, v19, 'ngForOf')) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
         _d16.ngForOf = v19;
@@ -1603,7 +1603,7 @@ final class _SelectTrackByTestView extends ngx.ComponentView<SelectTrackByTest> 
       _b18 = v19;
     }
     final v22 = _to20;
-    if (ngx.bindingUpdated(_b21, v22)) {
+    if (ngx.bindingUpdated(_b21, v22, 'ngForTrackBy')) {
       final cv22 = ngx.setActiveConsumer(null);
       try {
         _d16.ngForTrackBy = v22;
@@ -1646,7 +1646,7 @@ final class _SelectTrackByTestTemplate0 extends ngx.TemplateView<_SelectTrackByT
     final r = renderer;
     final ctx = this.ctx;
     final v5 = _ngx13.NgForOf.ngTemplateContextGuard(declaration._d16, context).$implicit;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'ngValue')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.ngValue = v5;
@@ -1731,7 +1731,7 @@ final class _CustomAccessorTestView extends ngx.ComponentView<CustomAccessorTest
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -1817,7 +1817,7 @@ final class _MyInputTestView extends ngx.ComponentView<MyInputTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.form;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngFormModel')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('form', _b7, v8);
@@ -1949,7 +1949,7 @@ final class _SyncValidatorsHtmlTestView extends ngx.ComponentView<SyncValidators
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.form;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngFormModel')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b6, v7);
@@ -1963,7 +1963,7 @@ final class _SyncValidatorsHtmlTestView extends ngx.ComponentView<SyncValidators
     _dr12.ngDoCheckHooks();
     _dr14.ngDoCheckHooks();
     final v26 = 3;
-    if (ngx.bindingUpdated(_b25, v26)) {
+    if (ngx.bindingUpdated(_b25, v26, 'minlength')) {
       final cv26 = ngx.setActiveConsumer(null);
       try {
         _d23.minLength = v26;
@@ -1975,7 +1975,7 @@ final class _SyncValidatorsHtmlTestView extends ngx.ComponentView<SyncValidators
     _dr20.ngDoCheckHooks();
     _dr22.ngDoCheckHooks();
     final v37 = 3;
-    if (ngx.bindingUpdated(_b36, v37)) {
+    if (ngx.bindingUpdated(_b36, v37, 'maxlength')) {
       final cv37 = ngx.setActiveConsumer(null);
       try {
         _d34.maxlength = v37;
@@ -2063,7 +2063,7 @@ final class _NestedFormTestView extends ngx.ComponentView<NestedFormTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -2145,7 +2145,7 @@ final class _ComplexNgModelTestView extends ngx.ComponentView<ComplexNgModelTest
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);
@@ -2157,7 +2157,7 @@ final class _ComplexNgModelTestView extends ngx.ComponentView<ComplexNgModelTest
     }
     _dr4.ngDoCheckHooks();
     final v15 = ctx.name;
-    if (ngx.bindingUpdated(_b14, v15)) {
+    if (ngx.bindingUpdated(_b14, v15, 'ngModel')) {
       final cv15 = ngx.setActiveConsumer(null);
       try {
         _dr11.recordChange('model', _b14, v15);
@@ -2227,7 +2227,7 @@ final class _SingleFieldNgModelTestView extends ngx.ComponentView<SingleFieldNgM
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.form;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngFormControl')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('form', _b8, v9);
@@ -2238,7 +2238,7 @@ final class _SingleFieldNgModelTestView extends ngx.ComponentView<SingleFieldNgM
       _b8 = v9;
     }
     final v11 = ctx.name;
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ngModel')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('model', _b10, v11);
@@ -2581,7 +2581,7 @@ final class _RemoveControlsTestView extends ngx.ComponentView<RemoveControlsTest
     final ctx = this.ctx;
     _dr6.ngDoCheckHooks();
     final v14 = (ctx.name == 'show');
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'ngIf')) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
         _d12.ngIf = v14;
@@ -2709,7 +2709,7 @@ final class _RemoveControlGroupTestView extends ngx.ComponentView<RemoveControlG
     final ctx = this.ctx;
     _dr6.ngDoCheckHooks();
     final v14 = (ctx.name == 'show');
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'ngIf')) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
         _d12.ngIf = v14;
@@ -2840,7 +2840,7 @@ final class _NgModelComplexTestView extends ngx.ComponentView<NgModelComplexTest
     final ctx = this.ctx;
     _dr4.ngDoCheckHooks();
     final v13 = ctx.name;
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'ngModel')) {
       final cv13 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('model', _b12, v13);
@@ -2908,7 +2908,7 @@ final class _NgModelSingleFieldTestView extends ngx.ComponentView<NgModelSingleF
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.name;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('model', _b8, v9);
@@ -3086,7 +3086,7 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     final ctx = this.ctx;
     _dr4.ngDoCheckHooks();
     final v15 = ngx.twoWayValue(ctx.data['chicken1']);
-    if (ngx.bindingUpdated(_b14, v15)) {
+    if (ngx.bindingUpdated(_b14, v15, 'ngModel')) {
       final cv15 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('model', _b14, v15);
@@ -3100,7 +3100,7 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr11.ngDoCheckHooks();
     _dr13.ngDoCheckHooks();
     final v27 = ngx.twoWayValue(ctx.data['fish1']);
-    if (ngx.bindingUpdated(_b26, v27)) {
+    if (ngx.bindingUpdated(_b26, v27, 'ngModel')) {
       final cv27 = ngx.setActiveConsumer(null);
       try {
         _dr21.recordChange('model', _b26, v27);
@@ -3115,7 +3115,7 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr25.ngDoCheckHooks();
     _dr33.ngDoCheckHooks();
     final v44 = ngx.twoWayValue(ctx.data['chicken2']);
-    if (ngx.bindingUpdated(_b43, v44)) {
+    if (ngx.bindingUpdated(_b43, v44, 'ngModel')) {
       final cv44 = ngx.setActiveConsumer(null);
       try {
         _dr38.recordChange('model', _b43, v44);
@@ -3129,7 +3129,7 @@ final class _TemplateRadioTestView extends ngx.ComponentView<TemplateRadioTest> 
     _dr40.ngDoCheckHooks();
     _dr42.ngDoCheckHooks();
     final v56 = ngx.twoWayValue(ctx.data['fish2']);
-    if (ngx.bindingUpdated(_b55, v56)) {
+    if (ngx.bindingUpdated(_b55, v56, 'ngModel')) {
       final cv56 = ngx.setActiveConsumer(null);
       try {
         _dr50.recordChange('model', _b55, v56);
@@ -3201,7 +3201,7 @@ final class _NgModelInitialViewTestView extends ngx.ComponentView<NgModelInitial
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.form;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngFormControl')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('form', _b8, v9);
@@ -3212,7 +3212,7 @@ final class _NgModelInitialViewTestView extends ngx.ComponentView<NgModelInitial
       _b8 = v9;
     }
     final v11 = ctx.name;
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ngModel')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('model', _b10, v11);
@@ -3280,7 +3280,7 @@ final class _NgModelRevertViewTestView extends ngx.ComponentView<NgModelRevertVi
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.name;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngModel')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('model', _b7, v8);

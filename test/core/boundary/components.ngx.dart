@@ -162,7 +162,7 @@ final class _VcHostView extends ngx.ComponentView<VcHost> {
   late final ngx.Query<ViewContainerRef> _vq0;
   late final Object _r1;
   late final Object _qn4;
-  late final ngx.ViewContainerRef _qv3 = ngx.ViewContainerRef(createElementContainer(_qn4), injector);
+  late final ngx.ViewContainerRef _qv3 = ngx.NodeInjector(injector, _qn4, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   void _qc0(List<Object?> out) {
     out.add(_qv3);
   }
@@ -211,7 +211,7 @@ final class _TemplateVcHostView extends ngx.ComponentView<TemplateVcHost> {
   late final ngx.TemplateRef<Object?> _r2;
   late final Object _r3;
   late final Object _qn8;
-  late final ngx.ViewContainerRef _qv7 = ngx.ViewContainerRef(createElementContainer(_qn8), injector);
+  late final ngx.ViewContainerRef _qv7 = ngx.NodeInjector(injector, _qn8, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   void _qc0(List<Object?> out) {
     out.add(_tpl5);
   }
@@ -999,7 +999,7 @@ final class _VcrBoundaryHostBoundary0 extends ngx.EmbeddedView<_VcrBoundaryHostV
   VcrBoundaryHost get ctx => declaration.ctx;
   late final Object _r0;
   late final Object _qn3;
-  late final ngx.ViewContainerRef _qv2 = ngx.ViewContainerRef(createElementContainer(_qn3), injector);
+  late final ngx.ViewContainerRef _qv2 = ngx.NodeInjector(injector, _qn3, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   void _qc0(List<Object?> out) {
     out.add(_qv2);
   }
@@ -1386,7 +1386,7 @@ final class _HookHostBoundary0 extends ngx.EmbeddedView<_HookHostView> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.triggerError();
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'shouldThrow')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.recordChange('shouldThrow', _b2, v3);

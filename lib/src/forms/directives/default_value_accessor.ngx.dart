@@ -16,7 +16,7 @@ export 'default_value_accessor.dart';
 final class _DefaultValueAccessor$HostBindings extends ngx.HostBindings<DefaultValueAccessor> {
   @override
   void create(DefaultValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'input', ($event) => instance.handleInput($event.target?.value));
     view.listen(hostElement, 'blur', ($event) => instance.onTouched());
     view.listen(hostElement, 'compositionstart', ($event) => instance.compositionStart());

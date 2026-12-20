@@ -178,13 +178,16 @@ class ClientHydration implements HydrationHooks {
 
   @override
   void containerCreated(ViewContainer container) {
-    final segment = _segments[container.anchor];
-    if (segment == null) return;
-    _segments[container.anchor] = null;
-    final views = segment.locateViews(dom, dom.parentNode(container.anchor));
-    if (views.isEmpty) return;
-    _dehydrated[container] = views;
-    containersWithDehydratedViews.add(container);
+    for (final anchor in container.branchAnchors ?? [container.anchor]) {
+      final segment = _segments[anchor];
+      if (segment == null) continue;
+      _segments[anchor] = null;
+      final views = segment.locateViews(dom, dom.parentNode(anchor));
+      if (views.isEmpty) continue;
+      // Only the active branch has a view.
+      _dehydrated[container] = views;
+      containersWithDehydratedViews.add(container);
+    }
   }
 
   @override

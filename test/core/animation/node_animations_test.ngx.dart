@@ -263,7 +263,7 @@ List<ngx.DebugProperty> _EmptyLeave$debugProps() {
 final class _HostFadeLeave$HostBindings extends ngx.HostBindings<HostFadeLeave> {
   @override
   void create(HostFadeLeave instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     ngx.animateLeave(view, hostElement, 'leave');
   }
 }
@@ -285,7 +285,7 @@ List<ngx.DebugProperty> _HostFadeLeave$debugProps() {
 final class _HostEmptyLeave$HostBindings extends ngx.HostBindings<HostEmptyLeave> {
   @override
   void create(HostEmptyLeave instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     ngx.animateLeave(view, hostElement, () => '');
   }
 }
@@ -540,7 +540,7 @@ final class _LoopFor0 extends ngx.ForView<_LoopView, Object?> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = 'item-${ngx.str(v$item)}';
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'id')) {
       r.setProperty(_e1, 'id', v3);
       _b2 = v3;
     }

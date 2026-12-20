@@ -33,6 +33,9 @@ class _Scope implements ExpressionScope {
   }
 
   @override
+  String constantLiteral(String code) => angularDart ? 'const $code' : pureFunction(const [], (_) => code);
+
+  @override
   void error(String message, e.AST ast) => errors.add(message);
 
   /// AngularDart dialect (`$pipe` calls, exports).
@@ -92,15 +95,18 @@ void main() {
     });
     test('literals', () {
       expect(binding("'it\\'s \$5'"), r"'it\'s \$5'");
-      expect(binding('[1, 2.5, null, true]'), 'const [1, 2.5, null, true]');
-      expect(binding('[1, [2]]'), 'const [1, [2]]');
-      expect(binding('{}'), 'const <String, Object?>{}');
+      // Created once per view: not shared between views, nor unmodifiable.
+      final constants = _Scope();
+      expect(binding('[1, 2.5, null, true]', constants), '_pf0()');
+      expect(binding('[1, [2]]', constants), '_pf1()');
+      expect(binding('{}', constants), '_pf2()');
+      expect(constants.pure, ['() => [1, 2.5, null, true]', '() => [1, [2]]', '() => <String, Object?>{}']);
       final s = _Scope();
       expect(binding("{a: 1, 'b-c': x}", s), '_pf0(ctx.x)');
       expect(s.pure, ["(a0) => {'a': 1, 'b-c': a0}"]);
       final s2 = _Scope();
       expect(binding('[a, [1], b]', s2), '_pf0(ctx.a, ctx.b)');
-      expect(s2.pure, ['(a0, a1) => [a0, const [1], a1]']);
+      expect(s2.pure, ['(a0, a1) => [a0, [1], a1]']);
       // Actions create fresh literals.
       expect(action('save([a])'), ['ctx.save([ctx.a]);']);
     });

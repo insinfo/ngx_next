@@ -27,7 +27,7 @@ export 'ng_form.dart';
 final class _NgForm$HostBindings extends ngx.HostBindings<NgForm> {
   @override
   void create(NgForm instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'submit', ($event) => instance.onSubmit($event));
     view.listen(hostElement, 'reset', ($event) => instance.onReset());
   }

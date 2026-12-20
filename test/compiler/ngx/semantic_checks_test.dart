@@ -71,6 +71,18 @@ void main() {
         options: options);
   }
 
+  test('a directive cannot extend a component, unless it is abstract', () {
+    expect(
+        errors('''
+@Component(selector: 'a-comp', template: '') class A {}
+class Bare extends A {}
+@Directive(selector: '[dir]') class Dir extends Bare {}
+@Directive() abstract class Abstract extends A {}
+@Component(selector: 'b-comp', template: '') class B extends Abstract {}
+''', messages: true),
+        ['NG0903: Directives cannot inherit Components. Directive Dir is attempting to extend component A']);
+  });
+
   group('template', () {
     const cases = <String, List<String>>{
       // Writes to locals.

@@ -122,7 +122,7 @@ final class _InsertingView extends ngx.ComponentView<Inserting> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = _r1;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'tpl')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _d6.tpl = v8;
@@ -192,19 +192,19 @@ final class _ContainersView extends ngx.ComponentView<Containers> {
   late final ngx.TemplateRef<Object?> _tpl12;
   late final ngx.TemplateRef<Object?> _r6;
   late final Object _qn14;
-  late final ngx.ViewContainerRef _qv13 = ngx.ViewContainerRef(createElementContainer(_qn14), injector);
+  late final ngx.ViewContainerRef _qv13 = ngx.NodeInjector(injector, _qn14, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   late final ngx.TemplateRef<Object?> _tpl16;
   late final ngx.TemplateRef<Object?> _r7;
   late final Object _qn18;
-  late final ngx.ViewContainerRef _qv17 = ngx.ViewContainerRef(createElementContainer(_qn18), injector);
+  late final ngx.ViewContainerRef _qv17 = ngx.NodeInjector(injector, _qn18, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   late final ngx.TemplateRef<Object?> _tpl21;
   late final ngx.TemplateRef<Object?> _r8;
   late final Object _qn23;
-  late final ngx.ViewContainerRef _qv22 = ngx.ViewContainerRef(createElementContainer(_qn23), injector);
+  late final ngx.ViewContainerRef _qv22 = ngx.NodeInjector(injector, _qn23, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   late final ngx.TemplateRef<Object?> _tpl25;
   late final ngx.TemplateRef<Object?> _r9;
   late final Object _qn27;
-  late final ngx.ViewContainerRef _qv26 = ngx.ViewContainerRef(createElementContainer(_qn27), injector);
+  late final ngx.ViewContainerRef _qv26 = ngx.NodeInjector(injector, _qn27, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   void _qc0(List<Object?> out) {
     out.add(_tpl12);
   }
@@ -921,7 +921,7 @@ final class _DestroyCasesTemplate2 extends ngx.TemplateView<_DestroyCasesView, O
     final r = renderer;
     final ctx = this.ctx;
     final v7 = declaration._r1;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngTemplateOutlet')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('ngTemplateOutlet', _b6, v7);
@@ -967,7 +967,7 @@ final class _DestroyCasesTemplate3 extends ngx.TemplateView<_DestroyCasesView, O
     final r = renderer;
     final ctx = this.ctx;
     final v6 = declaration._r1;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngTemplateOutlet')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('ngTemplateOutlet', _b5, v6);
@@ -1019,7 +1019,7 @@ final class _DestroyCasesTemplate4 extends ngx.TemplateView<_DestroyCasesView, O
     final r = renderer;
     final ctx = this.ctx;
     final v8 = declaration._r1;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngTemplateOutlet')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('ngTemplateOutlet', _b7, v8);
@@ -1084,7 +1084,7 @@ final class _DestroyCasesTemplate6 extends ngx.TemplateView<_DestroyCasesView, O
     final r = renderer;
     final ctx = this.ctx;
     final v8 = declaration._r1;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngTemplateOutlet')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('ngTemplateOutlet', _b7, v8);
@@ -1136,7 +1136,7 @@ final class _DestroyCasesTemplate7 extends ngx.TemplateView<_DestroyCasesView, O
     final r = renderer;
     final ctx = this.ctx;
     final v8 = declaration._r1;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngTemplateOutlet')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('ngTemplateOutlet', _b7, v8);
@@ -1186,7 +1186,7 @@ final class _DestroyCasesTemplate8 extends ngx.TemplateView<_DestroyCasesView, O
     final r = renderer;
     final ctx = this.ctx;
     final v7 = declaration._r1;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngTemplateOutlet')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('ngTemplateOutlet', _b6, v7);
@@ -1264,7 +1264,7 @@ final class _DependantView extends ngx.ComponentView<Dependant> {
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.visible;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngIf')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _d7.ngIf = v9;
@@ -1304,7 +1304,7 @@ final class _DependantTemplate0 extends ngx.TemplateView<_DependantView, Object?
     final r = renderer;
     final ctx = this.ctx;
     final v5 = declaration._r0;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'template')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.template = v5;
@@ -1343,7 +1343,7 @@ final class _DependantTemplate1 extends ngx.TemplateView<_DependantView, Object?
     final r = renderer;
     final ctx = this.ctx;
     final v5 = declaration._r1;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'template')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.template = v5;
@@ -1447,7 +1447,7 @@ final class _LoopView extends ngx.ComponentView<Loop> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.items;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngForOf')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _d5.ngForOf = v8;
@@ -1457,7 +1457,7 @@ final class _LoopView extends ngx.ComponentView<Loop> {
       _b7 = v8;
     }
     final v10 = ctx.tpl;
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'ngForTemplate')) {
       final cv10 = ngx.setActiveConsumer(null);
       try {
         _d5.ngForTemplate = v10;
@@ -1546,7 +1546,7 @@ final class _NestedLoopsView extends ngx.ComponentView<NestedLoops> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = _r0;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'tpl')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _cmp4.instance.tpl = v6;
@@ -1557,7 +1557,7 @@ final class _NestedLoopsView extends ngx.ComponentView<NestedLoops> {
       _b5 = v6;
     }
     final v8 = ctx.rows;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'rows')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _cmp4.instance.rows = v8;
@@ -1601,7 +1601,7 @@ final class _NestedLoopsTemplate0 extends ngx.TemplateView<_NestedLoopsView, Obj
     final r = renderer;
     final ctx = this.ctx;
     final v6 = _r0;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'tpl')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _cmp4.instance.tpl = v6;
@@ -1612,7 +1612,7 @@ final class _NestedLoopsTemplate0 extends ngx.TemplateView<_NestedLoopsView, Obj
       _b5 = v6;
     }
     final v8 = v$row.data;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'rows')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _cmp4.instance.rows = v8;
@@ -1789,7 +1789,7 @@ final class _ContainerRootsView extends ngx.ComponentView<ContainerRoots> {
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.items;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngForOf')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _d6.ngForOf = v9;
@@ -1800,7 +1800,7 @@ final class _ContainerRootsView extends ngx.ComponentView<ContainerRoots> {
     }
     _dr7.ngDoCheckHooks();
     final v20 = ctx.items;
-    if (ngx.bindingUpdated(_b19, v20)) {
+    if (ngx.bindingUpdated(_b19, v20, 'ngForOf')) {
       final cv20 = ngx.setActiveConsumer(null);
       try {
         _d17.ngForOf = v20;
@@ -1811,7 +1811,7 @@ final class _ContainerRootsView extends ngx.ComponentView<ContainerRoots> {
     }
     _dr18.ngDoCheckHooks();
     final v30 = ctx.items;
-    if (ngx.bindingUpdated(_b29, v30)) {
+    if (ngx.bindingUpdated(_b29, v30, 'ngForOf')) {
       final cv30 = ngx.setActiveConsumer(null);
       try {
         _d27.ngForOf = v30;
@@ -1822,7 +1822,7 @@ final class _ContainerRootsView extends ngx.ComponentView<ContainerRoots> {
     }
     _dr28.ngDoCheckHooks();
     final v41 = ctx.items;
-    if (ngx.bindingUpdated(_b40, v41)) {
+    if (ngx.bindingUpdated(_b40, v41, 'ngForOf')) {
       final cv41 = ngx.setActiveConsumer(null);
       try {
         _d38.ngForOf = v41;
@@ -1833,7 +1833,7 @@ final class _ContainerRootsView extends ngx.ComponentView<ContainerRoots> {
     }
     _dr39.ngDoCheckHooks();
     final v51 = ctx.items;
-    if (ngx.bindingUpdated(_b50, v51)) {
+    if (ngx.bindingUpdated(_b50, v51, 'ngForOf')) {
       final cv51 = ngx.setActiveConsumer(null);
       try {
         _d48.ngForOf = v51;
@@ -2087,7 +2087,7 @@ final class _ChildViewView extends ngx.ComponentView<ChildView> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.show;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngIf')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d5.ngIf = v7;
@@ -2260,7 +2260,7 @@ final class _ProjectingView extends ngx.ComponentView<Projecting> {
     final r = renderer;
     final ctx = this.ctx;
     final v11 = _r1;
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'tpl')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _d9.tpl = v11;
@@ -2270,7 +2270,7 @@ final class _ProjectingView extends ngx.ComponentView<Projecting> {
       _b10 = v11;
     }
     final v19 = _r1;
-    if (ngx.bindingUpdated(_b18, v19)) {
+    if (ngx.bindingUpdated(_b18, v19, 'tpl')) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
         _d17.tpl = v19;
@@ -2280,7 +2280,7 @@ final class _ProjectingView extends ngx.ComponentView<Projecting> {
       _b18 = v19;
     }
     final v28 = _r1;
-    if (ngx.bindingUpdated(_b27, v28)) {
+    if (ngx.bindingUpdated(_b27, v28, 'tpl')) {
       final cv28 = ngx.setActiveConsumer(null);
       try {
         _d26.tpl = v28;
@@ -2290,7 +2290,7 @@ final class _ProjectingView extends ngx.ComponentView<Projecting> {
       _b27 = v28;
     }
     final v37 = _r1;
-    if (ngx.bindingUpdated(_b36, v37)) {
+    if (ngx.bindingUpdated(_b36, v37, 'tpl')) {
       final cv37 = ngx.setActiveConsumer(null);
       try {
         _d35.tpl = v37;
@@ -2381,7 +2381,7 @@ final class _RootProjectionView extends ngx.ComponentView<RootProjection> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.show;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngIf')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d5.ngIf = v7;
@@ -2462,7 +2462,7 @@ final class _EmptyReprojectionView extends ngx.ComponentView<EmptyReprojection> 
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.show;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'show')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.show = v3;

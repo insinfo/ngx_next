@@ -19,7 +19,7 @@ export 'form_root.dart';
 final class _FormRoot$HostBindings extends ngx.HostBindings<FormRoot> {
   @override
   void create(FormRoot instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.setAttribute(hostElement, 'novalidate', '');
     view.listen(hostElement, 'submit', ($event) => instance.onSubmit($event));
   }

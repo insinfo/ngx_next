@@ -20,34 +20,34 @@ final class _NgControlStatus$HostBindings extends ngx.HostBindings<NgControlStat
   Object? _b10 = ngx.unset;
   @override
   void update(NgControlStatus instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.ngClassUntouched;
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'ng-untouched')) {
       if (v1) { r.addClass(hostElement, 'ng-untouched'); } else { r.removeClass(hostElement, 'ng-untouched'); }
       _b0 = v1;
     }
     final v3 = instance.ngClassTouched;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'ng-touched')) {
       if (v3) { r.addClass(hostElement, 'ng-touched'); } else { r.removeClass(hostElement, 'ng-touched'); }
       _b2 = v3;
     }
     final v5 = instance.ngClassPristine;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'ng-pristine')) {
       if (v5) { r.addClass(hostElement, 'ng-pristine'); } else { r.removeClass(hostElement, 'ng-pristine'); }
       _b4 = v5;
     }
     final v7 = instance.ngClassDirty;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ng-dirty')) {
       if (v7) { r.addClass(hostElement, 'ng-dirty'); } else { r.removeClass(hostElement, 'ng-dirty'); }
       _b6 = v7;
     }
     final v9 = instance.ngClassValid;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ng-valid')) {
       if (v9) { r.addClass(hostElement, 'ng-valid'); } else { r.removeClass(hostElement, 'ng-valid'); }
       _b8 = v9;
     }
     final v11 = instance.ngClassInvalid;
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ng-invalid')) {
       if (v11) { r.addClass(hostElement, 'ng-invalid'); } else { r.removeClass(hostElement, 'ng-invalid'); }
       _b10 = v11;
     }

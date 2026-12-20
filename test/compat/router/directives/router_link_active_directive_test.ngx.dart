@@ -66,7 +66,7 @@ final class _TestRouterLinkActiveView extends ngx.ComponentView<TestRouterLinkAc
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.link;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'routerLink')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d2.routerLink = v7;

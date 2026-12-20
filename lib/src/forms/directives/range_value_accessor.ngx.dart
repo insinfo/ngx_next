@@ -18,7 +18,7 @@ export 'range_value_accessor.dart';
 final class _RangeValueAccessor$HostBindings extends ngx.HostBindings<RangeValueAccessor> {
   @override
   void create(RangeValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'change', ($event) => instance.onChange($event.target?.value));
     view.listen(hostElement, 'input', ($event) => instance.onChange($event.target?.value));
     view.listen(hostElement, 'blur', ($event) => instance.onTouched());

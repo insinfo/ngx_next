@@ -132,7 +132,7 @@ final class _LazyTemplateView extends ngx.ComponentView<LazyTemplate> {
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.open;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngIf')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _d7.ngIf = v9;
@@ -283,7 +283,7 @@ final class _LazyUserView extends ngx.ComponentView<LazyUser> {
     final r = renderer;
     final ctx = this.ctx;
     final v14 = ctx.show;
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'ngIf')) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
         _d12.ngIf = v14;
@@ -301,7 +301,7 @@ final class _LazyUserView extends ngx.ComponentView<LazyUser> {
     }
     _c16.branch(b18);
     final v30 = ctx.show;
-    if (ngx.bindingUpdated(_b29, v30)) {
+    if (ngx.bindingUpdated(_b29, v30, 'ngIf')) {
       final cv30 = ngx.setActiveConsumer(null);
       try {
         _d28.ngIf = v30;

@@ -20,9 +20,9 @@ final class _MaxValidator$HostBindings extends ngx.HostBindings<MaxValidator> {
   Object? _b0 = ngx.unset;
   @override
   void update(MaxValidator instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ((instance.validatorEnabled == true) ? instance.max : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.max')) {
       ngx.setAttributeValue(r, hostElement, 'max', v1);
       _b0 = v1;
     }
@@ -60,9 +60,9 @@ final class _MinValidator$HostBindings extends ngx.HostBindings<MinValidator> {
   Object? _b0 = ngx.unset;
   @override
   void update(MinValidator instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ((instance.validatorEnabled == true) ? instance.min : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.min')) {
       ngx.setAttributeValue(r, hostElement, 'min', v1);
       _b0 = v1;
     }
@@ -100,9 +100,9 @@ final class _RequiredValidator$HostBindings extends ngx.HostBindings<RequiredVal
   Object? _b0 = ngx.unset;
   @override
   void update(RequiredValidator instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ((instance.validatorEnabled == true) ? '' : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.required')) {
       ngx.setAttributeValue(r, hostElement, 'required', v1);
       _b0 = v1;
     }
@@ -140,9 +140,9 @@ final class _CheckboxRequiredValidator$HostBindings extends ngx.HostBindings<Che
   Object? _b0 = ngx.unset;
   @override
   void update(CheckboxRequiredValidator instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ((instance.validatorEnabled == true) ? '' : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.required')) {
       ngx.setAttributeValue(r, hostElement, 'required', v1);
       _b0 = v1;
     }
@@ -206,9 +206,9 @@ final class _MinLengthValidator$HostBindings extends ngx.HostBindings<MinLengthV
   Object? _b0 = ngx.unset;
   @override
   void update(MinLengthValidator instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ((instance.validatorEnabled == true) ? instance.minlength : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.minlength')) {
       ngx.setAttributeValue(r, hostElement, 'minlength', v1);
       _b0 = v1;
     }
@@ -246,9 +246,9 @@ final class _MaxLengthValidator$HostBindings extends ngx.HostBindings<MaxLengthV
   Object? _b0 = ngx.unset;
   @override
   void update(MaxLengthValidator instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ((instance.validatorEnabled == true) ? instance.maxlength : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.maxlength')) {
       ngx.setAttributeValue(r, hostElement, 'maxlength', v1);
       _b0 = v1;
     }
@@ -286,9 +286,9 @@ final class _PatternValidator$HostBindings extends ngx.HostBindings<PatternValid
   Object? _b0 = ngx.unset;
   @override
   void update(PatternValidator instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ((instance.validatorEnabled == true) ? instance.patternAttribute : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.pattern')) {
       ngx.setAttributeValue(r, hostElement, 'pattern', v1);
       _b0 = v1;
     }

@@ -47,7 +47,7 @@ final class _HarnessRootView extends ngx.ComponentView<HarnessRoot> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.routerOutletData();
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'routerOutletData')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('routerOutletData', _b5, v6);

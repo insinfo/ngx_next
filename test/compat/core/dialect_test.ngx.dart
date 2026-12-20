@@ -246,7 +246,7 @@ List<ngx.DebugProperty> _ExprComp$debugProps() {
 final class _FlagDir$HostBindings extends ngx.HostBindings<FlagDir> {
   @override
   void create(FlagDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'click', ($event) => instance.onClick(($event.native as dynamic)));
   }
 }
@@ -969,7 +969,7 @@ final class _Marked$HostBindings extends ngx.HostBindings<Marked> {
   Object? _b0 = ngx.unset;
   @override
   void update(Marked instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = instance.marked;
     if (ngxc.bindingUpdated(_b0, v1)) {
       if (v1) { r.addClass(hostElement, 'marked'); } else { r.removeClass(hostElement, 'marked'); }

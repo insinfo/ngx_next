@@ -93,7 +93,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final ctx = this.ctx;
     _dr4.ngDoCheckHooks();
     final v13 = ctx.values;
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'ngForOf')) {
       final cv13 = ngx.setActiveConsumer(null);
       try {
         _d10.ngForOf = v13;
@@ -145,7 +145,7 @@ final class _AppComponentTemplate0 extends ngx.TemplateView<_AppComponentView, O
     final r = renderer;
     final ctx = this.ctx;
     final v8 = _ngx13.NgForOf.ngTemplateContextGuard(declaration._d10, context).$implicit;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngModel')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('model', _b7, v8);
@@ -156,7 +156,7 @@ final class _AppComponentTemplate0 extends ngx.TemplateView<_AppComponentView, O
       _b7 = v8;
     }
     final v10 = 'input-${ngx.str(_ngx13.NgForOf.ngTemplateContextGuard(declaration._d10, context).index)}';
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'ngControl')) {
       final cv10 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('name', _b9, v10);
@@ -167,7 +167,7 @@ final class _AppComponentTemplate0 extends ngx.TemplateView<_AppComponentView, O
       _b9 = v10;
     }
     final v13 = 'Input #${ngx.str(_ngx13.NgForOf.ngTemplateContextGuard(declaration._d10, context).index)}:${ngx.str(_ngx13.NgForOf.ngTemplateContextGuard(declaration._d10, context).$implicit)}';
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'title')) {
       r.setProperty(_e11, 'title', v13);
       _b12 = v13;
     }

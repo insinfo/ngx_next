@@ -1261,10 +1261,11 @@ List<ngx.DebugProperty> _NestedFor$debugProps() {
 final class _ChildView extends ngx.ComponentView<Child> {
   _ChildView(super.ref);
 
-  late final _forcast1 = ngx.caster(() => const [1]);
-  late final ngx.RepeaterContainer<Object?> _c2;
+  final _pf2 = ngx.PureSlot();
+  late final _forcast1 = ngx.caster(() => ngx.pureFunction0(_pf2, () => [1]));
+  late final ngx.RepeaterContainer<Object?> _c3;
   @pragma('dart2js:as:trust')
-  static ngx.ForView<ngx.View, Object?> _for3(ngx.View host, Object? item, int i, int n) => _ChildFor0(host as _ChildView, item, i, n);
+  static ngx.ForView<ngx.View, Object?> _for4(ngx.View host, Object? item, int i, int n) => _ChildFor0(host as _ChildView, item, i, n);
 
   @override
   void createView() {
@@ -1272,14 +1273,14 @@ final class _ChildView extends ngx.ComponentView<Child> {
     final nr = nodeRenderer;
     final host = hostElement;
     final a0 = appendAnchor(nr, host);
-    addContainer(_c2 = ngx.RepeaterContainer<Object?>(this, a0, ngx.trackByItem, _for3));
+    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a0, ngx.trackByItem, _for4));
   }
 
   @override
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    _c2.update(const [1]);
+    _c3.update(ngx.pureFunction0(_pf2, () => [1]));
   }
 }
 
@@ -1322,15 +1323,17 @@ List<ngx.DebugProperty> _Child$debugProps() {
 final class _WithChildView extends ngx.ComponentView<WithChild> {
   _WithChildView(super.ref);
 
-  late final _forcast1 = ngx.caster(() => const [1, 2]);
-  late final ngx.RepeaterContainer<Object?> _c2;
-  late final ngx.ComponentRef<Child> _cmp5;
-  late final _forcast7 = ngx.caster(() => const [1, 2, 3]);
-  late final ngx.RepeaterContainer<Object?> _c8;
+  final _pf2 = ngx.PureSlot();
+  late final _forcast1 = ngx.caster(() => ngx.pureFunction0(_pf2, () => [1, 2]));
+  late final ngx.RepeaterContainer<Object?> _c3;
+  late final ngx.ComponentRef<Child> _cmp6;
+  final _pf9 = ngx.PureSlot();
+  late final _forcast8 = ngx.caster(() => ngx.pureFunction0(_pf9, () => [1, 2, 3]));
+  late final ngx.RepeaterContainer<Object?> _c10;
   @pragma('dart2js:as:trust')
-  static ngx.ForView<ngx.View, Object?> _for3(ngx.View host, Object? item, int i, int n) => _WithChildFor0(host as _WithChildView, item, i, n);
+  static ngx.ForView<ngx.View, Object?> _for4(ngx.View host, Object? item, int i, int n) => _WithChildFor0(host as _WithChildView, item, i, n);
   @pragma('dart2js:as:trust')
-  static ngx.ForView<ngx.View, Object?> _for9(ngx.View host, Object? item, int i, int n) => _WithChildFor1(host as _WithChildView, item, i, n);
+  static ngx.ForView<ngx.View, Object?> _for11(ngx.View host, Object? item, int i, int n) => _WithChildFor1(host as _WithChildView, item, i, n);
 
   @override
   void createView() {
@@ -1338,20 +1341,20 @@ final class _WithChildView extends ngx.ComponentView<WithChild> {
     final nr = nodeRenderer;
     final host = hostElement;
     final a0 = appendAnchor(nr, host);
-    addContainer(_c2 = ngx.RepeaterContainer<Object?>(this, a0, ngx.trackByItem, _for3));
-    final e4 = appendElement(nr, host, 'cf-child');
-    _cmp5 = createChildComponent(ChildNgDef, e4, injector);
-    _cmp5.renderView();
-    final a6 = appendAnchor(nr, host);
-    addContainer(_c8 = ngx.RepeaterContainer<Object?>(this, a6, ngx.trackByItem, _for9));
+    addContainer(_c3 = ngx.RepeaterContainer<Object?>(this, a0, ngx.trackByItem, _for4));
+    final e5 = appendElement(nr, host, 'cf-child');
+    _cmp6 = createChildComponent(ChildNgDef, e5, injector);
+    _cmp6.renderView();
+    final a7 = appendAnchor(nr, host);
+    addContainer(_c10 = ngx.RepeaterContainer<Object?>(this, a7, ngx.trackByItem, _for11));
   }
 
   @override
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    _c2.update(const [1, 2]);
-    _c8.update(const [1, 2, 3]);
+    _c3.update(ngx.pureFunction0(_pf2, () => [1, 2]));
+    _c10.update(ngx.pureFunction0(_pf9, () => [1, 2, 3]));
   }
 }
 
@@ -1378,10 +1381,10 @@ final class _WithChildFor1 extends ngx.ForView<_WithChildView, Object?> {
   _WithChildFor1(super.declaration, super.$implicit, super.index, super.count);
 
   WithChild get ctx => declaration.ctx;
-  late var v$item = declaration._forcast7($implicit);
+  late var v$item = declaration._forcast8($implicit);
   @override
   void implicitChanged() {
-    v$item = declaration._forcast7($implicit);
+    v$item = declaration._forcast8($implicit);
   }
 
   @override

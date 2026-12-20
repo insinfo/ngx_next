@@ -39,12 +39,13 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
   late final _ngx1.RouterLinkActive _d14;
   late final ngx.DirectiveRef<_ngx1.RouterLinkActive> _dr15;
   Object? _b16 = ngx.unset;
-  Object? _b18 = ngx.unset;
-  late final ngx.Query<Object?> _cq20;
-  late final ngx.NodeInjector _i23;
-  late final _ngx2.RouterOutlet _d24;
-  late final ngx.DirectiveRef<_ngx2.RouterOutlet> _dr25;
-  Object? _b26 = ngx.unset;
+  final _pf18 = ngx.PureSlot();
+  Object? _b19 = ngx.unset;
+  late final ngx.Query<Object?> _cq21;
+  late final ngx.NodeInjector _i24;
+  late final _ngx2.RouterOutlet _d25;
+  late final ngx.DirectiveRef<_ngx2.RouterOutlet> _dr26;
+  Object? _b27 = ngx.unset;
   void _qc0(List<Object?> out) {
   }
   void _qc1(List<Object?> out) {
@@ -52,7 +53,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
   @override
   void refreshContentQueries() {
     _ngx1.RouterLinkActiveNgDef.refreshContentQuery!(0, _d5, _cq9);
-    _ngx1.RouterLinkActiveNgDef.refreshContentQuery!(0, _d14, _cq20);
+    _ngx1.RouterLinkActiveNgDef.refreshContentQuery!(0, _d14, _cq21);
   }
 
   @override
@@ -81,14 +82,14 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     _dr13 = addDirectiveRef(_d12, e10, _ngx0.RouterLinkNgDef);
     _d14 = _i11.directive<_ngx1.RouterLinkActive>(_ngx1.RouterLinkActive);
     _dr15 = addDirectiveRef(_d14, e10, _ngx1.RouterLinkActiveNgDef);
-    _cq20 = _ngx1.RouterLinkActiveNgDef.createContentQuery!(0, _d14, _qc1, this);
-    addCleanup(_cq20.destroy);
+    _cq21 = _ngx1.RouterLinkActiveNgDef.createContentQuery!(0, _d14, _qc1, this);
+    addCleanup(_cq21.destroy);
     appendText(nr, e10, 'Processo');
-    final e21 = appendElement(nr, host, 'main');
-    final e22 = appendElement(nr, e21, 'router-outlet');
-    _i23 = ngx.NodeInjector(injector, e22, renderer: r, view: this);
-    _d24 = _i23.createDirective(_ngx2.RouterOutlet, _ngx2.RouterOutletNgDef);
-    _dr25 = addDirectiveRef(_d24, e22, _ngx2.RouterOutletNgDef);
+    final e22 = appendElement(nr, host, 'main');
+    final e23 = appendElement(nr, e22, 'router-outlet');
+    _i24 = ngx.NodeInjector(injector, e23, renderer: r, view: this);
+    _d25 = _i24.createDirective(_ngx2.RouterOutlet, _ngx2.RouterOutletNgDef);
+    _dr26 = addDirectiveRef(_d25, e23, _ngx2.RouterOutletNgDef);
   }
 
   @override
@@ -96,7 +97,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.homeUrl;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'routerLink')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _d3.routerLink = v8;
@@ -106,7 +107,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
       _b7 = v8;
     }
     final v17 = ctx.processoUrl;
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngx.bindingUpdated(_b16, v17, 'routerLink')) {
       final cv17 = ngx.setActiveConsumer(null);
       try {
         _d12.routerLink = v17;
@@ -115,27 +116,27 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
       }
       _b16 = v17;
     }
-    final v19 = const ['active', 'current'];
-    if (ngx.bindingUpdated(_b18, v19)) {
-      final cv19 = ngx.setActiveConsumer(null);
+    final v20 = ngx.pureFunction0(_pf18, () => ['active', 'current']);
+    if (ngx.bindingUpdated(_b19, v20, 'routerLinkActive')) {
+      final cv20 = ngx.setActiveConsumer(null);
       try {
-        _d14.routerLinkActive = v19;
+        _d14.routerLinkActive = v20;
       } finally {
-        ngx.setActiveConsumer(cv19);
+        ngx.setActiveConsumer(cv20);
       }
-      _b18 = v19;
+      _b19 = v20;
     }
-    final v27 = ctx.routes;
-    if (ngx.bindingUpdated(_b26, v27)) {
-      final cv27 = ngx.setActiveConsumer(null);
+    final v28 = ctx.routes;
+    if (ngx.bindingUpdated(_b27, v28, 'routes')) {
+      final cv28 = ngx.setActiveConsumer(null);
       try {
-        _d24.routes = v27;
+        _d25.routes = v28;
       } finally {
-        ngx.setActiveConsumer(cv27);
+        ngx.setActiveConsumer(cv28);
       }
-      _b26 = v27;
+      _b27 = v28;
     }
-    _dr25.ngDoCheckHooks();
+    _dr26.ngDoCheckHooks();
   }
 }
 
@@ -219,7 +220,7 @@ final class _ShellPageView extends ngx.ComponentView<ShellPage> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.routes;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'routes')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _d3.routes = v6;

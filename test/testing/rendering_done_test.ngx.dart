@@ -36,7 +36,7 @@ final class _FadingView extends ngx.ComponentView<Fading> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.state();
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, '@fade')) {
       r.setProperty(_e1, '@fade', v3);
       _b2 = v3;
     }

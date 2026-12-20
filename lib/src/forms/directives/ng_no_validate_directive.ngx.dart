@@ -13,7 +13,7 @@ export 'ng_no_validate_directive.dart';
 final class _NgNoValidate$HostBindings extends ngx.HostBindings<NgNoValidate> {
   @override
   void create(NgNoValidate instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     r.setAttribute(hostElement, 'novalidate', '');
   }
 }

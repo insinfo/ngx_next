@@ -39,49 +39,49 @@ final class _NgOptimizedImage$HostBindings extends ngx.HostBindings<NgOptimizedI
   Object? _b16 = ngx.unset;
   @override
   void update(NgOptimizedImage instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = (instance.fill ? 'absolute' : null);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'position')) {
       ngx.applyStyleProp(r, hostElement, 'position', v1);
       _b0 = v1;
     }
     final v3 = (instance.fill ? '100%' : null);
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'width')) {
       ngx.applyStyleProp(r, hostElement, 'width', v3);
       _b2 = v3;
     }
     final v5 = (instance.fill ? '100%' : null);
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'height')) {
       ngx.applyStyleProp(r, hostElement, 'height', v5);
       _b4 = v5;
     }
     final v7 = (instance.fill ? '0' : null);
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'inset')) {
       ngx.applyStyleProp(r, hostElement, 'inset', v7);
       _b6 = v7;
     }
     final v9 = (instance.hasPlaceholder ? 'cover' : null);
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'background-size')) {
       ngx.applyStyleProp(r, hostElement, 'background-size', v9);
       _b8 = v9;
     }
     final v11 = (instance.hasPlaceholder ? '50% 50%' : null);
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'background-position')) {
       ngx.applyStyleProp(r, hostElement, 'background-position', v11);
       _b10 = v11;
     }
     final v13 = (instance.hasPlaceholder ? 'no-repeat' : null);
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'background-repeat')) {
       ngx.applyStyleProp(r, hostElement, 'background-repeat', v13);
       _b12 = v13;
     }
     final v15 = (instance.hasPlaceholder ? instance.placeholderImage : null);
-    if (ngx.bindingUpdated(_b14, v15)) {
+    if (ngx.bindingUpdated(_b14, v15, 'background-image')) {
       ngx.applyStyleProp(r, hostElement, 'background-image', v15);
       _b14 = v15;
     }
     final v17 = ((instance.hasPlaceholder && instance.blursPlaceholder) ? 'blur(15px)' : null);
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngx.bindingUpdated(_b16, v17, 'filter')) {
       ngx.applyStyleProp(r, hostElement, 'filter', v17);
       _b16 = v17;
     }

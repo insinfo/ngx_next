@@ -16,7 +16,7 @@ export 'number_value_accessor.dart';
 final class _NumberValueAccessor$HostBindings extends ngx.HostBindings<NumberValueAccessor> {
   @override
   void create(NumberValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'input', ($event) => instance.onChange($event.target?.value));
     view.listen(hostElement, 'blur', ($event) => instance.onTouched());
   }

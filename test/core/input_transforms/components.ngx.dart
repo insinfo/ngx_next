@@ -137,7 +137,7 @@ final class _AppCmpView extends ngx.ComponentView<AppCmp> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.text();
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'upper')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         final v9 = _ngx0.UpperDirNgTransform$value(v8);
@@ -149,7 +149,7 @@ final class _AppCmpView extends ngx.ComponentView<AppCmp> {
       _b7 = v8;
     }
     final v11 = ctx.size();
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'size')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         final v12 = _ngx0.UpperDirNgTransform$size(v11);
@@ -162,7 +162,7 @@ final class _AppCmpView extends ngx.ComponentView<AppCmp> {
     }
     _dr6.ngDoCheckHooks();
     final v18 = ctx.text();
-    if (ngx.bindingUpdated(_b17, v18)) {
+    if (ngx.bindingUpdated(_b17, v18, 'name')) {
       final cv18 = ngx.setActiveConsumer(null);
       try {
         final v19 = _ngx0.HostUpperNgTransform$name(v18);

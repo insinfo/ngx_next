@@ -30,7 +30,7 @@ final class _EventsCmpView extends ngx.ComponentView<EventsCmp> {
 final class _EventsCmp$HostBindings extends ngx.HostBindings<EventsCmp> {
   @override
   void create(EventsCmp instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen('window', 'resize.once', ($event) => instance.resized());
   }
 }

@@ -26,14 +26,14 @@ final class _RouterLink$HostBindings extends ngx.HostBindings<RouterLink> {
   Object? _b0 = ngx.unset;
   @override
   void create(RouterLink instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'click', ($event) => instance.onClick($event));
   }
   @override
   void update(RouterLink instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ngx.sanitizeUrlOrResourceUrl(instance.visibleHref, view.sanitization, ngx.dynamicHostTagName, 'href', element: hostElement);
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'attr.href')) {
       ngx.setAttributeValue(r, hostElement, 'href', v1);
       _b0 = v1;
     }

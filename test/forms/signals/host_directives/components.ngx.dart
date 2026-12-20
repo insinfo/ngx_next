@@ -300,13 +300,13 @@ final class _FormsAppView extends ngx.ComponentView<FormsApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v10 = ctx.f;
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'formField')) {
       _d7.field.applyValueUntracked(v10);
       _b9 = v10;
     }
     if (ngx.controlUpdatesEnabled) _d7.ngControlUpdate(_ch8);
     final v20 = ctx.f;
-    if (ngx.bindingUpdated(_b19, v20)) {
+    if (ngx.bindingUpdated(_b19, v20, 'formField')) {
       _d17.field.applyValueUntracked(v20);
       _b19 = v20;
     }
@@ -370,7 +370,7 @@ final class _ComposedAppView extends ngx.ComponentView<ComposedApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.f;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'formField')) {
       _d5.field.applyValueUntracked(v8);
       _b7 = v8;
     }

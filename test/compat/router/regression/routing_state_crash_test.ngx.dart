@@ -113,12 +113,12 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.currentUrl;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'value')) {
       r.setProperty(_e4, 'value', v6);
       _b5 = v6;
     }
     final v26 = ctx.routes;
-    if (ngx.bindingUpdated(_b25, v26)) {
+    if (ngx.bindingUpdated(_b25, v26, 'routes')) {
       final cv26 = ngx.setActiveConsumer(null);
       try {
         _d23.routes = v26;
@@ -248,7 +248,7 @@ final class _ThrowingComponentView extends ngx.ComponentView<ThrowingComponent> 
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.service.getterThatThrows;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngIf')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d5.ngIf = v7;

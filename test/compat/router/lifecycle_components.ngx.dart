@@ -164,7 +164,7 @@ final class _ParentComponentView extends ngx.ComponentView<ParentComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -220,7 +220,7 @@ final class _ReusableParentComponentView extends ngx.ComponentView<ReusableParen
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -276,7 +276,7 @@ final class _FirstParentComponentView extends ngx.ComponentView<FirstParentCompo
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -332,7 +332,7 @@ final class _SecondParentComponentView extends ngx.ComponentView<SecondParentCom
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -388,7 +388,7 @@ final class _FirstReusableParentComponentView extends ngx.ComponentView<FirstReu
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -444,7 +444,7 @@ final class _TestNavigateToSiblingView extends ngx.ComponentView<TestNavigateToS
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -501,7 +501,7 @@ final class _TestNavigateToSiblingFromReusableChildView extends ngx.ComponentVie
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -558,7 +558,7 @@ final class _TestNavigateToNestedSiblingView extends ngx.ComponentView<TestNavig
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -615,7 +615,7 @@ final class _TestNavigateToNestedSiblingWithSharedParentView extends ngx.Compone
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -672,7 +672,7 @@ final class _TestNavigateBetweenNestedRoutesView extends ngx.ComponentView<TestN
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -729,7 +729,7 @@ final class _TestNavigateBetweenNestedRoutesWithReusableParentView extends ngx.C
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -786,7 +786,7 @@ final class _TestNavigateBetweenNestedRoutesWithSameReusableParentView extends n
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -843,7 +843,7 @@ final class _TestPreventNavigationView extends ngx.ComponentView<TestPreventNavi
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -900,7 +900,7 @@ final class _TestRedirectToSiblingView extends ngx.ComponentView<TestRedirectToS
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;

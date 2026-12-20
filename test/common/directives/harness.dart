@@ -123,7 +123,7 @@ mixin ViewHelpers on View {
     final templateRef = TemplateRef<C>(this, (C ctx) => factory(this, ctx), injector: injector);
     final vcr = ViewContainerRef(container, injector);
     injector
-      ..registerDirective(TemplateRef, templateRef)
+      ..templateRef = templateRef
       ..registerDirective(ViewContainerRef, vcr);
     return TemplateHost(anchor, container, injector, templateRef, vcr);
   }

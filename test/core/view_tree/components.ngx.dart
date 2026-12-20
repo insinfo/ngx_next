@@ -288,7 +288,7 @@ final class _RootVcrIf0 extends ngx.EmbeddedView<_RootVcrView> {
   RootVcr get ctx => declaration.ctx;
   late final Object _r0;
   late final Object _qn3;
-  late final ngx.ViewContainerRef _qv2 = ngx.ViewContainerRef(createElementContainer(_qn3), injector);
+  late final ngx.ViewContainerRef _qv2 = ngx.NodeInjector(injector, _qn3, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   void _qc0(List<Object?> out) {
     out.add(_qv2);
   }
@@ -390,7 +390,7 @@ final class _DestroyParentView extends ngx.ComponentView<DestroyParent> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = 'child of ${ctx.name()}';
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'name')) {
       _cmp1.instance.name.applyValueUntracked(v3);
       _cmp1.markInputChanged();
       _b2 = v3;

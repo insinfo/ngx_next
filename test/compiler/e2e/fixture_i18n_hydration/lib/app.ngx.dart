@@ -98,7 +98,7 @@ final class _InEmbeddedViewView extends ngx.ComponentView<InEmbeddedView> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = true;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngIf')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _d6.ngIf = v8;
@@ -214,7 +214,7 @@ final class _OnStructuralContainerView extends ngx.ComponentView<OnStructuralCon
     final r = renderer;
     final ctx = this.ctx;
     final v7 = true;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngIf')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d5.ngIf = v7;
@@ -1018,7 +1018,7 @@ final class _ContainerAnchorView extends ngx.ComponentView<ContainerAnchor> {
   late final ngx.I18nBlock _ib3;
   late final ngx.ElementHandle _r1;
   late final Object _qn6;
-  late final ngx.ViewContainerRef _qv5 = ngx.ViewContainerRef(createElementContainer(_qn6), injector);
+  late final ngx.ViewContainerRef _qv5 = ngx.NodeInjector(injector, _qn6, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   static final ngx.I18nMessage _i18n0 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟7ab49b4e2c3d0e875346b40a25e65ecda75d88d7␟776333436872434351:', ':START_TAG_DIV:one', ':CLOSE_TAG_DIV:', ':START_TAG_SPAN:two', ':CLOSE_TAG_SPAN:'], <String>[':␟7ab49b4e2c3d0e875346b40a25e65ecda75d88d7␟776333436872434351:', ':START_TAG_DIV:one', ':CLOSE_TAG_DIV:', ':START_TAG_SPAN:two', ':CLOSE_TAG_SPAN:']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD', '\uFFFD#1\uFFFD', '\uFFFD/#1\uFFFD']));
   void _qc0(List<Object?> out) {
     out.add(_qv5);
@@ -1479,7 +1479,7 @@ final class _SharedDataView extends ngx.ComponentView<SharedData> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = 21;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'count')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.count = v3;
@@ -1490,7 +1490,7 @@ final class _SharedDataView extends ngx.ComponentView<SharedData> {
       _b2 = v3;
     }
     final v7 = 19;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'count')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _cmp5.instance.count = v7;
@@ -1501,7 +1501,7 @@ final class _SharedDataView extends ngx.ComponentView<SharedData> {
       _b6 = v7;
     }
     final v11 = 1;
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'count')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _cmp9.instance.count = v11;
@@ -1611,7 +1611,7 @@ final class _WithNgForView extends ngx.ComponentView<WithNgFor> {
     final r = renderer;
     final ctx = this.ctx;
     final v10 = ctx.items;
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'ngForOf')) {
       final cv10 = ngx.setActiveConsumer(null);
       try {
         _d7.ngForOf = v10;

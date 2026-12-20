@@ -102,6 +102,17 @@ final class SanitizationEnvironment {
           'resolved. Bootstrap the application with the browser or server platform.'));
 }
 
+/// Throws NG0905 when [element], of any namespace and prefix, is a
+/// `<script>`: it cannot host a component (Angular's
+/// `assertNotScriptHostElement`).
+void assertNotScriptHostElement(Object element, SanitizationDomAdapter? dom) {
+  if (dom == null) return;
+  final tagName = dom.tagName(element).toLowerCase();
+  if (tagName != 'script' && !tagName.endsWith(':script')) return;
+  throw sanitizationRuntimeError(
+      SanitizationErrorCode.unsafeValueInScript, () => '"<script>" tag is not allowed as a component host element.');
+}
+
 /// Angular's `TNodeName.DynamicHost`: the tag name used by host bindings,
 /// whose element is only known at runtime.
 const String dynamicHostTagName = '#host';
@@ -313,6 +324,20 @@ Object? sanitizeUrlOrResourceUrl(
     default:
       return unsafeUrl;
   }
+}
+
+/// The value written to the `src` property of an `<img>` or `<video>`
+/// (Angular's `unwrapImgVideoSrcValue`): `src` is not sanitized there, but
+/// trusted values are unwrapped and null is an empty URL, never a request to
+/// `null`.
+Object imgVideoSrc(Object? value) => value == null ? '' : unwrapSafeValue(value)!;
+
+/// [imgVideoSrc] for a host binding, whose [element] is known at runtime
+/// only. A null [attribute] value removes the attribute.
+Object? hostSrc(Object? value, SanitizationEnvironment env, Object element, {bool attribute = false}) {
+  final tag = _resolveElement(env, dynamicHostTagName, null, element).$2;
+  if (tag != 'img' && tag != 'video') return value;
+  return attribute ? unwrapSafeValue(value) : imgVideoSrc(value);
 }
 
 /// Angular's `validateAgainstEventProperties`: rejects bindings to `on*`

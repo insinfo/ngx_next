@@ -161,7 +161,7 @@ final class _LetChildViewView extends ngx.ComponentView<LetChildView> {
     }
     _c1.branch(b3);
     final v11 = ctx.show();
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ngIf')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _d9.ngIf = v11;
@@ -316,7 +316,7 @@ final class _TwoWayLocalsView extends ngx.ComponentView<TwoWayLocals> {
     _c3.update(ctx.items);
     v$alias = ctx.items[0];
     final v9 = ngx.twoWayLocal(v$alias);
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'counter')) {
       _d7.counter.applyValueUntracked(v9);
       _b8 = v9;
     }
@@ -372,7 +372,7 @@ final class _TwoWayLocalsFor0 extends ngx.ForView<_TwoWayLocalsView, Object?> {
     final r = renderer;
     final ctx = this.ctx;
     final v4 = ngx.twoWayLocal(v$item);
-    if (ngx.bindingUpdated(_b3, v4)) {
+    if (ngx.bindingUpdated(_b3, v4, 'counter')) {
       _d2.counter.applyValueUntracked(v4);
       _b3 = v4;
     }
@@ -417,7 +417,7 @@ final class _TwoWayLocalsIf1 extends ngx.EmbeddedView<_TwoWayLocalsView> {
     final ctx = this.ctx;
     v$second = declaration._ifv17!;
     final v4 = ngx.twoWayLocal(v$second);
-    if (ngx.bindingUpdated(_b3, v4)) {
+    if (ngx.bindingUpdated(_b3, v4, 'counter')) {
       _d2.counter.applyValueUntracked(v4);
       _b3 = v4;
     }

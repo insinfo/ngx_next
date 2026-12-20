@@ -92,7 +92,7 @@ final class _NgModelTestView extends ngx.ComponentView<NgModelTest> {
     final ctx = this.ctx;
     _dr6.ngDoCheckHooks();
     final v16 = ctx.loginValue;
-    if (ngx.bindingUpdated(_b15, v16)) {
+    if (ngx.bindingUpdated(_b15, v16, 'ngModel')) {
       final cv16 = ngx.setActiveConsumer(null);
       try {
         _dr11.recordChange('model', _b15, v16);
@@ -154,7 +154,7 @@ final class _NgModelWithCheckBindingTestView extends ngx.ComponentView<NgModelWi
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.value;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('model', _b5, v6);
@@ -164,6 +164,7 @@ final class _NgModelWithCheckBindingTestView extends ngx.ComponentView<NgModelWi
       }
       _b5 = v6;
     }
+    _cmp2.ngDoCheckHooks();
     _dr4.ngDoCheckHooks();
   }
 }
@@ -229,7 +230,7 @@ final class _NgModelWithNgDisabledTestComponentView extends ngx.ComponentView<Ng
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.value;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngModel')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('model', _b7, v8);
@@ -240,7 +241,7 @@ final class _NgModelWithNgDisabledTestComponentView extends ngx.ComponentView<Ng
       _b7 = v8;
     }
     final v10 = ctx.isDisabled;
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'ngDisabled')) {
       final cv10 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('disabled', _b9, v10);
@@ -250,6 +251,7 @@ final class _NgModelWithNgDisabledTestComponentView extends ngx.ComponentView<Ng
       }
       _b9 = v10;
     }
+    _cmp4.ngDoCheckHooks();
     _dr6.ngDoCheckHooks();
   }
 }
@@ -292,12 +294,12 @@ const CustomEditorWithNgModelSupportNgDef = ngx.ComponentDef<CustomEditorWithNgM
   selector: 'custom-editor-with-ng-model',
   factory: _CustomEditorWithNgModelSupport$factory,
   template: _CustomEditorWithNgModelSupportView.new,
-  id: 'c3578870361',
+  id: 'c203919670',
   encapsulation: ngx.ViewEncapsulation.none,
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _CustomEditorWithNgModelSupport$debugInfo : null,
 );
-const _CustomEditorWithNgModelSupport$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorWithNgModelSupport', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 175, properties: _CustomEditorWithNgModelSupport$debugProps);
+const _CustomEditorWithNgModelSupport$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorWithNgModelSupport', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 215, properties: _CustomEditorWithNgModelSupport$debugProps);
 List<ngx.DebugProperty> _CustomEditorWithNgModelSupport$debugProps() {
   return [
     ngx.DebugProperty('isDisabled', (o) => (o as CustomEditorWithNgModelSupport).isDisabled, write: (o, v) { (o as CustomEditorWithNgModelSupport).isDisabled = ngx.typedValue(v); }),
@@ -338,7 +340,7 @@ final class _NgModelWithCheckBindingDirectiveTestView extends ngx.ComponentView<
     final r = renderer;
     final ctx = this.ctx;
     final v8 = ctx.value;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngModel')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('model', _b7, v8);
@@ -364,7 +366,7 @@ const NgModelWithCheckBindingDirectiveTestNgDef = ngx.ComponentDef<NgModelWithCh
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelWithCheckBindingDirectiveTest$debugInfo : null,
 );
-const _NgModelWithCheckBindingDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithCheckBindingDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 221, properties: _NgModelWithCheckBindingDirectiveTest$debugProps);
+const _NgModelWithCheckBindingDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithCheckBindingDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 226, properties: _NgModelWithCheckBindingDirectiveTest$debugProps);
 List<ngx.DebugProperty> _NgModelWithCheckBindingDirectiveTest$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as NgModelWithCheckBindingDirectiveTest).value, write: (o, v) { (o as NgModelWithCheckBindingDirectiveTest).value = ngx.typedValue(v); }),
@@ -417,7 +419,7 @@ final class _NgModelWithNgDisabledDirectiveTestView extends ngx.ComponentView<Ng
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.value;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr7.recordChange('model', _b8, v9);
@@ -428,7 +430,7 @@ final class _NgModelWithNgDisabledDirectiveTestView extends ngx.ComponentView<Ng
       _b8 = v9;
     }
     final v11 = ctx.isDisabled;
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ngDisabled')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _dr7.recordChange('disabled', _b10, v11);
@@ -454,7 +456,7 @@ const NgModelWithNgDisabledDirectiveTestNgDef = ngx.ComponentDef<NgModelWithNgDi
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _NgModelWithNgDisabledDirectiveTest$debugInfo : null,
 );
-const _NgModelWithNgDisabledDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithNgDisabledDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 232, properties: _NgModelWithNgDisabledDirectiveTest$debugProps);
+const _NgModelWithNgDisabledDirectiveTest$debugInfo = ngx.ClassDebugInfo(className: 'NgModelWithNgDisabledDirectiveTest', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 237, properties: _NgModelWithNgDisabledDirectiveTest$debugProps);
 List<ngx.DebugProperty> _NgModelWithNgDisabledDirectiveTest$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as NgModelWithNgDisabledDirectiveTest).value, write: (o, v) { (o as NgModelWithNgDisabledDirectiveTest).value = ngx.typedValue(v); }),
@@ -470,7 +472,7 @@ const CustomEditorDirectiveNgDef = ngx.DirectiveDef<CustomEditorDirective>(
   factory: _CustomEditorDirective$factory,
   debugInfo: ngx.ngDevModeEnabled ? _CustomEditorDirective$debugInfo : null,
 );
-const _CustomEditorDirective$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorDirective', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 242, properties: _CustomEditorDirective$debugProps);
+const _CustomEditorDirective$debugInfo = ngx.ClassDebugInfo(className: 'CustomEditorDirective', filePath: 'test/compat/forms/ng_model_test.dart', lineNumber: 247, properties: _CustomEditorDirective$debugProps);
 List<ngx.DebugProperty> _CustomEditorDirective$debugProps() {
   return [
     ngx.DebugProperty('isDisabled', (o) => (o as CustomEditorDirective).isDisabled, write: (o, v) { (o as CustomEditorDirective).isDisabled = ngx.typedValue(v); }),

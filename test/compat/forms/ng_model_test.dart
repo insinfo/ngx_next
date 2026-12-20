@@ -168,11 +168,8 @@ class NgModelWithNgDisabledTestComponent {
   CustomEditorWithNgModelSupport? editor;
 }
 
-@Component(
-  selector: 'custom-editor-with-ng-model',
-  template: '',
-)
-class CustomEditorWithNgModelSupport implements ControlValueAccessor<String> {
+/// A custom editor, as a component and as a directive.
+abstract class CustomEditor implements ControlValueAccessor<String> {
   final NgControl _ngControl;
   late ChangeFunction<String> _onChange;
 
@@ -182,7 +179,7 @@ class CustomEditorWithNgModelSupport implements ControlValueAccessor<String> {
   /// purposes we just set a boolean.
   bool isDisabled = false;
 
-  CustomEditorWithNgModelSupport(this._ngControl) {
+  CustomEditor(this._ngControl) {
     _ngControl.valueAccessor = this;
   }
 
@@ -212,6 +209,14 @@ class CustomEditorWithNgModelSupport implements ControlValueAccessor<String> {
 }
 
 @Component(
+  selector: 'custom-editor-with-ng-model',
+  template: '',
+)
+class CustomEditorWithNgModelSupport extends CustomEditor {
+  CustomEditorWithNgModelSupport(NgControl ngControl) : super(ngControl);
+}
+
+@Component(
   selector: 'test',
   imports: [CustomEditorDirective, NgModel],
   template: '''
@@ -237,8 +242,8 @@ class NgModelWithNgDisabledDirectiveTest {
   CustomEditorDirective? editor;
 }
 
-/// [CustomEditorWithNgModelSupport] as a directive.
+/// [CustomEditor] as a directive.
 @Directive(selector: '[customEditor]')
-class CustomEditorDirective extends CustomEditorWithNgModelSupport {
+class CustomEditorDirective extends CustomEditor {
   CustomEditorDirective(NgControl ngControl) : super(ngControl);
 }

@@ -18,7 +18,7 @@ export 'form_group_directive.dart';
 final class _FormGroupDirective$HostBindings extends ngx.HostBindings<FormGroupDirective> {
   @override
   void create(FormGroupDirective instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'submit', ($event) => instance.onSubmit($event));
     view.listen(hostElement, 'reset', ($event) => instance.onReset());
   }

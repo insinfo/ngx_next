@@ -48,8 +48,7 @@ class BoundaryContainer extends ViewContainer {
   /// `@error` block, created with its [context]). Generated per block.
   final View Function(int branch, BoundaryErrorContext? context) factory;
 
-  /// One anchor per branch, when the branches are rendered at different
-  /// places (blocks inside an i18n message).
+  @override
   final List<Object>? branchAnchors;
 
   @override

@@ -462,9 +462,11 @@ extension _I18nView on _View {
     return anchor;
   }
 
-  /// One anchor per branch of an `@if` / `@switch` placed by the i18n block of [parent] (Angular
-  /// renders each branch in the container of its own template); null outside i18n blocks.
-  List<String>? _i18nBranchAnchors(_Parent parent, List<i18n.I18nMeta?> metas) {
+  /// One anchor per branch of an `@if` / `@switch` placed by the i18n block of [parent], or
+  /// projected into different slots (Angular renders each branch in the container of its own
+  /// template); null when the branches share one.
+  List<String>? _branchAnchors(_Parent parent, List<i18n.I18nMeta?> metas) {
+    if (parent is _BranchParent) return [for (final p in parent.branches) _anchor(p)];
     if (parent is! _I18nParent || metas.isEmpty || metas.any((m) => m is! i18n.BlockPlaceholder)) return null;
     return [for (final m in metas) _i18nBlockAnchor(parent, m)!];
   }
@@ -493,12 +495,16 @@ extension _I18nView on _View {
   ///
   /// Text nodes, ICUs and nodes without placeholder go to [textSlot] (if not negative). [prefix]
   /// is code run first for every item (attaching it to the host of a Shadow DOM component).
-  String _i18nRoute(_I18nBlock block, List<t.Node> children, int Function(t.Node) slotOf, List<String> slotVars,
-      int textSlot, String prefix) {
+  ///
+  /// [slotsOf] gives the branches of a control flow block with their slots.
+  String _i18nRoute(_I18nBlock block, List<t.Node> children, int Function(t.Node) slotOf,
+      List<(t.Node, int)>? Function(t.Node) slotsOf, List<String> slotVars, int textSlot, String prefix) {
     final bySlot = <int, List<int>>{};
     void collect(t.Node node, int slot) {
-      for (final i in block.nodeIndexes[node] ?? const <int>[]) {
-        (bySlot[slot] ??= <int>[]).add(i);
+      for (final (n, s) in slotsOf(node) ?? [(node, slot)]) {
+        for (final i in block.nodeIndexes[n] ?? const <int>[]) {
+          (bySlot[s] ??= <int>[]).add(i);
+        }
       }
       // The children of an `<ng-container>` are handed to the same route.
       if (node is t.Element && splitNsName(node.name).$2 == 'ng-container') {

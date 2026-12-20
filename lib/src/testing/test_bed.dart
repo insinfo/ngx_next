@@ -524,6 +524,8 @@ class TestBedImpl {
     final overrides = Map<Object, Provider>.of(_providerOverrides);
     debugProviderOverrides = overrides.isEmpty ? null : overrides;
     final app = createApplicationRefSync(
+      // The name of the testing module of Angular.
+      injectorName: 'DynamicTestModule',
       renderer: renderer,
       platformId: platform.platformId,
       document: renderer.document,

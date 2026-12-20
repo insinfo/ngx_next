@@ -25,7 +25,7 @@ export 'memorized_form.dart';
 final class _MemorizedForm$HostBindings extends ngx.HostBindings<MemorizedForm> {
   @override
   void create(MemorizedForm instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'submit', ($event) => instance.onSubmit($event));
     view.listen(hostElement, 'reset', ($event) => instance.onReset($event));
   }

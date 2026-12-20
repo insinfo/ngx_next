@@ -11,6 +11,8 @@ export 'src/core/authoring.dart' show InputSignalWithTransform, ModelSignal, Out
 export 'src/core/di/injector.dart' show InjectableDef, registerInjectable, inject, Injector, runInInjectionContext, OnDestroy;
 export 'src/core/metadata.dart' show OnChanges, SimpleChange, ViewEncapsulation;
 export 'src/core/view/bindings.dart';
+export 'src/core/view/host_renderers.dart' show ElementStyling, HostRenderer;
+export 'src/core/sanitization/bypass.dart' show unwrapSafeValue;
 export 'src/core/sanitization/sanitization_runtime.dart';
 export 'src/core/render/renderer.dart' show Renderer, DomEvent, DomEventTarget, ElementHandle, RendererStyleFlags;
 export 'src/core/view/change_detection_scheduler.dart' show NotificationSource;

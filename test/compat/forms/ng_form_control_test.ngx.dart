@@ -92,7 +92,7 @@ final class _NgFormControlTestView extends ngx.ComponentView<NgFormControlTest> 
     final ctx = this.ctx;
     _dr7.ngDoCheckHooks();
     final v17 = ctx.loginControl;
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngx.bindingUpdated(_b16, v17, 'ngFormControl')) {
       final cv17 = ngx.setActiveConsumer(null);
       try {
         _dr12.recordChange('form', _b16, v17);
@@ -203,7 +203,7 @@ final class _NgFormControlInitTestView extends ngx.ComponentView<NgFormControlIn
     final ctx = this.ctx;
     _dr5.ngDoCheckHooks();
     final v15 = ctx.loginControl;
-    if (ngx.bindingUpdated(_b14, v15)) {
+    if (ngx.bindingUpdated(_b14, v15, 'ngFormControl')) {
       final cv15 = ngx.setActiveConsumer(null);
       try {
         _dr10.recordChange('form', _b14, v15);

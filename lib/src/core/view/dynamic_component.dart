@@ -13,11 +13,13 @@ import '../di/injector.dart';
 import '../di/node_providers.dart';
 import '../metadata.dart' show ViewEncapsulation;
 import '../render/renderer.dart';
+import '../sanitization/sanitization.dart' show SanitizationDomAdapter, assertNotScriptHostElement;
 import '../signals/api.dart' show WritableSignal;
 import '../signals/primitives/graph.dart' show setActiveConsumer;
 import 'change_detection_scheduler.dart';
 import 'control.dart';
 import 'control_flow.dart';
+import 'host_renderers.dart' show ElementStyling;
 import 'view.dart';
 
 /// A binding of a dynamically created component or of one of its directives
@@ -165,6 +167,8 @@ ComponentRef<C> createDynamicComponent<C>(
   List<Object> directives = const [],
   List<Binding> bindings = const [],
 }) {
+  assertNotScriptHostElement(
+      hostElement, parentInjector.get<SanitizationDomAdapter?>(SanitizationDomAdapter, optional: true));
   if (def.hostDirectives.isEmpty && directives.isEmpty && bindings.isEmpty) {
     return def.create(
         renderer: renderer,
@@ -187,6 +191,8 @@ ComponentRef<C> createDynamicComponent<C>(
       directiveProviders: [for (final d in applied.others) d.def.providers?.call()],
     );
   }
+  // Several host bindings may bind the same classes and styles.
+  final styling = all.isEmpty ? null : ElementStyling(renderer, hostElement, '', '');
   late final _DynamicHostView view;
   final ref = def.create(
     renderer: renderer,
@@ -197,19 +203,20 @@ ComponentRef<C> createDynamicComponent<C>(
     scheduler: scheduler,
     deferView: true,
     nodeProviders: providers,
+    styling: styling,
     createRootView: (ref) => view = _DynamicHostView(ref, parentView, applied.ofComponent, applied.others),
     registerDirectives: (injector) {
       for (final d in all) {
         injector.registerDirectiveFactory(d.def.type, d.def.factory, d.def);
       }
       for (final d in applied.ofComponent) {
-        d.ref = d.def.addTo(view, injector.directive<Object?>(d.def.type), hostElement, ofComponent: true);
+        d.ref = d.def.addTo(view, injector.directive<Object?>(d.def.type), hostElement, styling, ofComponent: true);
       }
     },
   );
   ref.dynamicDirectives = all;
   for (final d in applied.others) {
-    d.ref = d.def.addTo(view, ref.injector.directive<Object?>(d.def.type), hostElement, ofComponent: false);
+    d.ref = d.def.addTo(view, ref.injector.directive<Object?>(d.def.type), hostElement, styling, ofComponent: false);
   }
 
   final componentTarget = _Target(ref, null, applied.groups.first);

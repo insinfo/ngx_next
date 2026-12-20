@@ -88,7 +88,7 @@ final class _V22ParentView extends ngx.ComponentView<V22Parent> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.text;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'value')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.value = v3;

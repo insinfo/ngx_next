@@ -78,7 +78,7 @@ final class _TestRedirectComponentView extends ngx.ComponentView<TestRedirectCom
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.routes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;

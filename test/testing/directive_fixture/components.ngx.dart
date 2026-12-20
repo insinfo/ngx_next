@@ -14,14 +14,14 @@ final class _ElementDir$HostBindings extends ngx.HostBindings<ElementDir> {
   Object? _b0 = ngx.unset;
   @override
   void create(ElementDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'click', ($event) => instance.clicked.emit('x'));
   }
   @override
   void update(ElementDir instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     final v1 = ngx.truthy(instance.on());
-    if (ngx.bindingUpdated(_b0, v1)) {
+    if (ngx.bindingUpdated(_b0, v1, 'on')) {
       if (v1) { r.addClass(hostElement, 'on'); } else { r.removeClass(hostElement, 'on'); }
       _b0 = v1;
     }

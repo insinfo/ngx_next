@@ -21,7 +21,7 @@ export 'select_control_value_accessor.dart';
 final class _SelectControlValueAccessor$HostBindings extends ngx.HostBindings<SelectControlValueAccessor> {
   @override
   void create(SelectControlValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'change', ($event) => instance.onChange($event.target?.value));
     view.listen(hostElement, 'blur', ($event) => instance.onTouched());
   }

@@ -115,7 +115,7 @@ final class _NgFormTestView extends ngx.ComponentView<NgFormTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.disabled;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngDisabled')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr7.recordChange('disabled', _b8, v9);
@@ -127,7 +127,7 @@ final class _NgFormTestView extends ngx.ComponentView<NgFormTest> {
     }
     _dr7.ngDoCheckHooks();
     final v17 = ctx.needsLogin;
-    if (ngx.bindingUpdated(_b16, v17)) {
+    if (ngx.bindingUpdated(_b16, v17, 'ngIf')) {
       final cv17 = ngx.setActiveConsumer(null);
       try {
         _d15.ngIf = v17;
@@ -215,7 +215,7 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     final r = renderer;
     final ctx = this.ctx;
     final v8 = 'person';
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngControlGroup')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('name', _b7, v8);
@@ -227,7 +227,7 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     }
     _dr6.ngDoCheckHooks();
     final v18 = 'login';
-    if (ngx.bindingUpdated(_b17, v18)) {
+    if (ngx.bindingUpdated(_b17, v18, 'ngControl')) {
       final cv18 = ngx.setActiveConsumer(null);
       try {
         _dr13.recordChange('name', _b17, v18);
@@ -240,7 +240,7 @@ final class _NgFormTestTemplate0 extends ngx.TemplateView<_NgFormTestView, Objec
     _dr13.ngDoCheckHooks();
     _dr15.ngDoCheckHooks();
     final v27 = 'input';
-    if (ngx.bindingUpdated(_b26, v27)) {
+    if (ngx.bindingUpdated(_b26, v27, 'ngControl')) {
       final cv27 = ngx.setActiveConsumer(null);
       try {
         _dr23.recordChange('name', _b26, v27);
@@ -331,7 +331,7 @@ final class _OnPushControlTestView extends ngx.ComponentView<OnPushControlTest> 
     final ctx = this.ctx;
     _dr6.ngDoCheckHooks();
     final v14 = ctx.requiresName;
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'ngIf')) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
         _d12.ngIf = v14;
@@ -341,7 +341,7 @@ final class _OnPushControlTestView extends ngx.ComponentView<OnPushControlTest> 
       _b13 = v14;
     }
     final v18 = !ngx.truthy(_r0.valid!);
-    if (ngx.bindingUpdated(_b17, v18)) {
+    if (ngx.bindingUpdated(_b17, v18, 'disabled')) {
       r.setProperty(_e16, 'disabled', v18);
       _b17 = v18;
     }
@@ -464,7 +464,7 @@ final class _OnPushControlGroupTestView extends ngx.ComponentView<OnPushControlG
     final ctx = this.ctx;
     _dr6.ngDoCheckHooks();
     final v14 = ctx.requiresGroup;
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'ngIf')) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
         _d12.ngIf = v14;
@@ -474,7 +474,7 @@ final class _OnPushControlGroupTestView extends ngx.ComponentView<OnPushControlG
       _b13 = v14;
     }
     final v18 = !ngx.truthy(_r0.valid!);
-    if (ngx.bindingUpdated(_b17, v18)) {
+    if (ngx.bindingUpdated(_b17, v18, 'disabled')) {
       r.setProperty(_e16, 'disabled', v18);
       _b17 = v18;
     }

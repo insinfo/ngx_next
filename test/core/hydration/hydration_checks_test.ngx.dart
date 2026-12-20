@@ -242,6 +242,254 @@ List<ngx.DebugProperty> _SlotIf$debugProps() {
   ];
 }
 
+final class _TwoSlotsView extends ngx.ComponentView<TwoSlots> {
+  _TwoSlotsView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    appendText(nr, host, '(');
+    this.project(host, 0);
+    appendText(nr, host, ')(');
+    this.project(host, 1);
+    appendText(nr, host, ')');
+  }
+}
+
+TwoSlots _TwoSlots$factory() => (() => TwoSlots())();
+const TwoSlotsNgDef = ngx.ComponentDef<TwoSlots>(
+  type: TwoSlots,
+  selector: 'two-slots',
+  factory: _TwoSlots$factory,
+  template: _TwoSlotsView.new,
+  id: 'c471140735',
+  ngContentSelectors: ['*', '[foo]'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _TwoSlots$debugInfo : null,
+);
+const _TwoSlots$debugInfo = ngx.ClassDebugInfo(className: 'TwoSlots', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 44, properties: _TwoSlots$debugProps);
+List<ngx.DebugProperty> _TwoSlots$debugProps() {
+  return [
+  ];
+}
+
+final class _BranchesView extends ngx.ComponentView<Branches> {
+  _BranchesView(super.ref);
+
+  late final ngx.ComponentRef<TwoSlots> _cmp1;
+  late final ngx.ConditionalContainer _c6;
+  late final ngx.ComponentRef<TwoSlots> _cmp10;
+  late final ngx.I18nBlock _ib11;
+  late final ngx.ConditionalContainer _c16;
+  late final ngx.I18nBlock _ib20;
+  late final ngx.ConditionalContainer _c23;
+  static final ngx.I18nMessage _i18n0 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟712a83cb8ad09138f825241c698fc0c85837ab42␟2229767828655060042:x ', ':START_BLOCK_IF:', ':START_BOLD_TEXT:if', ':CLOSE_BOLD_TEXT:', ':CLOSE_BLOCK_IF:', ':START_BLOCK_ELSE:', ':START_ITALIC_TEXT:else', ':CLOSE_ITALIC_TEXT:', ':CLOSE_BLOCK_ELSE: y'], <String>[':␟712a83cb8ad09138f825241c698fc0c85837ab42␟2229767828655060042:x ', ':START_BLOCK_IF:', ':START_BOLD_TEXT:if', ':CLOSE_BOLD_TEXT:', ':CLOSE_BLOCK_IF:', ':START_BLOCK_ELSE:', ':START_ITALIC_TEXT:else', ':CLOSE_ITALIC_TEXT:', ':CLOSE_BLOCK_ELSE: y']), <Object?>['\uFFFD*0:1\uFFFD', '\uFFFD#0:1\uFFFD', '\uFFFD/#0:1\uFFFD', '\uFFFD/*0:1\uFFFD', '\uFFFD*1:2\uFFFD', '\uFFFD#0:2\uFFFD', '\uFFFD/#0:2\uFFFD', '\uFFFD/*1:2\uFFFD']));
+  static final ngx.I18nMessage _i18n1 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟712a83cb8ad09138f825241c698fc0c85837ab42␟2229767828655060042:x ', ':START_BLOCK_IF:', ':START_BOLD_TEXT:if', ':CLOSE_BOLD_TEXT:', ':CLOSE_BLOCK_IF:', ':START_BLOCK_ELSE:', ':START_ITALIC_TEXT:else', ':CLOSE_ITALIC_TEXT:', ':CLOSE_BLOCK_ELSE: y'], <String>[':␟712a83cb8ad09138f825241c698fc0c85837ab42␟2229767828655060042:x ', ':START_BLOCK_IF:', ':START_BOLD_TEXT:if', ':CLOSE_BOLD_TEXT:', ':CLOSE_BLOCK_IF:', ':START_BLOCK_ELSE:', ':START_ITALIC_TEXT:else', ':CLOSE_ITALIC_TEXT:', ':CLOSE_BLOCK_ELSE: y']), <Object?>['\uFFFD*0:1\uFFFD', '\uFFFD#0:1\uFFFD', '\uFFFD/#0:1\uFFFD', '\uFFFD/*0:1\uFFFD', '\uFFFD*1:2\uFFFD', '\uFFFD#0:2\uFFFD', '\uFFFD/#0:2\uFFFD', '\uFFFD/*1:2\uFFFD']));
+  @pragma('dart2js:as:trust')
+  static ngx.View _if7(ngx.View host, int branch) {
+    switch (branch) {
+      case 0:
+        return ngx.StaticEmbeddedView(host, _BranchesIf0, (host as _BranchesView)._cmp1.injector);
+      case 1:
+        return ngx.StaticEmbeddedView(host, _BranchesIf1, (host as _BranchesView)._cmp1.injector);
+    }
+    throw StateError('unknown branch $branch');
+  }
+  @pragma('dart2js:as:trust')
+  static ngx.View _if17(ngx.View host, int branch) {
+    switch (branch) {
+      case 0:
+        return _BranchesIf2(host as _BranchesView);
+      case 1:
+        return _BranchesIf3(host as _BranchesView);
+    }
+    throw StateError('unknown branch $branch');
+  }
+  @pragma('dart2js:as:trust')
+  static ngx.View _if24(ngx.View host, int branch) {
+    switch (branch) {
+      case 0:
+        return _BranchesIf4(host as _BranchesView);
+      case 1:
+        return _BranchesIf5(host as _BranchesView);
+    }
+    throw StateError('unknown branch $branch');
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'two-slots');
+    _cmp1 = createChildComponent(TwoSlotsNgDef, e0, injector);
+    final s2 = <Object>[];
+    final s3 = <Object>[];
+    final a4 = appendAnchor(nr, null);
+    s3.add(a4);
+    final a5 = appendAnchor(nr, null);
+    s2.add(a5);
+    addContainer(_c6 = ngx.ConditionalContainer(this, a4, _if7, [a4, a5]));
+    _cmp1.renderView([s2, s3]);
+    final e9 = appendElement(nr, host, 'two-slots');
+    _cmp10 = createChildComponent(TwoSlotsNgDef, e9, injector);
+    _ib11 = ngx.I18nBlock(this, _BranchesView._i18n0, 0);
+    final s12 = <Object>[];
+    final s13 = <Object>[];
+    final a14 = nr.createComment('');
+    final a15 = nr.createComment('');
+    addContainer(_c16 = ngx.ConditionalContainer(this, a14, _if17, [a14, a15]));
+    _ib11.element(0, a14);
+    _ib11.element(1, a15);
+    _ib11.end(ngx.I18nTarget.route((Object item, int ph) { if (ph == 0) { s13.add(item); } else { s12.add(item); } }));
+    _cmp10.renderView([s12, s13]);
+    final e19 = appendElement(nr, host, 'p');
+    _ib20 = ngx.I18nBlock(this, _BranchesView._i18n1, 0);
+    final a21 = nr.createComment('');
+    final a22 = nr.createComment('');
+    addContainer(_c23 = ngx.ConditionalContainer(this, a21, _if24, [a21, a22]));
+    _ib20.element(0, a21);
+    _ib20.element(1, a22);
+    _ib20.end(ngx.I18nTarget.element(e19));
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final int b8;
+    if (ngx.truthy(ctx.value())) {
+      b8 = 0;
+    }
+    else {
+      b8 = 1;
+    }
+    _c6.branch(b8);
+    final int b18;
+    if (ngx.truthy(ctx.value())) {
+      b18 = 0;
+    }
+    else {
+      b18 = 1;
+    }
+    _c16.branch(b18);
+    final int b25;
+    if (ngx.truthy(ctx.value())) {
+      b25 = 0;
+    }
+    else {
+      b25 = 1;
+    }
+    _c23.branch(b25);
+  }
+}
+
+void _BranchesIf0(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElementWithAttributes(nr, null, 'b', const ['foo', '']);
+  view.root(e0);
+  view.appendText(nr, e0, 'if');
+}
+
+void _BranchesIf1(ngx.StaticEmbeddedView view, ngx.Renderer nr) {
+  final e0 = view.appendElement(nr, null, 'i');
+  view.root(e0);
+  view.appendText(nr, e0, 'else');
+}
+
+final class _BranchesIf2 extends ngx.EmbeddedView<_BranchesView> {
+  _BranchesIf2(super.declaration);
+
+  Branches get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._cmp10.injector;
+  late final ngx.I18nBlock _ib0;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    _ib0 = ngx.I18nBlock(this, _BranchesView._i18n0, 1);
+    final e1 = appendElementWithAttributes(nr, null, 'b', const ['foo', '']);
+    _ib0.element(0, e1);
+    _ib0.end(ngx.I18nTarget.list(i18nRoot));
+  }
+}
+
+final class _BranchesIf3 extends ngx.EmbeddedView<_BranchesView> {
+  _BranchesIf3(super.declaration);
+
+  Branches get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._cmp10.injector;
+  late final ngx.I18nBlock _ib0;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    _ib0 = ngx.I18nBlock(this, _BranchesView._i18n0, 2);
+    final e1 = appendElement(nr, null, 'i');
+    _ib0.element(0, e1);
+    _ib0.end(ngx.I18nTarget.list(i18nRoot));
+  }
+}
+
+final class _BranchesIf4 extends ngx.EmbeddedView<_BranchesView> {
+  _BranchesIf4(super.declaration);
+
+  Branches get ctx => declaration.ctx;
+  late final ngx.I18nBlock _ib0;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    _ib0 = ngx.I18nBlock(this, _BranchesView._i18n1, 1);
+    final e1 = appendElement(nr, null, 'b');
+    _ib0.element(0, e1);
+    _ib0.end(ngx.I18nTarget.list(i18nRoot));
+  }
+}
+
+final class _BranchesIf5 extends ngx.EmbeddedView<_BranchesView> {
+  _BranchesIf5(super.declaration);
+
+  Branches get ctx => declaration.ctx;
+  late final ngx.I18nBlock _ib0;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    _ib0 = ngx.I18nBlock(this, _BranchesView._i18n1, 2);
+    final e1 = appendElement(nr, null, 'i');
+    _ib0.element(0, e1);
+    _ib0.end(ngx.I18nTarget.list(i18nRoot));
+  }
+}
+
+Branches _Branches$factory() => (() => Branches())();
+const BranchesNgDef = ngx.ComponentDef<Branches>(
+  type: Branches,
+  selector: 'app-root',
+  factory: _Branches$factory,
+  template: _BranchesView.new,
+  id: 'c2690178684',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _Branches$debugInfo : null,
+);
+const _Branches$debugInfo = ngx.ClassDebugInfo(className: 'Branches', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 50, properties: _Branches$debugProps);
+List<ngx.DebugProperty> _Branches$debugProps() {
+  return [
+    ngx.DebugProperty('value', (o) => (o as Branches).value),
+  ];
+}
+
 final class _OutletsView extends ngx.ComponentView<Outlets> {
   _OutletsView(super.ref);
 
@@ -336,7 +584,7 @@ final class _OutletsView extends ngx.ComponentView<Outlets> {
     final r = renderer;
     final ctx = this.ctx;
     final v9 = _r0;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngTemplateOutlet')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr7.recordChange('ngTemplateOutlet', _b8, v9);
@@ -356,7 +604,7 @@ final class _OutletsView extends ngx.ComponentView<Outlets> {
     }
     _c11.branch(b13);
     final v22 = _r0;
-    if (ngx.bindingUpdated(_b21, v22)) {
+    if (ngx.bindingUpdated(_b21, v22, 'ngTemplateOutlet')) {
       final cv22 = ngx.setActiveConsumer(null);
       try {
         _dr20.recordChange('ngTemplateOutlet', _b21, v22);
@@ -368,7 +616,7 @@ final class _OutletsView extends ngx.ComponentView<Outlets> {
     }
     _dr20.ngDoCheckHooks();
     final v31 = _r0;
-    if (ngx.bindingUpdated(_b30, v31)) {
+    if (ngx.bindingUpdated(_b30, v31, 'ngTemplateOutlet')) {
       final cv31 = ngx.setActiveConsumer(null);
       try {
         _dr29.recordChange('ngTemplateOutlet', _b30, v31);
@@ -380,7 +628,7 @@ final class _OutletsView extends ngx.ComponentView<Outlets> {
     }
     _dr29.ngDoCheckHooks();
     final v39 = _r0;
-    if (ngx.bindingUpdated(_b38, v39)) {
+    if (ngx.bindingUpdated(_b38, v39, 'ngTemplateOutlet')) {
       final cv39 = ngx.setActiveConsumer(null);
       try {
         _dr37.recordChange('ngTemplateOutlet', _b38, v39);
@@ -456,7 +704,7 @@ final class _OutletsIf1 extends ngx.EmbeddedView<_OutletsView> {
     final r = renderer;
     final ctx = this.ctx;
     final v5 = declaration._r0;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'ngTemplateOutlet')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _dr3.recordChange('ngTemplateOutlet', _b4, v5);
@@ -500,7 +748,7 @@ final class _OutletsIf2 extends ngx.EmbeddedView<_OutletsView> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = declaration._r0;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngTemplateOutlet')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('ngTemplateOutlet', _b6, v7);
@@ -525,7 +773,7 @@ const OutletsNgDef = ngx.ComponentDef<Outlets>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Outlets$debugInfo : null,
 );
-const _Outlets$debugInfo = ngx.ClassDebugInfo(className: 'Outlets', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 54, properties: _Outlets$debugProps);
+const _Outlets$debugInfo = ngx.ClassDebugInfo(className: 'Outlets', filePath: 'test/core/hydration/hydration_checks_test.dart', lineNumber: 66, properties: _Outlets$debugProps);
 List<ngx.DebugProperty> _Outlets$debugProps() {
   return [
     ngx.DebugProperty('text', (o) => (o as Outlets).text),

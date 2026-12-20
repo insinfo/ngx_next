@@ -21,7 +21,7 @@ export 'select_multiple_control_value_accessor.dart';
 final class _SelectMultipleControlValueAccessor$HostBindings extends ngx.HostBindings<SelectMultipleControlValueAccessor> {
   @override
   void create(SelectMultipleControlValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'change', ($event) => instance.onChange($event.target));
     view.listen(hostElement, 'blur', ($event) => instance.onTouched());
   }

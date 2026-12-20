@@ -4,6 +4,8 @@
 // handling); track keys are compared with `==` so value-type keys such as
 // ints and strings behave like JS primitives.
 
+import '../../common/util/console.dart' show consoleWarn;
+
 /// Function used by `@for (...; track expr)` to compute an item's identity.
 typedef TrackByFunction<V> = Object? Function(int index, V item);
 
@@ -57,10 +59,6 @@ int _valuesMatching<V>(int liveIdx, V liveValue, int newIdx, V newValue, TrackBy
 void _recordDuplicateKeys(Map<Object?, Set<int>> keyToIdx, Object? key, int idx) {
   (keyToIdx[key] ??= <int>{}).add(idx);
 }
-
-/// Called with a warning message when duplicated track keys are detected
-/// (dev mode only). Defaults to `print`.
-void Function(String message) reportDuplicateKeys = print;
 
 /// Set to false in production builds (via `const bool.fromEnvironment`).
 const bool ngDevMode = !bool.fromEnvironment('ngx.prod');
@@ -168,6 +166,12 @@ void reconcile<T, V>(
     // Final cleanup steps:
     // - more items in the new collection => insert
     while (liveStartIdx <= newEndIdx) {
+      // Angular reports the duplicated keys of created items in the
+      // `checkNoChanges` pass, which does not reconcile here.
+      if (ngDevMode) {
+        _recordDuplicateKeys(
+            duplicateKeys!, trackByFn(liveStartIdx, newCollection[liveStartIdx]), liveStartIdx);
+      }
       _createOrAttach(liveCollection, detachedItems, trackByFn, liveStartIdx, newCollection[liveStartIdx]);
       liveStartIdx++;
     }
@@ -219,6 +223,10 @@ void reconcile<T, V>(
     // We ran out of items in the old collection: create or attach a
     // previously detached one.
     while (hasNext) {
+      if (ngDevMode) {
+        _recordDuplicateKeys(
+            duplicateKeys!, trackByFn(liveCollection.length, it.current), liveCollection.length);
+      }
       _createOrAttach(liveCollection, detachedItems, trackByFn, liveCollection.length, it.current);
       hasNext = it.moveNext();
     }
@@ -245,7 +253,7 @@ void reconcile<T, V>(
       }
     });
     if (duplicatedKeysMsg.isNotEmpty) {
-      reportDuplicateKeys('NG0955: The provided track expression resulted in duplicated keys for a given '
+      consoleWarn('NG0955: The provided track expression resulted in duplicated keys for a given '
           'collection. Adjust the tracking expression such that it uniquely identifies all the items '
           'in the collection. Duplicated keys were: \n${duplicatedKeysMsg.join(', \n')}.');
     }

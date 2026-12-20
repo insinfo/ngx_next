@@ -59,6 +59,7 @@ Set<Object>? projectedNodesOf(
         out.add(item);
         item = container;
       }
+      if (item is ProjectedBranch) item = item.container;
       if (item is ViewContainer) {
         out.addAll(collectNativeNodes(item));
         final dehydrated = dehydratedViews(item);

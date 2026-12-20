@@ -101,7 +101,7 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.formModel;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngFormModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr7.recordChange('form', _b8, v9);
@@ -113,7 +113,7 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     }
     _dr7.ngDoCheckHooks();
     final v16 = 'group';
-    if (ngx.bindingUpdated(_b15, v16)) {
+    if (ngx.bindingUpdated(_b15, v16, 'ngControlGroup')) {
       final cv16 = ngx.setActiveConsumer(null);
       try {
         _dr14.recordChange('name', _b15, v16);
@@ -124,7 +124,7 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
       _b15 = v16;
     }
     final v18 = ctx.disabled;
-    if (ngx.bindingUpdated(_b17, v18)) {
+    if (ngx.bindingUpdated(_b17, v18, 'ngDisabled')) {
       final cv18 = ngx.setActiveConsumer(null);
       try {
         _dr14.recordChange('disabled', _b17, v18);
@@ -136,7 +136,7 @@ final class _NgControlGroupTestView extends ngx.ComponentView<NgControlGroupTest
     }
     _dr14.ngDoCheckHooks();
     final v27 = 'login';
-    if (ngx.bindingUpdated(_b26, v27)) {
+    if (ngx.bindingUpdated(_b26, v27, 'ngControl')) {
       final cv27 = ngx.setActiveConsumer(null);
       try {
         _dr23.recordChange('name', _b26, v27);

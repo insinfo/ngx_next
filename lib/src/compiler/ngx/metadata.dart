@@ -572,6 +572,10 @@ class ComponentMeta extends DirectiveMeta {
 
   /// Source of `animations: [...]`, copied into the definition.
   String? animationsSource;
+
+  /// The nearest annotated superclass declaring `animations:`, with its
+  /// library.
+  (LibraryNode, String)? animatedSuperclass;
   bool onPush = false;
   Encapsulation encapsulation = Encapsulation.emulated;
   bool preserveWhitespaces = false;
@@ -1219,7 +1223,7 @@ class MetadataExtractor {
           meta.diagnostics.add(NgxDiagnostic(lib, e.key.offset, e.value.end, 'host bindings must be string literals'));
           continue;
         }
-        _addHost(m.host, k.value, v.value);
+        _addHost(m, k.value, v.value);
       }
     }
     final hostDirectives = args?.named['hostDirectives'];
@@ -1311,15 +1315,25 @@ class MetadataExtractor {
     return (s.substring(0, i).trim(), s.substring(i + 1).trim());
   }
 
-  static void _addHost(HostMeta host, String key, String value) {
+  static void _addHost(DirectiveMeta m, String key, String value) {
+    final host = m.host;
     if (key.startsWith('[') && key.endsWith(']')) {
       host.properties[key.substring(1, key.length - 1)] = value;
     } else if (key.startsWith('(') && key.endsWith(')')) {
       host.listeners[key.substring(1, key.length - 1)] = value;
     } else {
-      host.attributes[key] = value;
+      // The classes and styles of a superclass are kept (Angular's
+      // `mergeHostAttrsAcrossInheritance`); later styles win.
+      final inherited = m.isCompat || key != 'class' && key != 'style' ? null : host.attributes[key];
+      host.attributes[key] = switch (inherited) {
+        null => value,
+        _ when key == 'style' => '$inherited;$value',
+        _ => {...inherited.trim().split(_spaces), ...value.trim().split(_spaces)}.join(' '),
+      };
     }
   }
+
+  static final RegExp _spaces = RegExp(r'\s+');
 
   void _members(LibraryNode lib, DartClassInfo c, DartArguments? args, DirectiveMeta m, LibraryMeta meta) {
     // The member metadata of superclasses and mixins is merged, the class's
@@ -1352,6 +1366,18 @@ class MetadataExtractor {
       final annotation = _find(unit, info.annotations, 'Directive') ?? _find(unit, info.annotations, 'Component');
       if (annotation != null && !_isCompatAnnotation(unit, annotation)) {
         _annotationMembers(unit, annotation.arguments, m, meta);
+        if (_find(unit, info.annotations, 'Component') != null) {
+          if (m is ComponentMeta) {
+            if (annotation.arguments?.named['animations'] != null) m.animatedSuperclass = (decl.library, info.name);
+          } else if (!m.isCompat && m.selector != null) {
+            // Abstract directives may extend components.
+            final own = m.classInfo;
+            meta.diagnostics.add(NgxDiagnostic(m.sourceUnit, own.nameOffset, own.nameOffset + own.name.length,
+                'Directives cannot inherit Components. Directive ${own.name} is attempting to extend component '
+                '${info.name}',
+                code: 'NG0903'));
+          }
+        }
       }
       _ownMembers(unit, info, m, meta);
     }
@@ -1425,7 +1451,9 @@ class MetadataExtractor {
           if (q != null) (callee.startsWith('view') ? m.viewQueries : m.contentQueries).add(q);
           continue;
       }
-      _memberAnnotations(lib, m, meta, f.annotations, f.name, f.type, isSetter: false);
+      // `final changes = EventEmitter<int>()`: the type of the initializer.
+      final inferred = callee == null ? null : '${callee.split('.').first}${f.initializerTypeArgs ?? ''}';
+      _memberAnnotations(lib, m, meta, f.annotations, f.name, f.type, isSetter: false, initializerType: inferred);
     }
     // Fields and getters hide the methods of the superclasses (event
     // tear-offs, see [DirectiveMeta.instanceMethods]).
@@ -1499,7 +1527,7 @@ class MetadataExtractor {
 
   void _memberAnnotations(LibraryNode lib, DirectiveMeta m, LibraryMeta meta, List<DartAnnotation> annotations,
       String name, String? type,
-      {required bool isSetter, DartMethod? method}) {
+      {required bool isSetter, DartMethod? method, String? initializerType}) {
     for (final a in annotations) {
       if (_isFrameworkAnnotation(lib, a, 'Input')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
@@ -1520,13 +1548,17 @@ class MetadataExtractor {
       } else if (_isFrameworkAnnotation(lib, a, 'Output')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];
         final alias = pos.isNotEmpty && pos.first is StringLiteral ? (pos.first as StringLiteral).value : name;
-        final isStream = type != null && (type.startsWith('Stream') || type.startsWith('EventEmitter'));
+        final outputType = type ?? initializerType;
+        final isStream =
+            outputType != null && (outputType.startsWith('Stream') || outputType.startsWith('EventEmitter'));
         m.outputs.removeWhere((o) => o.classPropertyName == name);
         m.outputs.add(OutputMeta(
             classPropertyName: name,
             bindingPropertyName: alias,
             kind: isStream ? OutputKind.stream : OutputKind.emitterRef,
-            eventType: _typeArgs(type?.contains('<') == true ? type!.substring(type.indexOf('<')) : null)
+            eventType: _typeArgs(outputType?.contains('<') == true
+                    ? outputType!.substring(outputType.indexOf('<'))
+                    : null)
                 .firstOrNull));
       } else if (_isFrameworkAnnotation(lib, a, 'HostBinding')) {
         final pos = a.arguments?.positional ?? const <ConstExpr>[];

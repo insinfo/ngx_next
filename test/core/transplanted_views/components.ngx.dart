@@ -102,7 +102,7 @@ final class _OnPushInsertIf0 extends ngx.EmbeddedView<_OnPushInsertView> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = ctx.template();
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngTemplateOutlet')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('ngTemplateOutlet', _b6, v7);
@@ -113,7 +113,7 @@ final class _OnPushInsertIf0 extends ngx.EmbeddedView<_OnPushInsertView> {
       _b6 = v7;
     }
     final v10 = ngx.pureFunction1(_pf8, ctx.greeting, (a0) => {'\$implicit': a0});
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'ngTemplateOutletContext')) {
       final cv10 = ngx.setActiveConsumer(null);
       try {
         _dr5.recordChange('ngTemplateOutletContext', _b9, v10);
@@ -636,7 +636,7 @@ final class _ForwardAppIf3 extends ngx.EmbeddedView<_ForwardAppView> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.template;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'template')) {
       _cmp1.instance.template.applyValueUntracked(v3);
       _cmp1.markInputChanged();
       _b2 = v3;
@@ -710,7 +710,7 @@ final class _InsertionView extends ngx.ComponentView<Insertion> {
       _b2 = v3;
     }
     final v11 = ctx.template();
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ngTemplateOutlet')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('ngTemplateOutlet', _b10, v11);
@@ -721,7 +721,7 @@ final class _InsertionView extends ngx.ComponentView<Insertion> {
       _b10 = v11;
     }
     final v14 = ngx.pureFunction1(_pf12, ctx.name, (a0) => {'\$implicit': a0});
-    if (ngx.bindingUpdated(_b13, v14)) {
+    if (ngx.bindingUpdated(_b13, v14, 'ngTemplateOutletContext')) {
       final cv14 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('ngTemplateOutletContext', _b13, v14);
@@ -961,7 +961,7 @@ final class _BackwardAppIf0 extends ngx.EmbeddedView<_BackwardAppView> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.template;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'template')) {
       _cmp1.instance.template.applyValueUntracked(v3);
       _cmp1.markInputChanged();
       _b2 = v3;
@@ -1018,7 +1018,7 @@ final class _EagerInsertionView extends ngx.ComponentView<EagerInsertion> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.template();
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngTemplateOutlet')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('ngTemplateOutlet', _b5, v6);
@@ -1081,7 +1081,7 @@ final class _OnPushInsertionHostView extends ngx.ComponentView<OnPushInsertionHo
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.template();
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'template')) {
       _cmp1.instance.template.applyValueUntracked(v3);
       _cmp1.markInputChanged();
       _b2 = v3;
@@ -1155,7 +1155,7 @@ final class _ShieldedOnPushView extends ngx.ComponentView<ShieldedOnPush> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = _r1;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'template')) {
       _cmp5.instance.template.applyValueUntracked(v7);
       _cmp5.markInputChanged();
       _b6 = v7;
@@ -1248,7 +1248,7 @@ final class _ShieldedEagerView extends ngx.ComponentView<ShieldedEager> {
     final r = renderer;
     final ctx = this.ctx;
     final v7 = _r1;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'template')) {
       _cmp5.instance.template.applyValueUntracked(v7);
       _cmp5.markInputChanged();
       _b6 = v7;
@@ -1310,9 +1310,10 @@ final class _TripleView extends ngx.ComponentView<Triple> {
   late final ngx.ViewContainer _vc4;
   late final _d5 = _i3.typedDirective(_ngx1.NgForOf, _tc2);
   late final ngx.DirectiveRef<_ngx1.NgForOfNgType> _dr6;
-  Object? _b7 = ngx.unset;
-  Object? _b9 = ngx.unset;
-  late final _tc2 = _ngx1.NgForOfNgTypeCtor(ngForOf: false ? (const [1, 2, 3]).ngxWitness : null, ngForOf$bound: false ? (const [1, 2, 3]).ngxWitness : null);
+  final _pf7 = ngx.PureSlot();
+  Object? _b8 = ngx.unset;
+  Object? _b10 = ngx.unset;
+  late final _tc2 = _ngx1.NgForOfNgTypeCtor(ngForOf: false ? (ngx.pureFunction0(_pf7, () => [1, 2, 3])).ngxWitness : null, ngForOf$bound: false ? (ngx.pureFunction0(_pf7, () => [1, 2, 3])).ngxWitness : null);
 
   @override
   void createView() {
@@ -1336,25 +1337,25 @@ final class _TripleView extends ngx.ComponentView<Triple> {
   void updateView() {
     final r = renderer;
     final ctx = this.ctx;
-    final v8 = const [1, 2, 3];
-    if (ngx.bindingUpdated(_b7, v8)) {
-      final cv8 = ngx.setActiveConsumer(null);
+    final v9 = ngx.pureFunction0(_pf7, () => [1, 2, 3]);
+    if (ngx.bindingUpdated(_b8, v9, 'ngForOf')) {
+      final cv9 = ngx.setActiveConsumer(null);
       try {
-        _d5.ngForOf = v8;
+        _d5.ngForOf = v9;
       } finally {
-        ngx.setActiveConsumer(cv8);
+        ngx.setActiveConsumer(cv9);
       }
-      _b7 = v8;
+      _b8 = v9;
     }
-    final v10 = ctx.template();
-    if (ngx.bindingUpdated(_b9, v10)) {
-      final cv10 = ngx.setActiveConsumer(null);
+    final v11 = ctx.template();
+    if (ngx.bindingUpdated(_b10, v11, 'ngForTemplate')) {
+      final cv11 = ngx.setActiveConsumer(null);
       try {
-        _d5.ngForTemplate = v10;
+        _d5.ngForTemplate = v11;
       } finally {
-        ngx.setActiveConsumer(cv10);
+        ngx.setActiveConsumer(cv11);
       }
-      _b9 = v10;
+      _b10 = v11;
     }
     _dr6.ngDoCheckHooks();
   }
@@ -1433,7 +1434,7 @@ final class _TripleAppView extends ngx.ComponentView<TripleApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = _r0;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'template')) {
       _cmp4.instance.template.applyValueUntracked(v6);
       _cmp4.markInputChanged();
       _b5 = v6;
@@ -1567,7 +1568,7 @@ final class _OnPushVcView extends ngx.ComponentView<OnPushVc> {
   late final ngx.Query<Object?> _vq0;
   late final Object _r1;
   late final Object _qn4;
-  late final ngx.ViewContainerRef _qv3 = ngx.ViewContainerRef(createElementContainer(_qn4), injector);
+  late final ngx.ViewContainerRef _qv3 = ngx.NodeInjector(injector, _qn4, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   void _qc0(List<Object?> out) {
     out.add(_qv3);
   }
@@ -1625,7 +1626,7 @@ final class _EagerVcView extends ngx.ComponentView<EagerVc> {
   late final ngx.Query<Object?> _vq0;
   late final Object _r1;
   late final Object _qn4;
-  late final ngx.ViewContainerRef _qv3 = ngx.ViewContainerRef(createElementContainer(_qn4), injector);
+  late final ngx.ViewContainerRef _qv3 = ngx.NodeInjector(injector, _qn4, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   void _qc0(List<Object?> out) {
     out.add(_qv3);
   }
@@ -1733,7 +1734,7 @@ final class _DetachAppView extends ngx.ComponentView<DetachApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v9 = _r3;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'template')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _cmp7.recordChange('template', _b8, v9);
@@ -1746,7 +1747,7 @@ final class _DetachAppView extends ngx.ComponentView<DetachApp> {
     }
     _cmp7.ngDoCheckHooks();
     final v13 = _r3;
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'template')) {
       final cv13 = ngx.setActiveConsumer(null);
       try {
         _cmp11.recordChange('template', _b12, v13);

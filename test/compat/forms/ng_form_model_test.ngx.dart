@@ -141,7 +141,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     final r = renderer;
     final ctx = this.ctx;
     final v11 = ctx.formModel;
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ngFormModel')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('form', _b10, v11);
@@ -153,7 +153,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
     }
     _dr9.ngDoCheckHooks();
     final v19 = ctx.needsLogin;
-    if (ngx.bindingUpdated(_b18, v19)) {
+    if (ngx.bindingUpdated(_b18, v19, 'ngIf')) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
         _d17.ngIf = v19;
@@ -163,7 +163,7 @@ final class _NgFormModelTestView extends ngx.ComponentView<NgFormModelTest> {
       _b18 = v19;
     }
     final v27 = 'passwords';
-    if (ngx.bindingUpdated(_b26, v27)) {
+    if (ngx.bindingUpdated(_b26, v27, 'ngControlGroup')) {
       final cv27 = ngx.setActiveConsumer(null);
       try {
         _dr24.recordChange('name', _b26, v27);
@@ -227,7 +227,7 @@ final class _NgFormModelTestTemplate0 extends ngx.TemplateView<_NgFormModelTestV
     final r = renderer;
     final ctx = this.ctx;
     final v12 = 'login';
-    if (ngx.bindingUpdated(_b11, v12)) {
+    if (ngx.bindingUpdated(_b11, v12, 'ngControl')) {
       final cv12 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('name', _b11, v12);

@@ -205,7 +205,7 @@ final class _PitAppView extends ngx.ComponentView<PitApp> {
     final r = renderer;
     final ctx = this.ctx;
     final v13 = ctx.show;
-    if (ngx.bindingUpdated(_b12, v13)) {
+    if (ngx.bindingUpdated(_b12, v13, 'ngIf')) {
       final cv13 = ngx.setActiveConsumer(null);
       try {
         _d11.ngIf = v13;
@@ -215,7 +215,7 @@ final class _PitAppView extends ngx.ComponentView<PitApp> {
       _b12 = v13;
     }
     final v22 = ctx.show;
-    if (ngx.bindingUpdated(_b21, v22)) {
+    if (ngx.bindingUpdated(_b21, v22, 'ngIf')) {
       final cv22 = ngx.setActiveConsumer(null);
       try {
         _d20.ngIf = v22;
@@ -225,7 +225,7 @@ final class _PitAppView extends ngx.ComponentView<PitApp> {
       _b21 = v22;
     }
     final v30 = ctx.show;
-    if (ngx.bindingUpdated(_b29, v30)) {
+    if (ngx.bindingUpdated(_b29, v30, 'ngIf')) {
       final cv30 = ngx.setActiveConsumer(null);
       try {
         _d28.ngIf = v30;
@@ -235,7 +235,7 @@ final class _PitAppView extends ngx.ComponentView<PitApp> {
       _b29 = v30;
     }
     final v38 = ctx.show;
-    if (ngx.bindingUpdated(_b37, v38)) {
+    if (ngx.bindingUpdated(_b37, v38, 'ngIf')) {
       final cv38 = ngx.setActiveConsumer(null);
       try {
         _d36.ngIf = v38;

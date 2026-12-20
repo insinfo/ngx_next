@@ -5,7 +5,9 @@
 // context reads.
 import '../di/injector.dart';
 import '../render/renderer.dart';
+import '../sanitization/bypass.dart' show unwrapSafeValue;
 import '../signals/api.dart' show WritableSignal;
+import 'host_renderers.dart' show StylingLayer;
 import 'view.dart';
 
 // ---------------------------------------------------------------------------
@@ -17,7 +19,7 @@ import 'view.dart';
 /// [OnDestroy] are destroyed with the view.
 P instantiatePipe<P>(PipeDef<P> def, Injector injector, View view) {
   if (ngDevModeEnabled) def = debugOverriddenDef(def);
-  final pipe = runInInjectionContext(injector, def.factory);
+  final pipe = createPipeOn(injector, view, def.factory);
   if (pipe is OnDestroy) view.addCleanup(pipe.ngOnDestroy);
   return pipe;
 }
@@ -114,6 +116,14 @@ final class PureSlot {
     final p = _args;
     return p != null && looseIdentical(p[0], a);
   }
+}
+
+/// A constant literal, created once per binding and view: like every other
+/// literal it belongs to its binding, which may change it.
+R pureFunction0<R>(PureSlot slot, R Function() fn) {
+  if (slot._args != null) return slot._result as R;
+  slot._args = const [];
+  return slot._result = fn();
 }
 
 R pureFunction1<R, A>(PureSlot slot, A a, R Function(A) fn) {
@@ -269,7 +279,7 @@ Object? contextRead(Object? context, String name, Object? Function(dynamic conte
 final RegExp _whitespace = RegExp(r'\s+');
 
 /// Splits a class string into class names.
-Iterable<String> _classNames(String s) sync* {
+Iterable<String> classNames(String s) sync* {
   for (final c in s.trim().split(_whitespace)) {
     if (c.isNotEmpty) yield c;
   }
@@ -281,142 +291,167 @@ Iterable<String> _classNames(String s) sync* {
 /// elements without one update the DOM directly.
 final class ClassStyling {
   ClassStyling(this._renderer, this._element, String staticClasses)
-      : _static = _classNames(staticClasses).toSet() {
-    _applied.addAll(_static);
+      : _static = _renderer is StylingLayer ? const {} : classNames(staticClasses).toSet() {
+    for (final name in _static) {
+      _applied[name] = true;
+    }
   }
 
   final Renderer _renderer;
   final Object _element;
   final Set<String> _static;
-  final Set<String> _applied = {};
-  Object? _map;
+
+  /// The classes written to the element (true) or removed from it.
+  final Map<String, bool> _applied = {};
+  Object? _map = unset;
   final Map<String, bool> _props = {};
-  bool _dirty = false;
 
   /// `[class]="value"`: a string, an iterable of class names or a map of
-  /// class name(s) to truthy values.
+  /// class names to truthy values.
   void setMap(Object? value) {
-    if (identical(value, _map)) return;
+    if (!bindingUpdated(_map, value)) return;
     _map = value;
-    _dirty = true;
+    _applyMap(value);
   }
 
   /// `[class.name]="value"`.
   void setProp(String name, bool value) {
-    if (_props[name] == value) return;
+    if (!bindingUpdated(_props[name] ?? unset, value, name)) return;
     _props[name] = value;
-    _dirty = true;
+    _apply(name, value);
+    _applied[name] = value;
   }
 
-  /// Applies pending changes to the DOM.
-  void apply() {
-    if (!_dirty) return;
-    _dirty = false;
-    final desired = <String>{..._static};
-    final map = _map;
+  void _apply(String name, bool on) {
+    final previous = _applied[name];
+    if (previous == on) return;
+    if (on) {
+      _renderer.addClass(_element, name);
+    } else if (previous != null || _renderer is StylingLayer) {
+      _renderer.removeClass(_element, name);
+    }
+  }
+
+  void _applyMap(Object? map) {
+    final desired = <String, bool>{for (final name in _static) name: true};
     if (map is String) {
-      desired.addAll(_classNames(map));
+      for (final name in classNames(map)) {
+        desired[name] = true;
+      }
     } else if (map is Map<Object?, Object?>) {
       map.forEach((k, v) {
-        if (k is String && _truthy(v)) desired.addAll(_classNames(k));
+        final name = _className(k);
+        if (name != null) desired[name] = _truthy(v);
       });
     } else if (map is Iterable<Object?>) {
       for (final c in map) {
-        if (c is String) desired.addAll(_classNames(c));
+        final name = _className(c);
+        if (name != null) desired[name] = true;
+      }
+    } else if (map != null) {
+      for (final name in classNames(map.toString())) {
+        desired[name] = true;
       }
     }
-    _props.forEach((name, on) {
-      if (on) {
-        desired.add(name);
-      } else {
-        desired.remove(name);
+    desired.addAll(_props);
+    final renderer = _renderer;
+    _applied.forEach((name, on) {
+      if (desired.containsKey(name)) return;
+      if (renderer is StylingLayer) {
+        renderer.unsetClass(name);
+      } else if (on) {
+        renderer.removeClass(_element, name);
       }
     });
-    for (final c in _applied) {
-      if (!desired.contains(c)) _renderer.removeClass(_element, c);
-    }
-    for (final c in desired) {
-      if (!_applied.contains(c)) _renderer.addClass(_element, c);
-    }
+    desired.forEach(_apply);
     _applied
       ..clear()
       ..addAll(desired);
+  }
+
+  /// A class of a `[class]` list or map: Angular's `classKeyValueArraySet`
+  /// takes any value as a string, and ignores those that are not a class.
+  static String? _className(Object? value) {
+    final name = value is String ? value : value.toString();
+    return name.isEmpty || name.contains(_whitespace) ? null : name;
   }
 }
 
 /// Style bindings of one element, merged like [ClassStyling]:
 /// `[style.x]` over `[style]` over the static `style` attribute.
 final class StyleStyling {
-  StyleStyling(this._renderer, this._element, String staticStyle) : _static = parseStyle(staticStyle) {
+  StyleStyling(this._renderer, this._element, String staticStyle)
+      : _static = _renderer is StylingLayer ? const {} : parseStyle(staticStyle) {
     _applied.addAll(_static);
   }
 
   final Renderer _renderer;
   final Object _element;
   final Map<String, String> _static;
-  final Map<String, String> _applied = {};
-  Object? _map;
+
+  /// The styles written to the element, or removed from it (null).
+  final Map<String, String?> _applied = {};
+  Object? _map = unset;
   final Map<String, String?> _props = {};
-  bool _dirty = false;
 
   /// `[style]="value"`: a `a: b; c: d` string or a map of property to value.
   void setMap(Object? value) {
-    if (identical(value, _map)) return;
+    if (!bindingUpdated(_map, value)) return;
     _map = value;
-    _dirty = true;
+    _applyMap(unwrapSafeValue(value));
   }
 
   /// `[style.name.unit]="value"`; null removes the property.
   void setProp(String name, Object? value, [String? unit]) {
     final v = styleValue(value, unit);
-    if (_props.containsKey(name) && _props[name] == v) return;
+    if (!bindingUpdated(_props.containsKey(name) ? _props[name] : unset, v, name)) return;
     _props[name] = v;
-    _dirty = true;
+    _apply(name, v);
+    _applied[name] = v;
   }
 
-  void apply() {
-    if (!_dirty) return;
-    _dirty = false;
-    final desired = <String, String>{..._static};
-    final map = _map;
+  void _apply(String name, String? v) {
+    final known = _applied.containsKey(name);
+    if (known && _applied[name] == v) return;
+    if (v != null) {
+      setStyleProperty(_renderer, _element, name, v);
+    } else if (known || _renderer is StylingLayer) {
+      removeStyleProperty(_renderer, _element, name);
+    }
+  }
+
+  void _applyMap(Object? map) {
+    final desired = <String, String?>{..._static};
     if (map is String) {
       desired.addAll(parseStyle(map));
     } else if (map is Map<Object?, Object?>) {
       map.forEach((k, v) {
-        if (k is! String) return;
-        final s = styleValue(v, null);
-        if (s == null) {
-          desired.remove(k);
-        } else {
-          desired[k] = s;
-        }
+        if (k is String) desired[k] = styleValue(v, null);
       });
     }
-    _props.forEach((name, v) {
-      if (v == null) {
-        desired.remove(name);
-      } else {
-        desired[name] = v;
+    desired.addAll(_props);
+    final renderer = _renderer;
+    _applied.forEach((name, v) {
+      if (desired.containsKey(name)) return;
+      if (renderer is StylingLayer) {
+        renderer.unsetStyle(name);
+      } else if (v != null) {
+        removeStyleProperty(renderer, _element, name);
       }
     });
-    _applied.forEach((name, _) {
-      if (!desired.containsKey(name)) removeStyleProperty(_renderer, _element, name);
-    });
-    desired.forEach((name, v) {
-      if (_applied[name] != v) setStyleProperty(_renderer, _element, name, v);
-    });
+    desired.forEach(_apply);
     _applied
       ..clear()
       ..addAll(desired);
   }
 }
 
-/// Port of `ɵɵstyleProp`'s value normalization: null/undefined/'' remove
+/// Port of `ɵɵstyleProp`'s value normalization: null and blank values remove
 /// the property; [unit] is appended to other values.
 String? styleValue(Object? value, String? unit) {
   if (value == null) return null;
-  final s = value is String ? value : value.toString();
-  if (s.isEmpty) return null;
+  final s = value is String ? value : unwrapSafeValue(value).toString();
+  if (s.isEmpty || s.trim().isEmpty) return null;
   return unit == null ? s : '$s$unit';
 }
 
@@ -510,6 +545,14 @@ void setAttributeValue(Renderer renderer, Object element, String name, Object? v
   } else {
     renderer.setAttribute(element, name, value is String ? value : value.toString(), namespace);
   }
+}
+
+/// The value of a `[class]` or `[style]` binding to an input of a directive,
+/// which gets the static classes or styles of the element too (Angular's
+/// `checkStylingMap`, `concatStringsWithSpace`).
+String withStaticStyling(String before, Object? value) {
+  final after = value == null || value == false ? '' : '$value';
+  return after.isEmpty ? before : '$before $after';
 }
 
 /// Port of `ɵɵstyleProp` for elements without a `[style]` map binding.

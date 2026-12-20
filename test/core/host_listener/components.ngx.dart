@@ -35,7 +35,7 @@ export 'components.dart';
 final class _HostFalse$HostBindings extends ngx.HostBindings<HostFalse> {
   @override
   void create(HostFalse instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'click', ($event) => instance.onClick());
   }
 }
@@ -57,7 +57,7 @@ List<ngx.DebugProperty> _HostFalse$debugProps() {
 final class _ListenerFalse$HostBindings extends ngx.HostBindings<ListenerFalse> {
   @override
   void create(ListenerFalse instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'click', ($event) => instance.onClick($event));
   }
 }
@@ -79,7 +79,7 @@ List<ngx.DebugProperty> _ListenerFalse$debugProps() {
 final class _HostTrue$HostBindings extends ngx.HostBindings<HostTrue> {
   @override
   void create(HostTrue instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'click', ($event) => instance.onClick());
     view.listen(hostElement, 'keydown', ($event) => instance.onKey());
   }
@@ -198,7 +198,7 @@ final class _HostListenerAppView extends ngx.ComponentView<HostListenerApp> {
     _dr18.ngDoCheckHooks();
     _dr20.ngDoCheckHooks();
     final v32 = ctx.group;
-    if (ngx.bindingUpdated(_b31, v32)) {
+    if (ngx.bindingUpdated(_b31, v32, 'formGroup')) {
       final cv32 = ngx.setActiveConsumer(null);
       try {
         _dr30.recordChange('form', _b31, v32);

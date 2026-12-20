@@ -86,7 +86,7 @@ final class _JsBenchmarkAppFor0 extends ngx.ForView<_JsBenchmarkAppView, Object?
     final r = renderer;
     final ctx = this.ctx;
     final v3 = (v$item.id == ctx.selected);
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'danger')) {
       if (v3) { r.addClass(_e1, 'danger'); } else { r.removeClass(_e1, 'danger'); }
       _b2 = v3;
     }
@@ -159,7 +159,7 @@ final class _TreeComponentView extends ngx.ComponentView<TreeComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = (((ctx.data.depth % 2) == 0) ? '' : 'grey');
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'background-color')) {
       ngx.applyStyleProp(r, _e1, 'background-color', v3);
       _b2 = v3;
     }
@@ -209,7 +209,7 @@ final class _TreeComponentIf0 extends ngx.EmbeddedView<_TreeComponentView> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.data.right!;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'data')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.data = v3;
@@ -244,7 +244,7 @@ final class _TreeComponentIf1 extends ngx.EmbeddedView<_TreeComponentView> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.data.left!;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'data')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.data = v3;
@@ -340,7 +340,7 @@ final class _TreeRootIf0 extends ngx.EmbeddedView<_TreeRootView> {
     final r = renderer;
     final ctx = this.ctx;
     final v3 = ctx.data!;
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'data')) {
       final cv3 = ngx.setActiveConsumer(null);
       try {
         _cmp1.instance.data = v3;
@@ -459,7 +459,7 @@ final class _LargeTableComponentFor1 extends ngx.ForView<_LargeTableComponentFor
     final r = renderer;
     final ctx = this.ctx;
     final v3 = (((v$cell.row % 2) == 0) ? '' : 'grey');
-    if (ngx.bindingUpdated(_b2, v3)) {
+    if (ngx.bindingUpdated(_b2, v3, 'background-color')) {
       ngx.applyStyleProp(r, _e1, 'background-color', v3);
       _b2 = v3;
     }

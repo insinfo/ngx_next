@@ -7,6 +7,8 @@ export 'sanitization.dart'
         SanitizationEnvironment,
         SanitizationDomAdapter,
         dynamicHostTagName,
+        hostSrc,
+        imgVideoSrc,
         sanitizeHtml,
         sanitizeStyle,
         sanitizeUrl,

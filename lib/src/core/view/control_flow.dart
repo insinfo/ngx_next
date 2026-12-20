@@ -4,6 +4,8 @@
 // and the public TemplateRef / ViewContainerRef APIs
 // (linker/template_ref.ts, linker/view_container_ref.ts).
 import '../../common/errors.dart' show RuntimeError;
+import '../../common/util/console.dart' show consoleWarn;
+import '../debug/debug_registry.dart' show debugNodeAdapter;
 import '../debug/profiler.dart' show ProfilerEvent, profiler, profilerEnabled;
 import '../di/chained_injector.dart';
 import '../di/injector.dart';
@@ -33,10 +35,7 @@ class ConditionalContainer extends ViewContainer {
   /// Creates the view of a branch (generated per block).
   final BranchFactory? factory;
 
-  /// One anchor per branch, when the branches are rendered at different
-  /// places: the branches of a block inside an i18n message are placed by
-  /// the translation (Angular renders each `@if` / `@case` branch in the
-  /// container of its own template).
+  @override
   final List<Object>? branchAnchors;
 
   @override
@@ -159,7 +158,9 @@ class RepeaterContainer<T> extends ViewContainer {
     }
     _lastCollection = collection;
     _needsIndexUpdate = false;
+    if (ngDevModeEnabled) _live.created = _live.destroyed = 0;
     reconcile<ForView<View, T>, T>(_live, collection, trackBy);
+    if (ngDevModeEnabled) _warnAboutReCreation();
     // Moves / inserts / removals shift indexes, so refresh all contexts.
     final count = views.length;
     for (var i = 0; i < count; i++) {
@@ -174,6 +175,22 @@ class RepeaterContainer<T> extends ViewContainer {
     if (empty != null) {
       empty.update(count == 0 ? 0 : -1, createEmpty!);
     }
+  }
+
+  /// Warns about situations where the entire collection was re-created by
+  /// the reconciliation. This might report cases where it is the intended
+  /// behavior; most of the time it is undesired.
+  void _warnAboutReCreation() {
+    final size = views.length;
+    final Function trackBy = this.trackBy;
+    if (size == 0 || _live.created != size || _live.destroyed != size || !identical(trackBy, trackByItem)) return;
+    // Anything more than a text node is considered expensive to create again.
+    final nodes = views.first.rootItems;
+    if (nodes.isEmpty || nodes.length == 1 && debugNodeAdapter.nodeType(nodes.single) == 3) return;
+    consoleWarn('NG0956: The configured tracking expression (track by identity) caused re-creation of the entire '
+        'collection of size $size. This is an expensive operation requiring destruction and subsequent creation of '
+        'DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely '
+        'identifies items in a collection.');
   }
 
   Iterable<T>? get lastCollection => _lastCollection;
@@ -195,6 +212,10 @@ class RepeaterContainer<T> extends ViewContainer {
 class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   _LiveCollection(this.container);
   final RepeaterContainer<T> container;
+
+  /// The operations of the last reconciliation, in dev mode.
+  int created = 0;
+  int destroyed = 0;
 
   @override
   int get length => container.views.length;
@@ -219,11 +240,16 @@ class _LiveCollection<T> extends LiveCollection<ForView<View, T>, T> {
   }
 
   @override
-  ForView<View, T> create(int index, T value) =>
-      container.createItem(container.hostView, value, index, container.views.length);
+  ForView<View, T> create(int index, T value) {
+    if (ngDevModeEnabled) created++;
+    return container.createItem(container.hostView, value, index, container.views.length);
+  }
 
   @override
-  void destroy(ForView<View, T> item) => item.destroyInternal();
+  void destroy(ForView<View, T> item) {
+    if (ngDevModeEnabled) destroyed++;
+    item.destroyInternal();
+  }
 
   @override
   @pragma('dart2js:as:trust')
@@ -362,7 +388,12 @@ class ViewContainerRef {
   final ViewContainer container;
   final Injector injector;
 
-  ElementRef<Object> get element => ElementRef(container.anchor);
+  /// The element of the container: its anchor for `<ng-template>` and
+  /// `<ng-container>`.
+  ElementRef<Object> get element {
+    final i = injector;
+    return ElementRef(i is NodeInjector ? i.element : container.anchor);
+  }
 
   int get length => container.length;
 
@@ -390,8 +421,8 @@ class ViewContainerRef {
 
   /// Creates a component dynamically (Angular's `createComponent`).
   ///
-  /// The component resolves tokens from [injector] (default: this
-  /// container's injector), then from [environmentInjector] when given.
+  /// The component resolves tokens from [injector] (default:
+  /// [parentInjector], since it is a sibling of this container), then from [environmentInjector] when given.
   ///
   /// [onError] intercepts the errors thrown while the component is checked
   /// (lifecycle hooks, template, effects); errors of its constructor and
@@ -413,7 +444,7 @@ class ViewContainerRef {
     final host = renderer.hydration?.claimComponentHost(container, def) ?? createHostElement(renderer, def);
     // Like `ComponentFactory.create`: the style host of the new element.
     renderer.addStyleHost(host);
-    final contextInjector = injector ?? this.injector;
+    final contextInjector = injector ?? parentInjector;
     final ref = createDynamicComponent(def,
         renderer: renderer,
         hostElement: host,
@@ -487,9 +518,10 @@ class ViewContainerRef {
 ///
 /// Its check runs the component's pre-order hooks (ngOnChanges, ngOnInit,
 /// ngDoCheck), then, through [View.refreshView], the component's view, its
-/// content/view hooks and its host bindings.
+/// content/view hooks and its host bindings. Like the component, it is only
+/// checked when dirty with the OnPush strategy.
 class ComponentHostView extends View {
-  ComponentHostView(this.ref, View? parent) : super(ref.renderer, parent, checkAlways: true) {
+  ComponentHostView(this.ref, View? parent) : super(ref.renderer, parent, checkAlways: !ref.def.onPush) {
     addRootComponent(ref);
     // Dirty marking of the component's view reaches this view (targeted
     // change detection starts from the roots).
@@ -519,11 +551,11 @@ class ComponentHostView extends View {
 
   /// The host element, then the anchor of its `ViewContainerRef`, if any.
   @override
-  late final List<Object> rootNodes = [ref.hostElement];
+  late final List<Object> rootItems = [ref.hostElement];
 
   @override
   bool insertRootNodeAfter(Object reference, Object node) {
-    rootNodes.insert(rootNodes.indexOf(reference) + 1, node);
+    rootItems.insert(rootItems.indexOf(reference) + 1, node);
     return true;
   }
 }

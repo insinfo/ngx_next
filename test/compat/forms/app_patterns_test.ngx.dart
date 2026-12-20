@@ -53,7 +53,7 @@ export 'app_patterns_test.dart';
 final class _AppNumberValueAccessor$HostBindings extends ngx.HostBindings<AppNumberValueAccessor> {
   @override
   void create(AppNumberValueAccessor instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'blur', ($event) => instance.touchHandler());
     view.listen(hostElement, 'change', ($event) => instance.handleChange($event.target!.value));
     view.listen(hostElement, 'input', ($event) => instance.handleChange($event.target!.value));
@@ -376,7 +376,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     final ctx = this.ctx;
     _dr8.ngDoCheckHooks();
     final v23 = ngx.twoWayValue(ctx.person.name);
-    if (ngx.bindingUpdated(_b22, v23)) {
+    if (ngx.bindingUpdated(_b22, v23, 'ngModel')) {
       final cv23 = ngx.setActiveConsumer(null);
       try {
         _dr14.recordChange('model', _b22, v23);
@@ -387,7 +387,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
       _b22 = v23;
     }
     final v25 = 4;
-    if (ngx.bindingUpdated(_b24, v25)) {
+    if (ngx.bindingUpdated(_b24, v25, 'minlength')) {
       final cv25 = ngx.setActiveConsumer(null);
       try {
         _d18.minLength = v25;
@@ -397,7 +397,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
       _b24 = v25;
     }
     final v27 = 20;
-    if (ngx.bindingUpdated(_b26, v27)) {
+    if (ngx.bindingUpdated(_b26, v27, 'maxlength')) {
       final cv27 = ngx.setActiveConsumer(null);
       try {
         _d20.maxlength = v27;
@@ -409,7 +409,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _dr14.ngDoCheckHooks();
     _dr16.ngDoCheckHooks();
     final v36 = (switch ((switch ((_r2.controls!['name'] != null)) { final $$t0 when !ngx.truthy($$t0) => $$t0, _ => _r2.controls!['name']!.touched })) { final $$t1 when !ngx.truthy($$t1) => $$t1, _ => _r2.controls!['name']!.hasError('required') });
-    if (ngx.bindingUpdated(_b35, v36)) {
+    if (ngx.bindingUpdated(_b35, v36, 'ngIf')) {
       final cv36 = ngx.setActiveConsumer(null);
       try {
         _d34.ngIf = v36;
@@ -419,7 +419,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
       _b35 = v36;
     }
     final v49 = ngx.twoWayValue(ctx.person.age);
-    if (ngx.bindingUpdated(_b48, v49)) {
+    if (ngx.bindingUpdated(_b48, v49, 'ngModel')) {
       final cv49 = ngx.setActiveConsumer(null);
       try {
         _dr41.recordChange('model', _b48, v49);
@@ -430,7 +430,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
       _b48 = v49;
     }
     final v51 = 3;
-    if (ngx.bindingUpdated(_b50, v51)) {
+    if (ngx.bindingUpdated(_b50, v51, 'appPrecision')) {
       final cv51 = ngx.setActiveConsumer(null);
       try {
         _dr47.recordChange('precision', _b50, v51);
@@ -445,7 +445,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _dr45.ngDoCheckHooks();
     _dr47.ngDoCheckHooks();
     final v61 = ngx.twoWayValue(ctx.person.kind);
-    if (ngx.bindingUpdated(_b60, v61)) {
+    if (ngx.bindingUpdated(_b60, v61, 'ngModel')) {
       final cv61 = ngx.setActiveConsumer(null);
       try {
         _dr57.recordChange('model', _b60, v61);
@@ -458,7 +458,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _dr57.ngDoCheckHooks();
     _dr59.ngDoCheckHooks();
     final v71 = ctx.kinds;
-    if (ngx.bindingUpdated(_b70, v71)) {
+    if (ngx.bindingUpdated(_b70, v71, 'ngForOf')) {
       final cv71 = ngx.setActiveConsumer(null);
       try {
         _d68.ngForOf = v71;
@@ -469,7 +469,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     }
     _dr69.ngDoCheckHooks();
     final v80 = ngx.twoWayValue(ctx.person.active);
-    if (ngx.bindingUpdated(_b79, v80)) {
+    if (ngx.bindingUpdated(_b79, v80, 'ngModel')) {
       final cv80 = ngx.setActiveConsumer(null);
       try {
         _dr76.recordChange('model', _b79, v80);
@@ -482,7 +482,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _dr76.ngDoCheckHooks();
     _dr78.ngDoCheckHooks();
     final v92 = ctx.female;
-    if (ngx.bindingUpdated(_b91, v92)) {
+    if (ngx.bindingUpdated(_b91, v92, 'ngModel')) {
       final cv92 = ngx.setActiveConsumer(null);
       try {
         _dr86.recordChange('model', _b91, v92);
@@ -496,7 +496,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _dr88.ngDoCheckHooks();
     _dr90.ngDoCheckHooks();
     final v104 = ctx.male;
-    if (ngx.bindingUpdated(_b103, v104)) {
+    if (ngx.bindingUpdated(_b103, v104, 'ngModel')) {
       final cv104 = ngx.setActiveConsumer(null);
       try {
         _dr98.recordChange('model', _b103, v104);
@@ -510,7 +510,7 @@ final class _PersonFormComponentView extends ngx.ComponentView<PersonFormCompone
     _dr100.ngDoCheckHooks();
     _dr102.ngDoCheckHooks();
     final v115 = ngx.twoWayValue(ctx.person.document);
-    if (ngx.bindingUpdated(_b114, v115)) {
+    if (ngx.bindingUpdated(_b114, v115, 'ngModel')) {
       final cv115 = ngx.setActiveConsumer(null);
       try {
         _dr110.recordChange('model', _b114, v115);
@@ -572,7 +572,7 @@ final class _PersonFormComponentTemplate1 extends ngx.TemplateView<_PersonFormCo
     final r = renderer;
     final ctx = this.ctx;
     final v5 = _ngx13.NgForOf.ngTemplateContextGuard(declaration._d68, context).$implicit;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'ngValue')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.ngValue = v5;
@@ -669,7 +669,7 @@ final class _StandaloneNgModelComponentView extends ngx.ComponentView<Standalone
     final r = renderer;
     final ctx = this.ctx;
     final v10 = ctx.filter;
-    if (ngx.bindingUpdated(_b9, v10)) {
+    if (ngx.bindingUpdated(_b9, v10, 'ngModel')) {
       final cv10 = ngx.setActiveConsumer(null);
       try {
         _dr6.recordChange('model', _b9, v10);
@@ -784,7 +784,7 @@ final class _FormModelComponentView extends ngx.ComponentView<FormModelComponent
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.form;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngFormModel')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('form', _b5, v6);

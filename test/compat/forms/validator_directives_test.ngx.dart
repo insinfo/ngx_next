@@ -129,7 +129,7 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
     final ctx = this.ctx;
     _dr8.ngDoCheckHooks();
     final v18 = ctx.value;
-    if (ngx.bindingUpdated(_b17, v18)) {
+    if (ngx.bindingUpdated(_b17, v18, 'ngModel')) {
       final cv18 = ngx.setActiveConsumer(null);
       try {
         _dr13.recordChange('model', _b17, v18);
@@ -140,7 +140,7 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
       _b17 = v18;
     }
     final v20 = ctx.required;
-    if (ngx.bindingUpdated(_b19, v20)) {
+    if (ngx.bindingUpdated(_b19, v20, 'required')) {
       final cv20 = ngx.setActiveConsumer(null);
       try {
         _d16.required = v20;
@@ -152,7 +152,7 @@ final class _DynamicRequiredComponentView extends ngx.ComponentView<DynamicRequi
     _dr13.ngDoCheckHooks();
     _dr15.ngDoCheckHooks();
     final v31 = ctx.value;
-    if (ngx.bindingUpdated(_b30, v31)) {
+    if (ngx.bindingUpdated(_b30, v31, 'ngModel')) {
       final cv31 = ngx.setActiveConsumer(null);
       try {
         _dr26.recordChange('model', _b30, v31);
@@ -292,7 +292,7 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
     final ctx = this.ctx;
     _dr8.ngDoCheckHooks();
     final v19 = ctx.value;
-    if (ngx.bindingUpdated(_b18, v19)) {
+    if (ngx.bindingUpdated(_b18, v19, 'ngModel')) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
         _dr13.recordChange('model', _b18, v19);
@@ -303,7 +303,7 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
       _b18 = v19;
     }
     final v21 = ctx.pattern;
-    if (ngx.bindingUpdated(_b20, v21)) {
+    if (ngx.bindingUpdated(_b20, v21, 'pattern')) {
       final cv21 = ngx.setActiveConsumer(null);
       try {
         _d16.pattern = v21;
@@ -315,7 +315,7 @@ final class _DynamicPatternComponentView extends ngx.ComponentView<DynamicPatter
     _dr13.ngDoCheckHooks();
     _dr15.ngDoCheckHooks();
     final v33 = ctx.value;
-    if (ngx.bindingUpdated(_b32, v33)) {
+    if (ngx.bindingUpdated(_b32, v33, 'ngModel')) {
       final cv33 = ngx.setActiveConsumer(null);
       try {
         _dr27.recordChange('model', _b32, v33);

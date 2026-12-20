@@ -131,7 +131,7 @@ class NodeAnimationRuntime implements ViewNodeAnimations {
 
   @override
   void viewInserted(View view) {
-    for (final root in view.rootNodes) {
+    for (final root in view.rootItems) {
       final item = viewRootItem(view, root);
       if (item is ViewContainer) {
         for (final v in item.views) {
@@ -160,7 +160,7 @@ class NodeAnimationRuntime implements ViewNodeAnimations {
 
   @override
   void removeViewNodes(View view) {
-    for (final root in view.rootNodes) {
+    for (final root in view.rootItems) {
       final item = viewRootItem(view, root);
       if (item is ViewContainer) {
         // Port of `applyContainer`: the anchor waits for the leave

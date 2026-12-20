@@ -519,7 +519,10 @@ class _LibraryEmitter {
 
   String _factory(ClassMeta m, {String typeArguments = ''}) {
     final deps = m.deps;
-    if (deps == null) return '() => throw StateError(${_str('${m.name} cannot be created by DI')})';
+    // The definition of an abstract class only serves its subclasses.
+    final info = m.classInfo;
+    final abstract = info.isAbstract && !info.constructors.any((c) => c.isFactory && (c.name?.isEmpty ?? true));
+    if (deps == null || abstract) return '() => throw StateError(${_str('${m.name} cannot be created by DI')})';
     final directive = m is DirectiveMeta && m.isCompat;
     return '() => ${m.name}$typeArguments(${_arguments(deps, (t) => t, directive: directive)})';
   }
@@ -1134,6 +1137,9 @@ class _LibraryEmitter {
       if (m.providersSource != null) w.line('providers: _${m.name}\$providers,');
       if (m.viewProvidersSource != null) w.line('viewProviders: _${m.name}\$viewProviders,');
       if (m.animationsSource != null) w.line('animations: ${m.animationsSource},');
+      if (m.animatedSuperclass case (final library, final name)?) {
+        w.line('animatedSuperclass: ${_generatedPrefixFor(library)}${name}NgDef,');
+      }
       w.line('ngxInit: ngxInit,');
       _emitDebugInfoRef(m, w);
     });

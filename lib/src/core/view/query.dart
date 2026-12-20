@@ -19,6 +19,7 @@ import 'dart:collection';
 
 import '../signals/api.dart' show Signal, WritableSignal, computed, signal;
 import '../signals/primitives/graph.dart' show setActiveConsumer;
+import '../event_emitter.dart' show EventEmitter;
 import 'view.dart' show ElementRef, View;
 
 // ---------------------------------------------------------------------------
@@ -39,7 +40,7 @@ class QueryList<T> extends IterableBase<T> {
   void Function()? _onDirty;
   List<T> _results = <T>[];
   bool _changesDetected = false;
-  StreamController<QueryList<T>>? _changes;
+  EventEmitter<QueryList<T>>? _changes;
 
   /// Whether the results are stale and must be recomputed.
   bool get dirty => _dirty;
@@ -47,7 +48,7 @@ class QueryList<T> extends IterableBase<T> {
   /// Emits this list each time its results change (each refresh when the
   /// list was created with `emitDistinctChangesOnly: false`).
   Stream<QueryList<T>> get changes =>
-      (_changes ??= StreamController<QueryList<T>>.broadcast(sync: true)).stream;
+      _changes ??= EventEmitter<QueryList<T>>();
 
   @override
   Iterator<T> get iterator => _results.iterator;
@@ -112,7 +113,7 @@ class QueryList<T> extends IterableBase<T> {
   /// Triggers a change event by emitting on [changes].
   void notifyOnChanges() {
     final c = _changes;
-    if (c != null && (_changesDetected || !_emitDistinctChangesOnly)) c.add(this);
+    if (c != null && (_changesDetected || !_emitDistinctChangesOnly)) c.emit(this);
   }
 
   /// Called with each [setDirty] (used by query signals).
@@ -126,8 +127,7 @@ class QueryList<T> extends IterableBase<T> {
 
   /// Completes [changes].
   void destroy() {
-    final c = _changes;
-    if (c != null && !c.isClosed) c.close();
+    _changes?.close();
   }
 
   @override

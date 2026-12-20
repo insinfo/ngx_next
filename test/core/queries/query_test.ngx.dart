@@ -292,7 +292,7 @@ final class _ReadsView extends ngx.ComponentView<Reads> {
   late final ngx.TemplateRef<Object?> _tpl34;
   late final ngx.TemplateRef<Object?> _r23;
   late final Object _qn35;
-  late final ngx.ViewContainerRef _qv36 = ngx.ViewContainerRef(createElementContainer(_qn35), injector);
+  late final ngx.ViewContainerRef _qv36 = ngx.NodeInjector(injector, _qn35, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
   late final ngx.NodeInjector _i38;
   late final Child _d39;
   late final Child _r24;
@@ -585,7 +585,7 @@ final class _ProvidedInEmbeddedView extends ngx.ComponentView<ProvidedInEmbedded
     final r = renderer;
     final ctx = this.ctx;
     final v8 = true;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngIf')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _d6.ngIf = v8;
@@ -638,7 +638,7 @@ final class _ProvidedInEmbeddedTemplate0 extends ngx.TemplateView<_ProvidedInEmb
     final r = renderer;
     final ctx = this.ctx;
     final v7 = true;
-    if (ngx.bindingUpdated(_b6, v7)) {
+    if (ngx.bindingUpdated(_b6, v7, 'ngIf')) {
       final cv7 = ngx.setActiveConsumer(null);
       try {
         _d5.ngIf = v7;
@@ -754,7 +754,7 @@ final class _MultiProvidedView extends ngx.ComponentView<MultiProvided> {
     final r = renderer;
     final ctx = this.ctx;
     final v8 = true;
-    if (ngx.bindingUpdated(_b7, v8)) {
+    if (ngx.bindingUpdated(_b7, v8, 'ngIf')) {
       final cv8 = ngx.setActiveConsumer(null);
       try {
         _d6.ngIf = v8;
@@ -1620,11 +1620,12 @@ final class _ContainersView extends ngx.ComponentView<Containers> {
   late final ngx.Query<Object?> _cq70;
   late final ngx.Query<Object?> _cq71;
   late final ngx.ConditionalContainer _c73;
-  late final _forcast77 = ngx.caster(() => const [1, 2]);
-  late final ngx.RepeaterContainer<Object?> _c78;
+  final _pf78 = ngx.PureSlot();
+  late final _forcast77 = ngx.caster(() => ngx.pureFunction0(_pf78, () => [1, 2]));
+  late final ngx.RepeaterContainer<Object?> _c79;
   late final _tc56 = _ngx0.NgIfNgTypeCtor(ngIf: false ? (ctx.show()).ngxWitness : null);
   @pragma('dart2js:as:trust')
-  static ngx.ForView<ngx.View, Object?> _for79(ngx.View host, Object? item, int i, int n) => _ContainersFor2(host as _ContainersView, item, i, n);
+  static ngx.ForView<ngx.View, Object?> _for80(ngx.View host, Object? item, int i, int n) => _ContainersFor2(host as _ContainersView, item, i, n);
   @pragma('dart2js:as:trust')
   static ngx.View _if74(ngx.View host, int branch) {
     return _ContainersIf1(host as _ContainersView);
@@ -1634,7 +1635,7 @@ final class _ContainersView extends ngx.ComponentView<Containers> {
     out.add(_d32);
     out.add(_d46);
     out.add(_d64);
-    for (final v in _c78.views) {
+    for (final v in _c79.views) {
       if (v is _ContainersFor2) v._qc0(out);
     }
   }
@@ -1889,10 +1890,10 @@ final class _ContainersView extends ngx.ComponentView<Containers> {
     final a72 = appendAnchor(nr, e62);
     addContainer(_c73 = ngx.ConditionalContainer(this, a72, _if74));
     final a76 = appendAnchor(nr, host);
-    addContainer(_c78 = ngx.RepeaterContainer<Object?>(this, a76, ngx.trackByItem, _for79));
+    addContainer(_c79 = ngx.RepeaterContainer<Object?>(this, a76, ngx.trackByItem, _for80));
     _tpl55.queries = [_cq48, _cq49, _cq50, _cq51, _cq52, _cq53];
     _c73.queries = [_cq66, _cq67, _cq68, _cq69, _cq70, _cq71];
-    _c78.queries = [_vq0];
+    _c79.queries = [_vq0];
     _vq0.setDirty();
     _cq6.setDirty();
     _cq7.setDirty();
@@ -1921,7 +1922,7 @@ final class _ContainersView extends ngx.ComponentView<Containers> {
     final r = renderer;
     final ctx = this.ctx;
     final v61 = ctx.show();
-    if (ngx.bindingUpdated(_b60, v61)) {
+    if (ngx.bindingUpdated(_b60, v61, 'ngIf')) {
       final cv61 = ngx.setActiveConsumer(null);
       try {
         _d59.ngIf = v61;
@@ -1938,7 +1939,7 @@ final class _ContainersView extends ngx.ComponentView<Containers> {
       b75 = -1;
     }
     _c73.branch(b75);
-    _c78.update(const [1, 2]);
+    _c79.update(ngx.pureFunction0(_pf78, () => [1, 2]));
   }
 }
 
@@ -2291,7 +2292,7 @@ final class _TemplatesTemplate0 extends ngx.TemplateView<_TemplatesView, Object?
     final r = renderer;
     final ctx = this.ctx;
     final v4 = 'a${ngx.str(v$id)}';
-    if (ngx.bindingUpdated(_b3, v4)) {
+    if (ngx.bindingUpdated(_b3, v4, 'id')) {
       r.setProperty(_e2, 'id', v4);
       _b3 = v4;
     }
@@ -2329,7 +2330,7 @@ final class _TemplatesTemplate1 extends ngx.TemplateView<_TemplatesView, Object?
     final r = renderer;
     final ctx = this.ctx;
     final v4 = 'b${ngx.str(v$id)}';
-    if (ngx.bindingUpdated(_b3, v4)) {
+    if (ngx.bindingUpdated(_b3, v4, 'id')) {
       r.setProperty(_e2, 'id', v4);
       _b3 = v4;
     }
@@ -2439,7 +2440,7 @@ final class _OutletView extends ngx.ComponentView<Outlet> {
     final r = renderer;
     final ctx = this.ctx;
     final v11 = (ngx.truthy(ctx.show()) ? _r1 : null);
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'ngTemplateOutlet')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _dr9.recordChange('ngTemplateOutlet', _b10, v11);
@@ -2676,7 +2677,7 @@ final class _TemplateHostView extends ngx.ComponentView<TemplateHost> {
     final r = renderer;
     final ctx = this.ctx;
     final v6 = ctx.template;
-    if (ngx.bindingUpdated(_b5, v6)) {
+    if (ngx.bindingUpdated(_b5, v6, 'ngTemplateOutlet')) {
       final cv6 = ngx.setActiveConsumer(null);
       try {
         _dr4.recordChange('ngTemplateOutlet', _b5, v6);
@@ -2760,7 +2761,7 @@ final class _InsertedInChildView extends ngx.ComponentView<InsertedInChild> {
     final r = renderer;
     final ctx = this.ctx;
     final v5 = _r1;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'template')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _cmp3.instance.template = v5;
@@ -2867,7 +2868,7 @@ final class _StaticQueriesView extends ngx.ComponentView<StaticQueries> {
     final r = renderer;
     final ctx = this.ctx;
     final v11 = ngx.str(ctx.text);
-    if (ngx.bindingUpdated(_b10, v11)) {
+    if (ngx.bindingUpdated(_b10, v11, 'text')) {
       final cv11 = ngx.setActiveConsumer(null);
       try {
         _d9.text = v11;

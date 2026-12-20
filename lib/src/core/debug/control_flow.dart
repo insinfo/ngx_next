@@ -111,7 +111,7 @@ bool _contains(DebugNodeAdapter adapter, Object ancestor, Object node) {
 
 List<Object> _rootNodesOf(ViewContainer container) => [
       for (final view in container.views)
-        for (final root in view.rootNodes) ...collectNativeNodes(viewRootItem(view, root)),
+        for (final root in view.rootItems) ...collectNativeNodes(viewRootItem(view, root)),
     ];
 
 DeferBlockData _deferBlockData(DeferBlock block) {

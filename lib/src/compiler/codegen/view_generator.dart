@@ -52,6 +52,7 @@ import '../ngx/program.dart';
 import '../ngx/source_spans.dart';
 import '../parse_util.dart';
 import '../render3/r3_ast.dart' as t;
+import '../template_parser/binding_parser.dart' show BindingParser, calcPossibleSecurityContexts;
 import '../render3/template.dart' show ParseTemplateOptions, ParsedTemplate, makeBindingParser, parseTemplate;
 import '../render3/util.dart' show createCssSelectorFromNode, isI18nAttribute;
 import '../schema/dom_element_schema_registry.dart';
@@ -1214,6 +1215,9 @@ class _ExtendedCheckContext implements ExtendedCheckContext {
 
 enum _ViewKind { component, embedded, forItem, template, boundaryError }
 
+/// Whether [name] is an ARIA attribute (Angular's `isAriaAttribute`).
+bool isAriaAttribute(String name) => name.startsWith('aria-') && name.length > 5;
+
 /// A template-local name (reference, template variable, `@let`, `@if`
 /// alias, `@for` item) declared by a view.
 class _Local {
@@ -1370,6 +1374,17 @@ class _DetachedParent extends _Parent {
   String append(String node) => '';
   @override
   String project(String cv, int slot) => 'false';
+}
+
+/// The places of the branches of a control flow block whose branches are
+/// projected into different slots.
+class _BranchParent extends _Parent {
+  _BranchParent(this.branches);
+  final List<_Parent> branches;
+  @override
+  String append(String node) => branches.first.append(node);
+  @override
+  String project(String cv, int slot) => throw UnsupportedError('a block projects nothing');
 }
 
 /// Content of a child component with Shadow DOM encapsulation: attached to
@@ -1822,13 +1837,17 @@ class _View {
   String condition(e.AST ast, String inj) => ExpressionTranslator(scope(inj)).condition(ast);
 
   /// Emits a change-detected binding into updateView.
-  void binding(String valueCode, void Function(String v, String prev) apply) {
+  /// Emits the check of [valueCode] and the code that applies a new value.
+  /// [name] identifies the binding in NG0100 (Angular's
+  /// `storePropertyBindingMetadata`).
+  void binding(String valueCode, void Function(String v, String prev) apply, [String? name]) {
     final b = next('_b');
     fields.add('Object? $b = ngx.unset;');
     final v = next('v');
     update.line('final $v = $valueCode;');
     final check = comp.meta.isCompat ? 'ngxc' : 'ngx';
-    update.block('if ($check.bindingUpdated($b, $v))', () {
+    final label = name == null || comp.meta.isCompat ? '' : ', ${dartString(name)}';
+    update.block('if ($check.bindingUpdated($b, $v$label))', () {
       apply(v, b);
       update.line('$b = $v;');
     });
@@ -1862,7 +1881,7 @@ class _View {
   String? _constStaticAttributes(List<t.TextAttribute> attributes) {
     final pairs = <String>[];
     for (final a in attributes) {
-      if (_isI18nAttr(a.name) || a.name == 'ngProjectAs' || _isAnimateAttr(a.name)) continue;
+      if (_isI18nAttr(a.name) || comp.meta.isCompat && a.name == 'ngProjectAs' || _isAnimateAttr(a.name)) continue;
       if (a.name.startsWith(':') || a.i18n is i18n.Message) return null;
       pairs
         ..add(dartString(a.name))
@@ -1871,9 +1890,27 @@ class _View {
     return pairs.isEmpty ? '' : 'const [${pairs.join(', ')}]';
   }
 
+  /// Writes again the static attributes of an element that a directive
+  /// writes too: the template wins over the `host` of the directives
+  /// (Angular's `mergeHostAttrs`), which are created after the element.
+  void _restoreStaticAttributes(String el, List<t.TextAttribute> attributes, _Host host) {
+    if (attributes.isEmpty || comp.meta.isCompat) return;
+    final written = {for (final d in host.all) ...d.meta.host.attributes.keys}..remove('class');
+    if (host.styling != null) written.remove('style');
+    if (written.isEmpty) return;
+    for (final a in attributes) {
+      if (!written.contains(a.name) || _isAnimateAttr(a.name)) continue;
+      if (a.name == 'style') {
+        create.line('ngx.parseStyle(${_i18nAttrValue(a)}).forEach((k, v) => ngx.setStyleProperty(r, $el, k, v));');
+      } else {
+        create.line('r.setAttribute($el, ${dartString(a.name)}, ${_i18nAttrValue(a)});');
+      }
+    }
+  }
+
   void _staticAttributes(String el, List<t.TextAttribute> attributes) {
     for (final a in attributes) {
-      if (_isI18nAttr(a.name) || a.name == 'ngProjectAs' || _isAnimateAttr(a.name)) continue;
+      if (_isI18nAttr(a.name) || comp.meta.isCompat && a.name == 'ngProjectAs' || _isAnimateAttr(a.name)) continue;
       if (a.name.startsWith(':')) {
         final (ns, local) = splitNsName(a.name, false);
         create.line('r.setAttribute($el, ${dartString(local)}, ${_i18nAttrValue(a)}'
@@ -1950,7 +1987,9 @@ class _View {
       inj: inj,
       staticAttrs: n.attributes,
       bindingNames: _bindingNames(n.inputs, n.attributes),
+      inputs: n.inputs,
     );
+    _restoreStaticAttributes(el, n.attributes, host);
     _references(n.references, host, elementNative: el, tagName: local, namespace: ns);
     comp.checkHost(n, host);
     _staticInputs(n.attributes, host);
@@ -2102,8 +2141,10 @@ class _View {
     bool embeddedTemplate = false,
     void Function(String? injector)? beforeDirectives,
     Set<String> bindingNames = const {},
+    List<t.BoundAttribute> inputs = const [],
   }) {
     final host = _Host(component, directives, componentHostDirectives);
+    if (!anchorContainer) _elementStyling(host, native, staticAttrs, inputs);
     if (component == null && directives.isEmpty) {
       beforeDirectives?.call(null);
       return host;
@@ -2166,6 +2207,7 @@ class _View {
           '${register.isEmpty ? '' : ', registerDirectives: (i) { ${register.join(' ')} }'}'
           '${attrsCode == null ? '' : ', attributes: $attrsCode'}'
           '${providers == null ? '' : ', nodeProviders: $providers'}'
+          '${host.styling == null ? '' : ', styling: ${host.styling}'}'
           '${componentSite == null ? '' : ', factory: ${componentSite.field}.factory, '
               'template: ${componentSite.field}.template'});');
       if (_hasPostOrderHooks(component.meta)) _postOrderHooksCount++;
@@ -2211,16 +2253,53 @@ class _View {
       }
     }
     for (final d in directives) {
-      _createDirective(d, host, injector, native, create.line, single: single, embeddedTemplate: embeddedTemplate);
+      _createDirective(d, host, injector, native, create.line, single: single,
+          embeddedTemplate: embeddedTemplate,
+          containerTag: !anchorContainer ? null : (embeddedTemplate ? 'ng-template' : 'ng-container'));
     }
     return host;
+  }
+
+  /// Creates the `ElementStyling` of an element where several sources may
+  /// bind the same class or style: the template ([inputs], [staticAttrs])
+  /// and the host bindings of its directives. Other elements do without it.
+  void _elementStyling(_Host host, String native, List<t.TextAttribute> staticAttrs, List<t.BoundAttribute> inputs) {
+    if (comp.meta.isCompat) return;
+    final sources = [
+      for (final d in host.all)
+        if (d.meta.host.properties.isNotEmpty || d.meta.host.attributes.isNotEmpty) _StylingSource.ofHost(d.meta.host),
+    ];
+    if (sources.isEmpty) return;
+    bool consumed(String name) => host.all.any((d) => d.meta.inputByBinding(name) != null);
+    String staticAttr(String name) => staticAttrs.where((a) => a.name == name).firstOrNull?.value ?? '';
+    final classes = staticAttr('class'), styles = staticAttr('style');
+    final template = _StylingSource(hasStaticClass: classes.isNotEmpty, hasStaticStyle: styles.isNotEmpty);
+    for (final b in inputs) {
+      switch (b.type) {
+        case e.BindingType.Class:
+          template.classes.add(b.name);
+        case e.BindingType.Style:
+          template.styles.add(b.name);
+        case e.BindingType.Property when b.name == 'class' && !consumed('class'):
+          template.classMap = true;
+        case e.BindingType.Property when b.name == 'style' && !consumed('style'):
+          template.styleMap = true;
+        default:
+      }
+    }
+    if (!_StylingSource.collide([template, ...sources])) return;
+    final field = next('_st');
+    fields.add('late final ngx.ElementStyling $field;');
+    create.line('$field = ngx.ElementStyling(r, $native, ${dartString(classes)}, ${dartString(styles)});');
+    host.styling = field;
   }
 
   /// Creates directive [d] of [host], registered in [injector].
   void _createDirective(
       ScopeEntry<DirectiveMeta> d, _Host host, String injector, String native, void Function(String line) emit,
-      {bool single = false, bool embeddedTemplate = false}) {
+      {bool single = false, bool embeddedTemplate = false, String? containerTag}) {
     final df = next('_d');
+    final styling = host.styling == null ? '' : ', ${host.styling}';
     final site = host.typeCtorSites[d];
     if (single) {
       fields.add('late final ${d.classType} $df;');
@@ -2245,13 +2324,22 @@ class _View {
       if (embeddedTemplate && comp.meta.isCompat) {
         emit('addDirective($refField = ngx.DirectiveRef($df, $native, this));');
       } else if (host.componentHostDirectives.contains(d)) {
-        emit('$refField = addHostDirectiveRef($df, $native, ${d.defRef});');
+        emit('$refField = addHostDirectiveRef($df, $native, ${d.defRef}$styling);');
+      } else if (containerTag != null && _mayBindHost(d.meta)) {
+        emit('$refField = addContainerDirectiveRef($df, $native, ${d.defRef}, ${dartString(containerTag)});');
       } else {
-        emit('$refField = addDirectiveRef($df, $native, ${d.defRef});');
+        emit('$refField = addDirectiveRef($df, $native, ${d.defRef}$styling);');
       }
     }
     host.directiveFields[d] = (df, refField);
   }
+
+  /// Whether [m] may write to its host element.
+  static bool _mayBindHost(DirectiveMeta m) =>
+      m.host.properties.isNotEmpty ||
+      m.host.attributes.isNotEmpty ||
+      m.classInfo.superclass != null ||
+      m.classInfo.mixins.isNotEmpty;
 
   static bool _needsDirectiveRef(DirectiveMeta m) {
     final h = m.host;
@@ -2627,22 +2715,24 @@ class _View {
     }
 
     bool consumed(t.BoundAttribute b) => host.all.any((d) => d.meta.inputByBinding(b.name) != null);
+    // The renderer of the class and style bindings.
+    final styler = host.styling == null ? 'r' : '${host.styling}.template';
     for (final b in inputs) {
-      if (b.type != e.BindingType.Property || consumed(b)) continue;
+      if (b.type != e.BindingType.Property || consumed(b) || _isContainer(node, tagName)) continue;
       if (b.name == 'class' && classStyling == null) {
         classStyling = next('_cls');
         fields.add('late final ngx.ClassStyling $classStyling;');
-        create.line('$classStyling = ngx.ClassStyling(r, $native, ${dartString(staticAttr('class'))});');
+        create.line('$classStyling = ngx.ClassStyling($styler, $native, ${dartString(staticAttr('class'))});');
       } else if (b.name == 'style' && styleStyling == null) {
         styleStyling = next('_sty');
         fields.add('late final ngx.StyleStyling $styleStyling;');
-        create.line('$styleStyling = ngx.StyleStyling(r, $native, ${dartString(staticAttr('style'))});');
+        create.line('$styleStyling = ngx.StyleStyling($styler, $native, ${dartString(staticAttr('style'))});');
       }
     }
 
     // Writes the binding [b] to the inputs of [consumers].
     void directiveInput(t.BoundAttribute b, List<ScopeEntry<DirectiveMeta>> consumers) {
-      late final String code;
+      late String code;
       String? witness;
       final uses = comp.recordLocals(() {
         if (b.type == e.BindingType.TwoWay) {
@@ -2651,6 +2741,10 @@ class _View {
           code = witness = _i18nBindingValue(b, host.injector ?? 'injector');
         }
       });
+      final fixed = !comp.meta.isCompat && b.type == e.BindingType.Property && (b.name == 'class' || b.name == 'style')
+          ? staticAttr(b.name)
+          : '';
+      if (fixed.isNotEmpty) code = witness = 'ngx.withStaticStyling(${dartString(fixed)}, $code)';
       for (final d in consumers) {
         final site = host.typeCtorSites[d];
         if (site != null && witness != null) site.bind(d.meta.inputByBinding(b.name)!, witness!, uses);
@@ -2689,7 +2783,7 @@ class _View {
         }, close: '} finally {');
         update.indent(() => update.line('ngx.setActiveConsumer(c$variable);'));
         update.line('}');
-      });
+      }, b.name);
     }
 
     bool isInput(t.BoundAttribute b) => b.type == e.BindingType.Property || b.type == e.BindingType.TwoWay;
@@ -2744,6 +2838,7 @@ class _View {
             if (!comp.meta.isCompat) directiveInput(b, consumers);
             continue;
           }
+          if ((b.name == 'class' || b.name == 'style') && _isContainer(node, tagName)) continue;
           if (b.name == 'class' && classStyling != null) {
             final code = value(b.value, host.injector ?? 'injector');
             update.line('$classStyling.setMap($code);');
@@ -2781,17 +2876,36 @@ class _View {
           final bound = b.type == e.BindingType.TwoWay
               ? _twoWayValue(b.value, host.injector).$1
               : _i18nBindingValue(b, host.injector ?? 'injector');
-          final code = _sanitize(b.securityContext, bound, tagName, b.name, elc);
-          binding(code, (v, _) => update.line('r.setProperty($elc, ${dartString(prop)}, $v);'));
+          var code = _sanitize(b.securityContext, bound, tagName, b.name, elc);
+          if (_isImgVideoSrc(b, tagName)) code = 'ngx.imgVideoSrc($code)';
+          // `[aria-label]` without an input is an attribute (Angular's
+          // `ɵɵariaProperty`).
+          binding(
+              code,
+              (v, _) => update.line(isAriaAttribute(b.name)
+                  ? 'ngx.setAttributeValue(r, $elc, ${dartString(b.name)}, $v);'
+                  : 'r.setProperty($elc, ${dartString(prop)}, $v);'),
+              b.name);
         case e.BindingType.Attribute:
           final (ns, local) = splitNsName(b.name, false);
+          if (_isContainer(node, tagName)) {
+            // Rejected when the binding is evaluated, as in Angular.
+            update.line("throw StateError('Attempted to set attribute `$local` on a container node. "
+                "Host bindings are not valid on ng-container or ng-template.');");
+            continue;
+          }
           final elc = element();
-          final code =
+          var code =
               _sanitize(b.securityContext, _i18nBindingValue(b, host.injector ?? 'injector'), tagName, b.name, elc);
+          if (_isImgVideoSrc(b, tagName)) code = 'ngx.unwrapSafeValue($code)';
           binding(
               code,
               (v, _) => update.line('ngx.setAttributeValue(r, $elc, ${dartString(local)}, $v'
-                  '${ns == null ? '' : ', ${dartString(ns)}'});'));
+                  '${ns == null ? '' : ', ${dartString(ns)}'});'),
+              'attr.$local');
+        // A container node has no styling: Angular ignores these bindings.
+        case e.BindingType.Class || e.BindingType.Style when _isContainer(node, tagName):
+          break;
         case e.BindingType.Class:
           final code = condition(b.value, host.injector ?? 'injector');
           if (classStyling != null) {
@@ -2801,7 +2915,8 @@ class _View {
             binding(
                 code,
                 (v, _) => update.line(
-                    'if ($v) { r.addClass($elc, ${dartString(b.name)}); } else { r.removeClass($elc, ${dartString(b.name)}); }'));
+                    'if ($v) { $styler.addClass($elc, ${dartString(b.name)}); } else { $styler.removeClass($elc, ${dartString(b.name)}); }'),
+                b.name);
           }
         case e.BindingType.Style:
           final code = value(b.value, host.injector ?? 'injector');
@@ -2810,7 +2925,8 @@ class _View {
             update.line('$styleStyling.setProp(${dartString(b.name)}, $code$unit);');
           } else {
             final elc = element();
-            binding(code, (v, _) => update.line('ngx.applyStyleProp(r, $elc, ${dartString(b.name)}, $v$unit);'));
+            binding(
+                code, (v, _) => update.line('ngx.applyStyleProp($styler, $elc, ${dartString(b.name)}, $v$unit);'), b.name);
           }
         case e.BindingType.LegacyAnimation:
           // `[@trigger]="state"`, `@trigger` and `[@.disabled]`: synthetic
@@ -2818,7 +2934,7 @@ class _View {
           // `ɵɵproperty('@trigger', ...)`).
           final elc = element();
           binding(value(b.value, host.injector ?? 'injector'),
-              (v, _) => update.line('r.setProperty($elc, ${dartString('@${b.name}')}, $v);'));
+              (v, _) => update.line('r.setProperty($elc, ${dartString('@${b.name}')}, $v);'), '@${b.name}');
         case e.BindingType.Animation:
           // `[animate.enter]` / `[animate.leave]`: see [_animations].
           if (node is! t.Element) {
@@ -2826,8 +2942,6 @@ class _View {
           }
       }
     }
-    if (classStyling != null) update.line('$classStyling.apply();');
-    if (styleStyling != null) update.line('$styleStyling.apply();');
   }
 
   /// Whether ngcompiler considers the AngularDart binding [ast] immutable
@@ -2860,6 +2974,14 @@ class _View {
   /// Wraps [code] with the sanitizer for [context] (Angular's ɵɵsanitize*,
   /// chosen as in the template pipeline's `resolve_sanitizers` phase). The
   /// element is known statically, so no tag/property is passed at runtime.
+  static bool _isContainer(t.Node node, String tagName) =>
+      node is t.Template || tagName == 'ng-container' || tagName == 'ng-template';
+
+  /// Whether [b] is the `src` of an `<img>` or `<video>` that may hold
+  /// anything but a string (Angular's `unwrapImgVideoSrcValue`).
+  static bool _isImgVideoSrc(t.BoundAttribute b, String tagName) =>
+      b.name == 'src' && (tagName == 'img' || tagName == 'video') && _unwrap(b.value) is! e.Interpolation;
+
   String _sanitize(SecurityContext context, String code, String tagName, String name, String element) {
     switch (context) {
       case SecurityContext.NONE:
@@ -3124,6 +3246,20 @@ class _View {
     }
 
     int slotOf(t.Node node) => slotOfSelector(_projectionSelector(node));
+    // Each branch of a control flow block is projected on its own.
+    List<(t.Node, int)>? slotsOf(t.Node node) => switch (node) {
+          t.IfBlock(:final branches) => [for (final b in branches) (b, slotOfSelector(_branchSelector(b.children)))],
+          t.SwitchBlock(:final groups) => [for (final g in groups) (g, slotOfSelector(_branchSelector(g.children)))],
+          t.ForLoopBlock(:final children, :final empty) => [
+              (node, slotOfSelector(_branchSelector(children))),
+              if (empty != null) (empty, slotOfSelector(_branchSelector(empty.children))),
+            ],
+          t.BoundaryBlock(:final children, :final errorBlocks) => [
+              (node, slotOfSelector(_branchSelector(children))),
+              for (final e in errorBlocks) (e, slotOfSelector(_tagLessSelector())),
+            ],
+          _ => null,
+        };
 
     final slotVars = <String>[];
     for (var i = 0; i < selectors.length; i++) {
@@ -3134,25 +3270,30 @@ class _View {
     if (i18n != null) {
       _nodes(children, i18n, inj);
       i18n.block.postEnd.add('$cf.renderView([${slotVars.join(', ')}]);');
-      return _i18nRoute(i18n.block, children, slotOf, slotVars, slotOfSelector(_tagLessSelector()), attachRouted);
+      return _i18nRoute(i18n.block, children, slotOf, slotsOf, slotVars, slotOfSelector(_tagLessSelector()), attachRouted);
     }
     for (final child in children) {
-      final slot = slotOf(child);
-      final _Parent parent;
-      if (shadow) {
-        parent = _ShadowContentParent(native, slot < 0 ? null : slotVars[slot]);
-      } else {
-        parent = slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]);
+      _Parent parentOf(int slot) {
+        if (shadow) return _ShadowContentParent(native, slot < 0 ? null : slotVars[slot]);
+        return slot < 0 ? _DetachedParent() : _SlotParent(slotVars[slot]);
       }
-      _node(child, parent, inj);
+
+      final slots = [for (final (_, slot) in slotsOf(child) ?? const <(t.Node, int)>[]) slot];
+      _node(
+          child,
+          switch (slots.toSet().length) {
+            0 => parentOf(slotOf(child)),
+            1 => parentOf(slots.first),
+            _ => _BranchParent([for (final slot in slots) parentOf(slot)]),
+          },
+          inj);
     }
     create.line('$cf.renderView([${slotVars.join(', ')}]);');
     return null;
   }
 
   /// The selector used to match [node] against `<ng-content select>`:
-  /// `ngProjectAs`, the element/template/`<ng-content>` itself, or the single
-  /// root element of a control-flow block.
+  /// `ngProjectAs`, or the element/template/`<ng-content>` itself.
   /// Null for an invalid `ngProjectAs`.
   CssSelector? _projectionSelector(t.Node node) {
     List<t.TextAttribute> attrs = const [];
@@ -3179,22 +3320,26 @@ class _View {
       }
       return selector;
     }
-    List<t.Node>? body;
-    if (node is t.IfBlock && node.branches.isNotEmpty) body = node.branches.first.children;
-    if (node is t.ForLoopBlock) body = node.children;
-    if (node is t.SwitchBlock && node.groups.isNotEmpty) body = node.groups.first.children;
-    if (node is t.BoundaryBlock) body = node.children;
-    if (body != null) {
-      final roots = [
-        for (final c in body)
-          if (!(c is t.Comment || (c is t.Text && c.value.trim().isEmpty))) c,
-      ];
-      if (roots.length == 1 && (roots.first is t.Element || roots.first is t.Template)) {
-        return _projectionSelector(roots.first);
-      }
-    }
     return _tagLessSelector();
   }
+
+  /// The selector of a branch of a control flow block: the one of its single
+  /// root element, if any (`ingestControlFlowInsertionPoint`).
+  CssSelector? _branchSelector(List<t.Node> children) {
+    final roots = [
+      for (final c in children)
+        // It doesn't matter where comments and @let declarations end up.
+        if (!(c is t.Comment || c is t.LetDeclaration || _isDroppedWhitespace(c))) c,
+    ];
+    return switch (roots) {
+      [final t.Element root] => _projectionSelector(root),
+      [final t.Template root] when root.tagName != null => _projectionSelector(root),
+      _ => _tagLessSelector(),
+    };
+  }
+
+  bool _isDroppedWhitespace(t.Node node) =>
+      !comp.meta.preserveWhitespaces && node is t.Text && node.value.trim().isEmpty;
 
   /// The selector of nodes without tag name nor attributes (text nodes, ICUs
   /// and blocks): only selectors made of `:not()` match them.
@@ -3493,13 +3638,13 @@ class _View {
   }
 
   void _ifBlock(t.IfBlock n, _Parent parent, String inj) {
-    final i18nAnchors = _i18nBranchAnchors(parent, [for (final br in n.branches) br.i18n]);
-    final anchor = i18nAnchors?.first ?? _anchor(parent);
+    final anchors = _branchAnchors(parent, [for (final br in n.branches) br.i18n]);
+    final anchor = anchors?.first ?? _anchor(parent);
     final c = next('_c');
     final factory = next('_if');
     fields.add('late final ngx.ConditionalContainer $c;');
     create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, ${_branchFactoryRef(factory)}'
-        '${i18nAnchors == null ? '' : ', [${i18nAnchors.join(', ')}]'}));');
+        '${anchors == null ? '' : ', [${anchors.join(', ')}]'}));');
     final branchViews = <String>[];
     final branchViewObjects = <_View>[];
     final b = next('b');
@@ -3543,7 +3688,7 @@ class _View {
         update.block('${first ? '' : 'else '}if ($cond)', () => update.line('$b = $i;'));
       }
       first = false;
-      _i18nBuild(view, br.children, parent, n, br.i18n, i18nAnchors?[i]);
+      _i18nBuild(view, br.children, parent, br, br.i18n, anchors?[i]);
     }
     if (!hasElse) {
       if (first) {
@@ -3791,13 +3936,13 @@ class _View {
     // TODO(typed-templates): Angular's TCB narrows the switch expression in
     // each case (`x === case`), e.g. `@case (null)` makes it non-null in the
     // following cases and `@default`; only `@if` narrows here.
-    final i18nAnchors = _i18nBranchAnchors(parent, [for (final g in n.groups) g.i18n]);
-    final anchor = i18nAnchors?.first ?? _anchor(parent);
+    final anchors = _branchAnchors(parent, [for (final g in n.groups) g.i18n]);
+    final anchor = anchors?.first ?? _anchor(parent);
     final c = next('_c');
     final factory = next('_sw');
     fields.add('late final ngx.ConditionalContainer $c;');
     create.line('addContainer($c = ngx.ConditionalContainer(this, $anchor, ${_branchFactoryRef(factory)}'
-        '${i18nAnchors == null ? '' : ', [${i18nAnchors.join(', ')}]'}));');
+        '${anchors == null ? '' : ', [${anchors.join(', ')}]'}));');
     final sv = next('sw');
     update.line('final $sv = ${value(n.expression, inj)};');
     final b = next('b');
@@ -3825,7 +3970,7 @@ class _View {
         update.block('${first ? '' : 'else '}if (${conds.join(' || ')})', () => update.line('$b = $i;'));
         first = false;
       }
-      _i18nBuild(view, g.children, parent, n, g.i18n, i18nAnchors?[i]);
+      _i18nBuild(view, g.children, parent, g, g.i18n, anchors?[i]);
     }
     if (first) {
       update.line('$b = $defaultIndex;');
@@ -3878,7 +4023,7 @@ class _View {
     final empty = n.empty;
     if (empty != null) {
       final i18nEmptyAnchor = _i18nBlockAnchor(parent, empty.i18n);
-      final emptyAnchor = i18nEmptyAnchor ?? _anchor(parent);
+      final emptyAnchor = i18nEmptyAnchor ?? _anchor(parent is _BranchParent ? parent.branches[1] : parent);
       final ec = next('_ce');
       final ef = next('_empty');
       final ev = comp.newView(this, 'Empty', _ViewKind.embedded);
@@ -3887,7 +4032,7 @@ class _View {
       create.line('addContainer($ec = ngx.ConditionalContainer(this, $emptyAnchor, ${_branchFactoryRef(ef)}));');
       _branchFactory(ef, [ev]);
       emptyArgs = ', emptyContainer: $ec, createEmpty: ${_branchFactoryRef(ef)}';
-      _i18nBuild(ev, empty.children, parent, n, empty.i18n, i18nEmptyAnchor);
+      _i18nBuild(ev, empty.children, parent, empty, empty.i18n, i18nEmptyAnchor);
       emptyView = ev;
       emptyContainer = ec;
     }
@@ -4199,7 +4344,8 @@ class _View {
         if (i != null) return '$i.get<ngx.ViewContainerRef>(ngx.ViewContainerRef)';
         final f = next('_qv');
         fields.add('late final ngx.ViewContainerRef $f = '
-            'ngx.ViewContainerRef(createElementContainer(${_queryNative(native)}), $inj);');
+            'ngx.NodeInjector($inj, ${_queryNative(native)}, renderer: renderer, view: this)'
+            '.get<ngx.ViewContainerRef>(ngx.ViewContainerRef);');
         return f;
       default:
         // A decorator query typed `ElementRef<X>` gets an `ElementRef<X>`.
@@ -4433,6 +4579,53 @@ class _View {
 }
 
 /// Directives and component instantiated on one node.
+/// What the template or the `host` of a directive binds of the classes and
+/// styles of an element.
+class _StylingSource {
+  _StylingSource({this.hasStaticClass = false, this.hasStaticStyle = false});
+
+  factory _StylingSource.ofHost(HostMeta host) {
+    final source = _StylingSource(
+        hasStaticClass: host.attributes.containsKey('class'), hasStaticStyle: host.attributes.containsKey('style'));
+    for (final name in host.properties.keys) {
+      if (name == 'class') {
+        source.classMap = true;
+      } else if (name == 'style') {
+        source.styleMap = true;
+      } else if (name.startsWith('class.')) {
+        source.classes.add(name.substring(6));
+      } else if (name.startsWith('style.')) {
+        // `style.width.px`; custom properties may have dots.
+        final style = name.substring(6);
+        final dot = style.startsWith('--') ? -1 : style.indexOf('.');
+        source.styles.add(dot < 0 ? style : style.substring(0, dot));
+      }
+    }
+    return source;
+  }
+
+  final bool hasStaticClass, hasStaticStyle;
+  bool classMap = false, styleMap = false;
+  final Set<String> classes = {}, styles = {};
+
+  /// Whether two of [sources] may bind the same class or style. A static
+  /// value is only in the way of a map, which gives it back.
+  static bool collide(List<_StylingSource> sources) =>
+      _collide([for (final s in sources) (s.classMap, s.hasStaticClass, s.classes)]) ||
+      _collide([for (final s in sources) (s.styleMap, s.hasStaticStyle, s.styles)]);
+
+  static bool _collide(List<(bool map, bool fixed, Set<String> names)> sources) {
+    for (final (i, a) in sources.indexed) {
+      for (final (j, b) in sources.indexed) {
+        if (i == j) continue;
+        if (a.$1 && (b.$1 || b.$2 || b.$3.isNotEmpty)) return true;
+        if (a.$3.any(b.$3.contains)) return true;
+      }
+    }
+    return false;
+  }
+}
+
 class _Host {
   _Host(this.component, this.directives, [this.componentHostDirectives = const []]);
   final ScopeEntry<DirectiveMeta>? component;
@@ -4444,6 +4637,9 @@ class _Host {
   /// The host directives of [component], applied before it.
   final List<ScopeEntry<DirectiveMeta>> componentHostDirectives;
   String? componentField;
+
+  /// Field of the `ElementStyling` of the element, if it needs one.
+  String? styling;
 
   /// Code of the node injector (null when the node has none).
   String? injector;
@@ -4698,12 +4894,17 @@ class _Scope implements ExpressionScope, LocalAccessChecks {
     return 'ngx.pureFunctionV($slot, [${args.join(', ')}], (a) => $p.transform(${params.join(', ')}))';
   }
 
+  // AngularDart's literals are constants.
+  @override
+  String constantLiteral(String code) => angularDart ? 'const $code' : pureFunction(const [], (_) => code);
+
   @override
   String pureFunction(List<String> argCodes, String Function(List<String> params) build) {
     final slot = view.next('_pf');
     view.fields.add('final $slot = ngx.PureSlot();');
     final n = argCodes.length;
-    if (n >= 1 && n <= 4) {
+    if (n == 0) return 'ngx.pureFunction0($slot, () => ${build(const [])})';
+    if (n <= 4) {
       final params = [for (var i = 0; i < n; i++) 'a$i'];
       return 'ngx.pureFunction$n($slot, ${argCodes.join(', ')}, (${params.join(', ')}) => ${build(params)})';
     }
@@ -4863,13 +5064,14 @@ class _HostBindingsCompiler {
     for (final p in props) {
       final bound = parser.createBoundElementProperty(meta.selector, p, true, false);
       final tr = ExpressionTranslator(scope);
-      void bind(String code, String Function(String v) apply) {
+      void bind(String code, String Function(String v) apply, String name) {
         final b = '_b${n++}';
         fields.add('Object? $b = ngx.unset;');
         final v = 'v${n++}';
         update.line('final $v = $code;');
         // AngularDart directives compare as ngdart (ngxc.bindingUpdated).
-        update.block('if (${meta.isCompat ? 'ngxc' : 'ngx'}.bindingUpdated($b, $v))', () {
+        update.block(
+            meta.isCompat ? 'if (ngxc.bindingUpdated($b, $v))' : 'if (ngx.bindingUpdated($b, $v, ${dartString(name)}))', () {
           update.line(apply(v));
           update.line('$b = $v;');
         });
@@ -4880,34 +5082,58 @@ class _HostBindingsCompiler {
         case e.BindingType.TwoWay:
           if (bound.name == 'class') {
             classStyling ??= '_cls';
-            update.line('($classStyling ??= ngx.ClassStyling(r, hostElement, \'\')).setMap(${tr.value(bound.value)});');
+            update.line('($classStyling ??= ngx.ClassStyling(r, hostElement, ${dartString(host.attributes['class'] ?? '')})).setMap(${tr.value(bound.value)});');
             continue;
           }
           if (bound.name == 'style') {
             styleStyling ??= '_sty';
-            update.line('($styleStyling ??= ngx.StyleStyling(r, hostElement, \'\')).setMap(${tr.value(bound.value)});');
+            update.line('($styleStyling ??= ngx.StyleStyling(r, hostElement, ${dartString(host.attributes['style'] ?? '')})).setMap(${tr.value(bound.value)});');
             continue;
           }
           final prop = gen._registry.getMappedPropName(bound.name);
           _checkProperty(prop);
-          final code = _sanitize(
-              parser.calcPossibleSecurityContexts(_hostSelector, bound.name, false), bound.name, tr.value(bound.value));
-          bind(code, (v) => 'r.setProperty(hostElement, ${dartString(prop)}, $v);');
+          var code = _sanitize(
+              _securityContexts(parser, bound.name, false), bound.name, tr.value(bound.value));
+          if (prop == 'src') code = 'ngx.hostSrc($code, view.sanitization, hostElement)';
+          bind(
+              code,
+              (v) => isAriaAttribute(bound.name)
+                  ? 'ngx.setAttributeValue(r, hostElement, ${dartString(bound.name)}, $v);'
+                  : 'r.setProperty(hostElement, ${dartString(prop)}, $v);',
+              bound.name);
         case e.BindingType.Attribute:
-          final code = _sanitize(
-              parser.calcPossibleSecurityContexts(_hostSelector, bound.name, true), bound.name, tr.value(bound.value));
-          bind(code, (v) => 'ngx.setAttributeValue(r, hostElement, ${dartString(bound.name)}, $v);');
+          final (ns, local) = splitNsName(bound.name, false);
+          final name = ns == null ? local : '$ns:$local';
+          var code = _sanitize(_securityContexts(parser, name, true), name, tr.value(bound.value));
+          if (bound.name == 'src') code = 'ngx.hostSrc($code, view.sanitization, hostElement, attribute: true)';
+          bind(
+              code,
+              (v) => 'ngx.setAttributeValue(r, hostElement, ${dartString(local)}, $v'
+                  '${ns == null ? '' : ', ${dartString(ns)}'});',
+              'attr.$name');
+        case e.BindingType.Class when !meta.isCompat && props.any((p) => p.name == 'class'):
+          classStyling ??= '_cls';
+          update.line('($classStyling ??= ngx.ClassStyling(r, hostElement, ${dartString(host.attributes['class'] ?? '')}))'
+              '.setProp(${dartString(bound.name)}, ${tr.condition(bound.value)});');
+        case e.BindingType.Style when !meta.isCompat && props.any((p) => p.name == 'style'):
+          styleStyling ??= '_sty';
+          update.line('($styleStyling ??= ngx.StyleStyling(r, hostElement, ${dartString(host.attributes['style'] ?? '')}))'
+              '.setProp(${dartString(bound.name)}, ${tr.value(bound.value)}'
+              '${bound.unit == null ? '' : ', ${dartString(bound.unit!)}'});');
         case e.BindingType.Class:
           bind(
               tr.condition(bound.value),
               (v) =>
-                  'if ($v) { r.addClass(hostElement, ${dartString(bound.name)}); } else { r.removeClass(hostElement, ${dartString(bound.name)}); }');
+                  'if ($v) { r.addClass(hostElement, ${dartString(bound.name)}); } else { r.removeClass(hostElement, ${dartString(bound.name)}); }',
+              bound.name);
         case e.BindingType.Style:
           final unit = bound.unit == null ? '' : ', ${dartString(bound.unit!)}';
-          bind(tr.value(bound.value), (v) => 'ngx.applyStyleProp(r, hostElement, ${dartString(bound.name)}, $v$unit);');
+          bind(tr.value(bound.value), (v) => 'ngx.applyStyleProp(r, hostElement, ${dartString(bound.name)}, $v$unit);',
+              bound.name);
         case e.BindingType.LegacyAnimation:
           // `[@trigger]` on the host (Angular's `ɵɵsyntheticHostProperty`).
-          bind(tr.value(bound.value), (v) => 'r.setProperty(hostElement, ${dartString('@${bound.name}')}, $v);');
+          bind(tr.value(bound.value), (v) => 'r.setProperty(hostElement, ${dartString('@${bound.name}')}, $v);',
+              '@${bound.name}');
         case e.BindingType.Animation:
           // Evaluated when the animation runs, created once.
           final kind = animateKind(bound.name);
@@ -4917,11 +5143,9 @@ class _HostBindingsCompiler {
     }
     if (classStyling != null) {
       fields.add('ngx.ClassStyling? $classStyling;');
-      update.line('$classStyling!.apply();');
     }
     if (styleStyling != null) {
       fields.add('ngx.StyleStyling? $styleStyling;');
-      update.line('$styleStyling!.apply();');
     }
     fields.addAll(scope.fields);
 
@@ -4937,14 +5161,14 @@ class _HostBindingsCompiler {
       if (create.toString().isNotEmpty) {
         out.line('@override');
         out.block('void create(${meta.typeName} instance, Object hostElement, ngx.View view)', () {
-          out.line('final r = view.renderer;');
+          out.line('final r = hostRenderer ?? view.renderer;');
           out.raw(_View._indent(create.toString(), '    '));
         });
       }
       if (update.toString().isNotEmpty) {
         out.line('@override');
         out.block('void update(${meta.typeName} instance, Object hostElement, ngx.View view)', () {
-          out.line('final r = view.renderer;');
+          out.line('final r = hostRenderer ?? view.renderer;');
           out.raw(_View._indent(update.toString(), '    '));
         });
       }
@@ -4960,6 +5184,26 @@ class _HostBindingsCompiler {
   String get _hostSelector {
     final selector = meta.selector;
     return selector == null || selector.trim().isEmpty ? '[_ngx-any-host]' : selector;
+  }
+
+  /// Port of `calcHostBindingSecurityContexts`: the contexts of the host
+  /// property or attribute [name]. The host may not match the selector: the
+  /// directive may be a host directive, or the superclass of another one,
+  /// and the host of a dynamic component is any element. So a name that is
+  /// sensitive on some element has the contexts of all of them, and the
+  /// sanitizer chooses with the host at run time.
+  List<SecurityContext> _securityContexts(BindingParser parser, String name, bool isAttribute) {
+    final declared = parser.calcPossibleSecurityContexts(_hostSelector, name, isAttribute);
+    final any = calcPossibleSecurityContexts(
+        gen._registry, null, gen._registry.getMappedPropName(name), isAttribute);
+    final sensitive = any.where((c) => c != SecurityContext.NONE);
+    if (sensitive.isNotEmpty && (any.contains(SecurityContext.NONE) || sensitive.any((c) => !declared.contains(c)))) {
+      return any;
+    }
+    return [
+      for (final c in declared)
+        if (c != SecurityContext.NONE) c
+    ];
   }
 
   /// Wraps [code] with the sanitizer for the security contexts [contexts]
@@ -5066,12 +5310,17 @@ class _HostScope implements ExpressionScope {
     return 'null';
   }
 
+  // AngularDart's literals are constants.
+  @override
+  String constantLiteral(String code) => compiler.meta.isCompat ? 'const $code' : pureFunction(const [], (_) => code);
+
   @override
   String pureFunction(List<String> argCodes, String Function(List<String> params) build) {
     final slot = '_pf${_n++}';
     fields.add('final $slot = ngx.PureSlot();');
     final n = argCodes.length;
-    if (n >= 1 && n <= 4) {
+    if (n == 0) return 'ngx.pureFunction0($slot, () => ${build(const [])})';
+    if (n <= 4) {
       final params = [for (var i = 0; i < n; i++) 'a$i'];
       return 'ngx.pureFunction$n($slot, ${argCodes.join(', ')}, (${params.join(', ')}) => ${build(params)})';
     }

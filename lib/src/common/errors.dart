@@ -49,6 +49,9 @@ abstract final class RuntimeErrorCode {
   static const int tooManyPriorityAttributes = 2966;
   static const int placeholderDimensionLimitExceeded = 2967;
 
+  // Dependency injection.
+  static const int invalidInjectionToken = -204;
+
   // Core codes (packages/core/src/errors.ts) used by the ported core pieces.
   static const int invalidI18nStructure = 700;
   static const int missingLocaleData = 701;

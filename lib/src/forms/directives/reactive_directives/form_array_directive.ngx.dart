@@ -18,7 +18,7 @@ export 'form_array_directive.dart';
 final class _FormArrayDirective$HostBindings extends ngx.HostBindings<FormArrayDirective> {
   @override
   void create(FormArrayDirective instance, Object hostElement, ngx.View view) {
-    final r = view.renderer;
+    final r = hostRenderer ?? view.renderer;
     view.listen(hostElement, 'submit', ($event) => instance.onSubmit($event));
     view.listen(hostElement, 'reset', ($event) => instance.onReset());
   }

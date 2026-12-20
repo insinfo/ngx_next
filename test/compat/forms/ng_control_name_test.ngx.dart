@@ -96,7 +96,7 @@ final class _NgControlNameTestView extends ngx.ComponentView<NgControlNameTest> 
     final r = renderer;
     final ctx = this.ctx;
     final v9 = ctx.formModel;
-    if (ngx.bindingUpdated(_b8, v9)) {
+    if (ngx.bindingUpdated(_b8, v9, 'ngFormModel')) {
       final cv9 = ngx.setActiveConsumer(null);
       try {
         _dr7.recordChange('form', _b8, v9);
@@ -108,7 +108,7 @@ final class _NgControlNameTestView extends ngx.ComponentView<NgControlNameTest> 
     }
     _dr7.ngDoCheckHooks();
     final v19 = 'login';
-    if (ngx.bindingUpdated(_b18, v19)) {
+    if (ngx.bindingUpdated(_b18, v19, 'ngControl')) {
       final cv19 = ngx.setActiveConsumer(null);
       try {
         _dr14.recordChange('name', _b18, v19);
@@ -119,7 +119,7 @@ final class _NgControlNameTestView extends ngx.ComponentView<NgControlNameTest> 
       _b18 = v19;
     }
     final v21 = ctx.loginValue;
-    if (ngx.bindingUpdated(_b20, v21)) {
+    if (ngx.bindingUpdated(_b20, v21, 'ngModel')) {
       final cv21 = ngx.setActiveConsumer(null);
       try {
         _dr14.recordChange('model', _b20, v21);
@@ -130,7 +130,7 @@ final class _NgControlNameTestView extends ngx.ComponentView<NgControlNameTest> 
       _b20 = v21;
     }
     final v23 = ctx.disabled;
-    if (ngx.bindingUpdated(_b22, v23)) {
+    if (ngx.bindingUpdated(_b22, v23, 'ngDisabled')) {
       final cv23 = ngx.setActiveConsumer(null);
       try {
         _dr14.recordChange('disabled', _b22, v23);
@@ -233,7 +233,7 @@ final class _NgControlNameInitTestView extends ngx.ComponentView<NgControlNameIn
     final ctx = this.ctx;
     _dr6.ngDoCheckHooks();
     final v16 = 'login';
-    if (ngx.bindingUpdated(_b15, v16)) {
+    if (ngx.bindingUpdated(_b15, v16, 'ngControl')) {
       final cv16 = ngx.setActiveConsumer(null);
       try {
         _dr11.recordChange('name', _b15, v16);
@@ -244,7 +244,7 @@ final class _NgControlNameInitTestView extends ngx.ComponentView<NgControlNameIn
       _b15 = v16;
     }
     final v18 = 'Test';
-    if (ngx.bindingUpdated(_b17, v18)) {
+    if (ngx.bindingUpdated(_b17, v18, 'ngModel')) {
       final cv18 = ngx.setActiveConsumer(null);
       try {
         _dr11.recordChange('model', _b17, v18);

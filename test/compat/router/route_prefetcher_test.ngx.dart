@@ -50,7 +50,7 @@ final class _AppComponentView extends ngx.ComponentView<AppComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.outletRoutes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -135,7 +135,7 @@ final class _BarComponentView extends ngx.ComponentView<BarComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.outletRoutes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;
@@ -190,7 +190,7 @@ final class _FooComponentView extends ngx.ComponentView<FooComponent> {
     final r = renderer;
     final ctx = this.ctx;
     final v5 = ctx.outletRoutes;
-    if (ngx.bindingUpdated(_b4, v5)) {
+    if (ngx.bindingUpdated(_b4, v5, 'routes')) {
       final cv5 = ngx.setActiveConsumer(null);
       try {
         _d2.routes = v5;

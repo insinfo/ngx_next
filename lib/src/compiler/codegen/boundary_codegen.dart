@@ -14,17 +14,17 @@ part of 'view_generator.dart';
 
 extension _BoundaryCodegen on _View {
   void _boundaryBlock(t.BoundaryBlock n, _Parent parent, String inj) {
-    final i18nAnchors = _i18nBranchAnchors(parent, [n.i18n, for (final e in n.errorBlocks) e.i18n]);
-    final anchor = i18nAnchors?.first ?? _anchor(parent);
+    final anchors = _branchAnchors(parent, [n.i18n, for (final e in n.errorBlocks) e.i18n]);
+    final anchor = anchors?.first ?? _anchor(parent);
     final c = next('_c');
     final factory = next('_bnd');
     fields.add('late final ngx.BoundaryContainer $c;');
     create.line('addContainer($c = ngx.BoundaryContainer(this, $anchor, $factory'
-        '${i18nAnchors == null ? '' : ', [${i18nAnchors.join(', ')}]'}));');
+        '${anchors == null ? '' : ', [${anchors.join(', ')}]'}));');
 
     final primary = comp.newView(this, 'Boundary', _ViewKind.embedded);
     primary._inheritInjector(inj);
-    _i18nBuild(primary, n.children, parent, n, n.i18n, i18nAnchors?[0]);
+    _i18nBuild(primary, n.children, parent, n, n.i18n, anchors?[0]);
 
     final errorViews = <_View>[];
     // (condition, branch) of the `@error` blocks with `when`, in order, and
@@ -45,7 +45,7 @@ extension _BoundaryCodegen on _View {
       } else {
         conditional.add((_boundaryCondition(block, expression, c, inj), branch));
       }
-      _i18nBuild(view, block.children, parent, n, block.i18n, i18nAnchors?[branch]);
+      _i18nBuild(view, block.children, parent, block, block.i18n, anchors?[branch]);
       errorViews.add(view);
     }
 

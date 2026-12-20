@@ -135,8 +135,8 @@ void main() {
           }));
       expect(loads, 0);
       // Not `providedIn` anything: it must be provided.
-      await expectLater(get(), throwsMessage('No provider for LazyService'));
-      await expectLater(get(), throwsMessage('No provider for LazyService'));
+      await expectLater(get(), throwsMessage('No provider found for `LazyService`'));
+      await expectLater(get(), throwsMessage('No provider found for `LazyService`'));
       expect(loads, 1);
     });
 
