@@ -14,12 +14,15 @@
 // The generated views of AngularDart-dialect templates mix in
 // [ViewCrashDetection]: the first such view an error propagates through (the
 // innermost one; errors of child views propagate through their parents'
-// `refreshView`) is detached from change detection, then the error goes on
-// to the application's error handler as before.
+// `refreshView`) is no longer checked, then the error goes on to the
+// application's error handler as before. Like ngdart, only the ticks of the
+// application disable views: an error of `detectChanges()` called outside of
+// them is the caller's.
 library;
 
 import 'dart:async';
 
+import '../../core/application_ref.dart' show ApplicationRef;
 import '../../core/view/view.dart' show ComponentRef, View;
 import 'mark_child_for_check.dart' show registerTemplateComponent;
 
@@ -39,12 +42,22 @@ mixin ViewCrashDetection on View {
     registerTemplateComponent(c);
   }
 
+  /// ngdart's `ChangeDetectorState.errored`: permanent, `reattach()` and
+  /// `detectChanges()` included.
+  bool _errored = false;
+
+  @override
+  void reattach() {
+    if (!_errored) super.reattach();
+  }
+
   @override
   void refreshView() {
+    if (_errored) return;
     try {
       super.refreshView();
     } catch (error) {
-      if (!identical(error, _propagatingError)) {
+      if (ApplicationRef.isTicking && !identical(error, _propagatingError)) {
         _propagatingError = error;
         if (!_clearScheduled) {
           _clearScheduled = true;
@@ -54,9 +67,8 @@ mixin ViewCrashDetection on View {
           });
         }
         // ngdart's `disableChangeDetection` (the view's state becomes
-        // `Errored`).
-        // TODO(compat): ngdart's errored state survives
-        // `ChangeDetectorRef.reattach()`; a detached view is re-enabled by it.
+        // `errored`). Detached, the traversal skips its child views too.
+        _errored = true;
         detach();
       }
       rethrow;

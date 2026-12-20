@@ -146,6 +146,11 @@ class ApplicationRef {
   int _dirtyFlags = AppDirtyFlags.none;
   bool _runningTick = false;
 
+  /// Whether some application is being checked by one of its ticks, rather
+  /// than a view by `detectChanges()` alone.
+  static bool get isTicking => _ticking > 0;
+  static int _ticking = 0;
+
   /// See [provideCheckNoChangesConfig].
   late final bool _exhaustiveCheckNoChanges =
       injector.get<bool?>(_useExhaustiveCheckNoChanges, optional: true) ?? false;
@@ -287,6 +292,7 @@ class ApplicationRef {
 
   void _tickImpl() {
     _runningTick = true;
+    _ticking++;
     try {
       // Explicit tick() is a global check.
       _dirtyFlags |= AppDirtyFlags.viewTreeGlobal;
@@ -296,6 +302,7 @@ class ApplicationRef {
       errorHandler.handleError(e, st);
     } finally {
       _runningTick = false;
+      _ticking--;
       _disposeTracingSnapshot();
       _afterTick.add(null);
       if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
@@ -321,6 +328,7 @@ class ApplicationRef {
 
   void _scheduledTickImpl() {
     _runningTick = true;
+    _ticking++;
     if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionStart);
     try {
       _synchronize();
@@ -329,6 +337,7 @@ class ApplicationRef {
       errorHandler.handleError(e, st);
     } finally {
       _runningTick = false;
+      _ticking--;
       _disposeTracingSnapshot();
       _afterTick.add(null);
       if (ngDevModeEnabled && profilerEnabled) profiler(ProfilerEvent.changeDetectionEnd);
