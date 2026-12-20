@@ -2393,6 +2393,9 @@ String privateMemberMessage(String name, String where) =>
     "'$name' is private to its library and cannot be used in $where: ngx generates the code using it in a separate "
     'library. Make it a public member.';
 
+/// The message of `NGX2339` (TypeScript's error 2339).
+String missingMemberMessage(String name, String type) => "Property '$name' does not exist on type '$type'.";
+
 final RegExp _typeName = RegExp(r'(?<![\w$.])[A-Za-z_$][\w$]*');
 final RegExp _nullableTypeName = RegExp(r'(?<![\w$.])([A-Za-z_$][\w$]*)(\s*\?)?');
 

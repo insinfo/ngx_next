@@ -43,6 +43,7 @@ import '../i18n/i18n_util.dart' show formatI18nPlaceholderName, icuFromI18nMessa
 import '../i18n/localize_utils.dart' show LocalizedMessage;
 import '../ml_parser/tags.dart' show splitNsName;
 import '../ngx/compat_dialect.dart' show isDomElementType, iterableElementType;
+import '../ngx/certain_types.dart';
 import '../ngx/extended_diagnostics.dart' hide runExtendedChecks;
 import '../ngx/extended_diagnostics.dart' as extended;
 import '../ngx/compiler.dart';
@@ -798,6 +799,12 @@ class _Component {
       diagnostics.add(NgxDiagnostic(meta.sourceUnit, base + start, base + end, message, isError: isError, code: code));
     }
   }
+
+  late final CertainTypes certainTypes = CertainTypes(gen.program);
+
+  /// The expressions whose types are checked: an expression may be translated
+  /// more than once.
+  final Set<e.AST> _typeChecked = Set.identity();
 
   void errorAt(ParseSourceSpan span, String message, {String? code}) =>
       diagnostic(span.start.offset, span.end.offset, message, code: code);
@@ -3098,6 +3105,106 @@ class _View {
     return member == null || member.isMethod ? null : member.type;
   }
 
+  /// The type of [ast], as far as the declarations tell for certain. Unlike
+  /// [_typeOf], it has no effect on the code generated.
+  CertainType? certainTypeOf(e.AST ast) {
+    final types = comp.certainTypes;
+    final a = _unwrap(ast);
+    switch (a) {
+      case e.NonNullAssert():
+        return certainTypeOf(a.expression);
+      case e.PropertyRead():
+        return _certainRead(a);
+      case e.SafePropertyRead():
+        final member = _certainMember(a);
+        return member == null || member.isMethod ? null : member.type;
+      case e.Call(:final receiver):
+        final member = _certainMember(_unwrap(receiver));
+        if (member != null && member.isMethod) return member.type;
+        final result = certainTypeOf(receiver)?.callResult;
+        return result == null ? null : types.of(result);
+      case e.KeyedRead(:final receiver):
+        final type = certainTypeOf(receiver)?.type;
+        final entry = type == null ? null : types.entryOf(type);
+        return entry == null ? null : types.of(entry);
+      default:
+        return null;
+    }
+  }
+
+  CertainType? _certainRead(e.PropertyRead a) {
+    if (a.receiver is e.ImplicitReceiver) {
+      for (_View? v = this; v != null; v = v.parent) {
+        final local = v.locals[a.name];
+        if (local == null) continue;
+        final source = local.source;
+        final type = source?.view.certainTypeOf(source.ast);
+        if (type == null) return null;
+        if (source!.isItem) {
+          final element = type.type == null ? null : comp.certainTypes.elementOf(type.type!);
+          return element == null ? null : comp.certainTypes.of(element);
+        }
+        return type;
+      }
+    }
+    final member = _certainMember(a);
+    return member == null || member.isMethod ? null : member.type;
+  }
+
+  ({CertainType? type, bool isMethod})? _certainMember(e.AST a) {
+    final (receiver, name) = switch (a) {
+      e.PropertyRead() => (a.receiver, a.name),
+      e.SafePropertyRead() => (a.receiver, a.name),
+      _ => (null, ''),
+    };
+    if (receiver == null) return null;
+    final types = comp.certainTypes;
+    if (_isInstance(receiver)) {
+      if (receiver is e.ImplicitReceiver && _isLocalName(name)) return null;
+      return types.member(comp.meta.sourceUnit, comp.meta.classInfo, name);
+    }
+    final type = certainTypeOf(receiver)?.type;
+    final owner = type == null ? null : types.classOf(type);
+    return owner == null ? null : types.member(owner.$1, owner.$2, name);
+  }
+
+  bool _isLocalName(String name) {
+    for (_View? v = this; v != null; v = v.parent) {
+      if (v.locals.containsKey(name)) return true;
+    }
+    return false;
+  }
+
+  /// Whether a directive guard gives another type to some reads of this view.
+  bool get _hasGuardedTypes {
+    for (_View? v = this; v != null; v = v.parent) {
+      if (v.narrowings.values.any((n) => n is _GuardNarrowing)) return true;
+    }
+    return false;
+  }
+
+  /// Port of TypeScript's error 2339 for the type-check block of the template.
+  void checkMember(e.ASTWithName ast, String name, {required bool isRoot}) {
+    if (name.isEmpty || name.startsWith('_') || !comp._typeChecked.add(ast)) return;
+    final types = comp.certainTypes;
+    final (LibraryNode, DartClassInfo)? owner;
+    var typeName = comp.meta.name;
+    final receiver = switch (ast) {
+      e.PropertyRead(:final receiver) || e.SafePropertyRead(:final receiver) => receiver,
+      _ => null,
+    };
+    if (receiver != null && _isInstance(receiver)) {
+      owner = (comp.meta.sourceUnit, comp.meta.classInfo);
+    } else {
+      final type = receiver == null ? null : certainTypeOf(receiver)?.type;
+      owner = type == null ? null : types.classOf(type);
+      if (type != null) typeName = type.text.trim().replaceFirst(RegExp(r'\s*\?$'), '');
+    }
+    if (owner == null || !types.isMissing(comp.meta.library, owner.$1, owner.$2, name)) return;
+    if (!isRoot && _hasGuardedTypes) return;
+    comp.diagnostic(ast.nameSpan.start, ast.nameSpan.end, missingMemberMessage(name, typeName), code: 'NGX2339');
+  }
+
   static e.AST _unwrap(e.AST ast) {
     var a = ast;
     while (true) {
@@ -4916,7 +5023,7 @@ final class _QViews extends _QEntry {
 // Expression scopes
 // ---------------------------------------------------------------------------
 
-class _Scope implements ExpressionScope, LocalAccessChecks {
+class _Scope implements ExpressionScope, LocalAccessChecks, TypeChecks {
   _Scope(this.view, this.injector, this.eventVar);
 
   final _View view;
@@ -4996,6 +5103,10 @@ class _Scope implements ExpressionScope, LocalAccessChecks {
   void privateMember(e.ASTWithName ast, String name) => view.comp.diagnostic(
       ast.nameSpan.start, ast.nameSpan.end, privateMemberMessage(name, 'the template of ${view.comp.meta.name}'),
       code: 'NGX0003');
+
+  @override
+  void checkMember(e.ASTWithName ast, String name, {required bool isRoot}) =>
+      view.checkMember(ast, name, isRoot: isRoot);
 
   @override
   late final bool narrows = view.hasNarrowings;
@@ -5097,6 +5208,13 @@ class _TrackScope extends _Scope {
 
   @override
   String pureFunction(List<String> argCodes, String Function(List<String> params) build) => build(argCodes);
+
+  // The variables of the loop are not locals of [view]: only the members of
+  // the component are checked.
+  @override
+  void checkMember(e.ASTWithName ast, String name, {required bool isRoot}) {
+    if (isRoot && !forbidden.contains(name) && view.resolve(name) == null) super.checkMember(ast, name, isRoot: true);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -5109,6 +5227,8 @@ class _HostBindingsCompiler {
   final ViewGenerator gen;
   final DirectiveMeta meta;
   final List<NgxDiagnostic> diagnostics;
+
+  late final CertainTypes certainTypes = CertainTypes(gen.program);
 
   void _error(String message, {String code = 'NG8000'}) => diagnostics.add(NgxDiagnostic(meta.sourceUnit,
       meta.classInfo.offset, meta.classInfo.nameOffset + meta.name.length, '${meta.name} host: $message',
@@ -5409,7 +5529,7 @@ class _HostBindingsCompiler {
   }
 }
 
-class _HostScope implements ExpressionScope {
+class _HostScope implements ExpressionScope, TypeChecks {
   _HostScope(this.compiler, {this.eventVar});
   final _HostBindingsCompiler compiler;
   final List<String> fields = [];
@@ -5448,6 +5568,15 @@ class _HostScope implements ExpressionScope {
   @override
   void privateMember(e.ASTWithName ast, String name) =>
       compiler._error(privateMemberMessage(name, 'the host bindings'), code: 'NGX0003');
+
+  @override
+  void checkMember(e.ASTWithName ast, String name, {required bool isRoot}) {
+    final meta = compiler.meta;
+    if (!isRoot || name.isEmpty || name.startsWith('_')) return;
+    if (compiler.certainTypes.isMissing(meta.library, meta.sourceUnit, meta.classInfo, name)) {
+      compiler._error(missingMemberMessage(name, meta.name), code: 'NGX2339');
+    }
+  }
 
   // Not cached as in templates: a binding compares tear-offs by `==`.
   @override

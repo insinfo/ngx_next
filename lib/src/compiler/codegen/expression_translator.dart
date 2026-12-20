@@ -25,6 +25,18 @@ abstract interface class LocalAccessChecks {
   void illegalLocalWrite(e.PropertyRead target);
 }
 
+/// What an [ExpressionScope] reports with the declared types of the
+/// expressions.
+abstract interface class TypeChecks {
+  /// Reports [ast], the read (or write) of a member, when its receiver has no
+  /// such member.
+  ///
+  /// [isRoot] tells that it is a member of the instance. The receiver of the
+  /// others is not checked in an arrow function, whose parameters are not
+  /// names of the scope.
+  void checkMember(e.ASTWithName ast, String name, {required bool isRoot});
+}
+
 abstract class ExpressionScope {
   /// Dart code reading a template-local name (variable, reference, @let,
   /// arrow-function parameter), or null if [name] is not local.
@@ -226,6 +238,12 @@ class ExpressionTranslator extends e.AstVisitor {
 
   void _checkPublic(e.ASTWithName ast, String name) {
     if (name.startsWith('_')) scope.privateMember(ast, name);
+  }
+
+  void _checkMember(e.ASTWithName ast, String name, {bool isRoot = false}) {
+    if (scope case final TypeChecks checks when isRoot || _arrowScopes.isEmpty) {
+      checks.checkMember(ast, name, isRoot: isRoot);
+    }
   }
 
   /// The paths non-null where the right operand of [ast], a `&&` or `||`, is
@@ -529,6 +547,7 @@ class ExpressionTranslator extends e.AstVisitor {
       _checkPublic(ast, ast.name);
       final static = scope.staticMember(ast.name);
       if (static != null) return _Code(static);
+      _checkMember(ast, ast.name, isRoot: true);
       if (!identical(ast, _callee)) {
         final tearOff = scope.methodTearOff(ast.name);
         if (tearOff != null) return _Code(tearOff);
@@ -537,6 +556,7 @@ class ExpressionTranslator extends e.AstVisitor {
       return _narrowed(ast, _Code('${scope.contextExpr}.${_name(ast.name, ast)}', isBool: type == 'bool'));
     }
     _checkPublic(ast, ast.name);
+    _checkMember(ast, ast.name);
     final recv = _v(ast.receiver).code;
     return _narrowed(ast, _Code('$recv.${_name(ast.name, ast)}', isBool: _knownBoolProperty(ast.name)));
   }
@@ -547,6 +567,7 @@ class ExpressionTranslator extends e.AstVisitor {
   @override
   dynamic visitSafePropertyRead(e.SafePropertyRead ast, dynamic context) {
     _checkPublic(ast, ast.name);
+    _checkMember(ast, ast.name);
     return _narrowed(ast, _Code('${_vNullChecked(ast.receiver).code}?.${_name(ast.name, ast)}'));
   }
 
@@ -736,9 +757,11 @@ class ExpressionTranslator extends e.AstVisitor {
           return null;
         }
         _checkPublic(t, t.name);
+        _checkMember(t, t.name, isRoot: true);
         return '${scope.contextExpr}.${t.name}';
       }
       _checkPublic(t, t.name);
+      _checkMember(t, t.name);
       return '${_v(t.receiver).code}.${t.name}';
     }
     if (t is e.KeyedRead) return '${_v(t.receiver).code}[${_v(t.key).code}]';

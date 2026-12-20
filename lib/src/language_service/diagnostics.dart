@@ -1,9 +1,5 @@
 // Diagnostics: the ngx compiler's diagnostics (NgxDiagnostic, NG codes)
-// remapped precisely into editor ranges, plus a check Angular performs in its
-// type-checker that the ngx compiler does not run (yet):
-//
-//  * NGX2339 reads of members that do not exist on the component (in
-//    Angular reported by TypeScript as TS2339 on the type-check block).
+// remapped precisely into editor ranges.
 //
 // Corresponds to `LanguageService.getSemanticDiagnostics` in
 // angular/packages/language-service/src/language_service.ts.
@@ -13,7 +9,6 @@ import 'dart:convert';
 
 import '../cli/paths.dart' show relativePathWithin, toPosixPath;
 import '../cli/serve/diagnostics.dart' show Severity;
-import '../compiler/expression_parser/ast.dart' as e;
 import '../compiler/ngx/fingerprint.dart';
 import '../compiler/ngx/compiler.dart';
 import '../compiler/ngx/extended_diagnostics.dart' as extended;
@@ -24,8 +19,6 @@ import 'api.dart';
 import 'project.dart';
 import 'source_map.dart';
 import 'template_analysis.dart';
-import 'template_target.dart';
-import 'types.dart';
 
 const String codeMissingRequiredInputs = 'NG8008';
 const String codeInvalidBananaInBox = 'NG8101';
@@ -60,7 +53,6 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
   if (p.endsWith('.dart')) {
     final lib = project.libraryForPath(p);
     if (lib == null || lib.isPart) return out;
-    final analyses = project.templatesInFile(p);
     final lines = project.lineIndex(p);
     for (final d in compilerDiagnostics(project, lib)) {
       if (d.filePath != null && normalizePath(d.filePath!) != p) continue;
@@ -70,9 +62,6 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
         d.code ?? 'NGX',
         d.message,
       ));
-    }
-    for (final a in analyses) {
-      out.addAll(templateChecks(a));
     }
     out.addAll(recordedTypeDiagnostics(project, p));
   } else if (isStylesheetPath(p)) {
@@ -106,7 +95,6 @@ List<LsDiagnostic> getDiagnostics(LsProject project, String path) {
           ));
         }
       }
-      out.addAll(templateChecks(a));
     }
     out.addAll(recordedTypeDiagnostics(project, p));
   }
@@ -178,16 +166,6 @@ List<LibraryNode> librariesReadingStylesheet(LsProject project, String path) {
 bool isStylesheetPath(String path) =>
     path.endsWith('.scss') || path.endsWith('.sass') || path.endsWith('.css') || path.endsWith('.less');
 
-/// The LS-side template checks of [a].
-List<LsDiagnostic> templateChecks(ComponentAnalysis a) => a.project.cached(
-    ('templateChecks', a),
-    () => [
-          ..._missingMembers(a),
-        ]);
-
-// TODO(ngx): move the missing-member check into the compiler's template type
-// checking so that `ngx build` reports it too.
-
 /// Required inputs of directives on [host] that are not bound, per
 /// directive.
 List<(ScopeDirective, List<InputMeta>)> missingRequiredInputs(ComponentAnalysis a, t.Node host) {
@@ -201,49 +179,6 @@ List<(ScopeDirective, List<InputMeta>)> missingRequiredInputs(ComponentAnalysis 
     if (missing.isNotEmpty) out.add((d, missing));
   }
   return out;
-}
-
-/// Whether every supertype of [t] could be resolved (otherwise a missing
-/// member may well be inherited from an unresolved class).
-bool hierarchyFullyResolved(TypeSystem ts, InterfaceType t) {
-  for (final s in ts.allSupertypes(t)) {
-    final info = s.element.info;
-    final ctx = TypeContext(s.element.library, ts.environment(s));
-    for (final name in [if (info.superclass case final sc?) sc, ...info.mixins, ...info.interfaces]) {
-      if (ts.resolveTypeString(name, ctx) is! InterfaceType) return false;
-    }
-  }
-  return true;
-}
-
-Iterable<LsDiagnostic> _missingMembers(ComponentAnalysis a) sync* {
-  final types = a.types;
-  final ts = types.ts;
-  if (!hierarchyFullyResolved(ts, types.componentType)) return;
-  final reported = <e.AST>{};
-  for (final root in allExpressions(a.nodes)) {
-    final reads = <e.PropertyRead>[];
-    walkExpression(root, (ast) {
-      if (ast is e.PropertyRead && ast.receiver is e.ImplicitReceiver) reads.add(ast);
-    });
-    for (final read in reads) {
-      if (!reported.add(read)) continue;
-      if (a.bound.getExpressionTarget(read) != null) continue;
-      final name = read.name;
-      if (name == r'$any' || name.isEmpty) continue;
-      if (name == r'$event' && types.eventAt(read.sourceSpan.start) != null) continue;
-      if (types.componentMember(name) != null) continue;
-      // TODO(ngx): extension members on the component class and deeper
-      // property reads (`a.b`) are not checked: resolving extensions needs
-      // the full import scope of the generated library.
-      yield LsDiagnostic(
-        a.range(read.nameSpan.start, read.nameSpan.end),
-        LsSeverity.error,
-        codeMissingMember,
-        "Property '$name' does not exist on type '${a.meta.name}'.",
-      );
-    }
-  }
 }
 
 /// Entries of the component's `imports:` written directly in the list
