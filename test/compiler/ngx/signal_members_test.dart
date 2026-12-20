@@ -81,6 +81,7 @@ import 'state.dart';
   template: r"""
 <prefixed-cmp [a]="5" [c]="0" [(b)]="inherited" (plain)="log(\$event)" (legacy)="log(\$event)"><u #q></u></prefixed-cmp>
 <prefixed-cmp [c]="0" [(b)]="plain"/>
+<prefixed-cmp [c]="0" [(b)]="this.own"/>
 <prefixed-cmp [c]="0" [(b)]="untyped"/>
 <prefixed-cmp [c]="0" [(b)]="state.count"/>
 <prefixed-cmp [c]="0" [(b)]="state.getter"/>
@@ -98,6 +99,7 @@ import 'state.dart';
   imports: [Prefixed],
 )
 class App extends Base {
+  final own = signal(11);
   final state = State();
   final logs = <Object?>[];
   void log(Object? event) => logs.add(event);
@@ -114,7 +116,7 @@ void main() {
     dispatchEvent(host, 'click');
   }
   print(app.logs);
-  print([app.inherited(), app.plain, app.untyped()]);
+  print([app.inherited(), app.plain, app.untyped(), app.own()]);
   print([state.count(), state.made()]);
   print([state.todo.done(), state.todo.raw, state.current().done(), state.byName['a']!.typed()]);
   print([state.todos[0].done(), state.todos[0].raw, state.todos[0].typed(), state.current().typed()]);
@@ -136,11 +138,11 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
     expect((result.stdout as String).trim().split(RegExp('\r?\n')), [
       '[1, 2]',
-      '[108, 109, 110]',
+      '[108, 109, 110, 111]',
       '[106, 107]',
       '[103, 104, 103, 105]',
       '[103, 104, 105, 105]',
-      '5 108 | 0 109 | 0 110 | 0 106 | 0 106 | 0 107 | 0 103 | 0 104 | 0 103 | 0 105 | 0 103 | 0 104 | 0 105 | 0 105',
+      '5 108 | 0 109 | 0 111 | 0 110 | 0 106 | 0 106 | 0 107 | 0 103 | 0 104 | 0 103 | 0 105 | 0 103 | 0 104 | 0 105 | 0 105',
     ]);
   });
 }

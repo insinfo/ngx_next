@@ -3053,12 +3053,15 @@ class _View {
     return ('ngx.twoWayValue($code)', null);
   }
 
+  /// Whether [receiver] is the one of `name` or `this.name`.
+  static bool _isInstance(e.AST receiver) => receiver is e.ImplicitReceiver || receiver is e.ThisReceiver;
+
   /// The member the property read [ast] (not of a local) reads, as far as the
   /// declarations tell.
   MemberType? _memberOf(e.AST ast) {
     final types = comp.gen.memberTypes;
     switch (_unwrap(ast)) {
-      case e.PropertyRead(:final receiver, :final name) when receiver is e.ImplicitReceiver:
+      case e.PropertyRead(:final receiver, :final name) when _isInstance(receiver):
         return types.memberOf(comp.meta.sourceUnit, comp.meta.classInfo, name);
       case e.PropertyRead(:final receiver, :final name) || e.SafePropertyRead(:final receiver, :final name):
         final type = _typeOf(receiver);
