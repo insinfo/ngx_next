@@ -189,7 +189,8 @@ void main() {
       expect(byLocation[loc(r'\$event)"')], contains("'Item'"));
       // Wrong argument count: at the call or the extra argument.
       expect(byLocation.keys, anyOf(contains(loc('toggle(1)')), contains(loc('1)"'))));
-      // Unknown member: at its name.
+      // Unknown member: at its name, from the template compiler (NGX2339). It
+      // does not hide the other error of its line, the argument count.
       expect(byLocation[loc('missing()')], contains("'missing'"));
       // Wrong operand type: at the operator expression.
       expect(byLocation.keys, anyOf(contains(loc('name() - 1')), contains(loc('1 }}'))));
@@ -222,14 +223,17 @@ void main() {
       return [for (final d in result.diagnostics) d.location];
     }
 
-    final first = await checker.check(builder.build());
-    expect(first.diagnostics, hasLength(8));
+    // `missing()` is an error of the build, not of the check.
+    final build = builder.build();
+    expect(build.diagnostics.map((d) => d.code), ['NGX2339']);
+    final first = await checker.check(build);
+    expect(first.diagnostics, hasLength(7));
     expect(first.exitCode, 1);
     expect(first.diagnostics.map((d) => d.location), everyElement(startsWith('lib/app.dart:')));
 
     // An error less; the others are still there.
-    final fixed = source.replaceFirst('missing()', 'name()');
-    expect(await change({'lib/app.dart': fixed}), hasLength(7));
+    final fixed = source.replaceFirst('missing()', 'name()').replaceFirst('toggle(1)', 'toggle()');
+    expect(await change({'lib/app.dart': fixed}), hasLength(6));
 
     // A new library, with an error: those of the other one stay.
     String other(String expression) => """
@@ -241,7 +245,7 @@ class OtherCmp {
 }
 """;
     final both = await change({'lib/other.dart': other('name.nope')});
-    expect(both.where((l) => l.startsWith('lib/app.dart:')), hasLength(7));
+    expect(both.where((l) => l.startsWith('lib/app.dart:')), hasLength(6));
     expect(both.where((l) => l.startsWith('lib/other.dart:')).single,
         'lib/other.dart:${at(other('name.nope'), 'nope')}');
 

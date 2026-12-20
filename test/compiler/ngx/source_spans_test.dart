@@ -163,12 +163,13 @@ class SigCmp {
   imports: [ChildCmp, SigCmp, CutPipe],
   template: """
 <p title="\x41\$b">{{ \$any(name) }} {{ name | cut:'x' }}</p>
-<child-cmp [title]="42" (picked)="search(\$event)"></child-cmp><sig-cmp [label]="7"></sig-cmp><button (click)="toggle(1)">{{ missing() }}</button>""",
+<child-cmp [title]="42" (picked)="search(\$event)"></child-cmp><sig-cmp [label]="7"></sig-cmp><button (click)="toggle(1)">{{ status() }}</button>""",
 )
 class AppCmp {
   String name = 'n';
   void search(String value) {}
   void toggle() {}
+  void status() {}
 }
 
 @Component(selector: 'url-cmp', templateUrl: 'url_cmp.html')
@@ -197,9 +198,9 @@ class UrlCmp {
       final event = locate(file, r'ctx.search($event)', delta: 'ctx.search('.length)!;
       expect('${event.line}:${event.column}', at(source, r'\$event)"'));
       expect('${event.endLine}:${event.endColumn}', at(source, r'\$event)"', delta: r'\$event'.length));
-      // The unknown member is mapped at its name.
-      final missing = locate(file, 'missing()', delta: 0)!;
-      expect('${missing.line}:${missing.column}', at(source, 'missing()'));
+      // A member Dart may reject is mapped at its name.
+      final status = locate(file, 'status()', delta: 0)!;
+      expect('${status.line}:${status.column}', at(source, 'status() }}'));
       // The call with a wrong argument count: the call, in its listener.
       final toggle = locate(file, 'ctx.toggle(1)', delta: 'ctx.toggle'.length)!;
       expect('${toggle.line}:${toggle.column}', at(source, 'toggle(1)'));

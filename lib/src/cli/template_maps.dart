@@ -185,19 +185,22 @@ class TemplateDiagnosticMapper {
   }
 
   /// [diagnostics] mapped (see [map]); the mapped ones that repeat an error
-  /// of the template compiler ([templateErrors], same file and line: a
-  /// template that does not parse may still generate invalid code) are
-  /// dropped.
+  /// of the template compiler ([templateErrors]) are dropped: those of the same
+  /// line, as a template that does not parse may still generate invalid code,
+  /// and those of the same position for an unknown member (NGX2339), which
+  /// says nothing of the other errors of the line.
   List<Diagnostic> mapAll(Iterable<Diagnostic> diagnostics, {Iterable<Diagnostic> templateErrors = const []}) {
     _lines.clear();
     final errors = {
       for (final e in templateErrors)
-        if (e.isError && e.file != null && e.line != null) '${_display(resolveFile(e.file!) ?? e.file!)}:${e.line}',
+        if (e.isError && e.file != null && e.line != null)
+          '${_display(resolveFile(e.file!) ?? e.file!)}:${e.line}${e.code == 'NGX2339' ? ':${e.column}' : ''}',
     };
     final out = <Diagnostic>[];
     for (final d in diagnostics) {
       final m = map(d);
-      if (!identical(m, d) && errors.contains('${m.file}:${m.line}')) continue;
+      final line = '${m.file}:${m.line}';
+      if (!identical(m, d) && (errors.contains(line) || errors.contains('$line:${m.column}'))) continue;
       out.add(m);
     }
     return out;
