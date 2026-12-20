@@ -185,13 +185,36 @@ extension MediaParser on Parser {
         if (plain != null) return MediaQuery(loc, plain);
         final range = parseRangeMediaFeature(children);
         if (range != null) {
-          // TODO(styles): lowering for targets without media range syntax
-          // (esbuild `lowerMediaRange`) is not ported.
+          if (options.lowers(CssFeature.mediaRange)) {
+            final terms = [
+              if (range.beforeCmp != MQCmp.none)
+                _lowerMediaRange(range.nameLoc, range.name, MQCmp.reverse(range.beforeCmp), range.before),
+              if (range.afterCmp != MQCmp.none)
+                _lowerMediaRange(range.nameLoc, range.name, range.afterCmp, range.after),
+            ];
+            return terms.length == 1 ? terms[0] : MediaQuery(loc, MQBinary(mqBinaryOpAnd, terms));
+          }
           return MediaQuery(loc, range);
         }
       }
     }
     return MediaQuery(loc, MQArbitraryTokens(tokens));
+  }
+
+  static MediaQuery _lowerMediaRange(int loc, String name, int cmp, List<Token> value) {
+    MediaQuery plain(String name) => MediaQuery(loc, MQPlainOrBoolean(name, value));
+    return switch (cmp) {
+      // "foo <= 123" => "max-foo: 123"
+      MQCmp.le => plain('max-$name'),
+      // "foo >= 123" => "min-foo: 123"
+      MQCmp.ge => plain('min-$name'),
+      // "foo < 123" => "not (min-foo: 123)"
+      MQCmp.lt => MediaQuery(loc, MQNot(plain('min-$name'))),
+      // "foo > 123" => "not (max-foo: 123)"
+      MQCmp.gt => MediaQuery(loc, MQNot(plain('max-$name'))),
+      // "foo = 123" => "foo: 123"
+      _ => plain(name),
+    };
   }
 
   MediaQuery _maybeSimplifyMediaNot(int loc, MediaQuery inner) {

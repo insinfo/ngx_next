@@ -6,11 +6,13 @@
 import 'dart:convert';
 
 import 'bundle.dart';
+import 'compat.dart';
 import 'log.dart';
 import 'printer.dart';
 import 'source_map.dart';
 
 export 'bundle.dart';
+export 'compat.dart';
 export 'log.dart' show LogMessage;
 export 'printer.dart' show LegalComments;
 export 'source_map.dart' show InputSourceMap;
@@ -28,6 +30,7 @@ final class CssMinifyOptions {
     this.isThirdParty = false,
     this.fileComment,
     this.rewriteUrl,
+    this.targets,
   });
 
   final bool minifySyntax;
@@ -65,6 +68,9 @@ final class CssMinifyOptions {
   /// Returns the URL to print for each `url()` and `@import` (what the
   /// resolution of the import records does in esbuild).
   final CssUrlRewriter? rewriteUrl;
+
+  /// See [CssBundleOptions.targets].
+  final CssTargets? targets;
 }
 
 final class CssMinifyResult {
@@ -100,7 +106,8 @@ CssMinifyResult minifyCss(String source,
           minifyWhitespace: options.minifyWhitespace,
           asciiOnly: options.asciiOnly,
           legalComments: options.legalComments,
-          sourceMap: options.sourceMap));
+          sourceMap: options.sourceMap,
+          targets: options.targets));
   return CssMinifyResult(
       bundle.css,
       bundle.mappings,

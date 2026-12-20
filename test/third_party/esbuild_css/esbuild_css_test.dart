@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ngx_next/src/compiler/styles/browser_targets.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/log.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/minify.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/parser.dart';
@@ -16,9 +17,19 @@ List<Map<String, Object?>> _load(String name) =>
         .cast<Map<String, Object?>>();
 
 /// Prints [css] like esbuild's `css_parser_test.go` harness.
-String _print(String css, {required bool mangle, required bool minify}) {
-  final ast = parseCss(Log(), css,
-      ParserOptions(minifySyntax: mangle, minifyWhitespace: minify));
+String _print(String css,
+    {required bool mangle,
+    required bool minify,
+    int unsupportedFeatures = 0,
+    Map<int, int> prefixes = const {}}) {
+  final ast = parseCss(
+      Log(),
+      css,
+      ParserOptions(
+          minifySyntax: mangle,
+          minifyWhitespace: minify,
+          unsupportedFeatures: unsupportedFeatures,
+          prefixes: prefixes));
   final printer = CssPrinter(PrinterOptions(
       minifyWhitespace: minify,
       asciiOnly: false,
@@ -35,7 +46,7 @@ void main() {
   group('esbuild css_parser_test.go expectations', () {
     // Extracted from esbuild v0.28.2 `internal/css_parser/css_parser_test.go`
     // (MIT): every expectPrinted/Mangle/Minify/MangleMinify case. Cases for
-    // lowering, prefixing and CSS modules are not ported.
+    // CSS modules are not ported.
     for (final c in _load('css_parser_test_cases.json')) {
       final kind = c['kind']! as String;
       final input = c['input']! as String;
@@ -43,6 +54,66 @@ void main() {
         final mangle = kind.contains('Mangle');
         final minify = kind.endsWith('Minify');
         expect(_print(input, mangle: mangle, minify: minify), c['expected']);
+      });
+    }
+  });
+
+  group('esbuild css_parser_test.go expectations for older browsers', () {
+    // Its expectPrintedLower* and expectPrintedWithAllPrefixes cases.
+    final everyPrefix = CssTargets({for (final engine in CssEngine.values) engine: (0, 0, 0)}).prefixes;
+    for (final c in _load('css_parser_test_lower_cases.json')) {
+      final kind = c['kind']! as String;
+      final input = c['input']! as String;
+      test('${c['test']} $kind ${c['features'] ?? ''} ${jsonEncode(input)}', () {
+        final prefixed = kind == 'expectPrintedWithAllPrefixes';
+        expect(
+            _print(input,
+                mangle: kind.endsWith('Mangle'),
+                minify: kind.endsWith('Minify'),
+                unsupportedFeatures: prefixed
+                    ? 0
+                    : c['features'] == 'nesting'
+                        ? CssFeature.nesting
+                        : CssFeature.all,
+                prefixes: prefixed ? everyPrefix : const {}),
+            c['expected']);
+      });
+    }
+  });
+
+  group('minifyCss matches esbuild 0.28.2 --target', () {
+    // Random stylesheets, with `--sourcemap=external`, and `--minify` (`min`).
+    final targets = {
+      'ng22': parseBrowserTargets(['chrome 119, edge 119, firefox 119, safari 17.1, ios_saf 17.1']),
+      'mid': parseBrowserTargets(['chrome 88, firefox 80, safari 14, ios_saf 14']),
+      'old': parseBrowserTargets(['chrome 1, edge 12, firefox 1, ie 8, ios_saf 3, opera 10, safari 1']),
+    };
+    for (final c in _load('lower_goldens.json')) {
+      final input = c['input']! as String;
+      targets.forEach((name, targets) {
+        for (final mode in ['plain', 'min']) {
+          test('${c['name']} $name $mode', () {
+            final expected = c['$name.$mode']! as Map;
+            final minify = mode == 'min';
+            final result = minifyCss(
+                input,
+                CssMinifyOptions(
+                    minifySyntax: minify,
+                    minifyWhitespace: minify,
+                    targets: targets,
+                    sourceMap: true,
+                    fileComment: 'in/${c['name']}.css'));
+            expect(result.css.trimRight(), expected['css']);
+            expect(result.mappings, expected['mappings']);
+            expect(result.names, expected['names']);
+          });
+        }
+        test('${c['name']} $name is found by LoweringFilter', () {
+          String print(CssTargets? targets) => minifyCss(
+                  input, CssMinifyOptions(minifySyntax: false, minifyWhitespace: false, targets: targets))
+              .css;
+          if (print(targets) != print(null)) expect(LoweringFilter(targets).matches(input), isTrue);
+        });
       });
     }
   });

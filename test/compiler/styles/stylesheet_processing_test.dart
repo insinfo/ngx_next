@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ngx_next/src/compiler/shadow_css.dart' show encapsulateStyle;
+import 'package:ngx_next/src/compiler/styles/browser_targets.dart' show parseBrowserTargets;
 import 'package:ngx_next/src/compiler/styles/style_options.dart';
 import 'package:ngx_next/src/compiler/styles/stylesheet_compiler.dart';
 import 'package:ngx_next/src/third_party/esbuild_css/source_map.dart';
@@ -60,7 +61,7 @@ void main() {
   tearDown(() => tmp.deleteSync(recursive: true));
 
   group('without minify and sourceMap', () {
-    test('stylesheets are used as compiled (no esbuild pass)', () {
+    test('stylesheets are used as compiled when there is nothing to convert (no esbuild pass)', () {
       final c = compiler(StyleOptions(sassPath: ''));
       expect(compileFile(c, 'lib/plain.css').css, File(path('lib/plain.css')).readAsStringSync());
       final sass = compileFile(c, 'lib/a.scss');
@@ -69,6 +70,36 @@ void main() {
       expect(c.processed, 0);
       expect(c.compileInline('a { color: red }', containingFile: path('lib/a.dart'), language: StyleLanguage.css, id: 'x').css,
           'a { color: red }');
+    });
+  });
+
+  group('browser targets', () {
+    test('only the stylesheets with something to convert are processed', () {
+      write('lib/nested.css', '.a {\n  user-select: none;\n  &:hover { color: red; }\n}\n');
+      write('lib/prefixed.css', '.a { -webkit-user-select: none; user-select: none }\n');
+      write('lib/select.scss', '.a { .b { user-select: none; } }\n');
+      final c = compiler(StyleOptions(sassPath: ''));
+      expect(compileFile(c, 'lib/nested.css').css,
+          '/* lib/nested.css */\n.a {\n  -webkit-user-select: none;\n  user-select: none;\n}\n.a:hover {\n  color: red;\n}\n');
+      expect(c.processed, 1);
+      expect(compileFile(c, 'lib/prefixed.css').css, '.a { -webkit-user-select: none; user-select: none }\n');
+      expect(c.processed, 1);
+      expect(compileFile(c, 'lib/select.scss').css, contains('-webkit-user-select: none;'));
+      expect(
+          c.compileInline('.a { .b { color: red } }', containingFile: path('lib/a.dart'), language: StyleLanguage.css, id: 'x').css,
+          contains('.a .b {'));
+    });
+
+    test('are those of the options', () {
+      write('lib/inset.css', '.a { inset: 0; user-select: none; }\n');
+      String compile(List<String> browsers, {bool minify = false}) => compileFile(
+              compiler(StyleOptions(sassPath: '', minify: minify, targets: parseBrowserTargets(browsers))), 'lib/inset.css')
+          .css!;
+      expect(compile([]), '.a { inset: 0; user-select: none; }\n');
+      expect(compile([], minify: true), '.a{inset:0;user-select:none}\n');
+      expect(compile(['chrome 80'], minify: true), '.a{top:0;right:0;bottom:0;left:0;user-select:none}\n');
+      expect(compile(['firefox 60', 'safari 16'], minify: true),
+          '.a{top:0;right:0;bottom:0;left:0;-webkit-user-select:none;-moz-user-select:-moz-none;user-select:none}\n');
     });
   });
 

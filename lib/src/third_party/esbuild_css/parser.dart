@@ -2,19 +2,16 @@
 // Copyright (c) 2020 Evan Wallace. MIT license, see LICENSE.
 //
 // This is a faithful port of esbuild's CSS parser and syntax mangler for
-// one stylesheet with every CSS feature supported (esbuild's `esnext`
-// target), without bundling and without CSS modules. Omitted (each marked
-// with a `TODO(styles)` where esbuild would branch into it):
-//
-// * lowering for older browsers (nesting, colors, gradients, `inset`, media
-//   ranges, ...) and vendor prefixing (`cssPrefixData`);
-// * CSS modules (`:local`/`:global` symbols, `composes`), which Angular does
-//   not use;
-// * `@import` bundling (imports stay external, as Sass leaves them).
+// one stylesheet, with its conversions for older browsers
+// ([ParserOptions.targets]). `bundle.dart` links the stylesheets it imports.
+// Omitted (marked with a `TODO(styles)` where esbuild would branch into it):
+// CSS modules (`:local`/`:global` symbols, `composes`), which Angular does not
+// use.
 
 library;
 
 import 'ast.dart';
+import 'compat.dart';
 import 'decl_table.dart';
 import 'go_fmt.dart';
 import 'go_math.dart';
@@ -23,6 +20,7 @@ import 'log.dart';
 
 part 'parser_selector.dart';
 part 'parser_media.dart';
+part 'nesting.dart';
 part 'decls.dart';
 part 'decls_animation.dart';
 part 'decls_border_radius.dart';
@@ -42,10 +40,36 @@ part 'reduce_calc.dart';
 /// Parser options (esbuild `css_parser.Options`, minus the unported parts).
 final class ParserOptions {
   const ParserOptions(
-      {this.minifySyntax = false, this.minifyWhitespace = false});
+      {this.minifySyntax = false,
+      this.minifyWhitespace = false,
+      this.targets,
+      this.unsupportedFeatures = 0,
+      this.prefixes = const {}});
+
+  /// Converts the features that some of the [targets] do not have, and adds
+  /// the vendor prefixes they need (null: every feature is supported).
+  ParserOptions.forTargets(CssTargets? targets,
+      {bool minifySyntax = false, bool minifyWhitespace = false})
+      : this(
+            minifySyntax: minifySyntax,
+            minifyWhitespace: minifyWhitespace,
+            targets: targets,
+            unsupportedFeatures: targets?.unsupportedFeatures ?? 0,
+            prefixes: targets?.prefixes ?? const {});
 
   final bool minifySyntax;
   final bool minifyWhitespace;
+
+  /// Only named in messages.
+  final CssTargets? targets;
+
+  /// The [CssFeature]s to convert.
+  final int unsupportedFeatures;
+
+  /// The [CssPrefix]es to add, by property.
+  final Map<int, int> prefixes;
+
+  bool lowers(int feature) => unsupportedFeatures & feature != 0;
 }
 
 /// Parses [contents] into a [CssAst] (esbuild `css_parser.Parse`).
@@ -290,6 +314,7 @@ final class Parser {
   int inSelectorSubtree = 0;
   int prevError = -1;
   bool nestingIsPresent = false;
+  final Set<int> nestingWarnings = {};
   bool hasSeenAtImport = false;
 
   bool get minifySyntax => options.minifySyntax;
@@ -492,9 +517,12 @@ final class Parser {
             }
           }
 
-          // TODO(styles): lower CSS nesting for targets without support
-          // (esbuild `lowerNestingInRule`); every feature is supported here.
-          rules.add(rule);
+          // Lower CSS nesting if it's not supported.
+          if (nestingIsPresent && context.isTopLevel && options.lowers(CssFeature.nesting)) {
+            lowerNestingInRule(rule, rules);
+          } else {
+            rules.add(rule);
+          }
           continue loop;
 
         case T.cdo || T.cdc:
@@ -530,8 +558,12 @@ final class Parser {
         rule = parseQualifiedRule(isTopLevel: context.isTopLevel);
       }
 
-      // TODO(styles): lower CSS nesting (see above).
-      rules.add(rule);
+      // Lower CSS nesting if it's not supported.
+      if (nestingIsPresent && context.isTopLevel && options.lowers(CssFeature.nesting)) {
+        lowerNestingInRule(rule, rules);
+      } else {
+        rules.add(rule);
+      }
     }
 
     if (minifySyntax) rules = mangleRules(rules, context.isTopLevel);

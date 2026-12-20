@@ -102,6 +102,8 @@ void main() {
         {'optimization': {'css': true}},
         {'sourceMap': {'hidden': 'true'}},
         {'sourceMap': {'map': true}},
+        {'browserslist': 1},
+        {'browserslist': ['defaults']},
         {'configurations': []},
         {'configurations': {'production': true}},
       ]) {
@@ -109,6 +111,20 @@ void main() {
         expect(() => load(configurations: bad.containsKey('configurations') ? ['production'] : []), throwsFormatException,
             reason: jsonEncode(bad));
       }
+    });
+
+    test('browserslist', () {
+      expect('${load().targets}', 'chrome119, edge119, firefox119, ios17, safari17');
+      config({
+        'browserslist': ['chrome >= 100', 'ios_saf 15.4'],
+        'configurations': {
+          'modern': {'browserslist': <String>[]},
+          'one': {'browserslist': 'safari 16'},
+        },
+      });
+      expect('${load().targets}', 'chrome100, ios15.4');
+      expect('${load(configurations: ['modern']).targets}', '');
+      expect('${load(configurations: ['one']).targets}', 'safari16');
     });
 
     test('every option is part of the cache key', () {
@@ -122,8 +138,9 @@ void main() {
         base.copyWith(sourceMapHidden: true).cacheKey,
         base.copyWith(sourceMapVendor: true).cacheKey,
         base.copyWith(sourcesContent: false).cacheKey,
+        base.copyWith(targets: CssTargets(const {})).cacheKey,
       };
-      expect(keys, hasLength(8));
+      expect(keys, hasLength(9));
     });
   });
 

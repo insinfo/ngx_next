@@ -12,6 +12,7 @@
 import 'dart:convert';
 
 import 'ast.dart';
+import 'compat.dart';
 import 'data_url.dart';
 import 'lexer.dart';
 import 'log.dart';
@@ -120,6 +121,7 @@ final class CssBundleOptions {
     this.asciiOnly = true,
     this.legalComments = LegalComments.endOfFile,
     this.sourceMap = false,
+    this.targets,
   });
 
   final bool minifySyntax;
@@ -131,6 +133,9 @@ final class CssBundleOptions {
 
   /// Whether to compute source mappings ([CssBundle.mappings]).
   final bool sourceMap;
+
+  /// The browsers to convert the CSS for; null: the latest ones.
+  final CssTargets? targets;
 }
 
 final class CssBundle {
@@ -180,6 +185,9 @@ CssBundle bundleCss(CssFile entry, CssBundleOptions options) {
   final messages = <(CssFile, LogMessage)>[];
   final scope = ParserScope();
 
+  final parserOptions = ParserOptions.forTargets(options.targets,
+      minifySyntax: options.minifySyntax, minifyWhitespace: options.minifyWhitespace);
+
   // Scan: parse every reachable file once.
   final parsed = Map<CssFile, _Parsed>.identity();
   _Parsed parse(CssFile file) {
@@ -190,7 +198,7 @@ CssBundle bundleCss(CssFile entry, CssBundleOptions options) {
     final ast = parseCss(
         log,
         file.source,
-        ParserOptions(minifySyntax: options.minifySyntax, minifyWhitespace: options.minifyWhitespace),
+        parserOptions,
         scope);
     final result = parsed[file] = _Parsed(file, ast);
     final last = scope.importRecords.length;

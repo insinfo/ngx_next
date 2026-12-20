@@ -81,7 +81,7 @@ void main() {
     test('url() in partials of other directories is rebased to the entry', () {
       write('lib/shared/_icons.scss', r'''
 $name: 'star.svg';
-@mixin icon { background: url(icons/check.png); mask: url("#{$name}"); }
+@mixin icon { background: url(icons/check.png); cursor: url("#{$name}"); }
 .abs { a: url(/root.png); b: url(http://x/y.png); c: url(data:image/png;base64,AA); d: url(#frag); e: url(~pkg/x.png); }
 .var { a: url($name); }
 ''');

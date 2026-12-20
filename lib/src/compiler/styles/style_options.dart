@@ -2,11 +2,15 @@
 // `inlineStyleLanguage`, `stylePreprocessorOptions` (`includePaths` and
 // `sass.{silence,fatal,future}Deprecations`), `optimization.styles`
 // (`minify`, `removeSpecialComments`, `inlineCritical`) and the style part of
-// `sourceMap` (`styles`, `hidden`, `vendor`, `sourcesContent`).
+// `sourceMap` (`styles`, `hidden`, `vendor`, `sourcesContent`), and the
+// browsers of the project (browserslist).
 import 'dart:convert';
 import 'dart:io';
 
 import '../../sass/sass.dart' show Deprecation, Version;
+import 'browser_targets.dart';
+
+export 'browser_targets.dart' show CssTargets;
 
 /// The language of a stylesheet (Angular CLI `inlineStyleLanguage` values).
 enum StyleLanguage {
@@ -70,7 +74,9 @@ class StyleOptions {
     this.sourceMapHidden = false,
     this.sourceMapVendor = false,
     this.sourcesContent = true,
-  }) : sassPath = sassPath ?? Platform.environment['SASS_PATH'] {
+    CssTargets? targets,
+  })  : sassPath = sassPath ?? Platform.environment['SASS_PATH'],
+        targets = targets ?? angularBrowserTargets {
     // Fails early (and in one place) on unknown deprecation ids.
     _deprecations(silenceDeprecations, 'silenceDeprecations');
     _deprecations(fatalDeprecations, 'fatalDeprecations', allowVersions: true);
@@ -159,11 +165,18 @@ class StyleOptions {
   /// true, as in the CLI).
   final bool sourcesContent;
 
-  /// Whether component stylesheets are processed by the esbuild CSS port
-  /// (minified and/or mapped). Otherwise the compiled CSS is used as is.
+  /// The browsers the stylesheets are for (the CLI's browserslist
+  /// configuration): those that Angular supports by default. What they do not
+  /// support (nested rules, colors...) is converted, and the vendor prefixes
+  /// they need are added.
+  final CssTargets targets;
+
+  /// Whether all component stylesheets are processed by the esbuild CSS port
+  /// (minified and/or mapped). Otherwise only those with something to bundle
+  /// or to convert for [targets] are.
   bool get processComponentStyles => minify || (sourceMap && !sourceMapHidden);
 
-  /// Whether global stylesheets are processed by the esbuild CSS port.
+  /// Whether all global stylesheets are processed by the esbuild CSS port.
   bool get processGlobalStyles => minify || sourceMap;
 
   Set<Deprecation> get silencedDeprecations => _deprecations(silenceDeprecations, 'silenceDeprecations');
@@ -186,6 +199,7 @@ class StyleOptions {
         'sourceMapHidden': sourceMapHidden,
         'sourceMapVendor': sourceMapVendor,
         'sourcesContent': sourcesContent,
+        'targets': '$targets',
       });
 
   /// A copy with the given fields replaced.
@@ -202,6 +216,7 @@ class StyleOptions {
     bool? sourceMapHidden,
     bool? sourceMapVendor,
     bool? sourcesContent,
+    CssTargets? targets,
   }) =>
       StyleOptions(
         inlineStyleLanguage: inlineStyleLanguage ?? this.inlineStyleLanguage,
@@ -217,6 +232,7 @@ class StyleOptions {
         sourceMapHidden: sourceMapHidden ?? this.sourceMapHidden,
         sourceMapVendor: sourceMapVendor ?? this.sourceMapVendor,
         sourcesContent: sourcesContent ?? this.sourcesContent,
+        targets: targets ?? this.targets,
       );
 
   static Set<Deprecation> _deprecations(List<String> ids, String option, {bool allowVersions = false}) {

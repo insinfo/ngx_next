@@ -163,12 +163,12 @@ void main() {
       write('node_modules/icons/font/i.woff2', 'woff2');
       write('lib/app/a.css', '''
 .a { background: url(package:ui/logo.png); src: url("icons/font/i.woff2?#iefix") format("woff2"); }
-.b { background: url(packages/ui/logo.png); mask: url(~icons/font/i.woff2) }
+.b { background: url(packages/ui/logo.png); cursor: url(~icons/font/i.woff2) }
 ''');
       final r = compile(compiler(), 'lib/app/a.css');
       expect(r.css, '''
 .a { background: url("./media/logo-PVIPRHR2.png"); src: url("./media/i-3KIEXZKG.woff2?#iefix") format("woff2"); }
-.b { background: url(packages/ui/logo.png); mask: url(~icons/font/i.woff2) }
+.b { background: url(packages/ui/logo.png); cursor: url(~icons/font/i.woff2) }
 ''');
       expect(r.diagnostics.single.message, contains('You can remove the tilde'));
     });

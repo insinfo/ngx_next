@@ -249,6 +249,11 @@ class Card {}
   absolute and `#id` URLs are left as they are, and so is a URL whose file is not found, with a warning (an error in
   the CLI) unless `web/` has it: it is then relative to the document, as in AngularDart. Copies that are no longer used
   are removed by the next build, and all of them by `ngx clean`; other files of `web/media/` are never touched.
+- What the supported browsers do not have is converted as the CLI does with esbuild: nested rules, newer colors and
+  gradients, media ranges, `inset`; and the vendor prefixes they need are added (`-webkit-user-select`...). The browsers
+  are those of Angular 22 (Chrome, Edge and Firefox 119, Safari 17), or the `browserslist` of `ngx.json`:
+  `["chrome >= 111", "safari 16.4"]`, or `[]` to leave the CSS as it is. Only queries with a browser and a version are
+  supported, and `.browserslistrc` is not read.
 - Errors and warnings (`@warn`, `@debug`, deprecations) are reported at their file, line and column, including
   inline styles (mapped into the Dart file), by `ngx build`/`watch`/`serve` and the language server. Deprecation
   warnings of `node_modules`, include-path and `SASS_PATH` stylesheets are hidden (`quietDeps`).
@@ -299,7 +304,8 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
 - `optimization` is `true`/`false` or an object (`styles` is `true`/`false` or `{minify, removeSpecialComments,
   inlineCritical}`; `scripts` and `fonts` are accepted and ignored), `sourceMap` is `true`/`false` or
   `{styles, hidden, vendor, sourcesContent}` (`scripts` is ignored); both default to `false`, so a plain `ngx build`
-  writes the stylesheets as compiled. (The CLI defaults `optimization` to `true`.)
+  writes the stylesheets as compiled, except those converted for the browsers. (The CLI defaults `optimization` to
+  `true`.)
 - Configurations: `ngx build|watch|serve -c production` (or `--configuration=a,b`, applied in order) apply
   `configurations.<name>` over the top-level options, like `angular.json` target configurations. `production`
   (minified, no source maps) and `development` (source maps, not minified) are built in unless `ngx.json` defines

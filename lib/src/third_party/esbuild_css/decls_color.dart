@@ -298,9 +298,41 @@ extension ColorParser on Parser {
   /// Converts newer color syntax to older color syntax for older browsers,
   /// and minifies colors.
   Token lowerAndMinifyColor(Token token, BoolRef? wouldClipColor) {
-    // TODO(styles): lowering for targets without HexRGBA, RebeccaPurple,
-    // Modern_RGB_HSL, HWB or ColorFunctions is not ported (every feature is
-    // supported here, so esbuild only minifies).
+    final text = token.text;
+    switch (token.kind) {
+      case T.hash:
+        if (options.lowers(CssFeature.hexRgba) && (text.length == 4 || text.length == 8)) {
+          // "#1234" => "rgba(1, 2, 3, 0.004)"
+          // "#12345678" => "rgba(18, 52, 86, 0.47)"
+          final hex = parseHex(text);
+          if (hex != null) {
+            return tryToGenerateColor(token, ParsedColor(hex: text.length == 4 ? expandHex(hex) : hex), null);
+          }
+        }
+
+      case T.ident:
+        if (options.lowers(CssFeature.rebeccaPurple) && equalFold(text, 'rebeccapurple')) {
+          token = token.copyWith(kind: T.hash, text: '663399');
+        }
+
+      case T.function:
+        switch (text.toLowerCase()) {
+          case 'rgb' || 'rgba' || 'hsl' || 'hsla':
+            if (options.lowers(CssFeature.modernRgbHsl)) token = _lowerModernRgbHsl(token);
+
+          case 'hwb':
+            if (options.lowers(CssFeature.hwb)) {
+              final color = parseColor(token);
+              if (color != null) return tryToGenerateColor(token, color, wouldClipColor);
+            }
+
+          case 'color' || 'lab' || 'lch' || 'oklab' || 'oklch':
+            if (options.lowers(CssFeature.colorFunctions)) {
+              final color = parseColor(token);
+              if (color != null) return tryToGenerateColor(token, color, wouldClipColor);
+            }
+        }
+    }
 
     // When minifying, try to parse the color and print it back out. This
     // minifies the color because we always print it out using the shortest
@@ -313,6 +345,71 @@ extension ColorParser on Parser {
     }
 
     return token;
+  }
+
+  Token _lowerModernRgbHsl(Token token) {
+    final text = token.text;
+    var args = List.of(token.children!);
+    var removeAlpha = false;
+    var addAlpha = false;
+
+    // "hsl(1deg, 2%, 3%)" => "hsl(1, 2%, 3%)"
+    if ((text == 'hsl' || text == 'hsla') && args.isNotEmpty) {
+      final degrees = degreesForAngle(args[0]);
+      if (degrees != null) args[0] = args[0].copyWith(kind: T.number, text: floatToStringForColor(degrees));
+    }
+
+    // These check for "isNumeric" to reject "var()" since a single "var()"
+    // can substitute for multiple tokens and that messes up pattern matching.
+    bool numeric(int i) => T.isNumeric(args[i].kind);
+    bool comma(int i) => args[i].kind == T.comma;
+    final separator = commaToken(token.loc);
+    switch (args.length) {
+      case 3:
+        // "rgba(1 2 3)" => "rgb(1, 2, 3)"
+        // "hsla(1 2% 3%)" => "hsl(1, 2%, 3%)"
+        if (numeric(0) && numeric(1) && numeric(2)) {
+          removeAlpha = true;
+          args = [args[0].withWhitespace(0), separator, args[1].withWhitespace(0), separator, args[2]];
+        }
+
+      case 5:
+        // "rgba(1, 2, 3)" => "rgb(1, 2, 3)"
+        // "hsla(1, 2%, 3%)" => "hsl(1%, 2%, 3%)"
+        if (numeric(0) && comma(1) && numeric(2) && comma(3) && numeric(4)) {
+          removeAlpha = true;
+        } else if (numeric(0) && numeric(1) && numeric(2) && args[3].kind == T.delimSlash && numeric(4)) {
+          // "rgb(1 2 3 / 4%)" => "rgba(1, 2, 3, 0.04)"
+          // "hsl(1 2% 3% / 4%)" => "hsla(1, 2%, 3%, 0.04)"
+          addAlpha = true;
+          args = [
+            args[0].withWhitespace(0),
+            separator,
+            args[1].withWhitespace(0),
+            separator,
+            args[2].withWhitespace(0),
+            separator,
+            lowerAlphaPercentageToNumber(args[4]),
+          ];
+        }
+
+      case 7:
+        // "rgb(1%, 2%, 3%, 4%)" => "rgba(1%, 2%, 3%, 0.04)"
+        // "hsl(1, 2%, 3%, 4%)" => "hsla(1, 2%, 3%, 0.04)"
+        if (numeric(0) && comma(1) && numeric(2) && comma(3) && numeric(4) && comma(5) && numeric(6)) {
+          addAlpha = true;
+          args[6] = lowerAlphaPercentageToNumber(args[6]);
+        }
+    }
+
+    final name = switch (text.toLowerCase()) {
+      'rgba' when removeAlpha => 'rgb',
+      'hsla' when removeAlpha => 'hsl',
+      'rgb' when addAlpha => 'rgba',
+      'hsl' when addAlpha => 'hsla',
+      _ => text,
+    };
+    return token.copyWith(text: name, children: args);
   }
 
   Token tryToGenerateColor(
@@ -353,8 +450,20 @@ extension ColorParser on Parser {
       return token.copyWith(kind: T.hash, text: text, children: null);
     }
 
-    // TODO(styles): lowering to "rgba(...)" (esbuild's alphaFractionTable)
-    // for targets without HexRGBA is not ported.
+    if (options.lowers(CssFeature.hexRgba)) {
+      final separator = commaToken(token.loc);
+      Token number(String text) => Token(kind: T.number, text: text, loc: token.loc);
+      final index = hexA(hex) * 4;
+      return token.copyWith(kind: T.function, text: 'rgba', children: [
+        number('${hexR(hex)}'),
+        separator,
+        number('${hexG(hex)}'),
+        separator,
+        number('${hexB(hex)}'),
+        separator,
+        number(_alphaFractionTable.substring(index, index + 4).trimRight()),
+      ]);
+    }
     final compact = compactHex(hex);
     final text = minifySyntax && hex == expandHex(compact)
         ? hexPadded(compact, 4)
@@ -362,6 +471,25 @@ extension ColorParser on Parser {
     return token.copyWith(kind: T.hash, text: text, children: null);
   }
 }
+
+// Every four characters in this table is the fraction for that index.
+const String _alphaFractionTable = ''
+    '0   .004.008.01 .016.02 .024.027.03 .035.04 .043.047.05 .055.06 '
+    '.063.067.07 .075.08 .082.086.09 .094.098.1  .106.11 .114.118.12 '
+    '.125.13 .133.137.14 .145.15 .153.157.16 .165.17 .173.176.18 .184'
+    '.19 .192.196.2  .204.208.21 .216.22 .224.227.23 .235.24 .243.247'
+    '.25 .255.26 .263.267.27 .275.28 .282.286.29 .294.298.3  .306.31 '
+    '.314.318.32 .325.33 .333.337.34 .345.35 .353.357.36 .365.37 .373'
+    '.376.38 .384.39 .392.396.4  .404.408.41 .416.42 .424.427.43 .435'
+    '.44 .443.447.45 .455.46 .463.467.47 .475.48 .482.486.49 .494.498'
+    '.5  .506.51 .514.518.52 .525.53 .533.537.54 .545.55 .553.557.56 '
+    '.565.57 .573.576.58 .584.59 .592.596.6  .604.608.61 .616.62 .624'
+    '.627.63 .635.64 .643.647.65 .655.66 .663.667.67 .675.68 .682.686'
+    '.69 .694.698.7  .706.71 .714.718.72 .725.73 .733.737.74 .745.75 '
+    '.753.757.76 .765.77 .773.776.78 .784.79 .792.796.8  .804.808.81 '
+    '.816.82 .824.827.83 .835.84 .843.847.85 .855.86 .863.867.87 .875'
+    '.88 .882.886.89 .894.898.9  .906.91 .914.918.92 .925.93 .933.937'
+    '.94 .945.95 .953.957.96 .965.97 .973.976.98 .984.99 .992.9961   ';
 
 bool looksLikeColor(Token token) {
   switch (token.kind) {

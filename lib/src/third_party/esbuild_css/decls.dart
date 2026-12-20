@@ -65,13 +65,13 @@ extension DeclsParser on Parser {
   List<Rule> processDeclarations(List<Rule> rules) {
     final margin = BoxTracker(D.margin, 'margin', allowAuto: true);
     final padding = BoxTracker(D.padding, 'padding', allowAuto: false);
-    final inset = BoxTracker(D.inset, 'inset', allowAuto: true);
+    // Don't automatically generate the "inset" property if it's not supported.
+    final lowersInset = options.lowers(CssFeature.insetProperty);
+    final inset = BoxTracker(lowersInset ? 0 : D.inset, lowersInset ? '' : 'inset', allowAuto: true);
     final borderRadius = BorderRadiusTracker();
     final rewrittenRules = <Rule>[];
     final wouldClipColorFlag = BoolRef();
-
-    // TODO(styles): lowering for targets without the "inset" property is not
-    // ported (esbuild then disables the "inset" shorthand tracker).
+    Set<String>? declarationKeys;
 
     // TODO(styles): CSS modules ("composes" property tracking) are not ported.
 
@@ -231,9 +231,14 @@ extension DeclsParser on Parser {
 
         // Inset
         case D.inset:
-          // TODO(styles): lowering for targets without the "inset" property
-          // is not ported (esbuild `lowerInset`).
-          if (minifySyntax) {
+          final lowered = lowersInset ? _lowerInset(rule.loc, decl) : null;
+          if (lowered != null) {
+            rewrittenRules.removeLast();
+            for (var side = 0; side < 4; side++) {
+              rewrittenRules.add(Rule(rule.loc, lowered[side]));
+              if (minifySyntax) inset.mangleSide(rewrittenRules, lowered[side], minifyWhitespace, side);
+            }
+          } else if (minifySyntax) {
             inset.mangleSides(rewrittenRules, decl, minifyWhitespace);
           }
         case D.top:
@@ -280,15 +285,39 @@ extension DeclsParser on Parser {
           }
       }
 
-      // TODO(styles): vendor prefixing (esbuild `cssPrefixData` and
-      // `insertPrefixedDeclaration`) is not ported.
+      final prefixes = options.prefixes[decl.key] ?? 0;
+      if (prefixes != 0) {
+        final keys = declarationKeys ??= {
+          for (final rule in rules)
+            if (rule.data case final RDeclaration decl) decl.keyText,
+        };
+        for (final (prefix, text) in _prefixes) {
+          if (prefixes & prefix != 0) _insertPrefixedDeclaration(rewrittenRules, text, rule.loc, decl, keys);
+        }
+      }
 
-      // If this loop iteration would have clipped a color, esbuild processes
-      // the rule again with clipping enabled, but only for targets without
-      // color functions.
+      // If this loop iteration would have clipped a color, the out-of-gamut
+      // colors will not be clipped and this flag will be set. We then set up
+      // the next iteration of the loop to duplicate this rule and process it
+      // again with color clipping enabled.
       if (wouldClipColorFlag.value) {
-        // TODO(styles): lowering for targets without color functions (the
-        // clipped fallback declaration) is not ported.
+        if (options.lowers(CssFeature.colorFunctions)) {
+          // Only do this if there was no previous instance of that property so
+          // we avoid overwriting any manually-specified fallback values.
+          for (var j = rewrittenRules.length - 2; j >= 0; j--) {
+            final prev = rewrittenRules[j].data;
+            if (prev is RDeclaration && prev.key == decl.key) {
+              wouldClipColorFlag.value = false;
+              break;
+            }
+          }
+          if (wouldClipColorFlag.value) {
+            // Process this rule again so we can generate the clipped version
+            // next time.
+            i--;
+            continue;
+          }
+        }
         wouldClipColorFlag.value = false;
       }
     }
@@ -303,5 +332,100 @@ extension DeclsParser on Parser {
     }
 
     return rewrittenRules;
+  }
+
+  static const List<(int, String)> _prefixes = [
+    (CssPrefix.webkit, '-webkit-'),
+    (CssPrefix.khtml, '-khtml-'),
+    (CssPrefix.moz, '-moz-'),
+    (CssPrefix.ms, '-ms-'),
+    (CssPrefix.o, '-o-'),
+  ];
+
+  void _insertPrefixedDeclaration(
+      List<Rule> rules, String prefix, int loc, RDeclaration decl, Set<String> declarationKeys) {
+    var keyText = prefix + decl.keyText;
+
+    // Don't insert a prefixed declaration if there already is one. The value
+    // is ignored, which matches the behavior of "autoprefixer".
+    if (declarationKeys.contains(keyText)) return;
+
+    bool isIdent(List<Token> value, String text) =>
+        value.length == 1 && value[0].kind == T.ident && equalFold(value[0].text, text);
+
+    final value = cloneTokensWithoutImportRecords(decl.value);
+    void replace(String text) => value[0] = value[0].copyWith(text: text);
+
+    // Additional special cases for when the prefix applies, and for how to
+    // transform the contents.
+    switch (decl.key) {
+      case D.backgroundClip:
+        // The prefix is only needed for "background-clip: text".
+        if (!isIdent(value, 'text')) return;
+
+      case D.position:
+        // The prefix is only needed for "position: sticky". It applies to the
+        // value, not the property.
+        if (!isIdent(value, 'sticky')) return;
+        keyText = decl.keyText;
+        replace('-webkit-sticky');
+
+      case D.width || D.minWidth || D.maxWidth || D.height || D.minHeight || D.maxHeight:
+        // The prefix is only needed for "width: stretch". It applies to the
+        // value, not the property.
+        if (!isIdent(value, 'stretch')) return;
+        keyText = decl.keyText;
+        if (prefix == '-webkit-') replace('-webkit-fill-available');
+        if (prefix == '-moz-') replace('-moz-available');
+
+      case D.userSelect:
+        // The prefix applies to the value as well as the property.
+        if (prefix == '-moz-' && isIdent(value, 'none')) replace('-moz-none');
+
+      case D.maskComposite:
+        // WebKit uses different names for these values.
+        if (prefix == '-webkit-') {
+          for (var i = 0; i < value.length; i++) {
+            if (value[i].kind != T.ident) continue;
+            final text = switch (value[i].text) {
+              'add' => 'source-over',
+              'subtract' => 'source-out',
+              'intersect' => 'source-in',
+              'exclude' => 'xor',
+              final text => text,
+            };
+            value[i] = value[i].copyWith(text: text);
+          }
+        }
+    }
+
+    // If we didn't change the key, manually search for a previous duplicate
+    // rule.
+    if (keyText == decl.keyText) {
+      for (final rule in rules) {
+        final prev = rule.data;
+        if (prev is RDeclaration && prev.keyText == keyText && tokensEqual(prev.value, value)) return;
+      }
+    }
+
+    // Insert the prefixed declaration before the latest one.
+    rules
+      ..last = Rule(loc, RDeclaration(0, keyText, decl.keyStart, decl.keyEnd, value, decl.important))
+      ..add(Rule(loc, decl));
+  }
+
+  /// The `top`, `right`, `bottom` and `left` declarations of an `inset` one.
+  List<RDeclaration>? _lowerInset(int loc, RDeclaration decl) {
+    final tokens = expandTokenQuad(decl.value, '');
+    if (tokens == null) return null;
+    final mask = minifyWhitespace ? 0 : ~whitespaceAfter;
+    RDeclaration side(int key, String keyText, int i) => RDeclaration(key, keyText, decl.keyStart, decl.keyEnd,
+        [tokens[i].withWhitespace(tokens[i].whitespace & mask)], decl.important);
+    return [
+      side(D.top, 'top', boxTop),
+      side(D.right, 'right', boxRight),
+      side(D.bottom, 'bottom', boxBottom),
+      side(D.left, 'left', boxLeft),
+    ];
   }
 }

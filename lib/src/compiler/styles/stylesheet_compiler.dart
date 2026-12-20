@@ -38,13 +38,14 @@
 // (minified or not), legal comments moved to the end (component styles) or
 // kept in place / removed (global styles, `removeSpecialComments`), and the
 // mappings composed with the Sass source map. This is part of the cached
-// compilation, so an unchanged stylesheet is not processed again. Without
-// either option the CSS is used as compiled (no esbuild pass), unlike the
-// CLI, which always prints stylesheets with esbuild.
-// `@import`s left in the CSS (those of plain CSS files) are bundled by the
-// same port, when [StylesheetCompiler.resources] is set.
-// TODO(styles): esbuild's CSS lowering and vendor prefixing for the
-// browserslist targets (`target`), and the `@import`s of `data:` URLs.
+// compilation, so an unchanged stylesheet is not processed again. The same
+// port bundles the `@import`s left in the CSS (those of plain CSS files),
+// when [StylesheetCompiler.resources] is set, and converts what the browsers
+// of `StyleOptions.targets` do not support (nested rules, colors, vendor
+// prefixes...). A stylesheet that needs none of this is used as compiled (no
+// esbuild pass), unlike in the CLI, which always prints stylesheets with
+// esbuild.
+// TODO(styles): the `@import`s of `data:` URLs.
 //
 // `url()` resources (see style_resources.dart) are resolved in the resulting
 // CSS when [StylesheetCompiler.resources] says where they go: the files are
@@ -63,6 +64,7 @@ import '../../third_party/path/path.dart' as p;
 import '../../third_party/sass/src/compile.dart' as c;
 import '../../third_party/sass/src/import_cache.dart' show ImportCache, SharedStylesheets;
 import '../../third_party/sass/src/logger.dart' show LoggerWithDeprecationType;
+import 'browser_targets.dart' show LoweringFilter;
 import 'node_module_resolver.dart';
 import 'rebasing_importer.dart';
 import 'style_options.dart';
@@ -309,12 +311,15 @@ class StylesheetCompiler {
   /// the CLI). [id] identifies the inline stylesheet within its file for
   /// caching (the CLI uses `?class=<name>&order=<n>`) and names it in source
   /// maps (`<containing file>?<id>`). Inline stylesheets are component
-  /// stylesheets. CSS is returned unchanged unless processed (see
-  /// [StyleOptions.processComponentStyles]).
+  /// stylesheets. CSS is returned unchanged unless it has to be processed
+  /// (see the file comment).
   StylesheetResult compileInline(String source,
       {required String containingFile, required StyleLanguage language, required String id}) {
     containingFile = p.normalize(p.absolute(containingFile));
-    if (language == StyleLanguage.css && !_processes(false) && (resources == null || !_hasUrl(source))) {
+    if (language == StyleLanguage.css &&
+        !_processes(false) &&
+        (resources == null || !_hasUrl(source)) &&
+        !_lowering.matches(source)) {
       return StylesheetResult(source, const [], const []);
     }
     return _cached('inline:$containingFile?$id', source, language, () {
@@ -464,6 +469,18 @@ class StylesheetCompiler {
   /// by the esbuild CSS port.
   bool _processes(bool global) => global ? options.processGlobalStyles : options.processComponentStyles;
 
+  late final LoweringFilter _lowering = LoweringFilter(options.targets);
+
+  /// Whether [css] has something that the browsers of [StyleOptions.targets]
+  /// do not support.
+  bool _needsLowering(String css) {
+    if (!_lowering.matches(css)) return false;
+    String print(CssTargets? targets) => minifyCss(
+            css, CssMinifyOptions(minifySyntax: false, minifyWhitespace: false, targets: targets))
+        .css;
+    return print(options.targets) != print(null);
+  }
+
   /// Whether stylesheets of this kind get source maps (component stylesheet
   /// maps are disabled when hidden, as in the CLI).
   bool _maps(bool global) => options.sourceMap && (global || !options.sourceMapHidden);
@@ -485,9 +502,11 @@ class StylesheetCompiler {
       {required bool global,
       required List<String> inputs,
       List<StylesheetDiagnostic> diagnostics = const []}) {
-    if (_processes(global)) return _process(sheet, global: global, inputs: inputs, diagnostics: diagnostics);
-    final urls = sheet.urls;
     final css = sheet.css;
+    if (_processes(global) || _needsLowering(css)) {
+      return _process(sheet, global: global, inputs: inputs, diagnostics: diagnostics);
+    }
+    final urls = sheet.urls;
     if (urls == null || !_hasUrl(css)) return StylesheetResult(joinRebasedUrls(css), diagnostics, inputs);
     // The stylesheets it imports are bundled (the CLI bundles every
     // stylesheet); otherwise it is used as compiled.
@@ -505,8 +524,8 @@ class StylesheetCompiler {
   }
 
   /// Processes [entry] with the esbuild CSS port (bundles the stylesheets it
-  /// imports, minifies it and/or maps it, see the file comment), like the
-  /// CLI's esbuild stylesheet bundles.
+  /// imports, converts it for [StyleOptions.targets], minifies it and/or maps
+  /// it, see the file comment), like the CLI's esbuild stylesheet bundles.
   StylesheetResult _process(_Sheet entry,
       {required bool global,
       required List<String> inputs,
@@ -595,6 +614,7 @@ class StylesheetCompiler {
               ? (options.removeSpecialComments ? LegalComments.none : LegalComments.inline)
               : LegalComments.endOfFile,
           sourceMap: map,
+          targets: options.targets,
         ));
     sheets.forEach((file, sheet) {
       all.addAll(_located([

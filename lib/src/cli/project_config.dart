@@ -22,6 +22,7 @@
 //       "sourceLocale": "pt",
 //       "locales": {"fr": "messages.fr.xlf"}
 //     },
+//     "browserslist": ["chrome >= 119", "safari >= 17"],
 //     "localize": true,
 //     "i18nMissingTranslation": "warning",
 //     "serve": {"port": 4200, "proxyConfig": "proxy.conf.json"},
@@ -40,6 +41,11 @@
 // when the CLI leaves it undefined). Both default to false here (the CLI
 // defaults `optimization` to true), so a build without a configuration
 // produces the stylesheets as compiled.
+//
+// `browserslist` has the browsers the stylesheets are for, as the CLI takes
+// them from the browserslist configuration: the ones Angular supports by
+// default, none (`[]`) to leave the CSS as it is. The queries are names of
+// browsers with a version (see `parseBrowserTargets`).
 //
 // `extendedDiagnostics` is Angular's compiler option of the same name: the
 // category (`warning`, `error` or `suppress`) of the extended template
@@ -71,6 +77,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../compiler/ngx/extended_diagnostics.dart';
+import '../compiler/styles/browser_targets.dart' show parseBrowserTargets;
 import '../compiler/styles/style_options.dart';
 import '../localize/tools/diagnostics.dart' show DiagnosticHandlingStrategy;
 import 'localize.dart' show LocaleOutput;
@@ -404,7 +411,18 @@ StyleOptions _styleOptions(Map<String, Object?> json) {
     sourceMapHidden: sourceMap.hidden,
     sourceMapVendor: sourceMap.vendor,
     sourcesContent: sourceMap.sourcesContent,
+    targets: _targets(json['browserslist']),
   );
+}
+
+CssTargets? _targets(Object? value) {
+  if (value == null) return null;
+  final queries = value is String ? [value] : _strings(value, 'browserslist');
+  try {
+    return parseBrowserTargets(queries);
+  } on FormatException catch (e) {
+    throw FormatException('$projectConfigFile: "browserslist": ${e.message}');
+  }
 }
 
 /// The style part of the CLI's `normalizeOptimization` (absent: false).
