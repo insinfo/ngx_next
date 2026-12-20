@@ -42,8 +42,31 @@ class LazyUser {
   LazyTemplate? tpl;
 }
 
+@Component(
+  selector: 'not-span',
+  template: 'a[<ng-content select=":not(span)"></ng-content>]b[<ng-content select="span"></ng-content>]',
+)
+class NotSpan {}
+
+@Component(
+  selector: 'not-span-user',
+  template: '<not-span>text <span>span</span>{{ bound }}@if (show) {<i>1</i>2}<b>b</b></not-span>'
+      '<not-span i18n>text <span>span</span>{{ bound }}{n, plural, other {icu}}<b>b</b></not-span>',
+  imports: [NotSpan],
+)
+class NotSpanUser {
+  String bound = 'bound';
+  bool show = true;
+  int n = 2;
+}
+
 void main() {
   String body(ComponentFixture<Object?> f, String host) => textContentOf(querySelector(f.nativeElement, '$host .body')!);
+
+  test('text nodes, ICUs and blocks match selectors made of :not()', () {
+    final f = TestBed.createComponent(NotSpanUserNgDef)..detectChanges();
+    expect(textContentOf(f.nativeElement), 'a[text bound12b]b[span]a[text boundicub]b[span]');
+  });
 
   test('projects the views of projected containers into a later rendered ng-content', () {
     final f = TestBed.createComponent(LazyUserNgDef)..detectChanges();

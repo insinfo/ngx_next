@@ -66,7 +66,7 @@ void main() {
       expect(html, contains('"__nghData__":['));
       // Skipped components are not annotated, nor their content.
       expect(html, contains('<skip-cmp ngskiphydration=""><span class="skip">skip 3</span></skip-cmp>'));
-      // So are components using i18n blocks (no i18n hydration support).
+      // So are components using i18n blocks (without `withI18nSupport()`).
       expect(html, contains('<i18n-cmp ngskiphydration=""><p class="i18n">Hi ngx!</p></i18n-cmp>'));
       // Consecutive identical @for views are serialized once.
       expect(html, contains('"i":"f","r":1,"x":3'));

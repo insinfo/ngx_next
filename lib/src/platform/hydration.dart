@@ -38,6 +38,10 @@ HydrationFeature withNoHttpTransferCache() => const HydrationFeature._(Hydration
 HydrationFeature withHttpTransferCacheOptions(HttpTransferCacheOptions options) =>
     HydrationFeature._(HydrationFeatureKind.httpTransferCacheOptions, withHttpTransferCache(options));
 
+/// Hydrates the components using i18n blocks, which are rendered from scratch
+/// in the browser otherwise (Angular's `withI18nSupport`).
+HydrationFeature withI18nSupport() => HydrationFeature._(HydrationFeatureKind.i18nSupport, withI18nHydrationProviders());
+
 /// Replays the events users trigger before the application is hydrated
 /// (Angular's `withEventReplay`): the server inlines a small event
 /// contract script recording them.

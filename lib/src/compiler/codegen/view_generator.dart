@@ -1337,16 +1337,16 @@ class _View {
 
   /// Records the destruction of [host]'s component and directives, after
   /// its children (AngularDart views only).
-  /// Number of components and directives of this view that may have content
-  /// or view hooks, created so far.
+  /// Number of components and directives of this view that may have content,
+  /// view or destroy hooks, created so far.
   int _postOrderHooksCount = 0;
 
   static bool _hasPostOrderHooks(DirectiveMeta m) =>
-      m.lifecycle.any((i) => i.startsWith('AfterContent') || i.startsWith('AfterView')) ||
+      m.lifecycle.any((i) => i.startsWith('AfterContent') || i.startsWith('AfterView') || i == 'OnDestroy') ||
       m.classInfo.superclass != null ||
       m.classInfo.mixins.isNotEmpty;
 
-  /// Ends an element: the content and view hooks of its directives run after
+  /// Ends an element: the content, view and destroy hooks of its directives run after
   /// those of its content (Angular's `registerPostOrderHooks`). They are
   /// registered when the directives are created, which is the right order
   /// unless its content registered some too ([countBefore] is
@@ -2826,8 +2826,7 @@ class _View {
       }
       matchers.add(m);
     }
-    int slotOf(t.Node node) {
-      final selector = _projectionSelector(node);
+    int slotOfSelector(CssSelector? selector) {
       if (selector != null) {
         for (var i = 0; i < selectors.length; i++) {
           if (i == wildcard) continue;
@@ -2836,6 +2835,8 @@ class _View {
       }
       return wildcard;
     }
+
+    int slotOf(t.Node node) => slotOfSelector(_projectionSelector(node));
 
     final slotVars = <String>[];
     for (var i = 0; i < selectors.length; i++) {
@@ -2846,7 +2847,7 @@ class _View {
     if (i18n != null) {
       _nodes(children, i18n, inj);
       i18n.block.postEnd.add('$cf.renderView([${slotVars.join(', ')}]);');
-      return _i18nRoute(i18n.block, children, slotOf, slotVars, wildcard, attachRouted);
+      return _i18nRoute(i18n.block, children, slotOf, slotVars, slotOfSelector(_tagLessSelector()), attachRouted);
     }
     for (final child in children) {
       final slot = slotOf(child);
@@ -2865,6 +2866,7 @@ class _View {
   /// The selector used to match [node] against `<ng-content select>`:
   /// `ngProjectAs`, the element/template/`<ng-content>` itself, or the single
   /// root element of a control-flow block.
+  /// Null for an invalid `ngProjectAs`.
   CssSelector? _projectionSelector(t.Node node) {
     List<t.TextAttribute> attrs = const [];
     if (node is t.Element) attrs = node.attributes;
@@ -2884,7 +2886,7 @@ class _View {
     if (node is t.Content) {
       // Angular's projection TNode: no tag name, the attributes of the
       // `<ng-content>` but `select` (`removeContentSelectors`).
-      final selector = CssSelector();
+      final selector = _tagLessSelector();
       for (final a in node.attributes) {
         if (a.name != 'select') _addProjectionAttribute(selector, a.name, a.value);
       }
@@ -2904,8 +2906,12 @@ class _View {
         return _projectionSelector(roots.first);
       }
     }
-    return null;
+    return _tagLessSelector();
   }
+
+  /// The selector of nodes without tag name nor attributes (text nodes, ICUs
+  /// and blocks): only selectors made of `:not()` match them.
+  static CssSelector _tagLessSelector() => CssSelector()..setElement('');
 
   /// The selector of a template node in projection mode: Angular's runtime
   /// matches `<ng-content select>` with the TNode of the template, whose tag

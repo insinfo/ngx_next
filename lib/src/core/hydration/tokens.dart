@@ -13,6 +13,10 @@ const InjectionToken<bool> IS_HYDRATION_DOM_REUSE_ENABLED = InjectionToken<bool>
 /// enabled (Angular's `IS_INCREMENTAL_HYDRATION_ENABLED`).
 const InjectionToken<bool> IS_INCREMENTAL_HYDRATION_ENABLED = InjectionToken<bool>('IS_INCREMENTAL_HYDRATION_ENABLED');
 
+/// Whether the components using i18n blocks are hydrated (Angular's
+/// `IS_I18N_HYDRATION_ENABLED`).
+const InjectionToken<bool> IS_I18N_HYDRATION_ENABLED = InjectionToken<bool>('IS_I18N_HYDRATION_ENABLED');
+
 /// Whether event replay is enabled (Angular's `IS_EVENT_REPLAY_ENABLED`).
 const InjectionToken<bool> IS_EVENT_REPLAY_ENABLED = InjectionToken<bool>('IS_EVENT_REPLAY_ENABLED');
 

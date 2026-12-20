@@ -31,8 +31,8 @@ class Skip {
   int n = 0;
 }
 
-/// Uses an i18n block: rendered from scratch in the browser (no i18n
-/// hydration support).
+/// Uses an i18n block: rendered from scratch in the browser without
+/// `withI18nSupport()` (see `fixture_i18n_hydration`).
 @Component(selector: 'i18n-cmp', template: '<p class="i18n" i18n>Hi {{ name }}!</p>')
 class I18nCmp {
   String name = 'ngx';

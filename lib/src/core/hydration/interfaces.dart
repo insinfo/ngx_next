@@ -76,6 +76,10 @@ const String nodesKey = 'n';
 /// projects).
 const String disconnectedNodesKey = 'd';
 
+/// Current cases of the ICUs of each i18n block of the view (Angular's
+/// `I18N_DATA`), in creation order.
+const String i18nDataKey = 'l';
+
 /// Id of the `@defer` block a view belongs to (incremental hydration).
 const String deferBlockIdKey = 'di';
 

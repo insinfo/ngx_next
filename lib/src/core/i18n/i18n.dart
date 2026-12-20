@@ -41,6 +41,9 @@ import '../../common/errors.dart' show RuntimeError, RuntimeErrorCode;
 import '../../common/i18n/locale_data.dart' show LOCALE_ID, getGlobalLocale;
 import '../../common/util/console.dart' show consoleWarn;
 import '../../localize/icu.dart' show getPluralCase, pluralFnForLocale;
+import '../hydration/dom.dart' show DomNodeType, HydrationDom;
+import '../hydration/hooks.dart' show HydratableI18nBlock;
+import '../hydration/interfaces.dart' show HydrationMismatchError;
 import '../render/renderer.dart';
 import '../sanitization/dom_security_schema.dart' show SecurityContext, checkSecurityContext;
 import '../sanitization/html_sanitizer.dart' show validAttrs, validElements;
@@ -869,7 +872,7 @@ const int _kindComponent = 3;
 const int _kindProjection = 4;
 
 /// The part of an i18n message rendered by one view instance (Angular's i18n slots of an `LView`).
-final class I18nBlock {
+final class I18nBlock implements HydratableI18nBlock {
   /// Starts a block rendering [subTemplateIndex] of [message] in [view] (TS: `ɵɵi18nStart`):
   /// creates the text nodes and ICU anchors of the translation.
   I18nBlock(this.view, I18nMessage message, int subTemplateIndex)
@@ -878,12 +881,12 @@ final class I18nBlock {
     _nodes = List<Object?>.filled(t.slotCount, null);
     _icuCases = List<int?>.filled(t.icus.length, null);
     _values = List<Object?>.filled(t.bindingCount, unset, growable: true);
-    final r = view.renderer;
-    r.hydration?.i18nBlockCreated(view);
     // TS: `applyCreateOpCodes`
+    final r = view.nodeRenderer;
     for (final (slot, text, isComment) in t.create) {
       _nodes[slot] = isComment ? r.createComment(text) : r.createText(text);
     }
+    view.renderer.hydration?.i18nBlockCreated(view, this);
   }
 
   final View view;
@@ -956,7 +959,7 @@ final class I18nBlock {
 
   /// Attaches the nodes of the block to [target] in translation order (TS: `ɵɵi18nEnd`).
   void end(I18nTarget target) {
-    final r = view.renderer;
+    final r = view.nodeRenderer;
     _attach(r, _t.ast, target);
     _attachExtra(r, -1, target);
   }
@@ -1235,6 +1238,114 @@ final class I18nBlock {
         if (node != null) yield node;
       } else {
         yield* _icuNodes(_t.icus[_flip(code)]!);
+      }
+    }
+  }
+
+  // ----- hydration -----
+
+  @override
+  List<int?> get icuCases => [
+        for (final value in _icuCases) value == null || value >= 0 ? value : _flip(value),
+      ];
+
+  @override
+  Iterable<Object> get icuTextNodes sync* {
+    for (final node in _t.create) {
+      final icu = _t.icus[node.$1];
+      if (icu != null) yield* _icuTextNodes(icu);
+    }
+  }
+
+  Iterable<Object> _icuTextNodes(_TIcu icu) sync* {
+    final currentCase = _currentCase(icu);
+    if (currentCase == null) return;
+    for (final op in icu.create[currentCase]) {
+      if (op is _IcuCreateText) {
+        yield _nodes[op.slot]!;
+      } else if (op is _IcuCreateComment) {
+        yield* _icuTextNodes(_t.icus[op.slot]!);
+      }
+    }
+  }
+
+  @override
+  void claimIcuCases(HydrationDom dom, List<int?> cases) {
+    for (final (slot, _, _) in _t.create) {
+      final icu = _t.icus[slot];
+      if (icu == null) continue;
+      final anchor = _nodes[slot]!;
+      // The ICU was not in the DOM on the server (e.g. content no slot
+      // projects): its nodes are created.
+      if (dom.parentNode(anchor) == null) continue;
+      _restoreIcuCase(icu, cases);
+      Object? first = anchor;
+      for (var i = _icuSize(icu); i > 0 && first != null; i--) {
+        first = dom.previousSibling(first);
+      }
+      _claimIcuNodes(dom, icu, first);
+    }
+  }
+
+  /// Sets the current case of [icu] and of its nested ICUs, as just created:
+  /// the first update applies all the expressions, after switching to another
+  /// case if the value differs from the server's.
+  void _restoreIcuCase(_TIcu icu, List<int?> cases) {
+    final value = icu.ordinal < cases.length ? cases[icu.ordinal] : null;
+    if (value == null || value >= icu.cases.length) return;
+    _icuCases[icu.ordinal] = _flip(value);
+    for (final op in icu.create[value]) {
+      if (op is _IcuCreateComment) _restoreIcuCase(_t.icus[op.slot]!, cases);
+    }
+  }
+
+  /// The number of root nodes of the current case of [icu].
+  int _icuSize(_TIcu icu) {
+    final currentCase = _currentCase(icu);
+    if (currentCase == null) return 0;
+    var size = 0;
+    for (final code in icu.remove[currentCase]) {
+      size += code >= 0 ? 1 : _icuSize(_t.icus[_flip(code)]!);
+    }
+    return size;
+  }
+
+  /// Claims the nodes of the current case of [icu], from its [first] node on.
+  void _claimIcuNodes(HydrationDom dom, _TIcu icu, Object? first) {
+    final currentCase = _currentCase(icu);
+    if (currentCase == null) return;
+    // The next node to claim of each parent.
+    final next = <int, Object?>{};
+    var type = 0;
+    for (final op in icu.create[currentCase]) {
+      switch (op) {
+        case _IcuCreateText():
+          type = DomNodeType.text;
+        case _IcuCreateElement():
+          type = DomNodeType.element;
+        case _IcuCreateComment():
+          type = DomNodeType.comment;
+        case _IcuAppend(:final parent, :final child):
+          var node = next.containsKey(parent) ? next[parent] : first;
+          final nested = type == DomNodeType.comment ? _t.icus[child] : null;
+          if (nested != null) {
+            // The nodes of a nested ICU precede its anchor.
+            _claimIcuNodes(dom, nested, node);
+            for (var i = _icuSize(nested); i > 0 && node != null; i--) {
+              node = dom.nextSibling(node);
+            }
+          }
+          if (node == null || dom.nodeType(node) != type) {
+            throw HydrationMismatchError(
+                500,
+                'During hydration the nodes of an ICU expression of ${view.runtimeType} were not found. '
+                'Check that the server and the browser use the same translations.');
+          }
+          _nodes[child] = node;
+          next[parent] = dom.nextSibling(node);
+          if (type == DomNodeType.element) next[child] = dom.firstChild(node);
+        case _IcuAttr():
+          break;
       }
     }
   }

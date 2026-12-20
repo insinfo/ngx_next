@@ -291,10 +291,19 @@ class ClientHydration implements HydrationHooks {
     stash(target, eventName, listener);
   }
 
-  // The server skips the hydration of components using i18n blocks
-  // (`ngSkipHydration`): their views are created from scratch.
+  // Without `withI18nSupport()`, the server skips the hydration of the
+  // components using i18n blocks (`ngSkipHydration`): their views are created
+  // from scratch.
   @override
-  void i18nBlockCreated(View view) {}
+  void i18nBlockCreated(View view, HydratableI18nBlock block) {
+    if (_activeSessions == 0) return;
+    final session = _sessions[view];
+    if (session == null) return;
+    final index = session.i18nBlocks++;
+    final cases = session.dehydrated.data[i18nDataKey] as List<Object?>?;
+    if (cases == null) return;
+    block.claimIcuCases(dom, [for (final icu in cases[index]! as List<Object?>) (icu as num?)?.toInt()]);
+  }
 
   /// Removes the server-rendered views no view claimed, once the application
   /// is stable (Angular's `cleanupDehydratedViews`). Views of `@defer`
@@ -387,6 +396,9 @@ class _Session {
   final DehydratedView dehydrated;
   final HydrationCursor cursor;
   late final Renderer renderer;
+
+  /// The number of i18n blocks the view created.
+  int i18nBlocks = 0;
 }
 
 /// The node renderer of a view claiming server-rendered nodes: template

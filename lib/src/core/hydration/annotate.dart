@@ -41,9 +41,12 @@ List<String> convertHydrateTriggersToJsAction(Map<int, HydrateTriggerDetails?>? 
 /// needs: the nodes each view creates (in creation order), its containers,
 /// templates, projections, components and DOM listeners.
 class ServerHydration implements HydrationHooks {
-  ServerHydration(this.dom);
+  ServerHydration(this.dom, {this.i18nSupport = false});
 
   final HydrationDom dom;
+
+  /// Whether the components using i18n blocks are hydrated.
+  final bool i18nSupport;
 
   final Expando<List<Object>> _nodes = Expando('ngh-nodes');
   final Expando<List<ViewContainer>> _containers = Expando('ngh-containers');
@@ -53,6 +56,7 @@ class ServerHydration implements HydrationHooks {
   final Expando<List<(Object, String)>> _listeners = Expando('ngh-listeners');
   final Expando<ComponentRef<Object?>> _components = Expando('ngh-component');
   final Expando<bool> _i18nComponents = Expando('ngh-i18n');
+  final Expando<List<HydratableI18nBlock>> _i18nBlocks = Expando('ngh-i18n-blocks');
   Object? _pendingContainerElement;
 
   /// The nodes [view] created, in creation order.
@@ -121,13 +125,17 @@ class ServerHydration implements HydrationHooks {
   }
 
   @override
-  void i18nBlockCreated(View view) {
+  void i18nBlockCreated(View view, HydratableI18nBlock block) {
+    if (i18nSupport) {
+      (_i18nBlocks[view] ??= []).add(block);
+      return;
+    }
     final component = declaringComponentView(view)?.ref;
     if (component != null) _i18nComponents[component] = true;
   }
 
   /// Whether the template of [ref] rendered i18n blocks (Angular's
-  /// `hasI18n`).
+  /// `hasI18n`) that are not hydrated.
   bool hasI18n(ComponentRef<Object?> ref) => _i18nComponents[ref] ?? false;
 }
 
@@ -216,7 +224,10 @@ class _HydrationContext {
   bool _isSkipHost(Object element) {
     if (!dom.isElement(element)) return false;
     if (dom.hasAttribute(element, skipHydrationAttrNameLowerCase)) return true;
-    final encapsulation = hooks.componentAt(element)?.def.encapsulation;
+    final component = hooks.componentAt(element);
+    if (component == null) return false;
+    if (hooks.hasI18n(component)) return true;
+    final encapsulation = component.def.encapsulation;
     return encapsulation == ViewEncapsulation.shadowDom ||
         encapsulation == ViewEncapsulation.experimentalIsolatedShadowDom;
   }
@@ -228,11 +239,9 @@ class _HydrationContext {
   void annotateComponent(ComponentRef<Object?> ref, String? parentDeferBlockId) {
     final host = ref.hostElement;
     if (dom.hasAttribute(host, skipHydrationAttrNameLowerCase)) return;
-    // Components using i18n blocks (i18n hydration is not supported yet)
-    // and Shadow DOM components are not hydrated.
-    // TODO(hydration): i18n hydration (Angular's `withI18nSupport()`:
-    // serialization of the i18n nodes, `I18nBlock` claiming them).
-    if (hooks.hasI18n(ref) || _isSkipHost(host)) {
+    // Components using i18n blocks (without `withI18nSupport()`) and Shadow
+    // DOM components are not hydrated.
+    if (_isSkipHost(host)) {
       renderer.setAttribute(host, skipHydrationAttrName, '');
       return;
     }
@@ -372,6 +381,16 @@ class _HydrationContext {
       }
       cursor.accept(head, type);
       if (type == DomNodeType.text) _processTextNode(node);
+    }
+    // The ICUs of the i18n blocks: the text nodes and anchors of the blocks
+    // are nodes of the view.
+    final i18nBlocks = hooks._i18nBlocks[view];
+    if (i18nBlocks != null) {
+      final cases = [for (final block in i18nBlocks) block.icuCases];
+      if (cases.any((icus) => icus.any((index) => index != null))) data[i18nDataKey] = cases;
+      for (final block in i18nBlocks) {
+        block.icuTextNodes.forEach(_processTextNode);
+      }
     }
     if (paths.isNotEmpty) data[nodesKey] = paths;
     if (disconnected.isNotEmpty) data[disconnectedNodesKey] = disconnected.toList()..sort();

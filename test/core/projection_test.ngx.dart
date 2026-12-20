@@ -387,6 +387,153 @@ List<ngx.DebugProperty> _LazyUser$debugProps() {
   ];
 }
 
+final class _NotSpanView extends ngx.ComponentView<NotSpan> {
+  _NotSpanView(super.ref);
+
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    appendText(nr, host, 'a[');
+    this.project(host, 0);
+    appendText(nr, host, ']b[');
+    this.project(host, 1);
+    appendText(nr, host, ']');
+  }
+}
+
+NotSpan _NotSpan$factory() => (() => NotSpan())();
+const NotSpanNgDef = ngx.ComponentDef<NotSpan>(
+  type: NotSpan,
+  selector: 'not-span',
+  factory: _NotSpan$factory,
+  template: _NotSpanView.new,
+  id: 'c413114767',
+  ngContentSelectors: [':not(span)', 'span'],
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _NotSpan$debugInfo : null,
+);
+const _NotSpan$debugInfo = ngx.ClassDebugInfo(className: 'NotSpan', filePath: 'test/core/projection_test.dart', lineNumber: 49, properties: _NotSpan$debugProps);
+List<ngx.DebugProperty> _NotSpan$debugProps() {
+  return [
+  ];
+}
+
+final class _NotSpanUserView extends ngx.ComponentView<NotSpanUser> {
+  _NotSpanUserView(super.ref);
+
+  late final ngx.ComponentRef<NotSpan> _cmp1;
+  late final Object _t5;
+  Object? _b6 = ngx.unset;
+  late final ngx.ConditionalContainer _c9;
+  late final ngx.ComponentRef<NotSpan> _cmp14;
+  late final ngx.I18nBlock _ib15;
+  static final ngx.I18nMessage _i18n0 = ngx.I18nMessage(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟e7b395c26005a0b9eba903183e70ee1fed3ca4b3␟7739954332349160499:text ', ':START_TAG_SPAN:span', ':CLOSE_TAG_SPAN:', ':INTERPOLATION:', ':ICU:', ':START_BOLD_TEXT:b', ':CLOSE_BOLD_TEXT:'], <String>[':␟e7b395c26005a0b9eba903183e70ee1fed3ca4b3␟7739954332349160499:text ', ':START_TAG_SPAN:span', ':CLOSE_TAG_SPAN:', ':INTERPOLATION:', ':ICU:', ':START_BOLD_TEXT:b', ':CLOSE_BOLD_TEXT:']), <Object?>['\uFFFD#0\uFFFD', '\uFFFD/#0\uFFFD', '\uFFFD0\uFFFD', _NotSpanUserView._i18n1, '\uFFFD#1\uFFFD', '\uFFFD/#1\uFFFD']));
+  static final String _i18n1 = ngx.i18nPostprocess(ngx.$localize(const ngx.TemplateStringsArray(<String>[':␟7ae87a9d1b460726ebf39f9c53661e33e44a6cc9␟6407410975704747360:{VAR_PLURAL, plural, other {icu}}'], <String>[':␟7ae87a9d1b460726ebf39f9c53661e33e44a6cc9␟6407410975704747360:{VAR_PLURAL, plural, other {icu}}'])), <String, Object>{'VAR_PLURAL': '\uFFFD1\uFFFD'});
+  @pragma('dart2js:as:trust')
+  static ngx.View _if10(ngx.View host, int branch) {
+    return _NotSpanUserIf0(host as _NotSpanUserView);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    final e0 = appendElement(nr, host, 'not-span');
+    _cmp1 = createChildComponent(NotSpanNgDef, e0, injector);
+    final s2 = <Object>[];
+    final s3 = <Object>[];
+    s2.add(appendText(nr, null, 'text '));
+    final e4 = appendElement(nr, null, 'span');
+    s3.add(e4);
+    appendText(nr, e4, 'span');
+    _t5 = appendText(nr, null, '');
+    s2.add(_t5);
+    final a8 = appendAnchor(nr, null);
+    s2.add(a8);
+    addContainer(_c9 = ngx.ConditionalContainer(this, a8, _if10));
+    final e12 = appendElement(nr, null, 'b');
+    s2.add(e12);
+    appendText(nr, e12, 'b');
+    _cmp1.renderView([s2, s3]);
+    final e13 = appendElement(nr, host, 'not-span');
+    _cmp14 = createChildComponent(NotSpanNgDef, e13, injector);
+    _ib15 = ngx.I18nBlock(this, _NotSpanUserView._i18n0, 0);
+    final s16 = <Object>[];
+    final s17 = <Object>[];
+    final e18 = appendElement(nr, null, 'span');
+    _ib15.element(0, e18);
+    final e19 = appendElement(nr, null, 'b');
+    _ib15.element(1, e19);
+    _ib15.end(ngx.I18nTarget.route((Object item, int ph) { if (ph == 0) { s17.add(item); } else { s16.add(item); } }));
+    _cmp14.renderView([s16, s17]);
+  }
+
+  @override
+  void updateView() {
+    final r = renderer;
+    final ctx = this.ctx;
+    final v7 = ngx.str(ctx.bound);
+    if (ngx.bindingUpdated(_b6, v7)) {
+      r.setValue(_t5, v7);
+      _b6 = v7;
+    }
+    final int b11;
+    if (ctx.show) {
+      b11 = 0;
+    }
+    else {
+      b11 = -1;
+    }
+    _c9.branch(b11);
+    _ib15.exp(0, ctx.bound);
+    _ib15.exp(1, ctx.n);
+    _ib15.apply();
+  }
+}
+
+final class _NotSpanUserIf0 extends ngx.EmbeddedView<_NotSpanUserView> {
+  _NotSpanUserIf0(super.declaration);
+
+  NotSpanUser get ctx => declaration.ctx;
+  @override
+  ngx.Injector get declarationInjector => declaration._cmp1.injector;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final e0 = appendElement(nr, null, 'i');
+    root(e0);
+    appendText(nr, e0, '1');
+    root(appendText(nr, null, '2'));
+  }
+}
+
+NotSpanUser _NotSpanUser$factory() => (() => NotSpanUser())();
+const NotSpanUserNgDef = ngx.ComponentDef<NotSpanUser>(
+  type: NotSpanUser,
+  selector: 'not-span-user',
+  factory: _NotSpanUser$factory,
+  template: _NotSpanUserView.new,
+  id: 'c1117550490',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _NotSpanUser$debugInfo : null,
+);
+const _NotSpanUser$debugInfo = ngx.ClassDebugInfo(className: 'NotSpanUser', filePath: 'test/core/projection_test.dart', lineNumber: 57, properties: _NotSpanUser$debugProps);
+List<ngx.DebugProperty> _NotSpanUser$debugProps() {
+  return [
+    ngx.DebugProperty('bound', (o) => (o as NotSpanUser).bound, write: (o, v) { (o as NotSpanUser).bound = ngx.typedValue(v); }),
+    ngx.DebugProperty('show', (o) => (o as NotSpanUser).show, write: (o, v) { (o as NotSpanUser).show = ngx.typedValue(v); }),
+    ngx.DebugProperty('n', (o) => (o as NotSpanUser).n, write: (o, v) { (o as NotSpanUser).n = ngx.typedValue(v); }),
+  ];
+}
+
 bool _ngxInitialized = false;
 
 /// Registers the injectables of this library and its imports.

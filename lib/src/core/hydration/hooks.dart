@@ -11,6 +11,7 @@
 import '../render/renderer.dart';
 import '../view/control_flow.dart' show TemplateRef;
 import '../view/view.dart';
+import 'dom.dart' show HydrationDom;
 import 'interfaces.dart' show DehydratedView;
 
 abstract class HydrationHooks {
@@ -68,8 +69,23 @@ abstract class HydrationHooks {
   /// A template listener was registered (event replay).
   void listen(View view, Object target, String eventName, void Function(DomEvent event) listener);
 
-  /// [view] started an i18n block (`ɵɵi18nStart`). Without i18n hydration
-  /// support, the components using i18n blocks are rendered from scratch
-  /// in the browser.
-  void i18nBlockCreated(View view);
+  /// [block], an i18n block of [view], created its text nodes and the anchors
+  /// of its ICUs (`ɵɵi18nStart`). Without `withI18nSupport()`, the components
+  /// using i18n blocks are rendered from scratch in the browser.
+  void i18nBlockCreated(View view, HydratableI18nBlock block);
+}
+
+/// What hydration needs of an i18n block. Its text nodes and ICU anchors are
+/// nodes of the view like the others; the nodes of the ICU cases are created
+/// by change detection, and not known by the view.
+abstract interface class HydratableI18nBlock {
+  /// The index of the current case of each ICU (null for none).
+  List<int?> get icuCases;
+
+  /// The text nodes of the current cases of the ICUs.
+  Iterable<Object> get icuTextNodes;
+
+  /// Makes the server-rendered nodes of the ICU [cases], which precede the
+  /// anchors of the ICUs, those of the block.
+  void claimIcuCases(HydrationDom dom, List<int?> cases);
 }

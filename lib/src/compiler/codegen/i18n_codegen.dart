@@ -266,8 +266,8 @@ extension _I18nComponent on _Component {
         if (params.length > 1) needsPostprocessing = true;
         values.add(_i18nLiteral(params.length == 1 ? params.first : '[${params.join('|')}]'));
       } else {
-        // TODO(i18n): placeholder without value (e.g. `<ng-content>` fallback content, which ngx
-        // does not support inside messages yet); Angular substitutes `undefined`.
+        // A placeholder without value (e.g. in `<ng-content>` fallback content, an error reported
+        // by `_i18nContent`); Angular substitutes `undefined`.
         values.add('null');
       }
     }
@@ -458,7 +458,7 @@ extension _I18nView on _View {
   String? _i18nBlockAnchor(_Parent parent, i18n.I18nMeta? meta) {
     if (parent is! _I18nParent || meta is! i18n.BlockPlaceholder) return null;
     final anchor = next('a');
-    create.line("final $anchor = r.createComment('');");
+    create.line("final $anchor = nr.createComment('');");
     return anchor;
   }
 
@@ -481,19 +481,20 @@ extension _I18nView on _View {
         if (!(c is t.Comment || (c is t.Text && c.value.trim().isEmpty))) c,
     ];
     if (fallback.isNotEmpty) {
-      // TODO(i18n): `<ng-content>` fallback content inside a message (Angular records the fallback
-      // view as a sub-template of the projection's placeholder).
-      comp.errorAt(n.sourceSpan, 'Fallback content of <ng-content> inside an i18n message is not supported by ngx yet',
+      // Angular's compiler does not support it either: the fallback view has no placeholder in the
+      // message (`fallbackViewI18nPlaceholder` is never set), and compiling an element in it throws
+      // an assertion error.
+      comp.errorAt(n.sourceSpan, 'Fallback content of <ng-content> inside an i18n message is not supported',
           code: 'NGX1004');
     }
   }
 
   /// The route handing the content of a component with i18n content to its projection slots.
   ///
-  /// Text nodes, ICUs and nodes without placeholder go to the [wildcard] slot (if any). [prefix]
+  /// Text nodes, ICUs and nodes without placeholder go to [textSlot] (if not negative). [prefix]
   /// is code run first for every item (attaching it to the host of a Shadow DOM component).
   String _i18nRoute(_I18nBlock block, List<t.Node> children, int Function(t.Node) slotOf, List<String> slotVars,
-      int wildcard, String prefix) {
+      int textSlot, String prefix) {
     final bySlot = <int, List<int>>{};
     void collect(t.Node node, int slot) {
       for (final i in block.nodeIndexes[node] ?? const <int>[]) {
@@ -513,14 +514,14 @@ extension _I18nView on _View {
     final b = StringBuffer('(Object item, int ph) {$prefix');
     var first = true;
     bySlot.forEach((slot, indexes) {
-      if (slot == wildcard) return;
+      if (slot == textSlot) return;
       final cond = indexes.map((i) => 'ph == $i').join(' || ');
       final add = slot < 0 ? '' : ' ${slotVars[slot]}.add(item); ';
       b.write('${first ? ' ' : ' else '}if ($cond) {$add}');
       first = false;
     });
-    if (wildcard >= 0) {
-      b.write(first ? ' ${slotVars[wildcard]}.add(item); ' : ' else { ${slotVars[wildcard]}.add(item); } ');
+    if (textSlot >= 0) {
+      b.write(first ? ' ${slotVars[textSlot]}.add(item); ' : ' else { ${slotVars[textSlot]}.add(item); } ');
     } else if (!first) {
       b.write(' ');
     }

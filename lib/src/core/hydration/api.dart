@@ -38,7 +38,8 @@ void _installHydration() {
   final dom = renderer.hydrationDom;
   if (dom == null) return;
   if (isPlatformServer(inject<String>(PLATFORM_ID))) {
-    renderer.hydration = ServerHydration(dom);
+    renderer.hydration = ServerHydration(dom,
+        i18nSupport: inject<bool?>(IS_I18N_HYDRATION_ENABLED, optional: true) ?? false);
     return;
   }
   if (inject<bool>(IS_HYDRATION_DOM_REUSE_ENABLED)) {
@@ -112,6 +113,10 @@ void verifySsrContentsIntegrity(HydrationDom dom, Object document) {
       'that remove comment nodes from HTML during the build process, since Angular relies on '
       'HTML comments to locate DOM segments.');
 }
+
+/// Port of `withI18nSupport` (core): the hydration of components using i18n
+/// blocks.
+List<Object> withI18nHydrationProviders() => const [ValueProvider(IS_I18N_HYDRATION_ENABLED, true)];
 
 /// Port of `withIncrementalHydration` (core): `hydrate` triggers of `@defer`
 /// blocks. Includes event replay.

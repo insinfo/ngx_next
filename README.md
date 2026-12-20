@@ -445,6 +445,9 @@ Done or mostly done:
 - [x] Testing library (`TestBed`, `ComponentFixture`, `DirectiveFixture`, `DebugElement`, `fakeAsync`,
       `DeferBlockFixture`, `RouterTestingHarness`, `overrideComponent`, `overrideProvider`, `waitForAsync`)
 - [x] Event manager plugins (`EventManagerPlugin`, `provideEventManagerPlugins`)
+- [x] Application initializers (`provideAppInitializer`, `ApplicationInitStatus`)
+- [x] Development checks: slow or oversized images (NG0913), and change detection, rendering and injection
+      profiles in the Performance panel of Chrome DevTools (`enableProfiling()`)
 - [x] `Testability` for end-to-end test tools (`provideProtractorTestingSupport`)
 - [x] Platforms (`platformBrowser`, `createPlatform`), environment injectors and initializers, `rxjs-interop` on
       Dart streams (`takeUntilDestroyed`, `outputToStream`, `streamResource`)
@@ -452,7 +455,8 @@ Done or mostly done:
 - [x] `NgOptimizedImage` and its image loaders
 - [x] Compiler and runtime benchmarks ([benchmark/README.md](benchmark/README.md))
 - [x] Non-destructive hydration (`provideClientHydration()`), incremental hydration (`hydrate` triggers of
-      `@defer`) and event replay (`withEventReplay()`); i18n hydration and dart2wasm are not supported yet
+      `@defer`), event replay (`withEventReplay()`) and i18n blocks (`withI18nSupport()`); dart2wasm is not
+      supported yet
 - [x] SCSS / Sass component and global stylesheets (Angular CLI importers, `inlineStyleLanguage`,
       `stylePreprocessorOptions`), compiled in process by a Dart Sass port
 - [x] Stylesheet minification and source maps (`optimization.styles`, `sourceMap`, `-c production|development`) by

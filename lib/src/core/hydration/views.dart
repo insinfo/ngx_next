@@ -67,7 +67,7 @@ Set<Object>? projectedNodesOf(
           }
         }
       } else {
-        out.add(item);
+        out.addAll(collectNativeNodes(item));
       }
     }
   }

@@ -168,6 +168,8 @@ class HydrationCursor {
 
   /// Follows a serialized path (see [computePath]).
   Object? navigate(String path) {
+    // The path replaces the prediction.
+    _hasOverride = false;
     final dot = path.indexOf('.');
     final ref = path.substring(0, dot);
     Object? node = ref == referenceNodeSegment ? start : nodes[int.parse(ref)];
