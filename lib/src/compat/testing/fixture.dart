@@ -25,12 +25,12 @@ T injectFromFixture<T>(NgTestFixture<void> fixture, Object tokenOrType) {
 
 class NgTestFixture<T> {
   final ApplicationRef _applicationRef;
-  final core.ComponentRef<T> _rootComponentRef;
+  final core.ComponentRef<Object?> _rootComponentRef;
   final NgTestStabilizer _testStabilizer;
 
   factory NgTestFixture(
     ApplicationRef applicationRef,
-    core.ComponentRef<T> rootComponentRef,
+    core.ComponentRef<Object?> rootComponentRef,
     NgTestStabilizer testStabilizer,
   ) = NgTestFixture<T>._;
 
@@ -80,7 +80,7 @@ class NgTestFixture<T> {
     return _testStabilizer.stabilize(runAndTrackSideEffects: () {
       if (run != null) {
         Future<void>.sync(() {
-          updateComponent<T>(_rootComponentRef, run);
+          updateComponent(_rootComponentRef, (instance) => run(instance as T));
         });
       }
     });
@@ -107,5 +107,5 @@ class NgTestFixture<T> {
   /// });
   /// expect(fixture.assertOnlyInstance.square, 25, reason:
   ///     'Instance should square the number');
-  T get assertOnlyInstance => _rootComponentRef.instance;
+  T get assertOnlyInstance => _rootComponentRef.instance as T;
 }

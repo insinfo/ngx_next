@@ -357,8 +357,6 @@ Each of these gaps is also marked `TODO(compat)` in the sources.
 - **`directiveTypes`:** the entries must be written in the library of the
   component, and can only type directives annotated with the AngularDart
   annotations. The build reports the others.
-- **Generic component factories:** `create<Name>Factory<T>()` for generic
-  components is not generated.
 - **Formatting pipes:** `number`, `percent`, `currency` and `date` read their
   arguments as AngularDart does (a `date` pattern may be a skeleton such as
   `yMMMd`), but they format in the locale of `LOCALE_ID` with ngx_next's locale

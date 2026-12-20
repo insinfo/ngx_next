@@ -82,7 +82,7 @@ ComponentRef<T> _create<T extends Object>(ApplicationRef app, ComponentFactory<T
     host = web.document.createElement(_tagFromSelector(factory.selector));
     web.document.body!.append(host as web.Node);
   }
-  final ref = ComponentRef<T>(app.bootstrap<T>(factory.def, hostElement: host, environmentInjector: ngxInjector(injector)));
+  final ref = ComponentRef<T>(app.bootstrap(factory.def, hostElement: host, environmentInjector: ngxInjector(injector)));
   registerTestability(injector, ref.location as Object);
   return ref;
 }

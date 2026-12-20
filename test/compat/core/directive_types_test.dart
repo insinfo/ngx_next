@@ -9,6 +9,7 @@ import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 
 import 'directive_types_test.ngx.dart';
+import 'directive_types_test.template.dart' as tpl;
 
 /// No input gives its type argument.
 @Component(selector: 'generic', template: '{{ type }}')
@@ -100,6 +101,12 @@ class UntypedHost {
   Pair<Object?, Object>? pair;
 }
 
+@Component(selector: 'loader-host', template: '<template #slot></template>')
+class LoaderHost {
+  @ViewChild('slot', read: ViewContainerRef)
+  ViewContainerRef? slot;
+}
+
 void main() {
   test('give the type arguments of generic directives', () {
     final host = (TestBed.createComponent(TypedHostNgDef)..detectChanges()).componentInstance;
@@ -125,5 +132,40 @@ void main() {
     final host = (TestBed.createComponent(UntypedHostNgDef)..detectChanges()).componentInstance;
     expect(host.first!.type, dynamic);
     expect(host.pair!.types, (int, Object));
+  });
+
+  group('create<Name>Factory gives the type arguments of', () {
+    Injector injector() =>
+        (TestBed.createComponent(LoaderHostNgDef)..detectChanges()).componentInstance.slot!.injector;
+
+    test('a detached component', () {
+      final ComponentFactory<Generic<int>> factory = tpl.createGenericFactory<int>();
+      expect(factory.selector, 'generic');
+      final ComponentRef<Generic<int>> ref = factory.create(injector());
+      addTearDown(ref.destroy);
+      expect(ref.instance.type, int);
+      ref.changeDetectorRef.detectChanges();
+      expect(textContentOf(ref.location as Object), 'int');
+    });
+
+    test('a component whose type parameters flow', () {
+      final ref = tpl.createFlowFactory<DateTime>().create(injector());
+      addTearDown(ref.destroy);
+      ref.changeDetectorRef.detectChanges();
+      expect(ref.instance, isA<Flow<DateTime>>());
+      expect(ref.instance.named!.type, Map<String, List<DateTime>>);
+    });
+
+    test('a loaded component, which `update` receives', () {
+      final fixture = TestBed.createComponent(LoaderHostNgDef)..detectChanges();
+      final ref = fixture.componentInstance.slot!.loadNextTo(tpl.createPairFactory<num, List<int>>());
+      ref.update((pair) => pair.value = 2.5);
+      expect(ref.instance.types, (num, List<int>));
+      expect(ref.instance.value, 2.5);
+    });
+  });
+
+  test('create<Name>Factory of a class without type parameters is its factory', () {
+    expect(tpl.createTypedHostFactory(), same(tpl.TypedHostNgFactory));
   });
 }

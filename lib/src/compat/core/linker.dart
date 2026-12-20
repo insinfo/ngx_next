@@ -139,7 +139,7 @@ extension type ViewContainerRef(core.ViewContainerRef _container) implements cor
     Injector? injector,
     List<List<Object>>? projectableNodes,
   ]) =>
-      ComponentRef<T>(_container.createComponent<T>(componentFactory.def,
+      ComponentRef<T>(_container.createComponent(componentFactory.def,
           index: _index(index),
           injector: injector == null ? null : ngxInjector(injector),
           projectableNodes: projectableNodes));
@@ -199,7 +199,13 @@ class ComponentLoader {
 }
 
 /// A created component (ngdart `ComponentRef`).
-extension type ComponentRef<C extends Object>(core.ComponentRef<C> _ref) implements core.ComponentRef<C> {
+///
+/// The component of a factory made for type arguments (`create<Name>Factory`)
+/// is held by a reference to the class instantiated to bounds.
+extension type ComponentRef<C extends Object>(core.ComponentRef<Object> _ref) implements core.ComponentRef<Object> {
+  /// The component.
+  C get instance => _ref.instance as C;
+
   /// The host element.
   dynamic get location => _ref.hostElement;
 
@@ -208,7 +214,7 @@ extension type ComponentRef<C extends Object>(core.ComponentRef<C> _ref) impleme
   /// Runs [run] on the instance in the application zone, then calls
   /// `ngAfterChanges` and marks the component for check (ngdart
   /// `ComponentRef.update`).
-  void update(void Function(C instance) run) => updateComponent<C>(_ref, run);
+  void update(void Function(C instance) run) => updateComponent<Object>(_ref, (instance) => run(instance as C));
 }
 
 /// ngdart's `ComponentRef.update` on any component: runs [run] on the
@@ -254,7 +260,7 @@ ComponentRef<T> createDetachedComponent<T extends Object>(
   final app = injector.get<ApplicationRef?>(ApplicationRef, optional: true);
   final def = factory.def;
   final host = createHostElement(renderer, def);
-  final ref = createDynamicComponent<T>(def,
+  final ref = createDynamicComponent(def,
       renderer: renderer,
       hostElement: host,
       parentInjector: injector,

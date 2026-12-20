@@ -143,6 +143,7 @@ List<ngx.DebugProperty> _PipesComp$debugProps() {
 
 /// The AngularDart factory of [PipesComp].
 const PipesCompNgFactory = ngxc.ComponentFactory<PipesComp>(PipesCompNgDef);
+ngxc.ComponentFactory<PipesComp> createPipesCompFactory() => PipesCompNgFactory;
 
 bool _ngxInitialized = false;
 

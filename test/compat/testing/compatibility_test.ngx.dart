@@ -72,6 +72,7 @@ TestService _TestService$factory() => (() => TestService())();
 
 /// The AngularDart factory of [AngularInjector].
 const AngularInjectorNgFactory = ngxc.ComponentFactory<AngularInjector>(AngularInjectorNgDef);
+ngxc.ComponentFactory<AngularInjector> createAngularInjectorFactory() => AngularInjectorNgFactory;
 
 bool _ngxInitialized = false;
 

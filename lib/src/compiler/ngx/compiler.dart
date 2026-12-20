@@ -853,15 +853,27 @@ class _LibraryEmitter {
     });
   }
 
-  /// `<Name>NgFactory` of AngularDart components and `<name>$Injector` of
+  /// `<Name>NgFactory` and `create<Name>Factory()` of AngularDart components,
+  /// and `<name>$Injector` of
   /// `@GenerateInjector`s (re-exported by the `.template.dart` library).
   void _emitCompatOutputs(CodeWriter w) {
     for (final d in meta.directives) {
       if (d is! ComponentMeta || !d.isCompat || d.name.startsWith('_')) continue;
-      // TODO(compat): ngcompiler also emits `create<Name>Factory<T>()` for
-      // generic components; this factory is instantiated to bounds.
       w.line('/// The AngularDart factory of [${d.name}].');
       w.line('const ${d.name}NgFactory = $_ngxc.ComponentFactory<${d.typeName}>(${d.name}NgDef);');
+      final parameters = parseTypeParameters(d.classInfo.typeParameters);
+      if (parameters == null || parameters.isEmpty) {
+        w.line('$_ngxc.ComponentFactory<${d.name}> create${d.name}Factory() => ${d.name}NgFactory;');
+      } else {
+        final arguments = '<${parameters.map((p) => p.name).join(', ')}>';
+        w.line('/// The factory of [${d.name}] with the given type arguments ([${d.name}NgFactory] is instantiated to bounds).');
+        w.block('$_ngxc.ComponentFactory<${d.name}$arguments> '
+            'create${d.name}Factory${d.classInfo.typeParameters!.trim()}()', () {
+          w.line('final (:factory, :template) = ${d.name}NgTypeCtor$arguments();');
+          w.line('return $_ngxc.ComponentFactory.instantiated('
+              '${d.name}NgDef.instantiated(factory: factory, template: template));');
+        });
+      }
       w.blank();
     }
     for (final i in meta.injectors) {
@@ -876,11 +888,14 @@ class _LibraryEmitter {
 
   /// The `.template.dart` library of an AngularDart-dialect library
   /// (ngcompiler's output, imported by AngularDart applications for
-  /// `<Name>NgFactory` and `<name>$Injector`), or null when it has none.
+  /// `<Name>NgFactory`, `create<Name>Factory()` and `<name>$Injector`), or null when it has none.
   String? emitTemplateLibrary() {
     final names = <String>[
       for (final d in meta.directives)
-        if (d is ComponentMeta && d.isCompat && !d.name.startsWith('_')) '${d.name}NgFactory',
+        if (d is ComponentMeta && d.isCompat && !d.name.startsWith('_')) ...[
+          '${d.name}NgFactory',
+          'create${d.name}Factory',
+        ],
       for (final i in meta.injectors) '${i.name}\$Injector',
     ];
     if (names.isEmpty) return null;

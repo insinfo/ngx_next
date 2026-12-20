@@ -126,6 +126,7 @@ List<ngx.DebugProperty> _ChipList$debugProps() {
 
 /// The AngularDart factory of [ChipList].
 const ChipListNgFactory = ngxc.ComponentFactory<ChipList>(ChipListNgDef);
+ngxc.ComponentFactory<ChipList> createChipListFactory() => ChipListNgFactory;
 
 bool _ngxInitialized = false;
 

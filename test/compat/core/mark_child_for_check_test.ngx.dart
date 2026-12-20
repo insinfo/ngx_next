@@ -448,15 +448,19 @@ List<ngx.DebugProperty> _MarkComp$debugProps() {
 
 /// The AngularDart factory of [PushChild].
 const PushChildNgFactory = ngxc.ComponentFactory<PushChild>(PushChildNgDef);
+ngxc.ComponentFactory<PushChild> createPushChildFactory() => PushChildNgFactory;
 
 /// The AngularDart factory of [DefaultChild].
 const DefaultChildNgFactory = ngxc.ComponentFactory<DefaultChild>(DefaultChildNgDef);
+ngxc.ComponentFactory<DefaultChild> createDefaultChildFactory() => DefaultChildNgFactory;
 
 /// The AngularDart factory of [HostComp].
 const HostCompNgFactory = ngxc.ComponentFactory<HostComp>(HostCompNgDef);
+ngxc.ComponentFactory<HostComp> createHostCompFactory() => HostCompNgFactory;
 
 /// The AngularDart factory of [MarkComp].
 const MarkCompNgFactory = ngxc.ComponentFactory<MarkComp>(MarkCompNgDef);
+ngxc.ComponentFactory<MarkComp> createMarkCompFactory() => MarkCompNgFactory;
 
 bool _ngxInitialized = false;
 

@@ -2042,66 +2042,87 @@ NamedConfig _NamedConfig$factory() => (() => NamedConfig())();
 
 /// The AngularDart factory of [WhitespaceComp].
 const WhitespaceCompNgFactory = ngxc.ComponentFactory<WhitespaceComp>(WhitespaceCompNgDef);
+ngxc.ComponentFactory<WhitespaceComp> createWhitespaceCompFactory() => WhitespaceCompNgFactory;
 
 /// The AngularDart factory of [PreserveWhitespaceComp].
 const PreserveWhitespaceCompNgFactory = ngxc.ComponentFactory<PreserveWhitespaceComp>(PreserveWhitespaceCompNgDef);
+ngxc.ComponentFactory<PreserveWhitespaceComp> createPreserveWhitespaceCompFactory() => PreserveWhitespaceCompNgFactory;
 
 /// The AngularDart factory of [ExprComp].
 const ExprCompNgFactory = ngxc.ComponentFactory<ExprComp>(ExprCompNgDef);
+ngxc.ComponentFactory<ExprComp> createExprCompFactory() => ExprCompNgFactory;
 
 /// The AngularDart factory of [HostComp].
 const HostCompNgFactory = ngxc.ComponentFactory<HostComp>(HostCompNgDef);
+ngxc.ComponentFactory<HostComp> createHostCompFactory() => HostCompNgFactory;
 
 /// The AngularDart factory of [ContentReader].
 const ContentReaderNgFactory = ngxc.ComponentFactory<ContentReader>(ContentReaderNgDef);
+ngxc.ComponentFactory<ContentReader> createContentReaderFactory() => ContentReaderNgFactory;
 
 /// The AngularDart factory of [StaticQueries].
 const StaticQueriesNgFactory = ngxc.ComponentFactory<StaticQueries>(StaticQueriesNgDef);
+ngxc.ComponentFactory<StaticQueries> createStaticQueriesFactory() => StaticQueriesNgFactory;
 
 /// The AngularDart factory of [LogChild].
 const LogChildNgFactory = ngxc.ComponentFactory<LogChild>(LogChildNgDef);
+ngxc.ComponentFactory<LogChild> createLogChildFactory() => LogChildNgFactory;
 
 /// The AngularDart factory of [DestroyOrder].
 const DestroyOrderNgFactory = ngxc.ComponentFactory<DestroyOrder>(DestroyOrderNgDef);
+ngxc.ComponentFactory<DestroyOrder> createDestroyOrderFactory() => DestroyOrderNgFactory;
 
 /// The AngularDart factory of [TemplateHostBindings].
 const TemplateHostBindingsNgFactory = ngxc.ComponentFactory<TemplateHostBindings>(TemplateHostBindingsNgDef);
+ngxc.ComponentFactory<TemplateHostBindings> createTemplateHostBindingsFactory() => TemplateHostBindingsNgFactory;
 
 /// The AngularDart factory of [UnstableBindings].
 const UnstableBindingsNgFactory = ngxc.ComponentFactory<UnstableBindings>(UnstableBindingsNgDef);
+ngxc.ComponentFactory<UnstableBindings> createUnstableBindingsFactory() => UnstableBindingsNgFactory;
 
 /// The AngularDart factory of [InputOrder].
 const InputOrderNgFactory = ngxc.ComponentFactory<InputOrder>(InputOrderNgDef);
+ngxc.ComponentFactory<InputOrder> createInputOrderFactory() => InputOrderNgFactory;
 
 /// The AngularDart factory of [LocalParent].
 const LocalParentNgFactory = ngxc.ComponentFactory<LocalParent>(LocalParentNgDef);
+ngxc.ComponentFactory<LocalParent> createLocalParentFactory() => LocalParentNgFactory;
 
 /// The AngularDart factory of [AllParent].
 const AllParentNgFactory = ngxc.ComponentFactory<AllParent>(AllParentNgDef);
+ngxc.ComponentFactory<AllParent> createAllParentFactory() => AllParentNgFactory;
 
 /// The AngularDart factory of [VisibilityComp].
 const VisibilityCompNgFactory = ngxc.ComponentFactory<VisibilityComp>(VisibilityCompNgDef);
+ngxc.ComponentFactory<VisibilityComp> createVisibilityCompFactory() => VisibilityCompNgFactory;
 
 /// The AngularDart factory of [DiComp].
 const DiCompNgFactory = ngxc.ComponentFactory<DiComp>(DiCompNgDef);
+ngxc.ComponentFactory<DiComp> createDiCompFactory() => DiCompNgFactory;
 
 /// The AngularDart factory of [InjectorComp].
 const InjectorCompNgFactory = ngxc.ComponentFactory<InjectorComp>(InjectorCompNgDef);
+ngxc.ComponentFactory<InjectorComp> createInjectorCompFactory() => InjectorCompNgFactory;
 
 /// The AngularDart factory of [LoadedComp].
 const LoadedCompNgFactory = ngxc.ComponentFactory<LoadedComp>(LoadedCompNgDef);
+ngxc.ComponentFactory<LoadedComp> createLoadedCompFactory() => LoadedCompNgFactory;
 
 /// The AngularDart factory of [LoaderHost].
 const LoaderHostNgFactory = ngxc.ComponentFactory<LoaderHost>(LoaderHostNgDef);
+ngxc.ComponentFactory<LoaderHost> createLoaderHostFactory() => LoaderHostNgFactory;
 
 /// The AngularDart factory of [CompatChild].
 const CompatChildNgFactory = ngxc.ComponentFactory<CompatChild>(CompatChildNgDef);
+ngxc.ComponentFactory<CompatChild> createCompatChildFactory() => CompatChildNgFactory;
 
 /// The AngularDart factory of [CompatParent].
 const CompatParentNgFactory = ngxc.ComponentFactory<CompatParent>(CompatParentNgDef);
+ngxc.ComponentFactory<CompatParent> createCompatParentFactory() => CompatParentNgFactory;
 
 /// The AngularDart factory of [TrustedHtml].
 const TrustedHtmlNgFactory = ngxc.ComponentFactory<TrustedHtml>(TrustedHtmlNgDef);
+ngxc.ComponentFactory<TrustedHtml> createTrustedHtmlFactory() => TrustedHtmlNgFactory;
 
 /// The injector of `@GenerateInjector` [generated].
 ngxc.Injector generated$Injector(ngxc.Injector parent) {

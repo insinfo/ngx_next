@@ -180,12 +180,15 @@ List<ngx.DebugProperty> _ChildWithLifeCycles$debugProps() {
 
 /// The AngularDart factory of [AngularLifecycle].
 const AngularLifecycleNgFactory = ngxc.ComponentFactory<AngularLifecycle>(AngularLifecycleNgDef);
+ngxc.ComponentFactory<AngularLifecycle> createAngularLifecycleFactory() => AngularLifecycleNgFactory;
 
 /// The AngularDart factory of [NgAfterChangesInitOrder].
 const NgAfterChangesInitOrderNgFactory = ngxc.ComponentFactory<NgAfterChangesInitOrder>(NgAfterChangesInitOrderNgDef);
+ngxc.ComponentFactory<NgAfterChangesInitOrder> createNgAfterChangesInitOrderFactory() => NgAfterChangesInitOrderNgFactory;
 
 /// The AngularDart factory of [ChildWithLifeCycles].
 const ChildWithLifeCyclesNgFactory = ngxc.ComponentFactory<ChildWithLifeCycles>(ChildWithLifeCyclesNgDef);
+ngxc.ComponentFactory<ChildWithLifeCycles> createChildWithLifeCyclesFactory() => ChildWithLifeCyclesNgFactory;
 
 bool _ngxInitialized = false;
 

@@ -49,6 +49,7 @@ List<ngx.DebugProperty> _WillNeverStabilizeComponent$debugProps() {
 
 /// The AngularDart factory of [WillNeverStabilizeComponent].
 const WillNeverStabilizeComponentNgFactory = ngxc.ComponentFactory<WillNeverStabilizeComponent>(WillNeverStabilizeComponentNgDef);
+ngxc.ComponentFactory<WillNeverStabilizeComponent> createWillNeverStabilizeComponentFactory() => WillNeverStabilizeComponentNgFactory;
 
 bool _ngxInitialized = false;
 

@@ -1947,6 +1947,52 @@ class ComponentDef<C> implements RendererType {
   /// inherits after its own (Angular's `ɵɵInheritDefinitionFeature`).
   final ComponentDef<Object?>? animatedSuperclass;
 
+  /// This definition of a generic component creating instances with other
+  /// type arguments: those of [factory] and [template] (from the type
+  /// constructor generated for the component). An override of the definition
+  /// (`TestBed.overrideComponent`) stays in place.
+  // TODO: hot module replacement does not reach a definition made here before
+  // the update: its live instances are updated, new ones are not.
+  ComponentDef<C> instantiated({
+    required C Function() factory,
+    required ComponentView<C> Function(ComponentRef<C> ref) template,
+  }) {
+    if (ngDevModeEnabled && debugDefinitionOverrides != null) {
+      final override = debugOverriddenDef(this);
+      if (!identical(override, this)) return override;
+    }
+    return ComponentDef<C>(
+      type: type,
+      selector: selector,
+      factory: factory,
+      template: template,
+      id: id,
+      inputs: inputs,
+      outputs: outputs,
+      setInput: setInput,
+      hostBindings: hostBindings,
+      inputTransforms: inputTransforms,
+      readInput: readInput,
+      readOutput: readOutput,
+      hostDirectives: hostDirectives,
+      createContentQuery: createContentQuery,
+      refreshContentQuery: refreshContentQuery,
+      ngContentSelectors: ngContentSelectors,
+      styles: styles,
+      externalStyles: externalStyles,
+      encapsulation: encapsulation,
+      onPush: onPush,
+      exportAs: exportAs,
+      providers: providers,
+      viewProviders: viewProviders,
+      hostAttrs: hostAttrs,
+      ngxInit: ngxInit,
+      debugInfo: debugInfo,
+      animations: _animations,
+      animatedSuperclass: animatedSuperclass,
+    );
+  }
+
   /// Port of `mergeWithExistingDefinition` (hot module replacement): the
   /// live instances keep their class, so a [replacement] for another class
   /// only brings what its view needs.

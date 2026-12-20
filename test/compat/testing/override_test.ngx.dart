@@ -156,9 +156,11 @@ FakeDataService _FakeDataService$factory() => (() => FakeDataService())();
 
 /// The AngularDart factory of [ViewComponent].
 const ViewComponentNgFactory = ngxc.ComponentFactory<ViewComponent>(ViewComponentNgDef);
+ngxc.ComponentFactory<ViewComponent> createViewComponentFactory() => ViewComponentNgFactory;
 
 /// The AngularDart factory of [TestViewComponent].
 const TestViewComponentNgFactory = ngxc.ComponentFactory<TestViewComponent>(TestViewComponentNgDef);
+ngxc.ComponentFactory<TestViewComponent> createTestViewComponentFactory() => TestViewComponentNgFactory;
 
 bool _ngxInitialized = false;
 

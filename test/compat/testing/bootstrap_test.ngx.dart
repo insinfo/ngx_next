@@ -129,12 +129,15 @@ TestService _TestService$factory() => (() => TestService())();
 
 /// The AngularDart factory of [NewComponentInDom].
 const NewComponentInDomNgFactory = ngxc.ComponentFactory<NewComponentInDom>(NewComponentInDomNgDef);
+ngxc.ComponentFactory<NewComponentInDom> createNewComponentInDomFactory() => NewComponentInDomNgFactory;
 
 /// The AngularDart factory of [BeforeChangeDetection].
 const BeforeChangeDetectionNgFactory = ngxc.ComponentFactory<BeforeChangeDetection>(BeforeChangeDetectionNgDef);
+ngxc.ComponentFactory<BeforeChangeDetection> createBeforeChangeDetectionFactory() => BeforeChangeDetectionNgFactory;
 
 /// The AngularDart factory of [AddProviders].
 const AddProvidersNgFactory = ngxc.ComponentFactory<AddProviders>(AddProvidersNgDef);
+ngxc.ComponentFactory<AddProviders> createAddProvidersFactory() => AddProvidersNgFactory;
 
 bool _ngxInitialized = false;
 

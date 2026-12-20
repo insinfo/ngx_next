@@ -377,33 +377,43 @@ List<ngx.DebugProperty> _NoExceptionsSwallowedTest$debugProps() {
 
 /// The AngularDart factory of [CatchSynchronousErrors].
 const CatchSynchronousErrorsNgFactory = ngxc.ComponentFactory<CatchSynchronousErrors>(CatchSynchronousErrorsNgDef);
+ngxc.ComponentFactory<CatchSynchronousErrors> createCatchSynchronousErrorsFactory() => CatchSynchronousErrorsNgFactory;
 
 /// The AngularDart factory of [CatchAsynchronousErrors].
 const CatchAsynchronousErrorsNgFactory = ngxc.ComponentFactory<CatchAsynchronousErrors>(CatchAsynchronousErrorsNgDef);
+ngxc.ComponentFactory<CatchAsynchronousErrors> createCatchAsynchronousErrorsFactory() => CatchAsynchronousErrorsNgFactory;
 
 /// The AngularDart factory of [CatchConstructorErrors].
 const CatchConstructorErrorsNgFactory = ngxc.ComponentFactory<CatchConstructorErrors>(CatchConstructorErrorsNgDef);
+ngxc.ComponentFactory<CatchConstructorErrors> createCatchConstructorErrorsFactory() => CatchConstructorErrorsNgFactory;
 
 /// The AngularDart factory of [CatchConstructorAsyncErrors].
 const CatchConstructorAsyncErrorsNgFactory = ngxc.ComponentFactory<CatchConstructorAsyncErrors>(CatchConstructorAsyncErrorsNgDef);
+ngxc.ComponentFactory<CatchConstructorAsyncErrors> createCatchConstructorAsyncErrorsFactory() => CatchConstructorAsyncErrorsNgFactory;
 
 /// The AngularDart factory of [CatchNativeEventSynchronousErrors].
 const CatchNativeEventSynchronousErrorsNgFactory = ngxc.ComponentFactory<CatchNativeEventSynchronousErrors>(CatchNativeEventSynchronousErrorsNgDef);
+ngxc.ComponentFactory<CatchNativeEventSynchronousErrors> createCatchNativeEventSynchronousErrorsFactory() => CatchNativeEventSynchronousErrorsNgFactory;
 
 /// The AngularDart factory of [CatchNativeEventAsynchronousErrors].
 const CatchNativeEventAsynchronousErrorsNgFactory = ngxc.ComponentFactory<CatchNativeEventAsynchronousErrors>(CatchNativeEventAsynchronousErrorsNgDef);
+ngxc.ComponentFactory<CatchNativeEventAsynchronousErrors> createCatchNativeEventAsynchronousErrorsFactory() => CatchNativeEventAsynchronousErrorsNgFactory;
 
 /// The AngularDart factory of [CatchOnInitErrors].
 const CatchOnInitErrorsNgFactory = ngxc.ComponentFactory<CatchOnInitErrors>(CatchOnInitErrorsNgDef);
+ngxc.ComponentFactory<CatchOnInitErrors> createCatchOnInitErrorsFactory() => CatchOnInitErrorsNgFactory;
 
 /// The AngularDart factory of [CatchInChangeDetection].
 const CatchInChangeDetectionNgFactory = ngxc.ComponentFactory<CatchInChangeDetection>(CatchInChangeDetectionNgDef);
+ngxc.ComponentFactory<CatchInChangeDetection> createCatchInChangeDetectionFactory() => CatchInChangeDetectionNgFactory;
 
 /// The AngularDart factory of [ChildChangeDetectionError].
 const ChildChangeDetectionErrorNgFactory = ngxc.ComponentFactory<ChildChangeDetectionError>(ChildChangeDetectionErrorNgDef);
+ngxc.ComponentFactory<ChildChangeDetectionError> createChildChangeDetectionErrorFactory() => ChildChangeDetectionErrorNgFactory;
 
 /// The AngularDart factory of [NoExceptionsSwallowedTest].
 const NoExceptionsSwallowedTestNgFactory = ngxc.ComponentFactory<NoExceptionsSwallowedTest>(NoExceptionsSwallowedTestNgDef);
+ngxc.ComponentFactory<NoExceptionsSwallowedTest> createNoExceptionsSwallowedTestFactory() => NoExceptionsSwallowedTestNgFactory;
 
 bool _ngxInitialized = false;
 

@@ -98,9 +98,11 @@ List<ngx.DebugProperty> _PlainApp$debugProps() {
 
 /// The AngularDart factory of [TestableApp].
 const TestableAppNgFactory = ngxc.ComponentFactory<TestableApp>(TestableAppNgDef);
+ngxc.ComponentFactory<TestableApp> createTestableAppFactory() => TestableAppNgFactory;
 
 /// The AngularDart factory of [PlainApp].
 const PlainAppNgFactory = ngxc.ComponentFactory<PlainApp>(PlainAppNgDef);
+ngxc.ComponentFactory<PlainApp> createPlainAppFactory() => PlainAppNgFactory;
 
 /// The injector of `@GenerateInjector` [appInjector].
 ngxc.Injector appInjector$Injector(ngxc.Injector parent) {

@@ -65,6 +65,7 @@ List<ngx.DebugProperty> _Counter$debugProps() {
 
 /// The AngularDart factory of [Counter].
 const CounterNgFactory = ngxc.ComponentFactory<Counter>(CounterNgDef);
+ngxc.ComponentFactory<Counter> createCounterFactory() => CounterNgFactory;
 
 bool _ngxInitialized = false;
 

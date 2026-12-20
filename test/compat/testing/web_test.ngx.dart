@@ -381,24 +381,31 @@ TestService _TestService$factory() => (() => TestService())();
 
 /// The AngularDart factory of [HelloWorld].
 const HelloWorldNgFactory = ngxc.ComponentFactory<HelloWorld>(HelloWorldNgDef);
+ngxc.ComponentFactory<HelloWorld> createHelloWorldFactory() => HelloWorldNgFactory;
 
 /// The AngularDart factory of [BeforeChangeDetection].
 const BeforeChangeDetectionNgFactory = ngxc.ComponentFactory<BeforeChangeDetection>(BeforeChangeDetectionNgDef);
+ngxc.ComponentFactory<BeforeChangeDetection> createBeforeChangeDetectionFactory() => BeforeChangeDetectionNgFactory;
 
 /// The AngularDart factory of [AngularLifecycle].
 const AngularLifecycleNgFactory = ngxc.ComponentFactory<AngularLifecycle>(AngularLifecycleNgDef);
+ngxc.ComponentFactory<AngularLifecycle> createAngularLifecycleFactory() => AngularLifecycleNgFactory;
 
 /// The AngularDart factory of [AngularInjector].
 const AngularInjectorNgFactory = ngxc.ComponentFactory<AngularInjector>(AngularInjectorNgDef);
+ngxc.ComponentFactory<AngularInjector> createAngularInjectorFactory() => AngularInjectorNgFactory;
 
 /// The AngularDart factory of [Counter].
 const CounterNgFactory = ngxc.ComponentFactory<Counter>(CounterNgDef);
+ngxc.ComponentFactory<Counter> createCounterFactory() => CounterNgFactory;
 
 /// The AngularDart factory of [EventMembers].
 const EventMembersNgFactory = ngxc.ComponentFactory<EventMembers>(EventMembersNgDef);
+ngxc.ComponentFactory<EventMembers> createEventMembersFactory() => EventMembersNgFactory;
 
 /// The AngularDart factory of [TypedRefs].
 const TypedRefsNgFactory = ngxc.ComponentFactory<TypedRefs>(TypedRefsNgDef);
+ngxc.ComponentFactory<TypedRefs> createTypedRefsFactory() => TypedRefsNgFactory;
 
 bool _ngxInitialized = false;
 

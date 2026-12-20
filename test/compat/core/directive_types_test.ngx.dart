@@ -12,6 +12,7 @@ import 'package:ngx_next/compat/ngdart/angular.dart' as ng;
 import 'package:ngx_next/testing.dart';
 import 'package:test/test.dart';
 import 'directive_types_test.ngx.dart';
+import 'directive_types_test.template.dart' as tpl;
 import 'package:ngx_next/src/common/directives/ng_if.ngx.dart' as _ngx0;
 import 'package:ngx_next/src/compat/core/directives.ngx.dart' as _ngx1;
 import 'package:ngx_next/src/compat/core/pipes.ngx.dart' as _ngx2;
@@ -61,7 +62,7 @@ const GenericNgDef = ngx.ComponentDef<GenericNgType>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Generic$debugInfo : null,
 );
-const _Generic$debugInfo = ngx.ClassDebugInfo(className: 'Generic', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 15, properties: _Generic$debugProps);
+const _Generic$debugInfo = ngx.ClassDebugInfo(className: 'Generic', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 16, properties: _Generic$debugProps);
 List<ngx.DebugProperty> _Generic$debugProps() {
   return [
     ngx.DebugProperty('type', (o) => (o as GenericNgType).type, isGetter: true),
@@ -109,7 +110,7 @@ void _Pair$setInput(PairNgType instance, String name, Object? value) {
       instance.value = ngx.typedValue(value);
   }
 }
-const _Pair$debugInfo = ngx.ClassDebugInfo(className: 'Pair', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 20, properties: _Pair$debugProps);
+const _Pair$debugInfo = ngx.ClassDebugInfo(className: 'Pair', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 21, properties: _Pair$debugProps);
 List<ngx.DebugProperty> _Pair$debugProps() {
   return [
     ngx.DebugProperty('value', (o) => (o as PairNgType).value, write: (o, v) { (o as PairNgType).value = ngx.typedValue(v); }),
@@ -129,7 +130,7 @@ const MarkNgDef = ngx.DirectiveDef<MarkNgType>(
   exportAs: ['mark'],
   debugInfo: ngx.ngDevModeEnabled ? _Mark$debugInfo : null,
 );
-const _Mark$debugInfo = ngx.ClassDebugInfo(className: 'Mark', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 27, properties: _Mark$debugProps);
+const _Mark$debugInfo = ngx.ClassDebugInfo(className: 'Mark', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 28, properties: _Mark$debugProps);
 List<ngx.DebugProperty> _Mark$debugProps() {
   return [
     ngx.DebugProperty('type', (o) => (o as MarkNgType).type, isGetter: true),
@@ -293,7 +294,7 @@ const FlowNgDef = ngx.ComponentDef<FlowNgType>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _Flow$debugInfo : null,
 );
-const _Flow$debugInfo = ngx.ClassDebugInfo(className: 'Flow', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 49, properties: _Flow$debugProps);
+const _Flow$debugInfo = ngx.ClassDebugInfo(className: 'Flow', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 50, properties: _Flow$debugProps);
 List<ngx.DebugProperty> _Flow$debugProps() {
   return [
     ngx.DebugProperty('plain', (o) => (o as FlowNgType).plain, write: (o, v) { (o as FlowNgType).plain = ngx.typedValue(v); }),
@@ -439,7 +440,7 @@ const TypedHostNgDef = ngx.ComponentDef<TypedHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _TypedHost$debugInfo : null,
 );
-const _TypedHost$debugInfo = ngx.ClassDebugInfo(className: 'TypedHost', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 78, properties: _TypedHost$debugProps);
+const _TypedHost$debugInfo = ngx.ClassDebugInfo(className: 'TypedHost', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 79, properties: _TypedHost$debugProps);
 List<ngx.DebugProperty> _TypedHost$debugProps() {
   return [
     ngx.DebugProperty('first', (o) => (o as TypedHost).first, write: (o, v) { (o as TypedHost).first = ngx.typedValue(v); }),
@@ -535,7 +536,7 @@ const UntypedHostNgDef = ngx.ComponentDef<UntypedHost>(
   ngxInit: ngxInit,
   debugInfo: ngx.ngDevModeEnabled ? _UntypedHost$debugInfo : null,
 );
-const _UntypedHost$debugInfo = ngx.ClassDebugInfo(className: 'UntypedHost', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 96, properties: _UntypedHost$debugProps);
+const _UntypedHost$debugInfo = ngx.ClassDebugInfo(className: 'UntypedHost', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 97, properties: _UntypedHost$debugProps);
 List<ngx.DebugProperty> _UntypedHost$debugProps() {
   return [
     ngx.DebugProperty('first', (o) => (o as UntypedHost).first, write: (o, v) { (o as UntypedHost).first = ngx.typedValue(v); }),
@@ -543,20 +544,100 @@ List<ngx.DebugProperty> _UntypedHost$debugProps() {
   ];
 }
 
+final class _LoaderHostView extends ngx.ComponentView<LoaderHost> with ngxc.ViewCrashDetection {
+  _LoaderHostView(super.ref);
+
+  late final ngx.Query<ViewContainerRef> _vq0;
+  late final ngx.TemplateRef<Object?> _tpl3;
+  late final ngxc.TemplateRef _r1;
+  late final Object _qn5;
+  late final ngx.ViewContainerRef _qv4 = ngx.NodeInjector(injector, _qn5, renderer: renderer, view: this).get<ngx.ViewContainerRef>(ngx.ViewContainerRef);
+  void _qc0(List<Object?> out) {
+    out.add(_qv4);
+  }
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+    final host = hostElement;
+    _vq0 = ngx.Query<ViewContainerRef>(_qc0);
+    addCleanup(_vq0.destroy);
+    final a2 = nr.createComment('');
+    nr.appendChild(host, a2);
+    _tpl3 = ngx.TemplateRef<Object?>(this, (c) => _LoaderHostTemplate0(this, c), elementRef: ngx.ElementRef(a2), injector: injector);
+    _r1 = ngxc.TemplateRef(_tpl3);
+    _qn5 = a2;
+    _vq0.setDirty();
+    if (_vq0.refresh()) ctx.slot = _vq0.list.firstOrNull;
+  }
+}
+
+final class _LoaderHostTemplate0 extends ngx.TemplateView<_LoaderHostView, Object?> with ngxc.ViewCrashDetection {
+  _LoaderHostTemplate0(super.declaration, super.context);
+
+  LoaderHost get ctx => declaration.ctx;
+
+  @override
+  void createView() {
+    final r = renderer;
+    final nr = nodeRenderer;
+  }
+}
+
+LoaderHost _LoaderHost$factory() => (() => LoaderHost())();
+const LoaderHostNgDef = ngx.ComponentDef<LoaderHost>(
+  type: LoaderHost,
+  selector: 'loader-host',
+  factory: _LoaderHost$factory,
+  template: _LoaderHostView.new,
+  id: 'c2911997444',
+  encapsulation: ngx.ViewEncapsulation.none,
+  ngxInit: ngxInit,
+  debugInfo: ngx.ngDevModeEnabled ? _LoaderHost$debugInfo : null,
+);
+const _LoaderHost$debugInfo = ngx.ClassDebugInfo(className: 'LoaderHost', filePath: 'test/compat/core/directive_types_test.dart', lineNumber: 105, properties: _LoaderHost$debugProps);
+List<ngx.DebugProperty> _LoaderHost$debugProps() {
+  return [
+    ngx.DebugProperty('slot', (o) => (o as LoaderHost).slot, write: (o, v) { (o as LoaderHost).slot = ngx.typedValue(v); }),
+  ];
+}
+
 /// The AngularDart factory of [Generic].
 const GenericNgFactory = ngxc.ComponentFactory<GenericNgType>(GenericNgDef);
+/// The factory of [Generic] with the given type arguments ([GenericNgFactory] is instantiated to bounds).
+ngxc.ComponentFactory<Generic<T>> createGenericFactory<T>() {
+  final (:factory, :template) = GenericNgTypeCtor<T>();
+  return ngxc.ComponentFactory.instantiated(GenericNgDef.instantiated(factory: factory, template: template));
+}
 
 /// The AngularDart factory of [Pair].
 const PairNgFactory = ngxc.ComponentFactory<PairNgType>(PairNgDef);
+/// The factory of [Pair] with the given type arguments ([PairNgFactory] is instantiated to bounds).
+ngxc.ComponentFactory<Pair<A, B>> createPairFactory<A, B extends Object>() {
+  final (:factory, :template) = PairNgTypeCtor<A, B>();
+  return ngxc.ComponentFactory.instantiated(PairNgDef.instantiated(factory: factory, template: template));
+}
 
 /// The AngularDart factory of [Flow].
 const FlowNgFactory = ngxc.ComponentFactory<FlowNgType>(FlowNgDef);
+/// The factory of [Flow] with the given type arguments ([FlowNgFactory] is instantiated to bounds).
+ngxc.ComponentFactory<Flow<T>> createFlowFactory<T>() {
+  final (:factory, :template) = FlowNgTypeCtor<T>();
+  return ngxc.ComponentFactory.instantiated(FlowNgDef.instantiated(factory: factory, template: template));
+}
 
 /// The AngularDart factory of [TypedHost].
 const TypedHostNgFactory = ngxc.ComponentFactory<TypedHost>(TypedHostNgDef);
+ngxc.ComponentFactory<TypedHost> createTypedHostFactory() => TypedHostNgFactory;
 
 /// The AngularDart factory of [UntypedHost].
 const UntypedHostNgFactory = ngxc.ComponentFactory<UntypedHost>(UntypedHostNgDef);
+ngxc.ComponentFactory<UntypedHost> createUntypedHostFactory() => UntypedHostNgFactory;
+
+/// The AngularDart factory of [LoaderHost].
+const LoaderHostNgFactory = ngxc.ComponentFactory<LoaderHost>(LoaderHostNgDef);
+ngxc.ComponentFactory<LoaderHost> createLoaderHostFactory() => LoaderHostNgFactory;
 
 bool _ngxInitialized = false;
 

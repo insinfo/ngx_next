@@ -213,12 +213,15 @@ List<ngx.DebugProperty> _Stable$debugProps() {
 
 /// The AngularDart factory of [Child].
 const ChildNgFactory = ngxc.ComponentFactory<Child>(ChildNgDef);
+ngxc.ComponentFactory<Child> createChildFactory() => ChildNgFactory;
 
 /// The AngularDart factory of [Fresh].
 const FreshNgFactory = ngxc.ComponentFactory<Fresh>(FreshNgDef);
+ngxc.ComponentFactory<Fresh> createFreshFactory() => FreshNgFactory;
 
 /// The AngularDart factory of [Stable].
 const StableNgFactory = ngxc.ComponentFactory<Stable>(StableNgDef);
+ngxc.ComponentFactory<Stable> createStableFactory() => StableNgFactory;
 
 bool _ngxInitialized = false;
 

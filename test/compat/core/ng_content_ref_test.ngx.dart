@@ -490,15 +490,19 @@ List<ngx.DebugProperty> _Cards$debugProps() {
 
 /// The AngularDart factory of [Card].
 const CardNgFactory = ngxc.ComponentFactory<Card>(CardNgDef);
+ngxc.ComponentFactory<Card> createCardFactory() => CardNgFactory;
 
 /// The AngularDart factory of [Plain].
 const PlainNgFactory = ngxc.ComponentFactory<Plain>(PlainNgDef);
+ngxc.ComponentFactory<Plain> createPlainFactory() => PlainNgFactory;
 
 /// The AngularDart factory of [Forward].
 const ForwardNgFactory = ngxc.ComponentFactory<Forward>(ForwardNgDef);
+ngxc.ComponentFactory<Forward> createForwardFactory() => ForwardNgFactory;
 
 /// The AngularDart factory of [Cards].
 const CardsNgFactory = ngxc.ComponentFactory<Cards>(CardsNgDef);
+ngxc.ComponentFactory<Cards> createCardsFactory() => CardsNgFactory;
 
 bool _ngxInitialized = false;
 

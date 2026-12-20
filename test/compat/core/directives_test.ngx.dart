@@ -667,15 +667,19 @@ List<ngx.DebugProperty> _StreamComp$debugProps() {
 
 /// The AngularDart factory of [SwitchComp].
 const SwitchCompNgFactory = ngxc.ComponentFactory<SwitchComp>(SwitchCompNgDef);
+ngxc.ComponentFactory<SwitchComp> createSwitchCompFactory() => SwitchCompNgFactory;
 
 /// The AngularDart factory of [OutletComp].
 const OutletCompNgFactory = ngxc.ComponentFactory<OutletComp>(OutletCompNgDef);
+ngxc.ComponentFactory<OutletComp> createOutletCompFactory() => OutletCompNgFactory;
 
 /// The AngularDart factory of [ForComp].
 const ForCompNgFactory = ngxc.ComponentFactory<ForComp>(ForCompNgDef);
+ngxc.ComponentFactory<ForComp> createForCompFactory() => ForCompNgFactory;
 
 /// The AngularDart factory of [StreamComp].
 const StreamCompNgFactory = ngxc.ComponentFactory<StreamComp>(StreamCompNgDef);
+ngxc.ComponentFactory<StreamComp> createStreamCompFactory() => StreamCompNgFactory;
 
 bool _ngxInitialized = false;
 

@@ -64,6 +64,7 @@ List<ngx.DebugProperty> _ExampleComp$debugProps() {
 
 /// The AngularDart factory of [ExampleComp].
 const ExampleCompNgFactory = ngxc.ComponentFactory<ExampleComp>(ExampleCompNgDef);
+ngxc.ComponentFactory<ExampleComp> createExampleCompFactory() => ExampleCompNgFactory;
 
 /// The injector of `@GenerateInjector` [mathInjector].
 ngxc.Injector mathInjector$Injector(ngxc.Injector parent) {

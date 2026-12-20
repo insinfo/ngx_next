@@ -99,9 +99,11 @@ List<ngx.DebugProperty> _WsNgContent$debugProps() {
 
 /// The AngularDart factory of [IconLabel].
 const IconLabelNgFactory = ngxc.ComponentFactory<IconLabel>(IconLabelNgDef);
+ngxc.ComponentFactory<IconLabel> createIconLabelFactory() => IconLabelNgFactory;
 
 /// The AngularDart factory of [WsNgContent].
 const WsNgContentNgFactory = ngxc.ComponentFactory<WsNgContent>(WsNgContentNgDef);
+ngxc.ComponentFactory<WsNgContent> createWsNgContentFactory() => WsNgContentNgFactory;
 
 bool _ngxInitialized = false;
 
