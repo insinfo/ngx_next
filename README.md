@@ -456,18 +456,66 @@ command line:
 - The table of the files is the CLI's, with the module of dart2wasm; the estimated transfer sizes are those of gzip
   (the CLI uses Brotli).
 
-Not done yet: prerendering (`server`, `prerender`, `appShell`, `outputMode`). Not applicable to Dart: `polyfills`,
+Not done yet: the server output (`outputMode: "server"`, `ssr`: the server engine of `@angular/ssr`). Not applicable to Dart: `polyfills`,
 `tsConfig`, `aot`, `loader`, `conditions`, `externalDependencies`, `fileReplacements`, `define` (`-D` defines
 `String.fromEnvironment` constants instead). Not done: `budgets`, `statsJson`, `namedChunks`, `styles`/`scripts`
 (global stylesheets are those of `web/`), dart2wasm with a dart2js fallback.
+
+#### Prerendering (SSG)
+
+As with the Angular CLI, `ngx build` prerenders the pages of the application with its server application
+(`renderApplication`): `"server"` names the library that has it, as a top-level `serverApplication` (what Angular's
+`main.server.ts` exports), and `"prerender": true` prerenders the routes of the router configuration without
+parameters:
+
+```dart
+// lib/main.server.dart
+import 'package:ngx_next/server.dart';
+
+final serverApplication = ServerApplication(AppNgDef, providers: [
+  ...appProviders,
+  provideClientHydration([withEventReplay()]),
+  provideServerRendering(features: [withRoutes(serverRoutes)]),
+]);
+
+const serverRoutes = [
+  ServerRoute(path: '', renderMode: RenderMode.client),
+  ServerRoute(path: 'about', renderMode: RenderMode.prerender, headers: {'Cache-Control': 'max-age=3600'}),
+  ServerRoute(path: 'heroes/:id', renderMode: RenderMode.prerender, getPrerenderParams: heroIds),
+  ServerRoute(path: '**', renderMode: RenderMode.client),
+];
+```
+
+```json
+{"browser": "web/main.dart", "server": "lib/main.server.dart", "outputMode": "static"}
+```
+
+- `prerender` is `true`, `{"routesFile": "routes.txt", "discoverRoutes": false}` (the routes of a file, one per line)
+  or `{"format": "file"}` (`/about` in `about.html` instead of `about/index.html`); `appShell: true` prerenders the
+  route `shell` as the page of the others.
+- `"outputMode": "static"` prerenders the routes of the server routes (`withRoutes`, from `@angular/ssr`) whose
+  `renderMode` is `RenderMode.prerender`, the parameterized ones with the parameters of `getPrerenderParams` (which runs
+  in the injection context of the route), and writes the redirects of the router configuration as redirect pages (a
+  meta refresh), as the CLI does. `withAppShell(component)` adds the application shell. `RenderMode.server` is an error
+  in the static output.
+- The client page is then `index.csr.html` (with the `ngcm` attribute, so that hydration does not warn), and `/`, when
+  prerendered, `index.html`. The pages are rendered at `http://localhost` with the page of the server
+  (`index.html` with the event dispatch contract), get their critical CSS, and hydrate in the browser when the
+  application provides it (`provideClientHydration`). A page whose guards or redirects end elsewhere is a redirect
+  page. `prerendered-routes.json` (at the root of the output) lists the routes with their `headers`.
+- The prerendering runs in a program that `ngx build` generates in `.dart_tool/ngx/prerender/` and runs with the Dart
+  VM, with the constants of the compilation (`-Dngx.prod=true`, the locale, `-D`); with `localize`, once per locale.
+- The command line has `--server`, `--[no-]prerender`, `--[no-]app-shell` and `--output-mode`.
 
 #### Deep links on the server
 
 As the Angular documentation says, the server must answer the URLs of the routes of the application
 (`/users/42`) with `index.html`: configure the fallback route or the 404 page of the server to `index.html`, so
 that the application is served for deep links and the router displays the right route (some servers call this
-"Single-Page Application" mode). The 404 pages of the router need no configuration. ngx writes no configuration
-file for servers, as the Angular CLI does not.
+"Single-Page Application" mode). With the routes prerendered (`outputMode: "static"`), the fallback is
+`index.csr.html` instead of `index.html`, which may be the prerendered page of `/`, and a prerendered route is
+`<route>/index.html`. The 404 pages of the router need no configuration. ngx writes no configuration file for
+servers, as the Angular CLI does not.
 
 ### Translations and locales (i18n)
 
@@ -732,7 +780,9 @@ In progress or not started:
       `baseHref`, `deployUrl`, subresource integrity, assets, licenses, script source maps
 - [x] Application output: critical CSS and inlined fonts in `index.html`, CSP nonce, auto-CSP, service worker,
       one output per locale, dart2wasm
-- [ ] Prerendering (SSG) in the application output, and other smaller APIs
+- [x] Prerendering (SSG) in the application output: `server`, `prerender`, `appShell`, `outputMode: "static"`, the
+      server routes of `@angular/ssr` (`ServerRoute`, `RenderMode`, `getPrerenderParams`, `withAppShell`)
+- [ ] The server output (`outputMode: "server"`, the server engine of `@angular/ssr`), and other smaller APIs
 
 ## Development
 

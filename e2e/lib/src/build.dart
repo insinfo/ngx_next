@@ -6,8 +6,11 @@ enum Compiler { dart2js, dart2wasm }
 /// Prod: `-Dngx.prod=true`, optimized. Dev: development mode (dev-mode
 /// checks such as `checkNoChanges` and assertions), unoptimized. SSR: the
 /// page is rendered by the app's server (`bin/server.dart`) and hydrated by
-/// a prod client.
-enum Mode { prod, dev, ssr }
+/// a prod client. SSG: the pages are prerendered by `ngx build`
+/// (`lib/main.server.dart`, `outputMode: "static"`) and hydrated, the others
+/// rendered by the client (`index.csr.html`); only for the apps with
+/// [AppSpec.ssg].
+enum Mode { prod, dev, ssr, ssg }
 
 class Variant {
   const Variant(this.compiler, this.mode);
@@ -23,6 +26,7 @@ class Variant {
     Variant(Compiler.dart2wasm, Mode.dev),
     Variant(Compiler.dart2js, Mode.ssr),
     Variant(Compiler.dart2wasm, Mode.ssr),
+    Variant(Compiler.dart2js, Mode.ssg),
   ];
 
   /// The variant goldens are taken from; the others must match it.
@@ -112,6 +116,11 @@ Future<CompileResult> compileApp(Directory app, Variant variant, Directory out,
     {List<String> defines = const [], required Directory repo, List<String> ngxBuildArgs = const []}) async {
   if (variant.mode == Mode.prod) {
     return buildApplication(repo, app, variant.compiler, out, defines: defines, ngxBuildArgs: ngxBuildArgs);
+  }
+  if (variant.mode == Mode.ssg) {
+    return buildApplication(repo, app, variant.compiler, out,
+        defines: [...defines, 'e2e.hydrate=true'],
+        ngxBuildArgs: [...ngxBuildArgs, '--server', 'lib/main.server.dart', '--output-mode', 'static']);
   }
   if (out.existsSync()) out.deleteSync(recursive: true);
   out.createSync(recursive: true);

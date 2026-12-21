@@ -53,6 +53,20 @@ class AppServer {
     await _server.close(force: true);
   }
 
+  /// The page of [path], as a static host configured as the Angular
+  /// documentation says: the prerendered page of the route
+  /// (`<route>/index.html`), else the client page (`index.csr.html` when
+  /// the routes are prerendered, else `index.html`).
+  File _page(String path) {
+    final decoded = Uri.decodeComponent(path);
+    if (!decoded.contains('..')) {
+      final prerendered = File('${dir.path}${decoded.endsWith('/') ? decoded : '$decoded/'}index.html');
+      if (prerendered.existsSync()) return prerendered;
+    }
+    final csr = File('${dir.path}/index.csr.html');
+    return csr.existsSync() ? csr : File('${dir.path}/index.html');
+  }
+
   Future<void> _handle(HttpRequest request) async {
     final path = request.uri.path;
     // dart:io's HttpClient (the SSR server) identifies itself as `Dart/...`.
@@ -75,7 +89,7 @@ class AppServer {
         await _proxySsr(request);
         return;
       }
-      final file = File('${dir.path}${isPage ? '/index.html' : Uri.decodeComponent(path)}');
+      final file = isPage ? _page(path) : File('${dir.path}${Uri.decodeComponent(path)}');
       if (path == '/favicon.ico' && !file.existsSync()) {
         response.statusCode = HttpStatus.noContent;
         await response.close();

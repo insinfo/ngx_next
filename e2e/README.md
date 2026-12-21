@@ -65,6 +65,7 @@ and the other variants are compared with them.
 | `dart2js-dev` | `dart compile js -O1 --enable-asserts`, which keeps dev-mode checks such as checkNoChanges (NG0100). |
 | `dart2wasm-prod` | The same with `--compiler dart2wasm` (`-O2 -Dngx.prod=true`, the module fetched with its integrity). |
 | `dart2wasm-dev` | `dart compile wasm -O0 --enable-asserts` |
+| `dart2js-ssg` | The router app only (`AppSpec.ssg`): `ngx build --server lib/main.server.dart --output-mode static`, whose server routes prerender `/login` and `/admin` (a redirect page) and leave the pages of the API to the client (`index.csr.html`). The harness serves `<route>/index.html`, else `index.csr.html`, as a static host; the flows that start on a prerendered page (`prerendered: true`) check its hydration. |
 | `dart2js-ssr`, `dart2wasm-ssr` | `bin/server.dart` of the app, as a kernel snapshot, renders every page request with `renderApplication`. The prod client hydrates the page (`provideClientHydration(withEventReplay())`). |
 
 The harness runs `ngx build` on each app first. The generated `*.ngx.dart`

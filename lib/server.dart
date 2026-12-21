@@ -9,3 +9,15 @@ export 'src/platform/server/render.dart' hide serverPlatformInjectorProviders, s
 export 'src/platform/server/server_dom_adapter.dart';
 export 'src/platform/server/server_renderer.dart';
 export 'src/platform/hydration.dart';
+export 'src/ssr/ng_routes.dart' show IS_DISCOVERING_ROUTES;
+export 'src/ssr/route_config.dart'
+    show
+        PrerenderFallback,
+        RenderMode,
+        SERVER_ROUTES_CONFIG,
+        ServerRenderingFeature,
+        ServerRoute,
+        ServerRoutesConfig,
+        withAppShell,
+        withRoutes;
+export 'src/ssr/server_application.dart';

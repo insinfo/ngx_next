@@ -20,6 +20,7 @@ import '../../core/transfer_state.dart';
 import '../../core/view/view.dart';
 import '../../common/location/injectables.dart' show ensureLocationInjectables;
 import '../../seo/meta.dart';
+import '../../ssr/route_config.dart' show ServerRenderingFeature, serverRenderingFeatureProviders;
 import 'dom.dart';
 import 'html_document.dart';
 import 'platform_state.dart';
@@ -128,14 +129,19 @@ Future<ApplicationRef> bootstrapServerApplication(
   );
 }
 
-/// Options of the server rendering of an application. Server rendering needs
-/// no providers: [renderApplication] and [bootstrapServerApplication] add
-/// them.
+/// Options of the server rendering of an application (the
+/// `provideServerRendering` of @angular/platform-server and of @angular/ssr).
+/// Server rendering needs no providers: [renderApplication] and
+/// [bootstrapServerApplication] add them.
 ///
 /// [maxResponseBodySize] is the largest body, in bytes, that `HttpClient`
-/// accepts on the server (default: 1 MiB).
-List<Object> provideServerRendering({int? maxResponseBodySize}) =>
-    [if (maxResponseBodySize != null) ValueProvider(HTTP_FETCH_MAX_RESPONSE_SIZE, maxResponseBodySize)];
+/// accepts on the server (default: 1 MiB). [features] are the server routes
+/// (`withRoutes`) and the application shell (`withAppShell`), for the
+/// prerendering of `ngx build`.
+List<Object> provideServerRendering({int? maxResponseBodySize, List<ServerRenderingFeature> features = const []}) => [
+      if (maxResponseBodySize != null) ValueProvider(HTTP_FETCH_MAX_RESPONSE_SIZE, maxResponseBodySize),
+      ...serverRenderingFeatureProviders(features),
+    ];
 
 /// The providers of the platform injector of a server application rendering
 /// into [doc]: every render has its own platform.

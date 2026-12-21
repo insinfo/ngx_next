@@ -114,6 +114,12 @@ ngx.json or on the command line, see README):
   --[no-]localize                The application of every locale of "i18n" in
                                  <output>/browser/<subPath>/ (as "localize" in ngx.json).
   -D<name>=<value>               A constant of String.fromEnvironment for the compiler.
+  --server <file.dart>           The library of the server application (its top-level
+                                 `serverApplication`), for the prerendering.
+  --[no-]prerender               Prerender the routes of the application (SSG).
+  --[no-]app-shell               Prerender the route `shell` as the page of the others.
+  --output-mode <static>         The static output: the routes of the server routes
+                                 (`withRoutes`) prerendered, redirects as pages.
   --dart-sdk <dir>               The Dart SDK to compile with (default: the running one).
 ''';
 
@@ -421,6 +427,9 @@ Future<int> _buildApplication(ApplicationOptions application, List<String> args,
     stderr.writeln(e.message);
     return 2;
   }
+  for (final w in application.warnings) {
+    stdout.writeln('warning: $w');
+  }
   final result = await buildApplication(application,
       sdk: sdk, verbose: verbose, colors: stdout.hasTerminal && stdout.supportsAnsiEscapes);
   for (final w in result.warnings) {
@@ -468,6 +477,10 @@ List<String> _configurations(List<String> args) =>
       index: last('--index'),
       compiler: last('--compiler'),
       defines: defines,
+      server: last('--server'),
+      prerender: _flag(args, 'prerender'),
+      appShell: _flag(args, 'app-shell'),
+      outputMode: last('--output-mode'),
     ),
     error: error,
   );

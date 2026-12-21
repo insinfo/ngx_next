@@ -4,7 +4,7 @@ import 'ui.dart';
 
 /// A scripted user flow. Each flow runs in a fresh browser context.
 class Flow {
-  const Flow(this.name, this.run, {this.modes, this.angular = true});
+  const Flow(this.name, this.run, {this.modes, this.angular = true, this.prerendered = false});
 
   final String name;
   final Future<void> Function(FlowContext ctx) run;
@@ -14,6 +14,10 @@ class Flow {
 
   /// Whether the flow also runs against the Angular reference app.
   final bool angular;
+
+  /// Whether the flow starts on a prerendered page: in the SSG variant, its
+  /// hydration is checked as that of the SSR variant.
+  final bool prerendered;
 }
 
 /// What a flow gets: the [Ui], and what it needs to check the build.
@@ -72,7 +76,11 @@ class AppSpec {
     this.variants,
     this.hydrationAllowedNew = const [],
     this.knownVariantDifferences = const [],
+    this.ssg = false,
   });
+
+  /// Whether the app has the SSG variant (a `lib/main.server.dart`).
+  final bool ssg;
 
   final List<KnownVariantDifference> knownVariantDifferences;
 

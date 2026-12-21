@@ -121,6 +121,11 @@ class ApplicationOptions {
     this.autoCsp = false,
     this.autoCspUnsafeEval = false,
     this.locales = const [],
+    this.server,
+    this.prerender,
+    this.appShell = false,
+    this.outputMode,
+    this.warnings = const [],
   });
 
   /// The package root, absolute.
@@ -191,6 +196,27 @@ class ApplicationOptions {
   /// `<browser>/<subPath>/`; empty when the application is not localized.
   final List<LocaleOutput> locales;
 
+  /// The `server` option: the library of the server application (with its
+  /// top-level `serverApplication`), absolute.
+  final String? server;
+
+  /// `prerender`, normalized; null without it.
+  final PrerenderOptions? prerender;
+
+  /// `appShell`: the route `shell` is prerendered as the page of the others.
+  final bool appShell;
+
+  /// `outputMode`: `static`, or null.
+  final String? outputMode;
+
+  /// The warnings of the normalization (the CLI logs them).
+  final List<String> warnings;
+
+  /// Whether the page is rendered on the server too (the CLI's
+  /// `generateDedicatedSSRContent`): the client page then gets the `ngcm`
+  /// attribute, and the server page the event dispatch contract.
+  bool get generateDedicatedSsrContent => prerender != null || appShell;
+
   /// The browser output directory, absolute.
   String get browserOutput => outputBrowser.isEmpty ? outputBase : p.join(outputBase, outputBrowser);
 
@@ -217,6 +243,23 @@ class ApplicationOptions {
   }
 }
 
+/// The `prerender` option (the CLI's `prerenderOptions`).
+class PrerenderOptions {
+  const PrerenderOptions({this.discoverRoutes = true, this.routesFile, this.format = 'directory'});
+
+  /// Whether the routes of the router configuration are prerendered.
+  final bool discoverRoutes;
+
+  /// The file with the routes to prerender, one per line, absolute.
+  final String? routesFile;
+
+  /// `directory` (`/foo` in `foo/index.html`) or `file` (`foo.html`).
+  final String format;
+}
+
+/// The name of the client page when the routes are prerendered.
+const String indexHtmlCsr = 'index.csr.html';
+
 /// Options of the command line that override those of ngx.json (null: not
 /// given).
 class ApplicationOverrides {
@@ -233,6 +276,10 @@ class ApplicationOverrides {
     this.index,
     this.compiler,
     this.defines = const {},
+    this.server,
+    this.prerender,
+    this.appShell,
+    this.outputMode,
   });
 
   final String? browser;
@@ -247,6 +294,10 @@ class ApplicationOverrides {
   final String? index;
   final String? compiler;
   final Map<String, String> defines;
+  final String? server;
+  final bool? prerender;
+  final bool? appShell;
+  final String? outputMode;
 }
 
 /// Whether the project at [root] is built as an application: [overrides] or
@@ -276,12 +327,71 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
     fail('"$name" must be a boolean.');
   }
 
-  // Options of the CLI that need what is not ported yet.
-  // TODO(application): `server`, `prerender`, `appShell`, `outputMode` and `ssr`
-  // (prerendering and server rendering, stage 3).
-  for (final name in const ['server', 'prerender', 'appShell', 'outputMode', 'ssr']) {
-    final value = options[name];
-    if (value != null && value != false) fail('"$name" is not supported by ngx build yet.');
+  final warnings = <String>[];
+  // TODO(application): `outputMode: "server"` and `ssr` need the server engine of
+  // @angular/ssr (a server bundle, `AngularAppEngine`, its manifests), which is not
+  // ported: the application output only prerenders.
+  final ssr = options['ssr'];
+  if (ssr != null && ssr != false) fail('"ssr" is not supported by ngx build yet (only the static output).');
+  final outputMode = overrides.outputMode ?? string('outputMode');
+  if (outputMode != null && outputMode != 'static') {
+    if (outputMode == 'server') fail('"outputMode": "server" is not supported by ngx build yet (only "static").');
+    fail('"outputMode" must be static or server, got "$outputMode".');
+  }
+  final serverValue = overrides.server ?? options['server'];
+  String? server;
+  switch (serverValue) {
+    case null || false:
+      break;
+    case '':
+      fail('The "server" option cannot be an empty string.');
+    case final String path:
+      if (!path.endsWith('.dart')) fail('"server" must be a Dart file, got "$path".');
+      server = p.normalize(p.join(root, path));
+      if (!File(server).existsSync()) fail('the "server" entry point "$path" does not exist.');
+    default:
+      fail('"server" must be the path of a Dart file or false.');
+  }
+  final prerenderValue = overrides.prerender ?? options['prerender'];
+  var format = 'directory';
+  if (prerenderValue is Map<String, Object?>) {
+    _keys(prerenderValue, const {'routesFile', 'discoverRoutes', 'format'}, 'prerender');
+    final f = prerenderValue['format'];
+    if (f != null) {
+      if (f != 'directory' && f != 'file') fail('"prerender.format" must be directory or file.');
+      format = f as String;
+    }
+  } else if (prerenderValue != null && prerenderValue is! bool) {
+    fail('"prerender" must be a boolean or an object.');
+  }
+  var prerender = prerenderValue;
+  var appShellValue = overrides.appShell ?? options['appShell'];
+  if (appShellValue != null && appShellValue is! bool) fail('"appShell" must be a boolean.');
+  if (outputMode != null) {
+    if (prerender != null && (prerender is bool || !(prerender as Map).containsKey('format'))) {
+      warnings.add('The "prerender" option has no effect when "outputMode" is specified (only "format" is supported).');
+    }
+    prerender = server != null;
+    if (appShellValue != null) {
+      warnings.add('The "appShell" option is not considered when "outputMode" is specified.');
+      appShellValue = null;
+    }
+  }
+  PrerenderOptions? prerenderOptions;
+  if (prerender == true || prerender is Map<String, Object?>) {
+    final object = prerender is Map<String, Object?> ? prerender : const <String, Object?>{};
+    final discover = object['discoverRoutes'] ?? true;
+    if (discover is! bool) fail('"prerender.discoverRoutes" must be a boolean.');
+    final routesFile = object['routesFile'];
+    if (routesFile != null && routesFile is! String) fail('"prerender.routesFile" must be a path.');
+    prerenderOptions = PrerenderOptions(
+        discoverRoutes: discover,
+        routesFile: routesFile == null ? null : p.normalize(p.join(root, routesFile as String)),
+        format: format);
+  }
+  final appShell = appShellValue == true;
+  if ((prerenderOptions != null || appShell) && server == null) {
+    fail('The "server" option is required when enabling "ssr", "prerender" or "appShell".');
   }
   // serviceWorker: false, true (ngsw-config.json at the package root) or a path.
   final serviceWorker = options['serviceWorker'];
@@ -374,16 +484,19 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   IndexHtmlOptions? index;
   final indexValue = overrides.index ?? options['index'];
   final serviceWorkerEnabled = serviceWorker != null && serviceWorker != false;
+  // With prerendering, the client page is `index.csr.html`: hosts serve an
+  // `index.html` as the page of `/`, which the prerendering may write.
+  String outputName(String name) => prerenderOptions != null && name == 'index.html' ? indexHtmlCsr : name;
   switch (indexValue) {
     case false:
       index = null;
     case null:
       index = IndexHtmlOptions(
-          input: p.join(webDir, 'index.html'), output: 'index.html', preloadInitial: !serviceWorkerEnabled);
+          input: p.join(webDir, 'index.html'), output: outputName('index.html'), preloadInitial: !serviceWorkerEnabled);
     case String():
       index = IndexHtmlOptions(
           input: p.normalize(p.join(root, indexValue)),
-          output: p.basename(indexValue),
+          output: outputName(p.basename(indexValue)),
           preloadInitial: !serviceWorkerEnabled);
     case Map<String, Object?>():
       _keys(indexValue, const {'input', 'output', 'preloadInitial'}, 'index');
@@ -397,11 +510,17 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
       if (rel.startsWith('../') || rel == '..' || p.posix.isAbsolute(rel)) {
         fail('"index.output" must be within the output path.');
       }
-      index = IndexHtmlOptions(input: p.normalize(p.join(root, input)), output: rel, preloadInitial: preload);
+      // The CLI writes the file at the root of the output, by its name.
+      index = IndexHtmlOptions(
+          input: p.normalize(p.join(root, input)), output: outputName(p.posix.basename(rel)), preloadInitial: preload);
     default:
       fail('"index" must be a path, an object or false.');
   }
 
+  if (autoCsp && (prerenderOptions != null || appShell)) fail('Cannot set both SSR and auto-CSP at the same time.');
+  if (index == null && (prerenderOptions != null || appShell)) {
+    fail('The "index" option cannot be set to false when enabling "ssr", "prerender" or "appShell".');
+  }
   final assets = options['assets'] == null ? null : _normalizeAssetPatterns(options['assets'], root, webDir, fail);
 
   final compilerName = overrides.compiler ?? string('compiler') ?? 'dart2js';
@@ -465,6 +584,11 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
     defines: overrides.defines,
     lang: lang,
     serviceWorker: serviceWorkerConfig,
+    server: server,
+    prerender: prerenderOptions,
+    appShell: appShell,
+    outputMode: outputMode,
+    warnings: warnings,
     autoCsp: autoCsp,
     autoCspUnsafeEval: unsafeEval,
     locales: locales,

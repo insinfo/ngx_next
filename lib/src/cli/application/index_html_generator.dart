@@ -14,15 +14,16 @@
 // `optimization.fonts.inline`. Client page: the critical CSS with
 // `optimization.styles.inlineCritical`, then the nonce, then the auto-CSP.
 //
-// TODO(application): with prerendering (stage 3), the server-side page
-// (`index.server.html`, with `addEventDispatchContract` and the nonce) and
-// `addNgcmAttribute` on the client page.
+// With prerendering (`generateDedicatedSSRContent`), the client page also
+// gets the `ngcm` attribute, and the page of the server rendering
+// (`index.server.html`) the event dispatch contract and the nonce.
 import 'augment_index_html.dart';
 import 'auto_csp.dart';
 import 'inline_critical_css.dart';
 import 'inline_fonts.dart';
 import 'nonce.dart';
 import 'options.dart';
+import 'ssr_plugins.dart';
 
 /// The maximum number of module preload link elements that should be added
 /// for initial scripts.
@@ -42,9 +43,12 @@ class InitialFile {
 }
 
 class IndexHtmlProcessResult {
-  IndexHtmlProcessResult(this.csrContent, this.warnings, this.errors);
+  IndexHtmlProcessResult(this.csrContent, this.warnings, this.errors, {this.ssrContent});
 
   final String csrContent;
+
+  /// The page of the server rendering; null without prerendering.
+  final String? ssrContent;
   final List<String> warnings;
   final List<String> errors;
 }
@@ -124,6 +128,7 @@ Future<IndexHtmlProcessResult> generateIndexHtml({
     }
     content = addNonce(content);
   }
+  final common = content;
   // CSR plugins.
   if (options.inlineCritical) {
     final critical = inlineCriticalCss(content, stylesheets, deployUrl: options.deployUrl);
@@ -132,10 +137,16 @@ Future<IndexHtmlProcessResult> generateIndexHtml({
     content = critical.content;
   }
   content = addNonce(content);
-  // Auto-CSP (as the last step).
+  // SSR plugins.
+  String? ssrContent;
+  if (options.generateDedicatedSsrContent) {
+    content = addNgcmAttribute(content);
+    ssrContent = addNonce(addEventDispatchContract(common));
+  }
+  // Auto-CSP (as the last step; not with SSR, see the options).
   if (options.autoCsp) {
     content = autoCsp(content,
         unsafeEval: options.autoCspUnsafeEval, wasmUnsafeEval: options.compiler == ApplicationCompiler.dart2wasm);
   }
-  return IndexHtmlProcessResult(content, warnings, errors);
+  return IndexHtmlProcessResult(content, warnings, errors, ssrContent: ssrContent);
 }

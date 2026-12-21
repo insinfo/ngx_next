@@ -143,7 +143,10 @@ class Runner {
     final reference = <String, Snapshot>{};
     final variants = [
       for (final v in Variant.all)
-        if (options.variants.contains(v) && (app.variants == null || app.variants!.contains(v))) v,
+        if (options.variants.contains(v) &&
+            (app.variants == null || app.variants!.contains(v)) &&
+            (v.mode != Mode.ssg || app.ssg))
+          v,
     ];
     // The reference variant runs first, even when not selected, if others
     // or Angular need it.
@@ -180,7 +183,8 @@ class Runner {
         final result = FlowResult(app.name, variant.name, flow.name);
         report.flows.add(result);
         server.api = app.api?.call();
-        final ui = await _newUi(server, framework: 'ngx', hydration: variant.mode == Mode.ssr);
+        final hydrated = variant.mode == Mode.ssr || (variant.mode == Mode.ssg && flow.prerendered);
+        final ui = await _newUi(server, framework: 'ngx', hydration: hydrated);
         try {
           await flow.run(FlowContext(ui, variant: variant, requests: () => List.of(server.requests)));
         } catch (e) {
@@ -188,7 +192,7 @@ class Runner {
           await _failureScreenshot(ui, '${out.path}/${flow.name}');
         }
         await _checkConsole(app, ui, result);
-        if (variant.mode == Mode.ssr) await _checkHydration(app, ui, result);
+        if (hydrated) await _checkHydration(app, ui, result);
         for (final s in ui.snapshots) {
           _checkSnapshot(app, variant, flow, s, result, reference, out);
         }

@@ -57,6 +57,15 @@ class Ui {
 
   /// Waits until the app rendered: rAF + macrotask, until every running
   /// animation finished, then the same again.
+  /// Opens [path], which redirects to [to] (with the router, or with the
+  /// meta refresh of a redirect page of `ngx build`), and settles there.
+  Future<void> gotoAndFollow(String path, String to) async {
+    await page.goto('$origin$path', timeout: const Duration(seconds: 60));
+    await expectPath(to);
+    await page.waitForLoadState();
+    await settle();
+  }
+
   Future<void> settle() async {
     await page.evaluate(settleScript);
     await page.evaluate(animationsDoneScript);

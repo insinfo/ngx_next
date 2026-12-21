@@ -111,7 +111,8 @@ void main() {
     final object = normalize({
       'index': {'input': 'web/app.html', 'output': 'pages/main.html', 'preloadInitial': false}
     }).index!;
-    expect(object.output, 'pages/main.html');
+    // The CLI keeps the name of the file only (`path.basename`).
+    expect(object.output, 'main.html');
     expect(object.preloadInitial, isFalse);
     expect(() => normalize({'index': {'input': 'a.html', 'output': '../x.html'}}), fails('within the output path'));
   });
@@ -155,7 +156,8 @@ void main() {
     expect(() => normalize({'crossOrigin': 'x'}), fails('"crossOrigin" must be none, anonymous or use-credentials'));
     expect(() => normalize({'compiler': 'tsc'}), fails('"compiler" must be dart2js or dart2wasm'));
     expect(() => normalize({'compilerOptions': {'optimizationLevel': 5}}), fails('from 0 to 4'));
-    for (final (name, value) in [('prerender', true), ('ssr', true), ('appShell', true), ('outputMode', 'static')]) {
+    // The server engine of @angular/ssr is not ported.
+    for (final (name, value) in [('ssr', true), ('outputMode', 'server')]) {
       expect(() => normalize({name: value}), fails('not supported'), reason: name);
     }
     expect(() => normalize({'serviceWorker': 1}), fails('"serviceWorker" must be false, true or the path'));
@@ -182,6 +184,57 @@ void main() {
     final localized = normalizeApplicationOptions(root, {'browser': 'web/main.dart'},
         locales: const [LocaleOutput('fr'), LocaleOutput('es', subPath: '')]);
     expect([for (final l in localized.locales) (l.locale, l.subPath)], [('fr', 'fr'), ('es', '')]);
+  });
+
+  test('server, prerender, appShell and outputMode, normalized as in the CLI', () {
+    File(p.join(root, 'lib', 'main.server.dart'))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('');
+    final legacy = normalize({'server': 'lib/main.server.dart', 'prerender': true});
+    expect(legacy.server, p.join(root, 'lib', 'main.server.dart'));
+    expect(legacy.prerender!.discoverRoutes, isTrue);
+    expect(legacy.prerender!.format, 'directory');
+    expect(legacy.index!.output, indexHtmlCsr);
+    expect(legacy.generateDedicatedSsrContent, isTrue);
+    final object = normalize({
+      'server': 'lib/main.server.dart',
+      'prerender': {'routesFile': 'routes.txt', 'discoverRoutes': false},
+    });
+    expect(object.prerender!.routesFile, p.join(root, 'routes.txt'));
+    expect(object.prerender!.discoverRoutes, isFalse);
+    // outputMode: the prerendering of the routes of the server, "format" only.
+    final static = normalize({'server': 'lib/main.server.dart', 'outputMode': 'static', 'prerender': {'format': 'file'}});
+    expect(static.outputMode, 'static');
+    expect(static.prerender!.format, 'file');
+    expect(static.prerender!.discoverRoutes, isTrue);
+    expect(static.warnings, isEmpty);
+    final warned = normalize({'server': 'lib/main.server.dart', 'outputMode': 'static', 'prerender': true, 'appShell': true});
+    expect(warned.warnings, [
+      'The "prerender" option has no effect when "outputMode" is specified (only "format" is supported).',
+      'The "appShell" option is not considered when "outputMode" is specified.',
+    ]);
+    expect(warned.appShell, isFalse);
+    // Without "server", outputMode prerenders nothing.
+    expect(normalize({'outputMode': 'static'}).prerender, isNull);
+    // The app shell alone keeps index.html, as in the CLI.
+    final shell = normalize({'server': 'lib/main.server.dart', 'appShell': true});
+    expect(shell.appShell, isTrue);
+    expect(shell.prerender, isNull);
+    expect(shell.index!.output, 'index.html');
+    // The command line.
+    final cli = normalize({}, const ApplicationOverrides(server: 'lib/main.server.dart', prerender: true));
+    expect(cli.prerender, isNotNull);
+    expect(() => normalize({'prerender': true}), fails('The "server" option is required'));
+    expect(() => normalize({'server': 'lib/main.server.dart', 'prerender': true, 'index': false}),
+        fails('The "index" option cannot be set to false'));
+    expect(() => normalize({'server': 'lib/main.server.dart', 'prerender': true, 'security': {'autoCsp': true}}),
+        fails('Cannot set both SSR and auto-CSP at the same time.'));
+    expect(() => normalize({'outputMode': 'server'}), fails('"outputMode": "server" is not supported'));
+    expect(() => normalize({'ssr': true}), fails('"ssr" is not supported'));
+    expect(() => normalize({'server': ''}), fails('cannot be an empty string'));
+    expect(() => normalize({'server': 'lib/missing.dart', 'prerender': true}), fails('does not exist'));
+    expect(() => normalize({'server': 'lib/main.server.dart', 'prerender': {'format': 'x'}}),
+        fails('"prerender.format" must be directory or file'));
   });
 
   test('isApplication and the built-in configurations', () {

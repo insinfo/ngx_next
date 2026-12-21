@@ -41,6 +41,7 @@ ApiHandler heroesApi() {
 final router = AppSpec(
   'router',
   angularRef: true,
+  ssg: true,
   api: heroesApi,
   // Chrome logs the 404 of the missing hero (the app shows the error).
   expectedConsole: [RegExp(r'Failed to load resource: the server responded with a status of 404')],
@@ -121,6 +122,26 @@ final router = AppSpec(
       await ui.click('#nav-home');
       await ui.click('#nav-admin');
       await ui.expectPath('/login');
+    }),
+    // A route opened directly: in the SSG variant, the page prerendered by
+    // `ngx build` (login/index.html), hydrated without re-creating it.
+    Flow('direct-login', prerendered: true, angular: false, (c) async {
+      final ui = c.ui;
+      await ui.goto('/login');
+      await ui.expectTitle('Login');
+      await ui.expectText('.muted', 'You need to log in to see /.');
+      await ui.snap('login');
+      await ui.click('#login');
+      await ui.expectPath('/');
+      await ui.expectCount('a.hero-link', 4);
+    }),
+    // A route whose guard redirects: in the SSG variant, the redirect page
+    // of `ngx build` (admin/index.html, a meta refresh to /login).
+    Flow('direct-admin', angular: false, (c) async {
+      final ui = c.ui;
+      await ui.gotoAndFollow('/admin', '/login');
+      await ui.expectText('.muted', 'You need to log in to see /admin.');
+      await ui.expectTitle('Login');
     }),
     Flow('http', (c) async {
       final ui = c.ui;

@@ -141,6 +141,15 @@ class _BootstrapDone {
 
 _BootstrapDone _createBootstrapDone() => _BootstrapDone();
 
+/// Ends the bootstrap phase of the blocking initial navigation of the
+/// application of [injector], whose root component is not bootstrapped: the
+/// extraction of the routes of @angular/ssr does it with
+/// `navigationTransitions.afterPreactivation()?.next?.()`.
+void releaseBlockingInitialNavigation(Injector injector) {
+  final done = injector.get<_BootstrapDone?>(_BOOTSTRAP_DONE, optional: true);
+  if (done != null && !done.closed) done.complete();
+}
+
 /// A subject used to indicate that the bootstrapping phase is done. When
 /// initial navigation is `enabledBlocking`, the first navigation waits until
 /// bootstrapping is finished before continuing to the activation phase.

@@ -67,6 +67,10 @@ export 'src/router/router_library.dart'
         EmptyError,
         ErrorBoundaryHandler,
         HistoryStateManager,
+        // Internal (Angular's ɵloadChildren and the release of the blocking
+        // initial navigation): for the route extraction of server rendering.
+        loadRouteChildren,
+        releaseBlockingInitialNavigation,
         NavigationCancelingError,
         NavigationDeferredHandle,
         NavigationStateManager,

@@ -276,6 +276,11 @@ class RouterConfigLoader {
   }
 }
 
+/// Loads the children of [route] in [parentInjector] (Angular's
+/// `ɵloadChildren`), for the extraction of the routes of @angular/ssr.
+Future<LoadedRouterConfig> loadRouteChildren(Route route, Injector parentInjector) =>
+    _loadChildren(route, parentInjector, null);
+
 Future<LoadedRouterConfig> _loadChildren(
     Route route, Injector parentInjector, void Function(Route r)? onLoadEndListener) async {
   final rawRoutes = await runInInjectionContext(parentInjector, () => route.loadChildren!());

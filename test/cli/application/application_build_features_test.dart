@@ -110,6 +110,73 @@ void main() {
     expect(cached, hasLength(1));
   });
 
+  test('prerender: the routes of the router, index.csr.html, prerendered-routes.json', () async {
+    write('lib/app.dart', '''
+import 'package:ngx_next/router.dart';
+import 'package:ngx_next/src/core/view/view.dart';
+
+class Page {}
+
+final class _PageView extends ComponentView<Page> {
+  _PageView(super.ref);
+
+  @override
+  void createView() {
+    renderer.appendChild(hostElement, renderer.createText('page'));
+  }
+}
+
+const pageNgDef = ComponentDef<Page>(type: Page, selector: 'app-root', factory: Page.new, template: _PageView.new);
+
+final routes = [
+  Route(path: '', component: pageNgDef),
+  Route(path: 'about', component: pageNgDef),
+  Route(path: 'old', redirectTo: 'about'),
+  Route(path: 'user/:id', component: pageNgDef),
+];
+''');
+    write('lib/main.server.dart', '''
+import 'package:ngx_next/router.dart';
+import 'package:ngx_next/server.dart';
+
+import 'app.dart';
+
+final serverApplication = ServerApplication(pageNgDef, providers: [provideRouter(routes)]);
+''');
+    write('lib/bad.server.dart', '// No serverApplication.\n');
+    write('web/styles.css', 'app-root { color: red }\np { color: blue }\n');
+    write('web/index.html', '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <base href="/">\n  <title>My app</title>\n'
+        '  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <app-root></app-root>\n</body>\n</html>\n');
+    write('ngx.json', jsonEncode({'browser': 'web/main.dart', 'server': 'lib/main.server.dart', 'prerender': true}));
+    final r = await ngx([]);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(r.stdout, contains('Prerendered 2 static routes.'));
+    final browser = 'dist/my_app/browser';
+    // The client page, for the routes that are not prerendered.
+    expect(read('$browser/index.csr.html'), contains('<body ngcm="">'));
+    // `/` and `/about`, rendered by the server application, with their critical CSS.
+    for (final page in ['$browser/index.html', '$browser/about/index.html']) {
+      final html = read(page);
+      expect(html, contains('<app-root ng-server-context="ssr">page</app-root>'), reason: page);
+      expect(html, contains('<style>app-root{color:red}</style>'), reason: page);
+      expect(html, matches(RegExp(r'<script src="main-[A-Z2-7]{8}\.js" defer>')), reason: page);
+      // Without event replay, the server removes the contract of index.server.html.
+      expect(html, isNot(contains('ng-event-dispatch-contract')), reason: page);
+    }
+    // Without outputMode, redirects and parameterized routes are not prerendered.
+    expect(File(p.joinAll([root, ...browser.split('/'), 'old', 'index.html'])).existsSync(), isFalse);
+    expect(Directory(p.joinAll([root, ...browser.split('/'), 'user'])).existsSync(), isFalse);
+    expect(jsonDecode(read('dist/my_app/prerendered-routes.json')), {
+      'routes': {'/': {}, '/about': {}}
+    });
+
+    // A server library without `serverApplication`.
+    write('ngx.json', jsonEncode({'browser': 'web/main.dart', 'server': 'lib/bad.server.dart', 'prerender': true}));
+    final bad = await ngx([]);
+    expect(bad.exitCode, 1);
+    expect(bad.stderr, contains('must have a top-level `serverApplication`'));
+  });
+
   test('dart2wasm', () async {
     write('ngx.json', jsonEncode({'browser': 'web/main.dart', 'compiler': 'dart2wasm'}));
     final r = await ngx(['--subresource-integrity']);

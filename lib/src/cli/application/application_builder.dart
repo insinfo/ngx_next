@@ -29,6 +29,7 @@ import '../media.dart' show mediaManifest;
 import '../serve/diagnostics.dart';
 import '../serve/processes.dart';
 import '../serve/web_compiler.dart';
+import '../../ssr/prerender_protocol.dart';
 import '../template_maps.dart';
 import 'assets.dart';
 import 'augment_index_html.dart' show languageDirectionFromLocales, sriIntegrity;
@@ -38,7 +39,9 @@ import 'html_rewriting_stream.dart';
 import 'index_html_generator.dart';
 import 'inline_fonts.dart';
 import 'licenses.dart';
+import 'inline_critical_css.dart';
 import 'options.dart';
+import 'prerender_step.dart';
 import 'service_worker.dart';
 import 'stats_table.dart';
 
@@ -181,6 +184,7 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
               minify: options.minifyStyles, cacheDirectory: p.join(root, '.dart_tool', 'ngx', 'cache')))
       : null;
   List<OutputFile>? workerScripts;
+  final prerenderedRoutes = <String, Map<String, Object?>>{};
   for (final build in builds) {
     final bundle = build.bundle!;
     final files = build.files..addAll([...bundle.files, ...shared]);
@@ -227,6 +231,35 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
       warnings.addAll(result.warnings);
       errors.addAll(result.errors);
       files.add(OutputFile.text(options.index!.output, result.csrContent));
+
+      // Prerendering (SSG) and the application shell.
+      if (options.prerender != null || options.appShell) {
+        final prerendered = await _prerender(options, build, result.ssrContent!,
+            sdk: sdk, packages: packages, mapper: mapper, verbose: verbose, log: log, errors: errors, warnings: warnings);
+        if (prerendered != null) {
+          final stylesheets = {for (final f in files) if (f.path.endsWith('.css')) f.path: f.text};
+          final indexOutput = options.index!.output;
+          final indexHasBeenPrerendered = prerendered.output.containsKey(indexOutput);
+          for (final MapEntry(key: path, value: page) in prerendered.output.entries) {
+            var content = page.content;
+            if (options.inlineCritical) {
+              final critical = inlineCriticalCss(content, stylesheets, deployUrl: options.deployUrl);
+              warnings.addAll(critical.warnings);
+              content = critical.content;
+            }
+            // The application shell replaces the client page `index.html`,
+            // unless the route `/` was prerendered there.
+            var filePath = path;
+            if (page.appShellRoute && !indexHasBeenPrerendered) {
+              filePath = indexOutput == indexHtmlCsr ? 'index.html' : indexOutput;
+            }
+            files
+              ..removeWhere((f) => f.path == filePath)
+              ..add(OutputFile.text(filePath, content));
+          }
+          prerenderedRoutes.addAll(prerendered.prerenderedRoutes);
+        }
+      }
     }
     if (options.serviceWorker case final config?) {
       try {
@@ -280,6 +313,13 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
       written.add('$browserPrefix$prefix${asset.destination}');
     }
   }
+  if (options.server != null && (options.prerender != null || options.appShell)) {
+    // `prerendered-routes.json`, at the root of the output.
+    File(p.join(options.outputBase, 'prerendered-routes.json'))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(const JsonEncoder.withIndent('  ').convert({'routes': prerenderedRoutes}));
+    written.add('prerendered-routes.json');
+  }
   if (options.extractLicenses) {
     final inputs = {for (final build in builds) ...build.bundle!.inputs}.toList();
     final text = extractLicenses(inputs, root: root, sdkRoot: sdk.root, packages: packages);
@@ -291,7 +331,56 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
   final table = generateBuildStatsTable(stats,
       colors: colors, showTotalSize: true, showEstimatedTransferSize: estimate, verbose: verbose);
   if (table.isNotEmpty) log('$table\n');
+  if (options.server != null && (options.prerender != null || options.appShell)) {
+    final n = prerenderedRoutes.length;
+    log(colors ? '\x1B[35mPrerendered $n static route${n == 1 ? '.' : 's.'}\x1B[0m' : 'Prerendered $n static route${n == 1 ? '.' : 's.'}');
+  }
   return done(written);
+}
+
+/// Prerenders the routes of [build] into the server page [document].
+Future<PrerenderResult?> _prerender(ApplicationOptions options, _LocaleBuild build, String document,
+    {required DartSdk sdk,
+    required PackageConfig packages,
+    required TemplateDiagnosticMapper mapper,
+    required bool verbose,
+    required void Function(String) log,
+    required List<String> errors,
+    required List<String> warnings}) async {
+  final prerender = options.prerender;
+  var routes = const <String>[];
+  if (prerender?.routesFile case final file?) {
+    try {
+      routes = File(file).readAsStringSync().split(RegExp(r'\r?\n'));
+    } on FileSystemException catch (e) {
+      errors.add('Failed to read the routes file "$file": ${e.message}.');
+      return null;
+    }
+  }
+  final request = PrerenderRequest(
+    document: document,
+    baseHref: build.baseHref ?? '/',
+    // The CLI's `appShellOptions.route`.
+    appShellRoute: options.appShell ? 'shell' : null,
+    routes: routes,
+    discoverRoutes: prerender?.discoverRoutes ?? false,
+    outputMode: options.outputMode,
+    format: prerender?.format ?? 'directory',
+  );
+  final result = await runPrerenderProgram(options, request,
+      locale: build.locale,
+      defines: build.defines,
+      sdk: sdk,
+      packages: packages,
+      mapper: mapper,
+      verbose: verbose,
+      log: log,
+      errors: errors,
+      warnings: warnings);
+  if (result == null) return null;
+  errors.addAll(result.errors);
+  warnings.addAll(result.warnings);
+  return result;
 }
 
 bool _isWorkerScript(String path) =>
