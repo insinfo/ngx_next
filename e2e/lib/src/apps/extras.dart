@@ -11,6 +11,7 @@ Future<void> _rawClick(Ui ui, String selector) => ui.page.locator(selector).clic
 /// `@boundary` error block.
 final extras = AppSpec(
   'extras',
+  serverI18n: true,
   ngxBuildArgs: const ['--translation', 'fr=i18n/messages.fr.json'],
   defines: const ['ngx.locale=fr'],
   flows: [
@@ -77,6 +78,28 @@ final extras = AppSpec(
       await ui.expectText('#anim-done', 'transitions done: 3');
       final closed = await ui.eval("() => getComputedStyle(document.querySelector('#panel')).height");
       if (closed != '20px') throw FlowFailure('expected the closed panel to be 20px high, got $closed');
+    }),
+    // The server output of the application localized in the source locale
+    // and in French: one executable, each locale rendered in its own isolate
+    // (its translations, its locale data), `/` redirected by Accept-Language
+    // (the browser's is en-US), the pages hydrated.
+    Flow('server-i18n', modes: {Mode.serverI18n}, angular: false, (c) async {
+      final ui = c.ui;
+      await ui.goto('/fr/');
+      await ui.expectText('#i18n h2', 'Internationalisation');
+      await ui.expectText('#greeting', 'Bonjour Marie, bon retour !');
+      await ui.expectText('#cart', 'Votre panier est vide');
+      await ui.expectText('#fr-date', 'vendredi 15 mars 2024 · 15/03/2024 13:45');
+      if (await ui.eval('() => document.documentElement.lang') != 'fr') throw FlowFailure('expected <html lang="fr">');
+      // The client of the locale runs on the server-rendered page.
+      await ui.click('#add-cart');
+      await ui.expectText('#cart', 'Un article dans votre panier');
+      await ui.goto('/');
+      if (!RegExp(r'^/en-US/?$').hasMatch(ui.path)) throw FlowFailure('expected the redirect to /en-US/, at ${ui.path}');
+      await ui.expectText('#i18n h2', 'Internationalization');
+      await ui.expectText('#greeting', 'Hello Marie, welcome back!');
+      await ui.expectText('#cart', 'Your cart is empty');
+      if (await ui.eval('() => document.documentElement.lang') != 'en-US') throw FlowFailure('expected <html lang="en-US">');
     }),
     Flow('blocks', (c) async {
       final ui = c.ui;

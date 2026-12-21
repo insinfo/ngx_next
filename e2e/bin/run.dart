@@ -1,7 +1,7 @@
 // Browser end-to-end and visual verification of ngx_next (see README.md).
 //
 //   dart run e2e/bin/run.dart [--app <name>[,<name>...]] [--compiler dart2js|dart2wasm]
-//       [--mode prod|dev|ssr|ssg|server] [--flow <substring>] [--update-goldens] [--angular]
+//       [--mode prod|dev|ssr|ssg|server|serverI18n] [--flow <substring>] [--update-goldens] [--angular]
 //       [--chrome <path>] [--headful] [--work-dir <dir>] [--tolerance <ratio>]
 //
 // From the repository root (or `dart run bin/run.dart` from e2e/; paths are
@@ -17,7 +17,7 @@ Usage: dart run e2e/bin/run.dart [options]   (or bin/run.dart from e2e/)
 
   --app <names>        Apps to run, comma separated (default: all: ${appNames})
   --compiler <names>   dart2js, dart2wasm (default: both)
-  --mode <names>       prod, dev, ssr, ssg, server (default: all)
+  --mode <names>       prod, dev, ssr, ssg, server, serverI18n (default: all)
   --flow <substring>   Only the flows whose name contains it
   --update-goldens     Rewrite the goldens from the dart2js prod run
   --angular            Also build the Angular reference apps and compare (needs node and npm)

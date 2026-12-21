@@ -149,7 +149,11 @@ Future<Map<String, PrerenderedPage>> _renderPages(ServerApplication application,
               BEFORE_APP_SERIALIZED,
               () => () {
                     final location = inject<PlatformLocation>(PlatformLocation);
-                    if (location is ServerPlatformLocation && location.url != location.requestedUrl) {
+                    // As the server application compares them, without the
+                    // trailing slash of the path (`/fr` is `/fr/`, the page
+                    // of a base href).
+                    if (location is ServerPlatformLocation &&
+                        _withoutTrailingSlash(location.url) != _withoutTrailingSlash(location.requestedUrl)) {
                       redirect = location.url;
                     }
                   },
@@ -163,6 +167,14 @@ Future<Map<String, PrerenderedPage>> _renderPages(ServerApplication application,
     }
   }
   return output;
+}
+
+/// [url] (path, query and fragment) without the trailing slash of its path.
+String _withoutTrailingSlash(String url) {
+  final end = url.indexOf(RegExp('[?#]'));
+  final path = end < 0 ? url : url.substring(0, end);
+  final rest = end < 0 ? '' : url.substring(end);
+  return '${path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path}$rest';
 }
 
 /// [route] without the path of the base href.

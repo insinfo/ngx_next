@@ -14,8 +14,12 @@ enum Compiler { dart2js, dart2wasm }
 /// executable of the app's server (`ssr.entry`, with Angular's engine)
 /// serves everything, the routes rendered on request or prerendered, and the
 /// harness proxies every request (but the API) to it; only for the apps with
-/// [AppSpec.server].
-enum Mode { prod, dev, ssr, ssg, server }
+/// [AppSpec.server]. ServerI18n: the server output of a localized application
+/// (`ngx build -c production,server-i18n`: `localize` with the source locale
+/// and French), one executable rendering each locale in its own isolate,
+/// behind the same proxy; only the flows that name it run (its pages are in
+/// `/<locale>/`); only for the apps with [AppSpec.serverI18n].
+enum Mode { prod, dev, ssr, ssg, server, serverI18n }
 
 class Variant {
   const Variant(this.compiler, this.mode);
@@ -33,6 +37,7 @@ class Variant {
     Variant(Compiler.dart2wasm, Mode.ssr),
     Variant(Compiler.dart2js, Mode.ssg),
     Variant(Compiler.dart2js, Mode.server),
+    Variant(Compiler.dart2js, Mode.serverI18n),
   ];
 
   /// The variant goldens are taken from; the others must match it.
@@ -128,6 +133,16 @@ Future<CompileResult> compileApp(Directory app, Variant variant, Directory out,
         defines: [...defines, 'e2e.hydrate=true'],
         ngxBuildArgs: [...ngxBuildArgs, '--server', 'lib/main.server.dart', '--output-mode', 'static']);
   }
+  if (variant.mode == Mode.serverI18n) {
+    // The locales and their translations are those of the configuration:
+    // not the locale (`-Dngx.locale`) nor the translations of the other
+    // variants, whose generated code is generated again after the build.
+    final built = await buildApplication(repo, app, variant.compiler, out,
+        defines: [for (final d in defines) if (!d.startsWith('ngx.locale=')) d, 'e2e.hydrate=true', 'e2e.localize=true'],
+        configurations: ['server-i18n']);
+    await ngxBuild(repo, app, extraArgs: ngxBuildArgs);
+    return built;
+  }
   if (variant.mode == Mode.server) {
     return buildApplication(repo, app, variant.compiler, out,
         defines: [...defines, 'e2e.hydrate=true', 'e2e.server=true'],
@@ -216,7 +231,13 @@ Future<CompileResult> buildApplication(Directory repo, Directory app, Compiler c
   await ngxBuild(repo, app, extraArgs: ngxBuildArgs);
   final browser = Directory('${out.path}/browser');
   var bytes = 0;
-  for (final f in browser.listSync().whereType<File>()) {
+  // The code of the application (of its first locale, when it is localized:
+  // `<browser>/<locale>/`).
+  var code = browser;
+  if (!browser.listSync().any((e) => e is File && e.path.endsWith('.html'))) {
+    code = browser.listSync().whereType<Directory>().firstOrNull ?? browser;
+  }
+  for (final f in code.listSync().whereType<File>()) {
     if (RegExp(r'\.(js|mjs|wasm)$').hasMatch(f.path)) bytes += f.lengthSync();
   }
   return CompileResult(browser, elapsed, bytes);

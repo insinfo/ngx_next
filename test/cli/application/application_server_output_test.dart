@@ -264,6 +264,172 @@ Future<void> main() async {
     expect(logged, contains('uncaughtException Bad state: thrown in a timer'));
   });
 
+  /// The application of the localized tests: a page with a translated
+  /// message and a date, rendered on the server (`/ssr`) or prerendered.
+  void writeLocalizedApp() {
+    write('lib/app.dart', '''
+import 'package:ngx_next/common.dart';
+import 'package:ngx_next/core.dart';
+import 'package:ngx_next/router.dart';
+
+@Component(selector: 'app-root', template: '<router-outlet />', imports: [RouterOutlet])
+class App {}
+
+@Component(
+  selector: 'app-page',
+  imports: [DatePipe],
+  template: '<h1 i18n="@@hello">Hello</h1><p>{{ day | date: "EEEE" }}</p>',
+)
+class Page {
+  final DateTime day = DateTime.utc(2026, 12, 23, 12);
+}
+''');
+    write('lib/main.server.dart', '''
+import 'package:ngx_next/router.dart';
+import 'package:ngx_next/server.dart';
+
+import 'app.ngx.dart';
+
+final routes = [
+  Route(path: '', component: PageNgDef),
+  Route(path: 'ssr', component: PageNgDef),
+];
+
+final serverApplication = ServerApplication(AppNgDef, providers: [
+  provideRouter(routes),
+  provideServerRendering(features: [withRoutes(serverRoutes)]),
+]);
+
+final serverRoutes = [
+  ServerRoute(path: 'ssr', renderMode: RenderMode.server),
+  ServerRoute(path: '**', renderMode: RenderMode.prerender),
+];
+''');
+    write('fr.json', jsonEncode({'locale': 'fr', 'translations': {'hello': 'Bonjour'}}));
+    write('de.json', jsonEncode({'locale': 'de', 'translations': {'hello': 'Hallo'}}));
+  }
+
+  test('the server output of a localized application: one executable, an isolate per locale', () async {
+    writeLocalizedApp();
+    write('ngx.json', jsonEncode({
+      'browser': 'web/main.dart',
+      'server': 'lib/main.server.dart',
+      'outputMode': 'server',
+      'ssr': {'entry': 'bin/server.dart'},
+      'security': {'allowedHosts': ['127.0.0.1']},
+      'i18n': {
+        'sourceLocale': 'en-US',
+        'locales': {
+          'fr': 'fr.json',
+          'de': {'translation': 'de.json', 'subPath': 'deutsch'},
+        },
+      },
+      'localize': ['fr', 'de'],
+    }));
+    final r = await ngx([]);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(r.stdout, contains('Prerendered 2 static routes.'));
+    const serverDir = 'dist/my_app/server';
+    final exe = Platform.isWindows ? 'server.exe' : 'server';
+    expect(exists('$serverDir/$exe'), isTrue);
+    // The page of the server and the prerendered pages of each locale.
+    for (final (dir, text, day) in [('fr', 'Bonjour', 'mercredi'), ('deutsch', 'Hallo', 'Mittwoch')]) {
+      expect(read('$serverDir/$dir/index.server.html'), contains('<base href="/$dir/">'));
+      final page = read('dist/my_app/browser/$dir/index.html');
+      expect(page, contains('ng-server-context="ssg"'));
+      expect(page, contains(text));
+      expect(page, contains(day));
+    }
+    expect(exists('$serverDir/index.server.html'), isFalse);
+
+    final process = await Process.start(p.joinAll([root, ...serverDir.split('/'), exe]), [],
+        environment: {'PORT': '0'}, workingDirectory: temp.path);
+    addTearDown(process.kill);
+    final stderrText = StringBuffer();
+    // The executable writes UTF-8, whatever the code page of the console.
+    process.stderr.transform(utf8.decoder).listen(stderrText.write);
+    final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
+    final listening = await lines.firstWhere((l) => l.contains('listening on')).timeout(const Duration(seconds: 30),
+        onTimeout: () => fail('The server did not start: $stderrText'));
+    final port = int.parse(RegExp(r':(\d+)$').firstMatch(listening)![1]!);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    Future<(HttpClientResponse, String)> get(String path, {Map<String, String> headers = const {}}) async {
+      final request = await client.get('127.0.0.1', port, path);
+      request.followRedirects = false;
+      headers.forEach(request.headers.set);
+      final response = await request.close();
+      return (response, await response.transform(utf8.decoder).join());
+    }
+
+    // The server routes, rendered by the application of each locale (its
+    // translations, its locale data, its base href), each in its isolate.
+    for (final (dir, lang, text, day) in [
+      ('fr', 'fr', 'Bonjour', 'mercredi'),
+      ('deutsch', 'de', 'Hallo', 'Mittwoch'),
+      ('fr', 'fr', 'Bonjour', 'mercredi'),
+    ]) {
+      final (response, html) = await get('/$dir/ssr');
+      expect(response.statusCode, 200, reason: '$dir: $html $stderrText');
+      expect(html, contains('<html lang="$lang"'));
+      expect(html, contains('<base href="/$dir/">'));
+      expect(html, contains('<app-root ng-server-context="ssr">'));
+      expect(html, contains('<h1>$text</h1>'));
+      expect(html, contains('<p>$day</p>'));
+    }
+    // The prerendered pages.
+    final (fr, frHtml) = await get('/fr/');
+    expect(fr.statusCode, 200);
+    expect(frHtml, contains('ng-server-context="ssg"'));
+    expect(frHtml, contains('Bonjour'));
+    // `/`: redirected to the locale of Accept-Language.
+    final (root_, _) = await get('/', headers: {'accept-language': 'de-DE,de;q=0.9,fr;q=0.5'});
+    expect(root_.statusCode, 302);
+    expect(root_.headers.value('location'), '/deutsch');
+    expect(root_.headers.value('vary'), 'X-Forwarded-Prefix, Accept-Language');
+    final (rootFr, _) = await get('/', headers: {'accept-language': 'fr'});
+    expect(rootFr.headers.value('location'), '/fr');
+  });
+
+  test('the server output of an application localized in one locale: no isolate', () async {
+    writeLocalizedApp();
+    write('ngx.json', jsonEncode({
+      'browser': 'web/main.dart',
+      'server': 'lib/main.server.dart',
+      'outputMode': 'server',
+      'ssr': {'entry': 'bin/server.dart'},
+      'security': {'allowedHosts': ['127.0.0.1']},
+      'i18n': {
+        'sourceLocale': 'en-US',
+        'locales': {
+          'de': {'translation': 'de.json', 'subPath': 'deutsch'},
+        },
+      },
+      'localize': ['de'],
+    }));
+    final r = await ngx([]);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    final engineManifest = read('.dart_tool/ngx/server/angular_app_engine_manifest.dart');
+    expect(engineManifest, isNot(contains('spawnLocaleServerApp')));
+    expect(engineManifest, contains("supportedLocales: <String, String>{'de': 'deutsch'}"));
+    const serverDir = 'dist/my_app/server';
+    final exe = Platform.isWindows ? 'server.exe' : 'server';
+    final process = await Process.start(p.joinAll([root, ...serverDir.split('/'), exe]), [],
+        environment: {'PORT': '0'}, workingDirectory: temp.path);
+    addTearDown(process.kill);
+    final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
+    final listening = await lines.firstWhere((l) => l.contains('listening on')).timeout(const Duration(seconds: 30));
+    final port = int.parse(RegExp(r':(\d+)$').firstMatch(listening)![1]!);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final response = await (await client.get('127.0.0.1', port, '/deutsch/ssr')).close();
+    final html = await response.transform(utf8.decoder).join();
+    expect(response.statusCode, 200);
+    expect(html, contains('<html lang="de"'));
+    expect(html, contains('<h1>Hallo</h1>'));
+    expect(html, contains('<p>Mittwoch</p>'));
+  });
+
   test('the options of the server output', () async {
     write('ngx.json', jsonEncode({'browser': 'web/main.dart', 'server': 'lib/main.server.dart', 'outputMode': 'server'}));
     final r = await ngx([]);

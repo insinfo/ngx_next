@@ -94,7 +94,7 @@ class AngularAppEngine {
     return createRedirectResponse(joinUrlParts([prefix, pathname, subPath]), 302, {'Vary': 'Accept-Language'});
   }
 
-  Future<AngularServerApp?> _getAngularServerAppForRequest(Request request) async {
+  Future<ServerAppHandler?> _getAngularServerAppForRequest(Request request) async {
     final entryPoint = _getEntryPointExportsForUrl(request.url);
     if (entryPoint == null) return null;
     final exports = await entryPoint;

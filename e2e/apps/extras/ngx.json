@@ -1,3 +1,15 @@
 {
-  "inlineStyleLanguage": "scss"
+  "inlineStyleLanguage": "scss",
+  "configurations": {
+    "server-i18n": {
+      "server": "lib/main.server.dart",
+      "outputMode": "server",
+      "ssr": {"entry": "bin/app_server.dart"},
+      "i18n": {
+        "sourceLocale": "en-US",
+        "locales": {"fr": "i18n/messages.fr.json"}
+      },
+      "localize": true
+    }
+  }
 }

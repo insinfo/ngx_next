@@ -10,7 +10,6 @@
 // found in the LICENSE file at https://angular.dev/license
 import '../common/util/console.dart';
 import '../core/view/view.dart' show ngDevModeEnabled;
-import 'app.dart' show AngularServerApp;
 import 'fetch.dart';
 import 'server_application.dart';
 
@@ -201,11 +200,20 @@ class AngularAppManifest {
   final Map<String, List<String>>? entryPointToBrowserMapping;
 }
 
+/// What the engine asks of the server application of a locale: the
+/// response to a request (`AngularServerApp`, or the application of a locale
+/// rendered in another isolate).
+abstract interface class ServerAppHandler {
+  /// The response to [request], or null when the application has no route
+  /// for it. [requestContext] is the `REQUEST_CONTEXT` of the render.
+  Future<Response?> handle(Request request, [Object? requestContext]);
+}
+
 /// The server application of a locale.
 class EntryPointExports {
   const EntryPointExports({required this.getOrCreateAngularServerApp, required this.destroyAngularServerApp});
 
-  final AngularServerApp Function({bool allowStaticRouteRender, Hooks? hooks}) getOrCreateAngularServerApp;
+  final ServerAppHandler Function({bool allowStaticRouteRender, Hooks? hooks}) getOrCreateAngularServerApp;
   final void Function() destroyAngularServerApp;
 }
 

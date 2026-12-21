@@ -93,7 +93,7 @@ class AngularServerAppOptions {
 }
 
 /// The server application of a locale (Angular's `AngularServerApp`).
-class AngularServerApp {
+class AngularServerApp implements ServerAppHandler {
   AngularServerApp([AngularServerAppOptions options = const AngularServerAppOptions()])
       : _allowStaticRouteRender = options.allowStaticRouteRender,
         hooks = options.hooks ?? Hooks();
@@ -109,6 +109,7 @@ class AngularServerApp {
   /// The response to [request], or null when the application has no route
   /// for it (the server then answers otherwise, a 404 or its static files).
   /// [requestContext] is the `REQUEST_CONTEXT` of the render.
+  @override
   Future<Response?> handle(Request request, [Object? requestContext]) async {
     final url = request.url;
     if (_wellKnownNonAngularUrls.contains(url.path)) return null;

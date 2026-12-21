@@ -9,7 +9,8 @@ class Flow {
   final String name;
   final Future<void> Function(FlowContext ctx) run;
 
-  /// The modes the flow runs in (null: all).
+  /// The modes the flow runs in (null: all but [Mode.serverI18n], whose pages
+  /// are those of a locale, in `/<locale>/`).
   final Set<Mode>? modes;
 
   /// Whether the flow also runs against the Angular reference app.
@@ -79,7 +80,12 @@ class AppSpec {
     this.knownVariantDifferences = const [],
     this.ssg = false,
     this.server = false,
+    this.serverI18n = false,
   });
+
+  /// Whether the app has the localized server variant (a `server-i18n`
+  /// configuration in its ngx.json).
+  final bool serverI18n;
 
   /// Whether the app has the server variant (a `server` configuration in its
   /// ngx.json: `lib/main.server.dart`, `outputMode: "server"` and the

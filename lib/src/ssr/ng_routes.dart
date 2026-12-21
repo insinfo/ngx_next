@@ -384,10 +384,12 @@ Future<RouterConfigResult> getRoutesFromRouterConfig(ServerApplication applicati
       platformProviders: [ValueProvider(IS_DISCOVERING_ROUTES, true)]);
   try {
     final injector = app.injector;
-    final router = injector.get<Router>(Router);
+    // Angular's router is provided in the root injector: an application
+    // without `provideRouter` has a router without routes. Here it has none.
+    final router = injector.get<Router?>(Router, optional: true);
     // The blocking initial navigation waits for the root component, which
     // is not bootstrapped (Angular's `afterPreactivation()?.next?.()`).
-    releaseBlockingInitialNavigation(injector);
+    if (router != null) releaseBlockingInitialNavigation(injector);
     await app.whenStable();
     final errors = <String>[];
     final rawBaseHref = injector.get<String?>(APP_BASE_HREF, optional: true) ??
@@ -404,7 +406,8 @@ Future<RouterConfigResult> getRoutesFromRouterConfig(ServerApplication applicati
     if (errors.isNotEmpty) return RouterConfigResult(baseHref: baseHref, routes: const [], errors: errors);
 
     final routes = <RouteTreeNodeMetadata>[];
-    if (router.config.isNotEmpty) {
+    final config = router?.config ?? const <Route>[];
+    if (config.isNotEmpty) {
       final options = _Options(
         baseHref: baseHref,
         serverConfigRouteTree: serverConfigRouteTree,
@@ -413,7 +416,7 @@ Future<RouterConfigResult> getRoutesFromRouterConfig(ServerApplication applicati
       );
       final seen = <String>{};
       await for (final result
-          in _traverseRoutesConfig(options, routes: router.config, parentInjector: injector, parentRoute: '')) {
+          in _traverseRoutesConfig(options, routes: config, parentInjector: injector, parentRoute: '')) {
         if (result is _RouteError) {
           errors.add(result.error);
           continue;

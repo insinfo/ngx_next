@@ -146,7 +146,8 @@ class Runner {
         if (options.variants.contains(v) &&
             (app.variants == null || app.variants!.contains(v)) &&
             (v.mode != Mode.ssg || app.ssg) &&
-            (v.mode != Mode.server || app.server))
+            (v.mode != Mode.server || app.server) &&
+            (v.mode != Mode.serverI18n || app.serverI18n))
           v,
     ];
     // The reference variant runs first, even when not selected, if others
@@ -177,7 +178,7 @@ class Runner {
       ssr = await SsrProcess.start(_appDir(app), File('${compiled.dir.path}/index.html'), defines: app.defines);
     }
     ServerExecutable? executable;
-    if (variant.mode == Mode.server) {
+    if (variant.mode == Mode.server || variant.mode == Mode.serverI18n) {
       try {
         executable = await ServerExecutable.start(compiled.dir.parent);
       } catch (e) {
@@ -190,12 +191,16 @@ class Runner {
     try {
       for (final flow in app.flows) {
         if (flow.modes != null && !flow.modes!.contains(variant.mode)) continue;
+        if (flow.modes == null && variant.mode == Mode.serverI18n) continue;
         if (options.flowFilter != null && !flow.name.contains(options.flowFilter!)) continue;
         final result = FlowResult(app.name, variant.name, flow.name);
         report.flows.add(result);
         server.api = app.api?.call();
         final hydrated =
-            variant.mode == Mode.ssr || variant.mode == Mode.server || (variant.mode == Mode.ssg && flow.prerendered);
+            variant.mode == Mode.ssr ||
+            variant.mode == Mode.server ||
+            variant.mode == Mode.serverI18n ||
+            (variant.mode == Mode.ssg && flow.prerendered);
         final ui = await _newUi(server, framework: 'ngx', hydration: hydrated);
         try {
           await flow.run(FlowContext(ui, variant: variant, requests: () => List.of(server.requests)));

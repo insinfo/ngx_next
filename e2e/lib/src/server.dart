@@ -139,6 +139,14 @@ class AppServer {
     await upstream.addStream(request);
     final r = await upstream.close();
     final response = request.response;
+    // The favicon the browser asks for by itself, which the apps do not
+    // have: no content, as in the other modes.
+    if (request.uri.path == '/favicon.ico' && r.statusCode == HttpStatus.notFound) {
+      await r.drain<void>();
+      response.statusCode = HttpStatus.noContent;
+      await response.close();
+      return;
+    }
     response.statusCode = r.statusCode;
     response.reasonPhrase = r.reasonPhrase;
     // Cleared, the headers lose the chunked encoding of dart:io: the body is

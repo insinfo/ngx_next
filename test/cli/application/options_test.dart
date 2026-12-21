@@ -283,17 +283,19 @@ void main() {
     expect(() => normalize({'server': 'lib/main.server.dart', 'outputMode': 'server', 'ssr': {'entry': 'bin/missing.dart'}}),
         fails('does not exist'));
     expect(() => normalize({'security': {'allowedHosts': [1]}}), fails('"security.allowedHosts" must be a list of hosts'));
-    expect(
-        () => normalizeApplicationOptions(
-            root,
-            {
-              'browser': 'web/main.dart',
-              'server': 'lib/main.server.dart',
-              'outputMode': 'server',
-              'ssr': {'entry': 'bin/server.dart'}
-            },
-            locales: const [LocaleOutput('fr')]),
-        fails('"localize" is not supported with the server output yet'));
+    // The server output of a localized application: one server application
+    // per locale.
+    final localizedServer = normalizeApplicationOptions(
+        root,
+        {
+          'browser': 'web/main.dart',
+          'server': 'lib/main.server.dart',
+          'outputMode': 'server',
+          'ssr': {'entry': 'bin/server.dart'}
+        },
+        locales: const [LocaleOutput('fr'), LocaleOutput('de')]);
+    expect(localizedServer.writesServer, isTrue);
+    expect([for (final l in localizedServer.locales) l.locale], ['fr', 'de']);
   });
 
   test('isApplication and the built-in configurations', () {

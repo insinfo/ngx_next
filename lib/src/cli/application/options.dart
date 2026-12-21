@@ -409,17 +409,6 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   if (ssr && ssrEntry == null && outputMode == null && server != null) {
     warnings.add('The "ssr" option without "entry" writes no server: the server is the program of "ssr.entry".');
   }
-  // TODO(application): the server output of a localized application. The CLI
-  // bundles one server application per locale (`<locale>/main.server.mjs`)
-  // and an engine manifest that loads the application of the locale of each
-  // request. A Dart program is compiled with the constants of one locale
-  // (`-Dngx.locale`): the design is one executable per locale
-  // (`server/<locale>/server`) behind a dispatcher (`server/server`, with the
-  // engine manifest of every locale) that forwards each request to the
-  // executable of its locale, or redirects `/` by `Accept-Language`.
-  if (ssr && ssrEntry != null && server != null && outputMode != 'static' && locales.isNotEmpty) {
-    fail('"localize" is not supported with the server output yet (only with the static output).');
-  }
   final prerenderValue = overrides.prerender ?? options['prerender'];
   var format = 'directory';
   if (prerenderValue is Map<String, Object?>) {

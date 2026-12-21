@@ -626,8 +626,22 @@ dist/<project>/
   of `127.0.0.1`), as the CLI starts the server: the requests of the application to the API of the server (relative
   URLs) work during the prerendering, and are made to that server.
 
-Not done yet: the server output of a localized application (`localize`: one executable per locale behind a
-dispatcher, to come), and a portable kernel output (`dart compile kernel`) as an alternative to the executable.
+A localized application (`localize`) has one server application per locale, as in the CLI: the pages of each
+locale (prerendered with its base href, `server/<subPath>/index.server.html`), its route tree, its locale data, and
+an engine manifest with the supported locales by their sub-path. The engine renders a request with the application of
+the locale of its URL (`/fr/...`) and redirects `/` to the locale of `Accept-Language` (with
+`Vary: X-Forwarded-Prefix, Accept-Language`). There is still one executable: the translations of a Dart program are
+constants of its compilation (`-Dngx.locale`), so with several locales the executable is compiled with every
+translation and `-Dngx.i18nLocalePerIsolate=true`, and each locale is rendered in its own isolate of the server,
+started by the first request of the locale (the CLI imports `<subPath>/main.server.mjs` then). The server of
+`ssr.entry`, its static files and the engine stay in the main isolate; a request and its response go between the
+isolates as messages (body chunks, abort, cancellation and back pressure included), whose strings are shared, not
+copied. The `requestContext` of `engine.handle` and the hooks of the engine are sent to the isolate of the locale: they
+must be sendable between isolates (no sockets, ports or native resources). With one locale, the application is in
+the main isolate, compiled with `-Dngx.locale`. In the browser, `i18nLocale` stays a constant: the bundles of each
+locale are the same as before.
+
+Not done yet: a portable kernel output (`dart compile kernel`) as an alternative to the executable.
 
 #### Deep links on the server
 

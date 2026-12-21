@@ -290,24 +290,30 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
   }
   if (errors.isNotEmpty) return done();
 
-  // The server: its program, with the manifests of the build, compiled.
+  // The server: its program, with the manifests of the build (one server
+  // application per locale), compiled.
   String? serverExecutable;
   if (options.writesServer) {
-    final build = builds.single;
     serverExecutable = await compileServer(options,
-        htmlFiles: {
-          for (final f in build.files)
-            if (f.path.endsWith('.html')) f.path: f.text,
-          if (build.ssrContent case final ssr?) indexHtmlServer: ssr,
-        },
-        cssFiles: {
-          for (final f in build.files)
-            if (f.path.endsWith('.css')) f.path: f.text,
-        },
-        routes: build.routeTree,
-        locale: build.locale,
-        baseHref: build.baseHref ?? '/',
-        defines: build.defines,
+        applications: [
+          for (final build in builds)
+            ServerApplicationBuild(
+              htmlFiles: {
+                for (final f in build.files)
+                  if (f.path.endsWith('.html')) f.path: f.text,
+                if (build.ssrContent case final ssr?) indexHtmlServer: ssr,
+              },
+              cssFiles: {
+                for (final f in build.files)
+                  if (f.path.endsWith('.css')) f.path: f.text,
+              },
+              routes: build.routeTree,
+              locale: build.locale,
+              subPath: build.subPath,
+              baseHref: build.baseHref ?? '/',
+            ),
+        ],
+        defines: builds.length == 1 ? builds.single.defines : const {},
         sdk: sdk,
         packages: packages,
         mapper: mapper,
@@ -352,12 +358,16 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
   final serverStats = <BundleStats>[];
   if (serverExecutable != null) {
     final serverPrefix = '${options.outputServer}/';
-    final build = builds.single;
-    if (build.ssrContent case final ssr?) {
-      File(p.join(options.serverOutput, indexHtmlServer))
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync(ssr);
-      written.add('$serverPrefix$indexHtmlServer');
+    // The page of the server of each locale, in its sub-path (as the CLI's
+    // `<subPath>/index.server.html`).
+    for (final build in builds) {
+      if (build.ssrContent case final ssr?) {
+        final prefix = build.subPath.isEmpty ? '' : '${build.subPath}/';
+        File(p.joinAll([options.serverOutput, ...build.subPath.split('/').where((s) => s.isNotEmpty), indexHtmlServer]))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(ssr);
+        written.add('$serverPrefix$prefix$indexHtmlServer');
+      }
     }
     final target = p.join(options.serverOutput, serverExecutableName);
     Directory(options.serverOutput).createSync(recursive: true);

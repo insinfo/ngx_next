@@ -18,6 +18,15 @@
 // program is compiled to an executable (`dart compile exe`) in
 // `<outputPath>/server/server` (`server.exe` on Windows).
 //
+// A localized application (`localize`, several locales) has one server
+// application per locale, as in the CLI (`<subPath>/main.server.mjs`), but
+// one executable: the translations of a Dart program are constants of its
+// compilation, so the executable is compiled with those of every locale and
+// `-Dngx.i18nLocalePerIsolate=true`, and each locale is rendered in its own
+// isolate, started when its first request comes (see
+// `ssr/locale_isolates.dart`). With one locale, the server application is in
+// the main isolate, compiled with `-Dngx.locale`.
+//
 // The executable runs on the operating system and architecture of the machine
 // that built it (`dart compile exe` does not cross-compile with Dart 3.6).
 // TODO(application): a kernel output (`dart compile kernel`, run with
@@ -32,6 +41,7 @@ import '../serve/diagnostics.dart';
 import '../serve/processes.dart';
 import '../serve/web_compiler.dart';
 import '../template_maps.dart';
+import '../localize.dart' show findLocaleLibrary;
 import 'nonce.dart' show findNonce;
 import 'options.dart';
 
@@ -121,8 +131,8 @@ String _stylesheetHref(String path, String? publicPath) {
 }
 
 /// The library of the manifest of the engine (the CLI's
-/// `angular-app-engine-manifest.mjs`): one server application, of the source
-/// locale (`localize` is not supported by the server output).
+/// `angular-app-engine-manifest.mjs`) of an application that is not
+/// localized: one server application, of the source locale.
 String generateAngularServerAppEngineManifest(
     {required List<String> allowedHosts, required String? baseHref, required String sourceLocale}) {
   // Remove trailing slash but retain leading slash.
@@ -156,6 +166,135 @@ Future<EntryPointExports> _entryPoint() async {
 ''';
 }
 
+/// A server application of a localized application: its [locale], the
+/// folder of its pages ([subPath]), the library of its manifest
+/// ([manifestLibrary], relative to the manifest of the engine) and the
+/// library of its locale data in `package:ngx_next/locales/`
+/// ([localeDataLibrary], with its constants [localeData] and
+/// [extraLocaleData]), if there is one.
+class ServerLocale {
+  const ServerLocale({
+    required this.locale,
+    required this.subPath,
+    required this.manifestLibrary,
+    this.localeDataLibrary,
+    this.localeData,
+    this.extraLocaleData,
+  });
+
+  final String locale;
+  final String subPath;
+  final String manifestLibrary;
+  final String? localeDataLibrary;
+  final String? localeData;
+  final String? extraLocaleData;
+}
+
+/// The library of the manifest of the engine of a localized application
+/// (the CLI's `angular-app-engine-manifest.mjs` with `localize`): the
+/// supported locales by their sub-path, and the entry point of each locale.
+/// With several [locales], an entry point starts the isolate of its locale
+/// (the program is compiled with `-Dngx.i18nLocalePerIsolate=true`); with
+/// one, the server application is in the main isolate.
+String generateLocalizedAngularServerAppEngineManifest(
+    {required List<String> allowedHosts, required String? baseHref, required List<ServerLocale> locales}) {
+  var basePath = baseHref == null || baseHref.isEmpty ? '/' : baseHref;
+  if (basePath.length > 1 && basePath.endsWith('/')) basePath = basePath.substring(0, basePath.length - 1);
+  final isolates = locales.length > 1;
+  final code = StringBuffer('''
+// GENERATED CODE - DO NOT MODIFY BY HAND.
+// The manifest of the engine of the server (`ngx build`), of the locales of
+// the application.
+// ignore_for_file: type=lint
+''');
+  if (locales.any((l) => l.localeDataLibrary != null)) {
+    code.writeln("import 'package:ngx_next/common.dart' show registerLocaleData;");
+  }
+  if (isolates) {
+    code
+      ..writeln("import 'package:ngx_next/src/ssr/engine_support.dart' show AngularAppEngineManifest;")
+      ..writeln("import 'package:ngx_next/src/ssr/locale_isolates.dart'")
+      ..writeln('    show LocaleServerAppStart, runLocaleServerApp, spawnLocaleServerApp;');
+  } else {
+    code
+      ..writeln("import 'package:ngx_next/src/ssr/app_engine.dart' show angularServerAppEntryPoint;")
+      ..writeln("import 'package:ngx_next/src/ssr/engine_support.dart'")
+      ..writeln('    show AngularAppEngineManifest, EntryPointExports, setAngularAppManifest;');
+  }
+  for (final (i, locale) in locales.indexed) {
+    if (locale.localeDataLibrary case final data?) {
+      code.writeln("import 'package:ngx_next/locales/$data' as locale_data$i;");
+    }
+  }
+  code.writeln();
+  for (final (i, locale) in locales.indexed) {
+    code.writeln('import ${dartStringLiteral(locale.manifestLibrary)} as app$i;');
+  }
+  code
+    ..writeln()
+    ..writeln('final AngularAppEngineManifest angularAppEngineManifest = AngularAppEngineManifest(')
+    ..writeln('  basePath: ${dartStringLiteral(basePath)},')
+    ..writeln('  allowedHosts: ${dartLiteral(allowedHosts)},')
+    ..writeln('  supportedLocales: ${dartLiteral({for (final l in locales) l.locale: l.subPath})},')
+    ..writeln('  entryPoints: {');
+  for (final (i, locale) in locales.indexed) {
+    final entry = isolates ? '() => spawnLocaleServerApp(${dartStringLiteral(locale.locale)}, _locale$i)' : '_entryPoint$i';
+    code.writeln('    ${dartStringLiteral(locale.subPath)}: $entry,');
+  }
+  code
+    ..writeln('  },')
+    ..writeln(');');
+  for (final (i, locale) in locales.indexed) {
+    final register = locale.localeDataLibrary == null
+        ? null
+        : 'registerLocaleData(locale_data$i.${locale.localeData}, ${dartStringLiteral(locale.locale)}'
+            '${locale.extraLocaleData == null ? '' : ', locale_data$i.${locale.extraLocaleData}'})';
+    code.writeln();
+    if (isolates) {
+      code
+        ..writeln('/// The server application of ${locale.locale}, in its isolate.')
+        ..writeln('void _locale$i(LocaleServerAppStart start) => runLocaleServerApp(start,')
+        ..writeln('    locale: ${dartStringLiteral(locale.locale)},')
+        ..writeln('    manifest: () => app$i.angularAppManifest,')
+        ..writeln('    registerLocaleData: ${register == null ? 'null' : '() => $register'});');
+    } else {
+      code
+        ..writeln('/// The server application of ${locale.locale} (the CLI\'s `main.server.mjs`).')
+        ..writeln('Future<EntryPointExports> _entryPoint$i() async {');
+      if (register != null) code.writeln('  $register;');
+      code
+        ..writeln('  setAngularAppManifest(app$i.angularAppManifest);')
+        ..writeln('  return angularServerAppEntryPoint();')
+        ..writeln('}');
+    }
+  }
+  return '$code';
+}
+
+/// A server application of the build: that of a locale, or the only one.
+/// [htmlFiles] are its pages (with `index.server.html`), [cssFiles] its
+/// stylesheets, [routes] its route tree, [subPath] the folder of its pages in
+/// the browser output and [baseHref] its base href.
+class ServerApplicationBuild {
+  const ServerApplicationBuild({
+    required this.htmlFiles,
+    required this.cssFiles,
+    required this.routes,
+    required this.locale,
+    required this.subPath,
+    required this.baseHref,
+  });
+
+  final Map<String, String> htmlFiles;
+  final Map<String, String> cssFiles;
+  final List<Map<String, Object?>>? routes;
+
+  /// Null when the application is not localized.
+  final String? locale;
+  final String subPath;
+  final String baseHref;
+}
+
 /// The program of the server: sets the manifest of the engine, then runs the
 /// `main` of the library [entry] (`ssr.entry`), with or without arguments,
 /// in the zone of the global error handlers (see `ssr/io_errors.dart`).
@@ -185,15 +324,11 @@ Future<void> main(List<String> args) => runWithGlobalErrorHandlers(() async {
 
 /// Generates the server program of [options] with its manifests in
 /// `.dart_tool/ngx/server/` and compiles it to [serverExecutableName] there:
-/// the executable, or null when it fails ([errors] says why). [htmlFiles] are
-/// the pages of the browser output and `index.server.html`, [cssFiles] the
-/// stylesheets, [routes] the route tree of the prerendering.
+/// the executable, or null when it fails ([errors] says why). [applications]
+/// are the server applications: the only one, or one per locale; [defines]
+/// those of the compilation of the only one (`ngx.locale` of a locale).
 Future<String?> compileServer(ApplicationOptions options,
-    {required Map<String, String> htmlFiles,
-    required Map<String, String> cssFiles,
-    required List<Map<String, Object?>>? routes,
-    required String? locale,
-    required String baseHref,
+    {required List<ServerApplicationBuild> applications,
     required Map<String, String> defines,
     required DartSdk sdk,
     required PackageConfig packages,
@@ -209,18 +344,43 @@ Future<String?> compileServer(ApplicationOptions options,
   String uriOf(String library) =>
       packages.packageUriFor(library)?.toString() ??
       p.split(p.relative(library, from: dir)).map(Uri.encodeComponent).join('/');
-  File(p.join(dir, serverAppManifestFileName)).writeAsStringSync(generateAngularServerAppManifest(
-    htmlFiles: htmlFiles,
-    cssFiles: cssFiles,
-    inlineCriticalCss: options.inlineCritical,
-    routes: routes,
-    locale: locale,
-    baseHref: baseHref,
-    serverLibrary: uriOf(options.server!),
-    publicPath: options.deployUrl,
-  ));
-  File(p.join(dir, serverAppEngineManifestFileName)).writeAsStringSync(generateAngularServerAppEngineManifest(
-      allowedHosts: options.allowedHosts, baseHref: options.baseHref, sourceLocale: options.lang ?? 'en-US'));
+  String manifestOf(ServerApplicationBuild app) => generateAngularServerAppManifest(
+        htmlFiles: app.htmlFiles,
+        cssFiles: app.cssFiles,
+        inlineCriticalCss: options.inlineCritical,
+        routes: app.routes,
+        locale: app.locale,
+        baseHref: app.baseHref,
+        serverLibrary: uriOf(options.server!),
+        publicPath: options.deployUrl,
+      );
+  var compilationDefines = defines;
+  if (applications.length == 1 && applications.single.locale == null) {
+    File(p.join(dir, serverAppManifestFileName)).writeAsStringSync(manifestOf(applications.single));
+    File(p.join(dir, serverAppEngineManifestFileName)).writeAsStringSync(generateAngularServerAppEngineManifest(
+        allowedHosts: options.allowedHosts, baseHref: options.baseHref, sourceLocale: options.lang ?? 'en-US'));
+  } else {
+    // One manifest per locale, and their locale data.
+    final ngx = packages.packages['ngx_next'];
+    final locales = <ServerLocale>[];
+    for (final (i, app) in applications.indexed) {
+      final library = 'angular_app_manifest_$i.dart';
+      File(p.join(dir, library)).writeAsStringSync(manifestOf(app));
+      final data = ngx == null ? null : findLocaleLibrary(app.locale!, p.join(ngx, 'locales'));
+      locales.add(ServerLocale(
+        locale: app.locale!,
+        subPath: app.subPath,
+        manifestLibrary: library,
+        localeDataLibrary: data?.file,
+        localeData: data?.data,
+        extraLocaleData: data?.extra,
+      ));
+    }
+    File(p.join(dir, serverAppEngineManifestFileName)).writeAsStringSync(generateLocalizedAngularServerAppEngineManifest(
+        allowedHosts: options.allowedHosts, baseHref: options.baseHref, locales: locales));
+    // Several locales: every translation, selected by the isolate of each.
+    if (applications.length > 1) compilationDefines = const {'ngx.i18nLocalePerIsolate': 'true'};
+  }
   File(program).writeAsStringSync(generateServerProgram(uriOf(options.ssrEntry!)));
 
   final output = p.join(dir, serverExecutableName);
@@ -237,7 +397,13 @@ Future<String?> compileServer(ApplicationOptions options,
     'exe',
     '--packages=$packagesCopy',
     if (options.optimizationScripts) '-Dngx.prod=true' else '--enable-asserts',
-    ...defineArguments({...defines, ...options.defines}),
+    ...defineArguments({
+      ...compilationDefines,
+      // The locale of the translations of several locales is that of each
+      // isolate.
+      for (final MapEntry(:key, :value) in options.defines.entries)
+        if (applications.length == 1 || key != 'ngx.locale') key: value,
+    }),
     '-o',
     output,
     p.relative(program, from: root),

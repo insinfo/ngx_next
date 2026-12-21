@@ -70,7 +70,31 @@ const String _marker = '\uFFFD';
 /// (or `dart run -Dngx.locale=fr`) selects the translations that `ngx build --localize` compiled
 /// into the generated code. Empty when no locale is selected: messages are then translated at
 /// runtime by `$localize` (see `loadTranslations`).
-const String i18nLocale = String.fromEnvironment('ngx.locale');
+///
+/// A getter of a constant, which compilers fold as the constant (dart2js and dart2wasm keep only
+/// the translations of the locale), unless the program is compiled with
+/// `-Dngx.i18nLocalePerIsolate=true`: the server of a localized application (`ngx build` with
+/// `localize` and `"outputMode": "server"`) renders each locale in its own isolate, which selects
+/// its translations with [setIsolateI18nLocale] before any message is read (the messages are
+/// static fields of the views, initialized once per isolate).
+String get i18nLocale => _i18nLocalePerIsolate ? _isolateI18nLocale : _compiledI18nLocale;
+
+const String _compiledI18nLocale = String.fromEnvironment('ngx.locale');
+const bool _i18nLocalePerIsolate = bool.fromEnvironment('ngx.i18nLocalePerIsolate');
+
+/// Whether the program selects the translations per isolate ([setIsolateI18nLocale]).
+bool get i18nLocalePerIsolate => _i18nLocalePerIsolate;
+String _isolateI18nLocale = '';
+
+/// Selects the translations of [locale] in the current isolate (see [i18nLocale]); only in a
+/// program compiled with `-Dngx.i18nLocalePerIsolate=true`, before the first message is read.
+void setIsolateI18nLocale(String locale) {
+  if (!_i18nLocalePerIsolate) {
+    throw StateError('The locale of the translations is a constant of the compilation (-Dngx.locale); '
+        'compile with -Dngx.i18nLocalePerIsolate=true to select it per isolate.');
+  }
+  _isolateI18nLocale = locale;
+}
 
 /// Angular uses the special entity `&ngsp;` as a placeholder for non-removable space. It's replaced
 /// by the 0xE500 PUA (Private Use Areas) unicode character and later on replaced by a space.
