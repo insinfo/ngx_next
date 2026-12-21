@@ -576,10 +576,16 @@ the cache directory of the system, or in `NGX_CACHE_DIR`.
 ### Development with DartForge (experimental)
 
 `ngx serve --compiler dartforge` compiles the application with [DartForge](https://github.com/insinfo/dartforge), a
-native Dart compiler, instead of DDC. `ngx serve` still generates the `.ngx.dart` files and watches the sources; it
-asks a resident `dartforge dev --protocol` for each compilation, and serves the ES modules it writes. The executable
+native Dart compiler, instead of DDC. `ngx serve` watches the sources, asks a resident `dartforge dev --protocol` for
+each compilation, and serves the ES modules it writes. The executable
 is the one of `--dartforge <file>`, of the `DARTFORGE` environment variable, or the one on the `PATH`. A revision
 DartForge refuses is reported like any other error, and the last good build stays served.
+
+The templates are compiled by DartForge's native generator too (`dartforge ngx --protocol`, resident), which writes
+the `*.ngx.dart` files byte for byte as `ngx build` does, several times faster, with its warnings. What it does not
+support yet it refuses by library, and `ngx build` compiles those; `ngx build` also does everything when the
+DartForge executable has no generator, and when the translations of `localize` or style options of the command line
+(`--inline-style-language`, `--style-include-path`, `--optimization`, `--source-map`) are given.
 
 ### Proxy and HTTPS in development
 

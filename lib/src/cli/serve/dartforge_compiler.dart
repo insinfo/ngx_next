@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../paths.dart';
+import 'dfdev_session.dart';
 import 'diagnostics.dart';
 import 'mime.dart';
 import 'web_compiler.dart';
@@ -28,9 +29,6 @@ const String dartForgeUrlPrefix = '/__ngx/dartforge/';
 
 /// The environment variable with the path of the `dartforge` executable.
 const String dartForgeVariable = 'DARTFORGE';
-
-/// The major version of the protocol this client speaks.
-const String _protocol = 'dfdev/1';
 
 /// The `dartforge` executable: [override] (`--dartforge`), the one of the
 /// [dartForgeVariable] environment variable, or else the one on the `PATH`.
@@ -89,7 +87,7 @@ class DartForgeCompiler implements WebCompiler {
   /// The constants of `String.fromEnvironment`.
   final Map<String, String> environment;
 
-  _Session? _session;
+  DfdevSession? _session;
 
   /// The files changed since the last answer: sent again to a new process.
   final Set<String> _pending = {};
@@ -138,7 +136,7 @@ class DartForgeCompiler implements WebCompiler {
     final fresh = session == null;
     if (session == null) {
       try {
-        session = _session = await _Session.start(executable, [
+        session = _session = await DfdevSession.start(executable, [
           ...leadingArguments,
           'dev',
           source,
@@ -156,10 +154,10 @@ class DartForgeCompiler implements WebCompiler {
       }
       final hello = await session.hello;
       if (hello == null) return _exited(session, failed);
-      if (hello['protocol'] != _protocol) {
+      if (hello['protocol'] != dfdevProtocol) {
         _session = null;
         await session.end();
-        return failed('This version of DartForge (${hello['compiler']}) speaks "${hello['protocol']}", not "$_protocol".');
+        return failed('This version of DartForge (${hello['compiler']}) speaks "${hello['protocol']}", not "$dfdevProtocol".');
       }
     }
     // A new process reads everything.
@@ -197,7 +195,7 @@ class DartForgeCompiler implements WebCompiler {
   }
 
   /// The process exited instead of answering: the next change starts another.
-  WebCompileResult _exited(_Session session, WebCompileResult Function(String, [String]) failed) {
+  WebCompileResult _exited(DfdevSession session, WebCompileResult Function(String, [String]) failed) {
     _session = null;
     return failed(
         'DartForge exited with code ${session.exitCode}. It is restarted on the next change'
@@ -205,22 +203,7 @@ class DartForgeCompiler implements WebCompiler {
         session.stderrTail.trim());
   }
 
-  Diagnostic _diagnostic(Map<String, Object?> json) {
-    final file = json['file'] as String?;
-    // The text of the front end: the message, then the source line and the
-    // caret.
-    final rendered = (json['rendered'] as String? ?? '').split('\n');
-    return Diagnostic(
-      source: name,
-      severity: json['severity'] == 'error' ? Severity.error : Severity.warning,
-      message: json['message'] as String? ?? '',
-      file: file == null ? null : relativizePath(file, root),
-      line: json['line'] as int?,
-      column: json['column'] as int?,
-      code: json['code'] as String?,
-      context: rendered.skip(1).join('\n'),
-    );
-  }
+  Diagnostic _diagnostic(Map<String, Object?> json) => dfdevDiagnostic(json, source: name, root: root);
 
   @override
   Future<CompiledAsset?> asset(String path) async {
@@ -246,100 +229,5 @@ class DartForgeCompiler implements WebCompiler {
     final session = _session;
     _session = null;
     await session?.end();
-  }
-}
-
-/// A running `dartforge dev --protocol`. Its requests are serialized.
-class _Session {
-  _Session._(this._process) {
-    final stdoutDone = _process.stdout
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .listen(_onLine, onError: (Object _) {})
-        .asFuture<void>();
-    final stderrDone = _process.stderr.transform(const Utf8Decoder(allowMalformed: true)).listen((s) {
-      _stderr.write(s);
-      if (_stderr.length > 64 * 1024) {
-        final text = _stderr.toString();
-        _stderr
-          ..clear()
-          ..write(text.substring(text.length - 32 * 1024));
-      }
-    }, onError: (Object _) {}).asFuture<void>();
-    // The exit is reported through the pending request.
-    _process.stdin.done.then((_) {}, onError: (Object _) {});
-    _process.exitCode.then((code) async {
-      await Future.wait([stdoutDone, stderrDone]).timeout(const Duration(seconds: 5), onTimeout: () => []);
-      exitCode = code;
-      if (!_hello.isCompleted) _hello.complete(null);
-      _pending?.complete(null);
-      _pending = null;
-    });
-  }
-
-  static Future<_Session> start(String executable, List<String> arguments, {required String workingDirectory}) async =>
-      _Session._(await Process.start(executable, arguments, workingDirectory: workingDirectory));
-
-  final Process _process;
-  final StringBuffer _stderr = StringBuffer();
-  final Completer<Map<String, Object?>?> _hello = Completer();
-  Completer<Map<String, Object?>?>? _pending;
-  Future<void> _lock = Future<void>.value();
-  int _id = 0;
-  int? exitCode;
-
-  String get stderrTail => _stderr.toString();
-
-  /// The first message, or null when the process exited before it.
-  Future<Map<String, Object?>?> get hello => _hello.future;
-
-  void _onLine(String line) {
-    final Object? message;
-    try {
-      message = jsonDecode(line);
-    } on FormatException {
-      return;
-    }
-    if (message is! Map<String, Object?>) return;
-    if (message['t'] == 'hello') {
-      if (!_hello.isCompleted) _hello.complete(message);
-    } else if (message['id'] == _id) {
-      final pending = _pending;
-      _pending = null;
-      pending?.complete(message);
-    }
-  }
-
-  /// The answer to a `compile` with the [files] fields, or null when the
-  /// process exited.
-  Future<Map<String, Object?>?> compile(Map<String, Object?> files) {
-    final answer = _lock.then((_) {
-      if (exitCode != null) return null;
-      final pending = _pending = Completer<Map<String, Object?>?>();
-      _send({'t': 'compile', 'id': ++_id, ...files});
-      return pending.future;
-    });
-    _lock = answer.then((_) {});
-    return answer;
-  }
-
-  void _send(Map<String, Object?> message) {
-    try {
-      _process.stdin.writeln(jsonEncode(message));
-    } on Object {
-      // The process exited: answered by its exit.
-    }
-  }
-
-  /// Asks the compiler to stop, and kills it when it does not.
-  Future<void> end({Duration timeout = const Duration(seconds: 2)}) async {
-    if (exitCode != null) return;
-    _send({'t': 'end'});
-    try {
-      await _process.exitCode.timeout(timeout);
-    } on TimeoutException {
-      _process.kill(ProcessSignal.sigkill);
-      await _process.exitCode;
-    }
   }
 }

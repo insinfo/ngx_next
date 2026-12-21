@@ -15,6 +15,7 @@ import 'template_maps.dart';
 import 'serve/build_step.dart';
 import 'serve/dart2js_compiler.dart';
 import 'serve/dartforge_compiler.dart';
+import 'serve/dartforge_ngx_build_step.dart';
 import 'serve/ddc_compiler.dart';
 import 'serve/dev_server.dart';
 import 'serve/ngx_build_step.dart';
@@ -62,8 +63,9 @@ Future<int> runServe(List<String> args) async {
   final I18nSettings i18n;
   final SecurityContext? securityContext;
   final DevProxy? proxy;
+  var configurations = const <String>[];
   try {
-    var configurations = parseConfigurations(o.configurations);
+    configurations = parseConfigurations(o.configurations);
     // Like `ng serve`, which builds with the `development` configuration by
     // default.
     if (configurations.isEmpty) configurations = const ['development'];
@@ -130,7 +132,7 @@ Future<int> runServe(List<String> args) async {
         executable: dartforge!, root: root, entry: entry, webDir: webDir, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
         source: source, environment: environment),
   };
-  final NgxBuildStep buildStep = await IsolateNgxBuildStep.spawn(
+  Future<NgxBuildStep> dartBuilder() => IsolateNgxBuildStep.spawn(
       root: root,
       verbose: o.verbose,
       styles: styles,
@@ -138,6 +140,19 @@ Future<int> runServe(List<String> args) async {
       translations: translations,
       missingTranslation: i18n.missingTranslation ?? DiagnosticHandlingStrategy.warning,
       duplicateTranslation: i18n.duplicateTranslation ?? DiagnosticHandlingStrategy.warning);
+  // With DartForge, its native template generator writes the *.ngx.dart files,
+  // as ngx build would. It reads ngx.json and its configurations itself; the
+  // translations and the style options of the command line are only known to
+  // ngx build.
+  final nativeTemplates = dartforge != null &&
+      translations.isEmpty &&
+      o.inlineStyleLanguage == null &&
+      o.styleIncludePaths.isEmpty &&
+      o.optimization == null &&
+      o.sourceMap == null;
+  final NgxBuildStep buildStep = nativeTemplates
+      ? DartForgeNgxBuildStep(executable: dartforge, root: root, configurations: configurations, fallback: dartBuilder)
+      : await dartBuilder();
   final ssr = ssrEntry == null
       ? null
       : SsrProcess(
