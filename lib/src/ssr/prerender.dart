@@ -17,11 +17,10 @@
 // writes the pages (another one). The pages are rendered with
 // `renderApplication`, at `http://localhost`, the host the CLI allows.
 //
-// TODO(application): the server of `ssr.entry` during the prerendering. With
-// an output mode and a server entry, the CLI starts the server
-// (`launchServer`, with its exported request handler) and renders the pages
-// at its URL, so that the requests of the application to the routes of the
-// server (an API) are answered while the pages are prerendered.
+// With an output mode and a server entry, the build starts the server of
+// `ssr.entry` (the CLI's `launchServer`) and the pages are rendered at its URL
+// ([PrerenderRequest.origin]), so that the requests of the application to the
+// routes of the server (an API) are answered while the pages are prerendered.
 import 'dart:convert';
 import 'dart:io';
 
@@ -38,7 +37,6 @@ import 'url.dart';
 
 export 'prerender_protocol.dart';
 
-const String _origin = 'http://localhost';
 
 /// The program of the prerendering: reads the [PrerenderRequest] of the file
 /// `args[0]` and writes the [PrerenderResult] to the file `args[1]`.
@@ -85,7 +83,7 @@ Future<PrerenderResult> prerenderPages(ServerApplication application, PrerenderR
 
   final output = await _renderPages(application, request, forPrerender, all.appShellRoute ?? request.appShellRoute, errors);
   final prerenderedRoutes = <String, Map<String, Object?>>{};
-  final baseHrefPathname = Uri.parse('$_origin/').resolve(request.baseHref).path;
+  final baseHrefPathname = Uri.parse('${request.origin}/').resolve(request.baseHref).path;
   for (final m in forPrerender) {
     if (output.containsKey(getRouteOutPath(m.route, baseHrefPathname, request.format))) {
       prerenderedRoutes[m.route] = {if (m.headers != null) 'headers': m.headers};
@@ -110,7 +108,7 @@ Future<({List<RouteTreeNodeMetadata> routes, String? appShellRoute, List<String>
 
   final extracted = await extractRoutesAndCreateRouteTree(application,
       document: request.document,
-      url: Uri.parse(_origin),
+      url: Uri.parse(request.origin),
       invokeGetPrerenderParams: request.outputMode != null,
       // The fallback routes only matter to a server (`outputMode: "server"`).
       includePrerenderFallbackRoutes: request.outputMode == 'server');
@@ -126,7 +124,7 @@ Future<({List<RouteTreeNodeMetadata> routes, String? appShellRoute, List<String>
 Future<Map<String, PrerenderedPage>> _renderPages(ServerApplication application, PrerenderRequest request,
     List<RouteTreeNodeMetadata> routes, String? appShellRoute, List<String> errors) async {
   final output = <String, PrerenderedPage>{};
-  final baseHrefPathname = Uri.parse('$_origin/').resolve(request.baseHref).path;
+  final baseHrefPathname = Uri.parse('${request.origin}/').resolve(request.baseHref).path;
   final appShellWithoutBaseHref =
       appShellRoute == null ? null : addLeadingSlash(getRouteWithoutBaseHref(appShellRoute, baseHrefPathname));
   for (final m in routes) {
@@ -139,8 +137,8 @@ Future<Map<String, PrerenderedPage>> _renderPages(ServerApplication application,
       String? redirect;
       final content = await application.render(
         document: request.document,
-        url: '$_origin${m.route}',
-        allowedHosts: const ['localhost'],
+        url: '${request.origin}${m.route}',
+        allowedHosts: [Uri.parse(request.origin).host],
         // A prerendered page (`ng-server-context="ssg"`, as the server
         // application of the CLI's prerendering renders it).
         serverContext: 'ssg',

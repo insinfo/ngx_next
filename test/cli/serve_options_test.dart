@@ -47,6 +47,8 @@ void main() {
       expect(o.open, isTrue);
       expect(o.dartSdk, '/sdk');
       expect(o.verbose, isTrue);
+      expect(o.noSsr, isFalse);
+      expect(ServeOptions.parse(['--no-ssr']).noSsr, isTrue);
       expect(ServeOptions.parse(['-O', '0']).optimizationLevel, 0);
       expect(ServeOptions.parse(['--compiler=wasm']).compiler, WebCompilerKind.dart2wasm);
       final forge = ServeOptions.parse(['--compiler', 'dartforge', '--dartforge=/bin/dartforge']);

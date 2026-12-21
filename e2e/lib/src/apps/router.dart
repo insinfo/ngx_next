@@ -42,6 +42,7 @@ final router = AppSpec(
   'router',
   angularRef: true,
   ssg: true,
+  server: true,
   api: heroesApi,
   // Chrome logs the 404 of the missing hero (the app shows the error).
   expectedConsole: [RegExp(r'Failed to load resource: the server responded with a status of 404')],
@@ -52,7 +53,7 @@ final router = AppSpec(
       await ui.expectCount('a.hero-link', 4);
       await ui.expectTitle('Heroes');
       await ui.expectCount('#nav-home.active', 1);
-      if (c.variant?.mode == Mode.ssr) {
+      if (c.variant?.mode == Mode.ssr || c.variant?.mode == Mode.server) {
         // HTTP transfer cache: the client reused the server's response.
         final api = c.requests().where((p) => p.startsWith('/api/')).toList();
         if (api.isNotEmpty) throw FlowFailure('the hydrated client requested $api again (no HTTP transfer cache)');

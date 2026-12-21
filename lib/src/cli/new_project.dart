@@ -1,4 +1,5 @@
 // `ngx new <name>`: scaffolds a minimal ngx_next application.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -23,6 +24,11 @@ Options:
                     sets inlineStyleLanguage (like `ng new --style`).
                     ngx.json has "browser": `ngx build` writes the application
                     ready to publish in dist/<name>/browser, as `ng build` does.
+  --ssr             Render the pages on a server (like `ng new --ssr`): the
+                    server application (lib/main.server.dart, with the server
+                    routes of lib/app.routes.server.dart), the server
+                    (bin/server.dart) and "outputMode": "server" in ngx.json:
+                    `ngx build` writes the server in dist/<name>/server.
   --no-pub          Do not run `dart pub get`.
 ''';
 
@@ -45,7 +51,8 @@ class NewProjectOptions {
       this.parent = '.',
       this.force = false,
       this.pubGet = true,
-      this.style = 'css'})
+      this.style = 'css',
+      this.ssr = false})
       : assert(_styles.contains(style));
 
   static const List<String> _styles = ['css', 'scss', 'sass', 'less'];
@@ -59,6 +66,9 @@ class NewProjectOptions {
 
   /// Stylesheet language: `css`, `scss`, `sass` or `less`.
   final String style;
+
+  /// `--ssr`: the server application, the server and the server output.
+  final bool ssr;
 }
 
 Future<int> runNew(List<String> args) async {
@@ -70,6 +80,7 @@ Future<int> runNew(List<String> args) async {
   var force = false;
   var pub = true;
   var style = 'css';
+  var ssr = false;
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String value() {
@@ -91,6 +102,10 @@ Future<int> runNew(List<String> args) async {
           force = true;
         case '--no-pub':
           pub = false;
+        case '--ssr':
+          ssr = true;
+        case '--no-ssr':
+          ssr = false;
         case '--style':
           style = value();
           if (!NewProjectOptions._styles.contains(style)) {
@@ -129,7 +144,7 @@ Future<int> runNew(List<String> args) async {
   }
   try {
     final dir = createProject(NewProjectOptions(
-        name: name, path: path, git: git, ref: ref, parent: parent, force: force, pubGet: pub, style: style));
+        name: name, path: path, git: git, ref: ref, parent: parent, force: force, pubGet: pub, style: style, ssr: ssr));
     stdout.writeln('ngx new: created ${dir.path}');
     if (pub) {
       stdout.writeln('ngx new: running dart pub get...');
@@ -142,7 +157,7 @@ Future<int> runNew(List<String> args) async {
       ..writeln('')
       ..writeln('Next steps:')
       ..writeln('  cd ${dir.path}')
-      ..writeln('  ngx serve            # or: ngx serve --ssr bin/server.dart');
+      ..writeln('  ngx serve${ssr ? '            # with server-side rendering' : ''}');
     return 0;
   } on ArgumentError catch (e) {
     stderr.writeln('ngx new: ${e.message}');
@@ -212,19 +227,21 @@ build/
 # Files referenced by stylesheets, copied by ngx build
 web/media/*-[A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7].*
 ${preprocessed ? '# Compiled by ngx build from web/styles.$style\nweb/styles.css\n' : ''}''',
-    // The application, as the `browser` of the angular.json of `ng new`.
-    'ngx.json': preprocessed
-        ? '''
-{
-  "browser": "web/main.dart",
-  "inlineStyleLanguage": "$style"
-}
-'''
-        : '''
-{
-  "browser": "web/main.dart"
-}
-''',
+    // The application, as the `browser` of the angular.json of `ng new`
+    // (with `server`, `outputMode` and `ssr` with `ng new --ssr`).
+    'ngx.json': '${const JsonEncoder.withIndent('  ').convert({
+          'browser': 'web/main.dart',
+          if (o.ssr) ...{
+            'server': 'lib/main.server.dart',
+            'outputMode': 'server',
+            'ssr': {'entry': 'bin/server.dart'},
+            // The hosts the server answers (against SSRF), as `ng new --ssr`
+            // writes them: none until they are configured (or set in
+            // NG_ALLOWED_HOSTS).
+            'security': {'allowedHosts': <String>[]},
+          },
+          if (preprocessed) 'inlineStyleLanguage': style,
+        })}\n',
     'analysis_options.yaml': '''
 analyzer:
   exclude:
@@ -304,7 +321,20 @@ h1 {
   color: @brand;
 }
 ''',
-    'web/main.dart': '''
+    'web/main.dart': o.ssr
+        ? '''
+import 'package:ngx_next/browser.dart';
+import 'package:ngx_next/router.dart';
+import 'package:$name/app.ngx.dart';
+import 'package:$name/app.routes.dart';
+
+// The client hydrates the pages that the server renders.
+void main() => bootstrapApplication(AppNgDef, providers: [
+      provideRouter(routes),
+      provideClientHydration([withEventReplay()]),
+    ]);
+'''
+        : '''
 import 'package:ngx_next/browser.dart';
 import 'package:$name/app.ngx.dart';
 
@@ -328,51 +358,85 @@ class App {
   void increment() => count.update((c) => c + 1);
 }
 ''',
-    'bin/server.dart': '''
-// Server-side rendering. In development `ngx serve --ssr bin/server.dart`
-// runs this file and proxies page requests to it (it sets PORT and HOST).
+    if (o.ssr) ...{
+      'lib/app.routes.dart': '''
+import 'package:ngx_next/router.dart';
+
+/// The routes of the application (Angular's `app.routes.ts`).
+final List<Route> routes = [];
+''',
+      'lib/app.routes.server.dart': '''
+import 'package:ngx_next/server.dart';
+
+/// How the server renders the routes (Angular's `app.routes.server.ts`):
+/// `ngx build` prerenders them; `RenderMode.server` renders a route for each
+/// request, `RenderMode.client` leaves it to the browser.
+const List<ServerRoute> serverRoutes = [
+  ServerRoute(path: '**', renderMode: RenderMode.prerender),
+];
+''',
+      'lib/main.server.dart': '''
+import 'package:ngx_next/router.dart';
+import 'package:ngx_next/server.dart';
+
+import 'app.ngx.dart';
+import 'app.routes.dart';
+import 'app.routes.server.dart';
+
+/// The server application (Angular's `main.server.ts` and
+/// `app.config.server.ts`): the "server" of ngx.json.
+final serverApplication = ServerApplication(AppNgDef, providers: [
+  provideRouter(routes),
+  provideClientHydration([withEventReplay()]),
+  provideServerRendering(features: [withRoutes(serverRoutes)]),
+]);
+''',
+      'bin/server.dart': '''
+// The server (Angular's server.ts): the "ssr.entry" of ngx.json. `ngx build`
+// compiles it with the server application in dist/$name/server/server; run
+// it with `PORT=4000 dist/$name/server/server`. It answers the hosts of
+// "security.allowedHosts" in ngx.json and of NG_ALLOWED_HOSTS (against
+// SSRF), and trusts the proxy headers of NG_TRUST_PROXY_HEADERS. `ngx serve`
+// runs it too.
+import 'dart:async';
 import 'dart:io';
 
-import 'package:ngx_next/server.dart';
-import 'package:$name/app.ngx.dart';
+import 'package:ngx_next/ssr_io.dart';
 
 Future<void> main() async {
+  // The executable is in dist/$name/server; the browser output next to it.
+  final browserDistFolder = File(Platform.resolvedExecutable).parent.parent.uri.resolve('browser').toFilePath();
+  final staticFiles = StaticFiles(browserDistFolder, maxAge: const Duration(days: 365), index: null, redirect: false);
+  final engine = AngularIoAppEngine();
   final host = Platform.environment['HOST'] ?? 'localhost';
   final port = int.parse(Platform.environment['PORT'] ?? '4000');
-  final dev = Platform.environment['NGX_DEV'] == 'true';
-  final indexFile = File('web/index.html');
-  var document = indexFile.readAsStringSync();
-  final criticalCss = dev ? null : CriticalCss({'styles.css': File('web/styles.css').readAsStringSync()});
-
-  final server = await HttpServer.bind(host, port);
-  stdout.writeln('SSR server listening on http://\$host:\${server.port}');
+  final server = HttpServer.listenOn(await AngularServerSocket.bind(host, port));
+  stdout.writeln('Server listening on http://\$host:\${server.port}');
   await for (final request in server) {
-    final response = request.response;
-    try {
-      // In development, pick up edits of index.html without a restart.
-      if (dev) document = indexFile.readAsStringSync();
-      var html = await renderApplication(AppNgDef, document: document, url: request.uri.toString());
-      if (criticalCss != null) html = criticalCss.inline(html);
-      response.headers.contentType = ContentType.html;
-      response.write(html);
-    } catch (e, st) {
-      stderr.writeln('SSR failed for \${request.uri}: \$e\\n\$st');
-      response.statusCode = HttpStatus.internalServerError;
-    }
-    await response.close();
+    unawaited(() async {
+      if (await staticFiles.handle(request)) return;
+      final response = await engine.handle(request);
+      if (response != null) return writeResponseToHttpResponse(response, request.response);
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+    }());
   }
 }
 ''',
+    },
     'README.md': '''
 # $name
 
 An ngx_next application.
 
 ```sh
-ngx serve                          # dev server with live reload
-ngx serve --ssr bin/server.dart    # ... with server-side rendering
+${o.ssr ? '''ngx serve                          # dev server with live reload and server-side rendering
+ngx build                          # the application in dist/$name/browser, its server in dist/$name/server
+NG_ALLOWED_HOSTS=localhost PORT=4000 dist/$name/server/server
+                                   # the server, answering the hosts of "security.allowedHosts" in ngx.json
+''' : '''ngx serve                          # dev server with live reload
 ngx build                          # the application, ready to publish, in dist/$name/browser
-ngx build -c development           # ... with source maps, without minification
+'''}ngx build -c development           # ... with source maps, without minification
 ngx build --codegen-only           # only generate the *.ngx.dart files
 ```
 ''',

@@ -52,6 +52,7 @@ class SsrProcess {
     this.host = '127.0.0.1',
     this.startTimeout = const Duration(seconds: 60),
     this.vmArgs = const ['--enable-asserts'],
+    this.environment = const {},
     this.onOutput,
   });
 
@@ -66,6 +67,9 @@ class SsrProcess {
   final String host;
   final Duration startTimeout;
   final List<String> vmArgs;
+
+  /// More environment variables of the child.
+  final Map<String, String> environment;
 
   /// Receives every line the child prints (defaults to the terminal).
   final void Function(String line, {required bool isError})? onOutput;
@@ -126,7 +130,7 @@ class SsrProcess {
       dartExecutable,
       [...vmArgs, if (packagesFile != null) '--packages=$packagesFile', compiled?.program ?? entry],
       workingDirectory: root,
-      environment: {'PORT': '$port', 'HOST': host, 'NGX_DEV': 'true'},
+      environment: {...environment, 'PORT': '$port', 'HOST': host, 'NGX_DEV': 'true'},
     );
     if (gen != _generation) {
       // A stop/restart happened while this child was being spawned.

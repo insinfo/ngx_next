@@ -317,7 +317,11 @@ Options go in `ngx.json` at the package root (names of the CLI's `angular.json` 
 
 `ngx new my_app --style scss` (or `sass`, `less`) creates a project set up this way. Every project of `ngx new` is an
 application (`"browser": "web/main.dart"` in its `ngx.json`, `/dist` in its `.gitignore`): `ngx build` writes it
-ready to publish (see [Application output](#application-output)).
+ready to publish (see [Application output](#application-output)). As `ng new --ssr`, `ngx new my_app --ssr` also
+creates the server application (`lib/main.server.dart`, the server routes of `lib/app.routes.server.dart`, the
+client with `provideClientHydration`), the server of the engine (`bin/server.dart`) and the `ngx.json` of the
+server output (`"outputMode": "server"`, `"ssr": {"entry": "bin/server.dart"}`, `"security": {"allowedHosts": []}`;
+see [The server output](#the-server-output)); without `--ssr` the project renders in the browser only.
 
 #### Minification and source maps
 
@@ -602,11 +606,12 @@ dist/<project>/
 - `"ssr": {"entry": ...}` without `outputMode` writes the server too, without prerendering (unless `prerender` is
   on); the routes are then read from the application at the first request. `outputPath.server` names the
   directory of the server. The command line has `--ssr` / `--no-ssr` and `--output-mode server`.
+- While the pages are prerendered, the program of `ssr.entry` runs (with the manifests of the build, on a free port
+  of `127.0.0.1`), as the CLI starts the server: the requests of the application to the API of the server (relative
+  URLs) work during the prerendering, and are made to that server.
 
 Not done yet: the server output of a localized application (`localize`: one executable per locale behind a
-dispatcher, to come), a portable kernel output (`dart compile kernel`) as an alternative to the executable, and
-the server of `ssr.entry` running during the prerendering (the CLI starts it, so that the requests of the
-application to the API of the server work while the pages are prerendered).
+dispatcher, to come), and a portable kernel output (`dart compile kernel`) as an alternative to the executable.
 
 #### Deep links on the server
 
@@ -690,7 +695,12 @@ DartForge executable has no generator, and when the translations of `localize` o
 ### Proxy and HTTPS in development
 
 `ngx serve --ssr bin/server.dart` also runs the server program, which renders the pages, and runs it again after each
-change. The program is compiled incrementally and starts in a new process, so it never keeps the state of the previous
+change. With a server application (`"server"` in `ngx.json`) and SSR on (`--ssr`, `"ssr"`, `"outputMode"` or
+`"prerender"`, as `ng serve` decides it), the program runs with the engine, as the dev server of the CLI runs
+`server.ts`: the program of `ssr.entry` (or, without one, a server of the engine alone) with the manifests of
+development (the `index.html` of the build, the routes read from the application at the first request, every route
+rendered on request, prerendered ones too), answering the host of the dev server and the hosts of
+`security.allowedHosts`. `--no-ssr` turns it off. The program is compiled incrementally and starts in a new process, so it never keeps the state of the previous
 code; from an edit to the page rendered with it takes about 0.3 s for the `ngx new` app. A program that uses
 `Platform.script` runs from source instead, which takes about a second more.
 

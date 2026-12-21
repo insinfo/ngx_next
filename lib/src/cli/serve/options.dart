@@ -12,7 +12,13 @@ Options:
   --web-dir <dir>      Directory served as / (default: web).
   --entry <file>       Web entrypoint (default: <web-dir>/main.dart).
   --ssr <file>         Server entrypoint for SSR in dev (e.g. bin/server.dart).
-                       It runs in a child VM and must listen on \$PORT.
+                       It runs in a child VM and must listen on \$PORT. With
+                       "server" in ngx.json, it gets the manifests of the
+                       server engine (package:ngx_next/ssr_io.dart). Without
+                       --ssr, the "ssr" entry of ngx.json is served, and with
+                       "server" and "prerender" or "outputMode", the pages are
+                       rendered by the engine (as `ng serve` does).
+  --no-ssr             Serve the application without SSR.
   --compiler <name>    ddc (default; incremental), dart2js, dart2wasm or
                        dartforge (experimental; incremental).
   --dartforge <file>   The dartforge executable (default: \$DARTFORGE, or the
@@ -60,6 +66,9 @@ class ServeOptions {
   String webDir = 'web';
   String? entry;
   String? ssr;
+
+  /// `--no-ssr`: no SSR, whatever ngx.json says.
+  bool noSsr = false;
   WebCompilerKind compiler = WebCompilerKind.ddc;
   String? dartforge;
   int? optimizationLevel;
@@ -116,6 +125,8 @@ class ServeOptions {
           o.entry = value();
         case '--ssr':
           o.ssr = value();
+        case '--no-ssr':
+          o.noSsr = true;
         case '--compiler':
           final v = value();
           o.compiler = switch (v) {

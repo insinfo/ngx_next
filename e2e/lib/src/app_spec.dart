@@ -16,7 +16,8 @@ class Flow {
   final bool angular;
 
   /// Whether the flow starts on a prerendered page: in the SSG variant, its
-  /// hydration is checked as that of the SSR variant.
+  /// hydration is checked as that of the SSR and server variants (whose
+  /// pages are all rendered by the server).
   final bool prerendered;
 }
 
@@ -77,7 +78,13 @@ class AppSpec {
     this.hydrationAllowedNew = const [],
     this.knownVariantDifferences = const [],
     this.ssg = false,
+    this.server = false,
   });
+
+  /// Whether the app has the server variant (a `server` configuration in its
+  /// ngx.json: `lib/main.server.dart`, `outputMode: "server"` and the
+  /// `ssr.entry` of its server).
+  final bool server;
 
   /// Whether the app has the SSG variant (a `lib/main.server.dart`).
   final bool ssg;

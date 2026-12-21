@@ -9,8 +9,13 @@ enum Compiler { dart2js, dart2wasm }
 /// a prod client. SSG: the pages are prerendered by `ngx build`
 /// (`lib/main.server.dart`, `outputMode: "static"`) and hydrated, the others
 /// rendered by the client (`index.csr.html`); only for the apps with
-/// [AppSpec.ssg].
-enum Mode { prod, dev, ssr, ssg }
+/// [AppSpec.ssg]. Server: the server output of `ngx build` (`outputMode:
+/// "server"`, the `server` configuration of the app's ngx.json): the AOT
+/// executable of the app's server (`ssr.entry`, with Angular's engine)
+/// serves everything, the routes rendered on request or prerendered, and the
+/// harness proxies every request (but the API) to it; only for the apps with
+/// [AppSpec.server].
+enum Mode { prod, dev, ssr, ssg, server }
 
 class Variant {
   const Variant(this.compiler, this.mode);
@@ -27,6 +32,7 @@ class Variant {
     Variant(Compiler.dart2js, Mode.ssr),
     Variant(Compiler.dart2wasm, Mode.ssr),
     Variant(Compiler.dart2js, Mode.ssg),
+    Variant(Compiler.dart2js, Mode.server),
   ];
 
   /// The variant goldens are taken from; the others must match it.
@@ -122,6 +128,12 @@ Future<CompileResult> compileApp(Directory app, Variant variant, Directory out,
         defines: [...defines, 'e2e.hydrate=true'],
         ngxBuildArgs: [...ngxBuildArgs, '--server', 'lib/main.server.dart', '--output-mode', 'static']);
   }
+  if (variant.mode == Mode.server) {
+    return buildApplication(repo, app, variant.compiler, out,
+        defines: [...defines, 'e2e.hydrate=true', 'e2e.server=true'],
+        ngxBuildArgs: ngxBuildArgs,
+        configurations: ['server']);
+  }
   if (out.existsSync()) out.deleteSync(recursive: true);
   out.createSync(recursive: true);
   final flags = <String>[
@@ -189,13 +201,14 @@ Future<CompileResult> compileApp(Directory app, Variant variant, Directory out,
 ///
 /// The build generates the `*.ngx.dart` files with the production options;
 /// they are generated again as [ngxBuild] does, for the other variants.
+/// [configurations] of the app's ngx.json are applied after `production`.
 Future<CompileResult> buildApplication(Directory repo, Directory app, Compiler compiler, Directory out,
-    {List<String> defines = const [], List<String> ngxBuildArgs = const []}) async {
+    {List<String> defines = const [], List<String> ngxBuildArgs = const [], List<String> configurations = const []}) async {
   if (out.existsSync()) out.deleteSync(recursive: true);
   final sw = Stopwatch()..start();
   await _run('ngx build (${compiler.name}, production)', [
     'run', '${repo.path}/bin/ngx.dart', 'build', '--root', app.path, //
-    '--browser', 'web/main.dart', '--output-path', out.path, '-c', 'production',
+    '--browser', 'web/main.dart', '--output-path', out.path, '-c', ['production', ...configurations].join(','),
     '--compiler', compiler.name, '--subresource-integrity',
     ...defines.map((d) => '-D$d'), ...ngxBuildArgs,
   ], cwd: app.path);
@@ -207,6 +220,41 @@ Future<CompileResult> buildApplication(Directory repo, Directory app, Compiler c
     if (RegExp(r'\.(js|mjs|wasm)$').hasMatch(f.path)) bytes += f.lengthSync();
   }
   return CompileResult(browser, elapsed, bytes);
+}
+
+/// The server executable of the server output of `ngx build` ([Mode.server]):
+/// `<out>/server/server`, answering the host of the harness (whose `Host`
+/// header the harness forwards) and listening on a free port.
+class ServerExecutable {
+  ServerExecutable._(this._process, this.port, this.log);
+
+  static Future<ServerExecutable> start(Directory out) async {
+    final exe = File('${out.path}/server/server${Platform.isWindows ? '.exe' : ''}');
+    if (!exe.existsSync()) throw StateError('no server executable: ${exe.path}');
+    final p = await Process.start(exe.path, const [],
+        environment: {'HOST': '127.0.0.1', 'PORT': '0', 'NG_ALLOWED_HOSTS': '127.0.0.1'});
+    final log = StringBuffer();
+    final out$ = p.stdout.transform(const SystemEncoding().decoder).asBroadcastStream();
+    out$.listen(log.write);
+    p.stderr.transform(const SystemEncoding().decoder).listen(log.write);
+    final match = await out$
+        .map((s) => RegExp(r'listening on http://[^\s/]+:(\d+)').firstMatch(s))
+        .firstWhere((m) => m != null, orElse: () => null)
+        .timeout(const Duration(seconds: 60));
+    if (match == null) throw StateError('the server executable did not start:\n$log');
+    return ServerExecutable._(p, int.parse(match.group(1)!), log);
+  }
+
+  final Process _process;
+  final int port;
+
+  /// What the server printed (render errors).
+  final StringBuffer log;
+
+  Future<void> stop() async {
+    _process.kill();
+    await _process.exitCode;
+  }
 }
 
 /// The SSR process of an app (`dart run bin/server.dart`), rendering with

@@ -26,7 +26,7 @@ dart run bin/run.dart              # or from e2e/
 |---|---|
 | `--app showcase,forms,router,extras` | Only these apps (default: all). |
 | `--compiler dart2js,dart2wasm` | Only these compilers. |
-| `--mode prod,dev,ssr` | Only these modes. |
+| `--mode prod,dev,ssr,ssg,server` | Only these modes. |
 | `--flow <substring>` | Only the flows whose name contains it. |
 | `--update-goldens` | Rewrites `goldens/` from the dart2js prod run. |
 | `--angular` | Also builds and compares the Angular reference apps. |
@@ -66,6 +66,7 @@ and the other variants are compared with them.
 | `dart2wasm-prod` | The same with `--compiler dart2wasm` (`-O2 -Dngx.prod=true`, the module fetched with its integrity). |
 | `dart2wasm-dev` | `dart compile wasm -O0 --enable-asserts` |
 | `dart2js-ssg` | The router app only (`AppSpec.ssg`): `ngx build --server lib/main.server.dart --output-mode static`, whose server routes prerender `/login` and `/admin` (a redirect page) and leave the pages of the API to the client (`index.csr.html`). The harness serves `<route>/index.html`, else `index.csr.html`, as a static host; the flows that start on a prerendered page (`prerendered: true`) check its hydration. |
+| `dart2js-server` | The router app only (`AppSpec.server`): the server output of `ngx build -c production,server` (the `server` configuration of its `ngx.json`: `lib/main.server.dart`, `"outputMode": "server"`, `"ssr": {"entry": "bin/app_server.dart"}`), built with `-De2e.server=true`, whose server routes prerender `/login` and `/admin` and render the others on request. The executable `<out>/server/server` runs (with `NG_ALLOWED_HOSTS=127.0.0.1`, on a free port) and serves everything: the harness is a reverse proxy in front of it (keeping the `Host` header) and answers only `/api`, which the server rendering calls too. Every flow checks the hydration of its page, and the navigation flow that the client reuses the API responses of the server (HTTP transfer cache). |
 | `dart2js-ssr`, `dart2wasm-ssr` | `bin/server.dart` of the app, as a kernel snapshot, renders every page request with `renderApplication`. The prod client hydrates the page (`provideClientHydration(withEventReplay())`). |
 
 The harness runs `ngx build` on each app first. The generated `*.ngx.dart`

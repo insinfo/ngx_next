@@ -31,6 +31,7 @@ import '../localize.dart' show LocaleOutput, writeLocaleEntry;
 import '../media.dart' show mediaManifest;
 import '../serve/diagnostics.dart';
 import '../serve/processes.dart';
+import '../serve/ssr_process.dart' show SsrProcess, SsrStartException;
 import '../serve/web_compiler.dart';
 import '../../ssr/prerender_protocol.dart';
 import '../template_maps.dart';
@@ -413,7 +414,57 @@ Future<PrerenderResult?> _prerender(ApplicationOptions options, _LocaleBuild bui
       return null;
     }
   }
+  // With an output mode and a server entry, the server of `ssr.entry` runs
+  // during the prerendering (the CLI's `launchServer`): the pages are
+  // rendered at its URL, so that the requests of the application to its
+  // routes (an API) are answered.
+  SsrProcess? server;
+  var origin = 'http://localhost';
+  if (options.outputMode != null && options.ssrEntry != null && options.server != null) {
+    final dir = p.join(options.root, '.dart_tool', 'ngx', 'prerender', 'server');
+    Directory(dir).createSync(recursive: true);
+    final indexHtml = p.join(dir, indexHtmlServer);
+    File(indexHtml).writeAsStringSync(document);
+    String uriOf(String library) => packages.packageUriFor(library)?.toString() ?? Uri.file(library).toString();
+    final program = p.join(dir, 'main.dart');
+    File(program).writeAsStringSync(generateRuntimeServerProgram(
+      entry: uriOf(options.ssrEntry!),
+      serverLibrary: uriOf(options.server!),
+      indexHtml: indexHtml,
+      baseHref: build.baseHref ?? '/',
+      allowedHosts: ['127.0.0.1', ...options.allowedHosts],
+      sourceLocale: options.lang ?? 'en-US',
+      locale: build.locale,
+    ));
+    final serverLog = StringBuffer();
+    server = SsrProcess(
+      entry: program,
+      root: options.root,
+      dartExecutable: sdk.vm,
+      packagesFile: p.join(options.root, '.dart_tool', 'package_config.json'),
+      vmArgs: [
+        if (!options.optimizationScripts) '--enable-asserts',
+        ...defineArguments({
+          if (options.optimizationScripts) 'ngx.prod': 'true',
+          ...build.defines,
+          ...options.defines,
+        }),
+      ],
+      onOutput: (line, {required bool isError}) {
+        serverLog.writeln(line);
+        if (verbose) log('[server] $line');
+      },
+    );
+    try {
+      origin = (await server.start()).origin;
+    } on SsrStartException catch (e) {
+      await server.close();
+      errors.add('The server of "ssr.entry" did not start for the prerendering: ${e.message}\n${e.output}'.trim());
+      return null;
+    }
+  }
   final request = PrerenderRequest(
+    origin: origin,
     document: document,
     baseHref: build.baseHref ?? '/',
     // The CLI's `appShellOptions.route`.
@@ -423,16 +474,21 @@ Future<PrerenderResult?> _prerender(ApplicationOptions options, _LocaleBuild bui
     outputMode: options.outputMode,
     format: prerender?.format ?? 'directory',
   );
-  final result = await runPrerenderProgram(options, request,
-      locale: build.locale,
-      defines: build.defines,
-      sdk: sdk,
-      packages: packages,
-      mapper: mapper,
-      verbose: verbose,
-      log: log,
-      errors: errors,
-      warnings: warnings);
+  final PrerenderResult? result;
+  try {
+    result = await runPrerenderProgram(options, request,
+        locale: build.locale,
+        defines: build.defines,
+        sdk: sdk,
+        packages: packages,
+        mapper: mapper,
+        verbose: verbose,
+        log: log,
+        errors: errors,
+        warnings: warnings);
+  } finally {
+    await server?.close();
+  }
   if (result == null) return null;
   errors.addAll(result.errors);
   warnings.addAll(result.warnings);

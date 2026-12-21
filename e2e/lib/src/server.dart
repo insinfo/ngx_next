@@ -22,13 +22,15 @@ const _contentTypes = {
 /// Serves a compiled app: its static files, the `/api` backend, and its
 /// pages, either `index.html` for every path without an extension (a
 /// single-page app with path routing) or, with [ssrPort], the page rendered
-/// by the app's SSR process.
+/// by the app's SSR process. With [serverPort], every request but those of
+/// the API goes to the server executable of the app (a reverse proxy in front
+/// of it, keeping the `Host` header).
 class AppServer {
-  AppServer._(this._server, this.dir, this.api, this.ssrPort);
+  AppServer._(this._server, this.dir, this.api, this.ssrPort, this.serverPort);
 
-  static Future<AppServer> start(Directory dir, {ApiHandler? api, int? ssrPort}) async {
+  static Future<AppServer> start(Directory dir, {ApiHandler? api, int? ssrPort, int? serverPort}) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final s = AppServer._(server, dir, api, ssrPort);
+    final s = AppServer._(server, dir, api, ssrPort, serverPort);
     server.listen(s._handle);
     return s;
   }
@@ -37,7 +39,8 @@ class AppServer {
   final Directory dir;
   ApiHandler? api;
   final int? ssrPort;
-  final HttpClient _client = HttpClient();
+  final int? serverPort;
+  final HttpClient _client = HttpClient()..autoUncompress = false;
 
   /// Requests of the browser, by path (to check which part files were
   /// loaded).
@@ -83,6 +86,10 @@ class AppServer {
         await response.close();
         return;
       }
+      if (serverPort != null) {
+        await _proxyServer(request);
+        return;
+      }
       final last = path.split('/').last;
       final isPage = path == '/' || !last.contains('.') || last == 'index.html';
       if (isPage && ssrPort != null) {
@@ -114,6 +121,42 @@ class AppServer {
         // The response was already started.
       }
     }
+  }
+
+  static const _hopByHop = {'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'trailer'};
+
+  /// Forwards [request] to the server executable as it is (method, URL,
+  /// headers with `Host`, body) and its response back.
+  Future<void> _proxyServer(HttpRequest request) async {
+    final upstream = await _client.open(request.method, '127.0.0.1', serverPort!, request.uri.toString());
+    upstream.followRedirects = false;
+    request.headers.forEach((name, values) {
+      if (_hopByHop.contains(name)) return;
+      for (final v in values) {
+        upstream.headers.add(name, v, preserveHeaderCase: true);
+      }
+    });
+    await upstream.addStream(request);
+    final r = await upstream.close();
+    final response = request.response;
+    response.statusCode = r.statusCode;
+    response.reasonPhrase = r.reasonPhrase;
+    // Cleared, the headers lose the chunked encoding of dart:io: the body is
+    // sent with its length, else chunked.
+    response.headers.clear();
+    if (r.contentLength >= 0) {
+      response.contentLength = r.contentLength;
+    } else {
+      response.headers.chunkedTransferEncoding = true;
+    }
+    r.headers.forEach((name, values) {
+      if (_hopByHop.contains(name) || name == HttpHeaders.contentLengthHeader) return;
+      for (final v in values) {
+        response.headers.add(name, v, preserveHeaderCase: true);
+      }
+    });
+    await response.addStream(r);
+    await response.close();
   }
 
   Future<void> _proxySsr(HttpRequest request) async {

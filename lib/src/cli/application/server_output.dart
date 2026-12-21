@@ -311,3 +311,110 @@ String dartLiteral(Object? value) => switch (value) {
         '<String, Object?>{${map.entries.map((e) => '${dartStringLiteral(e.key)}: ${dartLiteral(e.value)}').join(', ')}}',
       _ => throw ArgumentError.value(value, 'value', 'not JSON'),
     };
+
+/// The program of a server that runs from the sources, without a build (the
+/// SSR of `ngx serve`, and the server that the prerendering of
+/// `outputMode: "server"` starts): the manifests of the engine with the page
+/// [indexHtml] (a file, read for each request: `index.server.html` and
+/// `index.csr.html`), the routes read from the application at the first
+/// request, and the pages of the prerendered routes rendered on request
+/// (Angular's `AngularAppEngine.ɵallowStaticRouteRender` of the development
+/// server).
+///
+/// [entry] is the URI of the library of the server (`ssr.entry`), whose
+/// `main` runs; without it the program is the server of the engine alone
+/// (the CLI's internal SSR middleware): it listens on `HOST` (default
+/// 127.0.0.1) and `PORT`, and answers with the application, or a 404.
+String generateRuntimeServerProgram({
+  required String? entry,
+  required String serverLibrary,
+  required String indexHtml,
+  required String baseHref,
+  required List<String> allowedHosts,
+  required String sourceLocale,
+  String? locale,
+}) {
+  var basePath = baseHref.isEmpty ? '/' : baseHref;
+  if (basePath.length > 1 && basePath.endsWith('/')) basePath = basePath.substring(0, basePath.length - 1);
+  final code = StringBuffer('''
+// GENERATED CODE - DO NOT MODIFY BY HAND.
+// The server, from the sources (`ngx serve`, the prerendering of `ngx build`).
+// ignore_for_file: type=lint
+import 'dart:async';
+import 'dart:io';
+
+import 'package:ngx_next/src/ssr/app.dart' show getOrCreateAngularServerApp, AngularServerAppOptions;
+import 'package:ngx_next/src/ssr/app_engine.dart' show AngularAppEngine, angularServerAppEntryPoint;
+import 'package:ngx_next/src/ssr/engine_support.dart'
+    show AngularAppEngineManifest, AngularAppManifest, EntryPointExports, ServerAsset, setAngularAppEngineManifest, setAngularAppManifest;
+import 'package:ngx_next/src/ssr/io.dart' show createWebRequestFromHttpRequest, writeResponseToHttpResponse;
+
+import ${dartStringLiteral(serverLibrary)} as server;
+''');
+  if (entry != null) code.writeln('import ${dartStringLiteral(entry)} as entry;');
+  code.write('''
+
+Future<String> _index() => File(${dartStringLiteral(indexHtml)}).readAsString();
+
+final AngularAppManifest _appManifest = AngularAppManifest(
+  bootstrap: () async => server.serverApplication,
+  baseHref: ${dartStringLiteral(baseHref)},
+  locale: ${dartLiteral(locale)},
+  routes: null,
+  assets: {
+    'index.server.html': ServerAsset(size: 0, hash: '', text: _index),
+    'index.csr.html': ServerAsset(size: 0, hash: '', text: _index),
+  },
+);
+
+Future<EntryPointExports> _entryPoint() async {
+  setAngularAppManifest(_appManifest);
+  return angularServerAppEntryPoint();
+}
+
+Future<void> main(List<String> args) async {
+  // The pages of the prerendered routes are rendered on request.
+  AngularAppEngine.allowStaticRouteRender = true;
+  setAngularAppEngineManifest(AngularAppEngineManifest(
+    basePath: ${dartStringLiteral(basePath)},
+    allowedHosts: ${dartLiteral(allowedHosts)},
+    supportedLocales: ${dartLiteral({sourceLocale: ''})},
+    entryPoints: {'': _entryPoint},
+  ));
+''');
+  if (entry != null) {
+    code.write('''
+  final Function run = entry.main;
+  if (run is dynamic Function(List<String>)) {
+    await run(args);
+  } else {
+    await (run as dynamic Function())();
+  }
+}
+''');
+  } else {
+    code.write('''
+  setAngularAppManifest(_appManifest);
+  final app = getOrCreateAngularServerApp(const AngularServerAppOptions(allowStaticRouteRender: true));
+  final host = Platform.environment['HOST'] ?? '127.0.0.1';
+  final httpServer = await HttpServer.bind(host, int.parse(Platform.environment['PORT'] ?? '4000'));
+  stdout.writeln('listening on http://\$host:\${httpServer.port}');
+  await for (final request in httpServer) {
+    unawaited(() async {
+      try {
+        final response = await app.handle(createWebRequestFromHttpRequest(request,
+            trustProxyHeaders: Platform.environment['NG_TRUST_PROXY_HEADERS']?.split(',')));
+        if (response != null) return await writeResponseToHttpResponse(response, request.response);
+        request.response.statusCode = HttpStatus.notFound;
+      } catch (error, stackTrace) {
+        stderr.writeln('An error occurred while rendering \${request.uri}: \$error\\n\$stackTrace');
+        request.response.statusCode = HttpStatus.internalServerError;
+      }
+      await request.response.close();
+    }());
+  }
+}
+''');
+  }
+  return '$code';
+}

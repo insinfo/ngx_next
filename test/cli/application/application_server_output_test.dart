@@ -106,6 +106,8 @@ Future<void> main() async {
   final engine = AngularIoAppEngine();
   final port = int.parse(Platform.environment['PORT'] ?? '4000');
   final server = HttpServer.listenOn(await AngularServerSocket.bind(InternetAddress.loopbackIPv4, port));
+  // The prerendering of the build starts the server too.
+  File('server-started.txt').writeAsStringSync('\${server.port}');
   print('Node Express server listening on http://localhost:\${server.port}');
   await for (final request in server) {
     unawaited(() async {
@@ -135,6 +137,8 @@ Future<void> main() async {
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
     expect(r.stdout, contains('Server bundles'));
     expect(r.stdout, contains('Prerendered 3 static routes.'));
+    // The server of ssr.entry ran during the prerendering (the CLI's launchServer).
+    expect(exists('server-started.txt'), isTrue);
     const browser = 'dist/my_app/browser';
     const serverDir = 'dist/my_app/server';
     final exe = Platform.isWindows ? 'server.exe' : 'server';

@@ -11,6 +11,7 @@ class PrerenderRequest {
     this.discoverRoutes = true,
     this.outputMode,
     this.format = 'directory',
+    this.origin = 'http://localhost',
   });
 
   factory PrerenderRequest.fromJson(Map<String, Object?> json) => PrerenderRequest(
@@ -21,6 +22,7 @@ class PrerenderRequest {
         discoverRoutes: json['discoverRoutes'] as bool? ?? true,
         outputMode: json['outputMode'] as String?,
         format: json['format'] as String? ?? 'directory',
+        origin: json['origin'] as String? ?? 'http://localhost',
       );
 
   /// The page the routes are rendered into (`index.server.html`).
@@ -40,6 +42,10 @@ class PrerenderRequest {
   /// `directory` (`/foo` in `foo/index.html`) or `file` (`foo.html`).
   final String format;
 
+  /// The origin of the pages: `http://localhost` (the host the CLI allows),
+  /// or that of the server of `ssr.entry`, started for the prerendering.
+  final String origin;
+
   Map<String, Object?> toJson() => {
         'document': document,
         'baseHref': baseHref,
@@ -48,6 +54,7 @@ class PrerenderRequest {
         'discoverRoutes': discoverRoutes,
         'outputMode': outputMode,
         'format': format,
+        'origin': origin,
       };
 }
 

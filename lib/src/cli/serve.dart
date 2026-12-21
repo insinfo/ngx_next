@@ -23,6 +23,7 @@ import 'serve/options.dart';
 import 'serve/proxy.dart';
 import 'serve/self_signed.dart';
 import 'serve/ssr_compiler.dart';
+import 'serve/ssr_engine.dart';
 import 'serve/ssr_process.dart';
 import 'serve/stylesheets.dart';
 import 'serve/web_compiler.dart';
@@ -52,8 +53,8 @@ Future<int> runServe(List<String> args) async {
   if (!Directory(webDir).existsSync()) return _fail('Web directory $webDir does not exist.');
   final entry = _abs(root, o.entry ?? '${o.webDir}/main.dart');
   if (!File(entry).existsSync()) return _fail('Entrypoint $entry does not exist.');
-  final ssrEntry = o.ssr == null ? null : _abs(root, o.ssr!);
-  if (ssrEntry != null && !File(ssrEntry).existsSync()) return _fail('SSR entrypoint $ssrEntry does not exist.');
+  final ssrOption = o.noSsr || o.ssr == null ? null : _abs(root, o.ssr!);
+  if (ssrOption != null && !File(ssrOption).existsSync()) return _fail('SSR entrypoint $ssrOption does not exist.');
 
   final StyleOptions styles;
   final ExtendedDiagnosticsOptions extendedDiagnostics;
@@ -63,6 +64,7 @@ Future<int> runServe(List<String> args) async {
   final I18nSettings i18n;
   final SecurityContext? securityContext;
   final DevProxy? proxy;
+  final SsrEngineSettings? ssrEngine;
   var configurations = const <String>[];
   try {
     configurations = parseConfigurations(o.configurations);
@@ -80,6 +82,8 @@ Future<int> runServe(List<String> args) async {
     proxy = proxyConfig == null ? null : DevProxy(loadProxyConfig(_abs(root, proxyConfig)));
     extendedDiagnostics = loadExtendedDiagnostics(root, configurations: configurations);
     i18n = loadI18nSettings(root, configurations: configurations);
+    ssrEngine = resolveSsrEngine(loadProjectOptions(root, configurations: configurations),
+        root: root, ssrOption: o.noSsr ? null : o.ssr, noSsr: o.noSsr);
     styles = loadStyleOptions(root,
         inlineStyleLanguage: o.inlineStyleLanguage,
         includePaths: o.styleIncludePaths.isEmpty ? null : o.styleIncludePaths,
@@ -89,6 +93,14 @@ Future<int> runServe(List<String> args) async {
         onWarning: (message) => stderr.writeln('warning: $message'));
   } on FormatException catch (e) {
     return _fail(e.message);
+  }
+
+  // SSR: the server of `--ssr`, or of ngx.json (`ssr.entry`, or the engine
+  // alone) with the manifests of the server engine.
+  final ssrEntry = ssrEngine?.entry ?? ssrOption;
+  if (ssrEntry != null && !File(ssrEntry).existsSync()) return _fail('SSR entrypoint $ssrEntry does not exist.');
+  if (ssrEngine != null && !File(ssrEngine.server).existsSync()) {
+    return _fail('The "server" library ${ssrEngine.server} does not exist.');
   }
 
   final DartSdk sdk;
@@ -109,7 +121,7 @@ Future<int> runServe(List<String> args) async {
   String? localized(String? entry) => entry == null || locale == null
       ? null
       : joinPath(root, writeLocaleEntry(root, entry, locale.locale, onWarning: localeWarnings.add));
-  final source = localized(entry), ssrSource = localized(ssrEntry);
+  final source = localized(entry), ssrSource = ssrEngine == null ? localized(ssrEntry) : null;
   for (final message in localeWarnings) {
     stderr.writeln('warning: $message');
   }
@@ -153,22 +165,40 @@ Future<int> runServe(List<String> args) async {
   final NgxBuildStep buildStep = nativeTemplates
       ? DartForgeNgxBuildStep(executable: dartforge, root: root, configurations: configurations, fallback: dartBuilder)
       : await dartBuilder();
-  final ssr = ssrEntry == null
+  // With the engine, the program sets its manifests (and the data of the
+  // locale) and runs the entry.
+  final ssrProgram = ssrEngine == null
+      ? ssrEntry
+      : writeSsrEngineProgram(ssrEngine,
+          root: root,
+          dir: joinPath(outDir, 'ssr'),
+          indexHtml: joinPath(webDir, 'index.html'),
+          host: host,
+          packages: PackageConfig.load(File(packagesFile)),
+          locale: locale?.locale);
+  final ssr = ssrProgram == null
       ? null
       : SsrProcess(
-          entry: ssrEntry,
+          entry: ssrProgram,
           root: root,
           dartExecutable: sdk.vm,
           packagesFile: packagesFile,
           vmArgs: ['--enable-asserts', ...defineArguments(environment)],
+          // The development server forwards the requests with the host of
+          // the browser (`X-Forwarded-Host`), which the engine trusts.
+          environment: {
+            if (ssrEngine != null && !Platform.environment.containsKey('NG_TRUST_PROXY_HEADERS'))
+              'NG_TRUST_PROXY_HEADERS': 'x-forwarded-host,x-forwarded-proto',
+          },
           compiler: SsrCompiler(
-              entry: ssrEntry, root: root, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
+              entry: ssrProgram, root: root, outDir: outDir, sdk: sdk, packagesFile: packagesFile,
               source: ssrSource, environment: environment));
   final watchDirs = {
     joinPath(root, 'lib'),
     webDir,
     joinPath(root, 'bin'),
     if (ssrEntry != null) normalizePath(File(ssrEntry).parent.path),
+    if (ssrEngine != null) normalizePath(File(ssrEngine.server).parent.path),
   }.toList();
   final packages = PackageConfig.load(File(packagesFile));
   final server = DevServer(
@@ -198,7 +228,8 @@ Future<int> runServe(List<String> args) async {
   );
 
   stdout.writeln('ngx serve: building ${_rel(entry, root)} with ${compiler.name}'
-      '${locale == null ? '' : ' in ${locale.locale}'}${ssr == null ? '' : ' (SSR: ${_rel(ssrEntry!, root)})'}...');
+      '${locale == null ? '' : ' in ${locale.locale}'}'
+      '${ssr == null ? '' : ' (SSR: ${ssrEntry == null ? 'the server engine' : _rel(ssrEntry, root)})'}...');
   final Uri url;
   try {
     url = await server.start();

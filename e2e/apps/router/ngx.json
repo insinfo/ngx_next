@@ -1,3 +1,10 @@
 {
-  "inlineStyleLanguage": "scss"
+  "inlineStyleLanguage": "scss",
+  "configurations": {
+    "server": {
+      "server": "lib/main.server.dart",
+      "outputMode": "server",
+      "ssr": {"entry": "bin/app_server.dart"}
+    }
+  }
 }

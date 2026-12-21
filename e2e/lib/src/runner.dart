@@ -145,7 +145,8 @@ class Runner {
       for (final v in Variant.all)
         if (options.variants.contains(v) &&
             (app.variants == null || app.variants!.contains(v)) &&
-            (v.mode != Mode.ssg || app.ssg))
+            (v.mode != Mode.ssg || app.ssg) &&
+            (v.mode != Mode.server || app.server))
           v,
     ];
     // The reference variant runs first, even when not selected, if others
@@ -175,7 +176,17 @@ class Runner {
     if (variant.mode == Mode.ssr) {
       ssr = await SsrProcess.start(_appDir(app), File('${compiled.dir.path}/index.html'), defines: app.defines);
     }
-    final server = await AppServer.start(compiled.dir, ssrPort: ssr?.port);
+    ServerExecutable? executable;
+    if (variant.mode == Mode.server) {
+      try {
+        executable = await ServerExecutable.start(compiled.dir.parent);
+      } catch (e) {
+        report.builds.add(BuildInfo(app.name, variant.name, compiled.elapsed, compiled.bytes, '$e'));
+        log('  ${variant.name}: SERVER FAILED\n$e');
+        return;
+      }
+    }
+    final server = await AppServer.start(compiled.dir, ssrPort: ssr?.port, serverPort: executable?.port);
     try {
       for (final flow in app.flows) {
         if (flow.modes != null && !flow.modes!.contains(variant.mode)) continue;
@@ -183,7 +194,8 @@ class Runner {
         final result = FlowResult(app.name, variant.name, flow.name);
         report.flows.add(result);
         server.api = app.api?.call();
-        final hydrated = variant.mode == Mode.ssr || (variant.mode == Mode.ssg && flow.prerendered);
+        final hydrated =
+            variant.mode == Mode.ssr || variant.mode == Mode.server || (variant.mode == Mode.ssg && flow.prerendered);
         final ui = await _newUi(server, framework: 'ngx', hydration: hydrated);
         try {
           await flow.run(FlowContext(ui, variant: variant, requests: () => List.of(server.requests)));
@@ -208,6 +220,15 @@ class Runner {
         final serverLog = ssr.log.toString();
         if (serverLog.contains('SSR failed')) {
           report.flows.add(FlowResult(app.name, variant.name, 'ssr-server')..failures.add(serverLog));
+        }
+      }
+      if (executable != null) {
+        await executable.stop();
+        // The errors of the engine (`ERROR: ...`) and of rendering (`SSR
+        // failed`, logged by the app's server).
+        final serverLog = executable.log.toString();
+        if (RegExp(r'ERROR|WARNING|SSR failed|Unhandled exception').hasMatch(serverLog)) {
+          report.flows.add(FlowResult(app.name, variant.name, 'server-executable')..failures.add(serverLog));
         }
       }
     }

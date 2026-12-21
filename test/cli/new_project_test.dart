@@ -30,15 +30,89 @@ void main() {
     expect(read('web/main.dart'), contains('bootstrapApplication(AppNgDef)'));
     expect(read('lib/app.dart'), contains("selector: 'app-root'"));
     expect(read('lib/app.dart'), contains("final title = 'Welcome to my_app!';"));
-    expect(read('bin/server.dart'), contains("Platform.environment['PORT']"));
-    expect(read('bin/server.dart'), contains('html = criticalCss.inline(html);'));
-    expect(read('bin/server.dart'), contains("stderr.writeln('SSR failed for \${request.uri}: \$e\\n\$st');"));
+    // As `ng new`: the application only, without --ssr.
+    expect(File('${dir.path}/bin/server.dart').existsSync(), isFalse);
+    expect(File('${dir.path}/lib/main.server.dart').existsSync(), isFalse);
     expect(read('.gitignore'), contains('*.ngx.dart'));
     // The application output, as with `ng new`.
     expect(read('.gitignore'), contains('\n/dist\n'));
     expect(jsonDecode(read('ngx.json')), {'browser': 'web/main.dart'});
     expect(read('README.md'), contains('dist/my_app/browser'));
   });
+
+  test('--ssr: the server application, the server and the server output (as `ng new --ssr`)', () async {
+    final dir = createProject(NewProjectOptions(name: 'fixture', path: '/x', parent: parent.path, ssr: true));
+    String read(String p) => File('${dir.path}/$p').readAsStringSync();
+    expect(jsonDecode(read('ngx.json')), {
+      'browser': 'web/main.dart',
+      'server': 'lib/main.server.dart',
+      'outputMode': 'server',
+      'ssr': {'entry': 'bin/server.dart'},
+      'security': {'allowedHosts': []},
+    });
+    expect(read('web/main.dart'), contains('provideClientHydration([withEventReplay()])'));
+    expect(read('lib/main.server.dart'), contains('provideServerRendering(features: [withRoutes(serverRoutes)])'));
+    expect(read('lib/app.routes.server.dart'), contains("ServerRoute(path: '**', renderMode: RenderMode.prerender)"));
+    expect(read('bin/server.dart'), contains('AngularIoAppEngine()'));
+    expect(read('bin/server.dart'), contains("Platform.environment['PORT']"));
+    expect(read('README.md'), contains('dist/fixture/server/server'));
+    // dart format parses the files and fails on syntax errors.
+    final format = await Process.run(Platform.resolvedExecutable,
+        ['format', '--output=none', '--set-exit-if-changed', 'lib', 'web', 'bin'], workingDirectory: dir.path);
+    expect(format.stderr, isNot(contains('Could not format')));
+
+    // `ngx build` (against this ngx_next) and its server.
+    final files = {
+      for (final f in dir.listSync(recursive: true).whereType<File>())
+        f.path.substring(dir.path.length + 1): f.readAsStringSync(),
+    };
+    final pkg = setUpPackage(files);
+    addTearDown(() => deleteUsedDirectory(pkg));
+    final configurations = ['production'];
+    final stats = Builder(BuildOptions(
+            root: pkg, styles: loadStyleOptions(pkg.path, configurations: configurations), printDiagnostics: false))
+        .build();
+    expect(stats.diagnostics, isEmpty);
+    final options =
+        normalizeApplicationOptions(pkg.path, loadProjectOptions(pkg.path, configurations: configurations));
+    final log = <String>[];
+    final result = await buildApplication(options, sdk: DartSdk.detect(), onLog: log.add);
+    expect(result.errors, isEmpty, reason: log.join('\n'));
+    expect(log.join('\n'), contains('Prerendered 1 static route.'));
+    final browser = '${pkg.path}/dist/fixture/browser';
+    expect(File('$browser/index.csr.html').existsSync(), isTrue);
+    expect(File('$browser/index.html').readAsStringSync(), contains('Welcome to fixture!'));
+    final exe = '${pkg.path}/dist/fixture/server/${Platform.isWindows ? 'server.exe' : 'server'}';
+    final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = socket.port;
+    await socket.close();
+    final server = await Process.start(exe, [], environment: {'HOST': '127.0.0.1', 'PORT': '$port', 'NG_ALLOWED_HOSTS': '127.0.0.1'});
+    addTearDown(server.kill);
+    final serverOutput = StringBuffer();
+    server.stdout.transform(utf8.decoder).listen(serverOutput.write);
+    server.stderr.transform(utf8.decoder).listen(serverOutput.write);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    Future<(int, String)> get(String path) async {
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (true) {
+        try {
+          final response = await (await client.get('127.0.0.1', port, path)).close();
+          return (response.statusCode, await response.transform(utf8.decoder).join());
+        } on SocketException {
+          if (DateTime.now().isAfter(end)) fail('The server did not start: $serverOutput');
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+    }
+
+    final (status, html) = await get('/');
+    expect(status, 200, reason: '$serverOutput');
+    expect(html, contains('Welcome to fixture!'));
+    expect(html, contains('ng-server-context="ssg"'));
+    final script = RegExp(r'src="(main-[A-Z2-7]{8}\.js)"').firstMatch(html)![1]!;
+    expect((await get('/$script')).$1, 200);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 
   test('relative paths are absolute and written with forward slashes', () {
     final pkg = Directory('${parent.path}/pkgs/ngx_next')..createSync(recursive: true);
