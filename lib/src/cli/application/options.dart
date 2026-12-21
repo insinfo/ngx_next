@@ -22,6 +22,7 @@
 import 'dart:io';
 
 import '../../third_party/path/path.dart' as p;
+import '../localize.dart' show LocaleOutput;
 import '../project_config.dart' show projectConfigFile;
 
 /// The CLI's `outputHashing`.
@@ -116,6 +117,10 @@ class ApplicationOptions {
     this.optimizationLevel,
     this.defines = const {},
     this.lang,
+    this.serviceWorker,
+    this.autoCsp = false,
+    this.autoCspUnsafeEval = false,
+    this.locales = const [],
   });
 
   /// The package root, absolute.
@@ -173,6 +178,18 @@ class ApplicationOptions {
   /// The `lang` of the page: the source locale, when the project defines one
   /// (the CLI's `hasDefinedSourceLocale`).
   final String? lang;
+
+  /// The service worker configuration (`ngsw-config.json`), absolute; null
+  /// without `serviceWorker`.
+  final String? serviceWorker;
+
+  /// `security.autoCsp`, and its `unsafeEval`.
+  final bool autoCsp;
+  final bool autoCspUnsafeEval;
+
+  /// The locales of `localize`, each compiled and published in
+  /// `<browser>/<subPath>/`; empty when the application is not localized.
+  final List<LocaleOutput> locales;
 
   /// The browser output directory, absolute.
   String get browserOutput => outputBrowser.isEmpty ? outputBase : p.join(outputBase, outputBrowser);
@@ -241,8 +258,10 @@ bool isApplication(Map<String, Object?> options, ApplicationOverrides overrides)
 /// ngx.json [options] (with the configurations applied, and `optimization`
 /// and `sourceMap` already overridden by the command line) and the command
 /// line [overrides]. Throws a [FormatException] for an invalid option.
+///
+/// [locales] are those of `localize` (see `loadI18nSettings`).
 ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?> options,
-    {ApplicationOverrides overrides = const ApplicationOverrides()}) {
+    {ApplicationOverrides overrides = const ApplicationOverrides(), List<LocaleOutput> locales = const []}) {
   root = p.normalize(p.absolute(root));
   Never fail(String message) => throw FormatException('$projectConfigFile: $message');
   String? string(String name) {
@@ -258,30 +277,44 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   }
 
   // Options of the CLI that need what is not ported yet.
-  // TODO(application): `serviceWorker`, `localize` and `security.autoCsp` (stage 2 of
-  // the application output); `server`, `prerender`, `appShell`, `outputMode` and `ssr`
+  // TODO(application): `server`, `prerender`, `appShell`, `outputMode` and `ssr`
   // (prerendering and server rendering, stage 3).
-  final serviceWorker = options['serviceWorker'];
-  if (serviceWorker != null && serviceWorker != false) {
-    fail('"serviceWorker" is not supported by the application output of ngx build yet; '
-        'use "ngx ngsw-config" on the output.');
-  }
-  final localize = options['localize'];
-  if (localize != null && localize != false && !(localize is List && localize.isEmpty)) {
-    fail('"localize" is not supported by the application output of ngx build yet; '
-        'use "ngx build --localize <entry.dart>".');
-  }
   for (final name in const ['server', 'prerender', 'appShell', 'outputMode', 'ssr']) {
     final value = options[name];
     if (value != null && value != false) fail('"$name" is not supported by ngx build yet.');
   }
+  // serviceWorker: false, true (ngsw-config.json at the package root) or a path.
+  final serviceWorker = options['serviceWorker'];
+  String? serviceWorkerConfig;
+  switch (serviceWorker) {
+    case null || false:
+      break;
+    case true:
+      serviceWorkerConfig = p.join(root, 'ngsw-config.json');
+    case final String path:
+      serviceWorkerConfig = p.normalize(p.join(root, path));
+    default:
+      fail('"serviceWorker" must be false, true or the path of the service worker configuration.');
+  }
+  var autoCsp = false;
+  var unsafeEval = false;
   final security = options['security'];
   if (security != null) {
     if (security is! Map<String, Object?>) fail('"security" must be an object.');
     _keys(security, const {'allowedHosts', 'autoCsp'}, 'security');
-    final autoCsp = security['autoCsp'];
-    if (autoCsp != null && autoCsp != false) {
-      fail('"security.autoCsp" is not supported by the application output of ngx build yet.');
+    switch (security['autoCsp']) {
+      case null || false:
+        break;
+      case true:
+        autoCsp = true;
+      case final Map<String, Object?> object:
+        _keys(object, const {'unsafeEval'}, 'security.autoCsp');
+        final value = object['unsafeEval'] ?? false;
+        if (value is! bool) fail('"security.autoCsp.unsafeEval" must be a boolean.');
+        autoCsp = true;
+        unsafeEval = value;
+      default:
+        fail('"security.autoCsp" must be a boolean or an object.');
     }
   }
 
@@ -374,10 +407,6 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   final compilerName = overrides.compiler ?? string('compiler') ?? 'dart2js';
   final compiler = ApplicationCompiler.values.asNameMap()[compilerName] ??
       fail('"compiler" must be dart2js or dart2wasm, got "$compilerName".');
-  if (compiler == ApplicationCompiler.dart2wasm) {
-    // TODO(application): dart2wasm output (stage 2): main.wasm, main.mjs and a loader.
-    fail('"compiler": "dart2wasm" is not supported by the application output of ngx build yet.');
-  }
   int? optimizationLevel;
   final compilerOptions = options['compilerOptions'];
   if (compilerOptions != null) {
@@ -435,6 +464,10 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
     optimizationLevel: optimizationLevel,
     defines: overrides.defines,
     lang: lang,
+    serviceWorker: serviceWorkerConfig,
+    autoCsp: autoCsp,
+    autoCspUnsafeEval: unsafeEval,
+    locales: locales,
   );
 }
 

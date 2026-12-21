@@ -38,6 +38,12 @@ class Variant {
   String toString() => name;
 }
 
+/// Whether the URL path [path] is that of a deferred part file of dart2js:
+/// `main.dart.js_1.part.js` as dart2js names them, `chunk-<hash>.js` in the
+/// application output of `ngx build` (the names of the Angular CLI).
+bool isDeferredPartFile(String path) =>
+    path.endsWith('.part.js') || RegExp(r'(^|/)chunk-[A-Z2-7]{8}\.js$').hasMatch(path);
+
 class ProcessFailure implements Exception {
   ProcessFailure(this.what, this.result);
   final String what;
@@ -99,7 +105,14 @@ class CompileResult {
 /// app's `web/` files (minus Dart and Sass sources) and an `index.html`
 /// whose `<!--e2e:scripts-->` marker is replaced by the loader of the
 /// compiled code. [defines] are added `-D` flags.
-Future<CompileResult> compileApp(Directory app, Variant variant, Directory out, {List<String> defines = const []}) async {
+///
+/// The prod variants are the application output of `ngx build` of [repo]
+/// (see [buildApplication]).
+Future<CompileResult> compileApp(Directory app, Variant variant, Directory out,
+    {List<String> defines = const [], required Directory repo, List<String> ngxBuildArgs = const []}) async {
+  if (variant.mode == Mode.prod) {
+    return buildApplication(repo, app, variant.compiler, out, defines: defines, ngxBuildArgs: ngxBuildArgs);
+  }
   if (out.existsSync()) out.deleteSync(recursive: true);
   out.createSync(recursive: true);
   final flags = <String>[
@@ -156,6 +169,35 @@ Future<CompileResult> compileApp(Directory app, Variant variant, Directory out, 
     if (n == 'main.dart.js' || n.endsWith('.part.js') || n == 'main.wasm' || n == 'main.mjs') bytes += f.lengthSync();
   }
   return CompileResult(out, elapsed, bytes);
+}
+
+/// The production build of [app] as it is published: `ngx build -c
+/// production` (dart2js `-O4`, dart2wasm `-O2`, `-Dngx.prod=true`, minified
+/// stylesheets, hashed names, critical CSS) with subresource integrity, into
+/// [out] (`<out>/browser` is served). `index.html` has no script: the build
+/// inserts it, as the Angular CLI does (the `<!--e2e:scripts-->` marker stays
+/// as a comment).
+///
+/// The build generates the `*.ngx.dart` files with the production options;
+/// they are generated again as [ngxBuild] does, for the other variants.
+Future<CompileResult> buildApplication(Directory repo, Directory app, Compiler compiler, Directory out,
+    {List<String> defines = const [], List<String> ngxBuildArgs = const []}) async {
+  if (out.existsSync()) out.deleteSync(recursive: true);
+  final sw = Stopwatch()..start();
+  await _run('ngx build (${compiler.name}, production)', [
+    'run', '${repo.path}/bin/ngx.dart', 'build', '--root', app.path, //
+    '--browser', 'web/main.dart', '--output-path', out.path, '-c', 'production',
+    '--compiler', compiler.name, '--subresource-integrity',
+    ...defines.map((d) => '-D$d'), ...ngxBuildArgs,
+  ], cwd: app.path);
+  final elapsed = sw.elapsed;
+  await ngxBuild(repo, app, extraArgs: ngxBuildArgs);
+  final browser = Directory('${out.path}/browser');
+  var bytes = 0;
+  for (final f in browser.listSync().whereType<File>()) {
+    if (RegExp(r'\.(js|mjs|wasm)$').hasMatch(f.path)) bytes += f.lengthSync();
+  }
+  return CompileResult(browser, elapsed, bytes);
 }
 
 /// The SSR process of an app (`dart run bin/server.dart`), rendering with

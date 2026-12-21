@@ -108,10 +108,13 @@ Future<int> runNgswConfig(List<String> args) async {
 /// The worker relies on caught `TypeError`s (as the TypeScript one does on
 /// JavaScript exceptions), so it is compiled with `-O2` (`-O3`/`-O4` omit
 /// type checks).
-Future<void> compileServiceWorker(DartSdk sdk, String entry, String output) async {
+///
+/// [packagesFile] is the package configuration of the application; by
+/// default that of the current directory.
+Future<void> compileServiceWorker(DartSdk sdk, String entry, String output, {File? packagesFile}) async {
   // The app's packages, else those ngx runs with (e.g. `dart pub global
   // activate`).
-  var packagesFile = findPackageConfig(Directory.current);
+  packagesFile ??= findPackageConfig(Directory.current);
   if (packagesFile == null) {
     final own = await Isolate.packageConfig;
     if (own != null && own.isScheme('file') && File.fromUri(own).existsSync()) packagesFile = File.fromUri(own);

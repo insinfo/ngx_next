@@ -55,13 +55,23 @@ class EndTag {
 
 /// The serializer of the tokens of a document, with its handlers.
 class RewritingStream {
-  RewritingStream({this.onStartTag, this.onEndTag});
+  RewritingStream({this.onStartTag, this.onEndTag, this.onText});
 
   /// Gets each start tag and its raw HTML; null: the raw HTML is written.
   void Function(StartTag tag, String raw)? onStartTag;
 
   /// Gets each end tag and its raw HTML; null: the raw HTML is written.
   void Function(EndTag tag, String raw)? onEndTag;
+
+  /// Gets each run of text between the other tokens (comments, doctypes and
+  /// CDATA sections are written as they are): its text (with the character
+  /// references decoded, except in the raw text of `<script>`, `<style>` and
+  /// the like) and its raw HTML; null: the raw HTML is written.
+  void Function(String text, String raw)? onText;
+
+  /// Whether the text being handled is raw text (parse5's
+  /// `hasUnescapedText`), which [emitText] writes as it is.
+  bool _rawTextContext = false;
 
   final StringBuffer _out = StringBuffer();
 
@@ -88,6 +98,10 @@ class RewritingStream {
   /// Writes [tag] (`</name>`).
   void emitEndTag(EndTag tag) => _out.write('</${tag.tagName}>');
 
+  /// Writes [text], the text of a text token, as parse5 does: as it is in raw
+  /// text elements, else escaped ([escapeText]).
+  void emitText(String text) => _out.write(_rawTextContext ? text : escapeText(text));
+
   /// Rewrites [html]: the result of the handlers for its tokens.
   String transform(String html) {
     _out.clear();
@@ -103,6 +117,18 @@ class RewritingStream {
   void _endTag(EndTag tag, String raw) {
     final handler = onEndTag;
     handler == null ? _out.write(raw) : handler(tag, raw);
+  }
+
+  void _text(String raw, {required bool rawText, required bool decode}) {
+    final handler = onText;
+    if (handler == null) {
+      _out.write(raw);
+      return;
+    }
+    _rawTextContext = rawText;
+    final normalized = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    handler(decode ? _decode(normalized, attribute: false) : normalized, raw);
+    _rawTextContext = false;
   }
 }
 
@@ -168,12 +194,25 @@ class _Tokenizer {
           _data();
       }
     }
-    _flushText(n);
+    _flushText(n, state);
   }
 
-  void _flushText(int end) {
-    if (end > textStart) stream.emitRaw(html.substring(textStart, end));
+  /// Writes the text from [textStart] to [end], read in [context].
+  void _flushText(int end, [_TextState context = _TextState.data]) {
+    if (end > textStart) {
+      final rawText = !inForeignContent &&
+          (context == _TextState.rawtext || context == _TextState.scriptData || context == _TextState.plaintext);
+      stream._text(html.substring(textStart, end), rawText: rawText, decode: !rawText);
+    }
     textStart = end;
+  }
+
+  /// Writes the text before [start], then [start]..[pos] as it is (a
+  /// comment, a doctype, a CDATA section).
+  void _rawSegment(int start) {
+    _flushText(start);
+    stream.emitRaw(html.substring(start, pos));
+    textStart = pos;
   }
 
   static bool _isAlpha(int c) => (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A);
@@ -198,11 +237,13 @@ class _Tokenizer {
         _flushText(lt);
         _tag(lt, end: true);
       } else if (after == 0x3E /* > */) {
-        // `</>`: dropped by the tokenizer, kept here as text.
+        // `</>`: dropped by the tokenizer, kept here.
         pos = lt + 3;
+        _rawSegment(lt);
       } else {
         // A bogus comment up to `>`.
         _skipTo('>', lt + 2);
+        _rawSegment(lt);
       }
     } else if (next == 0x21 /* ! */) {
       if (html.startsWith('<!--', lt)) {
@@ -214,8 +255,10 @@ class _Tokenizer {
         // A doctype or a bogus comment up to `>`.
         _skipTo('>', lt + 2);
       }
+      _rawSegment(lt);
     } else if (next == 0x3F /* ? */) {
       _skipTo('>', lt + 2);
+      _rawSegment(lt);
     } else {
       pos = lt + 1;
     }
@@ -261,8 +304,9 @@ class _Tokenizer {
       return;
     }
     pos = close;
+    final context = state;
     state = _TextState.data;
-    _flushText(close);
+    _flushText(close, context);
     _tag(close, end: true);
   }
 
@@ -644,7 +688,13 @@ bool _isAlphanumeric(int c) => (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x
 
 /// [value], an attribute value, with its character references decoded as
 /// the HTML tokenizer does in attribute values.
-String decodeAttributeValue(String value) {
+String decodeAttributeValue(String value) => _decode(value, attribute: true);
+
+/// [value], text of the document, with its character references decoded as
+/// the HTML tokenizer does in data and RCDATA.
+String decodeText(String value) => _decode(value, attribute: false);
+
+String _decode(String value, {required bool attribute}) {
   if (!value.contains('&')) return value;
   final out = StringBuffer();
   var i = 0;
@@ -705,7 +755,7 @@ String decodeAttributeValue(String value) {
     final semicolon = match.endsWith(';');
     // In attributes, a legacy reference followed by `=` or an alphanumeric
     // character is not one.
-    if (!semicolon && matchEnd < value.length) {
+    if (attribute && !semicolon && matchEnd < value.length) {
       final next = value.codeUnitAt(matchEnd);
       if (next == 0x3D || _isAlphanumeric(next)) {
         out.write('&');

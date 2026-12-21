@@ -61,14 +61,17 @@ and the other variants are compared with them.
 
 | Variant | Build |
 |---|---|
-| `dart2js-prod` | `dart compile js -O4 -Dngx.prod=true`, with `@defer` code split into part files. |
+| `dart2js-prod` | The application output of `ngx build -c production --subresource-integrity` (dart2js `-O4 -Dngx.prod=true`, minified stylesheets, hashed names, critical CSS, the `@defer` chunks loaded with their integrity), served from `<out>/browser`. |
 | `dart2js-dev` | `dart compile js -O1 --enable-asserts`, which keeps dev-mode checks such as checkNoChanges (NG0100). |
-| `dart2wasm-prod` | `dart compile wasm -O2 -Dngx.prod=true` |
+| `dart2wasm-prod` | The same with `--compiler dart2wasm` (`-O2 -Dngx.prod=true`, the module fetched with its integrity). |
 | `dart2wasm-dev` | `dart compile wasm -O0 --enable-asserts` |
 | `dart2js-ssr`, `dart2wasm-ssr` | `bin/server.dart` of the app, as a kernel snapshot, renders every page request with `renderApplication`. The prod client hydrates the page (`provideClientHydration(withEventReplay())`). |
 
 The harness runs `ngx build` on each app first. The generated `*.ngx.dart`
-files are not committed.
+files are not committed. The prod variants run `ngx build` with
+`--browser web/main.dart` (the `index.html` of the apps has no script: the
+build inserts it, as the Angular CLI does), then `ngx build` again, so that
+the other variants compile the generated files of the default options.
 
 `dart2js-dev` uses `-O1`, not `-O0`, because of a dart2js bug in Dart 3.6:
 at `-O0`, `late final` fields with initializers and sentinel checks are

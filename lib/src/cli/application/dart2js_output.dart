@@ -43,7 +43,11 @@ class OutputFile {
 
 /// The scripts of an application compiled by dart2js.
 class Dart2JsBundle {
-  Dart2JsBundle(this.main, this.chunks, this.files, this.inputs);
+  Dart2JsBundle(this.main, this.chunks, this.files, this.inputs, {this.modules = const []});
+
+  /// The ES modules the entry script imports (the support module of
+  /// dart2wasm): initial files that the page can preload.
+  final List<String> modules;
 
   /// The path of the entry script in the output.
   final String main;

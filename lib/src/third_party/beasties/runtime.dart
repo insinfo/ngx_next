@@ -463,6 +463,7 @@ class CriticalCssProcessor {
     this.inlineThreshold = 0,
     this.minimumExternalSize = 0,
     this.onWarning,
+    this.publicPath,
   }) {
     final programs = <SelectorProgram>[];
     for (final sheet in stylesheets) {
@@ -498,6 +499,14 @@ class CriticalCssProcessor {
 
   /// Receives the stylesheets that documents link and [stylesheets] has not.
   final void Function(String message)? onWarning;
+
+  /// The `publicPath` of Beasties' pipeline of files (`beasties/src/index.ts`
+  /// `getCssAsset`): when set (possibly empty), the stylesheets are files of
+  /// an output whose URLs start with it, a URL is that of the file it names
+  /// (after the public path), and the other remote stylesheets (`https?://`,
+  /// `//`) are not processed. Null: a stylesheet is the one whose URL ends the
+  /// link's (the server rendering of `@angular/ssr`).
+  final String? publicPath;
 
   late final _Programs _programs;
   final Map<SelectorCondition, int> _programIndices = HashMap.identity();
@@ -617,6 +626,18 @@ class CriticalCssProcessor {
   }
 
   CriticalStylesheet? _stylesheetFor(String href) {
+    if (publicPath case final publicPath?) {
+      var path = href.replaceFirst(RegExp('^/'), '');
+      final prefix = '${publicPath.replaceAll(RegExp(r'(^/|/$)'), '')}/';
+      if (path.startsWith(prefix)) path = path.substring(prefix.length).replaceFirst(RegExp('^/'), '');
+      // Ignore remote stylesheets.
+      if (RegExp(r'^https?://').hasMatch(path) || href.startsWith('//')) return null;
+      final normalized = _normalizeHref(path);
+      for (final sheet in stylesheets) {
+        if (sheet.href != null && _normalizeHref(sheet.href!) == normalized) return sheet;
+      }
+      return null;
+    }
     final normalized = _normalizeHref(href);
     for (final sheet in stylesheets) {
       if (sheet.href == null) continue;

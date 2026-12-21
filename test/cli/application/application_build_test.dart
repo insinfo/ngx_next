@@ -113,9 +113,14 @@ Future<void> main() async {
 
     final html = File(p.join(dist, 'browser/index.html')).readAsStringSync();
     expect(html, contains('<head><base href="/app/"><script>(function(){var i={"${chunk.substring(8)}":"sha384-'));
-    expect(html,
+    expect(
+        html,
         contains('<link rel="stylesheet" href="${styles.substring(8)}" crossorigin="anonymous" integrity="sha384-'));
-    expect(html, contains('<script defer="" src="${main.substring(8)}" crossorigin="anonymous" integrity="sha384-'));
+    // The critical CSS (production) cleans up `defer=""`, as the CLI does.
+    expect(html, contains('<script defer src="${main.substring(8)}" crossorigin="anonymous" integrity="sha384-'));
+    expect(html, contains('<style>body{margin:0}</style>'));
+    expect(html, contains('media="print" data-beasties-media="all"'));
+    expect(html, contains('<noscript><link rel="stylesheet" href="${styles.substring(8)}"'));
     expect(html, isNot(contains('main.dart.js')));
 
     final licenses = File(p.join(dist, '3rdpartylicenses.txt')).readAsStringSync();

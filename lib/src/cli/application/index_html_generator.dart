@@ -14,12 +14,14 @@
 // `optimization.fonts.inline`. Client page: the critical CSS with
 // `optimization.styles.inlineCritical`, then the nonce, then the auto-CSP.
 //
-// TODO(application): stage 2 of the application output adds the plugins
-// `inlineFontsPlugin`, `inlineCriticalCssPlugin`, `addNoncePlugin` and
-// `autoCspPlugin`; the server-side page (`index.server.html`, with
-// `addEventDispatchContract` and `addNgcmAttribute`) comes with prerendering
-// (stage 3).
+// TODO(application): with prerendering (stage 3), the server-side page
+// (`index.server.html`, with `addEventDispatchContract` and the nonce) and
+// `addNgcmAttribute` on the client page.
 import 'augment_index_html.dart';
+import 'auto_csp.dart';
+import 'inline_critical_css.dart';
+import 'inline_fonts.dart';
+import 'nonce.dart';
 import 'options.dart';
 
 /// The maximum number of module preload link elements that should be added
@@ -50,7 +52,9 @@ class IndexHtmlProcessResult {
 /// `generateIndexHtml` for the browser output: [initialFiles] by their path
 /// in the output, [readAsset] reads a file of the output, and [references]
 /// maps the URLs with which the source references files of the build to them.
-IndexHtmlProcessResult generateIndexHtml({
+/// [stylesheets] has the CSS files of the output by their path, for the
+/// critical CSS; [fonts] inlines the font stylesheets.
+Future<IndexHtmlProcessResult> generateIndexHtml({
   required String html,
   required ApplicationOptions options,
   required Map<String, InitialFile> initialFiles,
@@ -60,7 +64,11 @@ IndexHtmlProcessResult generateIndexHtml({
   Map<String, String>? deferredChunksIntegrity,
   String? lang,
   String? Function(String locale)? languageDirection,
-}) {
+  Map<String, String>? chunksIntegrity,
+  String? baseHref,
+  Map<String, String> stylesheets = const {},
+  InlineFontsProcessor? fonts,
+}) async {
   final index = options.index!;
   final hints = <IndexHint>[];
   if (index.preloadInitial) {
@@ -91,7 +99,7 @@ IndexHtmlProcessResult generateIndexHtml({
   // Common plugins.
   final augmented = augmentIndexHtml(AugmentIndexHtmlOptions(
     html: html,
-    baseHref: options.baseHref,
+    baseHref: baseHref ?? options.baseHref,
     deployUrl: options.deployUrl,
     sri: options.subresourceIntegrity,
     crossOrigin: options.crossOrigin,
@@ -103,11 +111,31 @@ IndexHtmlProcessResult generateIndexHtml({
     hints: hints,
     references: references,
     deferredChunksIntegrity: deferredChunksIntegrity,
+    chunksIntegrity: chunksIntegrity,
   ));
   warnings.addAll(augmented.warnings);
   errors.addAll(augmented.errors);
-  // TODO(application): inlineFontsPlugin and addNonce with optimization.fonts.inline (stage 2).
+  var content = augmented.content;
+  if (options.inlineFonts) {
+    try {
+      content = await (fonts ?? InlineFontsProcessor(minify: options.minifyStyles)).process(content);
+    } on StateError catch (e) {
+      errors.add(e.message);
+    }
+    content = addNonce(content);
+  }
   // CSR plugins.
-  // TODO(application): inlineCriticalCssPlugin, addNoncePlugin, autoCspPlugin (stage 2).
-  return IndexHtmlProcessResult(augmented.content, warnings, errors);
+  if (options.inlineCritical) {
+    final critical = inlineCriticalCss(content, stylesheets, deployUrl: options.deployUrl);
+    warnings.addAll(critical.warnings);
+    errors.addAll(critical.errors);
+    content = critical.content;
+  }
+  content = addNonce(content);
+  // Auto-CSP (as the last step).
+  if (options.autoCsp) {
+    content = autoCsp(content,
+        unsafeEval: options.autoCspUnsafeEval, wasmUnsafeEval: options.compiler == ApplicationCompiler.dart2wasm);
+  }
+  return IndexHtmlProcessResult(content, warnings, errors);
 }

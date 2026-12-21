@@ -24,6 +24,7 @@ import 'dart:io';
 import '../../compiler/styles/style_resources.dart' show assetHash, hashOfMediaFileName, unhashedMediaFileName;
 import '../../compiler/styles/stylesheet_compiler.dart' show isGeneratedCss;
 import '../../third_party/path/path.dart' as p;
+import '../localize.dart' show LocaleOutput, writeLocaleEntry;
 import '../media.dart' show mediaManifest;
 import '../serve/diagnostics.dart';
 import '../serve/processes.dart';
@@ -32,10 +33,13 @@ import '../template_maps.dart';
 import 'assets.dart';
 import 'augment_index_html.dart' show languageDirectionFromLocales, sriIntegrity;
 import 'dart2js_output.dart';
+import 'dart2wasm_output.dart';
 import 'html_rewriting_stream.dart';
 import 'index_html_generator.dart';
+import 'inline_fonts.dart';
 import 'licenses.dart';
 import 'options.dart';
+import 'service_worker.dart';
 import 'stats_table.dart';
 
 /// The result of [buildApplication].
@@ -54,10 +58,16 @@ class ApplicationBuildResult {
 
 /// Compiles and publishes the application of [options] (whose `*.ngx.dart`
 /// files are generated). [onLog] gets the progress and the table of the files.
+/// [fonts] inlines the font stylesheets (by default from the internet, with
+/// the cache of `.dart_tool/ngx/cache`).
 Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
-    {required DartSdk sdk, bool verbose = false, bool colors = false, void Function(String line)? onLog}) async {
+    {required DartSdk sdk,
+    bool verbose = false,
+    bool colors = false,
+    void Function(String line)? onLog,
+    InlineFontsProcessor? fonts}) async {
   final sw = Stopwatch()..start();
-  final log = onLog ?? stdout.writeln;
+  final void Function(String) log = onLog ?? stdout.writeln;
   final errors = <String>[];
   final warnings = <String>[];
   ApplicationBuildResult done([List<String> files = const []]) =>
@@ -81,63 +91,43 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
     }
   }
 
-  // Compile.
-  final compiledDir = p.join(root, '.dart_tool', 'ngx', 'application', options.compiler.name);
-  final compiled = Directory(compiledDir);
-  if (compiled.existsSync()) compiled.deleteSync(recursive: true);
-  compiled.createSync(recursive: true);
-  const compiledName = 'main.js';
-  final args = [
-    'compile',
-    'js',
-    '-O${options.effectiveOptimizationLevel}',
-    if (options.optimizationScripts) '-Dngx.prod=true' else '--enable-asserts',
-    ...defineArguments(options.defines),
-    if (!options.sourceMapScripts) '--no-source-maps',
-    '-o',
-    p.join(compiledDir, compiledName),
-    p.relative(options.browser, from: root),
-  ];
-  if (verbose) log('ngx: ${sdk.dart} ${args.join(' ')}');
-  final r = await runTool(sdk.dart, args, workingDirectory: root);
-  final output = '${r.stdout}\n${r.stderr}';
+  // The builds: one, or one per locale of `localize`, each compiled with
+  // `-Dngx.locale=<locale>` (the translations are inlined in the generated
+  // code) and with the data of its locale registered.
+  final compiledRoot = p.join(root, '.dart_tool', 'ngx', 'application', options.compiler.name);
+  if (Directory(compiledRoot).existsSync()) Directory(compiledRoot).deleteSync(recursive: true);
+  final builds = <_LocaleBuild>[];
+  if (options.locales.isEmpty) {
+    builds.add(_LocaleBuild(null, '', options.browser, const {}, options.lang, options.baseHref, compiledRoot));
+  } else {
+    for (final locale in options.locales) {
+      final entry = writeLocaleEntry(root, options.browser, locale.locale, onWarning: warnings.add);
+      builds.add(_LocaleBuild(
+        locale.locale,
+        locale.subPath,
+        p.join(root, entry),
+        {'ngx.locale': locale.locale},
+        locale.locale,
+        getLocaleBaseHref(options.baseHref, locale) ?? options.baseHref,
+        p.join(compiledRoot, locale.locale),
+      ));
+    }
+  }
   final mapper = TemplateDiagnosticMapper(root,
       resolvePackageUri: (u) => packages.resolve(u.pathSegments.first, u.pathSegments.skip(1).join('/')));
-  final diagnostics = mapper.mapAll(parseCfeDiagnostics(output, source: 'dart2js', root: root));
-  for (final d in diagnostics) {
-    (d.isError ? errors : warnings).add(d.format());
-  }
-  if (r.exitCode != 0) {
-    if (!diagnostics.any((d) => d.isError)) errors.add('dart2js failed:\n${output.trim()}');
-    return done();
+  for (final build in builds) {
+    final bundle = await _compile(options, build, sdk: sdk, packages: packages, mapper: mapper, verbose: verbose,
+        log: log, errors: errors, warnings: warnings);
+    if (bundle == null) return done();
+    build.bundle = bundle;
   }
 
-  final Dart2JsBundle bundle;
-  try {
-    bundle = finalizeDart2JsOutput(
-      compiledDir: compiledDir,
-      compiledName: compiledName,
-      name: options.entryName,
-      hashBundles: options.hashBundles,
-      sourceMap: options.sourceMapScripts,
-      sourceMapHidden: options.sourceMapHidden,
-      sourcesContent: options.sourcesContent,
-      root: root,
-      sdkRoot: sdk.root,
-      packages: packages,
-    );
-  } on StateError catch (e) {
-    errors.add(e.message);
-    return done();
-  }
-  final files = <OutputFile>[...bundle.files];
-  final initialFiles = <String, InitialFile>{
-    bundle.main: InitialFile(name: options.entryName, type: 'script', entrypoint: true)
-  };
-  final references = <String, String>{options.developmentScriptUrl: bundle.main};
+  // What the builds share: the global stylesheets the page links, the files
+  // the stylesheets reference, the assets.
+  final shared = <OutputFile>[];
+  final initialStyles = <String, InitialFile>{};
+  final references = <String, String>{};
   final excludedAssets = <String>{if (options.index case final index?) index.input};
-
-  // The global stylesheets the page links.
   final stylesheetNames = <String>[];
   if (html != null) {
     for (final href in _stylesheetLinks(html)) {
@@ -146,9 +136,9 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
       final rel = p.split(p.relative(source, from: options.webDir)).join('/');
       if (references.containsKey(rel)) continue;
       final css = _globalStylesheet(source, rel, options);
-      files.addAll(css);
+      shared.addAll(css);
       final name = p.basenameWithoutExtension(source);
-      initialFiles[css.first.path] = InitialFile(name: name, type: 'style', entrypoint: true);
+      initialStyles[css.first.path] = InitialFile(name: name, type: 'style', entrypoint: true);
       stylesheetNames.add(name);
       references[rel] = css.first.path;
       excludedAssets
@@ -156,12 +146,9 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
         ..add('$source.map');
     }
   }
-
-  // The files the stylesheets reference (copied to web/media/ by the build).
   final mediaDir = p.join(options.webDir, 'media');
-  final media = _readMediaManifest(root);
   final published = <String, String>{};
-  for (final name in media) {
+  for (final name in _readMediaManifest(root)) {
     final source = p.join(mediaDir, name);
     excludedAssets.add(source);
     final file = File(source);
@@ -174,10 +161,8 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
       continue;
     }
     published[outName] = name;
-    files.add(OutputFile('${options.outputMedia}/$outName', file.readAsBytesSync()));
+    shared.add(OutputFile('${options.outputMedia}/$outName', file.readAsBytesSync()));
   }
-
-  // Assets.
   final List<AssetFile> assets;
   try {
     assets = options.assets == null
@@ -188,85 +173,250 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
     return done();
   }
 
-  // index.html.
-  if (html != null) {
-    final byPath = {for (final f in files) f.path: f};
-    String readAsset(String file) {
-      final f = byPath[file];
-      if (f == null) throw StateError('Output file does not exist: $file');
-      return f.text;
-    }
+  // The post-bundle steps of each build: index.html and the service worker.
+  final ngx = packages.packages['ngx_next'];
+  final fontsProcessor = options.inlineFonts
+      ? (fonts ??
+          InlineFontsProcessor(
+              minify: options.minifyStyles, cacheDirectory: p.join(root, '.dart_tool', 'ngx', 'cache')))
+      : null;
+  List<OutputFile>? workerScripts;
+  for (final build in builds) {
+    final bundle = build.bundle!;
+    final files = build.files..addAll([...bundle.files, ...shared]);
+    final initialFiles = <String, InitialFile>{
+      bundle.main: InitialFile(name: options.entryName, type: 'script', entrypoint: true),
+      for (final module in bundle.modules) module: const InitialFile(name: '', type: 'script', depth: 1),
+      ...initialStyles,
+    };
+    build.initial = initialFiles;
+    if (html != null) {
+      final byPath = {for (final f in files) f.path: f};
+      String readAsset(String file) {
+        final f = byPath[file];
+        if (f == null) throw StateError('Output file does not exist: $file');
+        return f.text;
+      }
 
-    final ngx = packages.packages['ngx_next'];
-    final result = generateIndexHtml(
-      html: html,
-      options: options,
-      initialFiles: initialFiles,
-      readAsset: readAsset,
-      // The CLI's insertion order: polyfills, global styles, global scripts, main.
-      entrypoints: [
-        for (final name in stylesheetNames) (name, false),
-        (options.entryName, false),
-      ],
-      references: references,
-      deferredChunksIntegrity: options.subresourceIntegrity
-          ? {
-              for (final chunk in bundle.chunks) chunk: sriIntegrity(readAsset(chunk)),
-            }
-          : null,
-      lang: options.lang,
-      languageDirection: ngx == null ? null : languageDirectionFromLocales(p.join(ngx, 'locales')),
-    );
-    warnings.addAll(result.warnings);
-    errors.addAll(result.errors);
-    files.add(OutputFile.text(options.index!.output, result.csrContent));
+      final hinted = options.index!.preloadInitial;
+      final result = await generateIndexHtml(
+        html: html,
+        options: options,
+        initialFiles: initialFiles,
+        readAsset: readAsset,
+        // The CLI's insertion order: polyfills, global styles, global scripts, main.
+        entrypoints: [
+          for (final name in stylesheetNames) (name, false),
+          (options.entryName, false),
+        ],
+        references: {...references, options.developmentScriptUrl: bundle.main},
+        deferredChunksIntegrity: options.subresourceIntegrity
+            ? {for (final chunk in bundle.chunks) chunk: sriIntegrity(readAsset(chunk))}
+            : null,
+        // The modules without a modulepreload (with their integrity) are
+        // covered by the import map.
+        chunksIntegrity: options.subresourceIntegrity && !hinted
+            ? {for (final module in bundle.modules) module: sriIntegrity(readAsset(module))}
+            : null,
+        lang: build.lang,
+        baseHref: build.baseHref,
+        languageDirection: ngx == null ? null : languageDirectionFromLocales(p.join(ngx, 'locales')),
+        stylesheets: {for (final f in files) if (f.path.endsWith('.css')) f.path: f.text},
+        fonts: fontsProcessor,
+      );
+      warnings.addAll(result.warnings);
+      errors.addAll(result.errors);
+      files.add(OutputFile.text(options.index!.output, result.csrContent));
+    }
+    if (options.serviceWorker case final config?) {
+      try {
+        final manifest = await generateServiceWorkerManifest(
+            root: root,
+            configPath: config,
+            baseHref: build.baseHref ?? '/',
+            indexHtml: options.index?.output,
+            files: files,
+            assets: assets);
+        workerScripts ??= await serviceWorkerScripts(root: root, sdk: sdk, packages: packages, packagesFile: packagesFile);
+        files
+          ..add(OutputFile.text('ngsw.json', manifest))
+          ..addAll(workerScripts);
+      } on StateError catch (e) {
+        errors.add(e.message);
+      }
+    }
   }
   if (errors.isNotEmpty) return done();
 
   // Write.
   final base = Directory(options.outputBase);
   if (options.deleteOutputPath) _emptyDirectory(base);
-  final browser = options.browserOutput;
   final written = <String>[];
   final browserPrefix = options.outputBrowser.isEmpty ? '' : '${options.outputBrowser}/';
-  for (final f in files) {
-    File(_onDisk(browser, f.path))
-      ..parent.createSync(recursive: true)
-      ..writeAsBytesSync(f.bytes);
-    written.add('$browserPrefix${f.path}');
-  }
-  for (final asset in assets) {
-    final target = File(_onDisk(browser, asset.destination))..parent.createSync(recursive: true);
-    File(asset.source).copySync(target.path);
-    written.add('$browserPrefix${asset.destination}');
+  final stats = <BundleStats>[];
+  final estimate = options.optimizationScripts || options.minifyStyles;
+  for (final build in builds) {
+    final prefix = build.subPath.isEmpty ? '' : '${build.subPath}/';
+    for (final f in build.files) {
+      File(_onDisk(options.browserOutput, '$prefix${f.path}'))
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(f.bytes);
+      written.add('$browserPrefix$prefix${f.path}');
+      // The table of the files: scripts and stylesheets, and the module of
+      // dart2wasm.
+      if (RegExp(r'\.(?:css|m?js|wasm)$').hasMatch(f.path) && !_isWorkerScript(f.path)) {
+        stats.add(BundleStats(
+          initial: build.initial.containsKey(f.path) || f.path.endsWith('.wasm'),
+          file: '$prefix${f.path}',
+          name: build.initial[f.path]?.name ?? (f.path.endsWith('.wasm') ? options.entryName : '-'),
+          rawSize: f.bytes.length,
+          transferSize: estimate ? estimatedTransferSize(f.bytes) : null,
+        ));
+      }
+    }
+    for (final asset in assets) {
+      final target = File(_onDisk(options.browserOutput, '$prefix${asset.destination}'))..parent.createSync(recursive: true);
+      File(asset.source).copySync(target.path);
+      written.add('$browserPrefix$prefix${asset.destination}');
+    }
   }
   if (options.extractLicenses) {
-    final text = extractLicenses(bundle.inputs, root: root, sdkRoot: sdk.root, packages: packages);
+    final inputs = {for (final build in builds) ...build.bundle!.inputs}.toList();
+    final text = extractLicenses(inputs, root: root, sdkRoot: sdk.root, packages: packages);
     File(p.join(options.outputBase, '3rdpartylicenses.txt'))
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(text);
     written.add('3rdpartylicenses.txt');
   }
-
-  // The table of the files.
-  final estimate = options.optimizationScripts || options.minifyStyles;
-  final stats = [
-    for (final f in files)
-      if (RegExp(r'\.(?:css|m?js)$').hasMatch(f.path))
-        BundleStats(
-          initial: initialFiles.containsKey(f.path),
-          file: f.path,
-          name: initialFiles[f.path]?.name ?? '-',
-          rawSize: f.bytes.length,
-          transferSize:
-              estimate && (f.path.endsWith('.js') || f.path.endsWith('.css')) ? estimatedTransferSize(f.bytes) : null,
-        ),
-  ];
   final table = generateBuildStatsTable(stats,
       colors: colors, showTotalSize: true, showEstimatedTransferSize: estimate, verbose: verbose);
   if (table.isNotEmpty) log('$table\n');
   return done(written);
 }
+
+bool _isWorkerScript(String path) =>
+    path == 'ngsw-worker.js' || path == 'safety-worker.js' || path == 'worker-basic.min.js';
+
+/// A compilation of the application: the only one, or that of a locale.
+class _LocaleBuild {
+  _LocaleBuild(this.locale, this.subPath, this.entry, this.defines, this.lang, this.baseHref, this.compiledDir);
+
+  final String? locale;
+
+  /// The directory of the browser output, with `/` separators (empty: its
+  /// root).
+  final String subPath;
+
+  /// The library compiled, absolute.
+  final String entry;
+  final Map<String, String> defines;
+  final String? lang;
+  final String? baseHref;
+  final String compiledDir;
+  Dart2JsBundle? bundle;
+  Map<String, InitialFile> initial = const {};
+
+  /// The files of the output of the build, relative to [subPath].
+  final List<OutputFile> files = [];
+}
+
+/// Compiles [build]; null when it fails (with [errors]).
+Future<Dart2JsBundle?> _compile(ApplicationOptions options, _LocaleBuild build,
+    {required DartSdk sdk,
+    required PackageConfig packages,
+    required TemplateDiagnosticMapper mapper,
+    required bool verbose,
+    required void Function(String) log,
+    required List<String> errors,
+    required List<String> warnings}) async {
+  final root = options.root;
+  Directory(build.compiledDir).createSync(recursive: true);
+  final wasm = options.compiler == ApplicationCompiler.dart2wasm;
+  final args = [
+    'compile',
+    wasm ? 'wasm' : 'js',
+    '-O${options.effectiveOptimizationLevel}',
+    if (options.optimizationScripts) '-Dngx.prod=true' else '--enable-asserts',
+    ...defineArguments({...build.defines, ...options.defines}),
+    // dart2wasm always writes the map: its sources are those of the licenses.
+    if (!wasm && !options.sourceMapScripts) '--no-source-maps',
+    '-o',
+    p.join(build.compiledDir, wasm ? 'main.wasm' : 'main.js'),
+    p.relative(build.entry, from: root),
+  ];
+  if (verbose) log('ngx: ${sdk.dart} ${args.join(' ')}');
+  final r = await runTool(sdk.dart, args, workingDirectory: root);
+  final output = '${r.stdout}\n${r.stderr}';
+  final diagnostics = mapper.mapAll(parseCfeDiagnostics(output, source: options.compiler.name, root: root));
+  for (final d in diagnostics) {
+    (d.isError ? errors : warnings).add(d.format());
+  }
+  if (r.exitCode != 0) {
+    if (!diagnostics.any((d) => d.isError)) errors.add('${options.compiler.name} failed:\n${output.trim()}');
+    return null;
+  }
+  try {
+    return wasm
+        ? finalizeDart2WasmOutput(
+            compiledDir: build.compiledDir,
+            name: options.entryName,
+            hashBundles: options.hashBundles,
+            sourceMap: options.sourceMapScripts,
+            sourceMapHidden: options.sourceMapHidden,
+            sourcesContent: options.sourcesContent,
+            sri: options.subresourceIntegrity,
+            crossOrigin: options.crossOrigin,
+            root: root,
+            sdkRoot: sdk.root,
+            packages: packages)
+        : finalizeDart2JsOutput(
+            compiledDir: build.compiledDir,
+            compiledName: 'main.js',
+            name: options.entryName,
+            hashBundles: options.hashBundles,
+            sourceMap: options.sourceMapScripts,
+            sourceMapHidden: options.sourceMapHidden,
+            sourcesContent: options.sourcesContent,
+            root: root,
+            sdkRoot: sdk.root,
+            packages: packages);
+  } on StateError catch (e) {
+    errors.add(e.message);
+    return null;
+  } on FormatException catch (e) {
+    errors.add(e.message);
+    return null;
+  }
+}
+
+/// The base href of [locale] (the CLI's `getLocaleBaseHref`): its `baseHref`,
+/// else its `subPath`, after [baseHref].
+String? getLocaleBaseHref(String? baseHref, LocaleOutput locale) {
+  baseHref ??= '';
+  final suffix = locale.baseHref ?? '${locale.subPath}/';
+  if (suffix.isEmpty) return null;
+  var joined = _addTrailingSlash(joinUrlParts([baseHref, suffix]));
+  if (baseHref.isNotEmpty && !baseHref.startsWith('/')) joined = _stripLeadingSlash(joined);
+  return joined;
+}
+
+/// The CLI's `joinUrlParts`.
+String joinUrlParts(List<String> parts) {
+  final normalized = <String>[];
+  for (final part in parts) {
+    if (part.isEmpty) continue;
+    var s = part;
+    if (part.startsWith('/')) s = s.substring(1);
+    if (part.endsWith('/') && s.isNotEmpty) s = s.substring(0, s.length - 1);
+    if (s.isNotEmpty) normalized.add(s);
+  }
+  final joined = normalized.join('/');
+  return normalized.isNotEmpty && RegExp(r'^https?:\/\/').hasMatch(normalized.first) ? joined : '/$joined';
+}
+
+String _addTrailingSlash(String url) => url.endsWith('/') ? url : '$url/';
+
+String _stripLeadingSlash(String url) => url.length > 1 && url.startsWith('/') ? url.substring(1) : url;
 
 /// The `href`s of the stylesheets [html] links.
 List<String> _stylesheetLinks(String html) {

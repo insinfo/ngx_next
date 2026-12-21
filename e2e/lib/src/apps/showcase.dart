@@ -97,14 +97,14 @@ final showcase = AppSpec(
       final ui = c.ui;
       await ui.goto('/');
       final splitting = !c.isAngular && c.variant!.compiler == Compiler.dart2js;
-      if (splitting && c.requests().any((p) => p.endsWith('.part.js'))) {
+      if (splitting && c.requests().any(isDeferredPartFile)) {
         throw FlowFailure('the deferred part file was loaded before the @defer trigger');
       }
       await ui.expectText('.placeholder', 'Heavy component not loaded.');
       await ui.click('#load-heavy');
       await ui.expectCount('#heavy .cell', 12);
       await ui.expectText('#heavy .heavy', RegExp(r'^Heavy component loaded \(12 rows\)'));
-      if (splitting && !c.requests().any((p) => p.endsWith('.part.js'))) {
+      if (splitting && !c.requests().any(isDeferredPartFile)) {
         throw FlowFailure('the @defer block did not load its part file');
       }
       await ui.snap('loaded');

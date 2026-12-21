@@ -102,7 +102,7 @@ final router = AppSpec(
       final ui = c.ui;
       await ui.goto('/');
       final lazy = !c.isAngular && c.variant!.compiler == Compiler.dart2js;
-      if (lazy && c.requests().any((p) => p.endsWith('.part.js'))) {
+      if (lazy && c.requests().any(isDeferredPartFile)) {
         throw FlowFailure('the lazy route was loaded before navigating to it');
       }
       await ui.click('#nav-admin');
@@ -113,7 +113,7 @@ final router = AppSpec(
       await ui.expectPath('/admin');
       await ui.expectText('#admin-info', 'Admin area: 4 heroes managed.');
       await ui.expectTitle('Admin');
-      if (lazy && !c.requests().any((p) => p.endsWith('.part.js'))) {
+      if (lazy && !c.requests().any(isDeferredPartFile)) {
         throw FlowFailure('the lazy route did not load its part file');
       }
       await ui.snap('admin');

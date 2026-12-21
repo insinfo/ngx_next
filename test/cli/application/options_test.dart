@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:ngx_next/src/cli/application/options.dart';
+import 'package:ngx_next/src/cli/localize.dart' show LocaleOutput;
 import 'package:ngx_next/src/cli/project_config.dart';
 import 'package:ngx_next/src/third_party/path/path.dart' as p;
 import 'package:test/test.dart';
@@ -154,18 +155,33 @@ void main() {
     expect(() => normalize({'crossOrigin': 'x'}), fails('"crossOrigin" must be none, anonymous or use-credentials'));
     expect(() => normalize({'compiler': 'tsc'}), fails('"compiler" must be dart2js or dart2wasm'));
     expect(() => normalize({'compilerOptions': {'optimizationLevel': 5}}), fails('from 0 to 4'));
-    for (final (name, value) in [
-      ('serviceWorker', true),
-      ('localize', true),
-      ('prerender', true),
-      ('ssr', true),
-      ('compiler', 'dart2wasm'),
-    ]) {
+    for (final (name, value) in [('prerender', true), ('ssr', true), ('appShell', true), ('outputMode', 'static')]) {
       expect(() => normalize({name: value}), fails('not supported'), reason: name);
     }
-    expect(() => normalize({'security': {'autoCsp': true}}), fails('not supported'));
-    expect(normalize({'serviceWorker': false, 'localize': false, 'security': {'autoCsp': false}}).browser,
-        p.join(root, 'web', 'main.dart'));
+    expect(() => normalize({'serviceWorker': 1}), fails('"serviceWorker" must be false, true or the path'));
+    expect(() => normalize({'security': {'autoCsp': {'other': true}}}), fails('unknown option "security.autoCsp.other"'));
+  });
+
+  test('serviceWorker, security.autoCsp, compiler and locales', () {
+    final off = normalize({'serviceWorker': false, 'security': {'autoCsp': false}});
+    expect(off.serviceWorker, isNull);
+    expect(off.autoCsp, isFalse);
+    expect(off.index!.preloadInitial, isTrue);
+    final on = normalize({'serviceWorker': true, 'security': {'autoCsp': true}});
+    expect(on.serviceWorker, p.join(root, 'ngsw-config.json'));
+    expect(on.autoCsp, isTrue);
+    expect(on.autoCspUnsafeEval, isFalse);
+    // No preloads with a service worker, as in the CLI.
+    expect(on.index!.preloadInitial, isFalse);
+    expect(normalize({'serviceWorker': 'web/sw.json'}).serviceWorker, p.join(root, 'web', 'sw.json'));
+    expect(normalize({'security': {'autoCsp': {'unsafeEval': true}}}).autoCspUnsafeEval, isTrue);
+    final wasm = normalize({'compiler': 'dart2wasm', 'optimization': true});
+    expect(wasm.compiler, ApplicationCompiler.dart2wasm);
+    expect(wasm.effectiveOptimizationLevel, 2);
+    expect(normalize({'compiler': 'dart2wasm'}).effectiveOptimizationLevel, 0);
+    final localized = normalizeApplicationOptions(root, {'browser': 'web/main.dart'},
+        locales: const [LocaleOutput('fr'), LocaleOutput('es', subPath: '')]);
+    expect([for (final l in localized.locales) (l.locale, l.subPath)], [('fr', 'fr'), ('es', '')]);
   });
 
   test('isApplication and the built-in configurations', () {

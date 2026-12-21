@@ -110,7 +110,9 @@ ngx.json or on the command line, see README):
   --[no-]extract-licenses        Write 3rdpartylicenses.txt (default: on).
   --[no-]delete-output-path      Empty the output path first (default: on).
   --index <file>                 The index HTML file (default: web/index.html).
-  --compiler <dart2js>           The compiler (dart2wasm: not yet supported).
+  --compiler <dart2js|dart2wasm>  The compiler (dart2wasm: the browser needs WasmGC).
+  --[no-]localize                The application of every locale of "i18n" in
+                                 <output>/browser/<subPath>/ (as "localize" in ngx.json).
   -D<name>=<value>               A constant of String.fromEnvironment for the compiler.
   --dart-sdk <dir>               The Dart SDK to compile with (default: the running one).
 ''';
@@ -225,6 +227,16 @@ Future<void> main(List<String> args) async {
     exitCode = 64;
     return;
   }
+  final i18n = styles.i18n;
+  // The locales of the application output: those of `localize` (ngx.json),
+  // or all of them with `--localize`, as in the CLI.
+  final applicationLocales = overrides == null
+      ? const <LocaleOutput>[]
+      : i18n.localize.isEmpty && args.contains('--localize') && i18n.defined
+          ? i18n.all
+          : args.contains('--no-localize')
+              ? const <LocaleOutput>[]
+              : i18n.localize;
   ApplicationOptions? application;
   var styleOptions = styles.options;
   if (overrides != null) {
@@ -234,8 +246,7 @@ Future<void> main(List<String> args) async {
       final merged = loadProjectOptions(root.path, configurations: configurations);
       if (_flag(args, 'optimization') case final o?) merged['optimization'] = o;
       if (_flag(args, 'source-map') case final m?) merged['sourceMap'] = m;
-      if (args.contains('--localize') || _optionValues(args, '--localize').isNotEmpty) merged['localize'] = true;
-      application = normalizeApplicationOptions(root.path, merged, overrides: overrides);
+      application = normalizeApplicationOptions(root.path, merged, overrides: overrides, locales: applicationLocales);
       // The URLs of the files the stylesheets reference, in the generated code.
       styleOptions = styleOptions!.copyWith(
           deployUrl: application.deployUrl,
@@ -247,10 +258,13 @@ Future<void> main(List<String> args) async {
       return;
     }
   }
-  final i18n = styles.i18n;
   final entry = legacyLocalize ?? (overrides == null ? _optionValues(args, '--localize').lastOrNull : null);
   // Without a selection, `--localize` is for all the locales, as in the CLI.
-  final localized = i18n.localize.isEmpty && entry != null && i18n.defined ? i18n.all : i18n.localize;
+  final localized = overrides != null
+      ? applicationLocales
+      : i18n.localize.isEmpty && entry != null && i18n.defined
+          ? i18n.all
+          : i18n.localize;
   final source = _optionValues(args, '--source-locale').lastOrNull;
   final outputs = {
     if (source != null) LocaleOutput(source),

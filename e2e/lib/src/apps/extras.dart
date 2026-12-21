@@ -85,7 +85,7 @@ final extras = AppSpec(
       await ui.expectText('#when', RegExp(r'^not ready'));
       await ui.click('#ready');
       await ui.expectText('#lazy .lazy', 'lazy panel (3 items)');
-      if (!c.isAngular && c.variant!.compiler == Compiler.dart2js && !c.requests().any((p) => p.endsWith('.part.js'))) {
+      if (!c.isAngular && c.variant!.compiler == Compiler.dart2js && !c.requests().any(isDeferredPartFile)) {
         throw FlowFailure('the @defer block did not load its part file');
       }
       await ui.expectText('#risky', 'all good');

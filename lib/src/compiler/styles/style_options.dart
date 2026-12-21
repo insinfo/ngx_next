@@ -140,9 +140,8 @@ class StyleOptions {
   /// Server rendered pages inline their critical CSS with `CriticalCss`
   /// (`package:ngx_next/server.dart`), as `@angular/ssr` does.
   ///
-  /// TODO(application): the Angular CLI also does it on the `index.html` it
-  /// generates; the application output of `ngx build` (lib/src/cli/application/)
-  /// will (stage 2).
+  /// The application output of `ngx build` does it on the `index.html` it
+  /// writes, as the Angular CLI does (lib/src/cli/application/).
   final bool inlineCritical;
 
   /// Generates source maps for stylesheets (`sourceMap.styles`): an inline

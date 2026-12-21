@@ -9,9 +9,13 @@ import 'serve/web_compiler.dart' show PackageConfig;
 
 /// A locale that an application is compiled for.
 class LocaleOutput {
-  const LocaleOutput(this.locale, {String? subPath}) : subPath = subPath ?? locale;
+  const LocaleOutput(this.locale, {String? subPath, this.baseHref}) : subPath = subPath ?? locale;
 
   final String locale;
+
+  /// The `baseHref` of the locale (i18n.locales.<locale>.baseHref), which
+  /// the application output uses instead of `<subPath>/` after the base href.
+  final String? baseHref;
 
   /// The folder of the output path the application is written to, which may be
   /// the output path itself (an empty string).

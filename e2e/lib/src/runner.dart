@@ -159,7 +159,8 @@ class Runner {
     final out = Directory('${options.outDir.path}/${app.name}/${variant.name}');
     final CompileResult compiled;
     try {
-      compiled = await compileApp(_appDir(app), variant, Directory('${out.path}/www'), defines: app.defines);
+      compiled = await compileApp(_appDir(app), variant, Directory('${out.path}/www'),
+          defines: app.defines, repo: repoRoot(options.e2eRoot), ngxBuildArgs: app.ngxBuildArgs);
     } catch (e) {
       report.builds.add(BuildInfo(app.name, variant.name, Duration.zero, 0, '$e'));
       log('  ${variant.name}: BUILD FAILED\n$e');

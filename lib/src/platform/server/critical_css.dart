@@ -30,12 +30,18 @@ class CriticalCss {
   ///
   /// [onWarning] receives the selectors that were not understood and the
   /// stylesheets that pages link and [stylesheets] has not.
-  CriticalCss(Map<String, String> stylesheets, {void Function(String message)? onWarning})
+  ///
+  /// [publicPath] (for the `index.html` of `ngx build`, as the Angular CLI
+  /// runs Beasties) makes [stylesheets] the files of an output, by their path
+  /// in it, which pages link under [publicPath] (the deploy URL; empty
+  /// without one); other remote stylesheets are left as they are.
+  CriticalCss(Map<String, String> stylesheets, {void Function(String message)? onWarning, String? publicPath})
       : _processor = CriticalCssProcessor(
           [for (final MapEntry(:key, :value) in stylesheets.entries) compileCriticalStylesheet(value, href: key)],
           inlineFonts: true,
           preloadFonts: true,
           onWarning: onWarning,
+          publicPath: publicPath,
         ) {
     if (onWarning == null) return;
     for (final sheet in _processor.stylesheets) {

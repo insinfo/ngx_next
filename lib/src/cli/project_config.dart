@@ -294,7 +294,7 @@ I18nSettings loadI18nSettings(String root, {List<String> configurations = const 
       if (value['baseHref'] is! String) fail('"$what.baseHref" must be a string.');
       if (subPath != null) fail('"$what" cannot have both "subPath" and "baseHref".');
     }
-    return LocaleOutput(locale, subPath: subPath as String?);
+    return LocaleOutput(locale, subPath: subPath as String?, baseHref: value['baseHref'] as String?);
   }
 
   final source = i18n?['sourceLocale'];

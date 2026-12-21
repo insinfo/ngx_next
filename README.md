@@ -359,8 +359,8 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
   in the map's `x_google_ignoreList` (the CLI applies `vendor` to script maps only).
 - Not minifying, the stylesheets are printed like the CLI's development builds (esbuild's formatting, with a
   `/* lib/card.scss */` file comment).
-- `inlineCritical` is accepted but has no effect yet: critical CSS inlining (Beasties) of the `index.html` of the
-  [application output](#application-output) is not done yet.
+- `inlineCritical` inlines the critical CSS (Beasties) in the `index.html` of the
+  [application output](#application-output).
 - Processed stylesheets are cached like compiled ones: a no-op build processes nothing.
 
 ### Application output
@@ -433,15 +433,33 @@ command line:
 - `extractLicenses` (default `true`; `false` in `development`) writes `3rdpartylicenses.txt` with the packages
   dart2js compiled: the SPDX identifier of their license file when it is a common license, else
   `SEE LICENSE IN <file>`.
-- Extensions of ngx: `compiler` (`dart2js`) and `compilerOptions.optimizationLevel`; `-D<name>=<value>`.
-- The table of the files is the CLI's; the estimated transfer sizes are those of gzip (the CLI uses Brotli).
+- `optimization.styles.inlineCritical` puts the critical CSS of the page in `index.html` (Beasties, with the options
+  of the CLI: the rules the page uses, the stylesheets then loaded without blocking, with a `<noscript>` fallback).
+  The critical CSS is always compressed (the port of Beasties has no other serialization).
+- `optimization.fonts.inline` downloads the stylesheets of Google Fonts and Adobe Fonts that `index.html` links and
+  inlines them, with a `preconnect` (cached in `.dart_tool/ngx/cache`, through `HTTPS_PROXY`).
+- The nonce of an `ngCspNonce` attribute goes on the inline scripts and styles and on the stylesheet links, as in the
+  CLI. `security.autoCsp` (`true` or `{"unsafeEval": true}`) adds a hash-based strict Content Security Policy in a
+  `<meta>`, loading the scripts with an inline loader, as the CLI does (with `'wasm-unsafe-eval'` for dart2wasm).
+- `serviceWorker` (`true`: `ngsw-config.json` at the package root, or a path) writes `ngsw.json` for the files of the
+  output, and the scripts of the service worker of ngx_next (`ngsw-worker.js`, `safety-worker.js`,
+  `worker-basic.min.js`), compiled once per SDK in `.dart_tool/ngx/ngsw`. Index preloads are then off, as in the CLI.
+- `localize` (`true`, the locales of `i18n`, or some of them; `--localize` on the command line) compiles the
+  application once per locale, with its translations and its locale data, into `browser/<subPath>/`, each with its
+  `index.html` (`lang`, `dir` and the base href of the locale: its `baseHref`, else `<subPath>/` after `baseHref`),
+  its assets and its service worker.
+- `"compiler": "dart2wasm"` (an extension of ngx; the browser needs WasmGC) writes `main-<hash>.wasm`, the support
+  module `main-<hash>.mjs` (preloaded) and the script that loads them, `main-<hash>.js`, which `index.html` loads as
+  the one of dart2js; with `subresourceIntegrity`, the module is fetched with its integrity and the support module
+  is covered by its preload or by the import map. `optimization.scripts` compiles with `-O2`, else `-O0`.
+- Extensions of ngx: `compiler` (`dart2js`, `dart2wasm`) and `compilerOptions.optimizationLevel`; `-D<name>=<value>`.
+- The table of the files is the CLI's, with the module of dart2wasm; the estimated transfer sizes are those of gzip
+  (the CLI uses Brotli).
 
-Not done yet: critical CSS in `index.html` (`optimization.styles.inlineCritical`), inlined fonts
-(`optimization.fonts`), `security.autoCsp`, `serviceWorker` and `localize` in the output (use `ngx ngsw-config`
-and `ngx build --localize <entry.dart>`), `"compiler": "dart2wasm"`, and prerendering (`server`, `prerender`,
-`appShell`, `outputMode`). Not applicable to Dart: `polyfills`, `tsConfig`, `aot`, `loader`, `conditions`,
-`externalDependencies`, `fileReplacements`, `define` (`-D` defines `String.fromEnvironment` constants instead).
-Not done: `budgets`, `statsJson`, `namedChunks`, `styles`/`scripts` (global stylesheets are those of `web/`).
+Not done yet: prerendering (`server`, `prerender`, `appShell`, `outputMode`). Not applicable to Dart: `polyfills`,
+`tsConfig`, `aot`, `loader`, `conditions`, `externalDependencies`, `fileReplacements`, `define` (`-D` defines
+`String.fromEnvironment` constants instead). Not done: `budgets`, `statsJson`, `namedChunks`, `styles`/`scripts`
+(global stylesheets are those of `web/`), dart2wasm with a dart2js fallback.
 
 #### Deep links on the server
 
@@ -470,7 +488,9 @@ the messages of `ngx extract-i18n`) are options of `ngx.json`, with the names an
 }
 ```
 
-`ngx build --localize web/main.dart` compiles the application with dart2js once per locale, into `build/i18n/pt/`,
+In an application (`"browser"`, see [Application output](#application-output)), `ngx build` with `"localize"`
+writes the application of each locale in `dist/<name>/browser/<subPath>/`, as `ng build` does. In other packages,
+`ngx build --localize web/main.dart` (deprecated) compiles the application with dart2js once per locale, into `build/i18n/pt/`,
 `build/i18n/fr/` and `build/i18n/es/`. Each one only has the translations of its locale, its `LOCALE_ID`, and its locale
 data registered (that of `pt` for `pt-BR`, with a warning, as in the CLI). `"localize": ["fr"]`, for example in a
 configuration, builds some of them. `--translation fr=messages.fr.xlf` does it without a configuration file.
@@ -710,7 +730,9 @@ Done or mostly done:
 In progress or not started:
 - [x] Application output of `ngx build` (`browser`): `dist/<name>/browser` with `index.html`, hashed names,
       `baseHref`, `deployUrl`, subresource integrity, assets, licenses, script source maps
-- [ ] Critical CSS inlining in a static `index.html`, and other smaller APIs
+- [x] Application output: critical CSS and inlined fonts in `index.html`, CSP nonce, auto-CSP, service worker,
+      one output per locale, dart2wasm
+- [ ] Prerendering (SSG) in the application output, and other smaller APIs
 
 ## Development
 

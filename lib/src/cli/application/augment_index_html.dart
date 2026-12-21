@@ -151,7 +151,10 @@ String dartDeferredLibraryLoaderScript(Map<String, String> integrity, CrossOrigi
 }
 
 /// The Subresource Integrity metadata of [content] (`sha384-<base64>`).
-String sriIntegrity(String content) => 'sha384-${base64Encode(sha384(utf8.encode(content)))}';
+String sriIntegrity(String content) => sriIntegrityOfBytes(utf8.encode(content));
+
+/// The Subresource Integrity metadata of [bytes].
+String sriIntegrityOfBytes(List<int> bytes) => 'sha384-${base64Encode(sha384(bytes))}';
 
 /// The `integrity` attribute of [content].
 String generateSriAttributes(String content) => 'integrity="${sriIntegrity(content)}"';
@@ -357,22 +360,25 @@ IndexHtmlTransformResult augmentIndexHtml(AugmentIndexHtmlOptions params) {
             rewriter
               ..emitStartTag(tag)
               ..emitRaw('<base href="$baseHref">');
-            if (subResourceIntegrityTag != null) rewriter.emitRaw(subResourceIntegrityTag);
+            if (subResourceIntegrityTag != null) rewriter.emitRaw(subResourceIntegrityTag!);
             if (deferredLoaderTag != null) rewriter.emitRaw(deferredLoaderTag!);
             deferredLoaderTag = null;
             return;
           }
-          if (!baseTagExists && deferredLoaderTag != null) {
-            rewriter
-              ..emitStartTag(tag)
-              ..emitRaw(deferredLoaderTag!);
+          // Without a base href, the CLI writes no import map (whose integrity
+          // it then does not check); here it is written first in <head>.
+          if (!baseTagExists && (deferredLoaderTag != null || subResourceIntegrityTag != null)) {
+            rewriter.emitStartTag(tag);
+            if (subResourceIntegrityTag != null) rewriter.emitRaw(subResourceIntegrityTag!);
+            if (deferredLoaderTag != null) rewriter.emitRaw(deferredLoaderTag!);
+            subResourceIntegrityTag = null;
             deferredLoaderTag = null;
             return;
           }
         case 'base':
           // Adjust base href if specified
           if (baseHref != null) _updateAttribute(tag, 'href', baseHref);
-          if (subResourceIntegrityTag != null) rewriter.emitRaw(subResourceIntegrityTag);
+          if (subResourceIntegrityTag != null) rewriter.emitRaw(subResourceIntegrityTag!);
           if (deferredLoaderTag != null) {
             // After the element itself, unlike the import map of the CLI
             // (which the browser then reads before `<base>`).
