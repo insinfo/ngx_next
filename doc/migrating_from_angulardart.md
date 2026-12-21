@@ -102,6 +102,26 @@ dart run ngx_next:ngx build          # or: watch / serve
 dart compile js -O2 -o build/main.dart.js web/main.dart
 ```
 
+Instead of `webdev build` (or of `dart compile js` by hand), an application
+can let `ngx build` compile and publish it, as `ng build` does: with
+`"browser": "web/main.dart"` in `ngx.json` (what `ngx new` writes; `ngx
+migrate` does not add it), `ngx build` also writes `dist/<name>/browser/`,
+ready to publish: `index.html` (the `<script src="main.dart.js">` of
+`web/index.html` updated with the hashed name of the build), the scripts
+and `@defer` chunks of dart2js, the global stylesheets, the files the
+stylesheets reference, the other files of `web/` and
+`3rdpartylicenses.txt`. The default configuration is then `production`
+(`-O4`, `-Dngx.prod=true`, minified stylesheets, critical CSS). The
+`dart2js_args` of a `build.yaml` become options of `ngx.json`:
+`"compilerOptions": {"optimizationLevel": 2}` for `-O2` (`-O4` trusts the
+types; keep a lower level if the application relies on catching the
+`TypeError` of failed casts), `-D` on the command line for the
+environment declarations. See
+[Application output](../README.md#application-output) for the options
+(`outputPath`, `baseHref`, `deployUrl`, `subresourceIntegrity`,
+`serviceWorker`, `localize`, `"compiler": "dart2wasm"`, prerendering), and
+`--codegen-only` to generate the `.ngx.dart` files only.
+
 `ngx build` writes the following next to each library that declares
 components, directives, pipes or `@GenerateInjector`s:
 

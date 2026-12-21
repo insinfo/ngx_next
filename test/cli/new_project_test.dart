@@ -1,8 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:ngx_next/src/cli/application/application_builder.dart';
+import 'package:ngx_next/src/cli/application/options.dart';
 import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/new_project.dart';
 import 'package:ngx_next/src/cli/project_config.dart';
+import 'package:ngx_next/src/cli/serve/web_compiler.dart' show DartSdk;
 import 'package:test/test.dart';
 
 import '../compiler/e2e/fixture_support.dart';
@@ -30,6 +34,10 @@ void main() {
     expect(read('bin/server.dart'), contains('html = criticalCss.inline(html);'));
     expect(read('bin/server.dart'), contains("stderr.writeln('SSR failed for \${request.uri}: \$e\\n\$st');"));
     expect(read('.gitignore'), contains('*.ngx.dart'));
+    // The application output, as with `ng new`.
+    expect(read('.gitignore'), contains('\n/dist\n'));
+    expect(jsonDecode(read('ngx.json')), {'browser': 'web/main.dart'});
+    expect(read('README.md'), contains('dist/my_app/browser'));
   });
 
   test('relative paths are absolute and written with forward slashes', () {
@@ -76,6 +84,7 @@ void main() {
       expect(read('web/index.html'), contains('href="styles.css"'));
       expect(read('.gitignore'), contains('web/styles.css'));
       expect(loadStyleOptions(dir.path).inlineStyleLanguage.name, style);
+      expect(jsonDecode(read('ngx.json')), {'browser': 'web/main.dart', 'inlineStyleLanguage': style});
       // Build the generated app (against this ngx_next).
       final files = {
         for (final f in dir.listSync(recursive: true).whereType<File>())
@@ -93,7 +102,31 @@ void main() {
   test('--style=css keeps CSS', () {
     final dir = createProject(NewProjectOptions(name: 'plain', path: '/x', parent: parent.path));
     expect(File('${dir.path}/web/styles.css').existsSync(), isTrue);
-    expect(File('${dir.path}/ngx.json').existsSync(), isFalse);
+    expect(jsonDecode(File('${dir.path}/ngx.json').readAsStringSync()), {'browser': 'web/main.dart'});
     expect(File('${dir.path}/lib/app.dart').readAsStringSync(), contains("styles: ['h1 { color: #c3002f; }'],"));
   });
+
+  test('the application output of the new app: dist/<name>/browser with index.html', () async {
+    final dir = createProject(NewProjectOptions(name: 'fixture', path: '/x', parent: parent.path));
+    final files = {
+      for (final f in dir.listSync(recursive: true).whereType<File>())
+        f.path.substring(dir.path.length + 1): f.readAsStringSync(),
+    };
+    final pkg = setUpPackage(files);
+    addTearDown(() => pkg.deleteSync(recursive: true));
+    final configurations = ['production'];
+    final stats = Builder(BuildOptions(
+            root: pkg, styles: loadStyleOptions(pkg.path, configurations: configurations), printDiagnostics: false))
+        .build();
+    expect(stats.diagnostics, isEmpty);
+    final options =
+        normalizeApplicationOptions(pkg.path, loadProjectOptions(pkg.path, configurations: configurations));
+    final result = await buildApplication(options, sdk: DartSdk.detect(), onLog: (_) {});
+    expect(result.errors, isEmpty);
+    final browser = '${pkg.path}/dist/fixture/browser';
+    final html = File('$browser/index.html').readAsStringSync();
+    expect(html, matches(RegExp(r'<script defer src="main-[A-Z2-7]{8}\.js"')));
+    expect(html, contains('<app-root></app-root>'));
+    expect(result.files, contains('3rdpartylicenses.txt'));
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

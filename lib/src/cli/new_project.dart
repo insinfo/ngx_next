@@ -21,6 +21,8 @@ Options:
                     Stylesheet language (default: css). With the others the
                     app uses web/styles.<ext> and lib/app.<ext>, and ngx.json
                     sets inlineStyleLanguage (like `ng new --style`).
+                    ngx.json has "browser": `ngx build` writes the application
+                    ready to publish in dist/<name>/browser, as `ng build` does.
   --no-pub          Do not run `dart pub get`.
 ''';
 
@@ -204,14 +206,23 @@ $dependency
     '.gitignore': '''
 .dart_tool/
 build/
+# The application output of ngx build
+/dist
 *.ngx.dart
 # Files referenced by stylesheets, copied by ngx build
 web/media/*-[A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7][A-Z2-7].*
 ${preprocessed ? '# Compiled by ngx build from web/styles.$style\nweb/styles.css\n' : ''}''',
-    if (preprocessed)
-      'ngx.json': '''
+    // The application, as the `browser` of the angular.json of `ng new`.
+    'ngx.json': preprocessed
+        ? '''
 {
+  "browser": "web/main.dart",
   "inlineStyleLanguage": "$style"
+}
+'''
+        : '''
+{
+  "browser": "web/main.dart"
 }
 ''',
     'analysis_options.yaml': '''
@@ -360,7 +371,9 @@ An ngx_next application.
 ```sh
 ngx serve                          # dev server with live reload
 ngx serve --ssr bin/server.dart    # ... with server-side rendering
-ngx build                          # generate *.ngx.dart files
+ngx build                          # the application, ready to publish, in dist/$name/browser
+ngx build -c development           # ... with source maps, without minification
+ngx build --codegen-only           # only generate the *.ngx.dart files
 ```
 ''',
   };

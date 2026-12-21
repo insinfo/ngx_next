@@ -315,7 +315,9 @@ Options go in `ngx.json` at the package root (names of the CLI's `angular.json` 
 }
 ```
 
-`ngx new my_app --style scss` (or `sass`, `less`) creates a project set up this way.
+`ngx new my_app --style scss` (or `sass`, `less`) creates a project set up this way. Every project of `ngx new` is an
+application (`"browser": "web/main.dart"` in its `ngx.json`, `/dist` in its `.gitignore`): `ngx build` writes it
+ready to publish (see [Application output](#application-output)).
 
 #### Minification and source maps
 
@@ -576,8 +578,7 @@ the cache directory of the system, or in `NGX_CACHE_DIR`.
 ### Development with DartForge (experimental)
 
 `ngx serve --compiler dartforge` compiles the application with [DartForge](https://github.com/insinfo/dartforge), a
-native Dart compiler, instead of DDC. `ngx serve` watches the sources, asks a resident `dartforge dev --protocol` for
-each compilation, and serves the ES modules it writes. The executable
+native Dart compiler, instead of DDC. `ngx serve` watches the sources and asks a resident `dartforge dev --protocol` for each compilation, and serves the ES modules it writes. The executable
 is the one of `--dartforge <file>`, of the `DARTFORGE` environment variable, or the one on the `PATH`. A revision
 DartForge refuses is reported like any other error, and the last good build stays served.
 
