@@ -458,7 +458,8 @@ command line:
 - The table of the files is the CLI's, with the module of dart2wasm; the estimated transfer sizes are those of gzip
   (the CLI uses Brotli).
 
-Not done yet: the server output (`outputMode: "server"`, `ssr`: the server engine of `@angular/ssr`). Not applicable to Dart: `polyfills`,
+Not done yet: the server output (`outputMode: "server"`, `ssr`); its engine is ready (see
+[The server engine](#the-server-engine)). Not applicable to Dart: `polyfills`,
 `tsConfig`, `aot`, `loader`, `conditions`, `externalDependencies`, `fileReplacements`, `define` (`-D` defines
 `String.fromEnvironment` constants instead). Not done: `budgets`, `statsJson`, `namedChunks`, `styles`/`scripts`
 (global stylesheets are those of `web/`), dart2wasm with a dart2js fallback.
@@ -508,6 +509,49 @@ const serverRoutes = [
 - The prerendering runs in a program that `ngx build` generates in `.dart_tool/ngx/prerender/` and runs with the Dart
   VM, with the constants of the compilation (`-Dngx.prod=true`, the locale, `-D`); with `localize`, once per locale.
 - The command line has `--server`, `--[no-]prerender`, `--[no-]app-shell` and `--output-mode`.
+
+#### The server engine
+
+`package:ngx_next/ssr.dart` is the engine of `@angular/ssr` (`AngularAppEngine`, `AngularServerApp`): for each request,
+it matches the route of the server routes and answers with a redirect (`redirectTo`, with the status of the route), the
+prerendered page (with its `ETag`, and `304 Not Modified`), the client page (`RenderMode.client`), or the page
+rendered for the request (`RenderMode.server`, which reads `REQUEST` and sets the status and headers of `RESPONSE_INIT`;
+a navigation of the application elsewhere is a redirect). The page is rendered as the response is read, with its
+critical CSS, and the application is destroyed when the request is aborted or the response is cancelled. With several
+locales, the engine picks the application of the locale of the URL, and redirects `/` with `Accept-Language`. Its
+`Request`, `Response` and `Headers` are those of Fetch, so that the engine runs with any server;
+`package:ngx_next/ssr_io.dart` is the adapter of `dart:io` (`@angular/ssr/node`):
+
+```dart
+import 'dart:io';
+import 'package:ngx_next/ssr_io.dart';
+
+Future<void> main() async {
+  final engine = AngularIoAppEngine();
+  final server = await HttpServer.bind(InternetAddress.anyIPv4, 4000);
+  await for (final request in server) {
+    final response = await engine.handle(request);
+    if (response != null) {
+      await writeResponseToHttpResponse(response, request.response);
+    } else {
+      // The static files of the browser output, or a 404.
+    }
+  }
+}
+```
+
+Security, as in Angular: the engine answers `400 Bad Request` to a request whose host (its URL, `Host`,
+`X-Forwarded-Host`) is not in `allowedHosts` (against SSRF; `*.example.com` allows the subdomains, `*` every host,
+with a warning), and validates the proxy headers (`X-Forwarded-Port`, `-Proto`, `-Prefix`). Proxy headers
+(`Forwarded`, `X-Forwarded-*`) are ignored, with a warning, unless `trustProxyHeaders` allows them (`true`, or the
+list of the headers). `AngularIoAppEngine` reads both from `NG_ALLOWED_HOSTS` and `NG_TRUST_PROXY_HEADERS` when its
+options do not have them; it tells HTTPS by its `secure` argument, and does not use `HttpRequest.requestedUri`,
+which trusts the proxy headers.
+
+The manifests of the engine (the pages, the routes, the server application of each locale) are those of `ngx build`
+with `"outputMode": "server"`, which is not done yet. Not done: aborting the request when the client closes the
+connection (`dart:io` does not report it), HTTP/2, and the global error handlers of Node
+(`attachNodeGlobalErrorHandlers`).
 
 #### Deep links on the server
 

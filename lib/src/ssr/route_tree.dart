@@ -18,6 +18,7 @@ class RouteTreeNodeMetadata {
     this.relativeRedirect,
     this.status,
     this.headers,
+    this.preload,
     this.fallback,
     this.getPrerenderParams,
     this.presentInClientRouter = false,
@@ -30,6 +31,9 @@ class RouteTreeNodeMetadata {
   bool? relativeRedirect;
   int? status;
   Map<String, String>? headers;
+
+  /// The modules the page of the route preloads (`modulepreload`).
+  List<String>? preload;
 
   // The additional metadata of the server configuration tree.
   PrerenderFallback? fallback;
@@ -44,6 +48,7 @@ class RouteTreeNodeMetadata {
         relativeRedirect: relativeRedirect,
         status: status,
         headers: headers,
+        preload: preload,
         fallback: fallback,
         getPrerenderParams: getPrerenderParams,
         presentInClientRouter: presentInClientRouter,
@@ -57,6 +62,7 @@ class RouteTreeNodeMetadata {
         if (status != null) 'status': status,
         if (headers != null) 'headers': headers,
         'renderMode': renderMode.index,
+        if (preload != null) 'preload': preload,
       };
 
   static RouteTreeNodeMetadata fromJson(Map<String, Object?> json) => RouteTreeNodeMetadata(
@@ -66,6 +72,7 @@ class RouteTreeNodeMetadata {
         relativeRedirect: json['relativeRedirect'] as bool?,
         status: json['status'] as int?,
         headers: (json['headers'] as Map?)?.cast<String, String>(),
+        preload: (json['preload'] as List?)?.cast<String>(),
       );
 }
 
