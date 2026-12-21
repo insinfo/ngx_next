@@ -30,11 +30,13 @@ class ServerApplication {
           String url = '/',
           List<Object> providers = const [],
           List<String>? allowedHosts,
+          String serverContext = 'ssr',
           List<Object> platformProviders = const []}) =>
       renderApplication(root,
           document: document,
           url: url,
           providers: [...this.providers, ...providers],
           allowedHosts: allowedHosts,
+          serverContext: serverContext,
           platformProviders: platformProviders);
 }

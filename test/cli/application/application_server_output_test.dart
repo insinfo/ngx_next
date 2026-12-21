@@ -1,0 +1,220 @@
+// `ngx build` with "outputMode": "server", end to end: the server executable
+// (from "ssr.entry"), with the manifests of the build, serves the prerendered
+// pages, renders the server routes, answers the client routes with
+// index.csr.html, redirects, renders the fallback of the prerendered routes
+// with parameters, checks the hosts, and serves the browser output.
+@TestOn('vm')
+@Timeout(Duration(minutes: 8))
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:ngx_next/src/third_party/path/path.dart' as p;
+import 'package:test/test.dart';
+
+final String _repo = Directory.current.path;
+final String _ngx = p.join(_repo, 'bin', 'ngx.dart');
+
+void main() {
+  late Directory temp;
+  late String root;
+
+  void write(String rel, String text) => File(p.joinAll([root, ...rel.split('/')]))
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(text);
+
+  String read(String rel) => File(p.joinAll([root, ...rel.split('/')])).readAsStringSync();
+  bool exists(String rel) => File(p.joinAll([root, ...rel.split('/')])).existsSync();
+
+  Future<ProcessResult> ngx(List<String> args) =>
+      Process.run(Platform.resolvedExecutable, [_ngx, 'build', '--root', root, ...args], workingDirectory: root);
+
+  setUp(() {
+    temp = Directory.systemTemp.createTempSync('ngx_server_output');
+    root = p.join(temp.resolveSymbolicLinksSync(), 'my_app');
+    write('pubspec.yaml', 'name: my_app\nenvironment:\n  sdk: ^3.6.0\n');
+    write('web/main.dart', 'void main() {}\n');
+    write('web/styles.css', 'app-root { color: red }\np { color: blue }\n');
+    write('web/index.html', '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <base href="/">\n  <title>My app</title>\n'
+        '  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <app-root></app-root>\n</body>\n</html>\n');
+    final config = jsonDecode(File(p.join(_repo, '.dart_tool', 'package_config.json')).readAsStringSync()) as Map<String, Object?>;
+    final base = Directory(p.join(_repo, '.dart_tool')).uri;
+    write('.dart_tool/package_config.json', jsonEncode({
+      'configVersion': 2,
+      'packages': [
+        {'name': 'my_app', 'rootUri': '../', 'packageUri': 'lib/'},
+        for (final package in (config['packages'] as List).cast<Map<String, Object?>>())
+          {...package, 'rootUri': base.resolve(package['rootUri'] as String).toString()},
+      ],
+    }));
+    write('lib/app.dart', '''
+import 'package:ngx_next/router.dart';
+import 'package:ngx_next/src/core/view/view.dart';
+
+class Page {}
+
+final class _PageView extends ComponentView<Page> {
+  _PageView(super.ref);
+
+  @override
+  void createView() {
+    renderer.appendChild(hostElement, renderer.createText('page'));
+  }
+}
+
+const pageNgDef = ComponentDef<Page>(type: Page, selector: 'app-root', factory: Page.new, template: _PageView.new);
+
+final routes = [
+  Route(path: '', component: pageNgDef),
+  Route(path: 'about', component: pageNgDef),
+  Route(path: 'ssr', component: pageNgDef),
+  Route(path: 'csr', component: pageNgDef),
+  Route(path: 'old', redirectTo: 'about'),
+  Route(path: 'user/:id', component: pageNgDef),
+];
+''');
+    write('lib/main.server.dart', '''
+import 'package:ngx_next/router.dart';
+import 'package:ngx_next/server.dart';
+
+import 'app.dart';
+
+final serverApplication = ServerApplication(pageNgDef, providers: [
+  provideRouter(routes),
+  provideServerRendering(features: [withRoutes(serverRoutes)]),
+]);
+
+final serverRoutes = [
+  ServerRoute(path: 'ssr', renderMode: RenderMode.server, headers: {'X-Rendered': 'server'}),
+  ServerRoute(path: 'csr', renderMode: RenderMode.client),
+  ServerRoute(path: 'user/:id', renderMode: RenderMode.prerender, getPrerenderParams: () async => [{'id': '1'}]),
+  ServerRoute(path: '**', renderMode: RenderMode.prerender),
+];
+''');
+    // The server of the application (Angular's server.ts).
+    write('bin/server.dart', '''
+import 'dart:async';
+import 'dart:io';
+
+import 'package:ngx_next/ssr_io.dart';
+
+Future<void> main() async {
+  final browserDistFolder = File(Platform.resolvedExecutable).parent.parent.uri.resolve('browser').toFilePath();
+  final staticFiles = StaticFiles(browserDistFolder, maxAge: const Duration(days: 365), index: null, redirect: false);
+  final engine = AngularIoAppEngine();
+  final port = int.parse(Platform.environment['PORT'] ?? '4000');
+  final server = HttpServer.listenOn(await AngularServerSocket.bind(InternetAddress.loopbackIPv4, port));
+  print('Node Express server listening on http://localhost:\${server.port}');
+  await for (final request in server) {
+    unawaited(() async {
+      if (await staticFiles.handle(request)) return;
+      final response = await engine.handle(request);
+      if (response != null) return writeResponseToHttpResponse(response, request.response);
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+    }());
+  }
+}
+''');
+  });
+
+  tearDown(() => temp.deleteSync(recursive: true));
+
+  test('the server executable serves the application', () async {
+    write('ngx.json', jsonEncode({
+      'browser': 'web/main.dart',
+      'server': 'lib/main.server.dart',
+      'outputMode': 'server',
+      'ssr': {'entry': 'bin/server.dart'},
+      'security': {'allowedHosts': ['127.0.0.1']},
+      'optimization': {'styles': {'inlineCritical': true}},
+    }));
+    final r = await ngx([]);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(r.stdout, contains('Server bundles'));
+    expect(r.stdout, contains('Prerendered 3 static routes.'));
+    const browser = 'dist/my_app/browser';
+    const serverDir = 'dist/my_app/server';
+    final exe = Platform.isWindows ? 'server.exe' : 'server';
+    expect(exists('$serverDir/$exe'), isTrue);
+    expect(read('$serverDir/index.server.html'), contains('<app-root></app-root>'));
+    expect(read('$browser/index.csr.html'), contains('<body ngcm="">'));
+    for (final page in ['index.html', 'about/index.html', 'user/1/index.html']) {
+      expect(read('$browser/$page'), contains('<app-root ng-server-context="ssg">page</app-root>'), reason: page);
+    }
+    // Redirects are not prerendered with a server: it answers them.
+    expect(exists('$browser/old/index.html'), isFalse);
+    expect(jsonDecode(read('dist/my_app/prerendered-routes.json')), {
+      'routes': {'/': {}, '/about': {}, '/user/1': {}}
+    });
+
+    // The server, on a free port.
+    final process = await Process.start(p.joinAll([root, ...serverDir.split('/'), exe]), [],
+        environment: {'PORT': '0'}, workingDirectory: temp.path);
+    addTearDown(process.kill);
+    final stderrText = StringBuffer();
+    process.stderr.transform(utf8.decoder).listen(stderrText.write);
+    final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
+    final listening = await lines.firstWhere((l) => l.contains('listening on')).timeout(const Duration(seconds: 30),
+        onTimeout: () => fail('The server did not start: $stderrText'));
+    final port = int.parse(RegExp(r':(\d+)$').firstMatch(listening)![1]!);
+
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    Future<(HttpClientResponse, String)> get(String path, {Map<String, String> headers = const {}}) async {
+      final request = await client.get('127.0.0.1', port, path);
+      request.followRedirects = false;
+      headers.forEach(request.headers.set);
+      final response = await request.close();
+      return (response, await response.transform(utf8.decoder).join());
+    }
+
+    // A prerendered page, served with its ETag.
+    final (home, homeHtml) = await get('/');
+    expect(home.statusCode, 200);
+    expect(homeHtml, contains('ng-server-context="ssg"'));
+    expect(home.headers.value('etag'), isNotNull);
+    final (notModified, _) = await get('/', headers: {'if-none-match': home.headers.value('etag')!});
+    expect(notModified.statusCode, 304);
+    final (user1, user1Html) = await get('/user/1');
+    expect(user1.statusCode, 200);
+    expect(user1Html, contains('ng-server-context="ssg"'));
+    // The fallback of a prerendered route with parameters: rendered.
+    final (user2, user2Html) = await get('/user/2');
+    expect(user2.statusCode, 200);
+    expect(user2Html, contains('<app-root ng-server-context="ssr">page</app-root>'));
+    // A server route: rendered, with its headers and its critical CSS.
+    final (ssr, ssrHtml) = await get('/ssr');
+    expect(ssr.statusCode, 200);
+    expect(ssr.headers.value('x-rendered'), 'server');
+    expect(ssr.headers.value('content-type'), 'text/html;charset=UTF-8');
+    expect(ssrHtml, contains('<app-root ng-server-context="ssr">page</app-root>'));
+    expect(ssrHtml, contains('<style>app-root{color:red}</style>'));
+    // A client route: index.csr.html.
+    final (csr, csrHtml) = await get('/csr');
+    expect(csr.statusCode, 200);
+    expect(csrHtml, contains('<body ngcm="">'));
+    // A redirect.
+    final (old, _) = await get('/old');
+    expect(old.statusCode, 302);
+    expect(old.headers.value('location'), '/about');
+    // The browser output.
+    final script = RegExp(r'src="(main-[A-Z2-7]{8}\.js)"').firstMatch(read('$browser/index.csr.html'))![1]!;
+    final (js, _) = await get('/$script');
+    expect(js.statusCode, 200);
+    expect(js.headers.value('cache-control'), 'public, max-age=31536000');
+    // A host that is not allowed.
+    final (evil, evilText) = await get('/about', headers: {'host': 'evil.com'});
+    expect(evil.statusCode, 400);
+    expect(evilText, contains('Header "host" with value "evil.com" is not allowed.'));
+  });
+
+  test('the options of the server output', () async {
+    write('ngx.json', jsonEncode({'browser': 'web/main.dart', 'server': 'lib/main.server.dart', 'outputMode': 'server'}));
+    final r = await ngx([]);
+    expect(r.exitCode, isNot(0));
+    expect(r.stderr, contains('The "ssr.entry" option is required when "outputMode" is set to "server".'));
+  });
+}

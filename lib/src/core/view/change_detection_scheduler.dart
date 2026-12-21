@@ -5,7 +5,7 @@
 import 'dart:async';
 
 import '../../common/errors.dart' show RuntimeError;
-import '../di/injector.dart' show DestroyRef, InjectionToken;
+import '../di/injector.dart' show DestroyRef, InjectionToken, OnDestroy;
 import '../zone/ng_zone.dart';
 import 'view.dart' show ErrorHandler, ngDevModeEnabled;
 
@@ -36,15 +36,17 @@ abstract class ChangeDetectionScheduler {
 /// Tracks pending asynchronous work (HTTP requests, timers registered by
 /// the app, scheduled ticks). SSR waits for it to drain before serializing.
 /// Port of `PendingTasksInternal`; applications use [PendingTasks].
-class PendingTasksInternal {
+class PendingTasksInternal implements OnDestroy {
   int _taskId = 0;
+  bool _destroyed = false;
 
   /// Records the open tasks (see `provideStabilityDebugging`).
   DebugTaskTracker? debugTracker;
   final Set<int> _pending = {};
   final List<Completer<void>> _stableWaiters = [];
 
-  bool get hasPendingTasks => _pending.isNotEmpty;
+  /// Whether a task is pending (never, once destroyed).
+  bool get hasPendingTasks => !_destroyed && _pending.isNotEmpty;
 
   /// Whether the task [id] is still pending.
   bool has(int id) => _pending.contains(id);
@@ -60,21 +62,32 @@ class PendingTasksInternal {
   void remove(int id) {
     _pending.remove(id);
     debugTracker?.remove(id);
-    if (_pending.isEmpty) {
-      final waiters = List<Completer<void>>.of(_stableWaiters);
-      _stableWaiters.clear();
-      for (final c in waiters) {
-        c.complete();
-      }
-    }
+    if (_pending.isEmpty) _completeStableWaiters();
   }
 
-  /// Completes when there are no pending tasks.
+  /// Completes when there are no pending tasks (at once, when destroyed).
   Future<void> whenStable() {
-    if (_pending.isEmpty) return Future.value();
+    if (!hasPendingTasks) return Future.value();
     final c = Completer<void>();
     _stableWaiters.add(c);
     return c.future;
+  }
+
+  /// Clears the tasks of the destroyed application: it is stable, and
+  /// `whenStable` completes (Angular's `ngOnDestroy`).
+  @override
+  void ngOnDestroy() {
+    _pending.clear();
+    _destroyed = true;
+    _completeStableWaiters();
+  }
+
+  void _completeStableWaiters() {
+    final waiters = List<Completer<void>>.of(_stableWaiters);
+    _stableWaiters.clear();
+    for (final c in waiters) {
+      c.complete();
+    }
   }
 }
 

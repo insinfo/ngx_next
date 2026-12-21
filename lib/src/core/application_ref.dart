@@ -552,6 +552,9 @@ ApplicationRef createApplicationRefSync({
     // They run inside the NgZone, which the injector provides.
     runEnvironmentInitializers: false,
   );
+  // The tasks are cleared with the application (in Angular, the injector
+  // destroys PendingTasksInternal, which it created).
+  injector.onDestroy(tasks.ngOnDestroy);
   if (ownPlatform != null) injector.onDestroy(ownPlatform.destroy);
   tasks.debugTracker = injector.get<DebugTaskTracker?>(DEBUG_TASK_TRACKER, optional: true);
   final ngZone = injector.get<NgZone>(NgZone);

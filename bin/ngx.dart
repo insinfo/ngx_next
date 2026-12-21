@@ -118,8 +118,10 @@ ngx.json or on the command line, see README):
                                  `serverApplication`), for the prerendering.
   --[no-]prerender               Prerender the routes of the application (SSG).
   --[no-]app-shell               Prerender the route `shell` as the page of the others.
-  --output-mode <static>         The static output: the routes of the server routes
-                                 (`withRoutes`) prerendered, redirects as pages.
+  --output-mode <static|server>  static: the routes of the server routes (`withRoutes`)
+                                 prerendered, redirects as pages; server: also the server
+                                 (the executable of "ssr.entry", in <output>/server).
+  --[no-]ssr                     Render the pages on a server (the entry of "ssr" in ngx.json).
   --dart-sdk <dir>               The Dart SDK to compile with (default: the running one).
 ''';
 
@@ -481,6 +483,7 @@ List<String> _configurations(List<String> args) =>
       prerender: _flag(args, 'prerender'),
       appShell: _flag(args, 'app-shell'),
       outputMode: last('--output-mode'),
+      ssr: _flag(args, 'ssr'),
     ),
     error: error,
   );

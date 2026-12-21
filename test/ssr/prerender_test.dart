@@ -75,7 +75,7 @@ void main() {
         ServerApplication(page, providers: [provideRouter(routes)]), PrerenderRequest(document: document));
     expect(result.errors, isEmpty);
     expect(result.output.keys, unorderedEquals(['index.html', 'login/index.html', 'admin/index.html']));
-    expect(result.output['index.html']!.content, contains('<app-root ng-server-context="ssr">page</app-root>'));
+    expect(result.output['index.html']!.content, contains('<app-root ng-server-context="ssg">page</app-root>'));
     // The guard redirected the request: a redirect page, as the CLI's server app answers with a Location.
     expect(result.output['admin/index.html']!.content, contains('url=/login?returnUrl=%2Fadmin'));
     expect(result.prerenderedRoutes.keys, unorderedEquals(['/', '/login', '/admin']));

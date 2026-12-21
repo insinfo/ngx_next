@@ -12,6 +12,9 @@
 //       styles-<hash>.css (+ .map)  the global stylesheets index.html links
 //       media/<name>-<hash>.<ext>   the files the stylesheets reference
 //       ...                         assets
+//     server/                       outputMode "server" (see server_output.dart)
+//       server                      the executable of the server
+//       index.server.html           the page the server renders into
 //
 // @license
 // Copyright Google LLC All Rights Reserved.
@@ -42,6 +45,7 @@ import 'licenses.dart';
 import 'inline_critical_css.dart';
 import 'options.dart';
 import 'prerender_step.dart';
+import 'server_output.dart';
 import 'service_worker.dart';
 import 'stats_table.dart';
 
@@ -232,11 +236,15 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
       errors.addAll(result.errors);
       files.add(OutputFile.text(options.index!.output, result.csrContent));
 
+      build.ssrContent = result.ssrContent;
+
       // Prerendering (SSG) and the application shell.
-      if (options.prerender != null || options.appShell) {
+      if ((options.prerender != null || options.appShell) && result.errors.isEmpty) {
         final prerendered = await _prerender(options, build, result.ssrContent!,
             sdk: sdk, packages: packages, mapper: mapper, verbose: verbose, log: log, errors: errors, warnings: warnings);
         if (prerendered != null) {
+          // The routes of the manifest of the server (`outputMode: "server"`).
+          if (options.outputMode == 'server') build.routeTree = prerendered.routeTree;
           final stylesheets = {for (final f in files) if (f.path.endsWith('.css')) f.path: f.text};
           final indexOutput = options.index!.output;
           final indexHasBeenPrerendered = prerendered.output.containsKey(indexOutput);
@@ -281,6 +289,33 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
   }
   if (errors.isNotEmpty) return done();
 
+  // The server: its program, with the manifests of the build, compiled.
+  String? serverExecutable;
+  if (options.writesServer) {
+    final build = builds.single;
+    serverExecutable = await compileServer(options,
+        htmlFiles: {
+          for (final f in build.files)
+            if (f.path.endsWith('.html')) f.path: f.text,
+          if (build.ssrContent case final ssr?) indexHtmlServer: ssr,
+        },
+        cssFiles: {
+          for (final f in build.files)
+            if (f.path.endsWith('.css')) f.path: f.text,
+        },
+        routes: build.routeTree,
+        locale: build.locale,
+        baseHref: build.baseHref ?? '/',
+        defines: build.defines,
+        sdk: sdk,
+        packages: packages,
+        mapper: mapper,
+        verbose: verbose,
+        log: log,
+        errors: errors);
+    if (serverExecutable == null) return done();
+  }
+
   // Write.
   final base = Directory(options.outputBase);
   if (options.deleteOutputPath) _emptyDirectory(base);
@@ -313,6 +348,23 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
       written.add('$browserPrefix$prefix${asset.destination}');
     }
   }
+  final serverStats = <BundleStats>[];
+  if (serverExecutable != null) {
+    final serverPrefix = '${options.outputServer}/';
+    final build = builds.single;
+    if (build.ssrContent case final ssr?) {
+      File(p.join(options.serverOutput, indexHtmlServer))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(ssr);
+      written.add('$serverPrefix$indexHtmlServer');
+    }
+    final target = p.join(options.serverOutput, serverExecutableName);
+    Directory(options.serverOutput).createSync(recursive: true);
+    File(serverExecutable).copySync(target);
+    written.add('$serverPrefix$serverExecutableName');
+    serverStats.add(BundleStats(
+        initial: true, file: serverExecutableName, name: 'server', rawSize: File(target).lengthSync()));
+  }
   if (options.server != null && (options.prerender != null || options.appShell)) {
     // `prerendered-routes.json`, at the root of the output.
     File(p.join(options.outputBase, 'prerendered-routes.json'))
@@ -329,7 +381,11 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
     written.add('3rdpartylicenses.txt');
   }
   final table = generateBuildStatsTable(stats,
-      colors: colors, showTotalSize: true, showEstimatedTransferSize: estimate, verbose: verbose);
+      colors: colors,
+      showTotalSize: true,
+      showEstimatedTransferSize: estimate,
+      verbose: verbose,
+      serverData: serverStats);
   if (table.isNotEmpty) log('$table\n');
   if (options.server != null && (options.prerender != null || options.appShell)) {
     final n = prerenderedRoutes.length;
@@ -407,6 +463,12 @@ class _LocaleBuild {
 
   /// The files of the output of the build, relative to [subPath].
   final List<OutputFile> files = [];
+
+  /// The page of the server (`index.server.html`), with prerendering or SSR.
+  String? ssrContent;
+
+  /// The route tree of the prerendering, for the manifest of the server.
+  List<Map<String, Object?>>? routeTree;
 }
 
 /// Compiles [build]; null when it fails (with [errors]).

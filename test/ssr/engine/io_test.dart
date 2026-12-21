@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:ngx_next/src/ssr/fetch.dart';
 import 'package:ngx_next/src/ssr/io.dart';
+import 'package:ngx_next/src/ssr/io_connections.dart';
 import 'package:ngx_next/src/ssr/validation.dart';
 import 'package:test/test.dart';
 
@@ -217,22 +218,59 @@ void main() {
     });
 
     group('abort handling', () {
-      test('should abort the web request signal when the connection of the response fails', () async {
-        final socket = await sendRaw(get_('/abort', headers: {'host': host()}));
-        final httpRequest = await nextRequest();
-        final request = createWebRequestFromHttpRequest(httpRequest);
+      test('should abort the web request signal when the client closes the connection (AngularServerSocket)',
+          () async {
+        final tracked = HttpServer.listenOn(await AngularServerSocket.bind(InternetAddress.loopbackIPv4, 0));
+        addTearDown(() => tracked.close(force: true));
+        final trackedRequests = StreamIterator(tracked);
+        final socket = await Socket.connect(InternetAddress.loopbackIPv4, tracked.port);
+        socket.add(utf8.encode('GET /abort HTTP/1.1\r\nhost: localhost\r\n\r\n'));
+        await socket.flush();
+        expect(await trackedRequests.moveNext(), isTrue);
+        final request = createWebRequestFromHttpRequest(trackedRequests.current);
         expect(request.signal.aborted, isFalse);
         final aborted = Completer<void>();
         request.signal.addListener(aborted.complete);
-        // The client goes away; the response, large, cannot be written.
+        // The client goes away while the request is handled.
         socket.destroy();
-        final large = List<int>.filled(4 * 1024 * 1024, 0x78);
-        await writeResponseToHttpResponse(Response(Stream.fromIterable([large, large, large])), httpRequest.response);
         await aborted.future.timeout(const Duration(seconds: 10));
         expect(request.signal.aborted, isTrue);
-      },
-          skip: 'TODO(ngx): dart:io does not report a client that closes the connection '
-              '(HttpResponse.done completes normally); see createWebRequestFromHttpRequest.');
+      });
+
+      test('should not abort the web request signal when the response is written (AngularServerSocket)', () async {
+        final tracked = HttpServer.listenOn(await AngularServerSocket.bind(InternetAddress.loopbackIPv4, 0));
+        addTearDown(() => tracked.close(force: true));
+        final trackedRequests = StreamIterator(tracked);
+        final client = HttpClient();
+        addTearDown(() => client.close(force: true));
+        final clientResponse = (await client.get('127.0.0.1', tracked.port, '/done')).close();
+        expect(await trackedRequests.moveNext(), isTrue);
+        final httpRequest = trackedRequests.current;
+        final request = createWebRequestFromHttpRequest(httpRequest);
+        await writeResponseToHttpResponse(Response('done'), httpRequest.response);
+        expect(await (await clientResponse).transform(utf8.decoder).join(), 'done');
+        client.close(force: true);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(request.signal.aborted, isFalse);
+      });
+
+      test('a POST body is read through AngularServerSocket', () async {
+        final tracked = HttpServer.listenOn(await AngularServerSocket.bind(InternetAddress.loopbackIPv4, 0));
+        addTearDown(() => tracked.close(force: true));
+        final trackedRequests = StreamIterator(tracked);
+        final client = HttpClient();
+        addTearDown(() => client.close(force: true));
+        final large = 'x' * (1024 * 1024);
+        final clientRequest = await client.post('127.0.0.1', tracked.port, '/post');
+        clientRequest.write(large);
+        final clientResponse = clientRequest.close();
+        expect(await trackedRequests.moveNext(), isTrue);
+        final httpRequest = trackedRequests.current;
+        final request = createWebRequestFromHttpRequest(httpRequest);
+        expect((await request.text()).length, large.length);
+        await writeResponseToHttpResponse(Response('ok'), httpRequest.response);
+        expect((await clientResponse).statusCode, 200);
+      });
     });
   });
 

@@ -156,10 +156,9 @@ void main() {
     expect(() => normalize({'crossOrigin': 'x'}), fails('"crossOrigin" must be none, anonymous or use-credentials'));
     expect(() => normalize({'compiler': 'tsc'}), fails('"compiler" must be dart2js or dart2wasm'));
     expect(() => normalize({'compilerOptions': {'optimizationLevel': 5}}), fails('from 0 to 4'));
-    // The server engine of @angular/ssr is not ported.
-    for (final (name, value) in [('ssr', true), ('outputMode', 'server')]) {
-      expect(() => normalize({name: value}), fails('not supported'), reason: name);
-    }
+    expect(() => normalize({'outputMode': 'ssr'}), fails('"outputMode" must be static or server'));
+    expect(() => normalize({'ssr': 1}), fails('"ssr" must be a boolean or an object'));
+    expect(() => normalize({'ssr': {'platform': 'node'}}), fails('unknown option "ssr.platform"'));
     expect(() => normalize({'serviceWorker': 1}), fails('"serviceWorker" must be false, true or the path'));
     expect(() => normalize({'security': {'autoCsp': {'other': true}}}), fails('unknown option "security.autoCsp.other"'));
   });
@@ -229,12 +228,72 @@ void main() {
         fails('The "index" option cannot be set to false'));
     expect(() => normalize({'server': 'lib/main.server.dart', 'prerender': true, 'security': {'autoCsp': true}}),
         fails('Cannot set both SSR and auto-CSP at the same time.'));
-    expect(() => normalize({'outputMode': 'server'}), fails('"outputMode": "server" is not supported'));
-    expect(() => normalize({'ssr': true}), fails('"ssr" is not supported'));
+    expect(() => normalize({'ssr': true}), fails('The "server" option is required'));
     expect(() => normalize({'server': ''}), fails('cannot be an empty string'));
     expect(() => normalize({'server': 'lib/missing.dart', 'prerender': true}), fails('does not exist'));
     expect(() => normalize({'server': 'lib/main.server.dart', 'prerender': {'format': 'x'}}),
         fails('"prerender.format" must be directory or file'));
+  });
+
+  test('ssr and outputMode server, normalized as in the CLI', () {
+    File(p.join(root, 'lib', 'main.server.dart'))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('');
+    File(p.join(root, 'bin', 'server.dart'))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('');
+    final server = normalize({
+      'server': 'lib/main.server.dart',
+      'outputMode': 'server',
+      'ssr': {'entry': 'bin/server.dart'},
+      'security': {'allowedHosts': ['example.com', '*.example.com']},
+      'outputPath': {'base': 'dist/x', 'server': 'srv'},
+    });
+    expect(server.ssr, isTrue);
+    expect(server.ssrEntry, p.join(root, 'bin', 'server.dart'));
+    expect(server.writesServer, isTrue);
+    expect(server.serverOutput, p.join(root, 'dist', 'x', 'srv'));
+    expect(server.allowedHosts, ['example.com', '*.example.com']);
+    // The routes of the server are prerendered; the client page is index.csr.html.
+    expect(server.prerender, isNotNull);
+    expect(server.index!.output, indexHtmlCsr);
+    expect(server.generateDedicatedSsrContent, isTrue);
+    // The legacy SSR: "ssr" without outputMode.
+    final legacy = normalize({'server': 'lib/main.server.dart', 'ssr': {'entry': 'bin/server.dart'}});
+    expect(legacy.writesServer, isTrue);
+    expect(legacy.prerender, isNull);
+    expect(legacy.index!.output, indexHtmlCsr);
+    final noEntry = normalize({'server': 'lib/main.server.dart', 'ssr': true});
+    expect(noEntry.writesServer, isFalse);
+    expect(noEntry.warnings, contains(contains('"ssr" option without "entry" writes no server')));
+    // The static output writes no server.
+    final static = normalize({'server': 'lib/main.server.dart', 'outputMode': 'static', 'ssr': {'entry': 'bin/server.dart'}});
+    expect(static.writesServer, isFalse);
+    // Without "server", outputMode turns ssr off (as the CLI does).
+    expect(normalize({'outputMode': 'static', 'ssr': true}).ssr, isFalse);
+    // --ssr keeps the entry of ngx.json; --no-ssr turns it off.
+    final cli = normalize({'server': 'lib/main.server.dart', 'ssr': {'entry': 'bin/server.dart'}},
+        const ApplicationOverrides(ssr: true));
+    expect(cli.ssrEntry, p.join(root, 'bin', 'server.dart'));
+    expect(normalize({'server': 'lib/main.server.dart', 'ssr': {'entry': 'bin/server.dart'}}, const ApplicationOverrides(ssr: false)).ssr,
+        isFalse);
+    expect(() => normalize({'outputMode': 'server'}), fails('The "server" option is required when "outputMode" is set to "server".'));
+    expect(() => normalize({'server': 'lib/main.server.dart', 'outputMode': 'server'}),
+        fails('The "ssr.entry" option is required when "outputMode" is set to "server".'));
+    expect(() => normalize({'server': 'lib/main.server.dart', 'outputMode': 'server', 'ssr': {'entry': 'bin/missing.dart'}}),
+        fails('does not exist'));
+    expect(() => normalize({'security': {'allowedHosts': [1]}}), fails('"security.allowedHosts" must be a list of hosts'));
+    expect(
+        () => normalizeApplicationOptions(
+            root,
+            {
+              'browser': 'web/main.dart',
+              'server': 'lib/main.server.dart',
+              'outputMode': 'server',
+              'ssr': {'entry': 'bin/server.dart'}
+            },
+            locales: const [LocaleOutput('fr')]),
+        fails('"localize" is not supported with the server output yet'));
   });
 
   test('isApplication and the built-in configurations', () {

@@ -125,6 +125,10 @@ class ApplicationOptions {
     this.prerender,
     this.appShell = false,
     this.outputMode,
+    this.ssr = false,
+    this.ssrEntry,
+    this.outputServer = 'server',
+    this.allowedHosts = const [],
     this.warnings = const [],
   });
 
@@ -206,8 +210,22 @@ class ApplicationOptions {
   /// `appShell`: the route `shell` is prerendered as the page of the others.
   final bool appShell;
 
-  /// `outputMode`: `static`, or null.
+  /// `outputMode`: `static`, `server`, or null.
   final String? outputMode;
+
+  /// `ssr`: the pages are rendered by a server ([ssrEntry]).
+  final bool ssr;
+
+  /// `ssr.entry`: the library of the server (its `main`, which serves the
+  /// requests with the engine of `package:ngx_next/ssr_io.dart`), absolute;
+  /// null without it.
+  final String? ssrEntry;
+
+  /// `outputPath.server`: the directory of the server output.
+  final String outputServer;
+
+  /// `security.allowedHosts`: the hosts the server engine answers.
+  final List<String> allowedHosts;
 
   /// The warnings of the normalization (the CLI logs them).
   final List<String> warnings;
@@ -215,7 +233,15 @@ class ApplicationOptions {
   /// Whether the page is rendered on the server too (the CLI's
   /// `generateDedicatedSSRContent`): the client page then gets the `ngcm`
   /// attribute, and the server page the event dispatch contract.
-  bool get generateDedicatedSsrContent => prerender != null || appShell;
+  bool get generateDedicatedSsrContent => ssr || prerender != null || appShell;
+
+  /// Whether the build writes the server output (the CLI's
+  /// `!outputOptions.ignoreServer`, with an `ssr.entry`): the executable of
+  /// the server and `index.server.html`, in [serverOutput].
+  bool get writesServer => server != null && ssrEntry != null && outputMode != 'static';
+
+  /// The server output directory, absolute.
+  String get serverOutput => p.join(outputBase, outputServer);
 
   /// The browser output directory, absolute.
   String get browserOutput => outputBrowser.isEmpty ? outputBase : p.join(outputBase, outputBrowser);
@@ -280,6 +306,7 @@ class ApplicationOverrides {
     this.prerender,
     this.appShell,
     this.outputMode,
+    this.ssr,
   });
 
   final String? browser;
@@ -298,6 +325,9 @@ class ApplicationOverrides {
   final bool? prerender;
   final bool? appShell;
   final String? outputMode;
+
+  /// `--ssr` / `--no-ssr` (with `--ssr`, the entry of ngx.json stays).
+  final bool? ssr;
 }
 
 /// Whether the project at [root] is built as an application: [overrides] or
@@ -328,15 +358,33 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   }
 
   final warnings = <String>[];
-  // TODO(application): `outputMode: "server"` and `ssr` need the server engine of
-  // @angular/ssr (a server bundle, `AngularAppEngine`, its manifests), which is not
-  // ported: the application output only prerenders.
-  final ssr = options['ssr'];
-  if (ssr != null && ssr != false) fail('"ssr" is not supported by ngx build yet (only the static output).');
   final outputMode = overrides.outputMode ?? string('outputMode');
-  if (outputMode != null && outputMode != 'static') {
-    if (outputMode == 'server') fail('"outputMode": "server" is not supported by ngx build yet (only "static").');
+  if (outputMode != null && outputMode != 'static' && outputMode != 'server') {
     fail('"outputMode" must be static or server, got "$outputMode".');
+  }
+  // ssr: true, or {"entry": <the library of the server>}. The CLI's
+  // `platform` (node or neutral) does not apply: the server is a Dart program.
+  // `--ssr` keeps the entry of ngx.json.
+  final ssrOption = options['ssr'];
+  Object? ssrValue = switch (overrides.ssr) {
+    null => ssrOption,
+    false => false,
+    true => ssrOption is Map<String, Object?> ? ssrOption : true,
+  };
+  String? ssrEntry;
+  switch (ssrValue) {
+    case null || false || true:
+      break;
+    case final Map<String, Object?> object:
+      _keys(object, const {'entry'}, 'ssr');
+      final entry = object['entry'];
+      if (entry != null) {
+        if (entry is! String || !entry.endsWith('.dart')) fail('"ssr.entry" must be the path of a Dart file.');
+        ssrEntry = p.normalize(p.join(root, entry));
+        if (!File(ssrEntry).existsSync()) fail('the "ssr.entry" library "$entry" does not exist.');
+      }
+    default:
+      fail('"ssr" must be a boolean or an object.');
   }
   final serverValue = overrides.server ?? options['server'];
   String? server;
@@ -351,6 +399,26 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
       if (!File(server).existsSync()) fail('the "server" entry point "$path" does not exist.');
     default:
       fail('"server" must be the path of a Dart file or false.');
+  }
+  if (outputMode == 'server') {
+    if (server == null) fail('The "server" option is required when "outputMode" is set to "server".');
+    if (ssrEntry == null) fail('The "ssr.entry" option is required when "outputMode" is set to "server".');
+  }
+  if (outputMode != null && server == null) ssrValue = false;
+  final ssr = ssrValue != null && ssrValue != false;
+  if (ssr && ssrEntry == null && outputMode == null && server != null) {
+    warnings.add('The "ssr" option without "entry" writes no server: the server is the program of "ssr.entry".');
+  }
+  // TODO(application): the server output of a localized application. The CLI
+  // bundles one server application per locale (`<locale>/main.server.mjs`)
+  // and an engine manifest that loads the application of the locale of each
+  // request. A Dart program is compiled with the constants of one locale
+  // (`-Dngx.locale`): the design is one executable per locale
+  // (`server/<locale>/server`) behind a dispatcher (`server/server`, with the
+  // engine manifest of every locale) that forwards each request to the
+  // executable of its locale, or redirects `/` by `Accept-Language`.
+  if (ssr && ssrEntry != null && server != null && outputMode != 'static' && locales.isNotEmpty) {
+    fail('"localize" is not supported with the server output yet (only with the static output).');
   }
   final prerenderValue = overrides.prerender ?? options['prerender'];
   var format = 'directory';
@@ -390,7 +458,7 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
         format: format);
   }
   final appShell = appShellValue == true;
-  if ((prerenderOptions != null || appShell) && server == null) {
+  if ((ssr || prerenderOptions != null || appShell) && server == null) {
     fail('The "server" option is required when enabling "ssr", "prerender" or "appShell".');
   }
   // serviceWorker: false, true (ngsw-config.json at the package root) or a path.
@@ -408,10 +476,16 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   }
   var autoCsp = false;
   var unsafeEval = false;
+  var allowedHosts = const <String>[];
   final security = options['security'];
   if (security != null) {
     if (security is! Map<String, Object?>) fail('"security" must be an object.');
     _keys(security, const {'allowedHosts', 'autoCsp'}, 'security');
+    final hosts = security['allowedHosts'];
+    if (hosts != null) {
+      if (hosts is! List || hosts.any((h) => h is! String)) fail('"security.allowedHosts" must be a list of hosts.');
+      allowedHosts = hosts.cast<String>();
+    }
     switch (security['autoCsp']) {
       case null || false:
         break;
@@ -438,6 +512,7 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   final projectName = readProjectName(root);
   var base = p.join('dist', projectName);
   var outputBrowser = 'browser';
+  var outputServer = 'server';
   var outputMedia = 'media';
   final outputPath = overrides.outputPath ?? options['outputPath'];
   switch (outputPath) {
@@ -459,7 +534,7 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
       }
 
       outputBrowser = dir('browser', 'browser', RegExp(r'^[-\w.]*$'));
-      dir('server', 'server', RegExp(r'^[-\w.]*$'));
+      outputServer = dir('server', 'server', RegExp(r'^[-\w.]*$'));
       outputMedia = dir('media', 'media', RegExp(r'^[-\w.]+$'));
     default:
       fail('"outputPath" must be a string or an object.');
@@ -486,7 +561,7 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
   final serviceWorkerEnabled = serviceWorker != null && serviceWorker != false;
   // With prerendering, the client page is `index.csr.html`: hosts serve an
   // `index.html` as the page of `/`, which the prerendering may write.
-  String outputName(String name) => prerenderOptions != null && name == 'index.html' ? indexHtmlCsr : name;
+  String outputName(String name) => (ssr || prerenderOptions != null) && name == 'index.html' ? indexHtmlCsr : name;
   switch (indexValue) {
     case false:
       index = null;
@@ -517,8 +592,8 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
       fail('"index" must be a path, an object or false.');
   }
 
-  if (autoCsp && (prerenderOptions != null || appShell)) fail('Cannot set both SSR and auto-CSP at the same time.');
-  if (index == null && (prerenderOptions != null || appShell)) {
+  if (autoCsp && (ssr || prerenderOptions != null || appShell)) fail('Cannot set both SSR and auto-CSP at the same time.');
+  if (index == null && (ssr || prerenderOptions != null || appShell)) {
     fail('The "index" option cannot be set to false when enabling "ssr", "prerender" or "appShell".');
   }
   final assets = options['assets'] == null ? null : _normalizeAssetPatterns(options['assets'], root, webDir, fail);
@@ -588,6 +663,10 @@ ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?>
     prerender: prerenderOptions,
     appShell: appShell,
     outputMode: outputMode,
+    ssr: ssr,
+    ssrEntry: ssr ? ssrEntry : null,
+    outputServer: outputServer,
+    allowedHosts: allowedHosts,
     warnings: warnings,
     autoCsp: autoCsp,
     autoCspUnsafeEval: unsafeEval,

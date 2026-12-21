@@ -17,6 +17,7 @@ import 'dart:io';
 
 import 'app_engine.dart';
 import 'fetch.dart';
+import 'io_connections.dart';
 import 'validation.dart';
 
 /// The server engine of a `dart:io` server (Angular's
@@ -69,13 +70,17 @@ Request createWebRequestFromHttpRequest(HttpRequest request, {Object? trustProxy
     }
   });
   final controller = AbortController();
-  // An error of the connection of the response aborts the request.
-  // TODO(ngx): abort when the client closes the connection (Node's `aborted`
-  // event). `dart:io` does not report it: `HttpResponse.done` completes
-  // normally even when the socket is gone. The server of `ngx build` (stage
-  // 2) can follow its sockets, binding with `HttpServer.listenOn` on a
-  // `ServerSocket` of its own, and abort the requests of a closed one.
-  unawaited(request.response.done.then<void>((_) {}, onError: (Object _) => controller.abort()));
+  // The client closes the connection before the response is written (the
+  // connections of an [AngularServerSocket] are followed; `dart:io` reports
+  // nothing of the others), or the response fails: the request is aborted.
+  var responded = false;
+  unawaited(request.response.done.then<void>((_) => responded = true, onError: (Object _) => controller.abort()));
+  final closed = connectionClosed(_connectionInfo(request));
+  if (closed != null) {
+    unawaited(closed.then((_) {
+      if (!responded) controller.abort();
+    }));
+  }
   final withBody = request.method != 'GET' && request.method != 'HEAD';
   final referer = request.headers.value(HttpHeaders.refererHeader);
   return Request(createRequestUrl(request, trusted, secure: secure),
@@ -170,5 +175,14 @@ Future<void> _closeQuietly(HttpResponse response) async {
     await response.close();
   } catch (_) {
     // The connection is closed: the client went away.
+  }
+}
+
+HttpConnectionInfo? _connectionInfo(HttpRequest request) {
+  try {
+    return request.connectionInfo;
+  } on Object {
+    // The connection is closed.
+    return null;
   }
 }

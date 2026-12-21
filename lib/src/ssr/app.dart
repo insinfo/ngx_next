@@ -329,17 +329,7 @@ Future<RenderResult> renderAngular(String html, ServerApplication application, U
       onInitialized: (app) => app.bootstrap(application.root),
     );
     if (app.destroyed || (signal?.aborted ?? false)) return RenderResult(hasNavigationError: true);
-    // In Angular, the destruction of the application ends `whenStable()`
-    // (`PendingTasksInternal.ngOnDestroy` clears the tasks). ngx's pending
-    // tasks are not cleared when the application is destroyed: the
-    // destruction ends the wait here.
-    // TODO(ngx): clear the pending tasks of a destroyed application in core
-    // (PendingTasksInternal), then wait on `whenStable()` alone.
-    final destroyed = Completer<void>();
-    app.onDestroy(() {
-      if (!destroyed.isCompleted) destroyed.complete();
-    });
-    await Future.any([app.whenStable(), destroyed.future]);
+    await app.whenStable();
     if (app.destroyed || (signal?.aborted ?? false)) return RenderResult(hasNavigationError: true);
     final injector = app.injector;
     final routerIsProvided = injector.get<ActivatedRoute?>(ActivatedRoute, optional: true) != null;

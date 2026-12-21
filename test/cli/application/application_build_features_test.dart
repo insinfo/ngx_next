@@ -157,7 +157,7 @@ final serverApplication = ServerApplication(pageNgDef, providers: [provideRouter
     // `/` and `/about`, rendered by the server application, with their critical CSS.
     for (final page in ['$browser/index.html', '$browser/about/index.html']) {
       final html = read(page);
-      expect(html, contains('<app-root ng-server-context="ssr">page</app-root>'), reason: page);
+      expect(html, contains('<app-root ng-server-context="ssg">page</app-root>'), reason: page);
       expect(html, contains('<style>app-root{color:red}</style>'), reason: page);
       expect(html, matches(RegExp(r'<script src="main-[A-Z2-7]{8}\.js" defer>')), reason: page);
       // Without event replay, the server removes the contract of index.server.html.

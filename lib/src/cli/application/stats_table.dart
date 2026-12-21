@@ -46,10 +46,35 @@ const String _reset = '\x1B[0m';
 
 String _style(String code, String s, bool colors) => colors ? '\x1B[${code}m$s$_reset' : s;
 
-/// The table of [data] (`generateBuildStatsTable` without budgets).
+/// The table of [data] and [serverData] (`generateEsbuildBuildStatsTable`
+/// without budgets): the files of the browser, then those of the server.
 String generateBuildStatsTable(List<BundleStats> data,
+    {required bool colors,
+    required bool showTotalSize,
+    required bool showEstimatedTransferSize,
+    bool verbose = false,
+    List<BundleStats> serverData = const []}) {
+  final info = _buildStatsData(data,
+      colors: colors, showTotalSize: showTotalSize, showEstimatedTransferSize: showEstimatedTransferSize, verbose: verbose);
+  if (serverData.isNotEmpty) {
+    String m(String x) => _style('35', x, colors);
+    if (data.isNotEmpty) {
+      info.insert(0, [m('Browser bundles')]);
+      // Separators between the browser and the server.
+      info.addAll([[], []]);
+    }
+    info
+      ..add([m('Server bundles')])
+      ..addAll(_buildStatsData(serverData,
+          colors: colors, showTotalSize: false, showEstimatedTransferSize: false, verbose: verbose));
+  }
+  if (info.isEmpty) return '';
+  return _tableText(info, colors);
+}
+
+List<List<String>> _buildStatsData(List<BundleStats> data,
     {required bool colors, required bool showTotalSize, required bool showEstimatedTransferSize, bool verbose = false}) {
-  if (data.isEmpty) return '';
+  if (data.isEmpty) return [];
   String g(String x) => _style('32', x, colors);
   String c(String x) => _style('36', x, colors);
   String bold(String x) => _style('1', x, colors);
@@ -114,7 +139,7 @@ String generateBuildStatsTable(List<BundleStats> data,
       ]);
     }
   }
-  return _tableText(info, colors);
+  return info;
 }
 
 final RegExp _ansi = RegExp('\x1B\\[[0-9;]*m');

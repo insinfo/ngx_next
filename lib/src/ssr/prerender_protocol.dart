@@ -34,7 +34,7 @@ class PrerenderRequest {
   final List<String> routes;
   final bool discoverRoutes;
 
-  /// `static`, or null (`prerender` without `outputMode`).
+  /// `static`, `server`, or null (`prerender` without `outputMode`).
   final String? outputMode;
 
   /// `directory` (`/foo` in `foo/index.html`) or `file` (`foo.html`).
@@ -61,7 +61,12 @@ class PrerenderedPage {
 
 /// The pages of the routes of [request].
 class PrerenderResult {
-  PrerenderResult({required this.output, required this.errors, required this.warnings, required this.prerenderedRoutes});
+  PrerenderResult(
+      {required this.output,
+      required this.errors,
+      required this.warnings,
+      required this.prerenderedRoutes,
+      this.routeTree = const []});
 
   factory PrerenderResult.fromJson(Map<String, Object?> json) => PrerenderResult(
         output: {
@@ -71,6 +76,7 @@ class PrerenderResult {
         errors: (json['errors']! as List).cast<String>(),
         warnings: (json['warnings']! as List).cast<String>(),
         prerenderedRoutes: (json['prerenderedRoutes']! as Map).cast<String, Map<String, Object?>>(),
+        routeTree: (json['routeTree'] as List? ?? const []).cast<Map<String, Object?>>(),
       );
 
   /// The pages by their path in the browser output.
@@ -81,6 +87,10 @@ class PrerenderResult {
   /// The routes prerendered, with their headers (`prerendered-routes.json`).
   final Map<String, Map<String, Object?>> prerenderedRoutes;
 
+  /// The route tree of the application, serialized (the CLI's
+  /// `serializableRouteTreeNode`): the routes of the manifest of the server.
+  final List<Map<String, Object?>> routeTree;
+
   Map<String, Object?> toJson() => {
         'output': {
           for (final MapEntry(:key, :value) in output.entries)
@@ -89,5 +99,6 @@ class PrerenderResult {
         'errors': errors,
         'warnings': warnings,
         'prerenderedRoutes': prerenderedRoutes,
+        'routeTree': routeTree,
       };
 }

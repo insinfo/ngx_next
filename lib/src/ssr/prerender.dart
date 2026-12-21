@@ -16,6 +16,12 @@
 // [runPrerender], which reads the request of the build (a JSON file) and
 // writes the pages (another one). The pages are rendered with
 // `renderApplication`, at `http://localhost`, the host the CLI allows.
+//
+// TODO(application): the server of `ssr.entry` during the prerendering. With
+// an output mode and a server entry, the CLI starts the server
+// (`launchServer`, with its exported request handler) and renders the pages
+// at its URL, so that the requests of the application to the routes of the
+// server (an API) are answered while the pages are prerendered.
 import 'dart:convert';
 import 'dart:io';
 
@@ -54,6 +60,7 @@ Future<PrerenderResult> prerenderPages(ServerApplication application, PrerenderR
     all = (routes: const [], appShellRoute: null, errors: ['An error occurred while extracting routes.\n\n$e\n$st']);
   }
   errors.addAll(all.errors);
+  final routeTree = [for (final m in all.routes) m.toJson()];
   final forPrerender = <RouteTreeNodeMetadata>[];
   for (final m in all.routes) {
     // Redirects are only prerendered in the static output.
@@ -72,7 +79,8 @@ Future<PrerenderResult> prerenderPages(ServerApplication application, PrerenderR
     }
   }
   if (forPrerender.isEmpty || errors.isNotEmpty) {
-    return PrerenderResult(output: const {}, errors: errors, warnings: warnings, prerenderedRoutes: const {});
+    return PrerenderResult(
+        output: const {}, errors: errors, warnings: warnings, prerenderedRoutes: const {}, routeTree: routeTree);
   }
 
   final output = await _renderPages(application, request, forPrerender, all.appShellRoute ?? request.appShellRoute, errors);
@@ -83,7 +91,8 @@ Future<PrerenderResult> prerenderPages(ServerApplication application, PrerenderR
       prerenderedRoutes[m.route] = {if (m.headers != null) 'headers': m.headers};
     }
   }
-  return PrerenderResult(output: output, errors: errors, warnings: warnings, prerenderedRoutes: prerenderedRoutes);
+  return PrerenderResult(
+      output: output, errors: errors, warnings: warnings, prerenderedRoutes: prerenderedRoutes, routeTree: routeTree);
 }
 
 Future<({List<RouteTreeNodeMetadata> routes, String? appShellRoute, List<String> errors})> _getAllRoutes(
@@ -104,7 +113,7 @@ Future<({List<RouteTreeNodeMetadata> routes, String? appShellRoute, List<String>
       url: Uri.parse(_origin),
       invokeGetPrerenderParams: request.outputMode != null,
       // The fallback routes only matter to a server (`outputMode: "server"`).
-      includePrerenderFallbackRoutes: false);
+      includePrerenderFallbackRoutes: request.outputMode == 'server');
   final tree = extracted.routeTree.traverse().toList();
   if (routes.isEmpty) return (routes: tree, appShellRoute: extracted.appShellRoute, errors: extracted.errors);
   final unique = <String, RouteTreeNodeMetadata>{};
@@ -132,6 +141,9 @@ Future<Map<String, PrerenderedPage>> _renderPages(ServerApplication application,
         document: request.document,
         url: '$_origin${m.route}',
         allowedHosts: const ['localhost'],
+        // A prerendered page (`ng-server-context="ssg"`, as the server
+        // application of the CLI's prerendering renders it).
+        serverContext: 'ssg',
         providers: [
           // The URL of the page after the redirects of the router: a redirect
           // page (the Location of the response of the CLI's server app).

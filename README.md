@@ -458,8 +458,8 @@ command line:
 - The table of the files is the CLI's, with the module of dart2wasm; the estimated transfer sizes are those of gzip
   (the CLI uses Brotli).
 
-Not done yet: the server output (`outputMode: "server"`, `ssr`); its engine is ready (see
-[The server engine](#the-server-engine)). Not applicable to Dart: `polyfills`,
+The server output (`outputMode: "server"`, `ssr`) is described in [The server output](#the-server-output).
+Not applicable to Dart: `polyfills`,
 `tsConfig`, `aot`, `loader`, `conditions`, `externalDependencies`, `fileReplacements`, `define` (`-D` defines
 `String.fromEnvironment` constants instead). Not done: `budgets`, `statsJson`, `namedChunks`, `styles`/`scripts`
 (global stylesheets are those of `web/`), dart2wasm with a dart2js fallback.
@@ -523,22 +523,35 @@ locales, the engine picks the application of the locale of the URL, and redirect
 `package:ngx_next/ssr_io.dart` is the adapter of `dart:io` (`@angular/ssr/node`):
 
 ```dart
+// bin/server.dart (Angular's server.ts)
+import 'dart:async';
 import 'dart:io';
 import 'package:ngx_next/ssr_io.dart';
 
 Future<void> main() async {
+  // The executable is in <outputPath>/server; the browser output next to it.
+  final browserDistFolder = File(Platform.resolvedExecutable).parent.parent.uri.resolve('browser').toFilePath();
+  final staticFiles = StaticFiles(browserDistFolder, maxAge: const Duration(days: 365), index: null, redirect: false);
   final engine = AngularIoAppEngine();
-  final server = await HttpServer.bind(InternetAddress.anyIPv4, 4000);
+  final port = int.parse(Platform.environment['PORT'] ?? '4000');
+  final server = HttpServer.listenOn(await AngularServerSocket.bind(InternetAddress.anyIPv4, port));
+  print('Server listening on http://localhost:${server.port}');
   await for (final request in server) {
-    final response = await engine.handle(request);
-    if (response != null) {
-      await writeResponseToHttpResponse(response, request.response);
-    } else {
-      // The static files of the browser output, or a 404.
-    }
+    unawaited(() async {
+      if (await staticFiles.handle(request)) return;
+      final response = await engine.handle(request);
+      if (response != null) return writeResponseToHttpResponse(response, request.response);
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+    }());
   }
 }
 ```
+
+`StaticFiles` serves the browser output as Express's `express.static` does (`Cache-Control`, `ETag`,
+`Last-Modified`, `304`, ranges; dot files and `..` are refused). `AngularServerSocket` follows the connections of
+the server, so that a request is aborted (and its rendering stopped) when its client goes away: `dart:io` reports
+it to no one else.
 
 Security, as in Angular: the engine answers `400 Bad Request` to a request whose host (its URL, `Host`,
 `X-Forwarded-Host`) is not in `allowedHosts` (against SSRF; `*.example.com` allows the subdomains, `*` every host,
@@ -548,10 +561,52 @@ list of the headers). `AngularIoAppEngine` reads both from `NG_ALLOWED_HOSTS` an
 options do not have them; it tells HTTPS by its `secure` argument, and does not use `HttpRequest.requestedUri`,
 which trusts the proxy headers.
 
-The manifests of the engine (the pages, the routes, the server application of each locale) are those of `ngx build`
-with `"outputMode": "server"`, which is not done yet. Not done: aborting the request when the client closes the
-connection (`dart:io` does not report it), HTTP/2, and the global error handlers of Node
+The manifests of the engine (the pages, the routes, the server application) are those of `ngx build` (see
+[The server output](#the-server-output)). Not done: HTTP/2, and the global error handlers of Node
 (`attachNodeGlobalErrorHandlers`).
+
+#### The server output
+
+With `"outputMode": "server"`, `ngx build` writes the server of the application, as the Angular CLI does:
+
+```json
+{
+  "browser": "web/main.dart",
+  "server": "lib/main.server.dart",
+  "outputMode": "server",
+  "ssr": {"entry": "bin/server.dart"},
+  "security": {"allowedHosts": ["example.com"]}
+}
+```
+
+```text
+dist/<project>/
+  browser/          the browser output: index.csr.html, the prerendered pages, the scripts, the assets
+  server/
+    server          the executable of the server (server.exe on Windows)
+    index.server.html
+  prerendered-routes.json
+```
+
+- The routes of the server routes with `RenderMode.prerender` are prerendered (with the parameters of
+  `getPrerenderParams`; the others are rendered by the server, or by the client with
+  `fallback: PrerenderFallback.client`, or are not found with `PrerenderFallback.none`). The server serves the
+  prerendered pages (with their `ETag` and their headers), renders the `RenderMode.server` routes for each request,
+  answers the `RenderMode.client` routes with `index.csr.html`, and the redirects of the router with a redirect.
+- `ssr.entry` is the program of the server (Angular's `server.ts`; see [The server engine](#the-server-engine)):
+  `ngx build` generates the manifests of the engine (the pages, the route tree, the critical CSS stylesheets, the CSP
+  nonce of `index.html`, `security.allowedHosts`, the base href) and a program that sets them and runs the `main` of
+  `ssr.entry`, and compiles it with `dart compile exe`. Run it with `PORT=4000 dist/<project>/server/server`.
+- The executable runs on the operating system and the architecture of the machine that built it (`dart compile exe`
+  of Dart 3.6 does not cross-compile): build on the platform of the server, or in its container.
+- `"ssr": {"entry": ...}` without `outputMode` writes the server too, without prerendering (unless `prerender` is
+  on); the routes are then read from the application at the first request. `outputPath.server` names the
+  directory of the server. The command line has `--ssr` / `--no-ssr` and `--output-mode server`.
+
+Not done yet: the server output of a localized application (`localize`: one executable per locale behind a
+dispatcher, to come), a portable kernel output (`dart compile kernel`) as an alternative to the executable, and
+the server of `ssr.entry` running during the prerendering (the CLI starts it, so that the requests of the
+application to the API of the server work while the pages are prerendered).
 
 #### Deep links on the server
 
