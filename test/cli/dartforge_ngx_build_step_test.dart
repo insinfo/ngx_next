@@ -59,7 +59,8 @@ void main() {
     expect(first.changedOutputs, {at('lib/a.ngx.dart')});
     expect(first.diagnostics.single.severity, Severity.warning);
     expect(first.diagnostics.single.code, 'NG8113');
-    expect(first.diagnostics.single.file, ['lib', 'a.dart'].join(Platform.pathSeparator));
+    // The file of a diagnostic is relative to the root, with `/` separators.
+    expect(first.diagnostics.single.file, 'lib/a.dart');
     expect(first.onlyViewsChanged, isFalse);
     expect(log().first, containsAllInOrder(['ngx', root, '--protocol', '--partial', '--sass', '-c', 'development']));
 

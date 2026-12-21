@@ -8,6 +8,7 @@ import 'package:ngx_next/src/cli/serve/ssr_process.dart';
 import 'package:ngx_next/src/cli/serve/web_compiler.dart';
 import 'package:test/test.dart';
 
+import '../compiler/e2e/fixture_support.dart' show deleteUsedDirectory;
 import 'serve_test_utils.dart';
 
 /// A dependency-free SSR server: reports its pid and the request.
@@ -47,7 +48,8 @@ void main() {
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(serverSource);
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  // The server process may still use it on Windows.
+  tearDown(() => deleteUsedDirectory(dir));
 
   final output = <String>[];
   setUp(output.clear);
