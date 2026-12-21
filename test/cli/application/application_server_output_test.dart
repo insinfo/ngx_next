@@ -152,7 +152,7 @@ Future<void> main() async {
 ''');
   });
 
-  tearDown(() => temp.deleteSync(recursive: true));
+  tearDown(() => _deleteTemp(temp));
 
   test('the server executable serves the application', () async {
     write('ngx.json', jsonEncode({
@@ -187,7 +187,7 @@ Future<void> main() async {
     // The server, on a free port.
     final process = await Process.start(p.joinAll([root, ...serverDir.split('/'), exe]), [],
         environment: {'PORT': '0'}, workingDirectory: temp.path);
-    addTearDown(process.kill);
+    addTearDown(() => _stop(process));
     final stderrText = StringBuffer();
     // The executable writes UTF-8, whatever the code page of the console.
     process.stderr.transform(utf8.decoder).listen(stderrText.write);
@@ -344,7 +344,7 @@ final serverRoutes = [
 
     final process = await Process.start(p.joinAll([root, ...serverDir.split('/'), exe]), [],
         environment: {'PORT': '0'}, workingDirectory: temp.path);
-    addTearDown(process.kill);
+    addTearDown(() => _stop(process));
     final stderrText = StringBuffer();
     // The executable writes UTF-8, whatever the code page of the console.
     process.stderr.transform(utf8.decoder).listen(stderrText.write);
@@ -416,7 +416,7 @@ final serverRoutes = [
     final exe = Platform.isWindows ? 'server.exe' : 'server';
     final process = await Process.start(p.joinAll([root, ...serverDir.split('/'), exe]), [],
         environment: {'PORT': '0'}, workingDirectory: temp.path);
-    addTearDown(process.kill);
+    addTearDown(() => _stop(process));
     final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
     final listening = await lines.firstWhere((l) => l.contains('listening on')).timeout(const Duration(seconds: 30));
     final port = int.parse(RegExp(r':(\d+)$').firstMatch(listening)![1]!);
@@ -436,4 +436,28 @@ final serverRoutes = [
     expect(r.exitCode, isNot(0));
     expect(r.stderr, contains('The "ssr.entry" option is required when "outputMode" is set to "server".'));
   });
+}
+
+/// Kills the server and waits for it to exit: on Windows a running process
+/// keeps its working directory (the temporary project) from being deleted.
+Future<void> _stop(Process process) async {
+  process.kill();
+  await process.exitCode.timeout(const Duration(seconds: 10), onTimeout: () {
+    process.kill(ProcessSignal.sigkill);
+    return -1;
+  });
+}
+
+/// Deletes [dir], retrying for a while on Windows, where the handles of an
+/// exited process are released a moment after it exits.
+Future<void> _deleteTemp(Directory dir) async {
+  for (var attempt = 0;; attempt++) {
+    try {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+      return;
+    } on FileSystemException {
+      if (!Platform.isWindows || attempt >= 20) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
 }
