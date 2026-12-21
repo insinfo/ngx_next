@@ -44,7 +44,7 @@ dart run benchmark/angulardart/error_matrix.dart [--frameworks ngx_next,angular,
 
 # Three-way: the same OnPush app in Angular 22 (ng build), ngx_next + dart2js (ngx build)
 # and ngx_next + dartforge (dartforge-jsprod): JS size, cold load and runtime in headless Chrome (CDP).
-dart run benchmark/three_way/three_way.dart build [--sides angular,dart2js,dartforge] [--node <dir>] [--dartforge <dartforge-jsprod>]
+dart run benchmark/three_way/three_way.dart build [--sides angular,dart2js,dartforge] [--node <dir>] [--dartforge <dartforge-jsprod>] [--allow-stale-dartforge]
 dart run benchmark/three_way/three_way.dart measure [--sides ...] [--steps size,load,runtime] [--loads 15] [--rounds 3] [--warmup 5] [--iterations 15] [--filter <name>] [--chrome <path>] [--node <dir>]
 dart run benchmark/three_way/three_way.dart report
 ```
@@ -548,6 +548,14 @@ the suites). Angular 22.3.4 (@angular/build and CLI 22.3.2, TypeScript
 159.0.8154.108; dartforge-jsprod built 2026-12-20 00:46 from an
 uncommitted tree (sha256 `2db54ee7...`; the checkout's HEAD was then
 `2dacaec`). `three_way.dart measure --loads 20 --rounds 3`.
+
+**The dartforge column measures an old compiler.** That binary predates
+dartforge's folding of `bool.fromEnvironment` constants (bae107cb), so its
+output keeps the development-mode code (the DevTools backend, NG0100's
+`checkNoChanges`). The same `ngx_app` compiled by dartforge at 2dacaec1 is
+287.0 KB raw (92.7 KB gzip) with none of it; its runtime has not been
+measured here yet. `build` now refuses a dartforge-jsprod older than the
+last commit of its checkout (`--allow-stale-dartforge` to measure one anyway).
 
 Size (one file per side, so initial = total), KB and ratio to Angular:
 

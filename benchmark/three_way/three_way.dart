@@ -8,6 +8,7 @@
 //
 //   dart run benchmark/three_way/three_way.dart build
 //       [--sides angular,dart2js,dartforge] [--node <dir>] [--dartforge <dartforge-jsprod>]
+//       [--allow-stale-dartforge]
 //   dart run benchmark/three_way/three_way.dart measure
 //       [--sides ...] [--steps size,load,runtime] [--loads 15] [--rounds 3]
 //       [--warmup 5] [--iterations 15] [--filter <substring>] [--chrome <path>] [--node <dir>]
@@ -66,6 +67,7 @@ Future<void> main(List<String> args) async {
         sides: sides,
         node: node,
         dartforge: option('--dartforge') ?? Platform.environment['DARTFORGE_JSPROD'],
+        allowStaleDartforge: args.contains('--allow-stale-dartforge'),
       );
     case 'measure':
       final chrome = option('--chrome') ?? findChrome();
@@ -186,6 +188,7 @@ Future<void> build({
   required List<String> sides,
   required Node node,
   required String? dartforge,
+  bool allowStaleDartforge = false,
 }) async {
   void log(String line) => stdout.writeln(line);
   final buildDir = Directory('${out.path}/build')..createSync(recursive: true);
@@ -292,6 +295,17 @@ Future<void> build({
       if (dartforge == null) throw StateError('no dartforge-jsprod (pass --dartforge <path> or set DARTFORGE_JSPROD)');
       final binary = File(dartforge);
       if (!binary.existsSync()) throw StateError('$dartforge does not exist');
+      // A binary older than the last commit of its checkout measures an old
+      // compiler: refuse it unless --allow-stale-dartforge.
+      final git = _gitInfo(binary.parent);
+      final headDate = DateTime.tryParse(git['gitHeadDate'] as String? ?? '');
+      if (headDate != null && binary.lastModifiedSync().isBefore(headDate)) {
+        final message = '$dartforge (modified ${binary.lastModifiedSync().toIso8601String()}) is older than the '
+            'last commit of its checkout (${git['gitHead']}, ${headDate.toIso8601String()}): rebuild it, or pass '
+            '--allow-stale-dartforge';
+        if (!allowStaleDartforge) throw StateError(message);
+        log('warning: $message');
+      }
       final ngxMs = ngxBuilt ? 0 : await ngxBuild();
       if (!ngxDist.existsSync()) throw StateError('ngx build wrote no ${ngxDist.path}');
       // The files of the ngx build output, with dartforge's JavaScript in
@@ -326,7 +340,7 @@ Future<void> build({
         'binary': binary.absolute.path,
         'binaryModified': binary.lastModifiedSync().toIso8601String(),
         'binarySha256': _sha256(binary),
-        ..._gitInfo(binary.parent),
+        ...git,
         'buildMs': ms,
         if (ngxMs > 0) 'ngxBuildMs': ngxMs,
       };
