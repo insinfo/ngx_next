@@ -62,7 +62,7 @@ void main() {
     // The file of a diagnostic is relative to the root, with `/` separators.
     expect(first.diagnostics.single.file, 'lib/a.dart');
     expect(first.onlyViewsChanged, isFalse);
-    expect(log().first, containsAllInOrder(['ngx', root, '--protocol', '--partial', '--sass', '-c', 'development']));
+    expect(log().first, containsAllInOrder(['ngx', root, '--protocol', '--partial', '--sass', '--no-global-styles', '-c', 'development']));
 
     File(at('lib/a.html')).writeAsStringSync('<p></p>');
     final second = await s.build(changedPaths: {at('lib/a.html')});

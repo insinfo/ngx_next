@@ -128,6 +128,8 @@ class DartForgeNgxBuildStep implements NgxBuildStep {
         // Its port of Dart Sass, which matches the ngx build of the corpora of
         // DartForge byte for byte; Sass is refused without it.
         '--sass',
+        // ngx serve compiles and serves the global style sheets of web/.
+        '--no-global-styles',
         for (final c in configurations) ...['-c', c],
       ], workingDirectory: root);
     } on ProcessException catch (e) {
