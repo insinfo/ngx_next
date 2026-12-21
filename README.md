@@ -542,10 +542,17 @@ Future<void> main() async {
   print('Server listening on http://localhost:${server.port}');
   await for (final request in server) {
     unawaited(() async {
-      if (await staticFiles.handle(request)) return;
-      final response = await engine.handle(request);
-      if (response != null) return writeResponseToHttpResponse(response, request.response);
-      request.response.statusCode = HttpStatus.notFound;
+      try {
+        if (await staticFiles.handle(request)) return;
+        final response = await engine.handle(request);
+        if (response != null) return await writeResponseToHttpResponse(response, request.response);
+        request.response.statusCode = HttpStatus.notFound;
+      } catch (error, stackTrace) {
+        // Express's error handler (`.catch(next)` in server.ts): logged, 500.
+        stderr.writeln('$error\n$stackTrace');
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write('Internal Server Error');
+      }
       await request.response.close();
     }());
   }
@@ -566,8 +573,17 @@ options do not have them; it tells HTTPS by its `secure` argument, and does not 
 which trusts the proxy headers.
 
 The manifests of the engine (the pages, the routes, the server application) are those of `ngx build` (see
-[The server output](#the-server-output)). Not done: HTTP/2, and the global error handlers of Node
-(`attachNodeGlobalErrorHandlers`).
+[The server output](#the-server-output)). Not done: HTTP/2.
+
+Errors, as in Angular: an error of the rendering fails `engine.handle` (the server answers `500`, as Express does
+for server.ts), and an error in the body of a response being written ends it with `Internal server error.`. An
+error nobody handles, such as an HTTP request of the application without an error callback that fails while the
+page is rendered, or a future or a timer that fails, does not end the server: creating `AngularIoAppEngine`
+attaches the global error handlers (Angular's `attachNodeGlobalErrorHandlers`), and the program of the server that
+`ngx build` and `ngx serve` generate runs `main` in a zone that logs these errors to stderr
+(`uncaughtException <error>` and its stack trace), the page being rendered as without them. Before the engine is
+created, they end the process, as in Node. Node tells `unhandledRejection` from `uncaughtException`; Dart gives
+both to the same zone handler, so both are logged as `uncaughtException`.
 
 #### The server output
 

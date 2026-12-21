@@ -18,6 +18,7 @@ import 'dart:io';
 import 'app_engine.dart';
 import 'fetch.dart';
 import 'io_connections.dart';
+import 'io_errors.dart';
 import 'validation.dart';
 
 /// The server engine of a `dart:io` server (Angular's
@@ -29,6 +30,12 @@ import 'validation.dart';
 /// [secure] tells whether the server serves HTTPS (Node reads it from the
 /// socket, which `dart:io` does not expose): the protocol of the URLs of the
 /// requests without a trusted proxy header.
+///
+/// Creating it attaches the global error handlers
+/// ([attachNodeGlobalErrorHandlers], as Angular does): in the program of the
+/// server that `ngx build` and `ngx serve` generate, an error nobody handles
+/// (an HTTP error without an error callback during the rendering, for
+/// instance) is logged and the server goes on.
 class AngularIoAppEngine {
   AngularIoAppEngine([AngularAppEngineOptions? options, Map<String, String>? environment, this.secure = false])
       : _trustProxyHeaders = options?.trustProxyHeaders ?? _arrayFromEnv('NG_TRUST_PROXY_HEADERS', environment) {
@@ -36,6 +43,7 @@ class AngularIoAppEngine {
       allowedHosts: options?.allowedHosts ?? _arrayFromEnv('NG_ALLOWED_HOSTS', environment),
       trustProxyHeaders: _trustProxyHeaders,
     ));
+    attachNodeGlobalErrorHandlers();
   }
 
   late final AngularAppEngine _engine;

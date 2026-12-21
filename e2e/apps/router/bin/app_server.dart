@@ -24,18 +24,15 @@ Future<void> main() async {
       try {
         if (await staticFiles.handle(request)) return;
         final response = await engine.handle(request);
-        if (response != null) return writeResponseToHttpResponse(response, request.response);
+        if (response != null) return await writeResponseToHttpResponse(response, request.response);
         request.response.statusCode = HttpStatus.notFound;
-        await request.response.close();
       } catch (e, st) {
+        // Express's error handler (`.catch(next)` in server.ts): logged, 500.
         stderr.writeln('SSR failed for ${request.uri}: $e\n$st');
-        try {
-          request.response.statusCode = HttpStatus.internalServerError;
-          await request.response.close();
-        } catch (_) {
-          // The response was already started.
-        }
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write('Internal Server Error');
       }
+      await request.response.close();
     }());
   }
 }

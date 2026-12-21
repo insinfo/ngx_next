@@ -2,7 +2,9 @@
 // (from "ssr.entry"), with the manifests of the build, serves the prerendered
 // pages, renders the server routes, answers the client routes with
 // index.csr.html, redirects, renders the fallback of the prerendered routes
-// with parameters, checks the hosts, and serves the browser output.
+// with parameters, checks the hosts, and serves the browser output; an error
+// nobody handles during a rendering is logged and the server goes on
+// (Angular's attachNodeGlobalErrorHandlers).
 @TestOn('vm')
 @Timeout(Duration(minutes: 8))
 library;
@@ -50,10 +52,26 @@ void main() {
       ],
     }));
     write('lib/app.dart', '''
+import 'dart:async';
+
+import 'package:ngx_next/core.dart' show inject;
+import 'package:ngx_next/http.dart';
 import 'package:ngx_next/router.dart';
 import 'package:ngx_next/src/core/view/view.dart';
 
 class Page {}
+
+/// Requests JSON from a page (HTML), without an error callback.
+Object requestJsonFromPage(ActivatedRouteSnapshot route, RouterStateSnapshot state) {
+  inject<HttpClient>(HttpClient).get<Object?>('/csr').listen((_) {});
+  return true;
+}
+
+/// Fails in a timer nobody handles.
+Object failInTimer(ActivatedRouteSnapshot route, RouterStateSnapshot state) {
+  Timer.run(() => throw StateError('thrown in a timer'));
+  return true;
+}
 
 final class _PageView extends ComponentView<Page> {
   _PageView(super.ref);
@@ -73,9 +91,12 @@ final routes = [
   Route(path: 'csr', component: pageNgDef),
   Route(path: 'old', redirectTo: 'about'),
   Route(path: 'user/:id', component: pageNgDef),
+  Route(path: 'api-html', component: pageNgDef, canActivate: [requestJsonFromPage]),
+  Route(path: 'failing', component: pageNgDef, canActivate: [failInTimer]),
 ];
 ''');
     write('lib/main.server.dart', '''
+import 'package:ngx_next/http.dart';
 import 'package:ngx_next/router.dart';
 import 'package:ngx_next/server.dart';
 
@@ -83,6 +104,7 @@ import 'app.dart';
 
 final serverApplication = ServerApplication(pageNgDef, providers: [
   provideRouter(routes),
+  provideHttpClient(),
   provideServerRendering(features: [withRoutes(serverRoutes)]),
 ]);
 
@@ -90,6 +112,8 @@ final serverRoutes = [
   ServerRoute(path: 'ssr', renderMode: RenderMode.server, headers: {'X-Rendered': 'server'}),
   ServerRoute(path: 'csr', renderMode: RenderMode.client),
   ServerRoute(path: 'user/:id', renderMode: RenderMode.prerender, getPrerenderParams: () async => [{'id': '1'}]),
+  ServerRoute(path: 'api-html', renderMode: RenderMode.server),
+  ServerRoute(path: 'failing', renderMode: RenderMode.server),
   ServerRoute(path: '**', renderMode: RenderMode.prerender),
 ];
 ''');
@@ -111,10 +135,16 @@ Future<void> main() async {
   print('Node Express server listening on http://localhost:\${server.port}');
   await for (final request in server) {
     unawaited(() async {
-      if (await staticFiles.handle(request)) return;
-      final response = await engine.handle(request);
-      if (response != null) return writeResponseToHttpResponse(response, request.response);
-      request.response.statusCode = HttpStatus.notFound;
+      try {
+        if (await staticFiles.handle(request)) return;
+        final response = await engine.handle(request);
+        if (response != null) return await writeResponseToHttpResponse(response, request.response);
+        request.response.statusCode = HttpStatus.notFound;
+      } catch (error, stackTrace) {
+        stderr.writeln('\$error\\n\$stackTrace');
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write('Internal Server Error');
+      }
       await request.response.close();
     }());
   }
@@ -159,6 +189,7 @@ Future<void> main() async {
         environment: {'PORT': '0'}, workingDirectory: temp.path);
     addTearDown(process.kill);
     final stderrText = StringBuffer();
+    // The executable writes UTF-8, whatever the code page of the console.
     process.stderr.transform(utf8.decoder).listen(stderrText.write);
     final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
     final listening = await lines.firstWhere((l) => l.contains('listening on')).timeout(const Duration(seconds: 30),
@@ -213,6 +244,24 @@ Future<void> main() async {
     final (evil, evilText) = await get('/about', headers: {'host': 'evil.com'});
     expect(evil.statusCode, 400);
     expect(evilText, contains('Header "host" with value "evil.com" is not allowed.'));
+    // Errors nobody handles while pages are rendered: the HTTP request of the
+    // page gets HTML where it expects JSON, a timer throws. The pages are
+    // rendered, the errors logged, and the server goes on.
+    final (apiHtml, apiHtmlText) = await get('/api-html');
+    expect(apiHtml.statusCode, 200);
+    expect(apiHtmlText, contains('<app-root ng-server-context="ssr">page</app-root>'));
+    final (failing, failingText) = await get('/failing');
+    expect(failing.statusCode, 200);
+    expect(failingText, contains('<app-root ng-server-context="ssr">page</app-root>'));
+    final (again, _) = await get('/ssr');
+    expect(again.statusCode, 200);
+    // The timer may fire after the response.
+    for (var i = 0; i < 50 && !'$stderrText'.contains('thrown in a timer'); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    final logged = stderrText.toString();
+    expect(logged, contains('uncaughtException HttpErrorResponse: Http failure during parsing for http://127.0.0.1:$port/csr'));
+    expect(logged, contains('uncaughtException Bad state: thrown in a timer'));
   });
 
   test('the options of the server output', () async {

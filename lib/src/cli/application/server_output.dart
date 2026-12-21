@@ -157,26 +157,30 @@ Future<EntryPointExports> _entryPoint() async {
 }
 
 /// The program of the server: sets the manifest of the engine, then runs the
-/// `main` of the library [entry] (`ssr.entry`), with or without arguments.
+/// `main` of the library [entry] (`ssr.entry`), with or without arguments,
+/// in the zone of the global error handlers (see `ssr/io_errors.dart`).
 String generateServerProgram(String entry) => '''
 // GENERATED CODE - DO NOT MODIFY BY HAND.
 // The program of the server (`ngx build`): the `main` of "ssr.entry", with
 // the manifests of the build.
 // ignore_for_file: type=lint
 import 'package:ngx_next/src/ssr/engine_support.dart' show setAngularAppEngineManifest;
+import 'package:ngx_next/src/ssr/io_errors.dart' show runWithGlobalErrorHandlers;
 
 import ${dartStringLiteral(entry)} as entry;
 import '$serverAppEngineManifestFileName' show angularAppEngineManifest;
 
-Future<void> main(List<String> args) async {
-  setAngularAppEngineManifest(angularAppEngineManifest);
-  final Function run = entry.main;
-  if (run is dynamic Function(List<String>)) {
-    await run(args);
-  } else {
-    await (run as dynamic Function())();
-  }
-}
+// The errors nobody handles are logged once the engine is created (Angular's
+// attachNodeGlobalErrorHandlers), instead of ending the server.
+Future<void> main(List<String> args) => runWithGlobalErrorHandlers(() async {
+      setAngularAppEngineManifest(angularAppEngineManifest);
+      final Function run = entry.main;
+      if (run is dynamic Function(List<String>)) {
+        await run(args);
+      } else {
+        await (run as dynamic Function())();
+      }
+    });
 ''';
 
 /// Generates the server program of [options] with its manifests in
@@ -348,6 +352,7 @@ import 'package:ngx_next/src/ssr/app_engine.dart' show AngularAppEngine, angular
 import 'package:ngx_next/src/ssr/engine_support.dart'
     show AngularAppEngineManifest, AngularAppManifest, EntryPointExports, ServerAsset, setAngularAppEngineManifest, setAngularAppManifest;
 import 'package:ngx_next/src/ssr/io.dart' show createWebRequestFromHttpRequest, writeResponseToHttpResponse;
+import 'package:ngx_next/src/ssr/io_errors.dart' show attachNodeGlobalErrorHandlers, runWithGlobalErrorHandlers;
 
 import ${dartStringLiteral(serverLibrary)} as server;
 ''');
@@ -372,7 +377,11 @@ Future<EntryPointExports> _entryPoint() async {
   return angularServerAppEntryPoint();
 }
 
-Future<void> main(List<String> args) async {
+// The errors nobody handles are logged once the engine is created (Angular's
+// attachNodeGlobalErrorHandlers), instead of ending the server.
+Future<void> main(List<String> args) => runWithGlobalErrorHandlers(() => _main(args));
+
+Future<void> _main(List<String> args) async {
   // The pages of the prerendered routes are rendered on request.
   AngularAppEngine.allowStaticRouteRender = true;
   setAngularAppEngineManifest(AngularAppEngineManifest(
@@ -395,6 +404,9 @@ Future<void> main(List<String> args) async {
   } else {
     code.write('''
   setAngularAppManifest(_appManifest);
+  // As the server of an AngularIoAppEngine: a render error is logged, the
+  // server goes on.
+  attachNodeGlobalErrorHandlers();
   final app = getOrCreateAngularServerApp(const AngularServerAppOptions(allowStaticRouteRender: true));
   final host = Platform.environment['HOST'] ?? '127.0.0.1';
   final httpServer = await HttpServer.bind(host, int.parse(Platform.environment['PORT'] ?? '4000'));

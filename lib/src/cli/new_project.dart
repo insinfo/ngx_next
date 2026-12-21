@@ -414,10 +414,17 @@ Future<void> main() async {
   stdout.writeln('Server listening on http://\$host:\${server.port}');
   await for (final request in server) {
     unawaited(() async {
-      if (await staticFiles.handle(request)) return;
-      final response = await engine.handle(request);
-      if (response != null) return writeResponseToHttpResponse(response, request.response);
-      request.response.statusCode = HttpStatus.notFound;
+      try {
+        if (await staticFiles.handle(request)) return;
+        final response = await engine.handle(request);
+        if (response != null) return await writeResponseToHttpResponse(response, request.response);
+        request.response.statusCode = HttpStatus.notFound;
+      } catch (error, stackTrace) {
+        // Express's error handler (`.catch(next)` in server.ts): logged, 500.
+        stderr.writeln('\$error\\n\$stackTrace');
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write('Internal Server Error');
+      }
       await request.response.close();
     }());
   }
