@@ -105,13 +105,15 @@ final ServerApplication serverApplication = throw UnimplementedError();
         generateAngularServerAppEngineManifest(allowedHosts: ['example.com'], baseHref: "/o'brien/", sourceLocale: 'en-US'));
     File(p.join(dir.path, 'check.dart')).writeAsStringSync('''
 import 'dart:convert';
+import 'dart:io';
 import 'angular_app_manifest.dart';
 import 'angular_app_engine_manifest.dart';
 
 Future<void> main() async {
   final m = angularAppManifest;
   final e = angularAppEngineManifest;
-  print(jsonEncode({
+  // UTF-8 bytes, whatever the code page of the console.
+  stdout.add(utf8.encode(jsonEncode({
     'baseHref': m.baseHref,
     'routes': m.routes,
     'assets': {for (final a in m.assets.entries) a.key: {'size': a.value.size, 'hash': a.value.hash, 'text': await a.value.text()}},
@@ -119,11 +121,12 @@ Future<void> main() async {
     'allowedHosts': e.allowedHosts,
     'supportedLocales': e.supportedLocales,
     'entryPoints': e.entryPoints.keys.toList(),
-  }));
+  })));
 }
 ''');
     final r = await Process.run(
-        Platform.resolvedExecutable, ['--packages=${p.join(repo, '.dart_tool', 'package_config.json')}', p.join(dir.path, 'check.dart')]);
+        Platform.resolvedExecutable, ['--packages=${p.join(repo, '.dart_tool', 'package_config.json')}', p.join(dir.path, 'check.dart')],
+        stdoutEncoding: utf8);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
     final json = jsonDecode(r.stdout as String) as Map<String, Object?>;
     expect(json['baseHref'], "/o'brien/");
