@@ -5,10 +5,13 @@
 ///     [--inline-style-language css|scss|sass|less] [--style-include-path <dir>]...
 ///     [--translation <locale>=<file>]... [--missing-translation error|warning|ignore]
 ///     [--localize <entry.dart> [--output-path <dir>]]  inline translations, per-locale dart2js
+///     [--browser <entry.dart>] [--codegen-only] [application output options]  with "browser"
+///     (ngx.json or --browser), also compile and publish the application in dist/<name>/browser
 ///   ngx watch [--root <dir>]        rebuild incrementally on changes (-c development by default)
 ///   ngx check [--root <dir>] [--checker analyzer|cfe]  build, then type-check templates
 ///     with the Dart SDK, errors reported at the template (ngx check --help)
-///   ngx clean [--root <dir>]        delete generated *.ngx.dart files and the build cache
+///   ngx clean [--root <dir>]        delete generated *.ngx.dart files, the build cache and the
+///     output path of the application (with "browser")
 ///   ngx extract-i18n [options]      extract i18n messages (ngx extract-i18n --help)
 ///   ngx serve [options]             dev server with live reload (ngx serve --help)
 ///   ngx new <name> [options]        create an app (ngx new --help)
@@ -17,6 +20,8 @@
 ///   ngx language-server [options]   LSP server for editors over stdio (ngx language-server --help)
 import 'dart:io';
 
+import 'package:ngx_next/src/cli/application/application_builder.dart';
+import 'package:ngx_next/src/cli/application/options.dart';
 import 'package:ngx_next/src/cli/build.dart';
 import 'package:ngx_next/src/cli/check.dart';
 import 'package:ngx_next/src/cli/global_styles.dart' show isGeneratedCss;
@@ -45,7 +50,8 @@ Commands:
            type-check the templates after each build (the Dart front end).
   check    Build, then type-check the package and its templates with the Dart SDK;
            template type errors are reported at the template (ngx check --help).
-  clean    Remove generated *.ngx.dart files and the build cache.
+  clean    Remove generated *.ngx.dart files, the build cache and, with "browser", the
+           output path of the application.
   extract-i18n  Extract i18n messages (ngx extract-i18n --help).
   serve    Serve the app with live reload, rebuilding on changes.
   new      Create a new app.
@@ -86,6 +92,27 @@ and "localize" in ngx.json, see README):
                                  locale into <output-path>/<locale>/, with the data of the
                                  locale registered (build only).
   --output-path <dir>            Output of --localize (default: build/i18n).
+
+Application output (build; the options of the Angular CLI application builder, in
+ngx.json or on the command line, see README):
+  --browser <entry.dart>         The entry point of the application ("browser" in ngx.json):
+                                 compile and publish it in the output path, as ng build does.
+                                 Without it, only the *.ngx.dart files are generated. The
+                                 default configuration is then "defaultConfiguration" of
+                                 ngx.json, else production.
+  --codegen-only                 Only generate the *.ngx.dart files, even with "browser".
+  --output-path <dir>            The output path (default: dist/<pubspec name>).
+  --output-hashing <none|all|media|bundles>  Hashes in the names of the output files.
+  --base-href <url>              The base URL of the application (<base href>).
+  --deploy-url <url>             The URL the scripts, stylesheets and media are loaded from.
+  --[no-]subresource-integrity   integrity attributes (and the loader of @defer chunks).
+  --cross-origin <none|anonymous|use-credentials>  crossorigin of scripts and stylesheets.
+  --[no-]extract-licenses        Write 3rdpartylicenses.txt (default: on).
+  --[no-]delete-output-path      Empty the output path first (default: on).
+  --index <file>                 The index HTML file (default: web/index.html).
+  --compiler <dart2js>           The compiler (dart2wasm: not yet supported).
+  -D<name>=<value>               A constant of String.fromEnvironment for the compiler.
+  --dart-sdk <dir>               The Dart SDK to compile with (default: the running one).
 ''';
 
 /// The value of option [name] (`--name value` or `--name=value`), if any.
@@ -161,15 +188,67 @@ Future<void> main(List<String> args) async {
     }
     strategies[name] = strategy;
   }
-  final ProjectOptionsOrError styles =
-      _projectOptions(root.path, args, defaultConfiguration: command == 'watch' ? 'development' : null);
+  // The application output (ngx build with "browser"): the default
+  // configuration is the "defaultConfiguration" of ngx.json, else production.
+  // Without "browser", nothing changes.
+  final legacyLocalize = _optionValues(args, '--localize').where((v) => v.endsWith('.dart')).lastOrNull;
+  ApplicationOverrides? overrides;
+  String? defaultConfiguration = command == 'watch' ? 'development' : null;
+  if (command == 'build' && legacyLocalize == null && !args.contains('--codegen-only')) {
+    final candidate = _applicationOverrides(args);
+    try {
+      final raw = loadProjectOptions(root.path, configurations: _configurations(args));
+      if (isApplication(raw, candidate.overrides)) {
+        if (candidate.error != null) {
+          stderr.writeln('ngx: ${candidate.error}');
+          exitCode = 64;
+          return;
+        }
+        overrides = candidate.overrides;
+        final configured = raw['defaultConfiguration'];
+        if (configured != null && configured is! String) {
+          stderr.writeln('ngx: ngx.json: "defaultConfiguration" must be a configuration name.');
+          exitCode = 64;
+          return;
+        }
+        defaultConfiguration = configured as String? ?? 'production';
+      }
+    } on FormatException catch (e) {
+      stderr.writeln('ngx: ${e.message}');
+      exitCode = 64;
+      return;
+    }
+  }
+  final ProjectOptionsOrError styles = _projectOptions(root.path, args, defaultConfiguration: defaultConfiguration);
   if (styles.error != null) {
     stderr.writeln('ngx: ${styles.error}');
     exitCode = 64;
     return;
   }
+  ApplicationOptions? application;
+  var styleOptions = styles.options;
+  if (overrides != null) {
+    try {
+      var configurations = _configurations(args);
+      if (configurations.isEmpty && defaultConfiguration != null) configurations = [defaultConfiguration];
+      final merged = loadProjectOptions(root.path, configurations: configurations);
+      if (_flag(args, 'optimization') case final o?) merged['optimization'] = o;
+      if (_flag(args, 'source-map') case final m?) merged['sourceMap'] = m;
+      if (args.contains('--localize') || _optionValues(args, '--localize').isNotEmpty) merged['localize'] = true;
+      application = normalizeApplicationOptions(root.path, merged, overrides: overrides);
+      // The URLs of the files the stylesheets reference, in the generated code.
+      styleOptions = styleOptions!.copyWith(
+          deployUrl: application.deployUrl,
+          mediaOutputDirectory: application.outputMedia,
+          mediaHashing: application.hashMedia);
+    } on FormatException catch (e) {
+      stderr.writeln('ngx: ${e.message}');
+      exitCode = 64;
+      return;
+    }
+  }
   final i18n = styles.i18n;
-  final entry = _optionValues(args, '--localize').lastOrNull;
+  final entry = legacyLocalize ?? (overrides == null ? _optionValues(args, '--localize').lastOrNull : null);
   // Without a selection, `--localize` is for all the locales, as in the CLI.
   final localized = i18n.localize.isEmpty && entry != null && i18n.defined ? i18n.all : i18n.localize;
   final source = _optionValues(args, '--source-locale').lastOrNull;
@@ -182,7 +261,7 @@ Future<void> main(List<String> args) async {
   final options = BuildOptions(
     root: root,
     verbose: verbose,
-    styles: styles.options,
+    styles: styleOptions,
     extendedDiagnostics: styles.extendedDiagnostics,
     translations: {...i18n.translationsOf(localized), ...translations},
     missingTranslation:
@@ -199,7 +278,15 @@ Future<void> main(List<String> args) async {
       final stats = Builder(options).build();
       stdout.writeln(stats);
       exitCode = stats.errors > 0 ? 1 : 0;
+      if (exitCode == 0 && application != null) {
+        exitCode = await _buildApplication(application, args, verbose: verbose);
+        return;
+      }
       if (exitCode == 0 && entry != null) {
+        if (legacyLocalize != null) {
+          stderr.writeln('warning: "--localize <entry.dart>" is deprecated: set "browser" (and "localize") in ngx.json, '
+              'and ngx build writes the application of each locale in its output path.');
+        }
         if (outputs.isEmpty) {
           stderr.writeln('ngx: --localize needs the locales, in "i18n" of ngx.json or with --translation.');
           exitCode = 64;
@@ -288,6 +375,19 @@ Future<void> main(List<String> args) async {
         }
       }
       n += cleanMedia(root.path);
+      // The application output (ngx.json "browser"): its output path.
+      try {
+        final raw = loadProjectOptions(root.path);
+        if (isApplication(raw, const ApplicationOverrides())) {
+          final output = Directory(normalizeApplicationOptions(root.path, raw).outputBase);
+          if (output.existsSync()) {
+            output.deleteSync(recursive: true);
+            stdout.writeln('ngx: removed ${output.path}');
+          }
+        }
+      } on FormatException {
+        // An invalid configuration has no output to remove.
+      }
       final maps = Directory('${root.path}/$templateMapsDir');
       if (maps.existsSync()) maps.deleteSync(recursive: true);
       final cache = Builder.deleteCache(root);
@@ -296,6 +396,67 @@ Future<void> main(List<String> args) async {
       stderr.write('Unknown command "$command".\n\n$_usage');
       exitCode = 64;
   }
+}
+
+/// Compiles and publishes [application] (`ngx build` with "browser").
+Future<int> _buildApplication(ApplicationOptions application, List<String> args, {required bool verbose}) async {
+  final DartSdk sdk;
+  try {
+    sdk = DartSdk.detect(override: _optionValues(args, '--dart-sdk').lastOrNull);
+  } on StateError catch (e) {
+    stderr.writeln(e.message);
+    return 2;
+  }
+  final result = await buildApplication(application,
+      sdk: sdk, verbose: verbose, colors: stdout.hasTerminal && stdout.supportsAnsiEscapes);
+  for (final w in result.warnings) {
+    stdout.writeln('warning: $w');
+  }
+  for (final e in result.errors) {
+    stderr.writeln('error: $e');
+  }
+  final seconds = (result.elapsed.inMicroseconds / 1e6).toStringAsFixed(3);
+  stdout.writeln('Application bundle generation ${result.success ? 'complete' : 'failed'}. '
+      '[$seconds seconds] - ${DateTime.now().toUtc().toIso8601String()}\n');
+  if (result.success) stdout.writeln('Output location: ${application.outputBase}\n');
+  return result.success ? 0 : 1;
+}
+
+/// The configurations of `-c` / `--configuration`.
+List<String> _configurations(List<String> args) =>
+    parseConfigurations([..._optionValues(args, '-c'), ..._optionValues(args, '--configuration')]);
+
+/// The options of the application output given on the command line.
+({ApplicationOverrides overrides, String? error}) _applicationOverrides(List<String> args) {
+  final defines = <String, String>{};
+  String? error;
+  for (final a in args) {
+    if (!a.startsWith('-D') || a.length <= 2) continue;
+    final eq = a.indexOf('=');
+    if (eq <= 2) {
+      error ??= '-D expects <name>=<value>, got "$a".';
+      continue;
+    }
+    defines[a.substring(2, eq)] = a.substring(eq + 1);
+  }
+  String? last(String name) => _optionValues(args, name).lastOrNull;
+  return (
+    overrides: ApplicationOverrides(
+      browser: last('--browser'),
+      outputPath: last('--output-path'),
+      outputHashing: last('--output-hashing'),
+      baseHref: last('--base-href'),
+      deployUrl: last('--deploy-url'),
+      subresourceIntegrity: _flag(args, 'subresource-integrity'),
+      crossOrigin: last('--cross-origin'),
+      extractLicenses: _flag(args, 'extract-licenses'),
+      deleteOutputPath: _flag(args, 'delete-output-path'),
+      index: last('--index'),
+      compiler: last('--compiler'),
+      defines: defines,
+    ),
+    error: error,
+  );
 }
 
 typedef ProjectOptionsOrError = ({
@@ -319,7 +480,7 @@ bool? _flag(List<String> args, String name) {
 /// [defaultConfiguration]) overridden by the command line.
 ProjectOptionsOrError _projectOptions(String root, List<String> args, {String? defaultConfiguration}) {
   final language = _optionValues(args, '--inline-style-language');
-  var configurations = parseConfigurations([..._optionValues(args, '-c'), ..._optionValues(args, '--configuration')]);
+  var configurations = _configurations(args);
   if (configurations.isEmpty && defaultConfiguration != null) configurations = [defaultConfiguration];
   try {
     return (

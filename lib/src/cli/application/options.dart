@@ -1,0 +1,575 @@
+// The options of the application output of `ngx build`: the options of the
+// Angular CLI application builder (@angular/build:application) that apply to
+// a Dart application, read from ngx.json (with its configurations) and the
+// command line, and normalized as `normalizeOptions` does
+// (angular-cli/packages/angular/build/src/builders/application/options.ts,
+// @angular/build 22.3.0).
+//
+// @license
+// Copyright Google LLC All Rights Reserved.
+//
+// Use of this source code is governed by an MIT-style license that can be
+// found in the LICENSE file at https://angular.dev/license
+//
+// A package is an application, and `ngx build` writes its output, when it has
+// the `browser` option (the entry point of the browser application, as in
+// angular.json). Without it, `ngx build` only generates the `*.ngx.dart` files.
+//
+// Extensions of ngx (not options of the CLI): `compiler` (`dart2js`, the
+// default, or `dart2wasm`) and `compilerOptions.optimizationLevel` (the `-O`
+// of the compiler, which defaults to 4 for dart2js and 2 for dart2wasm with
+// `optimization.scripts`, else 1 and 0).
+import 'dart:io';
+
+import '../../third_party/path/path.dart' as p;
+import '../project_config.dart' show projectConfigFile;
+
+/// The CLI's `outputHashing`.
+enum OutputHashing { none, all, media, bundles }
+
+/// The CLI's `crossOrigin`.
+enum CrossOrigin {
+  none('none'),
+  anonymous('anonymous'),
+  useCredentials('use-credentials');
+
+  const CrossOrigin(this.value);
+
+  /// The value of the option and of the `crossorigin` attribute.
+  final String value;
+
+  static CrossOrigin? parse(String value) => values.where((c) => c.value == value).firstOrNull;
+}
+
+/// The compiler of the application (an extension of ngx).
+enum ApplicationCompiler { dart2js, dart2wasm }
+
+/// An entry of `assets`, normalized as `normalizeAssetPatterns` does.
+class AssetPattern {
+  const AssetPattern(
+      {required this.glob, required this.input, required this.output, this.ignore = const [], this.followSymlinks = false});
+
+  final String glob;
+
+  /// The directory [glob] applies to, absolute and normalized.
+  final String input;
+
+  /// The directory of the output the files go to, relative and with `/`
+  /// separators (empty for the root of the browser output).
+  final String output;
+  final List<String> ignore;
+  final bool followSymlinks;
+
+  @override
+  String toString() => 'AssetPattern($glob in $input -> "$output", ignore: $ignore)';
+}
+
+/// The `index` option.
+class IndexHtmlOptions {
+  const IndexHtmlOptions({required this.input, required this.output, required this.preloadInitial});
+
+  /// The source file, absolute.
+  final String input;
+
+  /// The path of the file in the browser output, with `/` separators.
+  final String output;
+
+  /// Whether `preload` and `modulepreload` links are written for the initial
+  /// files (none but the entry with dart2js, see `generateIndexHtml`).
+  final bool preloadInitial;
+}
+
+/// The normalized options of the application output.
+class ApplicationOptions {
+  ApplicationOptions({
+    required this.root,
+    required this.projectName,
+    required this.browser,
+    required this.webDir,
+    required this.outputBase,
+    this.outputBrowser = 'browser',
+    this.outputMedia = 'media',
+    this.deleteOutputPath = true,
+    this.outputHashing = OutputHashing.none,
+    this.baseHref,
+    this.deployUrl,
+    this.subresourceIntegrity = false,
+    this.crossOrigin = CrossOrigin.none,
+    this.extractLicenses = true,
+    this.optimizationScripts = false,
+    this.minifyStyles = false,
+    this.inlineCritical = false,
+    this.inlineFonts = false,
+    this.sourceMapScripts = false,
+    this.sourceMapStyles = false,
+    this.sourceMapHidden = false,
+    this.sourceMapVendor = false,
+    this.sourcesContent = true,
+    this.index,
+    this.assets,
+    this.compiler = ApplicationCompiler.dart2js,
+    this.optimizationLevel,
+    this.defines = const {},
+    this.lang,
+  });
+
+  /// The package root, absolute.
+  final String root;
+
+  /// The `name` of the pubspec.
+  final String projectName;
+
+  /// The entry point of the application, absolute.
+  final String browser;
+
+  /// The directory the development server serves (`web/`), absolute.
+  final String webDir;
+
+  /// `outputPath.base`, absolute.
+  final String outputBase;
+  final String outputBrowser;
+  final String outputMedia;
+  final bool deleteOutputPath;
+  final OutputHashing outputHashing;
+  final String? baseHref;
+
+  /// `deployUrl` (the CLI's `publicPath`).
+  final String? deployUrl;
+  final bool subresourceIntegrity;
+  final CrossOrigin crossOrigin;
+  final bool extractLicenses;
+
+  /// `optimization.scripts`: an optimized compilation, with
+  /// `-Dngx.prod=true` (the CLI defines `ngDevMode` as false).
+  final bool optimizationScripts;
+  final bool minifyStyles;
+  final bool inlineCritical;
+  final bool inlineFonts;
+  final bool sourceMapScripts;
+  final bool sourceMapStyles;
+  final bool sourceMapHidden;
+  final bool sourceMapVendor;
+  final bool sourcesContent;
+
+  /// Null when `index` is false.
+  final IndexHtmlOptions? index;
+
+  /// Null when ngx.json has no `assets`: the files of [webDir] that are not
+  /// sources (see `resolveDefaultAssets`).
+  final List<AssetPattern>? assets;
+  final ApplicationCompiler compiler;
+
+  /// `compilerOptions.optimizationLevel`; see [effectiveOptimizationLevel].
+  final int? optimizationLevel;
+
+  /// The constants of `String.fromEnvironment` (`-D`).
+  final Map<String, String> defines;
+
+  /// The `lang` of the page: the source locale, when the project defines one
+  /// (the CLI's `hasDefinedSourceLocale`).
+  final String? lang;
+
+  /// The browser output directory, absolute.
+  String get browserOutput => outputBrowser.isEmpty ? outputBase : p.join(outputBase, outputBrowser);
+
+  bool get hashBundles => outputHashing == OutputHashing.all || outputHashing == OutputHashing.bundles;
+  bool get hashMedia => outputHashing == OutputHashing.all || outputHashing == OutputHashing.media;
+
+  /// The `-O` of the compilation.
+  int get effectiveOptimizationLevel =>
+      optimizationLevel ??
+      switch (compiler) {
+        ApplicationCompiler.dart2js => optimizationScripts ? 4 : 1,
+        ApplicationCompiler.dart2wasm => optimizationScripts ? 2 : 0,
+      };
+
+  /// The name of the entry point without `.dart` (`main`): the CLI names the
+  /// bundle of the browser entry `main`.
+  String get entryName => p.basenameWithoutExtension(browser);
+
+  /// The URL with which the pages of `ngx serve` load the application
+  /// (`main.dart.js` for `web/main.dart`), relative to [webDir].
+  String get developmentScriptUrl {
+    final rel = p.isWithin(webDir, browser) ? p.relative(browser, from: webDir) : p.basename(browser);
+    return '${p.split(rel).join('/')}.js';
+  }
+}
+
+/// Options of the command line that override those of ngx.json (null: not
+/// given).
+class ApplicationOverrides {
+  const ApplicationOverrides({
+    this.browser,
+    this.outputPath,
+    this.outputHashing,
+    this.baseHref,
+    this.deployUrl,
+    this.subresourceIntegrity,
+    this.crossOrigin,
+    this.extractLicenses,
+    this.deleteOutputPath,
+    this.index,
+    this.compiler,
+    this.defines = const {},
+  });
+
+  final String? browser;
+  final String? outputPath;
+  final String? outputHashing;
+  final String? baseHref;
+  final String? deployUrl;
+  final bool? subresourceIntegrity;
+  final String? crossOrigin;
+  final bool? extractLicenses;
+  final bool? deleteOutputPath;
+  final String? index;
+  final String? compiler;
+  final Map<String, String> defines;
+}
+
+/// Whether the project at [root] is built as an application: [overrides] or
+/// the ngx.json [options] (with the configurations applied) have `browser`.
+bool isApplication(Map<String, Object?> options, ApplicationOverrides overrides) =>
+    overrides.browser != null || options['browser'] != null;
+
+/// The options of the application output of the package at [root], from the
+/// ngx.json [options] (with the configurations applied, and `optimization`
+/// and `sourceMap` already overridden by the command line) and the command
+/// line [overrides]. Throws a [FormatException] for an invalid option.
+ApplicationOptions normalizeApplicationOptions(String root, Map<String, Object?> options,
+    {ApplicationOverrides overrides = const ApplicationOverrides()}) {
+  root = p.normalize(p.absolute(root));
+  Never fail(String message) => throw FormatException('$projectConfigFile: $message');
+  String? string(String name) {
+    final value = options[name];
+    if (value == null || value is String) return value as String?;
+    fail('"$name" must be a string.');
+  }
+
+  bool? boolean(String name) {
+    final value = options[name];
+    if (value == null || value is bool) return value as bool?;
+    fail('"$name" must be a boolean.');
+  }
+
+  // Options of the CLI that need what is not ported yet.
+  // TODO(application): `serviceWorker`, `localize` and `security.autoCsp` (stage 2 of
+  // the application output); `server`, `prerender`, `appShell`, `outputMode` and `ssr`
+  // (prerendering and server rendering, stage 3).
+  final serviceWorker = options['serviceWorker'];
+  if (serviceWorker != null && serviceWorker != false) {
+    fail('"serviceWorker" is not supported by the application output of ngx build yet; '
+        'use "ngx ngsw-config" on the output.');
+  }
+  final localize = options['localize'];
+  if (localize != null && localize != false && !(localize is List && localize.isEmpty)) {
+    fail('"localize" is not supported by the application output of ngx build yet; '
+        'use "ngx build --localize <entry.dart>".');
+  }
+  for (final name in const ['server', 'prerender', 'appShell', 'outputMode', 'ssr']) {
+    final value = options[name];
+    if (value != null && value != false) fail('"$name" is not supported by ngx build yet.');
+  }
+  final security = options['security'];
+  if (security != null) {
+    if (security is! Map<String, Object?>) fail('"security" must be an object.');
+    _keys(security, const {'allowedHosts', 'autoCsp'}, 'security');
+    final autoCsp = security['autoCsp'];
+    if (autoCsp != null && autoCsp != false) {
+      fail('"security.autoCsp" is not supported by the application output of ngx build yet.');
+    }
+  }
+
+  final browser = overrides.browser ?? string('browser') ?? fail('"browser" is required for the application output.');
+  if (!browser.endsWith('.dart')) fail('"browser" must be a Dart file, got "$browser".');
+  final browserPath = p.normalize(p.join(root, browser));
+  if (!File(browserPath).existsSync()) fail('the "browser" entry point "$browser" does not exist.');
+  final webDir = p.join(root, 'web');
+
+  // outputPath: a string or {base, browser, server, media}.
+  final projectName = readProjectName(root);
+  var base = p.join('dist', projectName);
+  var outputBrowser = 'browser';
+  var outputMedia = 'media';
+  final outputPath = overrides.outputPath ?? options['outputPath'];
+  switch (outputPath) {
+    case null:
+      break;
+    case String():
+      base = outputPath;
+    case Map<String, Object?>():
+      _keys(outputPath, const {'base', 'browser', 'server', 'media'}, 'outputPath');
+      final b = outputPath['base'];
+      if (b is! String) fail('"outputPath.base" is required and must be a string.');
+      base = b;
+      String dir(String name, String fallback, RegExp pattern) {
+        final value = outputPath[name] ?? fallback;
+        if (value is! String || !pattern.hasMatch(value)) {
+          fail('"outputPath.$name" must be a directory name (letters, digits, "-", "_" and ".").');
+        }
+        return value;
+      }
+
+      outputBrowser = dir('browser', 'browser', RegExp(r'^[-\w.]*$'));
+      dir('server', 'server', RegExp(r'^[-\w.]*$'));
+      outputMedia = dir('media', 'media', RegExp(r'^[-\w.]+$'));
+    default:
+      fail('"outputPath" must be a string or an object.');
+  }
+  final outputBase = p.normalize(p.join(root, base));
+  if (p.equals(outputBase, root) || p.isWithin(outputBase, root)) {
+    fail('"outputPath" must not be the package root or one of its parent directories.');
+  }
+
+  final hashingName = overrides.outputHashing ?? string('outputHashing') ?? 'none';
+  final outputHashing = OutputHashing.values.asNameMap()[hashingName] ??
+      fail('"outputHashing" must be none, all, media or bundles, got "$hashingName".');
+
+  final crossOriginName = overrides.crossOrigin ?? string('crossOrigin') ?? 'none';
+  final crossOrigin = CrossOrigin.parse(crossOriginName) ??
+      fail('"crossOrigin" must be none, anonymous or use-credentials, got "$crossOriginName".');
+
+  final optimization = _normalizeOptimization(options['optimization'], fail);
+  final sourceMap = _normalizeSourceMaps(options['sourceMap'], fail);
+
+  // index: a string, {input, output, preloadInitial} or false.
+  IndexHtmlOptions? index;
+  final indexValue = overrides.index ?? options['index'];
+  final serviceWorkerEnabled = serviceWorker != null && serviceWorker != false;
+  switch (indexValue) {
+    case false:
+      index = null;
+    case null:
+      index = IndexHtmlOptions(
+          input: p.join(webDir, 'index.html'), output: 'index.html', preloadInitial: !serviceWorkerEnabled);
+    case String():
+      index = IndexHtmlOptions(
+          input: p.normalize(p.join(root, indexValue)),
+          output: p.basename(indexValue),
+          preloadInitial: !serviceWorkerEnabled);
+    case Map<String, Object?>():
+      _keys(indexValue, const {'input', 'output', 'preloadInitial'}, 'index');
+      final input = indexValue['input'];
+      if (input is! String || input.isEmpty) fail('"index.input" is required and must be a path.');
+      final output = indexValue['output'] ?? 'index.html';
+      if (output is! String || output.isEmpty) fail('"index.output" must be a path.');
+      final preload = indexValue['preloadInitial'] ?? !serviceWorkerEnabled;
+      if (preload is! bool) fail('"index.preloadInitial" must be a boolean.');
+      final rel = p.posix.normalize(output.replaceAll(r'\', '/'));
+      if (rel.startsWith('../') || rel == '..' || p.posix.isAbsolute(rel)) {
+        fail('"index.output" must be within the output path.');
+      }
+      index = IndexHtmlOptions(input: p.normalize(p.join(root, input)), output: rel, preloadInitial: preload);
+    default:
+      fail('"index" must be a path, an object or false.');
+  }
+
+  final assets = options['assets'] == null ? null : _normalizeAssetPatterns(options['assets'], root, webDir, fail);
+
+  final compilerName = overrides.compiler ?? string('compiler') ?? 'dart2js';
+  final compiler = ApplicationCompiler.values.asNameMap()[compilerName] ??
+      fail('"compiler" must be dart2js or dart2wasm, got "$compilerName".');
+  if (compiler == ApplicationCompiler.dart2wasm) {
+    // TODO(application): dart2wasm output (stage 2): main.wasm, main.mjs and a loader.
+    fail('"compiler": "dart2wasm" is not supported by the application output of ngx build yet.');
+  }
+  int? optimizationLevel;
+  final compilerOptions = options['compilerOptions'];
+  if (compilerOptions != null) {
+    if (compilerOptions is! Map<String, Object?>) fail('"compilerOptions" must be an object.');
+    _keys(compilerOptions, const {'optimizationLevel'}, 'compilerOptions');
+    final level = compilerOptions['optimizationLevel'];
+    if (level != null) {
+      if (level is! int || level < 0 || level > 4) {
+        fail('"compilerOptions.optimizationLevel" must be an integer from 0 to 4.');
+      }
+      optimizationLevel = level;
+    }
+  }
+
+  String? lang;
+  final i18n = options['i18n'];
+  if (i18n is Map<String, Object?>) {
+    switch (i18n['sourceLocale']) {
+      case final String code:
+        lang = code;
+      case {'code': final String code}:
+        lang = code;
+    }
+  }
+
+  final baseHref = overrides.baseHref ?? string('baseHref');
+  final deployUrl = overrides.deployUrl ?? string('deployUrl');
+  return ApplicationOptions(
+    root: root,
+    projectName: projectName,
+    browser: browserPath,
+    webDir: webDir,
+    outputBase: outputBase,
+    outputBrowser: outputBrowser,
+    outputMedia: outputMedia,
+    deleteOutputPath: overrides.deleteOutputPath ?? boolean('deleteOutputPath') ?? true,
+    outputHashing: outputHashing,
+    baseHref: baseHref,
+    deployUrl: deployUrl,
+    subresourceIntegrity: overrides.subresourceIntegrity ?? boolean('subresourceIntegrity') ?? false,
+    crossOrigin: crossOrigin,
+    extractLicenses: overrides.extractLicenses ?? boolean('extractLicenses') ?? true,
+    optimizationScripts: optimization.scripts,
+    minifyStyles: optimization.minify,
+    inlineCritical: optimization.inlineCritical,
+    inlineFonts: optimization.inlineFonts,
+    sourceMapScripts: sourceMap.scripts,
+    sourceMapStyles: sourceMap.styles,
+    sourceMapHidden: sourceMap.hidden,
+    sourceMapVendor: sourceMap.vendor,
+    sourcesContent: sourceMap.sourcesContent,
+    index: index,
+    assets: assets,
+    compiler: compiler,
+    optimizationLevel: optimizationLevel,
+    defines: overrides.defines,
+    lang: lang,
+  );
+}
+
+/// The `name` of the pubspec of the package at [root].
+String readProjectName(String root) {
+  final pubspec = File(p.join(root, 'pubspec.yaml'));
+  if (!pubspec.existsSync()) throw FormatException('no pubspec.yaml in $root.');
+  final name = RegExp(r'''^name:\s*['"]?([A-Za-z_][\w]*)['"]?\s*(?:#.*)?$''', multiLine: true)
+      .firstMatch(pubspec.readAsStringSync())?[1];
+  if (name == null) throw FormatException('${pubspec.path} has no name.');
+  return name;
+}
+
+/// `normalizeOptimization`, with ngx's default (absent: false).
+({bool scripts, bool minify, bool inlineCritical, bool inlineFonts}) _normalizeOptimization(
+    Object? value, Never Function(String) fail) {
+  if (value == null || value is bool) {
+    final on = value == true;
+    return (scripts: on, minify: on, inlineCritical: on, inlineFonts: on);
+  }
+  if (value is! Map<String, Object?>) fail('"optimization" must be a boolean or an object.');
+  _keys(value, const {'scripts', 'styles', 'fonts'}, 'optimization');
+  bool flag(Object? v, String what) {
+    if (v == null || v is bool) return v == true;
+    fail('"$what" must be a boolean.');
+  }
+
+  final styles = value['styles'];
+  bool minify, inlineCritical;
+  if (styles is Map<String, Object?>) {
+    minify = flag(styles['minify'], 'optimization.styles.minify');
+    inlineCritical = flag(styles['inlineCritical'], 'optimization.styles.inlineCritical');
+  } else {
+    minify = inlineCritical = flag(styles, 'optimization.styles');
+  }
+  final fonts = value['fonts'];
+  bool inlineFonts;
+  if (fonts is Map<String, Object?>) {
+    _keys(fonts, const {'inline'}, 'optimization.fonts');
+    inlineFonts = flag(fonts['inline'], 'optimization.fonts.inline');
+  } else {
+    inlineFonts = flag(fonts, 'optimization.fonts');
+  }
+  return (
+    scripts: flag(value['scripts'], 'optimization.scripts'),
+    minify: minify,
+    inlineCritical: inlineCritical,
+    inlineFonts: inlineFonts
+  );
+}
+
+/// `normalizeSourceMaps` (absent: false; `sourcesContent` defaults to true,
+/// as esbuild does when the CLI leaves it undefined).
+({bool scripts, bool styles, bool hidden, bool vendor, bool sourcesContent}) _normalizeSourceMaps(
+    Object? value, Never Function(String) fail) {
+  if (value == null || value is bool) {
+    final on = value == true;
+    return (scripts: on, styles: on, hidden: false, vendor: false, sourcesContent: true);
+  }
+  if (value is! Map<String, Object?>) fail('"sourceMap" must be a boolean or an object.');
+  _keys(value, const {'scripts', 'styles', 'hidden', 'vendor', 'sourcesContent'}, 'sourceMap');
+  bool flag(String name, {bool absent = false}) {
+    final v = value[name];
+    if (v == null) return absent;
+    if (v is bool) return v;
+    fail('"sourceMap.$name" must be a boolean.');
+  }
+
+  return (
+    scripts: flag('scripts'),
+    styles: flag('styles'),
+    hidden: flag('hidden'),
+    vendor: flag('vendor'),
+    sourcesContent: flag('sourcesContent', absent: true),
+  );
+}
+
+/// `normalizeAssetPatterns`: a path (of a file or a directory) or
+/// `{glob, input, output, ignore, followSymlinks}`. The source root of a
+/// Dart application is `web/`.
+List<AssetPattern> _normalizeAssetPatterns(Object? value, String root, String webDir, Never Function(String) fail) {
+  if (value is! List) fail('"assets" must be an array.');
+  bool within(String dir, String path) => p.equals(dir, path) || p.isWithin(dir, path);
+  final patterns = <AssetPattern>[];
+  for (final entry in value) {
+    AssetPattern pattern;
+    if (entry is String) {
+      final path = p.normalize(p.join(root, entry));
+      final String base;
+      if (within(webDir, path)) {
+        base = webDir;
+      } else if (within(root, path)) {
+        base = root;
+      } else {
+        fail('the $entry asset path must be within the package root.');
+      }
+      final isDirectory = !File(path).existsSync() || FileSystemEntity.isDirectorySync(path);
+      final input = isDirectory ? path : p.dirname(path);
+      pattern = AssetPattern(
+          glob: isDirectory ? '**/*' : p.basename(path), input: input, output: _posix(p.relative(input, from: base)));
+    } else if (entry is Map<String, Object?>) {
+      _keys(entry, const {'glob', 'input', 'output', 'ignore', 'followSymlinks'}, 'assets[]');
+      final glob = entry['glob'];
+      final input = entry['input'];
+      if (glob is! String) fail('"glob" of an asset is required and must be a string.');
+      if (input is! String) fail('"input" of an asset is required and must be a path.');
+      final inputPath = p.normalize(p.join(root, input));
+      if (!within(root, inputPath)) fail('the $input asset path must be within the package root.');
+      final output = entry['output'] ?? '';
+      if (output is! String) fail('"output" of an asset must be a path.');
+      final ignore = entry['ignore'] ?? const [];
+      if (ignore is! List || ignore.any((e) => e is! String)) fail('"ignore" of an asset must be an array of globs.');
+      final follow = entry['followSymlinks'] ?? false;
+      if (follow is! bool) fail('"followSymlinks" of an asset must be a boolean.');
+      pattern = AssetPattern(
+          glob: glob,
+          input: inputPath,
+          output: _posix(p.normalize(p.join('.', output.replaceFirst(RegExp(r'^[/\\]+'), '')))),
+          ignore: ignore.cast<String>(),
+          followSymlinks: follow);
+    } else {
+      fail('an asset must be a path or an object.');
+    }
+    if (pattern.output == '..' || pattern.output.startsWith('../')) {
+      fail('an asset cannot be written to a location outside of the output path.');
+    }
+    patterns.add(pattern);
+  }
+  return patterns;
+}
+
+String _posix(String path) {
+  final s = p.split(path).join('/');
+  return s == '.' ? '' : s;
+}
+
+void _keys(Map<String, Object?> map, Set<String> allowed, String what) {
+  for (final key in map.keys) {
+    if (!allowed.contains(key)) {
+      throw FormatException('$projectConfigFile: unknown option "$what.$key" (expected ${allowed.join(', ')}).');
+    }
+  }
+}

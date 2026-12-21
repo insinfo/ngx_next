@@ -79,6 +79,9 @@ class StyleOptions {
     this.sourceMapVendor = false,
     this.sourcesContent = true,
     CssTargets? targets,
+    this.deployUrl,
+    this.mediaOutputDirectory = 'media',
+    this.mediaHashing = true,
   })  : sassPath = sassPath ?? Platform.environment['SASS_PATH'],
         targets = targets ?? angularBrowserTargets {
     // Fails early (and in one place) on unknown deprecation ids.
@@ -131,15 +134,15 @@ class StyleOptions {
   /// the end of the stylesheet (esbuild's default `eof`), as in the CLI.
   final bool removeSpecialComments;
 
-  /// `optimization.styles.inlineCritical`: accepted for angular.json
-  /// parity; it has no effect on the build.
+  /// `optimization.styles.inlineCritical`: it has no effect on the
+  /// stylesheets themselves.
   ///
   /// Server rendered pages inline their critical CSS with `CriticalCss`
   /// (`package:ngx_next/server.dart`), as `@angular/ssr` does.
   ///
-  /// TODO(styles): the Angular CLI also does it on the `index.html` it
-  /// generates. ngx generates none (pages in `web/` are served and deployed as
-  /// written), so this needs an HTML output step for `ngx build` first.
+  /// TODO(application): the Angular CLI also does it on the `index.html` it
+  /// generates; the application output of `ngx build` (lib/src/cli/application/)
+  /// will (stage 2).
   final bool inlineCritical;
 
   /// Generates source maps for stylesheets (`sourceMap.styles`): an inline
@@ -175,6 +178,23 @@ class StyleOptions {
   /// they need are added.
   final CssTargets targets;
 
+  /// The CLI's `deployUrl` (esbuild's `publicPath`) for the URLs of the files
+  /// the stylesheets reference: set by the application output of `ngx build`.
+  /// Null: they are relative to the document (component stylesheets) or to
+  /// the CSS file (global stylesheets).
+  final String? deployUrl;
+
+  /// The directory of the output the files referenced by the stylesheets are
+  /// copied to (`outputPath.media` of the application output). The build
+  /// always writes them to `web/media/`; with another name, only the
+  /// application output has them where the URLs say.
+  final String mediaOutputDirectory;
+
+  /// Whether the URLs of those files have their hash (`outputHashing` `all`
+  /// or `media` of the application output); the files of `web/media/` always
+  /// have it.
+  final bool mediaHashing;
+
   /// Whether all component stylesheets are processed by the esbuild CSS port
   /// (minified and/or mapped). Otherwise only those with something to bundle
   /// or to convert for [targets] are.
@@ -204,6 +224,10 @@ class StyleOptions {
         'sourceMapVendor': sourceMapVendor,
         'sourcesContent': sourcesContent,
         'targets': '$targets',
+        // Only when set, so that the key of the other builds does not change.
+        if (deployUrl != null) 'deployUrl': deployUrl,
+        if (mediaOutputDirectory != 'media') 'mediaOutputDirectory': mediaOutputDirectory,
+        if (!mediaHashing) 'mediaHashing': false,
       });
 
   /// A copy with the given fields replaced.
@@ -221,6 +245,9 @@ class StyleOptions {
     bool? sourceMapVendor,
     bool? sourcesContent,
     CssTargets? targets,
+    String? deployUrl,
+    String? mediaOutputDirectory,
+    bool? mediaHashing,
   }) =>
       StyleOptions(
         inlineStyleLanguage: inlineStyleLanguage ?? this.inlineStyleLanguage,
@@ -237,6 +264,9 @@ class StyleOptions {
         sourceMapVendor: sourceMapVendor ?? this.sourceMapVendor,
         sourcesContent: sourcesContent ?? this.sourcesContent,
         targets: targets ?? this.targets,
+        deployUrl: deployUrl ?? this.deployUrl,
+        mediaOutputDirectory: mediaOutputDirectory ?? this.mediaOutputDirectory,
+        mediaHashing: mediaHashing ?? this.mediaHashing,
       );
 
   static Set<Deprecation> _deprecations(List<String> ids, String option, {bool allowVersions = false}) {

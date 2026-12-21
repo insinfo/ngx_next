@@ -66,8 +66,8 @@
 // `i18n` is the one of an Angular project: `sourceLocale` (a locale, or
 // `{"code", "subPath"}`; `en-US` by default) and `locales`, with the
 // translation files of each one (a path, an array of paths, or
-// `{"translation", "subPath"}`). `baseHref` is accepted and ignored, as ngx
-// writes no index.html. `localize` selects the locales of a build: true for
+// `{"translation", "subPath"}`). `baseHref` is that of the index.html of the
+// application output (see below). `localize` selects the locales of a build: true for
 // all of them, or an array; `i18nMissingTranslation` and
 // `i18nDuplicateTranslation` are `warning` (the default), `error` or `ignore`.
 //
@@ -80,6 +80,17 @@
 // values above) unless ngx.json defines them. `ngx watch` and `ngx serve`
 // use `development` when no configuration is given; `ngx build` none.
 // Command line options override everything.
+//
+// The options of the application output of `ngx build` (`browser`,
+// `outputPath`, `outputHashing`, `baseHref`, `deployUrl`, `index`, `assets`,
+// `subresourceIntegrity`, `crossOrigin`, `extractLicenses`,
+// `deleteOutputPath`, `compiler`, `compilerOptions`, and the `scripts` and
+// `fonts` of `optimization` and `scripts` of `sourceMap`) are read by
+// `cli/application/options.dart`; with `browser`, `ngx build` uses
+// `defaultConfiguration` (default: `production`) when no configuration is
+// given. The built-in `production` also has `"outputHashing": "all"` and
+// `development` `"extractLicenses": false`, as in the angular.json of
+// `ng new`.
 import 'dart:convert';
 import 'dart:io';
 
@@ -95,8 +106,8 @@ const String projectConfigFile = 'ngx.json';
 /// The configurations every project has (see the file comment), unless its
 /// ngx.json defines one with the same name.
 const Map<String, Map<String, Object?>> builtInConfigurations = {
-  'production': {'optimization': true, 'sourceMap': false},
-  'development': {'optimization': false, 'sourceMap': true},
+  'production': {'optimization': true, 'sourceMap': false, 'outputHashing': 'all'},
+  'development': {'optimization': false, 'sourceMap': true, 'extractLicenses': false},
 };
 
 /// The stylesheet options of the package at [root]: `ngx.json` (when
@@ -349,6 +360,12 @@ I18nSettings loadI18nSettings(String root, {List<String> configurations = const 
 }
 
 final RegExp _localeId = RegExp(r'^[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*$');
+
+/// The options of the `ngx.json` at [root] (empty without one), with the
+/// [configurations] applied in order. Throws a [FormatException] as
+/// [loadStyleOptions] does.
+Map<String, Object?> loadProjectOptions(String root, {List<String> configurations = const []}) =>
+    _loadOptions(root, configurations);
 
 /// The options of the `ngx.json` at [root], if there is one, with the
 /// [configurations] applied.

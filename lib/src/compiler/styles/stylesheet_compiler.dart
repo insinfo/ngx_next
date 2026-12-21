@@ -1077,14 +1077,21 @@ class _UrlResolver implements StylesheetFiles {
     if (asset.dataUrl case final data?) return suffix.startsWith('#') ? '$data$suffix' : data;
     final webDir = output.webDir!;
     final base = global ? entryDirectory : webDir;
+    final deployUrl = compiler.options.deployUrl;
     if (p.isWithin(webDir, path)) {
+      // With a deploy URL, the files of `web/` are under it.
+      if (deployUrl != null) return '$deployUrl${relativeUrl(path, webDir).substring(2)}$suffix';
       final written = rebased.substring(0, rebased.length - suffix.length);
       // Already relative to the document (or to the CSS file).
       if (rebased == text && p.equals(p.normalize(p.join(base, written)), path)) return text;
       return '${relativeUrl(path, base)}$suffix';
     }
     media[asset.name] = path;
-    return '${relativeUrl(p.join(webDir, mediaDirectory, asset.name), base)}$suffix';
+    final options = compiler.options;
+    final name = options.mediaHashing ? asset.name : unhashedMediaFileName(asset.name);
+    final published = p.join(webDir, options.mediaOutputDirectory, name);
+    if (deployUrl != null) return '$deployUrl${relativeUrl(published, webDir).substring(2)}$suffix';
+    return '${relativeUrl(published, base)}$suffix';
   }
 
   /// The file [url] names: relative to the stylesheet that has it (in

@@ -1,0 +1,177 @@
+@TestOn('vm')
+library;
+
+import 'dart:io';
+
+import 'package:ngx_next/src/cli/application/options.dart';
+import 'package:ngx_next/src/cli/project_config.dart';
+import 'package:ngx_next/src/third_party/path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory temp;
+  late String root;
+
+  setUp(() {
+    temp = Directory.systemTemp.createTempSync('ngx_application_options');
+    root = p.join(temp.path, 'app');
+    Directory(p.join(root, 'web')).createSync(recursive: true);
+    File(p.join(root, 'pubspec.yaml')).writeAsStringSync('name: my_app\nenvironment:\n  sdk: ^3.6.0\n');
+    File(p.join(root, 'web', 'main.dart')).writeAsStringSync('void main() {}\n');
+  });
+
+  tearDown(() => temp.deleteSync(recursive: true));
+
+  ApplicationOptions normalize(Map<String, Object?> options, [ApplicationOverrides overrides = const ApplicationOverrides()]) =>
+      normalizeApplicationOptions(root, {'browser': 'web/main.dart', ...options}, overrides: overrides);
+
+  Matcher fails(String message) => throwsA(isA<FormatException>().having((e) => e.message, 'message', contains(message)));
+
+  test('defaults of the CLI (with ngx defaults for optimization and sourceMap)', () {
+    final o = normalize({});
+    expect(o.projectName, 'my_app');
+    expect(o.outputBase, p.join(root, 'dist', 'my_app'));
+    expect(o.browserOutput, p.join(root, 'dist', 'my_app', 'browser'));
+    expect(o.outputMedia, 'media');
+    expect(o.deleteOutputPath, isTrue);
+    expect(o.outputHashing, OutputHashing.none);
+    expect(o.extractLicenses, isTrue);
+    expect(o.crossOrigin, CrossOrigin.none);
+    expect(o.optimizationScripts, isFalse);
+    expect(o.sourceMapScripts, isFalse);
+    expect(o.index!.input, p.join(root, 'web', 'index.html'));
+    expect(o.index!.output, 'index.html');
+    expect(o.index!.preloadInitial, isTrue);
+    expect(o.assets, isNull);
+    expect(o.entryName, 'main');
+    expect(o.developmentScriptUrl, 'main.dart.js');
+    expect(o.effectiveOptimizationLevel, 1);
+    expect(o.lang, isNull);
+  });
+
+  test('optimization and sourceMap are normalized as in the CLI', () {
+    final on = normalize({'optimization': true, 'sourceMap': true});
+    expect([on.optimizationScripts, on.minifyStyles, on.inlineCritical, on.inlineFonts], everyElement(isTrue));
+    expect([on.sourceMapScripts, on.sourceMapStyles, on.sourcesContent], everyElement(isTrue));
+    expect(on.effectiveOptimizationLevel, 4);
+    final mixed = normalize({
+      'optimization': {'scripts': true, 'styles': {'minify': true, 'inlineCritical': false}, 'fonts': {'inline': false}},
+      'sourceMap': {'scripts': true, 'hidden': true, 'sourcesContent': false},
+    });
+    expect(mixed.optimizationScripts, isTrue);
+    expect(mixed.minifyStyles, isTrue);
+    expect(mixed.inlineCritical, isFalse);
+    expect(mixed.inlineFonts, isFalse);
+    expect(mixed.sourceMapScripts, isTrue);
+    expect(mixed.sourceMapStyles, isFalse);
+    expect(mixed.sourceMapHidden, isTrue);
+    expect(mixed.sourcesContent, isFalse);
+    expect(normalize({'optimization': {'styles': true}}).inlineCritical, isTrue);
+    expect(normalize({'compilerOptions': {'optimizationLevel': 2}, 'optimization': true}).effectiveOptimizationLevel, 2);
+  });
+
+  test('outputPath as a string or an object', () {
+    expect(normalize({'outputPath': 'out/site'}).outputBase, p.join(root, 'out', 'site'));
+    final o = normalize({
+      'outputPath': {'base': 'out', 'browser': '', 'media': 'assets'}
+    });
+    expect(o.browserOutput, p.join(root, 'out'));
+    expect(o.outputMedia, 'assets');
+    expect(() => normalize({'outputPath': '.'}), fails('must not be the package root'));
+    expect(() => normalize({'outputPath': '..'}), fails('must not be the package root'));
+    expect(() => normalize({'outputPath': {'browser': 'x'}}), fails('"outputPath.base" is required'));
+    expect(() => normalize({'outputPath': {'base': 'x', 'media': ''}}), fails('"outputPath.media"'));
+    expect(() => normalize({'outputPath': {'base': 'x', 'other': 1}}), fails('unknown option "outputPath.other"'));
+  });
+
+  test('the command line overrides ngx.json', () {
+    final o = normalize({'outputHashing': 'media', 'baseHref': '/a/'},
+        const ApplicationOverrides(outputHashing: 'all', baseHref: '/b/', deployUrl: 'https://cdn/', subresourceIntegrity: true,
+            crossOrigin: 'use-credentials', extractLicenses: false, deleteOutputPath: false, outputPath: 'o', defines: {'a': '1'}));
+    expect(o.outputHashing, OutputHashing.all);
+    expect(o.hashBundles && o.hashMedia, isTrue);
+    expect(o.baseHref, '/b/');
+    expect(o.deployUrl, 'https://cdn/');
+    expect(o.subresourceIntegrity, isTrue);
+    expect(o.crossOrigin, CrossOrigin.useCredentials);
+    expect(o.extractLicenses, isFalse);
+    expect(o.deleteOutputPath, isFalse);
+    expect(o.outputBase, p.join(root, 'o'));
+    expect(o.defines, {'a': '1'});
+    expect(normalize({'outputHashing': 'media'}).hashBundles, isFalse);
+    expect(normalize({'outputHashing': 'bundles'}).hashMedia, isFalse);
+  });
+
+  test('index as a path, an object or false', () {
+    expect(normalize({'index': false}).index, isNull);
+    final path = normalize({'index': 'web/app.html'}).index!;
+    expect(path.input, p.join(root, 'web', 'app.html'));
+    expect(path.output, 'app.html');
+    final object = normalize({
+      'index': {'input': 'web/app.html', 'output': 'pages/main.html', 'preloadInitial': false}
+    }).index!;
+    expect(object.output, 'pages/main.html');
+    expect(object.preloadInitial, isFalse);
+    expect(() => normalize({'index': {'input': 'a.html', 'output': '../x.html'}}), fails('within the output path'));
+  });
+
+  test('assets are normalized as normalizeAssetPatterns does', () {
+    Directory(p.join(root, 'web', 'images')).createSync();
+    File(p.join(root, 'web', 'favicon.ico')).writeAsStringSync('');
+    Directory(p.join(root, 'public')).createSync();
+    final assets = normalize({
+      'assets': [
+        'web/images',
+        'web/favicon.ico',
+        'public',
+        {'glob': '**/*.txt', 'input': 'docs', 'output': '/docs', 'ignore': ['drafts']},
+      ]
+    }).assets!;
+    expect([for (final a in assets) (a.glob, p.relative(a.input, from: root), a.output)], [
+      ('**/*', 'web/images', 'images'),
+      ('favicon.ico', 'web', ''),
+      ('**/*', 'public', 'public'),
+      ('**/*.txt', 'docs', 'docs'),
+    ]);
+    expect(assets.last.ignore, ['drafts']);
+    expect(() => normalize({'assets': ['../outside']}), fails('must be within the package root'));
+    expect(() => normalize({'assets': [{'glob': '*', 'input': 'web', 'output': '../x'}]}), fails('outside of the output path'));
+  });
+
+  test('the source locale is the lang of the page', () {
+    expect(normalize({'i18n': {'sourceLocale': 'pt-BR'}}).lang, 'pt-BR');
+    expect(normalize({'i18n': {'sourceLocale': {'code': 'fr', 'subPath': 'x'}}}).lang, 'fr');
+    expect(normalize({'i18n': {'locales': {}}}).lang, isNull);
+  });
+
+  test('invalid values and the options not supported yet', () {
+    expect(() => normalizeApplicationOptions(root, {}), fails('"browser" is required'));
+    expect(() => normalize({'browser': 'web/missing.dart'}), fails('does not exist'));
+    expect(() => normalize({'outputHashing': 'some'}), fails('"outputHashing" must be none, all, media or bundles'));
+    expect(() => normalize({'crossOrigin': 'x'}), fails('"crossOrigin" must be none, anonymous or use-credentials'));
+    expect(() => normalize({'compiler': 'tsc'}), fails('"compiler" must be dart2js or dart2wasm'));
+    expect(() => normalize({'compilerOptions': {'optimizationLevel': 5}}), fails('from 0 to 4'));
+    for (final (name, value) in [
+      ('serviceWorker', true),
+      ('localize', true),
+      ('prerender', true),
+      ('ssr', true),
+      ('compiler', 'dart2wasm'),
+    ]) {
+      expect(() => normalize({name: value}), fails('not supported'), reason: name);
+    }
+    expect(() => normalize({'security': {'autoCsp': true}}), fails('not supported'));
+    expect(normalize({'serviceWorker': false, 'localize': false, 'security': {'autoCsp': false}}).browser,
+        p.join(root, 'web', 'main.dart'));
+  });
+
+  test('isApplication and the built-in configurations', () {
+    expect(isApplication({}, const ApplicationOverrides()), isFalse);
+    expect(isApplication({'browser': 'web/main.dart'}, const ApplicationOverrides()), isTrue);
+    expect(isApplication({}, const ApplicationOverrides(browser: 'web/main.dart')), isTrue);
+    expect(loadProjectOptions(root, configurations: ['production'])['outputHashing'], 'all');
+    expect(loadProjectOptions(root, configurations: ['development'])['extractLicenses'], false);
+    File(p.join(root, 'ngx.json')).writeAsStringSync('{"browser": "web/main.dart", "configurations": {"production": {}}}');
+    expect(loadProjectOptions(root, configurations: ['production'])['outputHashing'], isNull);
+  });
+}

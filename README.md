@@ -198,6 +198,7 @@ class TaskList {
 dart pub global activate --source path .   # or add ngx_next as a dev dependency
 ngx build            # compile all components into *.ngx.dart
 ngx build -c production   # minified stylesheets (see Styles)
+ngx build            # with "browser" in ngx.json: also the application, in dist/ (see Application output)
 ngx watch            # incremental rebuilds (development configuration: stylesheet source maps)
 ngx watch --check    # ... type-checking the templates after each build (the Dart front end, kept running)
 ngx check            # build, then type-check with the Dart SDK: template type errors at the template
@@ -334,8 +335,8 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
 ```
 
 - `optimization` is `true`/`false` or an object (`styles` is `true`/`false` or `{minify, removeSpecialComments,
-  inlineCritical}`; `scripts` and `fonts` are accepted and ignored), `sourceMap` is `true`/`false` or
-  `{styles, hidden, vendor, sourcesContent}` (`scripts` is ignored); both default to `false`, so a plain `ngx build`
+  inlineCritical}`; `scripts` and `fonts` are for the [application output](#application-output)), `sourceMap` is
+  `true`/`false` or `{scripts, styles, hidden, vendor, sourcesContent}`; both default to `false`, so a plain `ngx build`
   writes the stylesheets as compiled, except those converted for the browsers. (The CLI defaults `optimization` to
   `true`.)
 - Configurations: `ngx build|watch|serve -c production` (or `--configuration=a,b`, applied in order) apply
@@ -358,9 +359,97 @@ output is byte-identical to esbuild's on Bootstrap 5 and the Angular Material th
   in the map's `x_google_ignoreList` (the CLI applies `vendor` to script maps only).
 - Not minifying, the stylesheets are printed like the CLI's development builds (esbuild's formatting, with a
   `/* lib/card.scss */` file comment).
-- `inlineCritical` is accepted but has no effect yet: critical CSS inlining (Beasties) needs a generated
-  `index.html`, which ngx does not produce.
+- `inlineCritical` is accepted but has no effect yet: critical CSS inlining (Beasties) of the `index.html` of the
+  [application output](#application-output) is not done yet.
 - Processed stylesheets are cached like compiled ones: a no-op build processes nothing.
+
+### Application output
+
+With the entry point of the application in `ngx.json` (`"browser"`, the option of `angular.json`), or with
+`--browser web/main.dart`, `ngx build` also does what `ng build` does: it compiles the application with dart2js
+and writes a folder ready to publish, with its `index.html`:
+
+```
+dist/<pubspec name>/
+  3rdpartylicenses.txt          the licenses of the packages in the application, and of the Dart SDK
+  browser/
+    index.html                  web/index.html with the files of the build
+    main-<hash>.js              the application
+    chunk-<hash>.js             the code of the @defer blocks (dart2js part files)
+    styles-<hash>.css           the global stylesheets index.html links
+    media/<name>-<hash>.<ext>   the files the stylesheets reference with url()
+    favicon.ico, ...            the other files of web/ (assets)
+```
+
+Without `"browser"` (packages that are not applications, tests), `ngx build` only generates the `*.ngx.dart`
+files, as before; `--codegen-only` does that for an application too. The default configuration is then
+`"defaultConfiguration"` of `ngx.json`, else `production` (minified stylesheets, `-O4` and `-Dngx.prod=true`,
+hashed names, no source maps), as with the `angular.json` of `ng new`; `-c development` gives source maps,
+assertions and the names without hashes. The `*.ngx.dart` files are generated with the options of that
+configuration (as with `ngx build -c production`); `ngx serve` and `ngx watch` generate them again with theirs.
+
+The options are those of the Angular CLI application builder, in `ngx.json` (and its configurations) or on the
+command line:
+
+```json
+{
+  "browser": "web/main.dart",
+  "outputPath": "dist/my_app",
+  "outputHashing": "all",
+  "baseHref": "/my-app/",
+  "deployUrl": "https://cdn.example.com/",
+  "subresourceIntegrity": true,
+  "crossOrigin": "anonymous",
+  "extractLicenses": true,
+  "index": "web/index.html",
+  "assets": ["web/favicon.ico", {"glob": "**/*", "input": "public", "output": "/"}]
+}
+```
+
+- `outputPath` is a path or `{base, browser, media}` (default `dist/<pubspec name>`, with `browser` and `media`);
+  it is emptied first (`deleteOutputPath`, default `true`), and `ngx clean` removes it.
+- `outputHashing`: `none` (the default), `all`, `bundles` (scripts and stylesheets) or `media`. Chunks are always
+  named `chunk-<hash>.js`, as in the CLI.
+- `index` is a path, `{input, output, preloadInitial}` or `false`. In `index.html`, the elements that load the
+  application as `ngx serve` serves it (`<script defer src="main.dart.js">`) and the global stylesheets of `web/`
+  (`<link rel="stylesheet" href="styles.css">`) are updated with the names of the build; what the page does not
+  reference is inserted, as the CLI does (an `index.html` without scripts, like those of Angular, also works). As
+  in the CLI, the tags are written again (`defer` becomes `defer=""`), `baseHref` sets `<base href>`, and the
+  source locale of `i18n` sets `lang` and `dir`. Self-closing elements other than the void ones are errors.
+- `deployUrl` goes in front of the URLs of `index.html` and of the files the stylesheets reference.
+- `subresourceIntegrity` adds `integrity` (and `crossorigin`) to the script and the stylesheets, and a script
+  that gives dart2js' loader of `@defer` chunks (`dartDeferredLibraryLoader`) their integrity: dart2js loads them
+  with classic scripts, which the import map of the CLI does not cover.
+- `assets` has the forms of the CLI (paths, or `{glob, input, output, ignore, followSymlinks}`). Without it, the
+  assets are the files of `web/` other than Dart, Sass and Less sources: `web/` is the `public/` of a Dart
+  application.
+- `optimization.scripts` compiles with `-O4` and `-Dngx.prod=true` (the CLI defines `ngDevMode` as false), else
+  `-O1 --enable-asserts`. `-O4` trusts the types (dart2js omits the checks of implicit casts and of bounds): a
+  program that relies on catching the `TypeError` of a failed cast should use a lower level, with the extension
+  `"compilerOptions": {"optimizationLevel": 2}`. `sourceMap.scripts` writes the source maps of dart2js with the
+  sources by their path in the package (`web/main.dart`, `packages/<name>/...`), with their contents unless
+  `sourcesContent` is false, the SDK and the packages from pub in `x_google_ignoreList`, and a Debug ID (as the
+  CLI 22 does); `hidden` leaves out the comments.
+- `extractLicenses` (default `true`; `false` in `development`) writes `3rdpartylicenses.txt` with the packages
+  dart2js compiled: the SPDX identifier of their license file when it is a common license, else
+  `SEE LICENSE IN <file>`.
+- Extensions of ngx: `compiler` (`dart2js`) and `compilerOptions.optimizationLevel`; `-D<name>=<value>`.
+- The table of the files is the CLI's; the estimated transfer sizes are those of gzip (the CLI uses Brotli).
+
+Not done yet: critical CSS in `index.html` (`optimization.styles.inlineCritical`), inlined fonts
+(`optimization.fonts`), `security.autoCsp`, `serviceWorker` and `localize` in the output (use `ngx ngsw-config`
+and `ngx build --localize <entry.dart>`), `"compiler": "dart2wasm"`, and prerendering (`server`, `prerender`,
+`appShell`, `outputMode`). Not applicable to Dart: `polyfills`, `tsConfig`, `aot`, `loader`, `conditions`,
+`externalDependencies`, `fileReplacements`, `define` (`-D` defines `String.fromEnvironment` constants instead).
+Not done: `budgets`, `statsJson`, `namedChunks`, `styles`/`scripts` (global stylesheets are those of `web/`).
+
+#### Deep links on the server
+
+As the Angular documentation says, the server must answer the URLs of the routes of the application
+(`/users/42`) with `index.html`: configure the fallback route or the 404 page of the server to `index.html`, so
+that the application is served for deep links and the router displays the right route (some servers call this
+"Single-Page Application" mode). The 404 pages of the router need no configuration. ngx writes no configuration
+file for servers, as the Angular CLI does not.
 
 ### Translations and locales (i18n)
 
@@ -619,6 +708,8 @@ Done or mostly done:
       `provideAnimations()`, `provideAnimationsAsync()` (deferred loading) and `provideNoopAnimations()`
 
 In progress or not started:
+- [x] Application output of `ngx build` (`browser`): `dist/<name>/browser` with `index.html`, hashed names,
+      `baseHref`, `deployUrl`, subresource integrity, assets, licenses, script source maps
 - [ ] Critical CSS inlining in a static `index.html`, and other smaller APIs
 
 ## Development

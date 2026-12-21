@@ -109,6 +109,29 @@ void main() {
       expect(compile(compiler(), 'web/c.css').css, '.a { background: url(assets/bg.png) }');
     });
 
+    test('the application output: deployUrl, mediaOutputDirectory and mediaHashing', () {
+      write('lib/app/a.css', '.a { background: url(a.png?v=1), url(../../web/assets/bg.png#x) }');
+      final options = StyleOptions(sassPath: '', deployUrl: 'https://cdn.example.com/', mediaOutputDirectory: 'static');
+      final r = compile(compiler(options: options), 'lib/app/a.css');
+      expect(r.css,
+          '.a { background: url("https://cdn.example.com/static/a-PVIPRHR2.png?v=1"), url("https://cdn.example.com/assets/bg.png#x") }');
+      // web/media/ always has the file under its hashed name.
+      expect(media(r), {'a-PVIPRHR2.png': 'lib/app/a.png'});
+      final plain = compile(compiler(options: StyleOptions(sassPath: '', mediaHashing: false)), 'lib/app/a.css');
+      expect(plain.css, '.a { background: url("./media/a.png?v=1"), url("./assets/bg.png#x") }');
+      expect(media(plain), {'a-PVIPRHR2.png': 'lib/app/a.png'});
+      write('web/css/site.scss', ".b { background: url('../../lib/app/a.png'); }");
+      expect(compile(compiler(options: options), 'web/css/site.scss', global: true).css,
+          contains('url("https://cdn.example.com/static/a-PVIPRHR2.png")'));
+      // Only the options that are set change the cache key.
+      expect(StyleOptions(sassPath: '').cacheKey, isNot(contains('deployUrl')));
+      expect(StyleOptions(sassPath: '').cacheKey, isNot(contains('media')));
+      expect(options.cacheKey, contains('"deployUrl":"https://cdn.example.com/"'));
+      expect(unhashedMediaFileName('a-PVIPRHR2.png'), 'a.png');
+      expect(unhashedMediaFileName('LICENSE-3KIEXZKG'), 'LICENSE');
+      expect(unhashedMediaFileName('my-icon.svg'), 'my-icon.svg');
+    });
+
     test('a global stylesheet refers to files relative to its CSS file', () {
       write('web/css/site.scss', '''
 .a { background: url('../assets/bg.png'); }

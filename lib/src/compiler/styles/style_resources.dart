@@ -93,6 +93,15 @@ String mediaFileName(String path, Uint8List contents) {
   return '${p.basenameWithoutExtension(path)}-${assetHash(contents)}$extension';
 }
 
+/// [name], the name of a media file (`[name]-[hash]`), without its hash:
+/// esbuild's `[name]` asset name.
+String unhashedMediaFileName(String name) {
+  final hash = hashOfMediaFileName(name);
+  if (hash == null) return name;
+  final at = name.lastIndexOf('-$hash');
+  return '${name.substring(0, at)}${name.substring(at + hash.length + 1)}';
+}
+
 /// The hash in [name], the name of a media file; null when it has none.
 String? hashOfMediaFileName(String name) =>
     RegExp(r'-([A-Z2-7]{8})\.[^.]*$').firstMatch(name)?[1] ?? RegExp(r'-([A-Z2-7]{8})$').firstMatch(name)?[1];
