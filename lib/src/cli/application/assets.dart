@@ -58,11 +58,11 @@ List<String> normalizeAssetIgnorePatterns(List<String> ignore) => [
 List<AssetFile> resolveAssets(List<AssetPattern> patterns, String root) {
   final files = <AssetFile>[];
   for (final entry in patterns) {
-    if (!(p.equals(root, entry.input) || p.isWithin(root, entry.input))) {
+    final cwd = entry.inputPath(root);
+    if (!(p.equals(root, cwd) || p.isWithin(root, cwd))) {
       throw FormatException('The ${entry.input} asset path must be within the workspace root.');
     }
     if (entry.glob.isEmpty || entry.glob.endsWith('/')) continue;
-    final cwd = entry.input;
     if (entry.ignore.isEmpty && !isDynamicPattern(entry.glob)) {
       final src = p.normalize(p.join(cwd, entry.glob));
       if (!p.isWithin(cwd, src) || _defaultIgnoreFiles.contains(p.basename(src))) continue;
@@ -80,7 +80,7 @@ List<AssetFile> resolveAssets(List<AssetPattern> patterns, String root) {
       if (destination == '..' || destination.startsWith('../')) {
         throw const FormatException('An asset cannot be written to a location outside of the output path.');
       }
-      files.add(AssetFile(p.join(cwd, rel), destination));
+      files.add(AssetFile(_onDisk(cwd, rel), destination));
     }
   }
   return files;
@@ -97,10 +97,13 @@ List<AssetFile> resolveDefaultAssets(String webDir, Set<String> excluded) {
     for (final rel in _walk(webDir, followLinks: false, skipDirectory: (d) => ignore.any((g) => g.matches(d))))
       if (!ignore.any((g) => g.matches(rel)) &&
           !RegExp(r'\.(dart|scss|sass|less)$').hasMatch(rel) &&
-          !excluded.contains(p.normalize(p.join(webDir, rel))))
-        AssetFile(p.join(webDir, rel), rel),
+          !excluded.contains(_onDisk(webDir, rel)))
+        AssetFile(_onDisk(webDir, rel), rel),
   ];
 }
+
+/// The file [rel] (with `/` separators) of [dir].
+String _onDisk(String dir, String rel) => p.normalize(p.joinAll([dir, ...rel.split('/')]));
 
 String _join(String output, String rel) => output.isEmpty ? rel : p.posix.normalize('$output/$rel');
 

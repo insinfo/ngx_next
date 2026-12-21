@@ -127,13 +127,16 @@ void main() {
         {'glob': '**/*.txt', 'input': 'docs', 'output': '/docs', 'ignore': ['drafts']},
       ]
     }).assets!;
-    expect([for (final a in assets) (a.glob, p.relative(a.input, from: root), a.output)], [
+    // The same posix form on every platform.
+    expect([for (final a in assets) (a.glob, a.input, a.output)], [
       ('**/*', 'web/images', 'images'),
       ('favicon.ico', 'web', ''),
       ('**/*', 'public', 'public'),
       ('**/*.txt', 'docs', 'docs'),
     ]);
     expect(assets.last.ignore, ['drafts']);
+    expect(assets.first.inputPath(root), p.join(root, 'web', 'images'));
+    expect(const AssetPattern(glob: '*', input: '', output: '').inputPath(root), root);
     expect(() => normalize({'assets': ['../outside']}), fails('must be within the package root'));
     expect(() => normalize({'assets': [{'glob': '*', 'input': 'web', 'output': '../x'}]}), fails('outside of the output path'));
   });

@@ -230,13 +230,13 @@ Future<ApplicationBuildResult> buildApplication(ApplicationOptions options,
   final written = <String>[];
   final browserPrefix = options.outputBrowser.isEmpty ? '' : '${options.outputBrowser}/';
   for (final f in files) {
-    File(p.join(browser, f.path))
+    File(_onDisk(browser, f.path))
       ..parent.createSync(recursive: true)
       ..writeAsBytesSync(f.bytes);
     written.add('$browserPrefix${f.path}');
   }
   for (final asset in assets) {
-    final target = File(p.join(browser, asset.destination))..parent.createSync(recursive: true);
+    final target = File(_onDisk(browser, asset.destination))..parent.createSync(recursive: true);
     File(asset.source).copySync(target.path);
     written.add('$browserPrefix${asset.destination}');
   }
@@ -324,6 +324,9 @@ Set<String> _readMediaManifest(String root) {
     return const {};
   }
 }
+
+/// The file [rel] (an output path, with `/` separators) of [dir].
+String _onDisk(String dir, String rel) => p.normalize(p.joinAll([dir, ...rel.split('/')]));
 
 /// Removes the contents of [dir], not [dir] itself (it may be mounted or a
 /// symbolic link), as the CLI's `deleteOutputDir` does.

@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:ngx_next/src/cli/application/dart2js_output.dart';
 import 'package:ngx_next/src/cli/serve/web_compiler.dart' show PackageConfig;
 import 'package:ngx_next/src/compiler/styles/style_resources.dart' show assetHash;
+import 'package:ngx_next/src/third_party/path/path.dart' as p;
 import 'package:test/test.dart';
 
 void main() {
@@ -59,45 +60,47 @@ void main() {
     late String root;
     late PackageConfig packages;
 
+    void write(String name, String text) => File(p.join(compiled, name)).writeAsStringSync(text);
+
     setUp(() {
       temp = Directory.systemTemp.createTempSync('ngx_dart2js_output');
-      root = '${temp.path}/app';
-      compiled = '$root/.dart_tool/ngx/application/dart2js';
+      root = p.join(temp.path, 'app');
+      compiled = p.join(root, '.dart_tool', 'ngx', 'application', 'dart2js');
       Directory(compiled).createSync(recursive: true);
-      Directory('$root/web').createSync(recursive: true);
-      File('$root/web/main.dart').writeAsStringSync('void main() {}\n');
-      Directory('${temp.path}/dep/lib').createSync(recursive: true);
-      File('${temp.path}/dep/lib/dep.dart').writeAsStringSync('// dep\n');
-      File('$root/.dart_tool/package_config.json').writeAsStringSync(jsonEncode({
+      Directory(p.join(root, 'web')).createSync(recursive: true);
+      File(p.join(root, 'web', 'main.dart')).writeAsStringSync('void main() {}\n');
+      Directory(p.join(temp.path, 'dep', 'lib')).createSync(recursive: true);
+      File(p.join(temp.path, 'dep', 'lib', 'dep.dart')).writeAsStringSync('// dep\n');
+      File(p.join(root, '.dart_tool', 'package_config.json')).writeAsStringSync(jsonEncode({
         'configVersion': 2,
         'packages': [
           {'name': 'app', 'rootUri': '../', 'packageUri': 'lib/'},
-          {'name': 'dep', 'rootUri': Directory('${temp.path}/dep').uri.toString(), 'packageUri': 'lib/'},
+          {'name': 'dep', 'rootUri': Directory(p.join(temp.path, 'dep')).uri.toString(), 'packageUri': 'lib/'},
         ],
       }));
-      packages = PackageConfig.load(File('$root/.dart_tool/package_config.json'));
-      File('$compiled/main.js').writeAsStringSync(
+      packages = PackageConfig.load(File(p.join(root, '.dart_tool', 'package_config.json')));
+      write('main.js', 
           'init({deferredPartUris:["main.js_1.part.js","main.js_2.part.js"],deferredPartHashes:["a","b"]});\n'
           '//# sourceMappingURL=main.js.map\n');
-      File('$compiled/main.js_1.part.js').writeAsStringSync('part1();\n//# sourceMappingURL=main.js_1.part.js.map\n');
-      File('$compiled/main.js_2.part.js').writeAsStringSync('part2();\n//# sourceMappingURL=main.js_2.part.js.map\n');
+      write('main.js_1.part.js', 'part1();\n//# sourceMappingURL=main.js_1.part.js.map\n');
+      write('main.js_2.part.js', 'part2();\n//# sourceMappingURL=main.js_2.part.js.map\n');
       String map(String file) => jsonEncode({
             'version': 3,
             'file': file,
             'sourceRoot': '',
             'sources': [
               '../../../../web/main.dart',
-              Directory('${temp.path}/dep/lib').uri.resolve('dep.dart').toString(),
+              File(p.join(temp.path, 'dep', 'lib', 'dep.dart')).uri.toString(),
               'org-dartlang-sdk:///lib/core/core.dart',
             ],
             'names': [],
             'mappings': 'AAAA',
           });
-      File('$compiled/main.js.map').writeAsStringSync(map('main.js'));
-      File('$compiled/main.js_1.part.js.map').writeAsStringSync(map('main.js_1.part.js'));
-      File('$compiled/main.js_2.part.js.map').writeAsStringSync(map('main.js_2.part.js'));
-      File('$compiled/main.js.deps')
-          .writeAsStringSync('${File('$root/web/main.dart').uri}\n${File('${temp.path}/dep/lib/dep.dart').uri}\n');
+      write('main.js.map', map('main.js'));
+      write('main.js_1.part.js.map', map('main.js_1.part.js'));
+      write('main.js_2.part.js.map', map('main.js_2.part.js'));
+      write('main.js.deps',
+          '${File(p.join(root, 'web', 'main.dart')).uri}\n${File(p.join(temp.path, 'dep', 'lib', 'dep.dart')).uri}\n');
     });
 
     tearDown(() => temp.deleteSync(recursive: true));
@@ -112,7 +115,7 @@ void main() {
             sourceMapHidden: hidden,
             sourcesContent: contents,
             root: root,
-            sdkRoot: '${temp.path}/sdk',
+            sdkRoot: p.join(temp.path, 'sdk'),
             packages: packages);
 
     test('names the parts chunk-<hash>.js and the script main-<hash>.js', () {
@@ -123,7 +126,7 @@ void main() {
       final main = 'init({deferredPartUris:["$part1","$part2"],deferredPartHashes:["a","b"]});\n';
       expect(bundle.main, 'main-${assetHash(utf8.encode(main))}.js');
       expect({for (final f in bundle.files) f.path: f.text}, {bundle.main: main, part1: 'part1();\n', part2: 'part2();\n'});
-      expect(bundle.inputs, [File('$root/web/main.dart').path, File('${temp.path}/dep/lib/dep.dart').path]);
+      expect(bundle.inputs, [p.join(root, 'web', 'main.dart'), p.join(temp.path, 'dep', 'lib', 'dep.dart')]);
     });
 
     test('without outputHashing, main.js (chunks keep their hash, as in the CLI)', () {
@@ -157,7 +160,7 @@ void main() {
     });
 
     test('the unminified script (-O0, -O1)', () {
-      File('$compiled/main.js').writeAsStringSync(
+      write('main.js', 
           'init({\n  deferredPartUris: ["main.js_1.part.js", "main.js_2.part.js"],\n});\n//# sourceMappingURL=main.js.map\n');
       final bundle = finalize(sourceMap: false);
       final main = {for (final f in bundle.files) f.path: f.text}[bundle.main]!;
@@ -165,7 +168,7 @@ void main() {
     });
 
     test('fails when the script does not list a part dart2js wrote', () {
-      File('$compiled/main.js').writeAsStringSync('init({});\n');
+      write('main.js', 'init({});\n');
       expect(() => finalize(), throwsStateError);
     });
   });

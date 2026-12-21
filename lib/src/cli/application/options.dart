@@ -51,7 +51,9 @@ class AssetPattern {
 
   final String glob;
 
-  /// The directory [glob] applies to, absolute and normalized.
+  /// The directory [glob] applies to, relative to the package root, with `/`
+  /// separators (empty for the root): the same form on every platform, like
+  /// [output] and the globs; [inputPath] is the directory on disk.
   final String input;
 
   /// The directory of the output the files go to, relative and with `/`
@@ -60,8 +62,11 @@ class AssetPattern {
   final List<String> ignore;
   final bool followSymlinks;
 
+  /// The directory [glob] applies to in the package at [root].
+  String inputPath(String root) => input.isEmpty ? root : p.normalize(p.joinAll([root, ...p.posix.split(input)]));
+
   @override
-  String toString() => 'AssetPattern($glob in $input -> "$output", ignore: $ignore)';
+  String toString() => 'AssetPattern($glob in "$input" -> "$output", ignore: $ignore)';
 }
 
 /// The `index` option.
@@ -529,7 +534,9 @@ List<AssetPattern> _normalizeAssetPatterns(Object? value, String root, String we
       final isDirectory = !File(path).existsSync() || FileSystemEntity.isDirectorySync(path);
       final input = isDirectory ? path : p.dirname(path);
       pattern = AssetPattern(
-          glob: isDirectory ? '**/*' : p.basename(path), input: input, output: _posix(p.relative(input, from: base)));
+          glob: isDirectory ? '**/*' : p.basename(path),
+          input: _posix(p.relative(input, from: root)),
+          output: _posix(p.relative(input, from: base)));
     } else if (entry is Map<String, Object?>) {
       _keys(entry, const {'glob', 'input', 'output', 'ignore', 'followSymlinks'}, 'assets[]');
       final glob = entry['glob'];
@@ -546,7 +553,7 @@ List<AssetPattern> _normalizeAssetPatterns(Object? value, String root, String we
       if (follow is! bool) fail('"followSymlinks" of an asset must be a boolean.');
       pattern = AssetPattern(
           glob: glob,
-          input: inputPath,
+          input: _posix(p.relative(inputPath, from: root)),
           output: _posix(p.normalize(p.join('.', output.replaceFirst(RegExp(r'^[/\\]+'), '')))),
           ignore: ignore.cast<String>(),
           followSymlinks: follow);

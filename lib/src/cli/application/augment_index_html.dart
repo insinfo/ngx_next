@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../common/http/server/sha512.dart' show sha384;
+import '../../third_party/path/path.dart' as p;
 import 'html_rewriting_stream.dart';
 import 'options.dart' show CrossOrigin;
 
@@ -456,7 +457,7 @@ String? _getLanguageDirection(String locale, String? Function(String)? direction
 String? Function(String locale) languageDirectionFromLocales(String localesDir) => (locale) {
       final normalized = locale.replaceAll('_', '-');
       for (final candidate in {normalized, normalized.split('-').first}) {
-        final file = File('$localesDir/${candidate.replaceAll('-', '_').toLowerCase()}.dart');
+        final file = File(p.join(localesDir, '${candidate.replaceAll('-', '_').toLowerCase()}.dart'));
         if (!file.existsSync()) continue;
         final dir = RegExp(r"^  directionality: '(\w+)',", multiLine: true).firstMatch(file.readAsStringSync())?[1];
         if (dir != null) return dir;

@@ -17,7 +17,10 @@ void main() {
   setUp(() => temp = Directory.systemTemp.createTempSync('ngx_application'));
   tearDown(() => temp.deleteSync(recursive: true));
 
-  void write(String rel, [String text = '']) => File(p.join(temp.path, rel))
+  /// [rel] (with `/` separators) in [temp], on this platform.
+  String path(String rel) => p.joinAll([temp.path, ...rel.split('/')]);
+
+  void write(String rel, [String text = '']) => File(path(rel))
     ..parent.createSync(recursive: true)
     ..writeAsStringSync(text);
 
@@ -56,13 +59,16 @@ void main() {
       write('public/img/.DS_Store');
       write('public/drafts/b.png');
       write('public/robots.txt');
-      final files = resolveAssets([
-        AssetPattern(glob: '**/*', input: p.join(temp.path, 'public'), output: '', ignore: const ['drafts']),
-        AssetPattern(glob: 'robots.txt', input: p.join(temp.path, 'public'), output: 'seo'),
-        AssetPattern(glob: 'missing.txt', input: p.join(temp.path, 'public'), output: ''),
+      final files = resolveAssets(const [
+        AssetPattern(glob: '**/*', input: 'public', output: '', ignore: ['drafts']),
+        AssetPattern(glob: 'robots.txt', input: 'public', output: 'seo'),
+        AssetPattern(glob: 'missing.txt', input: 'public', output: ''),
       ], temp.path);
       expect([for (final f in files) f.destination], ['favicon.ico', 'img/a.png', 'robots.txt', 'seo/robots.txt']);
-      expect(files.first.source, p.join(temp.path, 'public', 'favicon.ico'));
+      expect([for (final f in files) f.source],
+          [path('public/favicon.ico'), path('public/img/a.png'), path('public/robots.txt'), path('public/robots.txt')]);
+      expect(() => resolveAssets(const [AssetPattern(glob: '*', input: '../out', output: '')], path('public')),
+          throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('The ../out asset path'))));
     });
 
     test('normalizeAssetIgnorePatterns', () {
@@ -80,13 +86,10 @@ void main() {
       write('web/favicon.ico');
       write('web/img/logo.svg');
       write('web/media/logo-ABCDEFGH.svg');
-      final web = p.join(temp.path, 'web');
-      final files = resolveDefaultAssets(web, {
-        p.join(web, 'index.html'),
-        p.join(web, 'styles.css'),
-        p.join(web, 'media', 'logo-ABCDEFGH.svg'),
-      });
+      final web = path('web');
+      final files = resolveDefaultAssets(web, {path('web/index.html'), path('web/styles.css'), path('web/media/logo-ABCDEFGH.svg')});
       expect([for (final f in files) f.destination], ['favicon.ico', 'img/logo.svg']);
+      expect([for (final f in files) f.source], [path('web/favicon.ico'), path('web/img/logo.svg')]);
     });
   });
 
@@ -103,7 +106,7 @@ void main() {
       write('sdk/lib/core/core.dart');
       write('sdk/LICENSE', 'Copyright 2012, the Dart project authors.\n\nRedistribution and use in source and binary '
           'forms, with or without modification, are permitted ... Neither the name of Google LLC nor ...');
-      String uri(String rel) => Directory(p.join(temp.path, rel)).uri.toString();
+      String uri(String rel) => Directory(path(rel)).uri.toString();
       write('app/.dart_tool/package_config.json', jsonEncode({
         'configVersion': 2,
         'packages': [
@@ -114,14 +117,14 @@ void main() {
           {'name': 'unused', 'rootUri': uri('cache/unused'), 'packageUri': 'lib/'},
         ],
       }));
-      final packages = PackageConfig.load(File(p.join(temp.path, 'app/.dart_tool/package_config.json')));
+      final packages = PackageConfig.load(File(path('app/.dart_tool/package_config.json')));
       final text = extractLicenses([
-        p.join(temp.path, 'sdk/lib/core/core.dart'),
-        p.join(temp.path, 'app/lib/app.dart'),
-        p.join(temp.path, 'cache/b_pkg/lib/b.dart'),
-        p.join(temp.path, 'cache/a_pkg/lib/a.dart'),
-        p.join(temp.path, 'cache/c_pkg/lib/c.dart'),
-      ], root: p.join(temp.path, 'app'), sdkRoot: p.join(temp.path, 'sdk'), packages: packages);
+        path('sdk/lib/core/core.dart'),
+        path('app/lib/app.dart'),
+        path('cache/b_pkg/lib/b.dart'),
+        path('cache/a_pkg/lib/a.dart'),
+        path('cache/c_pkg/lib/c.dart'),
+      ], root: path('app'), sdkRoot: path('sdk'), packages: packages);
       final separator = '${'-' * 80}\n';
       expect(
           text,
@@ -130,7 +133,7 @@ void main() {
           'Package: b_pkg\nLicense: "MIT"\n\nPermission is hereby granted, free of charge, to any person obtaining a copy '
           'of this software\n$separator'
           'Package: c_pkg\nLicense: undefined\n\n\n$separator'
-          'Package: Dart SDK\nLicense: "BSD-3-Clause"\n\n${File(p.join(temp.path, 'sdk/LICENSE')).readAsStringSync()}\n'
+          'Package: Dart SDK\nLicense: "BSD-3-Clause"\n\n${File(path('sdk/LICENSE')).readAsStringSync()}\n'
           '$separator');
     });
 
