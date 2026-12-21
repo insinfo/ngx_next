@@ -73,7 +73,18 @@ Future<int> compileLocales(BuildOptions options, String entry, List<LocaleOutput
     final out = [outDir, if (subPath.isNotEmpty) subPath, '$name.js'].join('/');
     final localized = writeLocaleEntry(options.root.path, entry, locale,
         onWarning: (message) => stderr.writeln('warning: $message'));
-    final args = ['compile', 'js', '-Dngx.locale=$locale', ...extraArgs, '-o', out, localized];
+    // The entry is generated in .dart_tool, where newer SDKs do not look for
+    // the package configuration of the package: it is given.
+    final args = [
+      'compile',
+      'js',
+      '--packages=${joinPath(options.root.path, '.dart_tool/package_config.json')}',
+      '-Dngx.locale=$locale',
+      ...extraArgs,
+      '-o',
+      out,
+      localized,
+    ];
     stdout.writeln('ngx: dart ${args.join(' ')}');
     final r = await runTool(Platform.resolvedExecutable, args, workingDirectory: options.root.path);
     if (r.exitCode != 0) {

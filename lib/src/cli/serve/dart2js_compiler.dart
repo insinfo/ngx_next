@@ -270,6 +270,9 @@ class Dart2WasmCompiler implements WebCompiler {
       [
         'compile',
         'wasm',
+        // The library may be generated in .dart_tool (localized entries), where
+        // newer SDKs do not look for the package configuration of the package.
+        '--packages=$packagesFile',
         '-O$optimizationLevel',
         '--enable-asserts',
         ...defineArguments(environment),

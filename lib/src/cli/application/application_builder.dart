@@ -424,6 +424,9 @@ Future<Dart2JsBundle?> _compile(ApplicationOptions options, _LocaleBuild build,
   final args = [
     'compile',
     wasm ? 'wasm' : 'js',
+    // The library may be generated in .dart_tool (localized entries), where
+    // newer SDKs do not look for the package configuration of the package.
+    '--packages=${p.join(root, '.dart_tool', 'package_config.json')}',
     '-O${options.effectiveOptimizationLevel}',
     if (options.optimizationScripts) '-Dngx.prod=true' else '--enable-asserts',
     ...defineArguments({...build.defines, ...options.defines}),

@@ -37,8 +37,13 @@ Future<PrerenderResult?> runPrerenderProgram(ApplicationOptions options, Prerend
   final resultFile = p.join(dir, 'result.json');
   File(requestFile).writeAsStringSync(jsonEncode(request.toJson()));
   if (File(resultFile).existsSync()) File(resultFile).deleteSync();
+  // The VM runs the program (`dartvm` on newer SDKs, else `dart`, as
+  // `ngx serve --ssr` runs the server): `dart run` of newer SDKs resolves the
+  // dependencies of the package first (an implicit `pub get`, which rewrites
+  // its package configuration), and looks for the configuration from the
+  // program, generated in .dart_tool. The configuration is given.
   final args = [
-    'run',
+    '--packages=${p.join(root, '.dart_tool', 'package_config.json')}',
     if (!options.optimizationScripts) '--enable-asserts',
     ...defineArguments({
       if (options.optimizationScripts) 'ngx.prod': 'true',
@@ -49,8 +54,8 @@ Future<PrerenderResult?> runPrerenderProgram(ApplicationOptions options, Prerend
     requestFile,
     resultFile,
   ];
-  if (verbose) log('ngx: ${sdk.dart} ${args.join(' ')}');
-  final r = await runTool(sdk.dart, args, workingDirectory: root);
+  if (verbose) log('ngx: ${sdk.vm} ${args.join(' ')}');
+  final r = await runTool(sdk.vm, args, workingDirectory: root);
   if (r.exitCode != 0 || !File(resultFile).existsSync()) {
     final output = '${r.stdout}\n${r.stderr}';
     final diagnostics = mapper.mapAll(parseCfeDiagnostics(output, source: 'prerender', root: root));
