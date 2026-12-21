@@ -6,6 +6,9 @@ operations and Angular's `tree` / `largetable` benchmarks, in the VM and in
 the browser). Both are also compared with Angular 22 (TypeScript) and
 classic AngularDart (`ngdart` and `ngx_dart`), see
 [Angular and AngularDart comparison](#angular-and-angulardart-comparison).
+The [three-way benchmark](#three-way-benchmark) compares the production
+JavaScript of one OnPush app built by Angular 22, by ngx_next with dart2js
+and by ngx_next with dartforge (size, cold load, runtime).
 
 ```sh
 # Compiler: 100, 1k and 5k components (cold, no-op and incremental builds).
@@ -38,6 +41,12 @@ dart run benchmark/angulardart/runtime_bench.dart [--frameworks ngx_next,angular
 # which tool reports which template error.
 dart run benchmark/angulardart/pipeline_bench.dart [--sizes 100,1000,5000] [--frameworks ngx_next,angular,ngdart] [--steps check,js,dev,ide] [--runs 3] [--js-runs <n>] [--edits 3] [--work-dir <dir>] [--json-out <file>]
 dart run benchmark/angulardart/error_matrix.dart [--frameworks ngx_next,angular,ngdart] [--only <error id>,...] [--work-dir <dir>]
+
+# Three-way: the same OnPush app in Angular 22 (ng build), ngx_next + dart2js (ngx build)
+# and ngx_next + dartforge (dartforge-jsprod): JS size, cold load and runtime in headless Chrome (CDP).
+dart run benchmark/three_way/three_way.dart build [--sides angular,dart2js,dartforge] [--node <dir>] [--dartforge <dartforge-jsprod>]
+dart run benchmark/three_way/three_way.dart measure [--sides ...] [--steps size,load,runtime] [--loads 15] [--rounds 3] [--warmup 5] [--iterations 15] [--filter <name>] [--chrome <path>] [--node <dir>]
+dart run benchmark/three_way/three_way.dart report
 ```
 
 ## Compiler benchmark
@@ -417,6 +426,214 @@ What the numbers show:
   `insertBefore`, `removeChild` and sibling navigation are O(1). (With the
   previous `List`, clearing 10k rows took 57 ms and appending 1k rows to 10k
   took 16 ms.)
+
+## Three-way benchmark
+
+`benchmark/three_way/` measures one app built three ways, for the goals of
+dartforge and ngx_next (in this order: dartforge faster than dart2js at
+runtime, then faster than Angular TypeScript, then the smallest JavaScript
+that keeps that speed):
+
+| Side | Sources | Build |
+|---|---|---|
+| **Angular 22 (TS)** | `three_way/angular_app/src` | `ng build` (the `ng new` production configuration: `@angular/build:application`, esbuild, `optimization: true`, `outputHashing: all`, no source maps), zoneless |
+| **ngx_next dart2js** | `three_way/ngx_app` | `ngx build --browser web/main.dart --configuration production`, which runs `dart compile js -O4 -Dngx.prod=true --no-source-maps` and writes `dist/three_way_bench/browser/` with `index.html` |
+| **ngx_next dartforge** | the same `ngx build` output | `dartforge-jsprod web/main.dart -O4 -Dngx.prod=true` over the generated `*.ngx.dart`, written under the name of dart2js's script, next to the same `index.html` |
+
+### The app
+
+The same markup, logic and data model on both languages, line by line
+(`angular_app/src/components.ts` and `ngx_app/lib/components.dart`):
+
+- js-framework-benchmark's keyed Angular app (`frameworks/keyed/angular-cf`,
+  `@for ... track item.id`) and its operations: create 1k and 10k rows,
+  replace all rows, update every 10th row, select, swap two rows, remove
+  one, append 1k rows to 10k, clear 1k and 10k rows;
+- Angular's `tree` benchmark (a recursive component, two `@if`s per node,
+  depth 10: 2047 nodes): create, update every value, destroy, and a check
+  with no change;
+- Angular's `largetable` benchmark (200 x 40 cells in nested `@for`s
+  tracked by index, a style binding and an interpolation per cell): create,
+  update, destroy.
+
+Every component is **OnPush** (the default of Angular 22 and of ngx_next,
+spelled out) with plain fields; the components that the harness changes
+inject their own `ChangeDetectorRef`. The row labels come from the same
+Park-Miller generator on both sides (`seed * 16807 % 2147483647`, exact in
+doubles and in Dart integers), so the labels, and the DOM text, are the
+same. Rows, tree nodes and table cells are classes on both sides.
+
+`main` bootstraps the rows component into `<js-bench>` of `index.html`
+(`bootstrapApplication`, zoneless) and publishes the harness
+(`angular_app/src/bench.ts`, `ngx_app/lib/bench.dart`, the same steps) as
+`window.threeWay`. The harness is part of the measured bundle on both sides
+(about 150 lines of the same code).
+
+### What is measured
+
+- **Size:** raw, gzip -9 (zlib level 9, `GZipCodec`) and brotli (quality 11,
+  text mode, through Node's `zlib`, since `dart:io` has no brotli) bytes,
+  for the files that `index.html` loads up front (`<script src>` and
+  `<link rel="modulepreload">`, the "initial" files) and for every `.js`
+  file of the output (the "total"). For this app every side has a single
+  file, so both are the same.
+- **Cold load:** a fresh headless Chrome with a new profile (empty HTTP and
+  code caches) per load; the page is the side's own `index.html` with a
+  probe at the top of `<head>` (`load.html`). Times are relative to the
+  navigation start (`performance.now()`):
+  - **first render**: the first element child of `<js-bench>`, seen by a
+    `MutationObserver` (download, parse, compile and `main`, up to the
+    bootstrap's first DOM);
+  - **FCP**: the first contentful paint (Paint Timing);
+  - **script downloaded to render**: first render minus the end of the
+    download of the last script (parse, compile and run of the bundle);
+  - **JS heap after load**: `Runtime.getHeapUsage` after
+    `HeapProfiler.collectGarbage`.
+
+  The sides are interleaved (rotating order) and one load is thrown away
+  first. The tables show the median and the 25th-75th percentiles.
+- **Runtime:** for each round and side, a fresh headless Chrome (started
+  with `--js-flags=--expose-gc`) opens `index.html`; `three_way.dart`
+  drives `threeWay.run(name, warmup, iterations)` over the DevTools
+  Protocol (`Runtime.evaluate`). Each run of a benchmark, in a fresh
+  application (`createApplication`) on a new host element:
+  1. untimed setup (for example 1k rows before "swap rows"), then a forced
+     style and layout and a full GC (`gc()`);
+  2. **script**: the state change, `markForCheck()` on the component and a
+     synchronous `ApplicationRef.tick()` (what a template event listener
+     and the zoneless scheduler do);
+  3. **total**: script plus a forced style recalculation and layout
+     (reading `document.body.offsetHeight`); no paint.
+
+  The first run of each benchmark checks the DOM (row, cell or node counts,
+  the updated texts), which proves that the timed tick rendered the change.
+  Default: 3 rounds (in rotating side order) of 5 warm-up and 15 timed runs:
+  45 samples per benchmark and side. The tables show the median, the
+  interquartile range as a percentage of the median, the ratio to Angular
+  and the geometric mean of the ratios.
+
+The pages are served with `Cache-Control: no-store` and the COOP/COEP
+headers of a cross-origin isolated page (the harness checks
+`crossOriginIsolated`), so `performance.now()` has 5 µs resolution instead
+of the 100 µs of the other browser suites. The same Chrome binary runs every
+side. The load average before and after each step is recorded; on this
+machine every heavy step runs alone (`build` and `measure` each under the
+machine's lock).
+
+### Running it
+
+```sh
+# Node.js (for the Angular side and brotli) from --node <dir> or $NODE_BIN, else the PATH.
+dart run benchmark/three_way/three_way.dart build --node <node>/bin --dartforge <dartforge>/target/release/dartforge-jsprod
+dart run benchmark/three_way/three_way.dart measure --node <node>/bin --loads 20 --rounds 3
+```
+
+`build` runs `npm ci` in `three_way/angular_app` (pinned versions:
+`package.json` and `package-lock.json`; `npm install` writes the lock file
+the first time), `ng build`, `ngx build` of `three_way/ngx_app` (a separate
+package: `build` writes its `.dart_tool/package_config.json` from the
+checkout's own, no `pub get`) and dartforge-jsprod. The served files go to
+`three_way/out/build/<side>/` and the versions, binary hash and build times
+to `three_way/out/build.json`. `measure` writes `three_way/out/results.json`
+(every sample) and `three_way/out/report.md`. A side that fails to build,
+load or run is listed under "Failures" with its message. `node_modules`,
+`dist`, the generated code and `out` are not in git.
+
+### Results
+
+Apple M-series (10 cores, 16 GB), macOS, one session alone under the
+machine's lock (load average 1.7 before the loads, 2.2-3.0 while Chrome ran
+the suites). Angular 22.3.4 (@angular/build and CLI 22.3.2, TypeScript
+6.0.3, esbuild 0.28.2, Node v24.21.0); Dart 3.6.2; headless Chrome
+159.0.8154.108; dartforge-jsprod built 2026-12-20 00:46 from an
+uncommitted tree (sha256 `2db54ee7...`; the checkout's HEAD was then
+`2dacaec`). `three_way.dart measure --loads 20 --rounds 3`.
+
+Size (one file per side, so initial = total), KB and ratio to Angular:
+
+| Side | Raw | gzip -9 | brotli 11 |
+|---|---:|---:|---:|
+| Angular 22 (TS) | 117.4 | 39.4 | 35.4 |
+| ngx_next dart2js | 199.7 (1.70x) | 64.1 (1.63x) | 54.4 (1.54x) |
+| ngx_next dartforge | 468.5 (3.99x) | 152.7 (3.87x) | 127.8 (3.61x) |
+
+Cold load, median of 20 (25th-75th percentile), ms:
+
+| Side | First render | FCP | Script downloaded to render | JS heap after load |
+|---|---:|---:|---:|---:|
+| Angular 22 (TS) | 34.2 (30.3-35.0) | 54.8 (48.3-59.2) | 12.3 (10.3-13.9) | 1018 KB |
+| ngx_next dart2js | 35.3 (31.4-36.9) | 52.7 (47.6-57.7) | 15.0 (14.1-15.5) | 1325 KB |
+| ngx_next dartforge | 49.9 (48.0-50.7) | 59.9 (57.6-66.1) | 28.3 (27.5-28.6) | 2269 KB |
+
+Runtime, "script" (state change + `markForCheck` + tick), median ms of 45
+runs and ratio to Angular (< 1 is faster):
+
+| Benchmark | Angular 22 (TS) | ngx_next dart2js | ngx_next dartforge |
+|---|---:|---:|---:|
+| create 1k rows | 3.08 | 3.07 (1.00x) | 4.35 (1.41x) |
+| replace all 1k rows | 5.30 | 4.94 (0.93x) | 6.50 (1.23x) |
+| partial update (every 10th of 1k) | 0.210 | 0.190 (0.90x) | 0.270 (1.29x) |
+| select row | 0.145 | 0.110 (0.76x) | 0.200 (1.38x) |
+| swap rows | 0.165 | 0.135 (0.82x) | 0.250 (1.52x) |
+| remove row | 0.200 | 0.145 (0.73x) | 0.555 (2.77x) |
+| create 10k rows | 28.96 | 26.93 (0.93x) | 35.28 (1.22x) |
+| append 1k rows to 10k | 4.06 | 3.53 (0.87x) | 5.86 (1.44x) |
+| clear 1k rows | 1.91 | 1.92 (1.00x) | 2.09 (1.09x) |
+| clear 10k rows | 24.89 | 24.30 (0.98x) | 26.32 (1.06x) |
+| tree: create (2047 nodes) | 3.42 | 3.69 (1.08x) | 6.58 (1.92x) |
+| tree: update values | 0.605 | 0.505 (0.83x) | 1.14 (1.88x) |
+| tree: destroy | 1.27 | 1.28 (1.01x) | 1.94 (1.53x) |
+| tree: detect changes (no change) | 0.020 | 0.020 (1.00x) | 0.025 (1.25x) |
+| largetable: create (200 x 40) | 5.97 | 5.92 (0.99x) | 10.04 (1.68x) |
+| largetable: update | 1.48 | 1.59 (1.07x) | 3.16 (2.14x) |
+| largetable: destroy | 2.13 | 2.03 (0.95x) | 3.32 (1.56x) |
+| **geometric mean** | 1.00x | 0.93x | 1.50x |
+
+With the forced style and layout ("total"), the geometric means are 0.97x
+(dart2js) and 1.22x (dartforge): layout is the same work on every side and
+dilutes the differences (create 10k rows: 158.8 / 157.1 / 171.0 ms).
+`out/report.md` has the interquartile ranges (2-11% for most benchmarks;
+up to 150% for the 20-30 µs "detect changes", at the 5 µs timer
+resolution).
+
+What the numbers show:
+
+- **dart2js vs Angular:** ngx_next with dart2js is faster or within 1% in
+  15 of 17 operations (geometric mean 0.93x), slower in tree creation
+  (1.08x) and the large table update (1.07x); its cold load is within the noise of
+  Angular's (first render 1.03x, FCP 0.96x), with 1.23x the time from the
+  script download to the render, 1.3x the heap and 1.5-1.7x the bytes.
+- **dartforge** (this binary) is slower than dart2js in every operation
+  (1.50x Angular, about 1.6x dart2js), most on the tree (1.9x), the large
+  table update (2.1x) and "remove row" (2.8x), and produces 2.3x dart2js's bytes. Its output
+  keeps the code under `if (ngDevModeEnabled)` and the DevTools backend
+  (`const bool ngDevModeEnabled = !bool.fromEnvironment('ngx.prod')`:
+  strings such as `ExpressionChangedAfterItHasBeenChecked`, NG0100 and
+  `__ngx_devtools__` are in its bundle and not in dart2js's), though the
+  page runs in prod mode: constant `-D` conditions are evaluated at runtime
+  instead of removing the dead branches.
+
+### Differences that remain
+
+- **The language and its compiler are the comparison:** the same logic is
+  TypeScript compiled by esbuild on one side and Dart compiled by dart2js
+  or dartforge on the other (`int` arithmetic, `List` bounds checks unless
+  `-O4` removes them, string interpolation, closures). dart2js and
+  dartforge run at `-O4` (no implicit type checks, no index range checks),
+  the production level that `ngx build` uses.
+- **Module format:** Angular emits an ES module (`<script type="module">`),
+  dart2js and dartforge a classic script with `defer`; both run after the
+  document is parsed.
+- **Framework defaults the app does not use:** each framework bundles what
+  its `bootstrapApplication` and `createApplication` bring by default (in
+  ngx_next, the location, title, meta and SEO services, see the TODO in
+  `lib/src/platform/browser/bootstrap.dart`).
+- **`tree: detect changes (no change)`** with OnPush only refreshes the
+  root (the tree's inputs did not change): it measures the floor of a tick,
+  not a full tree check as in the eager suites above.
+- **No paint:** "total" stops at style and layout; js-framework-benchmark
+  also counts paint (from Chrome traces). Cold load reports the first
+  contentful paint.
 
 ## Angular and AngularDart comparison
 

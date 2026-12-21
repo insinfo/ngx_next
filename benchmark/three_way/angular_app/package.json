@@ -1,0 +1,22 @@
+{
+  "name": "three-way-bench",
+  "private": true,
+  "description": "Angular 22 side of benchmark/three_way (ngx_next). Exact versions; npm ci installs package-lock.json.",
+  "scripts": {
+    "build": "ng build"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler-cli": "22.3.4",
+    "typescript": "6.0.3"
+  }
+}

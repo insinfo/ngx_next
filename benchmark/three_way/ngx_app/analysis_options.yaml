@@ -1,0 +1,7 @@
+# A separate package (excluded from the analysis of ngx_next): analyze it from
+# this directory after `dart run benchmark/three_way/three_way.dart build`,
+# which writes its package configuration and *.ngx.dart files.
+analyzer:
+  language:
+    strict-casts: true
+    strict-raw-types: true

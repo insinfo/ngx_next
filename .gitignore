@@ -32,3 +32,12 @@ test/devtools/fixture/**/*.ngx.dart
 editors/vscode/node_modules/
 editors/vscode/out/
 editors/vscode/.vscode-test/
+
+# benchmark/three_way: the Angular side's npm tree and builds, the generated
+# code and builds of the ngx_next side, and the outputs and results
+benchmark/three_way/angular_app/node_modules/
+benchmark/three_way/angular_app/dist/
+benchmark/three_way/angular_app/.angular/
+benchmark/three_way/ngx_app/dist/
+benchmark/three_way/ngx_app/lib/*.ngx.dart
+benchmark/three_way/out/

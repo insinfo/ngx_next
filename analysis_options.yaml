@@ -26,3 +26,7 @@ analyzer:
     # Classic AngularDart (ngdart / ngx_dart) app, built and run by
     # benchmark/angulardart/runtime_bench.dart in its own package.
     - benchmark/angulardart/app/**
+    # The ngx_next app of the three-way benchmark (benchmark/three_way), a
+    # separate package built by three_way.dart; the Angular side's npm tree.
+    - benchmark/three_way/ngx_app/**
+    - benchmark/three_way/angular_app/**

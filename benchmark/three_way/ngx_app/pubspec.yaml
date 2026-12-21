@@ -1,0 +1,13 @@
+name: three_way_bench
+description: >-
+  ngx_next side of benchmark/three_way. benchmark/three_way/three_way.dart
+  writes .dart_tool/package_config.json from the checkout's own (no pub get).
+publish_to: none
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  ngx_next:
+    path: ../../..
+  web: ^1.1.0

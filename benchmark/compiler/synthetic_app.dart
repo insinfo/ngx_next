@@ -260,21 +260,21 @@ Future<void> main() async {
   await bootstrapApplication(AppComponentNgDef);
 }
 ''');
-  _writePackageConfig(dir, ngxRoot);
+  writePackageConfig(dir, ngxRoot);
   return files;
 }
 
-/// Writes `.dart_tool/package_config.json` resolving `ngx_next` (and its
-/// dependencies) like [ngxRoot]'s own package config does, without running
-/// `pub get`.
-void _writePackageConfig(Directory dir, Directory ngxRoot) {
+/// Writes `.dart_tool/package_config.json` of the package [name] in [dir],
+/// resolving `ngx_next` (and its dependencies) like [ngxRoot]'s own package
+/// config does, without running `pub get`.
+void writePackageConfig(Directory dir, Directory ngxRoot, {String name = 'synthetic_app'}) {
   final own = jsonDecode(File('${ngxRoot.path}/.dart_tool/package_config.json').readAsStringSync())
       as Map<String, Object?>;
   final configDir = Uri.directory('${ngxRoot.path}/.dart_tool/');
   final packages = <Map<String, Object?>>[
     for (final p in (own['packages']! as List<Object?>).cast<Map<String, Object?>>())
       {...p, 'rootUri': configDir.resolve(p['rootUri']! as String).toString()},
-    {'name': 'synthetic_app', 'rootUri': '../', 'packageUri': 'lib/', 'languageVersion': '3.6'},
+    {'name': name, 'rootUri': '../', 'packageUri': 'lib/', 'languageVersion': '3.6'},
   ];
   File('${dir.path}/.dart_tool/package_config.json')
     ..createSync(recursive: true)
