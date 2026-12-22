@@ -55,6 +55,10 @@ abstract final class ViewFlags {
   /// The view is in the [_ViewData.transplantedViews] of its declaration
   /// view.
   static const int transplanted = 1 << 8;
+
+  /// The class of the view overrides [View.refreshView] (see
+  /// [View.overridesRefreshView]).
+  static const int customRefresh = 1 << 9;
 }
 
 enum ChangeDetectionMode { global, targeted }
@@ -273,7 +277,9 @@ abstract class View implements ViewRef, DestroyRef {
                 ViewFlags.attached |
                 ViewFlags.dirty |
                 ViewFlags.refreshView |
-                (checkAlways ? ViewFlags.checkAlways : 0));
+                (checkAlways ? ViewFlags.checkAlways : 0)) {
+    _d.view = this;
+  }
 
   final Renderer renderer;
 
@@ -785,141 +791,20 @@ abstract class View implements ViewRef, DestroyRef {
     scheduler?.notify(NotificationSource.signal);
   }
 
-  /// Port of `detectChangesInViewIfAttached`: the visit of a view by the
-  /// traversal of its parent.
+  /// See [_ViewData.detectChangesInViewIfAttached].
   @pragma('vm:prefer-inline')
-  void detectChangesInViewIfAttached(ChangeDetectionMode mode) {
-    if (_flags & ViewFlags.attached != 0) detectChangesInView(mode);
-  }
+  void detectChangesInViewIfAttached(ChangeDetectionMode mode) => _d.detectChangesInViewIfAttached(mode);
 
-  /// Port of `detectChangesInView`. The root of a change detection is
-  /// checked even if it is detached.
-  void detectChangesInView(ChangeDetectionMode mode) {
-    final isInCheckNoChangesPass = ngDevModeEnabled && _checkNoChangesMode;
-    final flags = _flags;
-    if (flags & ViewFlags.destroyed != 0) return;
-    final consumer = _consumer;
+  /// See [_ViewData.detectChangesInView].
+  void detectChangesInView(ChangeDetectionMode mode) => _d.detectChangesInView(mode);
 
-    var shouldRefreshView = mode == ChangeDetectionMode.global && flags & ViewFlags.checkAlways != 0;
-    shouldRefreshView = shouldRefreshView ||
-        (flags & ViewFlags.dirty != 0 && mode == ChangeDetectionMode.global && !isInCheckNoChangesPass);
-    shouldRefreshView = shouldRefreshView || flags & ViewFlags.refreshView != 0;
-    shouldRefreshView = shouldRefreshView || (consumer != null && consumer.dirty && consumer.pollProducersForChange());
-    if (isInCheckNoChangesPass && _exhaustiveCheckNoChanges) shouldRefreshView = true;
+  /// See [_ViewData.refreshView]. A subclass that overrides it calls
+  /// [overridesRefreshView].
+  void refreshView() => _d.refreshView();
 
-    consumer?.dirty = false;
-    _flags &= ~(ViewFlags.hasChildViewsToRefresh | ViewFlags.refreshView);
-
-    if (shouldRefreshView) {
-      refreshView();
-    } else if (flags & ViewFlags.hasChildViewsToRefresh != 0) {
-      if (!isInCheckNoChangesPass) {
-        // Avoid inheriting an improper reactive context.
-        final prev = setActiveConsumer(null);
-        try {
-          _runViewEffects();
-        } catch (e, st) {
-          // A caught error does not stop the traversal of the other dirty
-          // children (Angular's targeted `runEffectsInView` error path).
-          handleViewError(this, e, st, shouldMarkAncestorsForTraversal: true);
-        } finally {
-          setActiveConsumer(prev);
-        }
-      }
-      _d.detectChangesInEmbeddedViews(ChangeDetectionMode.targeted);
-      _d.detectChangesInChildComponents(ChangeDetectionMode.targeted);
-      if (!isInCheckNoChangesPass && _d.afterRenderSequences != null) _d.addAfterRenderSequences();
-    }
-  }
-
-  /// Port of `refreshView`.
-  void refreshView() {
-    if (destroyed) return;
-    final isInCheckNoChangesPass = ngDevModeEnabled && _checkNoChangesMode;
-    final prevRefreshing = _isRefreshingViews;
-    _isRefreshingViews = true;
-    _ViewConsumer? consumer;
-    ReactiveNode? prevConsumer;
-    try {
-      // The view's reactive consumer tracks the template and host bindings
-      // (Angular's consumerBeforeComputation/AfterComputation around the
-      // body of refreshView). Hooks and input writes run untracked.
-      // checkNoChanges does not track: it skips the control updates, whose
-      // signals the consumer would lose.
-      if (!isInCheckNoChangesPass) {
-        consumer = _consumer ?? _borrowConsumer(this);
-        prevConsumer = consumer.enter();
-      }
-      if (ngDevModeEnabled && profilerEnabled && hasTemplate) {
-        _profiledUpdateView();
-      } else {
-        updateView();
-      }
-
-      // Pre-order hooks (OnChanges/OnInit/DoCheck) of directives and
-      // components are invoked by the generated update code in template
-      // order, through DirectiveRef.ngDoCheckHooks().
-
-      // Port of `markTransplantedViewsForRefresh`: the views declared in this
-      // view and inserted in other components need a refresh at their
-      // insertion points. The exhaustive checks reach all the views anyway.
-      final transplanted = _d.transplantedViews;
-      if (transplanted != null && !(isInCheckNoChangesPass && _exhaustiveCheckNoChanges)) {
-        for (var i = 0; i < transplanted.length; i++) {
-          markViewForRefresh(transplanted[i]);
-        }
-      }
-
-      // View effects run after the template update and the pre-order hooks,
-      // so they see the inputs of this pass (Angular's `runEffectsInView`).
-      // Untracked: effects are their own reactive consumers.
-      if (!isInCheckNoChangesPass && _effects != null) {
-        final prev = setActiveConsumer(null);
-        try {
-          _runViewEffects();
-        } finally {
-          setActiveConsumer(prev);
-        }
-      }
-
-      _d.detectChangesInEmbeddedViews(ChangeDetectionMode.global);
-
-      // Port of refreshContentQueries: decorator content queries of the
-      // directives declared in this view (before their content hooks).
-      refreshContentQueries();
-
-      if (!isInCheckNoChangesPass) _d.runContentHooks();
-
-      _d.processHostBindings();
-
-      _d.detectChangesInChildComponents(ChangeDetectionMode.global);
-
-      // Port of executeViewQueryFn(Update): the component's decorator view
-      // queries, after its children and before the view hooks.
-      refreshViewQueries();
-
-      if (!isInCheckNoChangesPass) _d.runViewHooks();
-      // Only a successful refresh clears the flags (a failed one is retried
-      // by the next change detection reaching the view).
-      if (!isInCheckNoChangesPass) {
-        if (_d.afterRenderSequences != null) _d.addAfterRenderSequences();
-        _flags &= ~(ViewFlags.dirty | ViewFlags.firstPass);
-      }
-    } catch (e, st) {
-      if (ngDevModeEnabled && e is ExpressionChangedAfterItHasBeenCheckedError) {
-        e.location ??= declarationComponent?.runtimeType.toString();
-      }
-      // Route the error to the nearest error interceptor (`@boundary`,
-      // `onError`) of the view tree; rethrown when there is none.
-      handleViewError(this, e, st, shouldMarkAncestorsForTraversal: !isInCheckNoChangesPass);
-    } finally {
-      if (consumer != null) {
-        consumer.leave(prevConsumer);
-        _maybeReturnConsumer(consumer);
-      }
-      _isRefreshingViews = prevRefreshing;
-    }
-  }
+  /// Makes change detection refresh this view through [refreshView], which a
+  /// subclass overrides.
+  void overridesRefreshView() => _flags |= ViewFlags.customRefresh;
 
   /// Whether [updateView] runs a template, for the profiler: false for the
   /// views that only host a root component.
@@ -1235,6 +1120,10 @@ final class _ViewData {
   @pragma('dart2js:noInline')
   _ViewData(this.parentView, this.flags);
 
+  /// The view of this state.
+  @pragma('dart2js:late:trust')
+  late final View view;
+
   View? parentView;
   int flags;
 
@@ -1302,13 +1191,160 @@ final class _ViewData {
     }
   }
 
+  // ----- change detection -----
+  //
+  // The traversal runs on this class and not on [View]: a read of a field of
+  // a [View] is megamorphic (each template has its own class).
+
+  /// Port of `detectChangesInViewIfAttached`: the visit of a view by the
+  /// traversal of its parent.
+  @pragma('vm:prefer-inline')
+  void detectChangesInViewIfAttached(ChangeDetectionMode mode) {
+    if (flags & ViewFlags.attached != 0) detectChangesInView(mode);
+  }
+
+  /// Port of `detectChangesInView`. The root of a change detection is
+  /// checked even if it is detached.
+  void detectChangesInView(ChangeDetectionMode mode) {
+    final isInCheckNoChangesPass = ngDevModeEnabled && _checkNoChangesMode;
+    final flags = this.flags;
+    if (flags & ViewFlags.destroyed != 0) return;
+    final consumer = this.consumer;
+
+    var shouldRefreshView = mode == ChangeDetectionMode.global && flags & ViewFlags.checkAlways != 0;
+    shouldRefreshView = shouldRefreshView ||
+        (flags & ViewFlags.dirty != 0 && mode == ChangeDetectionMode.global && !isInCheckNoChangesPass);
+    shouldRefreshView = shouldRefreshView || flags & ViewFlags.refreshView != 0;
+    shouldRefreshView = shouldRefreshView || (consumer != null && consumer.dirty && consumer.pollProducersForChange());
+    if (isInCheckNoChangesPass && _exhaustiveCheckNoChanges) shouldRefreshView = true;
+
+    consumer?.dirty = false;
+    this.flags &= ~(ViewFlags.hasChildViewsToRefresh | ViewFlags.refreshView);
+
+    if (shouldRefreshView) {
+      if (flags & ViewFlags.customRefresh != 0) {
+        view.refreshView();
+      } else {
+        refreshView();
+      }
+    } else if (flags & ViewFlags.hasChildViewsToRefresh != 0) {
+      if (!isInCheckNoChangesPass) {
+        // Avoid inheriting an improper reactive context.
+        final prev = setActiveConsumer(null);
+        try {
+          view._runViewEffects();
+        } catch (e, st) {
+          // A caught error does not stop the traversal of the other dirty
+          // children (Angular's targeted `runEffectsInView` error path).
+          handleViewError(view, e, st, shouldMarkAncestorsForTraversal: true);
+        } finally {
+          setActiveConsumer(prev);
+        }
+      }
+      detectChangesInEmbeddedViews(ChangeDetectionMode.targeted);
+      detectChangesInChildComponents(ChangeDetectionMode.targeted);
+      if (!isInCheckNoChangesPass && afterRenderSequences != null) addAfterRenderSequences();
+    }
+  }
+
+  /// Port of `refreshView`.
+  void refreshView() {
+    final view = this.view;
+    if (flags & ViewFlags.destroyed != 0) return;
+    final isInCheckNoChangesPass = ngDevModeEnabled && _checkNoChangesMode;
+    final prevRefreshing = _isRefreshingViews;
+    _isRefreshingViews = true;
+    _ViewConsumer? consumer;
+    ReactiveNode? prevConsumer;
+    try {
+      // The view's reactive consumer tracks the template and host bindings
+      // (Angular's consumerBeforeComputation/AfterComputation around the
+      // body of refreshView). Hooks and input writes run untracked.
+      // checkNoChanges does not track: it skips the control updates, whose
+      // signals the consumer would lose.
+      if (!isInCheckNoChangesPass) {
+        consumer = this.consumer ?? _borrowConsumer(view);
+        prevConsumer = consumer.enter();
+      }
+      if (ngDevModeEnabled && profilerEnabled && view.hasTemplate) {
+        view._profiledUpdateView();
+      } else {
+        view.updateView();
+      }
+
+      // Pre-order hooks (OnChanges/OnInit/DoCheck) of directives and
+      // components are invoked by the generated update code in template
+      // order, through DirectiveRef.ngDoCheckHooks().
+
+      // Port of `markTransplantedViewsForRefresh`: the views declared in this
+      // view and inserted in other components need a refresh at their
+      // insertion points. The exhaustive checks reach all the views anyway.
+      final transplanted = transplantedViews;
+      if (transplanted != null && !(isInCheckNoChangesPass && _exhaustiveCheckNoChanges)) {
+        for (var i = 0; i < transplanted.length; i++) {
+          markViewForRefresh(transplanted[i]);
+        }
+      }
+
+      // View effects run after the template update and the pre-order hooks,
+      // so they see the inputs of this pass (Angular's `runEffectsInView`).
+      // Untracked: effects are their own reactive consumers.
+      if (!isInCheckNoChangesPass && effects != null) {
+        final prev = setActiveConsumer(null);
+        try {
+          view._runViewEffects();
+        } finally {
+          setActiveConsumer(prev);
+        }
+      }
+
+      detectChangesInEmbeddedViews(ChangeDetectionMode.global);
+
+      // Port of refreshContentQueries: decorator content queries of the
+      // directives declared in this view (before their content hooks).
+      view.refreshContentQueries();
+
+      if (!isInCheckNoChangesPass) runContentHooks();
+
+      processHostBindings();
+
+      detectChangesInChildComponents(ChangeDetectionMode.global);
+
+      // Port of executeViewQueryFn(Update): the component's decorator view
+      // queries, after its children and before the view hooks.
+      view.refreshViewQueries();
+
+      if (!isInCheckNoChangesPass) runViewHooks();
+      // Only a successful refresh clears the flags (a failed one is retried
+      // by the next change detection reaching the view).
+      if (!isInCheckNoChangesPass) {
+        if (afterRenderSequences != null) addAfterRenderSequences();
+        flags &= ~(ViewFlags.dirty | ViewFlags.firstPass);
+      }
+    } catch (e, st) {
+      if (ngDevModeEnabled && e is ExpressionChangedAfterItHasBeenCheckedError) {
+        e.location ??= view.declarationComponent?.runtimeType.toString();
+      }
+      // Route the error to the nearest error interceptor (`@boundary`,
+      // `onError`) of the view tree; rethrown when there is none.
+      handleViewError(view, e, st, shouldMarkAncestorsForTraversal: !isInCheckNoChangesPass);
+    } finally {
+      if (consumer != null) {
+        consumer.leave(prevConsumer);
+        _maybeReturnConsumer(consumer);
+      }
+      _isRefreshingViews = prevRefreshing;
+    }
+  }
+
   // ----- change detection of the children (see View.refreshView) -----
 
   void detectChangesInEmbeddedViews(ChangeDetectionMode mode) {
     final containers = this.containers;
     if (containers == null) return;
     for (var i = 0; i < containers.length; i++) {
-      final views = containers[i].views;
+      final views = containers[i]._viewData;
+      if (views == null) continue;
       for (var j = 0; j < views.length; j++) {
         views[j].detectChangesInViewIfAttached(mode);
       }
@@ -1322,7 +1358,7 @@ final class _ViewData {
       if (ngDevModeEnabled && profilerEnabled) {
         View._profiledDetectChangesInComponent(components[i], mode);
       } else {
-        components[i].componentView.detectChangesInViewIfAttached(mode);
+        components[i].componentView._d.detectChangesInViewIfAttached(mode);
       }
     }
   }
@@ -4035,6 +4071,10 @@ class ViewContainer {
   final Object anchor;
   final List<View> views = [];
 
+  /// The states of [views], for change detection (see [_ViewData]).
+  /// Null until the first view is inserted: many containers stay empty.
+  List<_ViewData>? _viewData;
+
   /// One anchor per branch, when the branches of a control flow block are
   /// rendered at different places: placed by the translation of an i18n
   /// message, or projected into different slots (Angular renders each
@@ -4084,8 +4124,17 @@ class ViewContainer {
     }
     if (i == views.length) {
       views.add(view);
+      final viewData = _viewData;
+      if (viewData == null) {
+        // Not an empty list and an `add`, for which V8 reserves many
+        // elements: most containers have one view.
+        _viewData = [view._d];
+      } else {
+        viewData.add(view._d);
+      }
     } else {
       views.insert(i, view);
+      _viewData!.insert(i, view._d);
     }
     if (!hydrated) _insertNodes(view, i);
     if (view is TemplateView<View, Object?>) view.templateRef?.viewInserted(view);
@@ -4119,6 +4168,7 @@ class ViewContainer {
     final cur = views.indexOf(view);
     if (cur < 0 || cur == newIndex) return;
     views.removeAt(cur);
+    _viewData!.removeAt(cur);
     // A move is a detach followed by an attach: leave animations queued by
     // the detach are dropped by the attach.
     final animations = viewNodeAnimations;
@@ -4126,6 +4176,7 @@ class ViewContainer {
     _removeNodes(view);
     final i = newIndex > views.length ? views.length : newIndex;
     views.insert(i, view);
+    _viewData!.insert(i, view._d);
     _insertNodes(view, i);
     animations?.clearViewDetach(view);
     if (view is TemplateView<View, Object?>) view.templateRef?.viewInserted(view);
@@ -4141,6 +4192,7 @@ class ViewContainer {
 
   View detach(int index) {
     final view = views.removeAt(index);
+    _viewData!.removeAt(index);
     _removeNodes(view);
     view.container = null;
     if (view._flags & ViewFlags.transplanted != 0) _untrackTransplantedView(view as EmbeddedView<View>);
@@ -4172,7 +4224,10 @@ class ViewContainer {
       if (declared != null) setQueriesDirty(declared);
       v.destroyInternal();
     }
-    if (views.isNotEmpty) views.clear();
+    if (views.isNotEmpty) {
+      views.clear();
+      _viewData!.clear();
+    }
     final own = queries;
     if (own != null) setQueriesDirty(own);
   }

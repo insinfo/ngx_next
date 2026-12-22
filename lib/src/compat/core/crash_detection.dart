@@ -42,6 +42,12 @@ mixin ViewCrashDetection on View {
     registerTemplateComponent(c);
   }
 
+  @override
+  void create() {
+    overridesRefreshView();
+    super.create();
+  }
+
   /// ngdart's `ChangeDetectorState.errored`: permanent, `reattach()` and
   /// `detectChanges()` included.
   bool _errored = false;

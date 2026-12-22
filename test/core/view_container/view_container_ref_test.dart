@@ -1,4 +1,6 @@
 // Port of angular/packages/core/test/acceptance/view_container_ref_spec.ts.
+import 'dart:math';
+
 import 'package:ngx_next/common.dart';
 import 'package:ngx_next/core.dart';
 import 'package:ngx_next/src/core/debug/debug.dart' show debugNodeAdapter;
@@ -94,6 +96,23 @@ class TwoSlots {}
 
 @Component(selector: 're-projector', template: '<two-slots><ng-content></ng-content></two-slots>', changeDetection: ChangeDetectionStrategy.eager, imports: [TwoSlots])
 class Reprojector {}
+
+// ----- the order of the checks -----
+
+@Component(template: '<ng-template #t let-v>{{ log(v) }}</ng-template><ng-container #at></ng-container>',
+    changeDetection: ChangeDetectionStrategy.eager)
+class CheckOrder {
+  @ViewChild('t', static: true)
+  late TemplateRef<Object?> template;
+  @ViewChild('at', static: true, read: ViewContainerRef)
+  late ViewContainerRef container;
+  final List<Object?> checked = [];
+
+  Object? log(Object? value) {
+    checked.add(value);
+    return value;
+  }
+}
 
 // ----- destroying cleans the DOM -----
 
@@ -323,6 +342,59 @@ void main() {
       a.destroy();
       expect(vc.ref.length, 0);
       expect(() => vc.ref.move(a, 0), throwsA(isA<RuntimeError>().having((e) => e.code, 'code', 923)));
+    });
+
+    test('change detection checks the inserted ones, in their order', () {
+      final fixture = create(CheckOrderNgDef);
+      final cmp = fixture.componentInstance;
+      final container = cmp.container;
+      final random = Random(7);
+      // The values of the views of the container and of the detached ones.
+      final inserted = <int>[];
+      final detached = <int, ViewRef>{};
+      var next = 0;
+      void check(String operation) {
+        cmp.checked.clear();
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges(false);
+        expect(cmp.checked, inserted, reason: operation);
+      }
+
+      check('empty');
+      for (var step = 0; step < 300; step++) {
+        final length = inserted.length;
+        final operation = random.nextInt(step % 100 == 99 ? 1 : 7);
+        switch (operation) {
+          case 0 when step % 100 == 99:
+            container.clear();
+            inserted.clear();
+          case 0 || 1:
+            final index = random.nextInt(length + 1);
+            container.createEmbeddedView(cmp.template, {r'$implicit': next}, index: index);
+            inserted.insert(index, next++);
+          case 2:
+            container.createEmbeddedView(cmp.template, {r'$implicit': next});
+            inserted.add(next++);
+          case 3 when length > 0:
+            final from = random.nextInt(length), to = random.nextInt(length);
+            container.move(container.get(from)!, to);
+            inserted.insert(to, inserted.removeAt(from));
+          case 4 when length > 0:
+            final index = random.nextInt(length);
+            detached[inserted.removeAt(index)] = container.detach(index)!;
+          case 5 when length > 0:
+            final index = random.nextInt(length);
+            container.remove(index);
+            inserted.removeAt(index);
+          case 6 when detached.isNotEmpty:
+            final value = detached.keys.first;
+            final index = random.nextInt(length + 1);
+            container.insert(detached.remove(value)!, index);
+            inserted.insert(index, value);
+        }
+        check('step $step, operation $operation');
+      }
+      expect(next, greaterThan(50));
     });
 
     test('inserted in another container', () {
